@@ -59,7 +59,7 @@ The MTP 3 previews are published only on the dnceng `test-tools` feed. The repos
 | `[VerifyTest]` | Method | A test. Carries `[VerifyRewrite]`, making eligible bodies candidates for rewriting when tier 3 is enabled. |
 | `[Row(params object?[])]` | Method, many | One data row. Types are checked at compile time. |
 | `[RowSource(nameof(Member))]` | Method | A static member returning rows. The call is generated and typed. |
-| `[Container<T>] where T : ITestContainerBootstrap` | Assembly, class, method | The container for these tests. `Scope = Test` (default), `Class` or `Assembly`. |
+| `[Container<T>]` | Assembly, class, method | The container for these tests. `Scope = Test` (default), `Class` or `Assembly`. The generator writes `T.BuildAsync` into the test's `TestContainerBinding` when `T` implements `ITestContainerBootstrap`. |
 | `[NameFormatter<T>] where T : ITestNameFormatter` | Assembly, class, method | Display names |
 | `[Use<T>] where T : ITestMiddleware` | Assembly, class, method, many | Middleware around each test |
 | `[ScheduleGroup(name, MaxParallel = n)]` | Assembly, class, method | Schedule group and its limit |

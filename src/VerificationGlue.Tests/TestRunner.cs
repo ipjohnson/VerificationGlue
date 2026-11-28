@@ -45,6 +45,7 @@ internal sealed class TestRunner
         var failures = new List<Exception>();
         var checks = VerifyScope.Begin();
         TestScope? scope = null;
+        TestContext? context = null;
         ITestContainer? container = null;
         try
         {
@@ -56,7 +57,8 @@ internal sealed class TestRunner
                 [.. TestRegistry.CreateAssemblyAttributes(), .. test.CreateClassAttributes(), .. test.CreateMethodAttributes()],
                 output,
                 _cancellationToken);
-            var context = new TestContext(test, scope, _cancellationToken);
+            context = new TestContext(test, scope, _cancellationToken);
+            context.Enter();
             await NotifyCreatedAsync(scope);
             AddMocks(context);
             scope.CloseOverrides();
@@ -92,6 +94,7 @@ internal sealed class TestRunner
             failures.Add(failure);
         }
 
+        context?.End();
         _sharedOutput.Target = null;
         return new TestOutcome(failures, output.ToString());
     }
@@ -294,57 +297,77 @@ internal sealed class TestRunner
         }
     }
 
+    /// <summary>
+    /// Builds the test's container with the descriptor's <see cref="TestContainerBinding"/>. The narrowest
+    /// <see cref="ContainerAttribute"/> gives the scope and the key of a shared container. A binding
+    /// without one builds a test-scoped container.
+    /// </summary>
     private async ValueTask<ITestContainer?> BuildContainerAsync(TestContext context, TestScope classScope)
     {
-        ContainerAttribute? binding = null;
-        foreach (var attribute in context.Attributes)
+        ContainerAttribute? attribute = null;
+        foreach (var candidate in context.Attributes)
         {
-            if (attribute is ContainerAttribute candidate)
+            if (candidate is ContainerAttribute container)
             {
-                binding = candidate;
+                attribute = container;
             }
         }
 
+        var binding = context.Test.Container;
         if (binding is null)
         {
-            return null;
+            return attribute is null
+                ? null
+                : throw new InvalidOperationException(
+                    $"The test's container {attribute.Bootstrap.Name} cannot be built, because the generated registration has no build call for it. " +
+                    "[Container<T>] builds a container only when T implements ITestContainerBootstrap and the test project can access T.");
         }
 
         var scope = context.Scope;
         TestParameter[] parameters = [.. context.ConstructorParameters, .. context.Parameters];
-        if (binding.Scope == ContainerScope.Test)
+        if (attribute is null || attribute.Scope == ContainerScope.Test)
         {
-            return await binding.BuildAsync(new TestContainerContext(scope, parameters, scope.Overrides, null, scope.Output, _cancellationToken));
+            return await binding.Build(new TestContainerContext(scope, context, parameters, scope.Overrides, null, scope.Output, _cancellationToken));
         }
 
         if (scope.Overrides.Count > 0 && !binding.SupportsChildOverrides)
         {
             throw new InvalidOperationException(
                 $"VGT0008: The test has overrides for {string.Join(", ", scope.Overrides.Select(entry => entry.ServiceType.Name))}, " +
-                $"but its container {binding.Bootstrap.Name} is shared with Scope = {binding.Scope} and its bootstrap does not implement " +
+                $"but its container {attribute.Bootstrap.Name} is shared with Scope = {attribute.Scope} and its bootstrap does not implement " +
                 "ISupportsChildOverrides, so the child container would not return them. Use Scope = Test, or a bootstrap that implements ISupportsChildOverrides.");
         }
 
-        var owner = binding.Scope == ContainerScope.Class ? classScope : classScope.Parent!;
-        var parent = await SharedContainerAsync(owner, binding);
-        return await parent.CreateChildAsync(new TestContainerContext(scope, parameters, scope.Overrides, parent, scope.Output, _cancellationToken));
+        var owner = attribute.Scope == ContainerScope.Class ? classScope : classScope.Parent!;
+        var parent = await SharedContainerAsync(owner, attribute.Bootstrap, binding);
+        return await parent.CreateChildAsync(new TestContainerContext(scope, context, parameters, scope.Overrides, parent, scope.Output, _cancellationToken));
     }
 
-    private async ValueTask<ITestContainer> SharedContainerAsync(TestScope scope, ContainerAttribute binding)
+    private async ValueTask<ITestContainer> SharedContainerAsync(TestScope scope, Type bootstrap, TestContainerBinding binding)
     {
         SharedContainer? entry;
         lock (scope.Containers)
         {
-            entry = scope.Containers.Find(candidate => candidate.Bootstrap == binding.Bootstrap);
+            entry = scope.Containers.Find(candidate => candidate.Bootstrap == bootstrap);
             if (entry is null)
             {
-                entry = new SharedContainer(binding.Bootstrap, () => binding.BuildAsync(new TestContainerContext(scope, [], [], null, scope.Output, _cancellationToken)));
+                entry = new SharedContainer(bootstrap, () => BuildSharedAsync(scope, binding));
                 scope.Containers.Add(entry);
             }
         }
 
         await entry.BuildAsync();
-        return entry.Container ?? throw ScopeFailed(scope, $"could not build its {binding.Bootstrap.Name} container", entry.Failure!);
+        return entry.Container ?? throw ScopeFailed(scope, $"could not build its {bootstrap.Name} container", entry.Failure!);
+    }
+
+    /// <summary>
+    /// Builds a class or assembly container. The first test that needs it starts the build, so the build
+    /// clears <see cref="TestContext.Current"/> on its own flow, and work it starts does not see that test.
+    /// </summary>
+    private async ValueTask<ITestContainer> BuildSharedAsync(TestScope scope, TestContainerBinding binding)
+    {
+        TestContext.Leave();
+        return await binding.Build(new TestContainerContext(scope, null, [], [], null, scope.Output, _cancellationToken));
     }
 
     private static async ValueTask RunMiddlewareAsync(TestContext context, List<Exception> failures)

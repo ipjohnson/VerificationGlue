@@ -22,6 +22,17 @@ public static class TestRuntime
     /// <param name="position">The zero-based position.</param>
     public static object? ConstructorArgument(TestContext context, int position) => Resolve(context, context.ConstructorParameters[position]);
 
+    /// <summary>
+    /// Builds a container with <typeparamref name="T"/>. The generated registration calls it for a
+    /// bootstrap that implements <see cref="ITestContainerBootstrap.BuildAsync"/> explicitly, and
+    /// calls <c>T.BuildAsync</c> directly otherwise.
+    /// </summary>
+    /// <typeparam name="T">The bootstrap.</typeparam>
+    /// <param name="context">The scope, its attributes and the overrides.</param>
+    public static ValueTask<ITestContainer> BuildContainerAsync<T>(TestContainerContext context)
+        where T : ITestContainerBootstrap =>
+        T.BuildAsync(context);
+
     /// <summary>The failure for a test class the runner cannot create.</summary>
     /// <param name="type">The test class.</param>
     public static InvalidOperationException NoConstructor(string type) =>

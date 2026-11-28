@@ -16,6 +16,7 @@ Each descriptor holds:
 - A `TestParameter` for each parameter of the constructor and of the method, with its name, type, attributes, default value and `[FromKeyedServices]` key. A `[Mock]` parameter carries a function that calls `Mock.Of<T>()`.
 - A function that creates the class with its constructor arguments. The runner calls it only when the container does not return the class.
 - A function that calls the method. Each argument comes from `TestRuntime.Argument`, which tries each source in the order that [Parameters and where they come from](../test-parameters.md) gives.
+- For a test that a `[Container<T>]` applies to, a `TestContainerBinding` in the `container:` argument. It holds `static context => T.BuildAsync(context)` for the bootstrap of the narrowest `[Container<T>]`, and whether `T` implements `ISupportsChildOverrides`. The runner builds the container with it. A test whose `T` is not an `ITestContainerBootstrap` gets no binding and fails when it starts.
 
 ## Example
 
@@ -154,14 +155,17 @@ namespace VerificationGlue.Tests.Generated
                 static async (context, instance) =>
                 {
                     ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock__Verified((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
-                }));
+                },
+                container: new global::VerificationGlue.Tests.TestContainerBinding(
+                    static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),
+                    supportsChildOverrides: false)));
         }
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The registration never names a generated mock class, because the mock generator writes those and this generator cannot see them. It calls `Mock.Of<IClock>()`, and the mock generator writes the mock for each `[Mock]` parameter. The runner creates one mock for both `clock` parameters, because they have the same type and no key. It registers that mock as an override before it builds the container, so the `OrderService` from the container receives it too.
+The registration never names a generated mock class, because the mock generator writes those and this generator cannot see them. It calls `Mock.Of<IClock>()`, and the mock generator writes the mock for each `[Mock]` parameter. The runner creates one mock for both `clock` parameters, because they have the same type and no key. It registers that mock as an override before it builds the container, so the `OrderService` from the container receives it too. The `container:` argument calls `ShopBootstrap.BuildAsync`, because the class has `[Container<ShopBootstrap>]`.
 
 `test/VerificationGlue.Tests.Generator.Specs/GeneratedCodeSpecs.cs` checks that these snapshots match a fresh run of the generator. `RewriteSpecs.cs` next to it runs registrations with tier 3 on and off and checks which method each one calls.

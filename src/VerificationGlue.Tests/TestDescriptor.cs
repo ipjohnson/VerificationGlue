@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 
 namespace VerificationGlue.Tests;
@@ -16,7 +17,9 @@ namespace VerificationGlue.Tests;
 public sealed class TestDescriptor
 {
     private readonly Func<TestNameContext, string> _formatName;
+    private readonly Func<MethodInfo>? _method;
     private string? _displayName;
+    private MethodInfo? _methodInfo;
 
     /// <summary>Creates a descriptor. Generated code calls this.</summary>
     /// <param name="uid">
@@ -47,6 +50,11 @@ public sealed class TestDescriptor
     /// replaces a descriptor that has them with one descriptor per row.
     /// </param>
     /// <param name="traits">The <c>[Trait]</c> names and values of the class and the method.</param>
+    /// <param name="method">
+    /// Looks up the test method, or is null. The generator writes it only where a <see cref="MethodInfo"/>
+    /// is needed, as a typed <c>typeof(X).GetMethod(...)</c> call.
+    /// </param>
+    /// <param name="container">Builds the test's container, or is null when the test has none.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -69,8 +77,12 @@ public sealed class TestDescriptor
         string[]? runAfter = null,
         string[]? resources = null,
         Func<TestDescriptor, IReadOnlyList<ITestDataSource>>? createDataSources = null,
-        KeyValuePair<string, string>[]? traits = null)
+        KeyValuePair<string, string>[]? traits = null,
+        Func<MethodInfo>? method = null,
+        TestContainerBinding? container = null)
     {
+        _method = method;
+        Container = container;
         CreateDataSources = createDataSources;
         Traits = traits ?? [];
         ScheduleGroup = scheduleGroup;
@@ -173,6 +185,12 @@ public sealed class TestDescriptor
     /// <summary>Creates the method's data sources, or is null when it has none.</summary>
     internal Func<TestDescriptor, IReadOnlyList<ITestDataSource>>? CreateDataSources { get; }
 
+    /// <summary>Builds the test's container, or is null when the test has none.</summary>
+    internal TestContainerBinding? Container { get; }
+
+    /// <summary>The test method from the descriptor's <c>method:</c> lookup, or null when it has none.</summary>
+    internal MethodInfo? Method => _method is null ? null : _methodInfo ??= _method();
+
     /// <summary>Why the method's data sources gave no rows to run. The test fails with it and runs nothing.</summary>
     internal Exception? SourceFailure { get; private init; }
 
@@ -186,7 +204,7 @@ public sealed class TestDescriptor
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
-            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits])
+            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container)
         {
             SourceFailure = failure,
         };

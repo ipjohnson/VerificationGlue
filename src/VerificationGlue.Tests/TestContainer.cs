@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace VerificationGlue.Tests;
 
-/// <summary>Builds a test container. <see cref="ContainerAttribute{T}"/> names the bootstrap.</summary>
+/// <summary>
+/// Builds a test container. <see cref="ContainerAttribute{T}"/> names the bootstrap, and the generated
+/// registration calls its <see cref="BuildAsync"/>.
+/// </summary>
 public interface ITestContainerBootstrap
 {
     /// <summary>
@@ -50,11 +54,38 @@ public interface ITestContainer : IAsyncDisposable
 /// <param name="Key">The service key, or null.</param>
 public sealed record TestOverride(Type ServiceType, object Instance, object? Key);
 
+/// <summary>
+/// How a test's container is built. The generator writes one into each test's descriptor, such as
+/// <c>static context => ShopBootstrap.BuildAsync(context)</c> for <c>[Container&lt;ShopBootstrap&gt;]</c>.
+/// </summary>
+public sealed class TestContainerBinding
+{
+    /// <summary>Creates a binding. Generated code calls this.</summary>
+    /// <param name="build">Builds the container for a test, or for a class or assembly scope that shares it.</param>
+    /// <param name="supportsChildOverrides">True when the children of a shared container return the test's overrides.</param>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public TestContainerBinding(Func<TestContainerContext, ValueTask<ITestContainer>> build, bool supportsChildOverrides)
+    {
+        Build = build;
+        SupportsChildOverrides = supportsChildOverrides;
+    }
+
+    /// <summary>Builds the container for a test, or for a class or assembly scope that shares it.</summary>
+    public Func<TestContainerContext, ValueTask<ITestContainer>> Build { get; }
+
+    /// <summary>
+    /// True when the children of a shared container return the test's overrides. Only then may a test
+    /// with overrides use a class or assembly container (VGT0008).
+    /// </summary>
+    public bool SupportsChildOverrides { get; }
+}
+
 /// <summary>What a bootstrap or a parent container needs to build a container.</summary>
 public sealed class TestContainerContext
 {
     internal TestContainerContext(
         TestScope scope,
+        TestContext? test,
         IReadOnlyList<TestParameter> parameters,
         IReadOnlyList<TestOverride> overrides,
         ITestContainer? parent,
@@ -62,6 +93,7 @@ public sealed class TestContainerContext
         CancellationToken cancellationToken)
     {
         Scope = scope;
+        Test = test;
         Parameters = parameters;
         Overrides = overrides;
         Parent = parent;
@@ -71,6 +103,9 @@ public sealed class TestContainerContext
 
     /// <summary>The scope that will own the container.</summary>
     public TestScope Scope { get; }
+
+    /// <summary>The test the container is built for, or null for a class or assembly container.</summary>
+    public TestContext? Test { get; }
 
     /// <summary>The UID of the test, or of the class or assembly scope.</summary>
     public string Uid => Scope.Uid;

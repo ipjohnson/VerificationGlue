@@ -8,10 +8,12 @@ Every extension point is a public interface in the `VerificationGlue.Tests` name
 
 A container supplies test parameters and the services they need. It has two parts:
 
-- `ITestContainerBootstrap` has one static method, `BuildAsync`, which builds a container from a `TestContainerContext`. `[Container<T>]` names the bootstrap.
+- `ITestContainerBootstrap` has one static method, `BuildAsync`, which builds a container from a `TestContainerContext`. `[Container<T>]` names the bootstrap, and the generated registration calls `T.BuildAsync`.
 - `ITestContainer` exposes `Services`, supplies a parameter in `TryResolve`, creates a child for one test in `CreateChildAsync`, and is disposed with `DisposeAsync`.
 
-`TestContainerContext` holds the scope that will own the container, the scope's attributes, the test's constructor and method parameters, the overrides, the parent container, the test's output and a cancellation token.
+`TestContainerContext` holds the scope that will own the container, the scope's attributes, the test, the test's constructor and method parameters, the overrides, the parent container, the test's output and a cancellation token. `Test` is the test's `TestContext` for a test container and for a child, and null for a class or assembly container.
+
+A service the container creates can read the running test from `TestContext.Current`. It is set from the start of the test until the test ends, and it flows across `await`. It is null in a class or assembly container's `BuildAsync`, and null once `TestContext.IsRunning` is false, even on a task the test started. `test/VerificationGlue.Tests.Generator.Specs/ContainerBindingSpecs.cs` runs each of these cases.
 
 This container wraps a `Microsoft.Extensions.DependencyInjection` service provider:
 
