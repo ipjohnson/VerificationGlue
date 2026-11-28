@@ -23,6 +23,12 @@ public class ParameterSpecs
             }
         }
 
+        namespace DependencyModules.Testing.Attributes
+        {
+            [AttributeUsage(AttributeTargets.Parameter)]
+            public sealed class MockAttribute : Attribute;
+        }
+
         namespace Shop
         {
             public interface IClock { DateTime Now { get; } }
@@ -61,6 +67,18 @@ public class ParameterSpecs
                     Verify((string?)entry.Key == "backup");
                     Verify(count == 7 && level == Level.High && name is null && rate == 1.5m);
                 }
+
+                [VerifyTest]
+                public void DependencyModulesKeyed([DependencyModules.Testing.Attributes.Mock][FromKeyedServices("backup")] IClock clock)
+                {
+                    clock.Now.Returns(new DateTime(2026, 11, 28));
+
+                    var entry = RecordingBootstrap.Overrides.Single();
+                    Verify(ReferenceEquals(entry.Instance, clock));
+                    Verify(entry.ServiceType == typeof(IClock));
+                    Verify((string?)entry.Key == "backup");
+                    Verify(clock.Now == new DateTime(2026, 11, 28));
+                }
             }
         }
         """;
@@ -70,8 +88,10 @@ public class ParameterSpecs
     {
         var tests = Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator());
 
-        var failures = await Assert.Single(tests).Value();
-
-        Assert.Empty(failures);
+        Assert.Equal(2, tests.Count);
+        foreach (var test in tests)
+        {
+            Assert.Empty(await test.Value());
+        }
     }
 }

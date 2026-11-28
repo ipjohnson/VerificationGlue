@@ -150,7 +150,7 @@ public sealed class MockGenerator : IIncrementalGenerator
             }
 
             var name = attributeType.ToDisplayString();
-            return !MockAttributeNames.IsMock(name) &&
+            return !MockAttributeNames.IsMockAttribute(name) &&
                 MockDiscovery.TypeOfTarget(MockDiscovery.TargetOf(attribute, syntax.SemanticModel, token)) is { } type
                 ? new HostAttribute(name, type, syntax.SemanticModel.Compilation)
                 : null;

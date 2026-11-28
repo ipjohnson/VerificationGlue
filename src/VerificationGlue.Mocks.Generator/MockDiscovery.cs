@@ -27,15 +27,12 @@ internal static class MockDiscovery
     /// <summary>The full names of the other attributes that mark a mock, such as a test framework hook's own <c>[Mock]</c>.</summary>
     public static EquatableArray<string> ReadMockAttributes(AnalyzerConfigOptions options)
     {
-        if (!options.TryGetValue(MockAttributesOption, out var text))
-        {
-            return new EquatableArray<string>(System.Array.Empty<string>());
-        }
+        options.TryGetValue(MockAttributesOption, out var text);
 
-        var names = text
+        var names = (text ?? "")
             .Split(';')
             .Select(name => name.Trim())
-            .Where(name => name.Length > 0 && !MockAttributeNames.IsMock(name))
+            .Where(name => name.Length > 0 && !MockAttributeNames.IsMockAttribute(name))
             .Distinct(System.StringComparer.Ordinal)
             .OrderBy(name => name, System.StringComparer.Ordinal)
             .ToArray();

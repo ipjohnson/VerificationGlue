@@ -151,6 +151,8 @@ The generator makes mocks for the parameters that `VerificationGlue.Mocks.MockAt
 <sup><a href='/samples/MocksInNUnit/MocksInNUnit.csproj#L12-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-nunit-item' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+DependencyModules.Testing's `[Mock]` needs no item. The generator always reads `DependencyModules.Testing.Attributes.MockAttribute`.
+
 <!-- snippet: mocks-parameter-in-nunit -->
 <a id='snippet-mocks-parameter-in-nunit'></a>
 ```cs

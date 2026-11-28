@@ -122,7 +122,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if ((!MockAttributeNames.IsMock(name) && !state.HostAttributes.Contains(name)) || !MockDiscovery.IsAttributeOnMockTarget(attribute))
+        if ((!MockAttributeNames.IsMockAttribute(name) && !state.HostAttributes.Contains(name)) || !MockDiscovery.IsAttributeOnMockTarget(attribute))
         {
             return;
         }
