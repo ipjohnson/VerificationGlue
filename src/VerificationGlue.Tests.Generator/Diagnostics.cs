@@ -73,6 +73,24 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0008.md");
 
+    public static readonly DiagnosticDescriptor ContainerNotWired = new(
+        id: "VGT0009",
+        title: "The container of a test cannot be wired",
+        messageFormat: "The container of the test '{0}' cannot be wired, because {1}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0009.md");
+
+    public static readonly DiagnosticDescriptor ContainerWiredTwice = new(
+        id: "VGT0010",
+        title: "A test's container can be wired more than one way",
+        messageFormat: "The container of the test '{0}' can be wired more than one way, because {1}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0010.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

@@ -22,7 +22,7 @@ public sealed class ServiceCollectionBootstrap : ITestContainerBootstrap
         var services = new ServiceCollection();
         foreach (var source in ServiceCollectionRegistry.Sources())
         {
-            source(services, context.Attributes);
+            source(services, context);
         }
 
         foreach (var attribute in context.Attributes)

@@ -18,24 +18,21 @@ internal enum ArgKind
 internal static class MockDiscovery
 {
     public const string MockAttribute = MockAttributeNames.VerificationGlue;
+    public const string DependencyModulesMockAttribute = MockAttributeNames.DependencyModules;
     public const string GenerateMockAttribute = "VerificationGlue.Mocks.GenerateMockAttribute";
 
     /// <summary>The <c>VerificationGlueMockAttribute</c> items, joined with semicolons by <c>buildTransitive/VerificationGlue.Mocks.targets</c>.</summary>
     public const string MockAttributesOption = "build_property.VerificationGlueMockAttributes";
 
-    /// <summary>
-    /// The full names of the other attributes that mark a mock, such as a test framework hook's own <c>[Mock]</c>.
-    /// DependencyModules.Testing's <c>[Mock]</c> is always one of them.
-    /// </summary>
+    /// <summary>The full names of the other attributes that mark a mock, such as a test framework hook's own <c>[Mock]</c>.</summary>
     public static EquatableArray<string> ReadMockAttributes(AnalyzerConfigOptions options)
     {
         options.TryGetValue(MockAttributesOption, out var text);
 
         var names = (text ?? "")
             .Split(';')
-            .Append(MockAttributeNames.DependencyModules)
             .Select(name => name.Trim())
-            .Where(name => name.Length > 0 && name != MockAttribute)
+            .Where(name => name.Length > 0 && !MockAttributeNames.IsMockAttribute(name))
             .Distinct(System.StringComparer.Ordinal)
             .OrderBy(name => name, System.StringComparer.Ordinal)
             .ToArray();

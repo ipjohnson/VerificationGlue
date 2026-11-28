@@ -18,12 +18,12 @@ namespace VerificationGlue.Tests.Generator;
 /// expression, so extension points find attributes without reflection. Attributes from <c>System</c>
 /// namespaces are left out. An attribute the generated file cannot write is left out too, and
 /// <see cref="TestAnalyzer"/> reports it as VGT0006 with the reason from <see cref="WhyNotMaterialized"/>.
-/// With <c>fromSyntax</c>, an attribute whose class another generator writes is written from its syntax
-/// instead, when a type named as the attribute is found at the usage.
+/// An attribute whose class another generator writes is written from its syntax instead, as
+/// <see cref="UnresolvedAttributes"/> allows.
 /// </summary>
 internal static class AttributeMaterializer
 {
-    public static EquatableArray<AttributeModel> Materialize(ImmutableArray<AttributeData> attributes, Compilation compilation, bool fromSyntax = false)
+    public static EquatableArray<AttributeModel> Materialize(ImmutableArray<AttributeData> attributes, Compilation compilation, UnresolvedAttributes fromSyntax = UnresolvedAttributes.None)
     {
         var models = new List<AttributeModel>();
         foreach (var attribute in attributes)
@@ -55,23 +55,36 @@ internal static class AttributeMaterializer
     }
 
     /// <summary>Why the generated file cannot create <paramref name="attribute"/>, or null when it can.</summary>
-    public static string? WhyNotMaterialized(AttributeData attribute, Compilation compilation, bool fromSyntax = false)
+    public static string? WhyNotMaterialized(AttributeData attribute, Compilation compilation, UnresolvedAttributes fromSyntax = UnresolvedAttributes.None)
     {
         TryCreate(attribute, compilation, fromSyntax, out _, out var reason);
         return reason;
     }
 
-    private static bool TryCreate(AttributeData attribute, Compilation compilation, bool fromSyntax, out AttributeModel? model, out string? reason)
+    private static bool TryCreate(AttributeData attribute, Compilation compilation, UnresolvedAttributes fromSyntax, out AttributeModel? model, out string? reason)
     {
         model = null;
         if (attribute.AttributeClass is not { } type || type.TypeKind == TypeKind.Error)
         {
-            if (fromSyntax &&
+            if (fromSyntax != UnresolvedAttributes.None &&
                 attribute.ApplicationSyntaxReference?.GetSyntax() is AttributeSyntax syntax &&
-                compilation.GetSemanticModel(syntax.SyntaxTree) is var semanticModel &&
-                UnresolvedType(syntax, semanticModel) is { } generated)
+                compilation.GetSemanticModel(syntax.SyntaxTree) is var semanticModel)
             {
-                return TryCreateFromSyntax(syntax, generated, semanticModel, compilation, out model, out reason);
+                if (ModuleDiscovery.ModuleClass(syntax, semanticModel) is { } module)
+                {
+                    if (!ModuleDiscovery.FitsConstructor(syntax, module))
+                    {
+                        reason = $"its arguments fit no public constructor of the module {module.ToDisplayString()}";
+                        return false;
+                    }
+
+                    return TryCreateFromSyntax(syntax, GeneratedAttribute(module), semanticModel, compilation, out model, out reason);
+                }
+
+                if (fromSyntax == UnresolvedAttributes.AnyType && ModuleDiscovery.NamedTypes(syntax, semanticModel) is { Count: 1 } types)
+                {
+                    return TryCreateFromSyntax(syntax, GeneratedAttribute(types[0]), semanticModel, compilation, out model, out reason);
+                }
             }
 
             reason = "its type cannot be resolved. Another source generator may produce it, and this generator cannot see that output";
@@ -126,43 +139,13 @@ internal static class AttributeMaterializer
     }
 
     /// <summary>
-    /// The class that another generator writes for an unresolved <c>[X]</c> or <c>[XAttribute]</c>:
-    /// <c>XAttribute</c> in the namespace of the one type named <c>X</c> at the usage. Null when there is
-    /// no such type or the name is generic or alias qualified.
+    /// The class that another generator writes for an unresolved <c>[X]</c> or <c>[XAttribute]</c> when
+    /// <paramref name="named"/> is the one type named <c>X</c> at the usage: <c>XAttribute</c> in its namespace.
     /// </summary>
-    private static ITypeDefinition? UnresolvedType(AttributeSyntax syntax, SemanticModel semanticModel)
+    private static ITypeDefinition GeneratedAttribute(INamedTypeSymbol named)
     {
-        var (qualifier, simple) = syntax.Name switch
-        {
-            IdentifierNameSyntax identifier => ((NameSyntax?)null, identifier.Identifier.ValueText),
-            QualifiedNameSyntax { Right: IdentifierNameSyntax right } qualified => (qualified.Left, right.Identifier.ValueText),
-            _ => (null, ""),
-        };
-
-        const string suffix = "Attribute";
-        var name = simple.Length > suffix.Length && simple.EndsWith(suffix, StringComparison.Ordinal) ? simple.Substring(0, simple.Length - suffix.Length) : simple;
-        if (name.Length == 0)
-        {
-            return null;
-        }
-
-        INamespaceOrTypeSymbol? container = null;
-        if (qualifier is not null && (container = semanticModel.GetSymbolInfo(qualifier).Symbol as INamespaceOrTypeSymbol) is null)
-        {
-            return null;
-        }
-
-        var types = semanticModel.LookupNamespacesAndTypes(syntax.SpanStart, container, name)
-            .OfType<INamedTypeSymbol>()
-            .Where(type => type.TypeKind != TypeKind.Error)
-            .ToList();
-        if (types.Count != 1)
-        {
-            return null;
-        }
-
-        var ns = types[0].ContainingNamespace;
-        return TypeDefinition.Get(ns.IsGlobalNamespace ? "" : ns.ToDisplayString(), name + suffix);
+        var ns = named.ContainingNamespace;
+        return TypeDefinition.Get(ns.IsGlobalNamespace ? "" : ns.ToDisplayString(), ModuleDiscovery.AttributeName(named));
     }
 
     private static bool TryCreateFromSyntax(AttributeSyntax syntax, ITypeDefinition type, SemanticModel semanticModel, Compilation compilation, out AttributeModel? model, out string? reason)

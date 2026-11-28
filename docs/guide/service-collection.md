@@ -421,6 +421,12 @@ public partial class NamedModuleTests
 
 `T` counts as a module when it implements `IDependencyModule` or is a class marked `[DependencyModule]`. A `T` that has a `Configure` method is called through `Configure`. A module without a public parameterless constructor fails the build with [VGD0001](../diagnostics/VGD0001.md).
 
+### A module attribute without `[ServiceCollection]`
+
+A test with a module attribute and no `[ServiceCollection]` or other `[Container<T>]` gets the same container. It holds the modules of the attributes in scope, the test's `[Mock]` parameters, and nothing else. The project needs `Microsoft.Extensions.DependencyInjection`, or the build reports [VGT0009](../diagnostics/VGT0009.md). `[Container<SutModule>]` names a module the same way as `[ServiceCollection<SutModule>]`. Use `[ServiceCollection]` for what it adds: a `Configure` method through `[ServiceCollection<T>]`, and a container shared with `Scope`.
+
+In both forms an attribute that implements DependencyModules' `IModuleEnvironmentProvider` names the environment of the test's `[IfEnvironment]` services, and the narrowest one that answers decides.
+
 A test project that does not reference DependencyModules builds without this code, and its generated code names no DependencyModules type. `eng/pack-and-consume.sh` publishes `samples/ModulesConsumer`, a test project with its own modules, with Native AOT and runs its tests.
 
 ### Keep DependencyModules' `[Mock]`

@@ -13,9 +13,19 @@ internal static class Registrations
         Load(source, rewrite, [], generators);
 
     /// <summary>The same, for a source that references <paramref name="libraries"/>.</summary>
-    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, bool rewrite, IReadOnlyList<Library> libraries, params IIncrementalGenerator[] generators)
+    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, bool rewrite, IReadOnlyList<Library> libraries, params IIncrementalGenerator[] generators) =>
+        Tests(Compile([("/repo/Tests/OrderTests.cs", source)], rewrite, generators, libraries, []));
+
+    /// <summary>The same, for several source files that also reference <paramref name="references"/>.</summary>
+    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(
+        IEnumerable<(string Path, string Text)> sources,
+        IReadOnlyList<Library> libraries,
+        IReadOnlyList<MetadataReference> references,
+        params IIncrementalGenerator[] generators) =>
+        Tests(Compile(sources, rewrite: false, generators, libraries, references));
+
+    private static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Tests(System.Reflection.Assembly assembly)
     {
-        var assembly = Compile(source, rewrite, generators, libraries);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         var runnerType = assembly.GetType("VerificationGlue.Tests.TestRunner", throwOnError: true)!;
         var uid = descriptorType.GetProperty("Uid")!;
@@ -44,7 +54,7 @@ internal static class Registrations
     /// <summary>The ID and display name of each emitted test, in registration order.</summary>
     public static (string Uid, string DisplayName)[] Names(string source)
     {
-        var assembly = Compile(source, rewrite: false, [new TestGenerator()], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (string)descriptorType.GetProperty("DisplayName")!.GetValue(descriptor)!))
@@ -65,9 +75,14 @@ internal static class Registrations
         return ((System.Collections.IEnumerable)task.GetType().GetProperty("Result")!.GetValue(task)!).Cast<object>().ToArray();
     }
 
-    private static System.Reflection.Assembly Compile(string source, bool rewrite, IIncrementalGenerator[] generators, IReadOnlyList<Library> libraries)
+    private static System.Reflection.Assembly Compile(
+        IEnumerable<(string Path, string Text)> sources,
+        bool rewrite,
+        IIncrementalGenerator[] generators,
+        IReadOnlyList<Library> libraries,
+        IReadOnlyList<MetadataReference> references)
     {
-        var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)], [.. libraries.Select(library => library.Reference)]);
+        var input = GeneratorHarness.Compilation(sources, [.. libraries.Select(library => library.Reference), .. references]);
         GeneratorHarness.Driver(rewrite, generators)
             .RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics, CancellationToken.None);
         Assert.Empty(diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));

@@ -22,6 +22,11 @@ internal static class KnownTypes
     public const string ServiceCollectionNamespace = "VerificationGlue.Tests.DependencyInjection";
     public const string ServiceCollectionAttribute = "ServiceCollectionAttribute";
     public const string DependencyModulesRuntime = "DependencyModules.Runtime";
+    public const string IDependencyModule = "DependencyModules.Runtime.Interfaces.IDependencyModule";
+    public const string IDependencyModuleProvider = "DependencyModules.Runtime.Interfaces.IDependencyModuleProvider";
+    public const string IModuleEnvironmentProvider = "DependencyModules.Runtime.Interfaces.IModuleEnvironmentProvider";
+    public const string DependencyModuleAttribute = "DependencyModules.Runtime.Attributes.DependencyModuleAttribute";
+    public const string ServiceCollectionContainerBuilderExtensions = "Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions";
 
     public static readonly ITypeDefinition TestParameter = TypeDefinition.Get("VerificationGlue.Tests", "TestParameter");
     public static readonly ITypeDefinition Mock = TypeDefinition.Get("VerificationGlue.Mocks", "Mock");

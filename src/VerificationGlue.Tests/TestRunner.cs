@@ -319,8 +319,8 @@ internal sealed class TestRunner
             return attribute is null
                 ? null
                 : throw new InvalidOperationException(
-                    $"The test's container {attribute.Bootstrap.Name} cannot be built, because the generated registration has no build call for it. " +
-                    "[Container<T>] builds a container only when T implements ITestContainerBootstrap and the test project can access T.");
+                    $"VGT0009: The test's container {attribute.Bootstrap.Name} cannot be built, because the generated registration has no build call for it. " +
+                    "[Container<T>] builds a container only when the test project can access T and T implements ITestContainerBootstrap or is a DependencyModules module.");
         }
 
         var scope = context.Scope;

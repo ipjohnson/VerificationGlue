@@ -81,6 +81,46 @@ public partial class ModuleTests
     }
 }
 
+// [Container<T>] wins over [assembly: ServiceCollection], so these tests check the module container that the
+// Tests generator writes, and its method lookup for the [Environment] provider.
+[Container<FreeBannerModule>]
+public partial class ModuleContainerTests
+{
+    [VerifyTest]
+    public void The_module_container_adds_the_module_and_the_assembly_module(Banner banner, IClock clock)
+    {
+        Verify(banner.Text == "free");
+        Verify(clock is SystemClock);
+    }
+
+    [VerifyTest]
+    public void The_module_container_receives_the_mock([Mock] IClock clock, Stamper stamper)
+    {
+        clock.Now.Returns(new DateTime(2026, 11, 28));
+
+        Verify(stamper.Stamp("packed") == "packed 2026-11-28");
+    }
+
+    [VerifyTest]
+    [Environment("Staging")]
+    public void The_environment_provider_registers_the_gated_service(IAudit audit)
+    {
+        Verify(audit is StagingAudit);
+    }
+}
+
+public interface IAudit;
+
+[SingletonService]
+[IfEnvironment("Staging")]
+public sealed class StagingAudit : IAudit;
+
+[AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class EnvironmentAttribute(string name) : Attribute, IModuleEnvironmentProvider
+{
+    public IModuleEnvironment? ProvideEnvironment(System.Reflection.MethodInfo testMethod) => new DependencyModules.Runtime.ModuleEnvironment(false, name);
+}
+
 [DependencyModule(OnlyRealm = true)]
 public partial class FreeBannerModule : IServiceCollectionConfiguration
 {

@@ -87,11 +87,12 @@ public class ModuleSpecs
                 {
                     [global::System.Runtime.CompilerServices.ModuleInitializer]
                     internal static void Register() =>
-                        global::VerificationGlue.Tests.DependencyInjection.ServiceCollectionRegistry.AddSource(AddModules);
+                        global::VerificationGlue.Tests.DependencyInjection.ServiceCollectionRegistry.AddSource(
+                            static (services, context) => AddModules(services, context.Attributes, context.Test?.Method));
 
                     // AddModules inserts each module before the ones it has, so the attributes are read from the
                     // method back to the assembly, and the method's modules are applied last.
-                    private static void AddModules(global::Microsoft.Extensions.DependencyInjection.IServiceCollection services, global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> attributes)
+                    private static void AddModules(global::Microsoft.Extensions.DependencyInjection.IServiceCollection services, global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> attributes, global::System.Reflection.MethodInfo? method)
                     {
                         var modules = new global::System.Collections.Generic.List<global::DependencyModules.Runtime.Interfaces.IDependencyModule>();
                         for (var i = attributes.Count - 1; i >= 0; i--)
@@ -110,9 +111,21 @@ public class ModuleSpecs
                             }
                         }
 
-                        if (modules.Count > 0)
+                        global::DependencyModules.Runtime.Interfaces.IModuleEnvironment? environment = null;
+                        if (method is not null)
                         {
-                            global::DependencyModules.Runtime.ServiceCollectionExtensions.AddModules(services, modules.ToArray());
+                            foreach (var attribute in attributes)
+                            {
+                                if (attribute is global::DependencyModules.Runtime.Interfaces.IModuleEnvironmentProvider provider)
+                                {
+                                    environment = provider.ProvideEnvironment(method) ?? environment;
+                                }
+                            }
+                        }
+
+                        if (modules.Count > 0 || environment is not null)
+                        {
+                            global::DependencyModules.Runtime.ServiceCollectionExtensions.AddModules(services, environment, modules.ToArray());
                         }
                     }
                 }
@@ -185,7 +198,7 @@ public class ModuleSpecs
         var services = new ServiceCollection();
         assembly.GetType("VerificationGlue.Tests.DependencyInjection.Generated.DependencyModulesSource", throwOnError: true)!
             .GetMethod("AddModules", BindingFlags.NonPublic | BindingFlags.Static)!
-            .Invoke(null, [services, attributes]);
+            .Invoke(null, [services, attributes, null]);
 
         var entries = services.Where(service => service.ServiceType.Name == "Entry").Select(service => service.ImplementationInstance!.ToString()).ToArray();
         Assert.Equal(

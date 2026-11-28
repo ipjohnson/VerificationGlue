@@ -266,7 +266,7 @@ public class ContainerBindingSpecs
         var failure = Assert.Single(await Run(Loaded.Value, "Fails_before_it_runs"));
 
         Assert.IsType<InvalidOperationException>(failure);
-        Assert.Contains("NotABootstrap cannot be built", failure.Message);
+        Assert.StartsWith("VGT0009: The test's container NotABootstrap cannot be built", failure.Message);
     }
 
     [VerifyTest]
