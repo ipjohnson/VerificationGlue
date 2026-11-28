@@ -423,6 +423,53 @@ public partial class NamedModuleTests
 
 A test project that does not reference DependencyModules builds without this code, and its generated code names no DependencyModules type. `eng/pack-and-consume.sh` publishes `samples/ModulesConsumer`, a test project with its own modules, with Native AOT and runs its tests.
 
+### Keep DependencyModules' `[Mock]`
+
+A test that moves from DependencyModules' xUnit or NUnit runner to `[VerifyTest]` keeps its `[Mock]` parameters. The generators treat `DependencyModules.Testing.Attributes.MockAttribute` the same as `VerificationGlue.Mocks.MockAttribute`. The parameter gets a generated mock, and a service of the module receives it:
+
+<!-- snippet: dependency-modules-mock-parameter -->
+<a id='snippet-dependency-modules-mock-parameter'></a>
+```cs
+[VerifyTest]
+public void A_module_service_receives_the_mock(
+    OrderService sut,
+    [DependencyModules.Testing.Attributes.Mock] IClock clock)
+{
+    clock.Now.Returns(new DateTime(2026, 11, 28, 8, 0, 0));
+
+    Verify(sut.Create(quantity: 2, price: 5).Created == new DateTime(2026, 11, 28, 8, 0, 0));
+}
+```
+<sup><a href='/samples/TestsDependencyModules/DependencyModulesMockTests.cs#L24-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-dependency-modules-mock-parameter' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A `[FromKeyedServices]` key on the parameter registers the mock under that key, as it does for VerificationGlue's `[Mock]`.
+
+A file that imports both namespaces writes `[Mock]` as usual:
+
+<!-- snippet: dependency-modules-mock -->
+<a id='snippet-dependency-modules-mock'></a>
+```cs
+using DependencyModules.Testing.Attributes;
+using VerificationGlue.Mocks;
+```
+<sup><a href='/samples/TestsDependencyModules/DependencyModulesMockTests.cs#L2-L5' title='Snippet source file'>snippet source</a> | <a href='#snippet-dependency-modules-mock' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Both namespaces declare `MockAttribute`, so `[Mock]` in that file would be CS0104. VerificationGlue.Tests adds `global using MockAttribute = VerificationGlue.Mocks.MockAttribute;` to the project. A using alias is found before a type that a namespace import brings in, so `[Mock]` binds to VerificationGlue's attribute in every file. A `MockAttribute` declared in the file's own namespace still comes before the alias.
+
+A file that declares its own `MockAttribute` alias fails with CS1537 beside the global alias. Set `VerificationGlueMockAlias` to `false` in that project to leave the global alias out:
+
+```xml
+<PropertyGroup>
+  <VerificationGlueMockAlias>false</VerificationGlueMockAlias>
+</PropertyGroup>
+```
+
+DependencyModules' NSubstitute, Moq and FakeItEasy support stays a feature of its xUnit and NUnit runners. Under `[VerifyTest]`, an `IMockSupportAttribute` such as `[NSubstituteSupport]` is not called, and neither is the `[Mock]` attribute's own setup. A `[Mock]` parameter always gets a VerificationGlue mock, so set it up with `Returns` and check it with `Received` from VerificationGlue.Mocks. [Migrate from NSubstitute](migrate-from-nsubstitute.md) maps the NSubstitute calls.
+
+DependencyModules' generator reports DM0021 when a `[Mock]` parameter and a `[TestExport]` on the same method name one service. From DependencyModules 1.8.0 it reads either `MockAttribute`. VerificationGlue reports nothing of its own for that case. A `[Mock]` type that cannot be mocked is [VGM0001](../diagnostics/VGM0001.md), which DependencyModules does not report.
+
 ## Share a container across a class or the assembly
 
 `Scope = ContainerScope.Class` builds one container for the tests of the class, from the attributes of the class and the assembly. `Scope = ContainerScope.Assembly` builds one from the attributes of the assembly. Each test gets its own service scope, so a scoped service such as `Basket` is new in each test, and a singleton such as the store is shared:

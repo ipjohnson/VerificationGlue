@@ -95,7 +95,7 @@ internal static class TestDiscovery
     /// <summary>True for a <c>[Mock]</c> parameter whose type <c>Mock.Of&lt;T&gt;()</c> accepts.</summary>
     public static bool IsMock(IParameterSymbol parameter) =>
         parameter.Type is { IsReferenceType: true } and not ITypeParameterSymbol &&
-        parameter.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.MockAttribute);
+        parameter.GetAttributes().Any(attribute => MockAttributeNames.IsMockAttribute(attribute.AttributeClass?.ToDisplayString()));
 
     /// <summary>
     /// The bootstrap and scope of the class or assembly container of a test that has <c>[Mock]</c>

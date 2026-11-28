@@ -26,5 +26,10 @@
   </ItemGroup>
   <!-- end-snippet -->
 
+  <!-- DependencyModulesMockTests.cs uses its [Mock]. -->
+  <ItemGroup>
+    <PackageReference Include="DependencyModules.Testing" />
+  </ItemGroup>
+
   <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" />
 </Project>
