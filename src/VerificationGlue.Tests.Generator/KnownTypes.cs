@@ -18,11 +18,15 @@ internal static class KnownTypes
     public const string ITestDataSource = "VerificationGlue.Tests.ITestDataSource";
     public const string NameFormatterAttribute = "VerificationGlue.Tests.NameFormatterAttribute";
     public const string DefaultNameFormatter = "global::VerificationGlue.Tests.DefaultNameFormatter";
-    public const string MockAttribute = "VerificationGlue.Mocks.MockAttribute";
     public const string FromKeyedServicesAttribute = "Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute";
     public const string ServiceCollectionNamespace = "VerificationGlue.Tests.DependencyInjection";
     public const string ServiceCollectionAttribute = "ServiceCollectionAttribute";
     public const string DependencyModulesRuntime = "DependencyModules.Runtime";
+    public const string IDependencyModule = "DependencyModules.Runtime.Interfaces.IDependencyModule";
+    public const string IDependencyModuleProvider = "DependencyModules.Runtime.Interfaces.IDependencyModuleProvider";
+    public const string IModuleEnvironmentProvider = "DependencyModules.Runtime.Interfaces.IModuleEnvironmentProvider";
+    public const string DependencyModuleAttribute = "DependencyModules.Runtime.Attributes.DependencyModuleAttribute";
+    public const string ServiceCollectionContainerBuilderExtensions = "Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions";
 
     public static readonly ITypeDefinition TestParameter = TypeDefinition.Get("VerificationGlue.Tests", "TestParameter");
     public static readonly ITypeDefinition Mock = TypeDefinition.Get("VerificationGlue.Mocks", "Mock");

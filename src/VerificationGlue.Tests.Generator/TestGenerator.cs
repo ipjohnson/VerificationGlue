@@ -59,8 +59,20 @@ public sealed class TestGenerator : IIncrementalGenerator
             output.AddSource(TestEmitter.HintName(pair.Left.Class), TestEmitter.Emit(pair.Left, pair.Right)));
 
         var assemblyAttributes = context.CompilationProvider
-            .Combine(tests.Collect().Select(static (entries, _) => entries.Any(entry => entry.ConstructsUnresolved)))
+            .Combine(tests.Collect().Select(static (entries, _) => entries.Select(entry => entry.ConstructsUnresolved).DefaultIfEmpty().Max()))
             .Select(static (pair, _) => AttributeMaterializer.Materialize(pair.Left.Assembly.GetAttributes(), pair.Left, pair.Right));
+
+        var usesModules = tests.Collect()
+            .Select(static (entries, _) => entries.Any(entry => entry.Method.Container?.Kind == ContainerKind.Modules));
+        var environments = context.CompilationProvider
+            .Select(static (compilation, _) => ModuleDiscovery.HasEnvironments(compilation));
+        context.RegisterSourceOutput(usesModules.Combine(environments), static (output, pair) =>
+        {
+            if (pair.Left)
+            {
+                output.AddSource(TestEmitter.DependencyModulesHintName, TestEmitter.EmitDependencyModules(pair.Right));
+            }
+        });
 
         context.RegisterSourceOutput(
             assemblyAttributes.Combine(tests.Collect().Select(static (entries, _) => entries.Length > 0)),

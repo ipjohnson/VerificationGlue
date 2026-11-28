@@ -330,6 +330,26 @@ public class MockAnalyzerSpecs
     }
 
     [VerifyTest]
+    public void The_DependencyModules_Mock_attribute_marks_a_mock_like_Mock_with_no_build_property(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            namespace DependencyModules.Testing.Attributes;
+
+            public sealed class MockAttribute : Attribute;
+
+            public class Tests
+            {
+                public void Run([Mock] ICalculator calc, [Mock] Point point)
+                {
+                    calc.Setup().Add(1, 2).Returns(3);
+                }
+            }
+            """, generate: true);
+
+        Assert.Equal(["Error VGM0001 line 7 'Mock': 'Point' cannot be mocked: it is a struct"], diagnostics);
+    }
+
+    [VerifyTest]
     public void An_attribute_not_named_in_VerificationGlueMockAttribute_marks_nothing(CancellationToken cancellationToken)
     {
         var diagnostics = Analyze(cancellationToken, """

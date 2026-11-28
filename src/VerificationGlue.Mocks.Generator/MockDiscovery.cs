@@ -3,6 +3,7 @@ using CSharpAuthor.Collections;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using VerificationGlue.Shared;
 
 namespace VerificationGlue.Mocks.Generator;
 
@@ -16,7 +17,8 @@ internal enum ArgKind
 /// <summary>Recognises the runtime's members and the places that name a type to mock. The generator and the analyzer share it.</summary>
 internal static class MockDiscovery
 {
-    public const string MockAttribute = "VerificationGlue.Mocks.MockAttribute";
+    public const string MockAttribute = MockAttributeNames.VerificationGlue;
+    public const string DependencyModulesMockAttribute = MockAttributeNames.DependencyModules;
     public const string GenerateMockAttribute = "VerificationGlue.Mocks.GenerateMockAttribute";
 
     /// <summary>The <c>VerificationGlueMockAttribute</c> items, joined with semicolons by <c>buildTransitive/VerificationGlue.Mocks.targets</c>.</summary>
@@ -33,7 +35,7 @@ internal static class MockDiscovery
         var names = text
             .Split(';')
             .Select(name => name.Trim())
-            .Where(name => name.Length > 0 && name != MockAttribute)
+            .Where(name => name.Length > 0 && !MockAttributeNames.IsMock(name))
             .Distinct(System.StringComparer.Ordinal)
             .OrderBy(name => name, System.StringComparer.Ordinal)
             .ToArray();

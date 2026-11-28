@@ -12,14 +12,15 @@ namespace VerificationGlue.Tests.Generator;
 /// Reports the <c>[VerifyTest]</c> methods the runner cannot call (VGT0004), the attributes the
 /// registration leaves out (VGT0006), test IDs that two tests share (VGT0001), <c>[Row]</c> values
 /// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups
-/// (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), and tests with <c>[Mock]</c> parameters under a shared container that cannot take
-/// overrides (VGT0008).
+/// (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c> parameters under a shared container that cannot take
+/// overrides (VGT0008), and containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
 {
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized, Diagnostics.SharedContainerWithoutChildOverrides];
+        [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
+            Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -82,6 +83,11 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 if (TestDiscovery.SharedContainerWithoutChildOverrides(method, compilation) is { } shared)
                 {
                     symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.SharedContainerWithoutChildOverrides, location, method.Name, shared.Bootstrap, shared.Scope));
+                }
+
+                if (TestDiscovery.Container(method, compilation) is { Problem: { } problem, Reason: { } why })
+                {
+                    symbol.ReportDiagnostic(Diagnostic.Create(problem, location, method.Name, why));
                 }
 
                 Check(method.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(method, compilation));
@@ -183,7 +189,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         ConcurrentDictionary<SyntaxReference, byte> reported,
         System.Action<Diagnostic> report,
         CancellationToken cancellationToken,
-        bool fromSyntax = false)
+        UnresolvedAttributes fromSyntax = UnresolvedAttributes.None)
     {
         foreach (var attribute in attributes)
         {

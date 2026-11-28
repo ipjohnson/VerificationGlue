@@ -112,7 +112,7 @@ file static class OrderTests_Tests
 
 Points to note:
 
-- Every attribute on the test method, its class and its assembly is materialised as a `new XAttribute(args)` expression, except attributes from `System` namespaces. The generator does not need to understand an attribute to pass it through. Extension points find the ones they care about with `OfType<T>()`, without reflection. An attribute is skipped and reported as VGT0006, with the reason, when the generated file cannot access it, such as an `internal` attribute from another assembly, when its arguments cannot be written as C#, or when another generator produces its type, which this generator cannot see. When `DependencyModules.Runtime` is referenced and a `ServiceCollectionAttribute` applies to the test, an unresolved `[X(args)]` is written from its syntax as `new global::Ns.XAttribute(args)`, where `Ns` is the namespace of the type `X` at the usage.
+- Every attribute on the test method, its class and its assembly is materialised as a `new XAttribute(args)` expression, except attributes from `System` namespaces. The generator does not need to understand an attribute to pass it through. Extension points find the ones they care about with `OfType<T>()`, without reflection. An attribute is skipped and reported as VGT0006, with the reason, when the generated file cannot access it, such as an `internal` attribute from another assembly, when its arguments cannot be written as C#, or when another generator produces its type, which this generator cannot see. When `DependencyModules.Runtime` is referenced and a `ServiceCollectionAttribute` applies to the test, an unresolved `[X(args)]` is written from its syntax as `new global::Ns.XAttribute(args)`, where `Ns` is the namespace of the type `X` at the usage. When the test has a DependencyModules container, the same is done for an `[X(args)]` whose `X` is a class marked `[DependencyModule]`, and only when its positional arguments fit a public constructor of `X`.
 - `Totals__Verified` is the rewritten copy from `VerificationGlue`. The generator calls it only when tier 3 is enabled and the shared `WillRewrite` function returns true; both generators use the same setting. Otherwise it calls `Totals` and the test gets tier 2 messages. See the contract in `docs/design/verification-glue.md`.
 - `[Mock]` parameters become `Mock.Of<T>()` calls. The test generator never names a generated mock class, because it cannot see the mock generator's output.
 - Mocks are registered as overrides before the container is built, so the system under test receives the same instance as the parameter. A `[Mock]` parameter that also carries `[FromKeyedServices(key)]` registers its mock under that key.
@@ -197,9 +197,21 @@ A child of a shared container, under `Scope = Class` or `Scope = Assembly`, can 
 
 ### DependencyModules modules
 
-No adapter package exists. `VerificationGlue.Tests.DependencyInjection` wires DependencyModules when the test project references `DependencyModules.Runtime`, and no VerificationGlue package references DependencyModules. `[SutModule]` in the example is the application's own module, declared as `[DependencyModule] public partial class SutModule`. Under `[ServiceCollection]`, placing it on the assembly, a test class or a method adds that module's registrations to the test's container.
+No adapter package exists, and no VerificationGlue package references DependencyModules. `[SutModule]` in the example is the application's own module, declared as `[DependencyModule] public partial class SutModule`. A module attribute on the assembly, a test class or a method gives the test a container with that module's registrations. `docs/design/verificationglue.md` in ipjohnson/DependencyModules is the design. Its Part 1, Part 2, Part 4 and Part 7 are built. The Testing mode of its Part 3 and Part 5, which needs DependencyModules.Testing 1.8.0, is not.
 
-Three parts do this:
+The Tests generator decides each test's container in this order. `TestDiscovery.Container` holds the rule, and `TestAnalyzer` calls it too.
+
+1. The narrowest `[Container<T>]` wins: the method's, then the class's, then the assembly's. A `T` that implements `ITestContainerBootstrap` is built by `T.BuildAsync`. A recognized module attribute still reaches it in `context.Attributes`. A `T` that implements `IDependencyModule`, or is a class marked `[DependencyModule]`, gets the module container with `new T()` as its first module. When `T` has no public parameterless constructor, a `[T(...)]` on the method, the class or the assembly must supply it. The module attributes in scope load with `T`, and `AddModules` removes a module that both name. `[ServiceCollection]` is a `[Container<T>]` and takes this path.
+2. Otherwise each recognizer is asked. The DependencyModules recognizer claims a test when an attribute on the method, the class or the assembly implements `IDependencyModuleProvider`, or is unresolved and its name finds a class marked `[DependencyModule]` whose `GenerateAttribute` is not `false`. The container is the module container with no first module.
+3. Two recognizers that claim one test are VGT0010. Only one recognizer exists, so today VGT0010 reports only a `T` that is both a bootstrap and a module. VGT0009 reports a `T` that is neither, a module `T` whose constructor needs arguments that no attribute supplies, a module container without `Microsoft.Extensions.DependencyInjection`, and a module `T` with `Scope = Class` or `Scope = Assembly`. The runner fails a test whose `ContainerAttribute` has no generated build call with a message that starts with `VGT0009:`, and the module container fails a shared scope the same way.
+
+The module container is `VerificationGlue.Tests.Generated.DependencyModulesContainer`, which the Tests generator writes once per assembly in `VerificationGlue.Tests.DependencyModules.g.cs` when some test uses it. This is the Runtime mode of the design. It is built for each test. It reads the narrowest `IModuleEnvironmentProvider` in the test's attributes, adds the modules with that environment in one `AddModules` call, registers the overrides as instances, and calls `BuildServiceProvider()`. `IModuleEnvironmentProvider.ProvideEnvironment` takes a `MethodInfo`, so a test with a module container gets a `method:` lookup, a typed `typeof(X).GetMethod(name, flags, types)` call. That lookup is the one reflection call of this design, and Native AOT keeps the method because its name and types are constants.
+
+`[ServiceCollection]` with modules stays the explicit form, and it builds the same container. Its module source applies the environment the same way, so a test gets the same services whichever attribute it uses. `ServiceCollection_and_the_module_attribute_alone_give_the_same_services` in `test/VerificationGlue.Tests.Generator.Specs/DependencyModulesSpecs.cs` checks it. The differences are what `[ServiceCollection]` adds: `Configure` methods from `[ServiceCollection<T>]`, and `Scope = Class` and `Scope = Assembly`. The Tests generator writes a `method:` lookup for a `[ServiceCollection]` test too when `IModuleEnvironmentProvider` resolves.
+
+DependencyModules.Testing's `[Mock]` is a VerificationGlue mock. The Tests generator and the mocks generator read both names from `src/Shared.Generator/MockAttributeNames.cs`. A file that imports both `VerificationGlue.Mocks` and `DependencyModules.Testing.Attributes` still gets CS0104 on `[Mock]`, which is ipjohnson/VerificationGlue#196.
+
+Under `[ServiceCollection]`, three parts wire the modules:
 
 - The Tests generator writes each attribute it cannot resolve from its syntax when `DependencyModules.Runtime` is referenced and a `ServiceCollectionAttribute` applies to the test. A module declared in the test project gets its `{Name}Attribute` class from the DependencyModules generator, which no other generator can see, so this is how such an attribute reaches `TestContainerContext.Attributes`. The rule is under "Generated code".
 - The generator of `VerificationGlue.Tests.DependencyInjection` writes a source into the test project and registers it with `ServiceCollectionRegistry.AddSource`. The source names the DependencyModules types, so the package does not. It reads the attributes and adds each `IDependencyModuleProvider` through `GetModule()`, each `IDependencyModule`, and `new T()` for each `[ServiceCollection<T>]` whose `T` is a module. `T` is a module when it implements `IDependencyModule` or is a class marked `[DependencyModule]`. It passes them all to one `AddModules` call, which removes duplicate modules and their dependencies. The module's own generated attribute maps its constructor arguments and properties in `GetModule()`.
@@ -209,7 +221,7 @@ Modules are applied from the assembly to the class to the method, as `Dependency
 
 A test project that does not reference DependencyModules gets no module source, and its generated code names no DependencyModules type. `samples/TestsDependencyModules` and `samples/ModulesShop` test both a referenced module and one declared in the test project. `samples/ModulesConsumer` publishes with Native AOT in `eng/pack-and-consume.sh`.
 
-DependencyModules.Testing is not wired. Its attributes, such as `[TestExport]`, environments, startup and `[Shared]`, are ipjohnson/VerificationGlue#195. Its `[Mock]` is ipjohnson/VerificationGlue#196.
+DependencyModules.Testing is not wired apart from its `[Mock]`. Its other attributes, such as `[TestExport]`, startup and `[Shared]`, are ipjohnson/VerificationGlue#195.
 
 ## Parameters
 
@@ -300,6 +312,8 @@ Every interface is public and versioned with the package. A breaking change to a
 | VGT0006 | Warning | An attribute that cannot be materialised, so extension points will not see it, with the reason |
 | VGT0007 | Error | The referenced `VerificationGlue` has a different version from `VerificationGlue.Tests` |
 | VGT0008 | Error | A test with `[Mock]` parameters or other overrides under a shared container whose bootstrap does not implement `ISupportsChildOverrides` |
+| VGT0009 | Error | A test's container that cannot be wired, such as `[Container<string>]` |
+| VGT0010 | Error | A test's container that can be wired more than one way, such as a `T` that is both a bootstrap and a module |
 | VGT1001 | Error, under `dotnet test` only | `global.json` lacks the MTP test runner setting |
 
 ## Versioning
@@ -395,7 +409,10 @@ Needs: Phase 2 and `mocks.md` Phase 1. "DependencyModules modules" under "Contai
 - [x] The Tests generator writes an attribute that another generator produces from its syntax, so a module declared in the test project reaches the container.
 - [x] A module attribute on the assembly, a class or a method adds the module's services, from a referenced project and from the test project. `[ServiceCollection<T>]` names a module, and a `[Mock]` parameter reaches the module's services. `samples/TestsDependencyModules` runs each case, and `samples/ModulesConsumer` runs them under Native AOT.
 - [x] Pages: `docs/guide/service-collection.md` and `docs/diagnostics/VGD0001.md`.
-- [ ] DependencyModules.Testing attributes such as `[TestExport]` (ipjohnson/VerificationGlue#195), and its `[Mock]` (ipjohnson/VerificationGlue#196).
+- [x] A module attribute alone gives a test a module container, with its `[Mock]` parameters and the environment of the narrowest `IModuleEnvironmentProvider`. `[Container<T>]` names a module. `[ServiceCollection]` builds the same container. VGT0009 and VGT0010 (ipjohnson/VerificationGlue#206).
+- [x] DependencyModules.Testing's `[Mock]` is a VerificationGlue mock (ipjohnson/VerificationGlue#206).
+- [ ] The alias for CS0104 on `[Mock]` (ipjohnson/VerificationGlue#196).
+- [ ] DependencyModules.Testing attributes such as `[TestExport]` (ipjohnson/VerificationGlue#195).
 - [ ] The migration guide from `DependencyModules.xUnit`.
 
 ## Risks and open questions

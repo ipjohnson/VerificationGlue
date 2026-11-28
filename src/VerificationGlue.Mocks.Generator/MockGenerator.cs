@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
+using VerificationGlue.Shared;
 
 namespace VerificationGlue.Mocks.Generator;
 
@@ -43,6 +44,15 @@ public sealed class MockGenerator : IIncrementalGenerator
             .Select(static (model, _) => model!)
             .WithTrackingName(DiscoveryStep);
 
+        var dependencyModulesAttributed = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
+                MockDiscovery.DependencyModulesMockAttribute,
+                static (node, _) => node is ParameterSyntax or PropertyDeclarationSyntax or VariableDeclaratorSyntax,
+                static (syntax, _) => Build(MockDiscovery.TypeOfTarget(syntax.TargetSymbol), syntax.SemanticModel.Compilation))
+            .Where(static model => model is not null)
+            .Select(static (model, _) => model!)
+            .WithTrackingName(DiscoveryStep);
+
         var hostAttributeNames = context.AnalyzerConfigOptionsProvider
             .Select(static (options, _) => MockDiscovery.ReadMockAttributes(options.GlobalOptions));
 
@@ -68,7 +78,10 @@ public sealed class MockGenerator : IIncrementalGenerator
             .Select(static (options, _) => RecursiveMocks.ReadDepth(options.GlobalOptions));
 
         var mocks = calls.Collect()
-            .Combine(attributed.Collect().Combine(hostAttributed.Collect()).Select(static (pair, _) => pair.Left.AddRange(pair.Right)))
+            .Combine(attributed.Collect()
+                .Combine(dependencyModulesAttributed.Collect())
+                .Combine(hostAttributed.Collect())
+                .Select(static (pair, _) => pair.Left.Left.AddRange(pair.Left.Right).AddRange(pair.Right)))
             .Combine(assembly.Collect())
             .Combine(depth)
             .Combine(context.CompilationProvider)
@@ -137,7 +150,7 @@ public sealed class MockGenerator : IIncrementalGenerator
             }
 
             var name = attributeType.ToDisplayString();
-            return name != MockDiscovery.MockAttribute &&
+            return !MockAttributeNames.IsMock(name) &&
                 MockDiscovery.TypeOfTarget(MockDiscovery.TargetOf(attribute, syntax.SemanticModel, token)) is { } type
                 ? new HostAttribute(name, type, syntax.SemanticModel.Compilation)
                 : null;

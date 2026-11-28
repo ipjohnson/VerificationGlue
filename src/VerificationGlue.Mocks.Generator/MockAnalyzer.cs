@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
+using VerificationGlue.Shared;
 
 namespace VerificationGlue.Mocks.Generator;
 
@@ -121,7 +122,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
             return;
         }
 
-        if ((name != MockDiscovery.MockAttribute && !state.HostAttributes.Contains(name)) || !MockDiscovery.IsAttributeOnMockTarget(attribute))
+        if ((!MockAttributeNames.IsMock(name) && !state.HostAttributes.Contains(name)) || !MockDiscovery.IsAttributeOnMockTarget(attribute))
         {
             return;
         }

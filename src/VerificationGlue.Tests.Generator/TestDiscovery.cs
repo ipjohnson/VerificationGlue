@@ -92,10 +92,13 @@ internal static class TestDiscovery
                 .OrderByDescending(constructor => constructor.Parameters.Length)
                 .FirstOrDefault();
 
-    /// <summary>True for a <c>[Mock]</c> parameter whose type <c>Mock.Of&lt;T&gt;()</c> accepts.</summary>
+    /// <summary>
+    /// True for a parameter marked with VerificationGlue's or DependencyModules.Testing's <c>[Mock]</c>
+    /// whose type <c>Mock.Of&lt;T&gt;()</c> accepts.
+    /// </summary>
     public static bool IsMock(IParameterSymbol parameter) =>
         parameter.Type is { IsReferenceType: true } and not ITypeParameterSymbol &&
-        parameter.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.MockAttribute);
+        parameter.GetAttributes().Any(attribute => attribute.AttributeClass is { } type && MockAttributeNames.IsMock(type.ToDisplayString()));
 
     /// <summary>
     /// The bootstrap and scope of the class or assembly container of a test that has <c>[Mock]</c>
@@ -117,8 +120,10 @@ internal static class TestDiscovery
         }
 
         var container = FindContainer(method.GetAttributes()) ?? FindContainer(method.ContainingType.GetAttributes()) ?? FindContainer(compilation.Assembly.GetAttributes());
-        if (container is null || Bootstrap(container.AttributeClass) is not { } bootstrap)
+        if (container is null || Bootstrap(container.AttributeClass) is not { } bootstrap ||
+            (ModuleDiscovery.HasModules(compilation) && ModuleDiscovery.IsModule(bootstrap)))
         {
+            // VGT0009 reports a shared module container.
             return null;
         }
 
@@ -135,40 +140,66 @@ internal static class TestDiscovery
     }
 
     /// <summary>
-    /// True when the attributes of <paramref name="method"/> are written from syntax when their class is
-    /// unresolved: <c>DependencyModules.Runtime</c> is referenced and a <c>ServiceCollectionAttribute</c>
-    /// applies to the test from the method, its class or the assembly.
+    /// Which unresolved attributes of <paramref name="method"/> are written from syntax. With
+    /// <c>DependencyModules.Runtime</c> referenced, a test under a <c>ServiceCollectionAttribute</c> on the
+    /// method, its class or the assembly writes each attribute whose name finds one type, and a test with a
+    /// DependencyModules container writes each attribute whose name finds a module class.
     /// </summary>
-    public static bool ConstructsUnresolved(IMethodSymbol method, Compilation compilation) =>
-        ReferencesDependencyModules(compilation) &&
-        (HasServiceCollection(method.GetAttributes()) || HasServiceCollection(method.ContainingType.GetAttributes()) || HasServiceCollection(compilation.Assembly.GetAttributes()));
-
-    /// <summary>
-    /// The same rule for the attributes of <paramref name="type"/>, which all of its tests share: true
-    /// when it holds for any of its <c>[VerifyTest]</c> methods.
-    /// </summary>
-    public static bool ConstructsUnresolved(INamedTypeSymbol type, Compilation compilation) =>
-        ReferencesDependencyModules(compilation) &&
-        (HasServiceCollection(type.GetAttributes()) || HasServiceCollection(compilation.Assembly.GetAttributes()) ||
-            type.GetMembers().OfType<IMethodSymbol>().Any(method =>
-                HasServiceCollection(method.GetAttributes()) && method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.VerifyTestAttribute)));
-
-    /// <summary>
-    /// The same rule for the assembly's attributes, which every test shares: true when it holds for any
-    /// runnable <c>[VerifyTest]</c> method of the compilation.
-    /// </summary>
-    public static bool ConstructsUnresolved(Compilation compilation)
+    public static UnresolvedAttributes ConstructsUnresolved(IMethodSymbol method, Compilation compilation)
     {
         if (!ReferencesDependencyModules(compilation))
         {
-            return false;
+            return UnresolvedAttributes.None;
+        }
+
+        if (HasServiceCollection(method.GetAttributes()) || HasServiceCollection(method.ContainingType.GetAttributes()) || HasServiceCollection(compilation.Assembly.GetAttributes()))
+        {
+            return UnresolvedAttributes.AnyType;
+        }
+
+        return Container(method, compilation).Kind == ContainerKind.Modules ? UnresolvedAttributes.Modules : UnresolvedAttributes.None;
+    }
+
+    /// <summary>
+    /// The same rule for the attributes of <paramref name="type"/>, which all of its tests share: the
+    /// largest value of its <c>[VerifyTest]</c> methods.
+    /// </summary>
+    public static UnresolvedAttributes ConstructsUnresolved(INamedTypeSymbol type, Compilation compilation)
+    {
+        if (!ReferencesDependencyModules(compilation))
+        {
+            return UnresolvedAttributes.None;
+        }
+
+        var result = UnresolvedAttributes.None;
+        foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
+        {
+            if (IsTest(method) && ConstructsUnresolved(method, compilation) is var mode && mode > result)
+            {
+                result = mode;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The same rule for the assembly's attributes, which every test shares: the largest value of the
+    /// runnable <c>[VerifyTest]</c> methods of the compilation.
+    /// </summary>
+    public static UnresolvedAttributes ConstructsUnresolved(Compilation compilation)
+    {
+        if (!ReferencesDependencyModules(compilation))
+        {
+            return UnresolvedAttributes.None;
         }
 
         if (HasServiceCollection(compilation.Assembly.GetAttributes()))
         {
-            return true;
+            return UnresolvedAttributes.AnyType;
         }
 
+        var result = UnresolvedAttributes.None;
         var types = new Stack<INamespaceOrTypeSymbol>();
         types.Push(compilation.Assembly.GlobalNamespace);
         while (types.Count > 0)
@@ -180,21 +211,30 @@ internal static class TestDiscovery
                     types.Push(container);
                 }
 
-                if (member is IMethodSymbol method &&
-                    method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.VerifyTestAttribute) &&
-                    WhyNotRunnable(method) is null &&
-                    ConstructsUnresolved(method, compilation))
+                if (member is IMethodSymbol method && IsTest(method) && WhyNotRunnable(method) is null &&
+                    ConstructsUnresolved(method, compilation) is var mode && mode > result)
                 {
-                    return true;
+                    result = mode;
+                    if (result == UnresolvedAttributes.AnyType)
+                    {
+                        return result;
+                    }
                 }
             }
         }
 
-        return false;
+        return result;
     }
+
+    private static bool IsTest(IMethodSymbol method) =>
+        method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.VerifyTestAttribute);
 
     private static bool ReferencesDependencyModules(Compilation compilation) =>
         compilation.ReferencedAssemblyNames.Any(identity => identity.Name == KnownTypes.DependencyModulesRuntime);
+
+    /// <summary>True when <paramref name="attribute"/> is, or derives from, <c>ServiceCollectionAttribute</c> or <c>ServiceCollectionAttribute&lt;T&gt;</c>.</summary>
+    private static bool IsServiceCollection(AttributeData? attribute) =>
+        attribute is not null && HasServiceCollection([attribute]);
 
     /// <summary>True when one of <paramref name="attributes"/> is, or derives from, <c>ServiceCollectionAttribute</c> or <c>ServiceCollectionAttribute&lt;T&gt;</c>.</summary>
     private static bool HasServiceCollection(ImmutableArray<AttributeData> attributes) =>
@@ -212,36 +252,158 @@ internal static class TestDiscovery
         });
 
     /// <summary>
-    /// The binding that builds the container of <paramref name="method"/>, from the narrowest
-    /// <c>[Container&lt;T&gt;]</c> that the registration creates: the method's, then the class's, then the
-    /// assembly's. The runner picks the same attribute from the created attributes. Null when none
-    /// applies, or when its <c>T</c> is not an <c>ITestContainerBootstrap</c> that the registration can access.
+    /// The recognizers that give a test with no <c>[Container&lt;T&gt;]</c> a container. Each returns true
+    /// when it claims the test. Two that claim one test are VGT0010.
     /// </summary>
-    public static ContainerBindingModel? ContainerBinding(IMethodSymbol method, Compilation compilation, TypeNames names)
+    private static readonly (string Name, System.Func<IMethodSymbol, Compilation, bool> Claims)[] Recognizers =
+    [
+        ("DependencyModules", ClaimsModules),
+    ];
+
+    /// <summary>
+    /// The container of <paramref name="method"/>. The narrowest <c>[Container&lt;T&gt;]</c> that the
+    /// registration creates decides first: the method's, then the class's, then the assembly's. The
+    /// runner picks the same attribute from the created attributes. A bootstrap <c>T</c> is built by its
+    /// <c>BuildAsync</c>, and a DependencyModules module <c>T</c> by the module container. Without one, the
+    /// recognizers are asked. The decision holds a VGT0009 or VGT0010 reason when the container cannot be wired.
+    /// </summary>
+    public static ContainerDecision Container(IMethodSymbol method, Compilation compilation)
     {
         var attribute = Created(method.GetAttributes()) ?? Created(method.ContainingType.GetAttributes()) ?? Created(compilation.Assembly.GetAttributes());
-        if (attribute is null ||
-            Bootstrap(attribute.AttributeClass) is not INamedTypeSymbol bootstrap ||
-            !compilation.IsSymbolAccessibleWithin(bootstrap, compilation.Assembly) ||
-            bootstrap.AllInterfaces.FirstOrDefault(type => type.ToDisplayString() == KnownTypes.ITestContainerBootstrap) is not { } contract ||
-            contract.GetMembers("BuildAsync").FirstOrDefault() is not { IsStatic: true } build)
+        if (attribute is not null)
         {
-            return null;
+            return Explicit(method, attribute, Bootstrap(attribute.AttributeClass)!, compilation);
         }
 
-        var implementation = bootstrap.FindImplementationForInterfaceMember(build);
-        var isDirect = implementation is IMethodSymbol { MethodKind: MethodKind.Ordinary, Name: "BuildAsync" } &&
-            compilation.IsSymbolAccessibleWithin(implementation, compilation.Assembly);
-        return new ContainerBindingModel(
-            names.Write(bootstrap),
-            !isDirect,
-            bootstrap.AllInterfaces.Any(type => type.ToDisplayString() == KnownTypes.ISupportsChildOverrides));
+        var claims = Recognizers.Where(recognizer => recognizer.Claims(method, compilation)).Select(recognizer => recognizer.Name).ToList();
+        if (claims.Count > 1)
+        {
+            return ContainerDecision.Ambiguous(
+                $"the {string.Join(" and the ", claims)} recognizers both claim it. Name its container with [Container<T>]");
+        }
+
+        if (claims.Count == 0)
+        {
+            return ContainerDecision.None;
+        }
+
+        return ModuleContainer(compilation, null, ContainerDecision.Modules(null));
 
         AttributeData? Created(ImmutableArray<AttributeData> attributes) =>
             attributes.LastOrDefault(candidate =>
                 Bootstrap(candidate.AttributeClass) is not null &&
                 !AttributeMaterializer.IsSkipped(candidate) &&
                 AttributeMaterializer.WhyNotMaterialized(candidate, compilation) is null);
+    }
+
+    private static ContainerDecision Explicit(IMethodSymbol method, AttributeData attribute, ITypeSymbol type, Compilation compilation)
+    {
+        var name = type.ToDisplayString();
+        var contract = type.AllInterfaces.FirstOrDefault(candidate => candidate.ToDisplayString() == KnownTypes.ITestContainerBootstrap);
+        var isModule = ModuleDiscovery.HasModules(compilation) && ModuleDiscovery.IsModule(type);
+        if (contract is not null && isModule)
+        {
+            return ContainerDecision.Ambiguous(
+                $"{name} is both an ITestContainerBootstrap and a DependencyModules module. Name a type that is one of them in [Container<T>]",
+                attribute);
+        }
+
+        if (contract is null && !isModule)
+        {
+            return ContainerDecision.Unwired($"{name} is neither an ITestContainerBootstrap nor a DependencyModules module", attribute);
+        }
+
+        if (type is not INamedTypeSymbol named || !compilation.IsSymbolAccessibleWithin(named, compilation.Assembly))
+        {
+            return ContainerDecision.Unwired($"the generated registration cannot access {name}", attribute);
+        }
+
+        if (contract is not null)
+        {
+            if (contract.GetMembers("BuildAsync").FirstOrDefault() is not { IsStatic: true } build)
+            {
+                return ContainerDecision.Unwired($"{name} has no static BuildAsync method", attribute);
+            }
+
+            var implementation = named.FindImplementationForInterfaceMember(build);
+            var isDirect = implementation is IMethodSymbol { MethodKind: MethodKind.Ordinary, Name: "BuildAsync" } &&
+                compilation.IsSymbolAccessibleWithin(implementation, compilation.Assembly);
+            return ContainerDecision.Bootstrap(
+                named,
+                !isDirect,
+                named.AllInterfaces.Any(candidate => candidate.ToDisplayString() == KnownTypes.ISupportsChildOverrides),
+                attribute);
+        }
+
+        if (attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "Scope").Value.Value is int scope and (1 or 2))
+        {
+            return ContainerDecision.Unwired(
+                $"{name} is a DependencyModules module shared with Scope = {(scope == 1 ? "Class" : "Assembly")}, and without DependencyModules.Testing " +
+                "a module container is built for each test. Remove Scope",
+                attribute);
+        }
+
+        if (named is { TypeKind: TypeKind.Class, IsAbstract: false } &&
+            named.InstanceConstructors.Any(constructor =>
+                constructor.Parameters.Length == 0 && constructor.DeclaredAccessibility == Accessibility.Public &&
+                compilation.IsSymbolAccessibleWithin(constructor, compilation.Assembly)))
+        {
+            return ModuleContainer(compilation, attribute, ContainerDecision.Modules(named, attribute));
+        }
+
+        var inScope = method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes());
+        return ModuleDiscovery.HasAttributeFor(named, inScope, compilation)
+            ? ModuleContainer(compilation, attribute, ContainerDecision.Modules(null, attribute))
+            : ContainerDecision.Unwired(
+                $"the module {name} has no public parameterless constructor, and no [{named.Name}(...)] on the method, the class or the assembly supplies its arguments",
+                attribute);
+    }
+
+    /// <summary><paramref name="decision"/>, or VGT0009 when the module container cannot call <c>BuildServiceProvider()</c>.</summary>
+    private static ContainerDecision ModuleContainer(Compilation compilation, AttributeData? attribute, ContainerDecision decision) =>
+        ModuleDiscovery.CanBuild(compilation)
+            ? decision
+            : ContainerDecision.Unwired(
+                "a DependencyModules container calls BuildServiceProvider(), and the project does not reference Microsoft.Extensions.DependencyInjection",
+                attribute);
+
+    /// <summary>The DependencyModules recognizer: a module attribute is on the method, its class or the assembly (Part 1 of the design).</summary>
+    private static bool ClaimsModules(IMethodSymbol method, Compilation compilation) =>
+        ModuleDiscovery.HasModules(compilation) &&
+        method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes())
+            .Any(attribute => !AttributeMaterializer.IsSkipped(attribute) && ModuleDiscovery.IsModuleAttribute(attribute, compilation));
+
+    /// <summary>The binding of <paramref name="decision"/> as the registration writes it, or null when it has none.</summary>
+    private static ContainerBindingModel? Binding(ContainerDecision decision, TypeNames names) =>
+        decision.Kind switch
+        {
+            ContainerKind.Bootstrap => new ContainerBindingModel(ContainerKind.Bootstrap, names.Write(decision.Type!), decision.IsExplicit, decision.SupportsChildOverrides),
+            ContainerKind.Modules => new ContainerBindingModel(ContainerKind.Modules, decision.Type is null ? null : names.Write(decision.Type), false, false),
+            _ => null,
+        };
+
+    /// <summary>
+    /// The lookup of <paramref name="method"/> as a typed <c>GetMethod</c> call, for a container that loads
+    /// DependencyModules modules and passes the method to an <c>IModuleEnvironmentProvider</c>. Null for
+    /// any other container.
+    /// </summary>
+    private static string? MethodLookup(IMethodSymbol method, ContainerDecision decision, Compilation compilation, TypeNames names, IReadOnlyList<ParameterModel> parameters)
+    {
+        var loadsModules = decision.Kind == ContainerKind.Modules ||
+            (decision.Kind == ContainerKind.Bootstrap && IsServiceCollection(decision.Attribute) && ModuleDiscovery.HasEnvironments(compilation));
+        if (!loadsModules)
+        {
+            return null;
+        }
+
+        const string Flags = "global::System.Reflection.BindingFlags";
+        var types = parameters.Count == 0
+            ? "global::System.Type.EmptyTypes"
+            : "new global::System.Type[] { " + string.Join(", ", parameters.Select(parameter => "typeof(" + parameter.Type + ")")) + " }";
+        return "static () => typeof(" + names.Write(method.ContainingType) + ").GetMethod(" +
+            Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(method.Name, quote: true) + ", " +
+            Flags + ".Public | " + Flags + "." + (method.IsStatic ? "Static" : "Instance") + " | " + Flags + ".DeclaredOnly, " +
+            types + ")!";
     }
 
     private static AttributeData? FindContainer(IEnumerable<AttributeData> attributes) =>
@@ -331,7 +493,9 @@ internal static class TestDiscovery
             AttributeMaterializer.Materialize(type.GetAttributes(), compilation, ConstructsUnresolved(type, compilation)));
 
         var fromSyntax = ConstructsUnresolved(method, compilation);
-        var container = ContainerBinding(method, compilation, names);
+        var decision = Container(method, compilation);
+        var container = Binding(decision, names);
+        var lookup = MethodLookup(method, decision, compilation, names, parameters);
 
         var testMethod = new TestMethodModel(
             method.Name,
@@ -353,6 +517,7 @@ internal static class TestDiscovery
             method.GetAttributes().Any(RowSourceReader.IsDataSource),
             Traits(method),
             container,
+            lookup,
             names.Aliases);
 
         return new TestEntry(testClass, testMethod, fromSyntax);

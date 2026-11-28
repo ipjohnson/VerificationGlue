@@ -41,8 +41,9 @@ internal sealed record RowModel(string Uid, EquatableArray<string> Arguments);
 /// <c>[RowSource]</c> or <c>ITestDataSource</c> attributes also registers one test that discovery expands
 /// into its rows; <see cref="Sources"/> holds the <c>[RowSource]</c> members that match it.
 /// <see cref="ExternAliases"/> are the extern aliases its type names use, including those of the
-/// constructor parameters. <see cref="Container"/> builds its container, or is null when no
-/// <c>[Container&lt;T&gt;]</c> with a bootstrap applies.
+/// constructor parameters. <see cref="Container"/> builds its container, or is null when the test has
+/// none or it cannot be wired (VGT0009, VGT0010). <see cref="MethodLookup"/> is the C# expression that
+/// finds the method by reflection, written only for a container that needs a <c>MethodInfo</c>.
 /// </summary>
 internal sealed record TestMethodModel(
     string Name,
@@ -64,6 +65,7 @@ internal sealed record TestMethodModel(
     bool HasDataSourceAttributes,
     EquatableArray<TraitModel> Traits,
     ContainerBindingModel? Container,
+    string? MethodLookup,
     EquatableArray<string> ExternAliases)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
@@ -74,11 +76,19 @@ internal sealed record TestMethodModel(
 }
 
 /// <summary>
-/// The <c>TestContainerBinding</c> of a test. <see cref="Bootstrap"/> is the C# type of the bootstrap.
+/// The <c>TestContainerBinding</c> of a test. For a bootstrap, <see cref="Type"/> is its C# type, and
 /// <see cref="IsExplicit"/> is true when it implements <c>BuildAsync</c> explicitly, so the registration
-/// calls it through <c>TestRuntime.BuildContainerAsync&lt;T&gt;</c>.
+/// calls it through <c>TestRuntime.BuildContainerAsync&lt;T&gt;</c>. For a DependencyModules container,
+/// <see cref="Type"/> is the module that <c>[Container&lt;T&gt;]</c> names and the container creates with
+/// <c>new T()</c>, or null when the module attributes in scope supply every module.
 /// </summary>
-internal sealed record ContainerBindingModel(string Bootstrap, bool IsExplicit, bool SupportsChildOverrides);
+internal sealed record ContainerBindingModel(ContainerKind Kind, string? Type, bool IsExplicit, bool SupportsChildOverrides);
+
+internal enum ContainerKind
+{
+    Bootstrap,
+    Modules,
+}
 
 /// <summary>One <c>[Trait]</c> of a test's class or method.</summary>
 internal sealed record TraitModel(string Name, string Value);
@@ -106,9 +116,22 @@ internal sealed record TestClassModel(
 
 /// <summary>
 /// A test method with its class, before the methods are grouped by class. <see cref="ConstructsUnresolved"/>
-/// is true when the assembly's unresolved attributes are written from syntax for this test.
+/// says which of the assembly's unresolved attributes are written from syntax for this test.
 /// </summary>
-internal sealed record TestEntry(TestClassModel Class, TestMethodModel Method, bool ConstructsUnresolved);
+internal sealed record TestEntry(TestClassModel Class, TestMethodModel Method, UnresolvedAttributes ConstructsUnresolved);
+
+/// <summary>
+/// Which unresolved attributes a registration writes from their syntax, as <c>new XAttribute(args)</c>.
+/// A larger value writes more. <see cref="Modules"/> writes an attribute whose name finds a class marked
+/// <c>[DependencyModule]</c>, for a test with a DependencyModules container. <see cref="AnyType"/> also
+/// writes one whose name finds any one type, for a test under <c>[ServiceCollection]</c>.
+/// </summary>
+internal enum UnresolvedAttributes
+{
+    None,
+    Modules,
+    AnyType,
+}
 
 /// <summary>A class and its test methods, in source order. One registration file each.</summary>
 internal sealed record TestClassFile(TestClassModel Class, EquatableArray<TestMethodModel> Methods);

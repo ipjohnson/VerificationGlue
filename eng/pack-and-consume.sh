@@ -248,8 +248,8 @@ if [ "$native_aot" = true ]; then
   [ -x "$modules/publish/ModulesConsumer" ] || [ -f "$modules/publish/ModulesConsumer.exe" ] \
     || fail "the Native AOT publish of ModulesConsumer produced no executable"
   "$modules/publish/ModulesConsumer" || fail "the ModulesConsumer tests failed under Native AOT"
-  "$modules/publish/ModulesConsumer" --list-tests | grep -q "found 4 test(s)" \
-    || fail "the Native AOT binary of ModulesConsumer did not list 4 tests"
+  "$modules/publish/ModulesConsumer" --list-tests | grep -q "found 7 test(s)" \
+    || fail "the Native AOT binary of ModulesConsumer did not list 7 tests"
 fi
 dotnet build "$modules/ModulesConsumer.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$modules/bin/Release/net10.0/ModulesConsumer" || fail "the ModulesConsumer tests failed on the JIT"

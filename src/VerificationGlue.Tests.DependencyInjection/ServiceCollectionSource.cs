@@ -26,7 +26,7 @@ public static class ServiceCollectionSource<T>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ServiceCollectionRegistry
 {
-    private static readonly List<Action<IServiceCollection, IReadOnlyList<Attribute>>> s_sources = [];
+    private static readonly List<Action<IServiceCollection, TestContainerContext>> s_sources = [];
 
     /// <summary>
     /// Registers the call to <c>T.Configure</c>. For a DependencyModules module <c>T</c>, generated code
@@ -40,11 +40,11 @@ public static class ServiceCollectionRegistry
 
     /// <summary>
     /// Registers a source that every container of the package calls before the <c>Configure</c> methods,
-    /// with the collection and the attributes of the container's scope. Generated code calls this.
+    /// with the collection and the context of the container, whose attributes are the scope's. Generated code calls this.
     /// </summary>
     /// <param name="source">Adds services for the attributes it knows.</param>
     [EditorBrowsable(EditorBrowsableState.Never)]
-    public static void AddSource(Action<IServiceCollection, IReadOnlyList<Attribute>> source)
+    public static void AddSource(Action<IServiceCollection, TestContainerContext> source)
     {
         lock (s_sources)
         {
@@ -52,7 +52,7 @@ public static class ServiceCollectionRegistry
         }
     }
 
-    internal static Action<IServiceCollection, IReadOnlyList<Attribute>>[] Sources()
+    internal static Action<IServiceCollection, TestContainerContext>[] Sources()
     {
         lock (s_sources)
         {
