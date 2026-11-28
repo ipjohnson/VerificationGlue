@@ -18,6 +18,8 @@
   <Folder Name="/samples/">
     <Project Path="samples/Billing/Billing.csproj" />
     <Project Path="samples/Messages/Messages.csproj" />
+    <Project Path="samples/MigrateFromDependencyModulesXunit/After/MigrateFromDependencyModulesXunit.After.csproj" />
+    <Project Path="samples/MigrateFromDependencyModulesXunit/Before/MigrateFromDependencyModulesXunit.Before.csproj" />
     <Project Path="samples/MigrateFromXunit/After/MigrateFromXunit.After.csproj" />
     <Project Path="samples/MigrateFromXunit/Before/MigrateFromXunit.Before.csproj" />
     <Project Path="samples/MigrateFromXunit/Checkout/Checkout.csproj" />
@@ -42,6 +44,8 @@
     <Project Path="samples/TestsDependencyModules/TestsDependencyModules.csproj" />
     <Project Path="samples/TestsGettingStarted/TestsGettingStarted.csproj" />
     <Project Path="samples/TestsLifecycle/TestsLifecycle.csproj" />
+    <Project Path="samples/TestsModuleContainers/TestsModuleContainers.csproj" />
+    <Project Path="samples/TestsModuleContainersRuntime/TestsModuleContainersRuntime.csproj" />
     <Project Path="samples/TestsScheduling/TestsScheduling.csproj" />
     <Project Path="samples/VerifyInMSTest/VerifyInMSTest.csproj" />
     <Project Path="samples/VerifyInNUnit/VerifyInNUnit.csproj" />
