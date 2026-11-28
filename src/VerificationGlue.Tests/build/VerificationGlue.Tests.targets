@@ -1,5 +1,16 @@
 <Project>
   <!--
+    DependencyModules.Testing.Attributes and VerificationGlue.Mocks both declare MockAttribute, so [Mock]
+    in a file that imports both is CS0104. A using alias is found before a type that a namespace import
+    brings in, so this alias binds [Mock] to VerificationGlue's attribute in every file. The generators
+    treat both attributes the same. It is here and not in the props so that a project's own
+    VerificationGlueMockAlias=false, which a file that declares its own MockAttribute alias needs, is seen.
+  -->
+  <ItemGroup Condition="'$(VerificationGlueMockAlias)' != 'false'">
+    <Using Include="VerificationGlue.Mocks.MockAttribute" Alias="MockAttribute" />
+  </ItemGroup>
+
+  <!--
     dotnet test runs the VSTest target only when global.json does not select the Microsoft.Testing.Platform
     runner. The CLI reads global.json before it evaluates a project, so a package cannot set it. This target
     runs before MTP's own _MTPBeforeVSTest check and prints the line to add. dotnet build, dotnet run and

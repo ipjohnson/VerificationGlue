@@ -3,6 +3,7 @@ using CSharpAuthor.Collections;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using VerificationGlue.Shared;
 
 namespace VerificationGlue.Mocks.Generator;
 
@@ -16,22 +17,23 @@ internal enum ArgKind
 /// <summary>Recognises the runtime's members and the places that name a type to mock. The generator and the analyzer share it.</summary>
 internal static class MockDiscovery
 {
-    public const string MockAttribute = "VerificationGlue.Mocks.MockAttribute";
+    public const string MockAttribute = MockAttributeNames.VerificationGlue;
     public const string GenerateMockAttribute = "VerificationGlue.Mocks.GenerateMockAttribute";
 
     /// <summary>The <c>VerificationGlueMockAttribute</c> items, joined with semicolons by <c>buildTransitive/VerificationGlue.Mocks.targets</c>.</summary>
     public const string MockAttributesOption = "build_property.VerificationGlueMockAttributes";
 
-    /// <summary>The full names of the other attributes that mark a mock, such as a test framework hook's own <c>[Mock]</c>.</summary>
+    /// <summary>
+    /// The full names of the other attributes that mark a mock, such as a test framework hook's own <c>[Mock]</c>.
+    /// DependencyModules.Testing's <c>[Mock]</c> is always one of them.
+    /// </summary>
     public static EquatableArray<string> ReadMockAttributes(AnalyzerConfigOptions options)
     {
-        if (!options.TryGetValue(MockAttributesOption, out var text))
-        {
-            return new EquatableArray<string>(System.Array.Empty<string>());
-        }
+        options.TryGetValue(MockAttributesOption, out var text);
 
-        var names = text
+        var names = (text ?? "")
             .Split(';')
+            .Append(MockAttributeNames.DependencyModules)
             .Select(name => name.Trim())
             .Where(name => name.Length > 0 && name != MockAttribute)
             .Distinct(System.StringComparer.Ordinal)
