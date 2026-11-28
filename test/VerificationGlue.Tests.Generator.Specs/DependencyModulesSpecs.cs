@@ -18,7 +18,7 @@ namespace VerificationGlue.Tests.Generator.Specs;
 /// </summary>
 public class DependencyModulesSpecs
 {
-    private const string ShopSource = """
+    internal const string ShopSource = """
         using System;
         using System.Collections.Generic;
         using DependencyModules.Runtime.Attributes;
@@ -70,7 +70,7 @@ public class DependencyModulesSpecs
         }
         """;
 
-    private const string Declarations = """
+    internal const string Declarations = """
         using DependencyModules.Runtime.Attributes;
         using DependencyModules.Runtime.Interfaces;
         using Microsoft.Extensions.DependencyInjection;
@@ -292,13 +292,18 @@ public class DependencyModulesSpecs
         }
         """;
 
-    private static readonly MetadataReference[] References =
+    /// <summary>The references of the Testing mode, in which DependencyModules.Testing's <c>ModuleTestComposition</c> builds the container.</summary>
+    internal static readonly MetadataReference[] References =
     [
         MetadataReference.CreateFromFile(typeof(DependencyModules.Runtime.Interfaces.IDependencyModule).Assembly.Location),
         MetadataReference.CreateFromFile(typeof(DependencyModules.Testing.Attributes.MockAttribute).Assembly.Location),
         MetadataReference.CreateFromFile(typeof(IServiceCollection).Assembly.Location),
         MetadataReference.CreateFromFile(typeof(ServiceProvider).Assembly.Location),
+        MetadataReference.CreateFromFile(typeof(Microsoft.Extensions.Logging.ILogger).Assembly.Location),
     ];
+
+    /// <summary>The references of the Runtime mode, without DependencyModules.Testing.</summary>
+    internal static readonly MetadataReference[] RuntimeReferences = [References[0], References[2], References[3]];
 
     /// <summary>The files of src/VerificationGlue.Tests.DependencyInjection, which <c>[ServiceCollection]</c> and <c>ServiceProviderContainer</c> need.</summary>
     private static readonly string[] PackageFiles =
@@ -308,7 +313,7 @@ public class DependencyModulesSpecs
 
     private static readonly Lazy<IIncrementalGenerator[]> DependencyModulesGenerators = new(LoadDependencyModulesGenerators);
 
-    private static readonly Lazy<Library> Shop = new(() => CompileWithDependencyModules("Shop", ShopSource));
+    internal static readonly Lazy<Library> Shop = new(() => CompileWithDependencyModules("Shop", ShopSource));
 
     private static readonly Lazy<Dictionary<string, Func<Task<IReadOnlyList<Exception>>>>> Loaded = new(() =>
         Registrations.Load(Sources(Tests), [Shop.Value], References, Generators()));
@@ -372,7 +377,7 @@ public class DependencyModulesSpecs
                             method: static () => typeof(global::Shop.Tests.ReferencedModuleTests).GetMethod("An_environment_provider_registers_the_gated_service", global::System.Reflection.BindingFlags.Public | global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.DeclaredOnly, new global::System.Type[] { typeof(global::Shop.IAudit), typeof(global::DependencyModules.Runtime.Interfaces.IModuleEnvironment), typeof(global::VerificationGlue.Tests.TestContext) })!,
                             container: new global::VerificationGlue.Tests.TestContainerBinding(
                                 static context => global::VerificationGlue.Tests.Generated.DependencyModulesContainer.BuildAsync(context, null),
-                                supportsChildOverrides: false)));
+                                supportsChildOverrides: true)));
             """.ReplaceLineEndings("\n"),
             referenced);
         Assert.Contains("static () => [new global::Shop.Tests.ReceiptModuleAttribute()]", Tree(output, "Shop.Tests.TestProjectModuleTests.Tests.g.cs"));
@@ -385,7 +390,34 @@ public class DependencyModulesSpecs
         Assert.Contains("static context => global::Shop.Tests.ShopBootstrap.BuildAsync(context)", bootstrap);
         Assert.DoesNotContain("method:", bootstrap);
         Assert.Contains("method: static () => typeof(global::Shop.Tests.ServiceCollectionTests)", Tree(output, "Shop.Tests.ServiceCollectionTests.Tests.g.cs"));
-        Assert.Single(output.SyntaxTrees, tree => tree.FilePath.EndsWith("VerificationGlue.Tests.DependencyModules.g.cs", StringComparison.Ordinal));
+        var assembly = Assert.Single(output.SyntaxTrees, tree => tree.FilePath.EndsWith("VerificationGlue.Tests.DependencyModules.g.cs", StringComparison.Ordinal)).ToString();
+        Assert.Contains("global::DependencyModules.Testing.Impl.ModuleTestComposition.BuildAsync(", assembly);
+        Assert.Contains("global::DependencyModules.Testing.Impl.CurrentTest.Provider ??= new DependencyModulesCurrentTest(null);", assembly);
+    }
+
+    [VerifyTest]
+    public void Without_DependencyModules_Testing_the_registration_writes_the_Runtime_mode_container()
+    {
+        var source = """
+            using Shop;
+            using VerificationGlue.Tests;
+
+            namespace Shop.Tests
+            {
+                [SutModule]
+                public partial class OrderTests
+                {
+                    [VerifyTest]
+                    public void Pays(OrderService sut) { }
+                }
+            }
+            """;
+        var output = Generate(Sources(source), [Shop.Value.Reference, .. RuntimeReferences]);
+
+        Assert.Contains("supportsChildOverrides: false", Tree(output, "Shop.Tests.OrderTests.Tests.g.cs"));
+        var assembly = Tree(output, "VerificationGlue.Tests.DependencyModules.g.cs");
+        Assert.Contains("global::DependencyModules.Runtime.ServiceCollectionExtensions.AddModules(services, environment, modules.ToArray());", assembly);
+        Assert.DoesNotContain("global::DependencyModules.Testing", assembly);
     }
 
     [VerifyTest]
@@ -400,15 +432,25 @@ public class DependencyModulesSpecs
     }
 
     [VerifyTest]
-    [Row("[Container<string>]", "VGT0009", "string is neither an ITestContainerBootstrap nor a DependencyModules module")]
+    [Row("[Container<string>]", "VGT0009", "string is neither an ITestContainerBootstrap nor a DependencyModules module", "", true)]
     [Row("[Container<GreetingModule>]", "VGT0009",
-        "the module Shop.Tests.GreetingModule has no public parameterless constructor, and no [GreetingModule(...)] on the method, the class or the assembly supplies its arguments")]
+        "the module Shop.Tests.GreetingModule has no public parameterless constructor, and no [GreetingModule(...)] on the method, the class or the assembly supplies its arguments",
+        "", true)]
+    [Row("[Container<GreetingModule>(Scope = ContainerScope.Class)]", "VGT0009",
+        "the module Shop.Tests.GreetingModule has no public parameterless constructor, and no [GreetingModule(...)] on the class or the assembly supplies its arguments",
+        "[GreetingModule(\"hi\")]", true)]
+    [Row("[Container<GreetingModule>(Scope = ContainerScope.Assembly)][GreetingModule(\"hi\")]", "VGT0009",
+        "the module Shop.Tests.GreetingModule has no public parameterless constructor, and no [GreetingModule(...)] on the assembly supplies its arguments",
+        "", true)]
     [Row("[Container<SutModule>(Scope = ContainerScope.Class)]", "VGT0009",
-        "Shop.SutModule is a DependencyModules module shared with Scope = Class, and without DependencyModules.Testing a module container is built for each test. Remove Scope")]
+        "Shop.SutModule is a DependencyModules module shared with Scope = Class, and without DependencyModules.Testing a module container is built for each test. Remove Scope",
+        "", false)]
     [Row("[Container<BothModule>]", "VGT0010",
-        "Shop.Tests.BothModule is both an ITestContainerBootstrap and a DependencyModules module. Name a type that is one of them in [Container<T>]")]
-    public async Task A_container_that_cannot_be_wired_one_way_is_reported(string container, string id, string reason)
+        "Shop.Tests.BothModule is both an ITestContainerBootstrap and a DependencyModules module. Name a type that is one of them in [Container<T>]",
+        "", true)]
+    public async Task A_container_that_cannot_be_wired_one_way_is_reported(string container, string id, string reason, string methodAttribute, bool testing)
     {
+        var references = testing ? References : RuntimeReferences;
         var source = $$"""
             using Shop;
             using VerificationGlue.Mocks;
@@ -426,11 +468,12 @@ public class DependencyModulesSpecs
                 public partial class OrderTests
                 {
                     [VerifyTest]
-                    public void Pays([Mock] IClock clock) { }
+                    {{methodAttribute}}
+                    public void Pays([VerificationGlue.Mocks.Mock] IClock clock) { }
                 }
             }
             """;
-        var input = Input(Sources(source), [Shop.Value.Reference, .. References]);
+        var input = Input(Sources(source), [Shop.Value.Reference, .. references]);
 
         var diagnostics = (await Analyze(RunDependencyModules(input))).Where(diagnostic => diagnostic.Id.StartsWith("VGT", StringComparison.Ordinal)).ToList();
 
@@ -438,7 +481,7 @@ public class DependencyModulesSpecs
         Assert.Equal(id, diagnostic.Id);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.EndsWith("'Pays' " + (id == "VGT0009" ? "cannot be wired" : "can be wired more than one way") + ", because " + reason, diagnostic.GetMessage());
-        Assert.DoesNotContain("container:", Tree(Generate(Sources(source), [Shop.Value.Reference, .. References]), "Shop.Tests.OrderTests.Tests.g.cs"));
+        Assert.DoesNotContain("container:", Tree(Generate(Sources(source), [Shop.Value.Reference, .. references]), "Shop.Tests.OrderTests.Tests.g.cs"));
     }
 
     [VerifyTest]
@@ -466,7 +509,7 @@ public class DependencyModulesSpecs
     }
 
     [VerifyTest]
-    public async Task A_shared_module_container_fails_the_test_with_VGT0009()
+    public async Task Without_DependencyModules_Testing_a_shared_module_container_fails_the_test_with_VGT0009()
     {
         var tests = Registrations.Load(
             Sources("""
@@ -489,7 +532,7 @@ public class DependencyModulesSpecs
                 }
                 """),
             [Shop.Value],
-            References,
+            RuntimeReferences,
             Generators());
 
         var failure = Assert.Single(await Assert.Single(tests).Value());
@@ -500,32 +543,32 @@ public class DependencyModulesSpecs
     private static Task<IReadOnlyList<Exception>> Run(string name) =>
         Loaded.Value.Single(test => test.Key.Contains(name, StringComparison.Ordinal)).Value();
 
-    private static IIncrementalGenerator[] Generators() =>
+    internal static IIncrementalGenerator[] Generators() =>
         [.. DependencyModulesGenerators.Value, new MockGenerator(), new TestGenerator(), new ConfigureGenerator()];
 
-    private static IEnumerable<(string Path, string Text)> Sources(string tests) =>
+    internal static IEnumerable<(string Path, string Text)> Sources(string tests) =>
         new[] { ("/repo/Tests/OrderTests.cs", tests), ("/repo/Tests/Declarations.cs", Declarations) }
             .Concat(PackageFiles.Select(file => (file, File.ReadAllText(Path.Combine(GeneratorHarness.RepositoryRoot, "src", "VerificationGlue.Tests.DependencyInjection", file)))));
 
-    private static CSharpCompilation Input(IEnumerable<(string Path, string Text)> sources, IReadOnlyList<MetadataReference> references) =>
+    internal static CSharpCompilation Input(IEnumerable<(string Path, string Text)> sources, IReadOnlyList<MetadataReference> references) =>
         GeneratorHarness.Compilation(sources, [.. references]);
 
     /// <summary>The compilation the analyzer sees: the input with DependencyModules' output and without VerificationGlue's.</summary>
-    private static Compilation RunDependencyModules(Compilation input)
+    internal static Compilation RunDependencyModules(Compilation input)
     {
         GeneratorHarness.Driver(false, DependencyModulesGenerators.Value)
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, CancellationToken.None);
         return output;
     }
 
-    private static Compilation Generate(IEnumerable<(string Path, string Text)> sources, IReadOnlyList<MetadataReference> references)
+    internal static Compilation Generate(IEnumerable<(string Path, string Text)> sources, IReadOnlyList<MetadataReference> references)
     {
         GeneratorHarness.Driver(false, Generators())
             .RunGeneratorsAndUpdateCompilation(Input(sources, references), out var output, out _, CancellationToken.None);
         return output;
     }
 
-    private static Task<ImmutableArray<Diagnostic>> Analyze(Compilation compilation) =>
+    internal static Task<ImmutableArray<Diagnostic>> Analyze(Compilation compilation) =>
         compilation.WithAnalyzers([new TestAnalyzer()]).GetAnalyzerDiagnosticsAsync(CancellationToken.None);
 
     /// <summary>The container each <c>[VerifyTest]</c> method gets, as the test ID, its kind and its type.</summary>
@@ -540,7 +583,7 @@ public class DependencyModulesSpecs
                 : "")
             .ToArray();
 
-    private static string Tree(Compilation output, string hintName) =>
+    internal static string Tree(Compilation output, string hintName) =>
         output.SyntaxTrees.Single(tree => tree.FilePath.EndsWith(hintName, StringComparison.Ordinal)).ToString();
 
     private static Library CompileWithDependencyModules(string name, string source)
