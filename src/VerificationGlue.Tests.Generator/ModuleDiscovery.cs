@@ -31,7 +31,19 @@ internal static class ModuleDiscovery
         compilation.GetTypeByMetadataName(KnownTypes.IModuleEnvironmentProvider) is not null;
 
     /// <summary>
-    /// True when <paramref name="attribute"/> loads a module: its type implements
+    /// True when DependencyModules.Testing's <c>ModuleTestComposition</c> resolves, which it has from 1.8.0.
+    /// Then the module container is built in the Testing mode, which applies the testing attributes and
+    /// supports every scope.
+    /// </summary>
+    public static bool HasTesting(Compilation compilation) =>
+        compilation.GetTypeByMetadataName(KnownTypes.ModuleTestComposition) is not null;
+
+    /// <summary>True when DependencyModules.Testing is referenced but is older than 1.8.0, so its attributes are not applied (VGT0011).</summary>
+    public static bool HasOldTesting(Compilation compilation) =>
+        compilation.GetTypeByMetadataName(KnownTypes.TestExportAttribute) is not null && !HasTesting(compilation);
+
+    /// <summary>
+    /// True when <paramref name="attribute"/> loads a module:its type implements
     /// <c>IDependencyModuleProvider</c>, or it is unresolved and its name finds a module class at the usage.
     /// </summary>
     public static bool IsModuleAttribute(AttributeData attribute, Compilation compilation)

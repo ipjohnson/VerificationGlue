@@ -64,13 +64,15 @@ public sealed class TestGenerator : IIncrementalGenerator
 
         var usesModules = tests.Collect()
             .Select(static (entries, _) => entries.Any(entry => entry.Method.Container?.Kind == ContainerKind.Modules));
-        var environments = context.CompilationProvider
-            .Select(static (compilation, _) => ModuleDiscovery.HasEnvironments(compilation));
-        context.RegisterSourceOutput(usesModules.Combine(environments), static (output, pair) =>
+        var mode = context.CompilationProvider
+            .Select(static (compilation, _) => (Environments: ModuleDiscovery.HasEnvironments(compilation), Testing: ModuleDiscovery.HasTesting(compilation)));
+        context.RegisterSourceOutput(usesModules.Combine(mode), static (output, pair) =>
         {
             if (pair.Left)
             {
-                output.AddSource(TestEmitter.DependencyModulesHintName, TestEmitter.EmitDependencyModules(pair.Right));
+                output.AddSource(
+                    TestEmitter.DependencyModulesHintName,
+                    pair.Right.Testing ? TestEmitter.EmitDependencyModulesTesting() : TestEmitter.EmitDependencyModules(pair.Right.Environments));
             }
         });
 

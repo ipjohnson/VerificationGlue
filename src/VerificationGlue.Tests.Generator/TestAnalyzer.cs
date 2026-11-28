@@ -13,14 +13,15 @@ namespace VerificationGlue.Tests.Generator;
 /// registration leaves out (VGT0006), test IDs that two tests share (VGT0001), <c>[Row]</c> values
 /// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups
 /// (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c> parameters under a shared container that cannot take
-/// overrides (VGT0008), and containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010).
+/// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
+/// DependencyModules.Testing attributes that the test's container does not apply (VGT0011).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
 {
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
-            Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice];
+            Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -36,6 +37,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             var uids = new ConcurrentBag<(string Uid, Location Location)>();
             var waits = new ConcurrentDictionary<(string From, string To, Location Location), byte>();
             var reported = new ConcurrentDictionary<SyntaxReference, byte>();
+            var unappliedTesting = new ConcurrentDictionary<SyntaxReference, byte>();
             var assemblyChecked = 0;
 
             start.RegisterSymbolAction(symbol =>
@@ -88,6 +90,16 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 if (TestDiscovery.Container(method, compilation) is { Problem: { } problem, Reason: { } why })
                 {
                     symbol.ReportDiagnostic(Diagnostic.Create(problem, location, method.Name, why));
+                }
+
+                foreach (var unapplied in TestDiscovery.UnappliedTestingAttributes(method, compilation, out var unappliedReason))
+                {
+                    if (unapplied.ApplicationSyntaxReference is { } syntax && unappliedTesting.TryAdd(syntax, 0))
+                    {
+                        symbol.ReportDiagnostic(Diagnostic.Create(
+                            Diagnostics.TestingAttributeNotApplied, syntax.GetSyntax(symbol.CancellationToken).GetLocation(),
+                            unapplied.AttributeClass!.ToDisplayString(), method.Name, unappliedReason));
+                    }
                 }
 
                 Check(method.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(method, compilation));

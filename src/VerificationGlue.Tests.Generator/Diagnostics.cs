@@ -91,6 +91,15 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0010.md");
 
+    public static readonly DiagnosticDescriptor TestingAttributeNotApplied = new(
+        id: "VGT0011",
+        title: "A DependencyModules.Testing attribute is not applied",
+        messageFormat: "The attribute '{0}' of the test '{1}' is not applied, because {2}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0011.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

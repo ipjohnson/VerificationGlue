@@ -335,7 +335,8 @@ internal static class TestDiscovery
                 attribute);
         }
 
-        if (attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "Scope").Value.Value is int scope and (1 or 2))
+        var scope = attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "Scope").Value.Value is int value ? value : 0;
+        if (scope is 1 or 2 && !ModuleDiscovery.HasTesting(compilation))
         {
             return ContainerDecision.Unwired(
                 $"{name} is a DependencyModules module shared with Scope = {(scope == 1 ? "Class" : "Assembly")}, and without DependencyModules.Testing " +
@@ -351,11 +352,24 @@ internal static class TestDiscovery
             return ModuleContainer(compilation, attribute, ContainerDecision.Modules(named, attribute));
         }
 
-        var inScope = method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes());
+        // A shared container is built from the attributes of the scope that owns it, so the module
+        // attribute must be on that scope.
+        var inScope = scope switch
+        {
+            1 => method.ContainingType.GetAttributes().Concat(compilation.Assembly.GetAttributes()),
+            2 => compilation.Assembly.GetAttributes(),
+            _ => method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes()),
+        };
+        var places = scope switch
+        {
+            1 => "the class or the assembly",
+            2 => "the assembly",
+            _ => "the method, the class or the assembly",
+        };
         return ModuleDiscovery.HasAttributeFor(named, inScope, compilation)
             ? ModuleContainer(compilation, attribute, ContainerDecision.Modules(null, attribute))
             : ContainerDecision.Unwired(
-                $"the module {name} has no public parameterless constructor, and no [{named.Name}(...)] on the method, the class or the assembly supplies its arguments",
+                $"the module {name} has no public parameterless constructor, and no [{named.Name}(...)] on {places} supplies its arguments",
                 attribute);
     }
 
@@ -367,18 +381,65 @@ internal static class TestDiscovery
                 "a DependencyModules container calls BuildServiceProvider(), and the project does not reference Microsoft.Extensions.DependencyInjection",
                 attribute);
 
-    /// <summary>The DependencyModules recognizer: a module attribute is on the method, its class or the assembly (Part 1 of the design).</summary>
+    /// <summary>
+    /// The DependencyModules.Testing attributes on <paramref name="method"/>, its parameters, its class and the
+    /// assembly that its container does not apply, with the reason (VGT0011). Only the Testing mode applies
+    /// them: a module container with DependencyModules.Testing 1.8.0 or later. An older DependencyModules.Testing
+    /// and a <c>[ServiceCollection]</c> container leave them out. <c>[Mock]</c> is not counted, because it is
+    /// a VerificationGlue mock in every mode.
+    /// </summary>
+    public static IEnumerable<AttributeData> UnappliedTestingAttributes(IMethodSymbol method, Compilation compilation, out string? reason)
+    {
+        reason = null;
+        if (!ModuleDiscovery.HasModules(compilation))
+        {
+            return [];
+        }
+
+        var decision = Container(method, compilation);
+        if (decision.Kind == ContainerKind.Modules && ModuleDiscovery.HasOldTesting(compilation))
+        {
+            reason = "the project references a DependencyModules.Testing older than 1.8.0, which has no ModuleTestComposition. " +
+                "Update DependencyModules.Testing to 1.8.0 or later";
+        }
+        else if (decision.Kind == ContainerKind.Bootstrap && IsServiceCollection(decision.Attribute))
+        {
+            reason = "[ServiceCollection] does not apply DependencyModules.Testing attributes. " +
+                "Remove [ServiceCollection] so that the module attribute gives the test its container, or use [Container<TModule>]";
+        }
+        else
+        {
+            return [];
+        }
+
+        return method.GetAttributes()
+            .Concat(method.Parameters.SelectMany(parameter => parameter.GetAttributes()))
+            .Concat(method.ContainingType.GetAttributes())
+            .Concat(compilation.Assembly.GetAttributes())
+            .Where(IsTestingAttribute);
+    }
+
+    private static bool IsTestingAttribute(AttributeData attribute) =>
+        attribute.AttributeClass is { TypeKind: not TypeKind.Error } type &&
+        !MockAttributeNames.IsMockAttribute(type.ToDisplayString()) &&
+        type.AllInterfaces.Any(candidate => candidate.ContainingNamespace?.ToDisplayString() == KnownTypes.TestingInterfacesNamespace);
+
+    /// <summary>The DependencyModules recognizer:a module attribute is on the method, its class or the assembly (Part 1 of the design).</summary>
     private static bool ClaimsModules(IMethodSymbol method, Compilation compilation) =>
         ModuleDiscovery.HasModules(compilation) &&
         method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes())
             .Any(attribute => !AttributeMaterializer.IsSkipped(attribute) && ModuleDiscovery.IsModuleAttribute(attribute, compilation));
 
-    /// <summary>The binding of <paramref name="decision"/> as the registration writes it, or null when it has none.</summary>
-    private static ContainerBindingModel? Binding(ContainerDecision decision, TypeNames names) =>
+    /// <summary>
+    /// The binding of <paramref name="decision"/> as the registration writes it, or null when it has none.
+    /// A module container takes child overrides in the Testing mode, where it builds a child per test.
+    /// </summary>
+    private static ContainerBindingModel? Binding(ContainerDecision decision, TypeNames names, Compilation compilation) =>
         decision.Kind switch
         {
             ContainerKind.Bootstrap => new ContainerBindingModel(ContainerKind.Bootstrap, names.Write(decision.Type!), decision.IsExplicit, decision.SupportsChildOverrides),
-            ContainerKind.Modules => new ContainerBindingModel(ContainerKind.Modules, decision.Type is null ? null : names.Write(decision.Type), false, false),
+            ContainerKind.Modules => new ContainerBindingModel(
+                ContainerKind.Modules, decision.Type is null ? null : names.Write(decision.Type), false, ModuleDiscovery.HasTesting(compilation)),
             _ => null,
         };
 
@@ -494,7 +555,7 @@ internal static class TestDiscovery
 
         var fromSyntax = ConstructsUnresolved(method, compilation);
         var decision = Container(method, compilation);
-        var container = Binding(decision, names);
+        var container = Binding(decision, names, compilation);
         var lookup = MethodLookup(method, decision, compilation, names, parameters);
 
         var testMethod = new TestMethodModel(

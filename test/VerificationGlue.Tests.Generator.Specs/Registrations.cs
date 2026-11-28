@@ -24,7 +24,20 @@ internal static class Registrations
         params IIncrementalGenerator[] generators) =>
         Tests(Compile(sources, rewrite: false, generators, libraries, references));
 
-    private static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Tests(System.Reflection.Assembly assembly)
+    /// <summary>The same, with each test's output as well as its failures.</summary>
+    public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>> LoadOutcomes(
+        IEnumerable<(string Path, string Text)> sources,
+        IReadOnlyList<Library> libraries,
+        IReadOnlyList<MetadataReference> references,
+        params IIncrementalGenerator[] generators) =>
+        Outcomes(Compile(sources, rewrite: false, generators, libraries, references));
+
+    private static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Tests(System.Reflection.Assembly assembly) =>
+        Outcomes(assembly).ToDictionary(
+            pair => pair.Key,
+            pair => (Func<Task<IReadOnlyList<Exception>>>)(async () => (await pair.Value()).Failures));
+
+    private static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>> Outcomes(System.Reflection.Assembly assembly)
     {
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         var runnerType = assembly.GetType("VerificationGlue.Tests.TestRunner", throwOnError: true)!;
@@ -36,7 +49,7 @@ internal static class Registrations
         Array.Copy(descriptors, selected, descriptors.Length);
         var runner = Activator.CreateInstance(runnerType, [selected, CancellationToken.None])!;
 
-        var tests = new Dictionary<string, Func<Task<IReadOnlyList<Exception>>>>();
+        var tests = new Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>>();
         foreach (var descriptor in descriptors)
         {
             tests.Add((string)uid.GetValue(descriptor)!, async () =>
@@ -44,7 +57,9 @@ internal static class Registrations
                 var task = (Task)runAsync.Invoke(runner, [descriptor])!;
                 await task;
                 var outcome = task.GetType().GetProperty("Result")!.GetValue(task)!;
-                return (IReadOnlyList<Exception>)outcome.GetType().GetProperty("Failures")!.GetValue(outcome)!;
+                return (
+                    (IReadOnlyList<Exception>)outcome.GetType().GetProperty("Failures")!.GetValue(outcome)!,
+                    (string)outcome.GetType().GetProperty("Output")!.GetValue(outcome)!);
             });
         }
 

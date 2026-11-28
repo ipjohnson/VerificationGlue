@@ -423,7 +423,7 @@ public partial class NamedModuleTests
 
 ### A module attribute without `[ServiceCollection]`
 
-A test with a module attribute and no `[ServiceCollection]` or other `[Container<T>]` gets the same container. It holds the modules of the attributes in scope, the test's `[Mock]` parameters, and nothing else. The project needs `Microsoft.Extensions.DependencyInjection`, or the build reports [VGT0009](../diagnostics/VGT0009.md). `[Container<SutModule>]` names a module the same way as `[ServiceCollection<SutModule>]`. Use `[ServiceCollection]` for what it adds: a `Configure` method through `[ServiceCollection<T>]`, and a container shared with `Scope`.
+A test with a module attribute and no `[ServiceCollection]` or other `[Container<T>]` gets the same container. It holds the modules of the attributes in scope and the test's `[Mock]` parameters. With DependencyModules.Testing 1.8.0 or later it also applies DependencyModules.Testing's attributes, as the next sections show. The project needs `Microsoft.Extensions.DependencyInjection`, or the build reports [VGT0009](../diagnostics/VGT0009.md). `[Container<SutModule>]` names a module the same way as `[ServiceCollection<SutModule>]`. Use `[ServiceCollection]` for what it adds: a `Configure` method through `[ServiceCollection<T>]`, and a container shared with `Scope`.
 
 In both forms an attribute that implements DependencyModules' `IModuleEnvironmentProvider` names the environment of the test's `[IfEnvironment]` services, and the narrowest one that answers decides.
 
@@ -472,9 +472,115 @@ A file that declares its own `MockAttribute` alias fails with CS1537 beside the 
 </PropertyGroup>
 ```
 
-DependencyModules' NSubstitute, Moq and FakeItEasy support stays a feature of its xUnit and NUnit runners. Under `[VerifyTest]`, an `IMockSupportAttribute` such as `[NSubstituteSupport]` is not called, and neither is the `[Mock]` attribute's own setup. A `[Mock]` parameter always gets a VerificationGlue mock, so set it up with `Returns` and check it with `Received` from VerificationGlue.Mocks. [Migrate from NSubstitute](migrate-from-nsubstitute.md) maps the NSubstitute calls.
+DependencyModules' NSubstitute, Moq and FakeItEasy support stays a feature of its xUnit and NUnit runners. Under `[VerifyTest]`, the `[Mock]` attribute's own setup is not called. An `IMockSupportAttribute` such as `[NSubstituteSupport]` runs as a setup attribute in a module container, but it never creates a `[Mock]` parameter's double. A `[Mock]` parameter always gets a VerificationGlue mock, so set it up with `Returns` and check it with `Received` from VerificationGlue.Mocks. [Migrate from NSubstitute](migrate-from-nsubstitute.md) maps the NSubstitute calls.
 
 DependencyModules' generator reports DM0021 when a `[Mock]` parameter and a `[TestExport]` on the same method name one service. From DependencyModules 1.8.0 it reads either `MockAttribute`. VerificationGlue reports nothing of its own for that case. A `[Mock]` type that cannot be mocked is [VGM0001](../diagnostics/VGM0001.md), which DependencyModules does not report.
+
+### DependencyModules.Testing attributes
+
+With DependencyModules.Testing 1.8.0 or later referenced, a module container is built by DependencyModules.Testing's `ModuleTestComposition`, the entry point that DependencyModules' xUnit and NUnit runners call. So `[TestExport]`, `[InjectValues]`, an `IModuleEnvironmentProvider`, an `ITestStartupAttribute`, an `IServiceProviderBuilderAttribute`, a parameter's `ITestParameterValueProvider` and `[Shared]` behave as they do under `DependencyModules.xUnit`. The test's `[Mock]` parameters are registered after the setup attributes, so a `[Mock]` beats a `[TestExport]` for the same service:
+
+<!-- snippet: testing-attributes -->
+<a id='snippet-testing-attributes'></a>
+```cs
+[Container<SutModule>]
+[TestExport(typeof(IClock), Implementation = typeof(FixedClock))]
+public partial class TestExportTests
+{
+    [VerifyTest]
+    public void The_export_replaces_the_module_service(OrderService sut)
+    {
+        Verify(sut.Create(quantity: 1, price: 2).Created == new DateTime(2030, 1, 1));
+    }
+
+    [VerifyTest]
+    public void A_mock_beats_the_export(OrderService sut, [Mock] IClock clock)
+    {
+        clock.Now.Returns(new DateTime(2026, 11, 28));
+
+        Verify(sut.Create(quantity: 1, price: 2).Created == new DateTime(2026, 11, 28));
+    }
+}
+```
+<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L16-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-testing-attributes' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`[InjectValues]` gives the constructor arguments of an unregistered class, and the container supplies the rest:
+
+<!-- snippet: inject-values -->
+<a id='snippet-inject-values'></a>
+```cs
+[VerifyTest]
+public void Builds_an_unregistered_class([InjectValues("wholesale")] Quote quote)
+{
+    Verify(quote.Customer == "wholesale");
+    Verify(quote.Clock is SystemClock);
+}
+```
+<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L42-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-inject-values' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A keyed `[Mock]` reaches a service that injects that key:
+
+<!-- snippet: keyed-mock -->
+<a id='snippet-keyed-mock'></a>
+```cs
+[VerifyTest]
+public void A_keyed_mock_reaches_the_service([Mock][FromKeyedServices("eu")] IClock clock, RegionalClock regional)
+{
+    clock.Now.Returns(new DateTime(2026, 11, 28, 7, 0, 0));
+
+    Verify(regional.Now == new DateTime(2026, 11, 28, 7, 0, 0));
+}
+```
+<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L98-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-keyed-mock' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`CurrentTest` from DependencyModules.Testing answers for the running `[VerifyTest]` test: `Key` is its `TestContext`, `DisplayName` its display name, and `TryWriteLine` writes to its output until it ends. Each test container also registers an `ICurrentTestProvider` bound to its test. The container is built inside the test, so a startup attribute sees the running test, where under `DependencyModules.xUnit` it sees none.
+
+`[ServiceCollection]` does not apply these attributes, and neither does a DependencyModules.Testing older than 1.8.0. The build reports [VGT0011](../diagnostics/VGT0011.md) for each such attribute.
+
+The test method reaches DependencyModules as a `MethodInfo` from a generated `typeof(X).GetMethod(name, flags, types)` call, which Native AOT keeps because its name and types are constants. VerificationGlue does no other reflection over the method.
+
+Under Native AOT, DependencyModules.Testing 1.8.0 fails the publish with IL2104 when warnings are errors. Its `[TestExport]` and `[InjectValues]` pass a `Type` without trimming annotations to `Microsoft.Extensions.DependencyInjection`, so in a published binary they cannot find the constructor of a type that only they name. The method lookup, `[Shared]`, `CurrentTest` and `[Mock]` work in a published binary. `samples/ModulesConsumer`, which `eng/pack-and-consume.sh` publishes with Native AOT, uses the Runtime mode for that reason.
+
+### Share a module container with `[Shared]`
+
+`[Container<SutModule>(Scope = ContainerScope.Class)]` builds one module container for the class, and a child container for each test. A `[Shared]` parameter gets the class container's instance, so every test of the class sees one store. Each test's `[Mock]` parameters are registered in its own child, so each test still gets its own mock. `Scope = ContainerScope.Assembly` shares one container across the assembly, and `[TestExport(Shared = true)]` on the class or the assembly shares the exported service the same way:
+
+<!-- snippet: shared-module-container -->
+<a id='snippet-shared-module-container'></a>
+```cs
+[Container<SutModule>(Scope = ContainerScope.Class)]
+public partial class SharedStoreTests
+{
+    private static readonly ConcurrentBag<IOrderStore> Stores = [];
+
+    [VerifyTest]
+    public void Morning_order([Shared] IOrderStore store, OrderService sut, [Mock] IClock clock)
+    {
+        clock.Now.Returns(new DateTime(2026, 11, 28, 9, 0, 0));
+        Stores.Add(store);
+
+        Verify(sut.Create(quantity: 1, price: 3).Created == new DateTime(2026, 11, 28, 9, 0, 0));
+        Verify(Stores.All(seen => ReferenceEquals(seen, store)));
+    }
+
+    [VerifyTest]
+    public void Evening_order([Shared] IOrderStore store, OrderService sut, [Mock] IClock clock)
+    {
+        clock.Now.Returns(new DateTime(2026, 11, 28, 18, 0, 0));
+        Stores.Add(store);
+
+        Verify(sut.Create(quantity: 2, price: 3).Created == new DateTime(2026, 11, 28, 18, 0, 0));
+        Verify(Stores.All(seen => ReferenceEquals(seen, store)));
+    }
+}
+```
+<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L52-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-shared-module-container' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A parameter without `[Shared]` gets the child's own instance. The shared container is built from the modules and the `[TestExport(Shared = true)]` attributes of its scope, with the default environment. A module whose constructor needs arguments takes them from its attribute on that scope, such as `[Container<MailModule>(Scope = ContainerScope.Class)]` with `[MailModule("smtp.example.com", 25)]` on the class.
 
 ## Share a container across a class or the assembly
 
