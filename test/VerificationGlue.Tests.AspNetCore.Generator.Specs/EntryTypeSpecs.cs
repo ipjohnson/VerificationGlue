@@ -8,7 +8,10 @@ namespace VerificationGlue.Tests.AspNetCore.Generator.Specs;
 /// app's reference assembly, and the IDE can see the full assembly; for an async shape the two hold
 /// different entry point methods. Both entry types call the app when it runs.
 /// docs/guide/generated/web-app-entry.md shows the snapshots.
+/// Each app records its arguments in <see cref="AppContext"/> under its own name, and both row methods
+/// run the same shapes, so the tests of this class hold one resource key and never overlap.
 /// </summary>
+[Resource("AppContext shape data")]
 public class EntryTypeSpecs
 {
     public static IEnumerable<string> Names => Shapes.Names;
