@@ -34,8 +34,12 @@ jobs:
         run: dotnet build VerificationGlue.slnx -c Release
 
       # NUnit3TestAdapter does not start with the TRX extension, so the NUnit projects run in the next step.
+      # LifecycleSampleSpecs builds samples/TestsLifecycle again while the step runs it. That build needs
+      # VerificationGlueReportTrx too, or it replaces the sample with one that rejects --report-trx.
       - name: Run specs
         id: specs
+        env:
+          VerificationGlueReportTrx: true
         run: |
           projects=$(grep -o 'Path="[^"]*\.csproj"' VerificationGlue.slnx | cut -d'"' -f2)
           nunit=$(grep -l '"NUnit3TestAdapter"' $projects)
