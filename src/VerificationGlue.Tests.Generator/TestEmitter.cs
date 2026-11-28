@@ -93,6 +93,16 @@ internal static class TestEmitter
                 .Append(" }");
         }
 
+        if (method.Container is { } container)
+        {
+            var build = container.IsExplicit
+                ? Render(KnownTypes.TestRuntime) + ".BuildContainerAsync<" + container.Bootstrap + ">(context)"
+                : container.Bootstrap + ".BuildAsync(context)";
+            text.Append(",\n                container: new ").Append(Render(KnownTypes.TestContainerBinding)).Append("(\n")
+                .Append("                    static context => ").Append(build).Append(",\n")
+                .Append("                    supportsChildOverrides: ").Append(container.SupportsChildOverrides ? "true" : "false").Append(')');
+        }
+
         text.Append("));\n");
     }
 

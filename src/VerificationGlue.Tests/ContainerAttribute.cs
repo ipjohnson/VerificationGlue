@@ -1,5 +1,4 @@
 using System;
-using System.Threading.Tasks;
 
 namespace VerificationGlue.Tests;
 
@@ -35,23 +34,21 @@ public abstract class ContainerAttribute : Attribute
 
     /// <summary>True when the bootstrap implements <see cref="ISupportsChildOverrides"/>.</summary>
     public abstract bool SupportsChildOverrides { get; }
-
-    internal abstract ValueTask<ITestContainer> BuildAsync(TestContainerContext context);
 }
 
 /// <summary>
 /// Builds the container of these tests with <typeparamref name="T"/>. An adapter can derive its own
 /// attribute from this one, as <c>ServiceCollectionAttribute : ContainerAttribute&lt;ServiceCollectionBootstrap&gt;</c> does.
+/// The generator writes the call that builds the container into each test's <see cref="TestContainerBinding"/>.
+/// A <typeparamref name="T"/> that does not implement <see cref="ITestContainerBootstrap"/> gets no
+/// binding, and its tests fail when they start.
 /// </summary>
 /// <typeparam name="T">The bootstrap.</typeparam>
 public class ContainerAttribute<T> : ContainerAttribute
-    where T : ITestContainerBootstrap
 {
     /// <inheritdoc/>
     public override Type Bootstrap => typeof(T);
 
     /// <inheritdoc/>
     public override bool SupportsChildOverrides => typeof(ISupportsChildOverrides).IsAssignableFrom(typeof(T));
-
-    internal override ValueTask<ITestContainer> BuildAsync(TestContainerContext context) => T.BuildAsync(context);
 }

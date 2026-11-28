@@ -34,7 +34,10 @@ namespace VerificationGlue.Tests.Generated
                 static async (context, instance) =>
                 {
                     ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock__Verified((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
-                }));
+                },
+                container: new global::VerificationGlue.Tests.TestContainerBinding(
+                    static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),
+                    supportsChildOverrides: false)));
         }
     }
 }

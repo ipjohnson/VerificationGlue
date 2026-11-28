@@ -41,7 +41,8 @@ internal sealed record RowModel(string Uid, EquatableArray<string> Arguments);
 /// <c>[RowSource]</c> or <c>ITestDataSource</c> attributes also registers one test that discovery expands
 /// into its rows; <see cref="Sources"/> holds the <c>[RowSource]</c> members that match it.
 /// <see cref="ExternAliases"/> are the extern aliases its type names use, including those of the
-/// constructor parameters.
+/// constructor parameters. <see cref="Container"/> builds its container, or is null when no
+/// <c>[Container&lt;T&gt;]</c> with a bootstrap applies.
 /// </summary>
 internal sealed record TestMethodModel(
     string Name,
@@ -62,6 +63,7 @@ internal sealed record TestMethodModel(
     EquatableArray<RowSourceModel> Sources,
     bool HasDataSourceAttributes,
     EquatableArray<TraitModel> Traits,
+    ContainerBindingModel? Container,
     EquatableArray<string> ExternAliases)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
@@ -70,6 +72,13 @@ internal sealed record TestMethodModel(
     /// <summary>True when the method registers one test with no rows.</summary>
     public bool IsPlain => !HasRows && !HasRowSources && !HasDataSourceAttributes;
 }
+
+/// <summary>
+/// The <c>TestContainerBinding</c> of a test. <see cref="Bootstrap"/> is the C# type of the bootstrap.
+/// <see cref="IsExplicit"/> is true when it implements <c>BuildAsync</c> explicitly, so the registration
+/// calls it through <c>TestRuntime.BuildContainerAsync&lt;T&gt;</c>.
+/// </summary>
+internal sealed record ContainerBindingModel(string Bootstrap, bool IsExplicit, bool SupportsChildOverrides);
 
 /// <summary>One <c>[Trait]</c> of a test's class or method.</summary>
 internal sealed record TraitModel(string Name, string Value);

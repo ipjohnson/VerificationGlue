@@ -211,6 +211,39 @@ internal static class TestDiscovery
             return false;
         });
 
+    /// <summary>
+    /// The binding that builds the container of <paramref name="method"/>, from the narrowest
+    /// <c>[Container&lt;T&gt;]</c> that the registration creates: the method's, then the class's, then the
+    /// assembly's. The runner picks the same attribute from the created attributes. Null when none
+    /// applies, or when its <c>T</c> is not an <c>ITestContainerBootstrap</c> that the registration can access.
+    /// </summary>
+    public static ContainerBindingModel? ContainerBinding(IMethodSymbol method, Compilation compilation, TypeNames names)
+    {
+        var attribute = Created(method.GetAttributes()) ?? Created(method.ContainingType.GetAttributes()) ?? Created(compilation.Assembly.GetAttributes());
+        if (attribute is null ||
+            Bootstrap(attribute.AttributeClass) is not INamedTypeSymbol bootstrap ||
+            !compilation.IsSymbolAccessibleWithin(bootstrap, compilation.Assembly) ||
+            bootstrap.AllInterfaces.FirstOrDefault(type => type.ToDisplayString() == KnownTypes.ITestContainerBootstrap) is not { } contract ||
+            contract.GetMembers("BuildAsync").FirstOrDefault() is not { IsStatic: true } build)
+        {
+            return null;
+        }
+
+        var implementation = bootstrap.FindImplementationForInterfaceMember(build);
+        var isDirect = implementation is IMethodSymbol { MethodKind: MethodKind.Ordinary, Name: "BuildAsync" } &&
+            compilation.IsSymbolAccessibleWithin(implementation, compilation.Assembly);
+        return new ContainerBindingModel(
+            names.Write(bootstrap),
+            !isDirect,
+            bootstrap.AllInterfaces.Any(type => type.ToDisplayString() == KnownTypes.ISupportsChildOverrides));
+
+        AttributeData? Created(ImmutableArray<AttributeData> attributes) =>
+            attributes.LastOrDefault(candidate =>
+                Bootstrap(candidate.AttributeClass) is not null &&
+                !AttributeMaterializer.IsSkipped(candidate) &&
+                AttributeMaterializer.WhyNotMaterialized(candidate, compilation) is null);
+    }
+
     private static AttributeData? FindContainer(IEnumerable<AttributeData> attributes) =>
         attributes.LastOrDefault(attribute => Bootstrap(attribute.AttributeClass) is not null);
 
@@ -298,6 +331,7 @@ internal static class TestDiscovery
             AttributeMaterializer.Materialize(type.GetAttributes(), compilation, ConstructsUnresolved(type, compilation)));
 
         var fromSyntax = ConstructsUnresolved(method, compilation);
+        var container = ContainerBinding(method, compilation, names);
 
         var testMethod = new TestMethodModel(
             method.Name,
@@ -318,6 +352,7 @@ internal static class TestDiscovery
             sources.Where(source => source.Source is not null).Select(source => source.Source!).ToArray(),
             method.GetAttributes().Any(RowSourceReader.IsDataSource),
             Traits(method),
+            container,
             names.Aliases);
 
         return new TestEntry(testClass, testMethod, fromSyntax);

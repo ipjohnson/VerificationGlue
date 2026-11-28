@@ -4,7 +4,7 @@ At the end of this page you can give tests their services from a container, repl
 
 ## Give a test a container
 
-`[Container<T>]` names a bootstrap, a type that implements `ITestContainerBootstrap`. The runner calls its static `BuildAsync` and resolves the test's parameters from the container it returns. This bootstrap uses `Microsoft.Extensions.DependencyInjection`:
+`[Container<T>]` names a bootstrap, a type that implements `ITestContainerBootstrap`. The generated registration calls its static `BuildAsync` and resolves the test's parameters from the container it returns. This bootstrap uses `Microsoft.Extensions.DependencyInjection`:
 
 <!-- snippet: tests-shop-bootstrap -->
 <a id='snippet-tests-shop-bootstrap'></a>
