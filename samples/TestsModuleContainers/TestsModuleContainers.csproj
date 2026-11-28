@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Testing mode tests in docs/guide/dependency-modules.md. No [ServiceCollection] applies, so a module
+    attribute alone decides each test's container. The imports and the references to src add what the
+    VerificationGlue.Tests package adds; samples/Directory.Build.props adds the VerificationGlue part.
+  -->
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />
+
+  <PropertyGroup>
+    <UseVerificationGlueMocks>true</UseVerificationGlueMocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/VerificationGlue.Tests/VerificationGlue.Tests.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- begin-snippet: reference-dependency-modules-testing -->
+  <ItemGroup>
+    <ProjectReference Include="../ModulesShop/ModulesShop.csproj" />
+    <PackageReference Include="DependencyModules.Runtime" />
+    <PackageReference Include="DependencyModules.SourceGenerator" PrivateAssets="all" />
+    <PackageReference Include="DependencyModules.Testing" />
+  </ItemGroup>
+  <!-- end-snippet -->
+
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" />
+</Project>

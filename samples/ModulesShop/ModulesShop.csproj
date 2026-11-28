@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The DependencyModules modules that samples/TestsDependencyModules and docs/guide/service-collection.md test. -->
+  <!-- The DependencyModules modules that the samples of docs/guide/service-collection.md, docs/guide/dependency-modules.md and docs/guide/migrate-from-dependencymodules-xunit.md test. -->
   <ItemGroup>
     <PackageReference Include="DependencyModules.Runtime" />
     <PackageReference Include="DependencyModules.SourceGenerator" PrivateAssets="all" />

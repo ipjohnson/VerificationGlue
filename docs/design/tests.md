@@ -197,7 +197,7 @@ A child of a shared container, under `Scope = Class` or `Scope = Assembly`, can 
 
 ### DependencyModules modules
 
-No adapter package exists, and no VerificationGlue package references DependencyModules. `[SutModule]` in the example is the application's own module, declared as `[DependencyModule] public partial class SutModule`. A module attribute on the assembly, a test class or a method gives the test a container with that module's registrations. `docs/design/verificationglue.md` in ipjohnson/DependencyModules is the design. Its Part 1 to Part 7 are built, with both modes of Part 1.
+No adapter package exists, and no VerificationGlue package references DependencyModules. `[SutModule]` in the example is the application's own module, declared as `[DependencyModule] public partial class SutModule`. A module attribute on the assembly, a test class or a method gives the test a container with that module's registrations. `docs/design/verificationglue.md` in ipjohnson/DependencyModules is the design. Its Part 1 to Part 9 are built, with both modes of Part 1. The user's pages are `docs/guide/dependency-modules.md` and `docs/guide/migrate-from-dependencymodules-xunit.md`.
 
 The Tests generator decides each test's container in this order. `TestDiscovery.Container` holds the rule, and `TestAnalyzer` calls it too.
 
@@ -208,6 +208,8 @@ The Tests generator decides each test's container in this order. `TestDiscovery.
 The module container is `VerificationGlue.Tests.Generated.DependencyModulesContainer`, which the Tests generator writes once per assembly in `VerificationGlue.Tests.DependencyModules.g.cs` when some test uses it. It has two modes, chosen by what resolves in the compilation.
 
 The Testing mode applies when `DependencyModules.Testing.Impl.ModuleTestComposition` resolves, which DependencyModules.Testing has from 1.8.0. A test's container is `ModuleTestComposition.BuildAsync`, so `[TestExport]`, `[InjectValues]`, environments, `ITestStartupAttribute`, `IServiceProviderBuilderAttribute`, `ITestParameterValueProvider` and `[Shared]` apply as they do under `DependencyModules.xUnit`. The modules are passed in declaration order, the `[Container<T>]` module first, and the entry point reverses them as `DependencyModules.xUnit` does. The test's overrides, such as its `[Mock]` parameters, are passed as `TestServiceOverride`s and registered after the setup attributes, so a `[Mock]` beats a `[TestExport]` for the same service. A class or assembly container is `ModuleTestComposition.BuildScopeAsync` over that scope's attributes, and each test gets a child from `BuildAsync` with the parent set. The child takes the parent's instance of each `[Shared]` parameter and each `[TestExport(Shared = true)]` service, and its own overrides after them, so a shared service is one instance for the class while each test gets its own mock. The binding sets `supportsChildOverrides: true`. The file also writes `DependencyModulesCurrentTest`, an `ICurrentTestProvider` over `TestContext`. A module initializer installs one in `CurrentTest.Provider` when none is set, and each test container registers one bound to its test. A container is built inside the test, so the hooks that build it see the running test, where under `DependencyModules.xUnit` they see none. `test/VerificationGlue.Tests.Generator.Specs/DependencyModulesTestingSpecs.cs` repeats the matching `DependencyModules.xUnit` and `DependencyModules.NUnit` tests. Under Native AOT, DependencyModules.Testing 1.8.0 reports IL2072 in `TestExportAttribute.Register` and `TestParameterResolver.ConstructValueFromType`, summarized as IL2104, and those two cannot construct a type that only they name. That needs trimming annotations in DependencyModules.Testing. Until then `samples/ModulesConsumer` checks the Runtime mode under Native AOT.
+
+Two cases ship unsupported, as open questions 3 and 6 of the DependencyModules design recommend, and both guide pages say so. A class or assembly parent is built before any test, so it uses the default environment and runs no `ITestStartupAttribute`, and a `[Shared]` service can come from another environment than its test declares. `SharedNotifierTests` in `samples/TestsModuleContainers` shows it. A test class constructor parameter gets a registered service or a mock, and its DependencyModules parameter attributes, such as `[InjectValues]`, do not run.
 
 The Runtime mode applies when DependencyModules.Testing 1.8.0 does not resolve. The container is built for each test. It reads the narrowest `IModuleEnvironmentProvider` in the test's attributes, adds the modules with that environment in one `AddModules` call, registers the overrides as instances, and calls `BuildServiceProvider()`. `IModuleEnvironmentProvider.ProvideEnvironment` takes a `MethodInfo`, so a test with a module container gets a `method:` lookup, a typed `typeof(X).GetMethod(name, flags, types)` call. That lookup is the one reflection call of this design, and Native AOT keeps the method because its name and types are constants. The Testing mode passes the same `MethodInfo` to `ModuleTestComposition` and reads its `ParameterInfo`s from it.
 
@@ -223,7 +225,7 @@ Under `[ServiceCollection]`, three parts wire the modules:
 
 Modules are applied from the assembly to the class to the method, as `DependencyModules.xUnit` applies them. `DependencyRegistry.GetAllModules` inserts each module at index 0, so the source reads the attributes from the method back to the assembly, as `ModuleTestCase.SetupModules` reverses its list. A `Configure` method comes after every module, so a test can replace a module's registration with `[ServiceCollection<T>]`. Overrides are registered under their service key when they have one, so a keyed `[Mock]` reaches a service that injects that key.
 
-A test project that does not reference DependencyModules gets no module source, and its generated code names no DependencyModules type. `samples/TestsDependencyModules` and `samples/ModulesShop` test both a referenced module and one declared in the test project. `samples/ModulesConsumer` publishes with Native AOT in `eng/pack-and-consume.sh`.
+A test project that does not reference DependencyModules gets no module source, and its generated code names no DependencyModules type. `samples/TestsDependencyModules` and `samples/ModulesShop` test both a referenced module and one declared in the test project. `samples/TestsModuleContainers` runs the Testing mode with no `[ServiceCollection]`, including environments, a shared parent and `CurrentTest`, and `samples/TestsModuleContainersRuntime` runs the Runtime mode. `samples/MigrateFromDependencyModulesXunit` holds the same tests on `DependencyModules.xUnit4` and on `VerificationGlue.Tests`. `samples/ModulesConsumer` publishes with Native AOT in `eng/pack-and-consume.sh`.
 
 `[ServiceCollection]` does not apply DependencyModules.Testing attributes other than `[Mock]`, and neither does the Runtime mode. VGT0011 warns at each such attribute of a test whose container is `[ServiceCollection]`, or a module container with a DependencyModules.Testing older than 1.8.0.
 
@@ -338,7 +340,7 @@ This package owns these pages. The rules for producing and checking them are in 
 - Guides: "Containers and scopes", "Parameters and where they come from", "Data rows", "Scheduling groups and resources", "Running under Native AOT", "CI setup with TRX and retries".
 - `docs/guide/extending.md`, covering every extension interface.
 - Migration guides from xunit, NUnit and `DependencyModules.xUnit`, as paired samples that both compile. The xunit guide ships with the first release. The `DependencyModules.xUnit` guide ships with Phase 4. The NUnit guide follows the first release.
-- `docs/diagnostics/VGT0001.md` to `VGT0008.md` and `VGT1001.md`.
+- `docs/diagnostics/VGT0001.md` to `VGT0011.md` and `VGT1001.md`.
 - A generated-code page showing a test class's registration file.
 - A lifecycle page built around the scope diagram, with a sample that logs every step.
 
@@ -406,9 +408,9 @@ Needs: Phase 2. Nothing new from the other packages.
 
 ### Phase 4: DependencyModules
 
-When done, a DependencyModules user moves a test from `[ModuleTest]` on xunit to `[VerifyTest]` under `[ServiceCollection]` by changing the attribute and the package.
+When done, a DependencyModules user moves a test from `[ModuleTest]` on xunit to `[VerifyTest]` by changing the attribute and the packages. The test keeps its module attributes, its `[Mock]` parameters and its DependencyModules.Testing attributes, and needs no `[ServiceCollection]`.
 
-Needs: Phase 2 and `mocks.md` Phase 1. "DependencyModules modules" under "Containers" describes the design. No package in the DependencyModules repository is needed.
+Needs: Phase 2 and `mocks.md` Phase 1. "DependencyModules modules" under "Containers" describes the design. The Runtime mode needs only DependencyModules.Runtime. The Testing mode needs `ModuleTestComposition` from DependencyModules.Testing 1.8.0, which steps 1 to 4 of `docs/design/verificationglue.md` in ipjohnson/DependencyModules added.
 
 - [x] `VerificationGlue.Tests.DependencyInjection` with `[ServiceCollection]` and `[ServiceCollection<T>]`.
 - [x] The Tests generator writes an attribute that another generator produces from its syntax, so a module declared in the test project reaches the container.
@@ -418,7 +420,7 @@ Needs: Phase 2 and `mocks.md` Phase 1. "DependencyModules modules" under "Contai
 - [x] DependencyModules.Testing's `[Mock]` is a VerificationGlue mock (ipjohnson/VerificationGlue#206).
 - [x] The alias for CS0104 on `[Mock]` (ipjohnson/VerificationGlue#196).
 - [x] The Testing mode: DependencyModules.Testing attributes such as `[TestExport]` through `ModuleTestComposition`, shared module scopes with `[Shared]`, `CurrentTest`, and VGT0011 (ipjohnson/VerificationGlue#195).
-- [ ] The migration guide from `DependencyModules.xUnit`.
+- [x] Pages: `docs/guide/dependency-modules.md`, the migration guide from `DependencyModules.xUnit` (`docs/guide/migrate-from-dependencymodules-xunit.md`, with `samples/MigrateFromDependencyModulesXunit`), and `docs/diagnostics/VGT0009.md`, `VGT0010.md` and `VGT0011.md` (ipjohnson/VerificationGlue#207).
 
 ## Risks and open questions
 

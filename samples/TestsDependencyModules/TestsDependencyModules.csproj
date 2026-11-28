@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The DependencyModules tests in docs/guide/service-collection.md. dotnet test on the solution runs them
+    The DependencyModules tests in docs/guide/service-collection.md and docs/guide/dependency-modules.md. dotnet test on the solution runs them
     on the MTP 3 preview. The imports and the references to src add what the VerificationGlue.Tests and
     VerificationGlue.Tests.DependencyInjection packages add; samples/Directory.Build.props adds the
     VerificationGlue part.

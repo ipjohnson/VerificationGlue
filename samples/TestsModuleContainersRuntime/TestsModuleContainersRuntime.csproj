@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Runtime mode tests in docs/guide/dependency-modules.md. The project references no
+    DependencyModules.Testing, so each module container is built with AddModules and BuildServiceProvider().
+    The imports and the references to src add what the VerificationGlue.Tests package adds;
+    samples/Directory.Build.props adds the VerificationGlue part.
+  -->
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />
+
+  <PropertyGroup>
+    <UseVerificationGlueMocks>true</UseVerificationGlueMocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/VerificationGlue.Tests/VerificationGlue.Tests.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <!-- begin-snippet: reference-dependency-modules-runtime -->
+  <ItemGroup>
+    <ProjectReference Include="../ModulesShop/ModulesShop.csproj" />
+    <PackageReference Include="DependencyModules.Runtime" />
+    <PackageReference Include="DependencyModules.SourceGenerator" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <!-- end-snippet -->
+
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" />
+</Project>

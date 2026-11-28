@@ -50,5 +50,6 @@ When the test project also references DependencyModules, a module attribute on t
 ## Docs
 
 - [Give tests a service collection](../../docs/guide/service-collection.md)
+- [Test a DependencyModules application](../../docs/guide/dependency-modules.md)
 - [Containers and scopes](../../docs/guide/containers-and-scopes.md)
 - [VGD0001](../../docs/diagnostics/VGD0001.md) and [VGD0002](../../docs/diagnostics/VGD0002.md)
