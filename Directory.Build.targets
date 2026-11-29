@@ -31,6 +31,69 @@
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
   </ItemGroup>
 
+  <!--
+    nuget.org renders a package README without inline HTML and resolves relative links against nuget.org.
+    The package gets a copy of the project's README.md without the MarkdownSnippets anchors and source
+    links, with each relative link pointing at the file on GitHub, and with $(VerificationGlueVersion)
+    replaced by the package version.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true' and '$(PackageReadmeFile)' != ''">
+    <PackageReadmeGitHubRoot>$(RepositoryUrl)/blob/main/</PackageReadmeGitHubRoot>
+    <_PackageReadmeDirectory>$([MSBuild]::MakeRelative($(MSBuildThisFileDirectory), $(MSBuildProjectDirectory)).Replace('\', '/'))/</_PackageReadmeDirectory>
+    <_PackageReadmeOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'nuget-readme', '$(PackageReadmeFile)'))</_PackageReadmeOutput>
+  </PropertyGroup>
+
+  <UsingTask TaskName="WriteNuGetReadme" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Destination ParameterType="System.String" Required="true" />
+      <GitHubRoot ParameterType="System.String" Required="true" />
+      <Directory ParameterType="System.String" Required="true" />
+      <Version ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var snippetLine = new Regex(@"^(<!-- snippet: .* -->|<!-- endSnippet -->|<a id='snippet-[^']*'></a>|<sup><a href='[^']*' title='Snippet source file'>snippet source</a> \| <a href='#[^']*' title='Start of snippet'>anchor</a></sup>)$");
+        var link = new Regex(@"\]\(([^)\s]+)\)");
+        var scheme = new Regex(@"^[A-Za-z][A-Za-z0-9+.-]*:");
+        var readmeUri = new Uri(GitHubRoot + Directory);
+        var output = new StringBuilder();
+        var inFence = false;
+        foreach (var line in File.ReadAllLines(Source))
+        {
+            if (snippetLine.IsMatch(line)) continue;
+            var text = line.Replace("$" + "(VerificationGlueVersion)", Version);
+            if (text.TrimStart().StartsWith("```")) inFence = !inFence;
+            else if (!inFence)
+            {
+                text = link.Replace(text, m =>
+                {
+                    var target = m.Groups[1].Value;
+                    if (target.StartsWith("#") || scheme.IsMatch(target)) return m.Value;
+                    var url = target.StartsWith("/") ? GitHubRoot + target.Substring(1) : new Uri(readmeUri, target).AbsoluteUri;
+                    return "](" + url + ")";
+                });
+            }
+            output.Append(text).Append('\n');
+        }
+        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+        File.WriteAllText(Destination, output.ToString());
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="AddNuGetReadmeToPackage" BeforeTargets="_GetPackageFiles" Condition="'$(IsPackable)' == 'true' and '$(PackageReadmeFile)' != ''">
+    <WriteNuGetReadme Source="$(MSBuildProjectDirectory)/$(PackageReadmeFile)" Destination="$(_PackageReadmeOutput)"
+                      GitHubRoot="$(PackageReadmeGitHubRoot)" Directory="$(_PackageReadmeDirectory)" Version="$(PackageVersion)" />
+    <ItemGroup>
+      <None Include="$(_PackageReadmeOutput)" Pack="true" PackagePath="/" Visible="false" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="AddGeneratorsToPackage">
     <MSBuild Projects="@(ProjectReference->WithMetadataValue('PackAsAnalyzer', 'true'))"
              Targets="GetTargetPath"

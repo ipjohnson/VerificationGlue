@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Packs the five packages into a local feed and checks them as a user would see them:
 #   1. the package layout, one version for all five, the license, author, icon and tags in each nuspec,
+#      a README with no snippet HTML, version placeholder or relative link,
 #      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore and
 #      VerificationGlue.Tests.DependencyInjection, and no dependency on a DependencyModules package;
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests, builds, runs and
@@ -91,6 +92,12 @@ for package in $packages; do
                  '<authors>Ian Johnson</authors>' '<tags>'; do
     echo "$nuspec" | grep -F "$element" > /dev/null || fail "the nuspec of $package has no $element"
   done
+  # nuget.org shows inline HTML as text and resolves relative links against nuget.org.
+  readme="$(unzip -p "$feed/$package.$version.nupkg" README.md)"
+  for pattern in "<a id='snippet-" '<sup>' '$(VerificationGlueVersion)'; do
+    if echo "$readme" | grep -F "$pattern" > /dev/null; then fail "the README of $package contains $pattern"; fi
+  done
+  if echo "$readme" | grep -E '\]\((\.|/)' > /dev/null; then fail "the README of $package has a relative link"; fi
 done
 
 expect_dependency() {
