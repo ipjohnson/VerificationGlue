@@ -60,6 +60,10 @@ public sealed class TestDescriptor
     /// the runner builds none.
     /// </param>
     /// <param name="exclusive">The <c>Exclusive</c> of the narrowest <c>[ScheduleGroup]</c>.</param>
+    /// <param name="skipConditions">
+    /// The <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes of the class and the method, in the order
+    /// the runner asks them: the cheapest first.
+    /// </param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -86,9 +90,11 @@ public sealed class TestDescriptor
         Func<MethodInfo>? method = null,
         TestContainerBinding? container = null,
         bool takesNoContainer = false,
-        bool exclusive = false)
+        bool exclusive = false,
+        TestSkipCondition[]? skipConditions = null)
     {
         _method = method;
+        SkipConditions = skipConditions ?? [];
         Exclusive = exclusive;
         Container = container;
         TakesNoContainer = takesNoContainer;
@@ -203,6 +209,9 @@ public sealed class TestDescriptor
     /// <summary>True when the test takes nothing from the container of its class or assembly, so it builds none.</summary>
     internal bool TakesNoContainer { get; }
 
+    /// <summary>The test's <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> conditions, cheapest first.</summary>
+    internal IReadOnlyList<TestSkipCondition> SkipConditions { get; }
+
     /// <summary>The test method from the descriptor's <c>method:</c> lookup, or null when it has none.</summary>
     internal MethodInfo? Method => _method is null ? null : _methodInfo ??= _method();
 
@@ -219,7 +228,7 @@ public sealed class TestDescriptor
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
-            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive)
+            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions])
         {
             SourceFailure = failure,
         };

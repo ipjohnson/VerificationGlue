@@ -178,7 +178,42 @@ internal static class TestEmitter
             text.Append(",\n                takesNoContainer: true");
         }
 
+        if (method.Skips.Count > 0)
+        {
+            text.Append(",\n                skipConditions: new ").Append(Render(KnownTypes.TestSkipCondition)).Append("[]\n                {\n");
+            foreach (var skip in method.Skips)
+            {
+                text.Append("                    ").Append(SkipCondition(skip)).Append(",\n");
+            }
+
+            text.Append("                }");
+        }
+
         text.Append("));\n");
+    }
+
+    /// <summary>
+    /// One skip condition of a registration: a constant reason for <c>[Skip]</c>, or the level and a call to
+    /// the condition's invoker, <c>Unless</c> for <c>Not&lt;T&gt;</c>. An invalid condition fails the test with
+    /// its VGT0013 message.
+    /// </summary>
+    private static string SkipCondition(SkipUseModel skip)
+    {
+        if (skip.Kind == SkipKind.Always)
+        {
+            return "new(" + Literal(skip.Reason ?? "") + ")";
+        }
+
+        var level = Render(KnownTypes.SkipConditionLevel) + "." + skip.Level;
+        if (skip.Kind == SkipKind.Invalid)
+        {
+            return "new(" + level + ", static _ => throw new global::System.InvalidOperationException(" +
+                Literal("VGT0013: The skip condition '" + skip.Name + "' " + skip.Error + ".") + "))";
+        }
+
+        var reason = skip.ReasonFrom is { } attribute ? "(" + New(attribute) + ").Reason" : skip.Reason is null ? "null" : Literal(skip.Reason);
+        return "new(" + level + ", static context => global::" + KnownTypes.GeneratedNamespace + "." + skip.Condition!.Invoker + "." +
+            (skip.Negate ? "Unless" : "When") + "(context, " + reason + "))";
     }
 
     /// <summary>The assembly's attributes, which every scope's attribute list starts with.</summary>

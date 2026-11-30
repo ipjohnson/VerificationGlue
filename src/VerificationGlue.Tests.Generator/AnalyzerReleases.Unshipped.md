@@ -17,3 +17,4 @@ VGT0009 | VerificationGlue.Tests | Error | TestAnalyzer
 VGT0010 | VerificationGlue.Tests | Error | TestAnalyzer
 VGT0011 | VerificationGlue.Tests | Warning | TestAnalyzer
 VGT0012 | VerificationGlue.Tests | Warning | TestAnalyzer
+VGT0013 | VerificationGlue.Tests | Error | TestAnalyzer

@@ -18,6 +18,11 @@ internal static class KnownTypes
     public const string ITestDataSource = "VerificationGlue.Tests.ITestDataSource";
     public const string NameFormatterAttribute = "VerificationGlue.Tests.NameFormatterAttribute";
     public const string DefaultNameFormatter = "global::VerificationGlue.Tests.DefaultNameFormatter";
+    public const string SkipAttribute = "VerificationGlue.Tests.SkipAttribute";
+    public const string SkipWhenAttribute = "VerificationGlue.Tests.SkipWhenAttribute";
+    public const string Not = "VerificationGlue.Tests.Not";
+    public const string ISkipCondition = "VerificationGlue.Tests.ISkipCondition";
+    public const string IAsyncSkipCondition = "VerificationGlue.Tests.IAsyncSkipCondition";
     public const string CancellationToken = "System.Threading.CancellationToken";
     public const string TestContext = "VerificationGlue.Tests.TestContext";
     public const string ITestOutput = "VerificationGlue.Tests.ITestOutput";
@@ -37,6 +42,11 @@ internal static class KnownTypes
     public static readonly ITypeDefinition TestParameter = TypeDefinition.Get("VerificationGlue.Tests", "TestParameter");
     public static readonly ITypeDefinition Mock = TypeDefinition.Get("VerificationGlue.Mocks", "Mock");
 
+    public static readonly ITypeDefinition TestContextType = TypeDefinition.Get("VerificationGlue.Tests", "TestContext");
+    public static readonly ITypeDefinition ISkipConditionType = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "VerificationGlue.Tests", "ISkipCondition");
+    public static readonly ITypeDefinition IAsyncSkipConditionType = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "VerificationGlue.Tests", "IAsyncSkipCondition");
+    public static readonly ITypeDefinition TestSkipCondition = TypeDefinition.Get("VerificationGlue.Tests", "TestSkipCondition");
+    public static readonly ITypeDefinition SkipConditionLevel = TypeDefinition.Get(TypeDefinitionEnum.EnumDefinition, "VerificationGlue.Tests", "SkipConditionLevel");
     public static readonly ITypeDefinition TestRegistry = TypeDefinition.Get("VerificationGlue.Tests", "TestRegistry");
     public static readonly ITypeDefinition TestDescriptor = TypeDefinition.Get("VerificationGlue.Tests", "TestDescriptor");
     public static readonly ITypeDefinition TestContainerBinding = TypeDefinition.Get("VerificationGlue.Tests", "TestContainerBinding");

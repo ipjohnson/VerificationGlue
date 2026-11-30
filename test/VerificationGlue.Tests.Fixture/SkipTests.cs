@@ -199,7 +199,10 @@ public sealed class ThrowOnDisposingAttribute : Attribute, ITestScopeListener
     public ValueTask OnDisposingAsync(TestScope scope) => throw new InvalidOperationException("The test scope failed to dispose.");
 }
 
-/// <summary>Skips the assembly scope, and so every test, when <c>VG_FIXTURE_SKIP_ASSEMBLY</c> is set.</summary>
+/// <summary>
+/// Skips the assembly scope, and so every test, when <c>VG_FIXTURE_SKIP_ASSEMBLY</c> is set. Logs that the
+/// assembly scope was created when <c>VG_FIXTURE_LOG_ASSEMBLY_SCOPE</c> is set.
+/// </summary>
 [AttributeUsage(AttributeTargets.Assembly)]
 public sealed class SkipAssemblyWhenSetAttribute : Attribute, ITestScopeListener
 {
@@ -207,6 +210,11 @@ public sealed class SkipAssemblyWhenSetAttribute : Attribute, ITestScopeListener
     {
         if (scope.Kind == TestScopeKind.Assembly)
         {
+            if (Environment.GetEnvironmentVariable("VG_FIXTURE_LOG_ASSEMBLY_SCOPE") is not null)
+            {
+                Log.Write("Assembly scope created");
+            }
+
             Skip.When(Environment.GetEnvironmentVariable("VG_FIXTURE_SKIP_ASSEMBLY") is not null, "The assembly scope skipped every test.");
         }
 

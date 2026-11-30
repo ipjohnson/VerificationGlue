@@ -109,6 +109,15 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0012.md");
 
+    public static readonly DiagnosticDescriptor SkipConditionMismatch = new(
+        id: "VGT0013",
+        title: "A skip condition does not fit the shape the generated code calls",
+        messageFormat: "The skip condition '{0}' {1}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0013.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

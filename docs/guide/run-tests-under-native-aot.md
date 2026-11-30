@@ -42,7 +42,7 @@ The exit code is 0 when every test passes and 2 when a test fails.
 
 ## What CI checks
 
-`eng/pack-and-consume.sh` publishes `samples/PackageConsumer` with Native AOT and warnings as errors, against the packed packages. Its tests cover an awaited test, a `CancellationToken` and a `TestContext` parameter, attributes created for the test, a mock and a `Verify` message. The script runs the binary, lists the tests, runs one by ID and checks the TRX report. CI adds the time of a full run to the job summary, next to the time of the same tests on the JIT.
+`eng/pack-and-consume.sh` publishes `samples/PackageConsumer` with Native AOT and warnings as errors, against the packed packages. Its tests cover an awaited test, a `CancellationToken` and a `TestContext` parameter, attributes created for the test, a mock, a `Verify` message, and the skip attributes. The script runs the binary, lists the tests, runs one by ID and checks the TRX report. CI adds the time of a full run to the job summary, next to the time of the same tests on the JIT.
 
 <!-- snippet: tests-under-native-aot -->
 <a id='snippet-tests-under-native-aot'></a>

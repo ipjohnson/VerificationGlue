@@ -32,6 +32,29 @@ internal static class Registrations
         params IIncrementalGenerator[] generators) =>
         Outcomes(Compile(sources, rewrite: false, generators, libraries, references));
 
+    /// <summary>The emitted tests of <paramref name="source"/> by ID, each as a function that runs it and returns its failures and its skip reason.</summary>
+    public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string? SkipReason)>>> LoadSkips(string source)
+    {
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
+        var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
+        var runnerType = assembly.GetType("VerificationGlue.Tests.TestRunner", throwOnError: true)!;
+        var descriptors = Expand(assembly);
+        var selected = Array.CreateInstance(descriptorType, descriptors.Length);
+        Array.Copy(descriptors, selected, descriptors.Length);
+        var runner = Activator.CreateInstance(runnerType, [selected, CancellationToken.None])!;
+        return descriptors.ToDictionary(
+            descriptor => (string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!,
+            descriptor => (Func<Task<(IReadOnlyList<Exception>, string?)>>)(async () =>
+            {
+                var task = (Task)runnerType.GetMethod("RunAsync")!.Invoke(runner, [descriptor])!;
+                await task;
+                var outcome = task.GetType().GetProperty("Result")!.GetValue(task)!;
+                return (
+                    (IReadOnlyList<Exception>)outcome.GetType().GetProperty("Failures")!.GetValue(outcome)!,
+                    (string?)outcome.GetType().GetProperty("SkipReason")!.GetValue(outcome));
+            }));
+    }
+
     private static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Tests(System.Reflection.Assembly assembly) =>
         Outcomes(assembly).ToDictionary(
             pair => pair.Key,

@@ -79,6 +79,36 @@ public partial class EnvironmentTests
     #endregion
 }
 
+#region migrate-from-xunit-fact-skip-after
+public partial class SkippedFactTests
+{
+    [VerifyTest]
+    [Skip("Store credit is not supported yet.")]
+    public void Pays_with_store_credit()
+    {
+    }
+
+    [VerifyTest]
+    [SkipWhen<Not<HasSandbox>>("Set PAYMENTS_SANDBOX_URL to run the sandbox tests.")]
+    public void Charges_through_the_sandbox()
+    {
+        Verify(Sandbox.Url!.StartsWith("https://", StringComparison.Ordinal));
+    }
+
+    [VerifyTest]
+    [SkipWhen<OnWindows>("Windows writes CRLF line endings.")]
+    public void Writes_unix_line_endings_to_the_receipt()
+    {
+        Verify(Environment.NewLine == "\n");
+    }
+}
+
+public sealed class HasSandbox
+{
+    public static bool Skip => Sandbox.Url is not null;
+}
+#endregion
+
 #region migrate-from-xunit-context-after
 public partial class ReceiptTests
 {

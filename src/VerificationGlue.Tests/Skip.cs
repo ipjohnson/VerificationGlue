@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading.Tasks;
 
 namespace VerificationGlue.Tests;
 
@@ -39,6 +40,77 @@ public static class Skip
     /// <exception cref="SkipException">Always.</exception>
     [DoesNotReturn]
     public static void Test(string reason) => throw new SkipException(reason);
+
+    /// <summary>Skips the running test when the condition <typeparamref name="T"/> answers true.</summary>
+    /// <typeparam name="T">The condition.</typeparam>
+    /// <param name="reason">Why the test is skipped, or null for the condition's <see cref="ISkipCondition.Description"/>.</param>
+    /// <exception cref="SkipException">When the condition answers true.</exception>
+    /// <exception cref="InvalidOperationException">When no test is running on this flow.</exception>
+    public static void When<T>(string? reason = null)
+        where T : ISkipCondition, new()
+    {
+        var context = Running(nameof(When));
+        ISkipCondition condition = new T();
+        if (condition.Skip(context))
+        {
+            Test(reason ?? condition.Description(context));
+        }
+    }
+
+    /// <summary>Skips the running test when the condition <typeparamref name="T"/> answers false.</summary>
+    /// <typeparam name="T">The condition the test needs.</typeparam>
+    /// <param name="reason">Why the test is skipped, or null for a sentence that names <typeparamref name="T"/>.</param>
+    /// <exception cref="SkipException">When the condition answers false.</exception>
+    /// <exception cref="InvalidOperationException">When no test is running on this flow.</exception>
+    public static void Unless<T>(string? reason = null)
+        where T : ISkipCondition, new()
+    {
+        var context = Running(nameof(Unless));
+        ISkipCondition condition = new T();
+        if (!condition.Skip(context))
+        {
+            Test(reason ?? IsFalse(typeof(T)));
+        }
+    }
+
+    /// <summary>Skips the running test when the condition <typeparamref name="T"/> answers true.</summary>
+    /// <typeparam name="T">The condition.</typeparam>
+    /// <param name="reason">Why the test is skipped, or null for the condition's <see cref="IAsyncSkipCondition.Description"/>.</param>
+    /// <exception cref="SkipException">When the condition answers true.</exception>
+    /// <exception cref="InvalidOperationException">When no test is running on this flow.</exception>
+    public static async ValueTask WhenAsync<T>(string? reason = null)
+        where T : IAsyncSkipCondition, new()
+    {
+        var context = Running(nameof(WhenAsync));
+        IAsyncSkipCondition condition = new T();
+        if (await condition.SkipAsync(context))
+        {
+            Test(reason ?? condition.Description(context));
+        }
+    }
+
+    /// <summary>Skips the running test when the condition <typeparamref name="T"/> answers false.</summary>
+    /// <typeparam name="T">The condition the test needs.</typeparam>
+    /// <param name="reason">Why the test is skipped, or null for a sentence that names <typeparamref name="T"/>.</param>
+    /// <exception cref="SkipException">When the condition answers false.</exception>
+    /// <exception cref="InvalidOperationException">When no test is running on this flow.</exception>
+    public static async ValueTask UnlessAsync<T>(string? reason = null)
+        where T : IAsyncSkipCondition, new()
+    {
+        var context = Running(nameof(UnlessAsync));
+        IAsyncSkipCondition condition = new T();
+        if (!await condition.SkipAsync(context))
+        {
+            Test(reason ?? IsFalse(typeof(T)));
+        }
+    }
+
+    /// <summary>The reason of a negated condition without one: a sentence that names the condition.</summary>
+    internal static string IsFalse(Type condition) => $"Skipped because {condition.Name} is false.";
+
+    private static TestContext Running(string method) =>
+        TestContext.Current ?? throw new InvalidOperationException(
+            $"Skip.{method}<T> reads TestContext.Current, and no test is running on this flow. Call it from a test, its class or code the test runs.");
 }
 
 /// <summary>

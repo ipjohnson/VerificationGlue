@@ -61,6 +61,7 @@ internal sealed record RowModel(string Uid, EquatableArray<string> Arguments);
 /// constructor parameters. <see cref="Container"/> builds its container, or is null when the test has
 /// none or it cannot be wired (VGT0009, VGT0010). <see cref="MethodLookup"/> is the C# expression that
 /// finds the method by reflection, written only for a container that needs a <c>MethodInfo</c>.
+/// <see cref="Skips"/> are its <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes in the order the runner asks them.
 /// </summary>
 internal sealed record TestMethodModel(
     string Name,
@@ -84,7 +85,8 @@ internal sealed record TestMethodModel(
     ContainerBindingModel? Container,
     bool TakesNoContainer,
     string? MethodLookup,
-    EquatableArray<string> ExternAliases)
+    EquatableArray<string> ExternAliases,
+    EquatableArray<SkipUseModel> Skips)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
     public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes;
@@ -153,3 +155,123 @@ internal enum UnresolvedAttributes
 
 /// <summary>A class and its test methods, in source order. One registration file each.</summary>
 internal sealed record TestClassFile(TestClassModel Class, EquatableArray<TestMethodModel> Methods);
+
+/// <summary>When the runner asks a skip condition. The runtime's <c>SkipConditionLevel</c> has the same values.</summary>
+internal enum SkipLevel
+{
+    None,
+    Context,
+}
+
+/// <summary>A built-in value that a skip condition member or constructor takes.</summary>
+internal enum BuiltInValue
+{
+    TestContext,
+    CancellationToken,
+    Output,
+}
+
+/// <summary>What a skip condition member returns: a value, a <c>Task&lt;T&gt;</c> or a <c>ValueTask&lt;T&gt;</c>.</summary>
+internal enum SkipAwait
+{
+    None,
+    Task,
+    ValueTask,
+}
+
+internal enum SkipKind
+{
+    /// <summary>A <c>[Skip(reason)]</c>.</summary>
+    Always,
+
+    /// <summary>A <c>[SkipWhen&lt;T&gt;]</c> whose <c>T</c> fits the shape.</summary>
+    Condition,
+
+    /// <summary>A <c>[SkipWhen&lt;T&gt;]</c> whose <c>T</c> does not fit. The test fails with VGT0013.</summary>
+    Invalid,
+}
+
+/// <summary>
+/// The <c>Skip</c>, <c>SkipAsync</c>, <c>Description</c> or <c>DescriptionAsync</c> of a condition.
+/// <see cref="Interface"/> is the full name of <c>ISkipCondition</c> or <c>IAsyncSkipCondition</c> when the
+/// member is called through it.
+/// </summary>
+internal sealed record SkipMemberModel(string Name, bool IsMethod, bool IsStatic, string? Interface, SkipAwait Await, EquatableArray<BuiltInValue> Parameters);
+
+/// <summary>
+/// A condition type that fits the shape. <see cref="Type"/> is the C# type, <see cref="Name"/> the name a
+/// reason shows, and <see cref="Invoker"/> the generated class that asks it. <see cref="Constructor"/> holds the
+/// built-in values of the constructor that creates it when a member is an instance member.
+/// </summary>
+internal sealed record SkipConditionModel(
+    string Type,
+    string Name,
+    string Invoker,
+    SkipMemberModel Skip,
+    SkipMemberModel? Description,
+    EquatableArray<BuiltInValue> Constructor,
+    EquatableArray<string> ExternAliases)
+{
+    /// <summary>True when the invoker creates the condition. A negated condition does not call <see cref="Description"/>.</summary>
+    public bool NeedsInstance(bool negate) => !Skip.IsStatic || (!negate && Description is { IsStatic: false });
+
+    /// <summary>The highest level that the members the invoker calls and the constructor need together.</summary>
+    public SkipLevel Level(bool negate) =>
+        Skip.Parameters.Count > 0 ||
+        (NeedsInstance(negate) && Constructor.Count > 0) ||
+        (!negate && Description is { Parameters.Count: > 0 })
+            ? SkipLevel.Context
+            : SkipLevel.None;
+
+    /// <summary>A class name for the invoker of <paramref name="type"/> that no other condition type shares.</summary>
+    public static string InvokerName(string type)
+    {
+        var name = new System.Text.StringBuilder("SkipCondition_");
+        foreach (var character in type.StartsWith("global::", System.StringComparison.Ordinal) ? type.Substring(8) : type)
+        {
+            name.Append(char.IsLetterOrDigit(character) ? character : '_');
+        }
+
+        unchecked
+        {
+            var hash = 2166136261u;
+            foreach (var character in type)
+            {
+                hash = (hash ^ character) * 16777619u;
+            }
+
+            return name.Append('_').Append(hash.ToString("x8", System.Globalization.CultureInfo.InvariantCulture)).ToString();
+        }
+    }
+}
+
+/// <summary>
+/// One <c>[Skip]</c> or <c>[SkipWhen&lt;T&gt;]</c> of a test. <see cref="Reason"/> is the attribute's reason, and
+/// <see cref="ReasonFrom"/> is a derived attribute whose <c>Reason</c> the registration reads. For an invalid
+/// condition, <see cref="Name"/> and <see cref="Error"/> give the VGT0013 message, and <see cref="ReportAt"/> is
+/// where the generator reports it when only the generator can see the problem.
+/// </summary>
+internal sealed record SkipUseModel(
+    SkipKind Kind,
+    SkipLevel Level,
+    string? Reason,
+    AttributeModel? ReasonFrom,
+    bool Negate,
+    SkipConditionModel? Condition,
+    string? Name,
+    string? Error,
+    LocationModel? ReportAt);
+
+/// <summary>A source location without a syntax tree, so a model that holds it stays equatable.</summary>
+internal sealed record LocationModel(string Path, Microsoft.CodeAnalysis.Text.TextSpan Span, Microsoft.CodeAnalysis.Text.LinePositionSpan LineSpan)
+{
+    public Microsoft.CodeAnalysis.Location ToLocation() => Microsoft.CodeAnalysis.Location.Create(Path, Span, LineSpan);
+
+    public static LocationModel? Of(Microsoft.CodeAnalysis.AttributeData attribute) =>
+        attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation() is { } location && location.GetLineSpan() is var span
+            ? new LocationModel(span.Path, location.SourceSpan, span.Span)
+            : null;
+}
+
+/// <summary>The invoker file of one condition type, with the directions the tests use it in.</summary>
+internal sealed record SkipInvokerFile(SkipConditionModel Condition, bool When, bool Unless);
