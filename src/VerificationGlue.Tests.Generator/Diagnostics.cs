@@ -100,6 +100,15 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0011.md");
 
+    public static readonly DiagnosticDescriptor UnreadMock = new(
+        id: "VGT0012",
+        title: "VerificationGlue.Tests does not read a [Mock] on this parameter",
+        messageFormat: "The [Mock] on the parameter '{0}' of '{1}' is VerificationGlue.Mocks.MockAttribute, and the runner supplies only the parameters of a [VerifyTest] method and of its class's constructor, so VerificationGlue.Tests does not read it{2}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0012.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

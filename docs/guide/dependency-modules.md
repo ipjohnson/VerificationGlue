@@ -537,7 +537,7 @@ using VerificationGlue.Mocks;
 <sup><a href='/samples/TestsDependencyModules/DependencyModulesMockTests.cs#L2-L5' title='Snippet source file'>snippet source</a> | <a href='#snippet-dependency-modules-mock' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Both namespaces declare `MockAttribute`, so `[Mock]` in that file would be CS0104. VerificationGlue.Tests adds `global using MockAttribute = VerificationGlue.Mocks.MockAttribute;` to the project. A using alias is found before a type that a namespace import brings in, so `[Mock]` binds to VerificationGlue's attribute in every file. A `MockAttribute` declared in the file's own namespace still comes before the alias.
+Both namespaces declare `MockAttribute`, so `[Mock]` in that file would be CS0104. VerificationGlue.Tests adds `global using MockAttribute = VerificationGlue.Mocks.MockAttribute;` to the project. A using alias is found before a type that a namespace import brings in, so `[Mock]` binds to VerificationGlue's attribute in every file. A `MockAttribute` declared in the file's own namespace still comes before the alias. Code that reads DependencyModules' attribute by hand, such as a call to `TestParameterResolver`, does not see a bare `[Mock]`, so [VGT0012](../diagnostics/VGT0012.md) warns at a bare `[Mock]` on a parameter that the runner does not supply. Write `using DependencyModulesMock = DependencyModules.Testing.Attributes.MockAttribute;` and `[DependencyModulesMock]` for such a parameter.
 
 A file that declares its own `MockAttribute` alias fails with CS1537 beside the global alias. Set `VerificationGlueMockAlias` to `false` in that project to leave the global alias out:
 
