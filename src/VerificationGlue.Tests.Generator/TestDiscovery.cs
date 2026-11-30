@@ -85,14 +85,19 @@ internal static class TestDiscovery
     /// supply. Null when there is none, or the method is static and needs no instance.
     /// </summary>
     public static IMethodSymbol? Constructor(IMethodSymbol method, Compilation compilation) =>
-        method.IsStatic || method.ContainingType.IsStatic
-            ? null
-            : method.ContainingType.InstanceConstructors
-                .Where(constructor =>
-                    compilation.IsSymbolAccessibleWithin(constructor, compilation.Assembly) &&
-                    constructor.Parameters.All(parameter => parameter.RefKind == RefKind.None && CanBox(parameter.Type)))
-                .OrderByDescending(constructor => constructor.Parameters.Length)
-                .FirstOrDefault();
+        method.IsStatic || method.ContainingType.IsStatic ? null : Constructor(method.ContainingType, compilation);
+
+    /// <summary>
+    /// The constructor generated code calls to create <paramref name="type"/>: the accessible one with the most
+    /// parameters that it can supply, or null.
+    /// </summary>
+    public static IMethodSymbol? Constructor(INamedTypeSymbol type, Compilation compilation) =>
+        type.InstanceConstructors
+            .Where(constructor =>
+                compilation.IsSymbolAccessibleWithin(constructor, compilation.Assembly) &&
+                constructor.Parameters.All(parameter => parameter.RefKind == RefKind.None && CanBox(parameter.Type)))
+            .OrderByDescending(constructor => constructor.Parameters.Length)
+            .FirstOrDefault();
 
     /// <summary>
     /// True for a parameter marked with VerificationGlue's or DependencyModules.Testing's <c>[Mock]</c>
@@ -556,7 +561,7 @@ internal static class TestDiscovery
     }
 
     /// <summary>The <c>T</c> of <paramref name="attribute"/> when it is, or derives from, <c>{genericName}&lt;T&gt;</c>.</summary>
-    private static ITypeSymbol? TypeArgument(INamedTypeSymbol? attribute, string genericName)
+    public static ITypeSymbol? TypeArgument(INamedTypeSymbol? attribute, string genericName)
     {
         for (var type = attribute; type is not null; type = type.BaseType)
         {
@@ -652,7 +657,8 @@ internal static class TestDiscovery
             container,
             takesNoContainer,
             lookup,
-            names.Aliases);
+            names.Aliases,
+            SkipConditionReader.Read(method, compilation).Select(result => result.Use).ToArray());
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }

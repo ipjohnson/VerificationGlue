@@ -17,15 +17,17 @@ namespace VerificationGlue.Tests.Generator;
 /// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups,
 /// including a group that runs after an exclusive group (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c> parameters under a shared container that cannot take
 /// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
-/// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), and VerificationGlue
-/// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012).
+/// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), VerificationGlue
+/// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012), and skip condition types
+/// that do not fit the shape the generated code calls (VGT0013).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
 {
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
-            Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock];
+            Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock,
+            Diagnostics.SkipConditionMismatch];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -43,6 +45,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             var groups = new ConcurrentDictionary<string, bool>(System.StringComparer.Ordinal);
             var reported = new ConcurrentDictionary<SyntaxReference, byte>();
             var unappliedTesting = new ConcurrentDictionary<SyntaxReference, byte>();
+            var reportedSkips = new ConcurrentDictionary<SyntaxReference, byte>();
             var assemblyChecked = 0;
 
             start.RegisterSymbolAction(symbol =>
@@ -77,6 +80,15 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     {
                         var sourceLocation = source.Attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
                         symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.RowSourceMismatch, sourceLocation, method.Name, source.Error));
+                    }
+                }
+
+                foreach (var skip in SkipConditionReader.Read(method, compilation))
+                {
+                    if (skip.Error is not null && !skip.Unresolved && skip.Attribute.ApplicationSyntaxReference is { } skipSyntax && reportedSkips.TryAdd(skipSyntax, 0))
+                    {
+                        symbol.ReportDiagnostic(Diagnostic.Create(
+                            Diagnostics.SkipConditionMismatch, skipSyntax.GetSyntax(symbol.CancellationToken).GetLocation(), skip.ConditionName, skip.Error));
                     }
                 }
 

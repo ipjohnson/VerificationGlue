@@ -113,15 +113,23 @@ public class SkipSpecs
     }
 
     [Fact]
-    public void An_assembly_scope_that_skips_skips_every_test_and_the_run_passes()
+    public void An_assembly_scope_that_skips_skips_every_test_that_reaches_it()
     {
-        var results = TrxReport.Run(new Dictionary<string, string> { ["VG_FIXTURE_SKIP_ASSEMBLY"] = "1" }, 0);
+        // A condition that takes nothing is asked before any scope, so its test keeps its own outcome,
+        // and the condition that throws still fails its test.
+        var results = TrxReport.Run(new Dictionary<string, string> { ["VG_FIXTURE_SKIP_ASSEMBLY"] = "1" }, 2);
 
         Assert.Equal(RunnerSpecs.Passing.Concat(RunnerSpecs.Failing).Concat(RunnerSpecs.Skipped).Order(), results.Keys.Order());
-        Assert.All(results.Values, result =>
+        Assert.Equal("Failed", results["Fails_when_the_condition_throws"].Outcome);
+        Assert.All(SkipWhenSpecs.SkippedBeforeAnyScope, name =>
         {
-            Assert.Equal("NotExecuted", result.Outcome);
-            Assert.Equal("The assembly scope skipped every test.", result.Message);
+            Assert.Equal("NotExecuted", results[name].Outcome);
+            Assert.NotEqual("The assembly scope skipped every test.", results[name].Message);
+        });
+        Assert.All(results.Where(result => result.Key != "Fails_when_the_condition_throws" && !SkipWhenSpecs.SkippedBeforeAnyScope.Contains(result.Key)), result =>
+        {
+            Assert.Equal("NotExecuted", result.Value.Outcome);
+            Assert.Equal("The assembly scope skipped every test.", result.Value.Message);
         });
     }
 

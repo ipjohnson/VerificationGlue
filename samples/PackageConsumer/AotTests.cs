@@ -59,6 +59,39 @@ public partial class AotTests
 }
 #endregion
 
+// Skip attributes whose invokers the generator writes. Two of these tests skip in each build:
+// Always_skips, and Runs_on_the_jit under Native AOT or Runs_under_native_aot on the JIT.
+public partial class AotSkipTests
+{
+    [VerifyTest]
+    [SkipWhen<Not<NativeAot>>("Runs only in the Native AOT binary.")]
+    public void Runs_under_native_aot() => Verify(!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported);
+
+    [VerifyTest]
+    [SkipWhen<NativeAot>]
+    public void Runs_on_the_jit() => Verify(System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported);
+
+    [VerifyTest]
+    [Skip("Always skipped.")]
+    public void Always_skips()
+    {
+    }
+
+    [VerifyTest]
+    [SkipWhen<NoOutput>]
+    public void Asks_a_condition_that_takes_the_test_context() => Skip.Unless<HasOutput>();
+}
+
+public sealed class NoOutput : ISkipCondition
+{
+    public bool Skip(TestContext context) => context.Output is null;
+}
+
+public sealed class HasOutput : ISkipCondition
+{
+    public bool Skip(TestContext context) => context.Output is not null;
+}
+
 // The project sets VerificationGlueRewrite, so the runner calls each test's __Verified copy, and a
 // direct call to a [Verify] method runs its copy. The message lists the values the copy captured.
 public partial class AotTier3Tests

@@ -7,9 +7,10 @@ using VerificationGlue.Shared;
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// Registers each <c>[VerifyTest]</c> method with <c>TestRegistry</c>, one file per test class, and
-/// reports VGT0007 when the referenced <c>VerificationGlue</c> has another version. The other
-/// diagnostics come from <see cref="TestAnalyzer"/>, so no model here holds a location.
+/// Registers each <c>[VerifyTest]</c> method with <c>TestRegistry</c>, one file per test class, writes one
+/// invoker per skip condition type, and reports VGT0007 when the referenced <c>VerificationGlue</c> has another
+/// version. It also reports VGT0013 for a skip condition type that another generator writes, which only this
+/// generator cannot see. The other diagnostics come from <see cref="TestAnalyzer"/>, so no other model holds a location.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class TestGenerator : IIncrementalGenerator
@@ -57,6 +58,30 @@ public sealed class TestGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(classes.Combine(rewrite), static (output, pair) =>
             output.AddSource(TestEmitter.HintName(pair.Left.Class), TestEmitter.Emit(pair.Left, pair.Right)));
+
+        var skipInvokers = tests.Collect()
+            .SelectMany(static (entries, _) => entries
+                .SelectMany(entry => entry.Method.Skips)
+                .Where(use => use.Condition is not null)
+                .GroupBy(use => use.Condition!.Type, System.StringComparer.Ordinal)
+                .OrderBy(group => group.Key, System.StringComparer.Ordinal)
+                .Select(group => new SkipInvokerFile(group.First().Condition!, group.Any(use => !use.Negate), group.Any(use => use.Negate))));
+        context.RegisterSourceOutput(skipInvokers, static (output, file) =>
+            output.AddSource(SkipConditionEmitter.HintName(file.Condition), SkipConditionEmitter.Emit(file)));
+
+        // TestAnalyzer sees the output of every generator, so only the generator can report a condition
+        // type that another generator writes.
+        var unresolvedSkips = tests
+            .SelectMany(static (entry, _) => entry.Method.Skips.Where(use => use.ReportAt is not null))
+            .Collect()
+            .Select(static (uses, _) => (EquatableArray<SkipUseModel>)uses.Distinct().ToArray());
+        context.RegisterSourceOutput(unresolvedSkips, static (output, uses) =>
+        {
+            foreach (var use in uses)
+            {
+                output.ReportDiagnostic(Diagnostic.Create(Diagnostics.SkipConditionMismatch, use.ReportAt!.ToLocation(), use.Name, use.Error));
+            }
+        });
 
         var assemblyAttributes = context.CompilationProvider
             .Combine(tests.Collect().Select(static (entries, _) => entries.Select(entry => entry.ConstructsUnresolved).DefaultIfEmpty().Max()))

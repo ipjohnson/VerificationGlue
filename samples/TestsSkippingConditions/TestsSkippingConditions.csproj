@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A library of skip conditions that samples/TestsSkipping shares, as docs/guide/skip-a-test.md shows.
+    It references nothing from VerificationGlue.Tests: a condition with a static Skip member needs no interface.
+  -->
+</Project>

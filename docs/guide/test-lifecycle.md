@@ -187,6 +187,8 @@ public partial class OrderDatabaseTests
 
 The runner builds a shared container once, so the bootstrap runs once and each test of the class is reported as skipped with its reason.
 
+`[Skip(reason)]` and `[SkipWhen<T>]` skip a test before its body runs. The runner asks a condition that takes nothing before it creates any scope, so a class whose tests all skip this way creates no class scope and builds no container. It asks a condition that takes `TestContext`, `CancellationToken` or `ITestOutput` right after it creates the test scope, before the test scope's `OnCreatedAsync`, the test's container and the test class. A condition that throws fails the test. [Skip a test](skip-a-test.md) shows each form and the order several conditions are asked in.
+
 A skipped test is not retried. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#skipped-tests) shows how a skip appears in the TRX file and why a run of skipped tests passes.
 
 `test/VerificationGlue.Tests.Specs/SkipSpecs.cs` checks each rule in this section against `test/VerificationGlue.Tests.Fixture/SkipTests.cs`.
@@ -214,6 +216,7 @@ Each attempt of the [MTP Retry extension](https://learn.microsoft.com/dotnet/cor
 
 ## Next
 
+- [Skip a test](skip-a-test.md)
 - [Containers and scopes](containers-and-scopes.md)
 - [Parameters and where they come from](test-parameters.md)
 - [Scheduling groups and resources](scheduling-groups-and-resources.md)

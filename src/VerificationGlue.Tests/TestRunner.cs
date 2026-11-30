@@ -40,6 +40,25 @@ internal sealed class TestRunner
             return new TestOutcome([sourceFailure], "");
         }
 
+        if (test.SkipConditions.Count > 0)
+        {
+            try
+            {
+                if (await AskAsync(test, SkipConditionLevel.None, null) is { } reason)
+                {
+                    return new TestOutcome([], "", reason);
+                }
+            }
+            catch (SkipException skipped)
+            {
+                return new TestOutcome([], "", skipped.Reason);
+            }
+            catch (Exception failure)
+            {
+                return new TestOutcome([failure], "");
+            }
+        }
+
         var output = new TestOutput();
         _sharedOutput.Target = output;
         var failures = new List<Exception>();
@@ -59,6 +78,11 @@ internal sealed class TestRunner
                 _cancellationToken);
             context = new TestContext(test, scope, _cancellationToken);
             context.Enter();
+            if (test.SkipConditions.Count > 0 && await AskAsync(test, SkipConditionLevel.Context, context) is { } reason)
+            {
+                throw new SkipException(reason);
+            }
+
             await NotifyCreatedAsync(scope);
             AddMocks(context);
             scope.CloseOverrides();
@@ -143,6 +167,23 @@ internal sealed class TestRunner
 
         _assembly = null;
         return failures;
+    }
+
+    /// <summary>
+    /// Asks the test's skip conditions of <paramref name="level"/> in order, and returns the reason of the
+    /// first that skips, or null. A condition that throws fails the test with its exception.
+    /// </summary>
+    private static async ValueTask<string?> AskAsync(TestDescriptor test, SkipConditionLevel level, TestContext? context)
+    {
+        foreach (var condition in test.SkipConditions)
+        {
+            if (condition.Level == level && await condition.AskAsync(context) is { } reason)
+            {
+                return reason;
+            }
+        }
+
+        return null;
     }
 
     private async ValueTask<TestScope> ClassScopeAsync(TestDescriptor test)

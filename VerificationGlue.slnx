@@ -48,6 +48,8 @@
     <Project Path="samples/TestsModuleContainers/TestsModuleContainers.csproj" />
     <Project Path="samples/TestsModuleContainersRuntime/TestsModuleContainersRuntime.csproj" />
     <Project Path="samples/TestsScheduling/TestsScheduling.csproj" />
+    <Project Path="samples/TestsSkipping/TestsSkipping.csproj" />
+    <Project Path="samples/TestsSkippingConditions/TestsSkippingConditions.csproj" />
     <Project Path="samples/VerifyInMSTest/VerifyInMSTest.csproj" />
     <Project Path="samples/VerifyInNUnit/VerifyInNUnit.csproj" />
     <Project Path="samples/VerifyInTUnit/VerifyInTUnit.csproj" />
