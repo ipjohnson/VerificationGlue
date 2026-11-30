@@ -327,6 +327,7 @@ Every interface is public and versioned with the package. A breaking change to a
 | VGT0009 | Error | A test's container that cannot be wired, such as `[Container<string>]` |
 | VGT0010 | Error | A test's container that can be wired more than one way, such as a `T` that is both a bootstrap and a module |
 | VGT0011 | Warning | A DependencyModules.Testing attribute that the test's container does not apply, under `[ServiceCollection]` or with a DependencyModules.Testing older than 1.8.0 |
+| VGT0012 | Warning | A `VerificationGlue.Mocks.MockAttribute` on a parameter that the runner does not supply, which is a parameter of neither a `[VerifyTest]` method nor the constructor of its class |
 | VGT1001 | Error, under `dotnet test` only | `global.json` lacks the MTP test runner setting |
 
 ## Versioning
@@ -346,7 +347,7 @@ This package owns these pages. The rules for producing and checking them are in 
 - Guides: "Containers and scopes", "Parameters and where they come from", "Data rows", "Scheduling groups and resources", "Running under Native AOT", "CI setup with TRX and retries".
 - `docs/guide/extending.md`, covering every extension interface.
 - Migration guides from xunit, NUnit and `DependencyModules.xUnit`, as paired samples that both compile. The xunit guide ships with the first release. The `DependencyModules.xUnit` guide ships with Phase 4. The NUnit guide follows the first release.
-- `docs/diagnostics/VGT0001.md` to `VGT0011.md` and `VGT1001.md`.
+- `docs/diagnostics/VGT0001.md` to `VGT0012.md` and `VGT1001.md`.
 - A generated-code page showing a test class's registration file.
 - A lifecycle page built around the scope diagram, with a sample that logs every step.
 

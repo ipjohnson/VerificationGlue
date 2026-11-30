@@ -4,7 +4,10 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using VerificationGlue.Shared;
 
 namespace VerificationGlue.Tests.Generator;
 
@@ -14,14 +17,15 @@ namespace VerificationGlue.Tests.Generator;
 /// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups
 /// (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c> parameters under a shared container that cannot take
 /// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
-/// DependencyModules.Testing attributes that the test's container does not apply (VGT0011).
+/// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), and VerificationGlue
+/// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
 {
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
-            Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied];
+            Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -123,6 +127,14 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 }
             }, SymbolKind.Method);
 
+            if (start.Compilation.GetTypeByMetadataName(MockAttributeNames.VerificationGlue) is { } mock)
+            {
+                var hint = start.Compilation.GetTypeByMetadataName(MockAttributeNames.DependencyModules) is null
+                    ? ". Remove the [Mock], or take the mock as a parameter of the test"
+                    : ". DependencyModules.Testing.Attributes.MockAttribute is the likely intent. The global alias binds the bare [Mock], so add 'using DependencyModulesMock = DependencyModules.Testing.Attributes.MockAttribute;' and write [DependencyModulesMock]";
+                start.RegisterSyntaxNodeAction(node => ReportUnreadMocks(node, verifyTest, mock, hint), SyntaxKind.Parameter);
+            }
+
             start.RegisterCompilationEndAction(end =>
             {
                 foreach (var group in uids.GroupBy(entry => entry.Uid, System.StringComparer.Ordinal).Where(group => group.Count() > 1))
@@ -136,6 +148,51 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 ReportCycles(waits.Keys, end.ReportDiagnostic);
             });
         });
+    }
+
+    /// <summary>
+    /// Reports each VerificationGlue <c>[Mock]</c> written on <paramref name="node"/> when the runner does
+    /// not supply the parameter (VGT0012). The runner supplies the parameters of a <c>[VerifyTest]</c>
+    /// method and of an instance constructor of a type that declares one.
+    /// </summary>
+    private static void ReportUnreadMocks(SyntaxNodeAnalysisContext node, INamedTypeSymbol verifyTest, INamedTypeSymbol mock, string hint)
+    {
+        var syntax = (ParameterSyntax)node.Node;
+        if (syntax.AttributeLists.Count == 0 ||
+            node.SemanticModel.GetDeclaredSymbol(syntax, node.CancellationToken) is not { } parameter ||
+            IsSuppliedByRunner(parameter.ContainingSymbol, verifyTest))
+        {
+            return;
+        }
+
+        foreach (var attribute in parameter.GetAttributes())
+        {
+            // A partial method merges the attributes of both parts, so report only the ones on this syntax.
+            if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, mock) &&
+                attribute.ApplicationSyntaxReference is { } reference &&
+                reference.SyntaxTree == syntax.SyntaxTree &&
+                syntax.Span.Contains(reference.Span))
+            {
+                node.ReportDiagnostic(Diagnostic.Create(
+                    Diagnostics.UnreadMock, reference.GetSyntax(node.CancellationToken).GetLocation(),
+                    parameter.Name, parameter.ContainingSymbol.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat), hint));
+            }
+        }
+    }
+
+    private static bool IsSuppliedByRunner(ISymbol owner, INamedTypeSymbol verifyTest)
+    {
+        if (owner is not IMethodSymbol method)
+        {
+            return false;
+        }
+
+        bool IsTest(IMethodSymbol candidate) =>
+            candidate.GetAttributes().Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, verifyTest));
+
+        return IsTest(method) ||
+            (method is { MethodKind: MethodKind.Constructor, IsStatic: false } &&
+             method.ContainingType.GetMembers().OfType<IMethodSymbol>().Any(IsTest));
     }
 
     /// <summary>
