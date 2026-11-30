@@ -379,6 +379,23 @@ public static class VerifyFailure
         throw new VerifyException(Compose("Is", expression, $"expected {TypeName(typeof(T))}, but it was {actual}", null, null, file, line));
     }
 
+    /// <summary>Returns <paramref name="value"/> as a <typeparamref name="T"/> when its type is exactly <typeparamref name="T"/>.</summary>
+    /// <typeparam name="T">The type the value must have. A type derived from it fails.</typeparam>
+    /// <param name="value">The value.</param>
+    /// <param name="expression">The source text of the value.</param>
+    /// <param name="file">The file of the call, or null.</param>
+    /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
+    public static T IsExactly<T>(object? value, string? expression, string? file, int line)
+    {
+        if (value is not null && value.GetType() == typeof(T))
+        {
+            return (T)value;
+        }
+
+        var actual = value is null ? "null" : TypeName(value.GetType());
+        throw new VerifyException(Compose("IsExactly", expression, $"expected exactly {TypeName(typeof(T))}, but it was {actual}", null, null, file, line));
+    }
+
     /// <summary>Returns <paramref name="value"/> when it is not null.</summary>
     /// <typeparam name="T">The reference type of the value.</typeparam>
     /// <param name="value">The value.</param>

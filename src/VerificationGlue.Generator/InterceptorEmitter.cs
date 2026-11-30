@@ -135,12 +135,13 @@ internal static class InterceptorEmitter
                     method.Return(Ex.Call(KnownTypes.VerifyFailure, "Single", Ex.Id("items"), Ex.Id("predicate"), Expression, Ex.Id("predicateExpression"), path, line));
                     break;
                 case CallKind.Is:
+                case CallKind.IsExactly:
                     var target = new TypeParameterDefinition("T");
                     method.AddGenericParameter(target);
                     method.SetReturnType(target);
                     method.AddParameter(KnownTypes.Object.MakeNullable(), "value");
                     AddExpression(method);
-                    method.Return(Ex.CallGeneric(KnownTypes.VerifyFailure, "Is", new ITypeDefinition[] { target }, Ex.Id("value"), Expression, path, line));
+                    method.Return(Ex.CallGeneric(KnownTypes.VerifyFailure, call.Kind == CallKind.Is ? "Is" : "IsExactly", new ITypeDefinition[] { target }, Ex.Id("value"), Expression, path, line));
                     break;
                 case CallKind.NotNull:
                 case CallKind.NotNullValue:

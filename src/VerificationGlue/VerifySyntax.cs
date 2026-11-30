@@ -216,6 +216,20 @@ public static class VerifySyntax
         VerifyFailure.Is<T>(value, expression, null, 0);
 
     /// <summary>
+    /// Returns <paramref name="value"/> as a <typeparamref name="T"/>. Throws a
+    /// <see cref="VerifyException"/> that names the actual type when it is null or its type is not
+    /// exactly <typeparamref name="T"/>, so a value of a type derived from <typeparamref name="T"/> fails.
+    /// </summary>
+    /// <remarks>It throws inside a <see cref="VerifyScope"/> too, because a failure has no value to return.</remarks>
+    /// <typeparam name="T">The type the value must have.</typeparam>
+    /// <param name="value">The value.</param>
+    /// <param name="expression">The source text of <paramref name="value"/>. The compiler fills it in.</param>
+    public static T IsExactly<T>(
+        object? value,
+        [CallerArgumentExpression(nameof(value))] string? expression = null) =>
+        VerifyFailure.IsExactly<T>(value, expression, null, 0);
+
+    /// <summary>
     /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
     /// <paramref name="expected"/>. With the generator running, the two compare member by member
     /// with a comparer written for <typeparamref name="T"/>, and the message lists the path of each

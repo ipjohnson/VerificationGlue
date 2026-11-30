@@ -63,7 +63,8 @@ public class OrderTests
 
         #region xunit-assert-types-before
         Assert.IsAssignableFrom<Order>(order);
-        Assert.IsType<PaidOrder>(order);
+        var paid = Assert.IsType<PaidOrder>(order);
+        Assert.Equal(8, paid.Id);
         #endregion
     }
 

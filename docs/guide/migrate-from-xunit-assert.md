@@ -135,21 +135,23 @@ Verify(_order.Shipping.Contains("press"));
 <a id='snippet-xunit-assert-types-before'></a>
 ```cs
 Assert.IsAssignableFrom<Order>(order);
-Assert.IsType<PaidOrder>(order);
+var paid = Assert.IsType<PaidOrder>(order);
+Assert.Equal(8, paid.Id);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L64-L67' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-types-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L64-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-types-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-types-after -->
 <a id='snippet-xunit-assert-types-after'></a>
 ```cs
-Verify(order is Order);
-Verify(order.GetType() == typeof(PaidOrder));
+Is<Order>(order);
+var paid = IsExactly<PaidOrder>(order);
+Verify(paid.Id == 8);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L66-L69' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-types-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L66-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-types-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Assert.IsType<T>` passes only for exactly `T`, and `is T` also passes for a type derived from `T`. Compare `GetType()` with `typeof(T)` when the exact type matters. When the test needs the value as a `T`, `Is<T>(value)` returns it, and like `is T` it passes for a derived type.
+`Assert.IsType<T>` becomes `IsExactly<T>(value)`. Both pass only when the type of the value is exactly `T`, and both return the value as a `T`. `Assert.IsAssignableFrom<T>` becomes `Is<T>(value)`, which also passes for a type derived from `T`. Each one fails for null, and its message names the expected type and the actual type.
 
 ## Ranges
 
@@ -159,7 +161,7 @@ Verify(order.GetType() == typeof(PaidOrder));
 Assert.InRange(_order.Total, 1, 100);
 Assert.True(_order.Total > 10);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L73-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-range-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L74-L77' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-range-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-range-after -->
@@ -168,7 +170,7 @@ Assert.True(_order.Total > 10);
 Verify(_order.Total is >= 1 and <= 100);
 Verify(_order.Total > 10);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L75-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-range-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L76-L79' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-range-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Floating-point values
@@ -178,7 +180,7 @@ Verify(_order.Total > 10);
 ```cs
 Assert.Equal(4.0, _order.Tax, 6);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L82-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-precision-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L83-L85' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-precision-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-precision-after -->
@@ -186,7 +188,7 @@ Assert.Equal(4.0, _order.Tax, 6);
 ```cs
 Verify(Math.Abs(_order.Tax - 4.0) < 0.000001);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L84-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-precision-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L85-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-precision-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Compare the difference with a tolerance. Analyzer [VG0004](../diagnostics/VG0004.md) warns about `==` on `double` and `float`.
@@ -198,7 +200,7 @@ Compare the difference with a tolerance. Analyzer [VG0004](../diagnostics/VG0004
 ```cs
 Assert.True(_order.Total > 10, $"order {_order.Id} is too small");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L90-L92' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-message-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L91-L93' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-message-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-message-after -->
@@ -206,7 +208,7 @@ Assert.True(_order.Total > 10, $"order {_order.Id} is too small");
 ```cs
 Verify(_order.Total > 10, $"order {_order.Id} is too small");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L92-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-message-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L93-L95' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-message-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The holes of the interpolated message run only when the check fails.
@@ -219,7 +221,7 @@ The holes of the interpolated message run only when the check fails.
 var error = Assert.Throws<InvalidOperationException>(() => cart.Checkout());
 Assert.Equal("The cart is empty.", error.Message);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L100-L103' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L101-L104' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-throws-after -->
@@ -228,7 +230,7 @@ Assert.Equal("The cart is empty.", error.Message);
 var error = Throws<InvalidOperationException>(() => cart.Checkout());
 Verify(error.Message == "The cart is empty.");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L102-L105' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L103-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Assert.Throws<T>` passes only for exactly `T`, and `ThrowsExactly<T>` does the same. `Throws<T>` also passes for an exception derived from `T`, as `Assert.ThrowsAny<T>` does. `Assert.ThrowsAsync<T>` maps to `ThrowsExactlyAsync<T>` in the same way.
@@ -241,7 +243,7 @@ Verify(error.Message == "The cart is empty.");
 var timeout = await Assert.ThrowsAsync<TimeoutException>(() => client.GetAsync("/orders/7"));
 Assert.Contains("/orders/7", timeout.Message);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L111-L114' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-async-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L112-L115' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-async-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-throws-async-after -->
@@ -250,7 +252,7 @@ Assert.Contains("/orders/7", timeout.Message);
 var timeout = await ThrowsAsync<TimeoutException>(() => client.GetAsync("/orders/7"));
 Verify(timeout.Message.Contains("/orders/7"));
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L113-L116' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-async-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L114-L117' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-async-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Several checks at once
@@ -263,7 +265,7 @@ Assert.Multiple(
     () => Assert.Equal("express", _order.Shipping),
     () => Assert.Equal(2, _order.Lines.Count));
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L120-L125' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-multiple-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L121-L126' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-multiple-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-multiple-after -->
@@ -276,7 +278,7 @@ using (VerifyScope.Begin())
     Check(_order.Lines.Count == 2);
 }
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L122-L129' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-multiple-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L123-L130' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-multiple-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Check` records each failure, and the scope reports them all when it ends. The [Check guide](check.md) explains scopes.

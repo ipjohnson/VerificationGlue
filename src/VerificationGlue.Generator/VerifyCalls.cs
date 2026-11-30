@@ -28,7 +28,7 @@ internal static class VerifyCalls
     /// <summary>A cheap syntax test: an invocation whose method name is one of ours.</summary>
     public static bool IsCandidate(SyntaxNode node) =>
         node is InvocationExpressionSyntax invocation && MethodName(invocation.Expression) is
-            "Verify" or "Check" or "Throws" or "ThrowsAsync" or "ThrowsExactly" or "ThrowsExactlyAsync" or "Single" or "Is" or "NotNull" or "VerifyEquivalent" or "CheckEquivalent";
+            "Verify" or "Check" or "Throws" or "ThrowsAsync" or "ThrowsExactly" or "ThrowsExactlyAsync" or "Single" or "Is" or "IsExactly" or "NotNull" or "VerifyEquivalent" or "CheckEquivalent";
 
     public static CallKind? KindOf(IMethodSymbol method)
     {
@@ -51,6 +51,7 @@ internal static class VerifyCalls
             "ThrowsExactlyAsync" => CallKind.ThrowsExactlyAsync,
             "Single" => method.Parameters.Length == 2 ? CallKind.Single : CallKind.SingleWhere,
             "Is" => CallKind.Is,
+            "IsExactly" => CallKind.IsExactly,
             "NotNull" => method.OriginalDefinition.TypeParameters[0].HasValueTypeConstraint ? CallKind.NotNullValue : CallKind.NotNull,
             "VerifyEquivalent" => CallKind.VerifyEquivalent,
             "CheckEquivalent" => CallKind.CheckEquivalent,

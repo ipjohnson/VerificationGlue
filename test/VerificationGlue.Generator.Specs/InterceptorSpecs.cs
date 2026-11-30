@@ -26,6 +26,7 @@ public class InterceptorSpecs
             private static readonly string? missing = null;
             private static readonly string present = "x";
             private static readonly object boxed = "text";
+            private static readonly object boxedNumber = 7;
 
             public static void NotNullOperator() => Verify(missing != null);
             public static void NullOnTheLeft() => Verify(null != missing);
@@ -69,6 +70,8 @@ public class InterceptorSpecs
             public static void SingleOfTwo() => Single(order.Lines);
             public static void SingleMatchNone() => Single(order.Lines, line => line > 5);
             public static void IsWrongType() => Is<int>(boxed);
+            public static void IsExactlyBaseType() => IsExactly<object>(boxed);
+            public static void IsExactlyBoxedValue() => IsExactly<long>(boxedNumber);
             public static void NotNullReference() => NotNull(missing);
             public static void NotNullValue() => NotNull(noCount);
 
@@ -79,9 +82,11 @@ public class InterceptorSpecs
             {
                 var line = Single(order.Lines, n => n > 1);
                 var text = Is<string>(boxed);
+                var exact = IsExactly<string>(boxed);
+                int number = IsExactly<int>(boxedNumber);
                 var length = NotNull(present).Length;
                 int count = NotNull(someCount);
-                return $"{line} {text} {length} {count} {Single(new[] { 'z' })}";
+                return $"{line} {text} {exact} {number} {length} {count} {Single(new[] { 'z' })}";
             }
 
             private static void ThrowsOf<TException>() where TException : Exception => Throws<TException>(() => { });
@@ -145,6 +150,8 @@ public class InterceptorSpecs
         ("SingleOfTwo", "Single failed: order.Lines\n  expected one item, but found 2: [1, 2]"),
         ("SingleMatchNone", "Single failed: order.Lines, line => line > 5\n  expected one match, but found 0"),
         ("IsWrongType", "Is failed: boxed\n  expected Int32, but it was String"),
+        ("IsExactlyBaseType", "IsExactly failed: boxed\n  expected exactly Object, but it was String"),
+        ("IsExactlyBoxedValue", "IsExactly failed: boxedNumber\n  expected exactly Int64, but it was Int32"),
         ("NotNullReference", "NotNull failed: missing"),
         ("NotNullValue", "NotNull failed: noCount"),
         ("ThrowsBlock", "Throws failed: () => { order.ToString(); }\n  expected () => { order.ToString(); } to throw InvalidOperationException\n  no exception was thrown"),
@@ -215,9 +222,9 @@ public class InterceptorSpecs
     }
 
     [VerifyTest]
-    public void Single_Is_and_NotNull_return_what_they_checked()
+    public void Single_Is_IsExactly_and_NotNull_return_what_they_checked()
     {
-        Assert.Equal("2 text 1 4 z", Cases.Value.GetMethod("PassesWithValues")!.Invoke(null, null));
+        Assert.Equal("2 text text 7 1 4 z", Cases.Value.GetMethod("PassesWithValues")!.Invoke(null, null));
     }
 
     [VerifyTest]
