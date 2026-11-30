@@ -63,7 +63,7 @@ With no open scope, `Check` throws at once, as `Verify` does, so a failure is ne
 
 ## Checks that return a value
 
-`Throws`, `ThrowsAsync`, `Single`, `Is` and `NotNull` return the value they checked. A failure has no value to return, so these throw inside a scope as well, and record nothing in it. Use them for a value the rest of the test needs. The scope still reports the `Check` failures recorded before the throw, as [When the test throws](#when-the-test-throws) describes.
+`Throws`, `ThrowsAsync`, `Single`, `Is`, `IsExactly` and `NotNull` return the value they checked. A failure has no value to return, so these throw inside a scope as well, and record nothing in it. Use them for a value the rest of the test needs. The scope still reports the `Check` failures recorded before the throw, as [When the test throws](#when-the-test-throws) describes.
 
 ## Values in a Check
 
