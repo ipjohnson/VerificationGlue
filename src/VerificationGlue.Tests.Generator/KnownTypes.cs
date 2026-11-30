@@ -18,6 +18,9 @@ internal static class KnownTypes
     public const string ITestDataSource = "VerificationGlue.Tests.ITestDataSource";
     public const string NameFormatterAttribute = "VerificationGlue.Tests.NameFormatterAttribute";
     public const string DefaultNameFormatter = "global::VerificationGlue.Tests.DefaultNameFormatter";
+    public const string CancellationToken = "System.Threading.CancellationToken";
+    public const string TestContext = "VerificationGlue.Tests.TestContext";
+    public const string ITestOutput = "VerificationGlue.Tests.ITestOutput";
     public const string FromKeyedServicesAttribute = "Microsoft.Extensions.DependencyInjection.FromKeyedServicesAttribute";
     public const string ServiceCollectionNamespace = "VerificationGlue.Tests.DependencyInjection";
     public const string ServiceCollectionAttribute = "ServiceCollectionAttribute";

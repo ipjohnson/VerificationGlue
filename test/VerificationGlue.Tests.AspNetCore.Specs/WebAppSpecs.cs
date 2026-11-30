@@ -33,14 +33,32 @@ public class WebAppSpecs
         AssertPassed("Reads_the_response_of_an_endpoint");
     }
 
+    /// <summary>The fixture tests that take nothing from their container, so the class's app does not start for them.</summary>
+    private static readonly string[] TakesNothing =
+    [
+        "Kestrel_on_the_assembly_applies_to_the_tests_under_it",
+        "The_narrowest_of_the_assembly_class_and_method_wins",
+    ];
+
     [VerifyTest]
     public void Each_test_gets_its_own_app()
     {
         AssertPassed("First_app_lists_only_its_own_order");
         AssertPassed("Second_app_lists_only_its_own_order");
         Assert.All(
-            Fixture.Results.Where(result => result.Value.Outcome == "Passed" && result.Key != StartsAtOnce && !SharedAppSpecs.Tests.Contains(result.Key)),
+            Fixture.Results.Where(result =>
+                result.Value.Outcome == "Passed" && result.Key != StartsAtOnce && !SharedAppSpecs.Tests.Contains(result.Key) && !TakesNothing.Contains(result.Key)),
             result => Assert.Single(Lines(result.Value.Output), line => line.Contains(" started in ", StringComparison.Ordinal)));
+    }
+
+    [VerifyTest]
+    public void A_test_that_takes_nothing_from_its_container_starts_no_app()
+    {
+        Assert.All(TakesNothing, test =>
+        {
+            AssertPassed(test);
+            Assert.DoesNotContain(Lines(Fixture.Results[test].Output), line => line.Contains(" started in ", StringComparison.Ordinal));
+        });
     }
 
     [VerifyTest]

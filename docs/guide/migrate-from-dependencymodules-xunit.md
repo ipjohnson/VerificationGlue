@@ -110,6 +110,43 @@ public void Create_saves_the_order(OrderService sut, IOrderStore store)
 
 `[Container<SutModule>]` can go on the class or the assembly instead of each method. A module attribute such as `[SutModule]` gives the same services without `[Container<T>]`. [Name a module with `[Container<T>]`](dependency-modules.md#name-a-module-with-containert) gives the rules.
 
+## Tests without parameters
+
+A `[ModuleTest]` without parameters built a container under `DependencyModules.xUnit`, and its startup attributes ran. A `[VerifyTest]` without parameters builds none when its module comes from the class or the assembly. `TestContext.Services` is then null, and the startup attributes of the class and the assembly do not run for it. The same holds for a test that takes only row values and the built-in values `CancellationToken`, `TestContext` and `ITestOutput`.
+
+To keep the container, take a parameter such as `IServiceProvider`, or put the module attribute on the method:
+
+<!-- snippet: test-that-takes-nothing -->
+<a id='snippet-test-that-takes-nothing'></a>
+```cs
+[SutModule]
+public partial class TakesNothingTests
+{
+    [VerifyTest]
+    public void Builds_no_container(TestContext context)
+    {
+        Verify(context.Services is null);
+    }
+
+    [VerifyTest]
+    public void A_service_parameter_keeps_the_container(IServiceProvider services)
+    {
+        Verify(services.GetService(typeof(IOrderStore)) is not null);
+    }
+
+    [VerifyTest]
+    [SutModule]
+    public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
+    {
+        Verify(context.Services?.GetService(typeof(IOrderStore)) is not null);
+    }
+}
+```
+<sup><a href='/samples/TestsModuleContainers/ModuleTests.cs#L45-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-test-that-takes-nothing' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`[Container<SutModule>]` or a DependencyModules.Testing attribute such as an `ITestStartupAttribute` on the method keeps the container too. [A test that takes nothing from the container](dependency-modules.md#a-test-that-takes-nothing-from-the-container) gives the rule.
+
 ## Module attributes
 
 A module attribute stays as it is:

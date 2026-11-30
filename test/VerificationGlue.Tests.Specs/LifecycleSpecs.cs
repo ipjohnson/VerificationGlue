@@ -3,7 +3,7 @@ namespace VerificationGlue.Tests.Specs;
 /// <summary>The Phase 2 lifecycle acceptance cases from docs/design/tests.md.</summary>
 public class LifecycleSpecs
 {
-    private const string CancelledTest = "Fixture.CancelledSetupTests.Is_cancelled_while_its_container_is_created()";
+    private const string CancelledTest = "Fixture.CancelledSetupTests.Is_cancelled_while_its_container_is_created(Fixture.OrderService)";
     private const string RetriedTest = "Fixture.RetryTests.Passes_on_the_second_attempt(Fixture.Database)";
 
     private static readonly Lazy<Dictionary<string, TrxResult>> Results = new(TrxReport.Run);

@@ -173,6 +173,11 @@ internal static class TestEmitter
                 .Append("                    supportsChildOverrides: ").Append(container.SupportsChildOverrides ? "true" : "false").Append(')');
         }
 
+        if (method.TakesNoContainer)
+        {
+            text.Append(",\n                takesNoContainer: true");
+        }
+
         text.Append("));\n");
     }
 

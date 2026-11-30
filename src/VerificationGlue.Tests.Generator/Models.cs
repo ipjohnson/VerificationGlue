@@ -82,6 +82,7 @@ internal sealed record TestMethodModel(
     bool HasDataSourceAttributes,
     EquatableArray<TraitModel> Traits,
     ContainerBindingModel? Container,
+    bool TakesNoContainer,
     string? MethodLookup,
     EquatableArray<string> ExternAliases)
 {
