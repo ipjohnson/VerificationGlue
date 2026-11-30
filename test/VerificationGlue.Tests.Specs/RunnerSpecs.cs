@@ -66,6 +66,28 @@ public class RunnerSpecs
         "Checkout_adds_tax",
         "Checkout_charges_the_card",
         "Refund_reverses_the_charge",
+        "Runs_when_the_condition_is_false",
+        "Runs_unless_the_condition_is_false",
+        "Skips_one_literal_row(qty: 1)",
+        "Skips_one_literal_row(qty: 3)",
+        "Skips_one_source_row(region: \"us\")",
+        "Skips_one_source_row(region: \"ap\")",
+    ];
+
+    internal static readonly string[] Skipped =
+    [
+        "Skips_when_the_condition_is_true",
+        "Skips_unless_the_condition_is_true",
+        "Skips_the_test",
+        "Keeps_its_output_and_timing_when_skipped",
+        "Skips_one_literal_row(qty: 2)",
+        "Skips_one_source_row(region: \"eu\")",
+        "Skips_from_the_constructor",
+        "Skips_from_middleware",
+        "Skips_from_a_parameter_provider",
+        "Skips_while_its_container_is_built",
+        "Class_container_skips_first",
+        "Class_container_skips_second",
     ];
 
     /// <summary>The node the runner publishes when the class container of FailingClassDisposalTests fails to dispose.</summary>
@@ -86,6 +108,12 @@ public class RunnerSpecs
         "Provider_throws_while_resolving",
         "Container_throws_while_resolving",
         "Class_provider_throws_for_a_constructor_parameter",
+        "Check_failed_before_the_skip",
+        "Middleware_throws_after_the_skip",
+        "Middleware_replaces_the_skip",
+        "Container_fails_to_dispose_after_the_skip",
+        "Scope_fails_to_dispose_after_the_skip",
+        "Instance_fails_to_dispose_after_the_skip",
     ];
 
     [Fact]
@@ -94,8 +122,8 @@ public class RunnerSpecs
         var result = Fixture.Run("--list-tests");
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains($"found {Passing.Length + Failing.Length} test(s)", result.Output);
-        Assert.All(Passing.Concat(Failing), name => Assert.Contains("  " + name + "\n", result.Output.Replace("\r\n", "\n")));
+        Assert.Contains($"found {Passing.Length + Failing.Length + Skipped.Length} test(s)", result.Output);
+        Assert.All(Passing.Concat(Failing).Concat(Skipped), name => Assert.Contains("  " + name + "\n", result.Output.Replace("\r\n", "\n")));
     }
 
     [Fact]
@@ -113,9 +141,10 @@ public class RunnerSpecs
     {
         var results = Trx();
 
-        Assert.Equal(Passing.Concat(Failing).Append(ScopeNode).Order(), results.Keys.Order());
+        Assert.Equal(Passing.Concat(Failing).Concat(Skipped).Append(ScopeNode).Order(), results.Keys.Order());
         Assert.All(Passing, name => Assert.Equal("Passed", results[name].Outcome));
         Assert.All(Failing, name => Assert.Equal("Failed", results[name].Outcome));
+        Assert.All(Skipped, name => Assert.Equal("NotExecuted", results[name].Outcome));
         Assert.Equal("Fixture.PassingTests", results["Passes"].ClassName);
         Assert.Contains("Test parameter 'clock' of type Fixture.IClock has no value.", results["Needs_a_service"].Message);
         Assert.Contains("The attribute constructor failed.", results["Has_an_attribute_that_throws"].Message);

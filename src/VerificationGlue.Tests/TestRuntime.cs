@@ -162,7 +162,7 @@ public static class TestRuntime
             {
                 resolved = container.TryResolve(parameter, out value);
             }
-            catch (Exception failure)
+            catch (Exception failure) when (failure is not SkipException)
             {
                 throw SourceThrew(parameter, tried[^1], failure);
             }
@@ -211,7 +211,7 @@ public static class TestRuntime
         {
             return provider.TryProvide(context, parameter, out value);
         }
-        catch (Exception failure)
+        catch (Exception failure) when (failure is not SkipException)
         {
             throw SourceThrew(parameter, source, failure);
         }

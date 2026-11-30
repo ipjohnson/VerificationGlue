@@ -37,6 +37,12 @@ public static class Stock
     }
 }
 
+/// <summary>The payment sandbox that the <c>PAYMENTS_SANDBOX_URL</c> environment variable names.</summary>
+public static class Sandbox
+{
+    public static string? Url => Environment.GetEnvironmentVariable("PAYMENTS_SANDBOX_URL");
+}
+
 /// <summary>The tax rate of the whole process. A test that changes it changes it for every test that runs beside it.</summary>
 public static class TaxRate
 {

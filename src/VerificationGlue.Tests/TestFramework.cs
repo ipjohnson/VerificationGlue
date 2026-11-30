@@ -196,7 +196,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             var watch = Stopwatch.StartNew();
             var outcome = await runner.RunAsync(test);
             var timing = new TimingProperty(new TimingInfo(start, start + watch.Elapsed, watch.Elapsed));
-            var (state, failure) = State(outcome.Failures);
+            var (state, failure) = outcome.SkipReason is { } reason
+                ? (new SkippedTestNodeStateProperty(reason), null)
+                : State(outcome.Failures);
             await Publish(context, session, test, state, failure, timing, outcome.Output);
             await DisplayIfCancelledAsync(context, test.Uid, outcome.Failures);
             if (await runner.CompleteAsync(test) is { } classFailure)
@@ -324,6 +326,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             if (failure is not null)
             {
                 properties.Add(new TrxExceptionProperty(failure.Message, failure.StackTrace));
+            }
+            else if (state is SkippedTestNodeStateProperty { Explanation: { } reason })
+            {
+                properties.Add(new TrxExceptionProperty(reason, null));
             }
 
             if (!string.IsNullOrEmpty(output))
