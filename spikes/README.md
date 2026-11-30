@@ -95,3 +95,37 @@ It proved:
 - An app that throws before it builds a host fails the test with the app's exception. An app that returns first fails it with the exit code.
 - 16 apps that start at once on 16 threads each get their own host and their own mock.
 - Under Native AOT, hosts with a `Startup` class that build at once can fail with a `NullReferenceException` in `ActivatorUtilities.CreateInstance`, with no test bootstrap involved. A Native AOT publish of `ConcurrentBuild` fails in 3 of 100 runs with `Startup` hosts only, in 14 of 100 with mixed hosts, and in 0 of 100 with `CreateSlimBuilder` hosts.
+
+## `allocations/`
+
+The spike behind allocation checks, ipjohnson/VerificationGlue#245. `Program.cs` measures the bytes that a block of code allocates while 8 other threads allocate without pause. It compares three counters: the process counter, the thread counter, and `AllocationFlow`, which adds up the thread counter for each stretch that a thread runs under one async flow.
+
+Run `dotnet run -c Release` for the JIT results, and `dotnet publish -c Release -o bin/aot` for the Native AOT binary.
+
+It proved, in 3 runs on the JIT and 3 under Native AOT:
+
+- `GC.GetAllocatedBytesForCurrentThread`, read before and after sync code, is exact while the other threads allocate about 20 GB. The three cases gave 0, 1,024 and 48 bytes a call. 3,000 measurements of 1,000 calls were exact with about 3,000 garbage collections between them.
+- The same two reads around an `await` are wrong, because the method resumes on another thread. The results ran from -7,954,952 to 7,871,920 bytes where about 12,800 were expected.
+- An `AsyncLocal` with a change handler counts the bytes of one async flow across threads. With 20 flows at once, 990 to 1,000 of every 1,000 runs matched the expected bytes exactly. The other runs were 24 to 64 bytes high, and one of 6,000 was 584 bytes high.
+- Async code itself varies. The same method allocates 104 bytes when its `await` has to wait and 0 bytes when the task is already complete.
+- Work that does not carry the execution context is not counted. A 100,024-byte array counted through `Task.Run` and did not count through `ThreadPool.UnsafeQueueUserWorkItem`.
+- `ExecutionContext.Restore` leaves the flow without allocating. Setting the `AsyncLocal` back allocates, which added about 100 bytes to each measurement in the first version of the spike.
+- The total can be read only after the thread that completed the task has left the flow. A read before that missed 3,072 bytes in 1 of 1,000 runs under Native AOT.
+- Under Native AOT the first use of a thread-static on a thread allocates its storage. The handler reads its thread-static before it reads the counter.
+- A Native AOT publish has no warnings and is 1.7 MB.
+
+## `mock-span/`
+
+The spike behind `Span<T>` parameters on a mock, ipjohnson/VerificationGlue#246. `Program.cs` holds two mocks written by hand in a shape the mock generator could emit. One mocks `ISpanFormattable` from the BCL. The other mocks an interface with a `ReadOnlySpan<byte>` parameter and a `ReadOnlySpan<byte>` return value.
+
+Run `dotnet run -c Release` for the JIT results, and `dotnet publish -c Release -o bin/aot` for the Native AOT binary.
+
+It proved, with 10 checks that pass on the JIT and under Native AOT:
+
+- A matcher for a span parameter can hold a predicate or a copy of the expected items, and never a span. `Func<ReadOnlySpan<char>, bool>` compiles on .NET 10.
+- A handler delegate for a member can write into the caller's stack buffer and set an `out` parameter.
+- String interpolation calls the mock through `ISpanFormattable.TryFormat`.
+- A call record can keep a copy of a read-only span, so calls are counted by content.
+- A span return value can come from an array that the setup holds.
+- A generic method with `allows ref struct` takes a span as its type argument and returns it by value. `Arg.Any<T>()` returns `ref T`, which needs a place to store a `T`, so a span needs a method like this one.
+- A Native AOT publish has no warnings and is 1.1 MB.
