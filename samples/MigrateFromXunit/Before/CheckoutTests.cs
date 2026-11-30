@@ -108,3 +108,22 @@ public class TaxTests
     }
 }
 #endregion
+
+#region migrate-from-xunit-context-current-before
+public static class ReceiptLog
+{
+    public static void Write(string line) => TestContext.Current.TestOutputHelper?.WriteLine(line);
+}
+
+public class ReceiptLogTests
+{
+    [Fact]
+    public async Task Logs_the_receipt()
+    {
+        var receipt = await new Receipts().PrintAsync(20, TestContext.Current.CancellationToken);
+
+        ReceiptLog.Write(receipt);
+        Assert.NotNull(TestContext.Current.Test);
+    }
+}
+#endregion

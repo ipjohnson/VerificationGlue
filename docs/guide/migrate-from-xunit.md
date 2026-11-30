@@ -202,7 +202,32 @@ public partial class ReceiptTests
 
 A test takes the built-in values it needs, such as `CancellationToken`, `ITestOutput` and `TestContext`, as parameters after its row values. [Parameters and where they come from](test-parameters.md#built-in-values) lists them. Prefer a parameter in a test, and pass the value on to a helper method you call.
 
-`TestContext.Current` is for a helper or a service that has no parameter to take it, such as a logger that a container builds. It is the context of the test whose code is running, and it is null outside a test:
+`TestContext.Current` is for a helper or a service that has no parameter to take it, such as a logger that a container builds. It is the context of the test whose code is running, and it is null outside a test. A helper that read xunit's `TestContext.Current`:
+
+<!-- snippet: migrate-from-xunit-context-current-before -->
+<a id='snippet-migrate-from-xunit-context-current-before'></a>
+```cs
+public static class ReceiptLog
+{
+    public static void Write(string line) => TestContext.Current.TestOutputHelper?.WriteLine(line);
+}
+
+public class ReceiptLogTests
+{
+    [Fact]
+    public async Task Logs_the_receipt()
+    {
+        var receipt = await new Receipts().PrintAsync(20, TestContext.Current.CancellationToken);
+
+        ReceiptLog.Write(receipt);
+        Assert.NotNull(TestContext.Current.Test);
+    }
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L112-L129' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+reads `VerificationGlue.Tests.TestContext.Current` instead:
 
 <!-- snippet: migrate-from-xunit-context-current -->
 <a id='snippet-migrate-from-xunit-context-current'></a>
