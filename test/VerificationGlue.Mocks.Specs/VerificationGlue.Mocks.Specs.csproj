@@ -10,6 +10,11 @@
     <ProjectReference Include="../../src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <!-- Behaviour/DependencyModulesMockSupport.cs drives DependencyModules' TestParameterResolver with the generated VerificationGlueMockSupportAttribute. -->
+  <ItemGroup>
+    <PackageReference Include="DependencyModules.Testing" />
+  </ItemGroup>
+
   <!-- VerificationGlue with tier 3, so the specs check what Verify(calc.Calls()...) reports. -->
   <Import Project="../../src/VerificationGlue/buildTransitive/VerificationGlue.props" />
   <PropertyGroup>

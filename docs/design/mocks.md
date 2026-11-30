@@ -240,13 +240,15 @@ A class mock calls the base member for every virtual member that has not been se
 | Framework | `Mock.Of<T>()` | `[Mock]` parameter |
 |---|---|---|
 | `VerificationGlue.Tests` | Works | Built in |
-| DependencyModules | Works | One `IMockSupportAttribute` whose `ProvideMock(Type)` returns `MockRegistry.Create(type)`, and its `[Mock]` name in the `VerificationGlueMockAttribute` item |
+| DependencyModules.xUnit, DependencyModules.NUnit or a call to `TestParameterResolver` | Works | The generated `[VerificationGlueMockSupport]`, an `IMockSupportAttribute` whose `ProvideMock(Type)` returns `MockRegistry.Create(type)`. The generator reads DependencyModules.Testing's `[Mock]` without a `VerificationGlueMockAttribute` item. |
 | xunit v3 | Works | A `DataAttribute` |
 | NUnit | Works | An `IParameterDataSource` on the parameter attribute, and that attribute's name in the `VerificationGlueMockAttribute` item |
 | MSTest | Works | An `ITestDataSource` |
 | TUnit | Works | An `UntypedDataSourceGeneratorAttribute` |
 
 All eight combinations passed in the spike on the JIT, and the `samples/MocksIn*` test projects run them in CI. Each hook calls `RuntimeHelpers.RunModuleConstructor` on the test module first, because a framework can ask for data before the generated module initializer has run. Native AOT inside xunit, NUnit, MSTest and TUnit was not tested. Their hooks read `ParameterInfo` through reflection, so `Mock.Of<T>()` is the recommended form in those frameworks.
+
+The generator writes the DependencyModules hook, `VerificationGlueMockSupportAttribute`, only when `DependencyModules.Testing.Attributes.Interfaces.IMockSupportAttribute` resolves in the compilation. DependencyModules is named only in the generated code, so no VerificationGlue package references it. DependencyModules.Testing finds the attribute at run time through reflection on the method, the class and the assembly, and DependencyModules.SourceGenerator does not read it. The attribute is internal. The generator writes none when a referenced assembly gives the compilation an attribute of that name, as one does through `InternalsVisibleTo`, so the project has no duplicate type.
 
 `buildTransitive/VerificationGlue.Mocks.targets` joins the `VerificationGlueMockAttribute` items into the `VerificationGlueMockAttributes` property before the build writes its editorconfig, because items are not known when properties are evaluated. The generator and `MockAnalyzer` read that property. The generator resolves each attribute on a parameter, property or field to find the ones named there.
 

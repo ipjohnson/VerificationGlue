@@ -549,6 +549,48 @@ A file that declares its own `MockAttribute` alias fails with CS1537 beside the 
 
 A `[Mock]` parameter always gets a VerificationGlue mock. Set it up with `Returns` and check it with `Received` from VerificationGlue.Mocks. DependencyModules' NSubstitute, Moq and FakeItEasy support is not used. A `[Mock]` type that cannot be mocked is [VGM0001](../diagnostics/VGM0001.md).
 
+## Call `TestParameterResolver` yourself
+
+Code that calls DependencyModules.Testing's `TestParameterResolver` gets a VerificationGlue mock for a DependencyModules `[Mock]` parameter from `[VerificationGlueMockSupport]`. A `[VerifyTest]` does not need the attribute, because VerificationGlue.Tests creates its own mocks. When the project references DependencyModules.Testing, the VerificationGlue.Mocks generator writes `VerificationGlueMockSupportAttribute` into the project. It is an `IMockSupportAttribute` over `MockRegistry.Create(Type)`, and DependencyModules looks for it on the method, the class and then the assembly:
+
+<!-- snippet: dependency-modules-mock-support -->
+<a id='snippet-dependency-modules-mock-support'></a>
+```cs
+[VerificationGlueMockSupport]
+public sealed class StampFixture
+{
+    public void Stamp([DependencyModulesMock] IClock clock, OrderService sut)
+    {
+    }
+}
+
+public partial class MockSupportTests
+{
+    [VerifyTest]
+    public async Task TestParameterResolver_gets_a_VerificationGlue_mock()
+    {
+        var method = typeof(StampFixture).GetMethod(nameof(StampFixture.Stamp))!;
+        var resolver = new TestParameterResolver(new TestMethodContext(method, AttributeUtility.GetTestAttributes<Attribute>(method).ToArray()));
+        var services = new ServiceCollection().AddModule<SutModule>();
+        resolver.SetupServiceCollection(services);
+        await using var provider = services.BuildServiceProvider();
+
+        var arguments = await resolver.ResolveArgumentsAsync(provider, []);
+
+        var clock = (IClock)arguments[0]!;
+        clock.Now.Returns(new DateTime(2026, 11, 30));
+        Verify(clock is IMock);
+        Verify(((OrderService)arguments[1]!).Create(quantity: 1, price: 2).Created == new DateTime(2026, 11, 30));
+    }
+}
+```
+<sup><a href='/samples/TestsDependencyModules/MockSupportTests.cs#L12-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-dependency-modules-mock-support' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The generator writes a mock for each type named in a `[Mock]` parameter, so `IClock` needs nothing more. Add `[assembly: GenerateMock(typeof(T))]` only for a type that the attribute is asked for and that no `[Mock]` parameter and no `Mock.Of<T>()` names. Without it, `MockRegistry.Create` fails with a message that names `[assembly: GenerateMock]`.
+
+The attribute is internal and is written only in a project that references DependencyModules.Testing. A project that sees the attribute of a referenced project through `InternalsVisibleTo` uses that one, and the generator writes none. The same attribute supplies the mocks under DependencyModules.xUnit and DependencyModules.NUnit, as [Getting started with mocks](getting-started-mocks.md#dependencymodulesxunit-and-dependencymodulesnunit) shows.
+
 ## Native AOT
 
 The test method reaches DependencyModules as a `MethodInfo` from a generated `typeof(X).GetMethod(name, flags, types)` call. Native AOT keeps the method, because its name and types are constants. VerificationGlue does no other reflection over the method.

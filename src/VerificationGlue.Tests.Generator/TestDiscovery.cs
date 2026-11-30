@@ -491,6 +491,7 @@ internal static class TestDiscovery
     private static bool IsTestingAttribute(AttributeData attribute) =>
         attribute.AttributeClass is { TypeKind: not TypeKind.Error } type &&
         !MockAttributeNames.IsMockAttribute(type.ToDisplayString()) &&
+        type.ToDisplayString() != MockAttributeNames.MockSupport &&
         type.AllInterfaces.Any(candidate => candidate.ContainingNamespace?.ToDisplayString() == KnownTypes.TestingInterfacesNamespace);
 
     /// <summary>The DependencyModules recognizer:a module attribute is on the method, its class or the assembly (Part 1 of the design).</summary>

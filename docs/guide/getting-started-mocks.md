@@ -51,7 +51,7 @@ The setup above is the NSubstitute style. The package also generates a typed `Se
 
 ## Host frameworks
 
-`Mock.Of<T>()` works the same in every test framework. A test parameter marked `[Mock]` needs a short hook that asks `MockRegistry.Create(Type)` for each mock. The package does not ship the hooks. Copy the one for your framework into the test project.
+`Mock.Of<T>()` works the same in every test framework. A test parameter marked `[Mock]` needs a short hook that asks `MockRegistry.Create(Type)` for each mock. The package does not ship the hooks for xunit, NUnit, MSTest and TUnit. Copy the one for your framework into the test project. DependencyModules.xUnit and DependencyModules.NUnit are the exception. The generator writes their hook, as [DependencyModules.xUnit and DependencyModules.NUnit](#dependencymodulesxunit-and-dependencymodulesnunit) shows.
 
 Each hook calls `RuntimeHelpers.RunModuleConstructor` first. The generated mocks register themselves in a module initializer, and a framework can ask for data before any code in the test assembly has run.
 
@@ -288,6 +288,51 @@ public async Task Bill_with_mock_parameters([Mock] IPriceList prices, [Mock] IRe
 ```
 <sup><a href='/samples/MocksInTUnit/InvoiceTests.cs#L23-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-parameter-in-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+### DependencyModules.xUnit and DependencyModules.NUnit
+
+DependencyModules' runners build each test's container themselves. A `[Mock]` parameter from DependencyModules.Testing gets its mock from the `IMockSupportAttribute` in scope, such as DependencyModules.NSubstitute's `[NSubstituteSupport]`. When the project references DependencyModules.Testing, the VerificationGlue.Mocks generator writes `VerificationGlueMockSupportAttribute`, an `IMockSupportAttribute` over `MockRegistry.Create(Type)`. The project then needs no hook of its own. Besides VerificationGlue.Mocks, the sample references these packages:
+
+<!-- snippet: mocks-in-dependency-modules-xunit-project -->
+<a id='snippet-mocks-in-dependency-modules-xunit-project'></a>
+```csproj
+<ItemGroup>
+  <PackageReference Include="xunit.v3" />
+  <PackageReference Include="DependencyModules.xUnit4" />
+</ItemGroup>
+```
+<sup><a href='/samples/MocksInDependencyModulesXunit/MocksInDependencyModulesXunit.csproj#L11-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-in-dependency-modules-xunit-project' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Apply the attribute to the assembly, a class or a method:
+
+<!-- snippet: mocks-support-dependency-modules -->
+<a id='snippet-mocks-support-dependency-modules'></a>
+```cs
+[assembly: VerificationGlueMockSupport]
+```
+<sup><a href='/samples/MocksInDependencyModulesXunit/OrderServiceTests.cs#L7-L9' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-support-dependency-modules' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A `[Mock]` parameter then gets a generated mock, and the services of the module receive it:
+
+<!-- snippet: mocks-in-dependency-modules-xunit -->
+<a id='snippet-mocks-in-dependency-modules-xunit'></a>
+```cs
+[ModuleTest(typeof(SutModule))]
+public void Create_stamps_the_order_with_the_clock([Mock] IClock clock, OrderService sut)
+{
+    clock.Now.Returns(new DateTime(2026, 11, 30));
+
+    Assert.Equal(new DateTime(2026, 11, 30), sut.Create(quantity: 1, price: 1).Created);
+}
+```
+<sup><a href='/samples/MocksInDependencyModulesXunit/OrderServiceTests.cs#L15-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-in-dependency-modules-xunit' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`VerificationGlue.Mocks` and `DependencyModules.Testing.Attributes` both declare `MockAttribute`, so the sample binds `[Mock]` with `using MockAttribute = DependencyModules.Testing.Attributes.MockAttribute;`.
+
+The generator writes a mock for each type named in a `[Mock]` parameter, in `Mock.Of<T>()` or in `[assembly: GenerateMock(typeof(T))]`. Add `[assembly: GenerateMock]` only for a type that the attribute is asked for and that none of these names. `MockRegistry.Create` fails with a message that names `[assembly: GenerateMock]` when no mock of the type was generated. The attribute is internal. A project that sees the attribute of a referenced project through `InternalsVisibleTo` uses that one, and the generator writes none.
 
 ### VerificationGlue.Tests
 

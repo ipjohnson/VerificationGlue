@@ -14,5 +14,11 @@ internal static class MockAttributeNames
     /// </summary>
     public const string DependencyModules = "DependencyModules.Testing.Attributes.MockAttribute";
 
+    /// <summary>
+    /// The <c>IMockSupportAttribute</c> that the mock generator writes for DependencyModules' own runners.
+    /// A <c>[VerifyTest]</c> supplies its mocks without it, so the test generator does not report it as unapplied.
+    /// </summary>
+    public const string MockSupport = "VerificationGlue.Mocks.VerificationGlueMockSupportAttribute";
+
     public static bool IsMockAttribute(string? name) => name == VerificationGlue || name == DependencyModules;
 }

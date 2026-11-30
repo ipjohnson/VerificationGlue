@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    VerificationGlue.Mocks under DependencyModules.xUnit, in docs/guide/getting-started-mocks.md and
+    docs/guide/migrate-from-dependencymodules-xunit.md. UseVerificationGlueMocks adds what the
+    VerificationGlue.Mocks package adds.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseVerificationGlueMocks>true</UseVerificationGlueMocks>
+  </PropertyGroup>
+  <!-- begin-snippet: mocks-in-dependency-modules-xunit-project -->
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="DependencyModules.xUnit4" />
+  </ItemGroup>
+  <!-- end-snippet -->
+  <ItemGroup>
+    <ProjectReference Include="../ModulesShop/ModulesShop.csproj" />
+  </ItemGroup>
+</Project>

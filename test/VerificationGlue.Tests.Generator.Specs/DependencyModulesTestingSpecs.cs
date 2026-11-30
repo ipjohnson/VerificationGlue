@@ -1,4 +1,6 @@
+using Generator.Harness;
 using Microsoft.CodeAnalysis;
+using VerificationGlue.Mocks.Generator;
 
 namespace VerificationGlue.Tests.Generator.Specs;
 
@@ -825,6 +827,27 @@ public class DependencyModulesTestingSpecs
             "because [ServiceCollection] does not apply DependencyModules.Testing attributes. " +
             "Remove [ServiceCollection] so that the module attribute gives the test its container, or use [Container<TModule>]",
             diagnostic.GetMessage());
+    }
+
+    // A [VerifyTest] supplies its own mocks, so the generated IMockSupportAttribute is never left unapplied.
+    [VerifyTest]
+    public async Task The_generated_mock_support_attribute_under_ServiceCollection_reports_no_VGT0011()
+    {
+        var input = DependencyModulesSpecs.Input(
+            DependencyModulesSpecs.Sources(ExportTest.Replace(
+                "namespace Shop.Tests",
+                "[assembly: VerificationGlue.Tests.DependencyInjection.ServiceCollection]\n[assembly: VerificationGlue.Mocks.VerificationGlueMockSupport]\n\nnamespace Shop.Tests",
+                StringComparison.Ordinal)),
+            [DependencyModulesSpecs.Shop.Value.Reference, .. DependencyModulesSpecs.References]);
+        GeneratorHarness.Driver(false, [new MockGenerator()])
+            .RunGeneratorsAndUpdateCompilation(input, out var withMockSupport, out _, CancellationToken.None);
+
+        var diagnostics = (await DependencyModulesSpecs.Analyze(DependencyModulesSpecs.RunDependencyModules(withMockSupport)))
+            .Where(diagnostic => diagnostic.Id.StartsWith("VGT", StringComparison.Ordinal))
+            .ToList();
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.StartsWith("The attribute 'DependencyModules.Testing.Attributes.TestExportAttribute'", diagnostic.GetMessage(), StringComparison.Ordinal);
     }
 
     [VerifyTest]
