@@ -50,6 +50,47 @@ public class OrderTests
     }
 
     [Fact]
+    public void Every_item()
+    {
+        #region xunit-assert-all-after
+        Verify(() => _order.Lines.All(line => line > 0));
+        #endregion
+    }
+
+    [Fact]
+    public void Several_checks_for_every_item()
+    {
+        #region xunit-assert-all-checks-after
+        Verify(() => _order.Lines.All(line => line > 0 && line % 10 == 0));
+        #endregion
+    }
+
+    [Fact]
+    public void Several_checks_for_every_item_in_a_scope()
+    {
+        #region xunit-assert-all-scope-after
+        using (VerifyScope.Begin())
+        {
+            foreach (var line in _order.Lines)
+            {
+                Check(() => line > 0);
+                Check(() => line % 10 == 0);
+            }
+        }
+        #endregion
+    }
+
+    [Fact]
+    public void Each_item_by_index()
+    {
+        #region xunit-assert-collection-after
+        Verify(_order.Lines.Count == 2);
+        Verify(_order.Lines[0] == 10);
+        Verify(_order.Lines[1] == 30);
+        #endregion
+    }
+
+    [Fact]
     public void Strings()
     {
         #region xunit-assert-strings-after

@@ -1,7 +1,8 @@
 namespace Messages;
 
 /// <summary>
-/// Every case in <c>docs/guide/messages.md</c> and <c>docs/guide/verify-equivalent.md</c>, by the name its block uses. Each case fails on
+/// Every case in <c>docs/guide/messages.md</c>, <c>docs/guide/verify-equivalent.md</c> and
+/// <c>docs/guide/migrate-from-xunit-assert.md</c>, by the name its block uses. Each case fails on
 /// purpose. <c>test/Docs.Specs/MessagePageSpecs.cs</c> runs them and compares the messages.
 /// </summary>
 public static class Gallery
@@ -50,5 +51,10 @@ public static class Gallery
         ("check-tier2", CheckMessages.Tier2),
         ("check-tier3", CheckMessages.Tier3),
         ("check-equivalent", EquivalentMessages.CheckInScope),
+        ("xunit-assert-all", XunitAssertMessages.All),
+        ("xunit-assert-all-plain", XunitAssertMessages.AllPlain),
+        ("xunit-assert-all-checks", XunitAssertMessages.AllChecks),
+        ("xunit-assert-all-scope", XunitAssertMessages.AllScope),
+        ("xunit-assert-collection", XunitAssertMessages.Collection),
     ];
 }
