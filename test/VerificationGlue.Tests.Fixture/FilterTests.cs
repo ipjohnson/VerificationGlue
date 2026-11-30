@@ -4,7 +4,7 @@ using static VerificationGlue.VerifySyntax;
 namespace Fixture;
 
 /// <summary>
-/// Tests with traits for the --vg-filter specs. Each logs "filter ran {test} in attempt {n}", and with
+/// Tests with traits for the --vg-filter and --filter specs. Each logs "filter ran {test} in attempt {n}", and with
 /// <c>VG_FIXTURE_FILTER_FAIL_FIRST</c> set, <see cref="CheckoutTests.Checkout_charges_the_card"/> fails its first attempt.
 /// </summary>
 [Trait("Category", "Checkout")]

@@ -292,7 +292,7 @@ public void Unknown_code_keeps_the_total()
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L42-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-trait-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Select tests by trait with `--vg-filter "trait:Speed=Fast"`. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md) shows the filter syntax.
+`dotnet test --filter "Speed=Fast"` selects the test in both projects, with the VSTest filter syntax that xunit.v3 takes. `--vg-filter "trait:Speed=Fast"` selects it in the VerificationGlue.Tests project. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#select-tests-with---filter) shows both syntaxes and how `--filter` differs from xunit.v3.
 
 ## Fixtures
 

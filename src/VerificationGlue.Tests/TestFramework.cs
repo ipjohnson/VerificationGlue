@@ -25,22 +25,37 @@ namespace VerificationGlue.Tests;
 internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDeviceDataProducer
 {
     private readonly TrxCapability _trx;
-    private readonly TestFilter? _vgFilter;
+    private readonly Func<TestDescriptor, bool>? _selection;
     private readonly IOutputDevice? _outputDevice;
     private IReadOnlyList<TestDescriptor> _tests = [];
 
-    public TestFramework(TrxCapability trx, TestFilter? vgFilter = null, IOutputDevice? outputDevice = null)
+    public TestFramework(TrxCapability trx, Func<TestDescriptor, bool>? selection = null, IOutputDevice? outputDevice = null)
     {
         _trx = trx;
-        _vgFilter = vgFilter;
+        _selection = selection;
         _outputDevice = outputDevice;
     }
 
-    /// <summary>The <c>--vg-filter</c> expression, or null when it is not set. <see cref="TestFilterOption"/> has validated it.</summary>
-    internal static TestFilter? ReadFilter(ICommandLineOptions options) =>
-        options.TryGetOptionArgumentList(TestFilter.OptionName, out var arguments)
-            ? TestFilter.TryParse(arguments[0], out var error) ?? throw new InvalidOperationException(error)
+    /// <summary>
+    /// The tests that <c>--vg-filter</c> and <c>--filter</c> select, or null when neither is set. With both,
+    /// a test must match both. <see cref="TestFilterOption"/> has validated them.
+    /// </summary>
+    internal static Func<TestDescriptor, bool>? ReadSelection(ICommandLineOptions options)
+    {
+        var vgFilter = options.TryGetOptionArgumentList(TestFilter.OptionName, out var vgArguments)
+            ? TestFilter.TryParse(vgArguments[0], out var vgError) ?? throw new InvalidOperationException(vgError)
             : null;
+        var filter = options.TryGetOptionArgumentList(VsTestFilter.OptionName, out var arguments)
+            ? VsTestFilter.TryParse(arguments[0], out var error) ?? throw new InvalidOperationException(error)
+            : null;
+        return (vgFilter, filter) switch
+        {
+            (null, null) => null,
+            ({ } only, null) => only.Matches,
+            (null, { } only) => only.Matches,
+            ({ } first, { } second) => test => first.Matches(test) && second.Matches(test),
+        };
+    }
 
     public string Uid => "VerificationGlue.Tests";
 
@@ -322,13 +337,13 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     }
 
     /// <summary>
-    /// The tests a request selects: those that match both <c>--vg-filter</c> and the request's filter, so
-    /// a retry of a filtered run with <c>--filter-uid</c> stays inside the <c>--vg-filter</c> selection.
+    /// The tests a request selects: those that match <c>--vg-filter</c>, <c>--filter</c> and the request's
+    /// filter, so a retry of a filtered run with <c>--filter-uid</c> stays inside the selection.
     /// </summary>
     private Func<TestDescriptor, bool> Filter(ITestExecutionFilter? filter)
     {
         var request = RequestFilter(filter);
-        return _vgFilter is { } vgFilter ? test => vgFilter.Matches(test) && request(test) : request;
+        return _selection is { } selection ? test => selection(test) && request(test) : request;
     }
 
     /// <summary>

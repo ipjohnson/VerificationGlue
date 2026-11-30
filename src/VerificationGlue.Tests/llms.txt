@@ -12,6 +12,7 @@
 - `[RowSource(nameof(Orders))]` reads rows from a static method, property or field that returns `IEnumerable<T>` or `IAsyncEnumerable<T>`, where `T` is a tuple of the values or a single value. VGT0005 reports a member that is missing or has the wrong shape. A row of values that are not primitives, strings or enums needs a `TestRow.Key` or deterministic replay, or discovery fails.
 - Tests run in parallel, up to the processor count, including the tests of one class. Give tests that share state the same `[Resource("key")]`. `[ScheduleGroup("name", MaxParallel = 1)]` runs a group one at a time. `[RunAfter("group")]` starts a group after another, and VGT0003 reports a cycle.
 - `[Trait("Category", "Slow")]` labels a test. `--vg-filter` selects tests by `name:`, `trait:` and `group:`, and `--filter-uid` selects tests by ID.
+- `--filter` takes the VSTest filter syntax, as xunit.v3 does: `FullyQualifiedName`, `Name`, `DisplayName` or a trait name, then `=`, `!=`, `~` or `!~`, joined by `&` and `|`, compared without case. It has no schedule groups and no wildcards. With `--vg-filter`, a test runs only when it matches both. An expression that does not parse exits 5, and one that selects no test exits 8.
 - There is no skip. Delete a test that should not run.
 - Add `Microsoft.Testing.Extensions.TrxReport` for `--report-trx` and `Microsoft.Testing.Extensions.Retry` for `--retry-failed-tests`. A retry runs the same rows in a fresh process.
 - VGT0007 means `VerificationGlue` or `VerificationGlue.Mocks` has another version than `VerificationGlue.Tests`. Reference only `VerificationGlue.Tests`, which brings both.
@@ -26,7 +27,7 @@
 - [Containers and scopes](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/containers-and-scopes.md): `[Container<T>]`, scopes and mocks that replace services.
 - [Data rows](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/data-rows.md): `[Row]`, `[RowSource]`, `ITestDataSource` and row IDs.
 - [Scheduling groups and resources](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/scheduling-groups-and-resources.md): `[ScheduleGroup]`, `[Resource]` and `[RunAfter]`.
-- [CI setup with TRX and retries](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/ci-setup-with-trx-and-retries.md): the workflow, `--vg-filter`, TRX reports and retries.
+- [CI setup with TRX and retries](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/ci-setup-with-trx-and-retries.md): the workflow, `--vg-filter`, `--filter`, TRX reports and retries.
 - [Test lifecycle](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-lifecycle.md): the order of setup, run and cleanup, and who disposes what.
 - [Extending VerificationGlue.Tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/extending.md): data sources, name formatters, schedulers, middleware and parameter providers.
 - [Run tests under Native AOT](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/run-tests-under-native-aot.md)

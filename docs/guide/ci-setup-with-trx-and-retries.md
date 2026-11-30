@@ -1,6 +1,6 @@
 # CI setup with TRX and retries
 
-At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process, and selects tests by name, trait or schedule group with `--vg-filter`.
+At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process, and selects tests by name, trait or schedule group with `--vg-filter`. You can also select tests with `--filter` and the VSTest filter syntax that xunit, NUnit and MSTest projects take.
 
 ## Add the extensions
 
@@ -61,7 +61,7 @@ In a run where `Converts(code: "GBP")` fails once and then passes, the first att
 
 ## How a retry selects tests
 
-Each retry starts a fresh process with the original command line and `--filter-uid` set to the IDs of the tests that failed. VerificationGlue.Tests runs a test only when it matches both `--filter-uid` and `--vg-filter`, so a retry stays inside the filtered selection.
+Each retry starts a fresh process with the original command line and `--filter-uid` set to the IDs of the tests that failed. VerificationGlue.Tests runs a test only when it matches `--filter-uid` and each of `--vg-filter` and `--filter` that the command line has, so a retry stays inside the filtered selection.
 
 A test ID does not change between processes. The ID of a test without rows is the full name of its class, the method name and the parameter types. These rows have IDs that come from their values:
 
@@ -135,6 +135,68 @@ Option '--vg-filter' has invalid arguments: The --vg-filter value 'colour:red' i
 ```
 
 `--vg-filter` is an option of VerificationGlue.Tests. The experimental MTP filter `--treenode-filter` is not supported.
+
+## Select tests with --filter
+
+`--filter` takes an expression in the VSTest filter syntax, as `dotnet test --filter` does for xunit.v3, NUnit and MSTest projects. A solution that mixes those projects with VerificationGlue.Tests projects can pass one `--filter` to all of them.
+
+A condition is a property, an operator and a value, such as `Category=Manual`. The properties are:
+
+| Property | Its value |
+| --- | --- |
+| `FullyQualifiedName` | The full name of the class, a dot and the method name, such as `TestsCi.CheckoutTests.Adds_tax`. Each row of a method has the method's full name. |
+| `Name` | The method name, such as `Adds_tax`. |
+| `DisplayName` | The name that `--list-tests` prints, such as `Converts(code: "GBP")`. |
+| Any other name | The values of the test's `[Trait]` attributes with that name. |
+
+The operators are:
+
+| Operator | Selects a test when |
+| --- | --- |
+| `=` | A value equals the text. |
+| `!=` | No value equals the text. |
+| `~` | A value contains the text. |
+| `!~` | No value contains the text. |
+
+A test without the trait has no value, so it matches `!=` and `!~` and does not match `=` or `~`. A value alone, such as `Converts`, means `FullyQualifiedName~Converts`. `&` joins conditions that must all match, and `|` joins alternatives. `&` applies before `|`, and parentheses group conditions. Property names and values are compared without case. Spaces around a property or a value are ignored. A backslash in front of one of `\ ( ) & | = ! ~` makes it part of the value.
+
+With the tests above, each expression below selects:
+
+| Expression | Tests |
+| --- | --- |
+| `FullyQualifiedName~CheckoutTests` | `Adds_tax`, `Prints_a_receipt` |
+| `FullyQualifiedName=TestsCi.CurrencyTests.Converts` | Both rows of `Converts` |
+| `Name=Adds_tax` | `Adds_tax` |
+| `Converts` | Both rows of `Converts` |
+| `DisplayName=Converts\(code: "GBP"\)` | The GBP row |
+| `Category=Manual` | `Prints_a_receipt` |
+| `category!=manual` | `Adds_tax` and both rows of `Converts` |
+| `(Category=Checkout \| Name=Converts) & DisplayName!~GBP` | `Adds_tax`, `Prints_a_receipt` and the EUR row |
+
+An expression that selects no test runs nothing, and the run fails with exit code 8 and `Zero tests ran`, as an xunit.v3 project does. An expression that does not parse fails the run with exit code 5 before any test runs. The message says what is wrong, such as `Option '--filter' has invalid arguments: The --filter value '(Category=Manual' is not valid: a '(' has no matching ')'.`
+
+### What --filter does not support
+
+- A schedule group. Select one with `--vg-filter "group:<pattern>"`.
+- Wildcards. `*` is a character of the value. Use `~` to match part of a name.
+- A `[Trait]` named `FullyQualifiedName`, `Name` or `DisplayName`. Those properties read the test's names. Select such a trait with `--vg-filter "trait:Name=<pattern>"`.
+- The meaning that another framework gives a property, such as `ClassName`, `TestCategory` or `Priority` in MSTest. VerificationGlue.Tests reads each of them as the name of a trait, as xunit.v3 does.
+
+### --filter and --vg-filter together
+
+A command line can have both. A test runs only when it matches both, so `--filter "Category=Checkout" --vg-filter "!trait:Category=Manual"` runs `Adds_tax`. A retry stays inside both, as [How a retry selects tests](#how-a-retry-selects-tests) describes.
+
+### How --filter differs from xunit.v3
+
+xunit.v3 reads `--filter` with the same operators and precedence. It also compares without case and reads an unknown property as a trait. These are the differences, measured against xunit.v3.mtp-v2 4.0.3:
+
+- xunit.v3 has no `Name` property. It reads `Name` as a trait, so `Name=Adds_tax` selects no test in an xunit.v3 project.
+- An xunit.v3 display name starts with the full name of the class, such as `TestsCi.CheckoutTests.Adds_tax`. A VerificationGlue.Tests display name comes from the test's [name formatter](extending.md#name-formatters) and does not have the class name by default.
+- An expression that does not parse runs no test in an xunit.v3 project. That run exits with code 8 and prints no message. VerificationGlue.Tests exits with code 5 and says what is wrong.
+
+### Filter a solution that mixes runners
+
+`dotnet test --solution Shop.slnx --filter "FullyQualifiedName~Checkout"` passes the filter to each test project in the solution. A project in which the filter selects no test exits with code 8, so the solution run fails. Each runner does this, so a filter that selects tests in only some of the projects fails the run. Add `--ignore-exit-code 8` to pass such a run. With it, a run in which no project selects a test passes too.
 
 ## Next
 

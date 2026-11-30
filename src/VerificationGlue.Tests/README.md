@@ -62,7 +62,7 @@ public partial class CartTests
 <sup><a href='/samples/TestsGettingStarted/CartTests.cs#L27-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-first-verify-tests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Run the tests with `dotnet test`, or with `dotnet run` on the test project. Select tests by ID with `--filter-uid`, and add `Microsoft.Testing.Extensions.TrxReport` for `--report-trx`.
+Run the tests with `dotnet test`, or with `dotnet run` on the test project. Select tests by ID with `--filter-uid`. Select them by name or trait with `--filter`, which takes the VSTest filter syntax that xunit.v3 takes, or with `--vg-filter`, which also selects schedule groups. With both, a test runs only when it matches both. [CI setup with TRX and retries](../../docs/guide/ci-setup-with-trx-and-retries.md#select-tests-with---filter) lists what `--filter` does not support. Add `Microsoft.Testing.Extensions.TrxReport` for `--report-trx`.
 
 ## Docs
 
