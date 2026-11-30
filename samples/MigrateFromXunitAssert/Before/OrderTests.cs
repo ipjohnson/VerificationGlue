@@ -48,6 +48,37 @@ public class OrderTests
     }
 
     [Fact]
+    public void Every_item()
+    {
+        #region xunit-assert-all-before
+        Assert.All(_order.Lines, line => Assert.True(line > 0));
+        #endregion
+    }
+
+    [Fact]
+    public void Several_checks_for_every_item()
+    {
+        #region xunit-assert-all-checks-before
+        Assert.All(_order.Lines, line =>
+        {
+            Assert.True(line > 0);
+            Assert.Equal(0, line % 10);
+        });
+        #endregion
+    }
+
+    [Fact]
+    public void Each_item_by_index()
+    {
+        #region xunit-assert-collection-before
+        Assert.Collection(
+            _order.Lines,
+            line => Assert.Equal(10, line),
+            line => Assert.Equal(30, line));
+        #endregion
+    }
+
+    [Fact]
     public void Strings()
     {
         #region xunit-assert-strings-before
