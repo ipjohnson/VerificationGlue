@@ -1,4 +1,6 @@
+using Generator.Harness;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using VerificationGlue.Mocks.Generator;
 
 namespace VerificationGlue.Tests.Generator.Specs;
@@ -94,9 +96,9 @@ public class GeneratedTypeParameterSpecs
         Assert.Equal(
             [
                 "Shop.Tests.OrderTests.Constructor()",
-                "Shop.Tests.OrderTests.Direct(IOrdersOptions)",
-                "Shop.Tests.OrderTests.Enclosing_namespace(IPaymentOptions)",
-                "Shop.Tests.OrderTests.Generic_argument(Shop.ISettings<IOrdersOptions>)",
+                "Shop.Tests.OrderTests.Direct(Shop.Configuration.IOrdersOptions)",
+                "Shop.Tests.OrderTests.Enclosing_namespace(Shop.IPaymentOptions)",
+                "Shop.Tests.OrderTests.Generic_argument(Shop.ISettings<Shop.Configuration.IOrdersOptions>)",
             ],
             tests.Keys.Order(StringComparer.Ordinal));
         foreach (var test in tests.Values)
@@ -326,6 +328,114 @@ public class GeneratedTypeParameterSpecs
         Assert.Empty(await registered.Values.Single()());
     }
 
+    /// <summary>
+    /// The test ID names an unresolved type fully qualified, as it names a type that resolves. The registration
+    /// writes it with <c>TestRuntime.TypeName(typeof(T))</c>, so it is the ID that <see cref="TestDiscovery.Uid"/>
+    /// computes in <see cref="TestAnalyzer"/>, where the type resolves, and two overloads whose types differ only
+    /// in namespace get two IDs.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_test_id_names_an_unresolved_type_fully_qualified_as_the_analyzer_does(CancellationToken cancellationToken)
+    {
+        const string tests = """
+            using Current = Shop.Configuration;
+            using Old = Shop.Legacy;
+            using VerificationGlue.Tests;
+            using static VerificationGlue.VerifySyntax;
+
+            namespace Shop.Tests;
+
+            [Container<OptionsBootstrap>]
+            public class OverloadTests
+            {
+                [VerifyTest]
+                public void Reads(Current.IOrdersOptions options) => Verify(options.Region == "eu");
+
+                [VerifyTest]
+                public void Reads(Old.IOrdersOptions options) { }
+
+                [VerifyTest]
+                [Row(3)]
+                public void Rowed(int count, ISettings<Current.IOrdersOptions[]>? settings = null) => Verify(count == 3 && settings is null);
+            }
+            """;
+
+        var sources = new[] { ("/repo/Tests/Container.cs", Container), ("/repo/Tests/OverloadTests.cs", tests) };
+        var registered = Registrations.Load(sources, [], [], new OptionsGenerator(), new TestGenerator());
+
+        string[] expected =
+        [
+            "Shop.Tests.OverloadTests.Reads(Shop.Configuration.IOrdersOptions)",
+            "Shop.Tests.OverloadTests.Reads(Shop.Legacy.IOrdersOptions)",
+            "Shop.Tests.OverloadTests.Rowed(System.Int32,Shop.ISettings<Shop.Configuration.IOrdersOptions[]>)#row(System.Int32:3)",
+        ];
+        Assert.Equal(expected, registered.Keys.Order(StringComparer.Ordinal));
+        Assert.Empty(await registered[expected[0]]());
+        Assert.Empty(await registered[expected[2]]());
+        var failure = Assert.Single(await registered[expected[1]]());
+        Assert.Contains("Test parameter 'options' of type Shop.Legacy.IOrdersOptions has no value", failure.Message, StringComparison.Ordinal);
+
+        var input = GeneratorHarness.Compilation(sources);
+        GeneratorHarness.Driver(rewrite: false, new OptionsGenerator(), new TestGenerator())
+            .RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
+        var type = output.GetTypeByMetadataName("Shop.Tests.OverloadTests")!;
+        Assert.Equal(
+            expected.Select(uid => uid.Split('#')[0]),
+            type.GetMembers().OfType<IMethodSymbol>().Where(method => method.MethodKind == MethodKind.Ordinary).Select(TestDiscovery.Uid).Order(StringComparer.Ordinal));
+        var analyzed = await output.WithAnalyzers([new TestAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+        Assert.DoesNotContain(analyzed, diagnostic => diagnostic.Id == "VGT0001");
+    }
+
+    /// <summary><c>TestRuntime.TypeName</c> writes each shape of type as <see cref="TestDiscovery.TypeName"/> does.</summary>
+    [VerifyTest]
+    public void The_runtime_type_name_matches_the_generator_type_name()
+    {
+        const string shapes = """
+            using System;
+            using System.Collections.Generic;
+
+            namespace Shapes
+            {
+                public class Outer<T>
+                {
+                    public class Inner<U> { }
+                    public class Plain { }
+                }
+
+                public class Holder
+                {
+                    public Outer<int>.Inner<string> NestedGeneric;
+                    public Outer<int[]>.Plain NestedInGeneric;
+                    public int[,][] Arrays;
+                    public (int, string) Tuple;
+                    public (int, int, int, int, int, int, int, int, int) LongTuple;
+                    public int? Nullable;
+                    public List<Dictionary<string, Holder[]>> Generic;
+                    public dynamic Dynamic;
+                    public nint Native;
+                }
+            }
+            """;
+
+        var library = Library.Compile("Shapes", shapes);
+        var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
+            "Probe", [], [.. PlatformReferences.All, library.Reference]);
+        var holder = compilation.GetTypeByMetadataName("Shapes.Holder")!;
+        var context = new System.Runtime.Loader.AssemblyLoadContext("Shapes", isCollectible: true);
+        try
+        {
+            var runtime = context.LoadFromStream(new MemoryStream(library.Image)).GetType("Shapes.Holder", throwOnError: true)!;
+            foreach (var field in holder.GetMembers().OfType<IFieldSymbol>())
+            {
+                Assert.Equal(TestDiscovery.TypeName(field.Type), TestRuntime.TypeName(runtime.GetField(field.Name)!.FieldType));
+            }
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
     private static string Generate(IEnumerable<(string Path, string Text)> sources, string hintName, CancellationToken cancellationToken)
     {
         var input = GeneratorHarness.Compilation(sources);
@@ -345,6 +455,11 @@ public class GeneratedTypeParameterSpecs
         public void Initialize(IncrementalGeneratorInitializationContext context) =>
             context.RegisterSourceOutput(context.CompilationProvider, static (output, _) => output.AddSource("Options.g.cs", """
                 namespace Shop.Configuration
+                {
+                    public interface IOrdersOptions { string Region { get; } }
+                }
+
+                namespace Shop.Legacy
                 {
                     public interface IOrdersOptions { string Region { get; } }
                 }

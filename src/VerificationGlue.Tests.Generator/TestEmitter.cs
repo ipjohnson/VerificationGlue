@@ -124,7 +124,7 @@ internal static class TestEmitter
     private static void AppendDescriptor(StringBuilder text, TestClassModel testClass, TestMethodModel method, string uid, string arguments, bool rewrite, string? dataSources)
     {
         text.Append("            ").Append(Render(KnownTypes.TestRegistry)).Append(".Add(new ").Append(Render(KnownTypes.TestDescriptor)).Append("(\n");
-        text.Append("                ").Append(Literal(uid)).Append(",\n");
+        text.Append("                ").Append(TypeNameText(uid)).Append(",\n");
         text.Append("                static context => ").Append(method.NameFormatter).Append(".Format(in context),\n");
         text.Append("                ").Append(arguments).Append(",\n");
         text.Append("                typeof(").Append(Render(testClass.Type)).Append("),\n");
@@ -543,7 +543,7 @@ internal static class TestEmitter
         {
             text.Append("                    new(").Append(Literal(parameter.Name))
                 .Append(", typeof(").Append(parameter.Type).Append(')')
-                .Append(", ").Append(Literal(parameter.TypeName))
+                .Append(", ").Append(TypeNameText(parameter.TypeName))
                 .Append(", ").Append(position++)
                 .Append(", ").Append(isConstructor ? "true" : "false")
                 .Append(", ").Append(Attributes(parameter.Attributes))
@@ -666,6 +666,40 @@ internal static class TestEmitter
     }
 
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, quote: true);
+
+    /// <summary>
+    /// A test ID or type name as a C# string expression. Each unresolved type that <see cref="TestDiscovery"/>
+    /// marked is written by <c>TestRuntime.TypeName(typeof(T))</c>, which binds in the copied scope, so the ID
+    /// names the type fully qualified, as it does for a type that resolves.
+    /// </summary>
+    private static string TypeNameText(string value)
+    {
+        if (value.IndexOf(TestDiscovery.UnresolvedStart) < 0)
+        {
+            return Literal(value);
+        }
+
+        var parts = new List<string>();
+        var position = 0;
+        while (value.IndexOf(TestDiscovery.UnresolvedStart, position) is var start and >= 0)
+        {
+            var end = value.IndexOf(TestDiscovery.UnresolvedEnd, start);
+            if (start > position)
+            {
+                parts.Add(Literal(value.Substring(position, start - position)));
+            }
+
+            parts.Add(Render(KnownTypes.TestRuntime) + ".TypeName(typeof(" + value.Substring(start + 1, end - start - 1) + "))");
+            position = end + 1;
+        }
+
+        if (position < value.Length)
+        {
+            parts.Add(Literal(value.Substring(position)));
+        }
+
+        return string.Join(" + ", parts);
+    }
 
     private static string Render(ITypeDefinition type)
     {

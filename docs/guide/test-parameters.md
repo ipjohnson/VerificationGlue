@@ -109,6 +109,8 @@ A method or constructor parameter can name a type that another source generator 
 
 The generator cannot see the other generator's type, so it writes the name as the test does. It copies the using directives and namespace declarations of the test's file into the registration, so the name finds the same type there. For a partial class, it combines the using directives of each file that declares such a parameter. A name that two of those namespaces both declare is then ambiguous, and the build fails with CS0104. Write that one type from `global::`.
 
+The test ID names the type fully qualified, as it does for any other type, such as `Shop.Tests.OrderTests.Direct(Shop.Configuration.IOrdersOptions)`. Renaming a using alias does not change it, so `--filter-uid` and retries keep finding the test.
+
 `test/VerificationGlue.Tests.Generator.Specs/GeneratedTypeParameterSpecs.cs` runs a second generator beside VerificationGlue's and checks each case.
 
 ## Built-in values

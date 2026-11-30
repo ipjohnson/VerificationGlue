@@ -709,10 +709,22 @@ internal static class TestDiscovery
         type is INamedTypeSymbol { ContainingNamespace: { Name: "Tasks", ContainingNamespace: { Name: "Threading", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } } } named &&
         named.Name is "Task" or "ValueTask" && named.TypeArguments.Length <= 1;
 
+    /// <summary>
+    /// Marks the start of a type in a test ID or type name that the compilation cannot resolve. The text up
+    /// to <see cref="UnresolvedEnd"/> is the type as C#, and the registration writes its name with
+    /// <c>TestRuntime.TypeName(typeof(...))</c>, so the ID is the one the analyzer computes once the type resolves.
+    /// </summary>
+    public const char UnresolvedStart = '\u0001';
+
+    public const char UnresolvedEnd = '\u0002';
+
     private static void AppendTypeName(StringBuilder text, ITypeSymbol type)
     {
         switch (type)
         {
+            case { TypeKind: TypeKind.Error }:
+                text.Append(UnresolvedStart).Append(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).Append(UnresolvedEnd);
+                return;
             case IArrayTypeSymbol array:
                 AppendTypeName(text, array.ElementType);
                 text.Append('[').Append(',', array.Rank - 1).Append(']');
