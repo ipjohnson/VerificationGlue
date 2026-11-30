@@ -85,3 +85,26 @@ public class RestockTests
     }
 }
 #endregion
+
+#region migrate-from-xunit-disable-parallelization-before
+[CollectionDefinition("tax-rate", DisableParallelization = true)]
+public class TaxRateCollection;
+
+[Collection("tax-rate")]
+public class TaxTests
+{
+    [Fact]
+    public void Adds_the_tax_rate()
+    {
+        TaxRate.Percent = 20;
+        try
+        {
+            Assert.Equal(120, TaxRate.WithTax(100));
+        }
+        finally
+        {
+            TaxRate.Percent = 0;
+        }
+    }
+}
+#endregion

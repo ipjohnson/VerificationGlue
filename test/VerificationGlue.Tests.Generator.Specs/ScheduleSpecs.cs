@@ -110,6 +110,108 @@ public class ScheduleSpecs
         Assert.Empty(diagnostics);
     }
 
+    [VerifyTest]
+    public void Exclusive_comes_from_the_narrowest_ScheduleGroup()
+    {
+        var exclusive = Descriptors("""
+            using VerificationGlue.Tests;
+
+            [assembly: ScheduleGroup("everything", Exclusive = true)]
+
+            [ScheduleGroup("settings", MaxParallel = 1, Exclusive = true)]
+            public partial class SettingsTests
+            {
+                [VerifyTest]
+                public void From_the_class() { }
+
+                [VerifyTest]
+                [ScheduleGroup("settings")]
+                public void From_the_method() { }
+            }
+
+            public partial class OtherTests
+            {
+                [VerifyTest]
+                public void From_the_assembly() { }
+            }
+            """, read => (read("ScheduleGroup"), read("MaxParallel"), read("Exclusive")));
+
+        Assert.Equal(("settings", "1", "True"), exclusive["SettingsTests.From_the_class()"]);
+        Assert.Equal(("settings", "0", "False"), exclusive["SettingsTests.From_the_method()"]);
+        Assert.Equal(("everything", "0", "True"), exclusive["OtherTests.From_the_assembly()"]);
+    }
+
+    [VerifyTest]
+    [Row("""
+        [ScheduleGroup("settings", Exclusive = true)] public partial class S { [VerifyTest] public void M() { } }
+        [ScheduleGroup("reports")] [RunAfter("settings")] public partial class R { [VerifyTest] public void M() { } }
+        """, "reports", "settings", "reports -> settings -> reports")]
+    [Row("""
+        [ScheduleGroup("settings", Exclusive = true)] public partial class S { [VerifyTest] public void M() { } }
+        [RunAfter("settings")] public partial class D { [VerifyTest] public void M() { } }
+        """, "default", "settings", "default -> settings -> default")]
+    [Row("""
+        [ScheduleGroup("settings", Exclusive = true)] public partial class S { [VerifyTest] public void M() { } }
+        [ScheduleGroup("settings")] public partial class S2 { [VerifyTest] public void M() { } }
+        [ScheduleGroup("reports")] [RunAfter("settings")] public partial class R { [VerifyTest] public void M() { } }
+        """, "reports", "settings", "reports -> settings -> reports")]
+    public async Task A_group_that_runs_after_an_exclusive_group_reports_VGT0003(string types, string group, string waitsOn, string cycle)
+    {
+        var diagnostics = await Analyze("using VerificationGlue.Tests;\n" + types);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0003", diagnostic.Id);
+        Assert.Equal(
+            $"[RunAfter(\"{waitsOn}\")] makes the schedule group '{group}' wait on itself through {cycle}, so none of these groups can start, " +
+            $"because the exclusive group '{waitsOn}' starts only after every group that is not exclusive has finished",
+            diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public async Task A_group_that_runs_after_one_that_waits_on_an_exclusive_group_reports_VGT0003_on_both()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            [ScheduleGroup("settings", Exclusive = true)] public partial class S { [VerifyTest] public void M() { } }
+            [ScheduleGroup("reports")] [RunAfter("settings")] public partial class R { [VerifyTest] public void M() { } }
+            [ScheduleGroup("audit")] [RunAfter("reports")] public partial class A { [VerifyTest] public void M() { } }
+            """);
+
+        Assert.Equal(
+            [
+                "[RunAfter(\"reports\")] makes the schedule group 'audit' wait on itself through audit -> reports -> settings -> audit",
+                "[RunAfter(\"settings\")] makes the schedule group 'reports' wait on itself through reports -> settings -> reports",
+            ],
+            diagnostics.Select(diagnostic => diagnostic.GetMessage().Split(", so ")[0]).Order(StringComparer.Ordinal));
+    }
+
+    [VerifyTest]
+    public async Task Exclusive_groups_that_run_after_other_groups_report_nothing()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            [ScheduleGroup("database")]
+            public partial class OrderTests { [VerifyTest] public void M() { } }
+
+            [ScheduleGroup("settings", Exclusive = true)]
+            [RunAfter("database")]
+            public partial class SettingsTests { [VerifyTest] public void M() { } }
+
+            [ScheduleGroup("clock", Exclusive = true)]
+            [RunAfter("settings")]
+            public partial class ClockTests { [VerifyTest] public void M() { } }
+
+            [ScheduleGroup("reports")]
+            [RunAfter("database")]
+            [RunAfter("a group with no tests")]
+            public partial class ReportTests { [VerifyTest] public void M() { } }
+            """);
+
+        Assert.Empty(diagnostics);
+    }
+
     private static async Task<ImmutableArray<Diagnostic>> Analyze(string source)
     {
         var compilation = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);

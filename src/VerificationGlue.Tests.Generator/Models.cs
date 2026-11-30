@@ -112,14 +112,14 @@ internal enum ContainerKind
 internal sealed record TraitModel(string Name, string Value);
 
 /// <summary>
-/// The schedule group of a test, from the narrowest <c>[ScheduleGroup]</c>, the groups its class runs
-/// after, and its resource keys.
+/// The schedule group of a test, from the narrowest <c>[ScheduleGroup]</c> with its limit and whether it
+/// runs alone, the groups its class runs after, and its resource keys.
 /// </summary>
-internal sealed record ScheduleModel(string Group, int MaxParallel, EquatableArray<string> RunAfter, EquatableArray<string> Resources)
+internal sealed record ScheduleModel(string Group, int MaxParallel, bool Exclusive, EquatableArray<string> RunAfter, EquatableArray<string> Resources)
 {
     public const string DefaultGroup = "default";
 
-    public bool IsDefault => Group == DefaultGroup && MaxParallel == 0 && RunAfter.Count == 0 && Resources.Count == 0;
+    public bool IsDefault => Group == DefaultGroup && MaxParallel == 0 && !Exclusive && RunAfter.Count == 0 && Resources.Count == 0;
 }
 
 /// <summary>The type that declares test methods, as the registration file names it.</summary>

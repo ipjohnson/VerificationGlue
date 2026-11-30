@@ -50,9 +50,11 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Fact]` | `[VerifyTest]` |
 | `[Theory]` with `[InlineData]` | `[VerifyTest]` with `[Row]` |
 | `[MemberData]` returning `TheoryData` | `[RowSource]` returning tuples |
-| `TestContext.Current.CancellationToken` | a `CancellationToken` parameter |
+| `TestContext.Current.CancellationToken` in a test | a `CancellationToken` parameter |
+| `TestContext.Current` in a helper or service | `TestContext.Current`, which is null outside a test |
 | `ITestOutputHelper` in the constructor | an `ITestOutput` parameter |
 | `[Collection]` | `[Resource]` or `[ScheduleGroup]` |
+| `[Collection]` with `DisableParallelization = true` | `[ScheduleGroup(name, MaxParallel = 1, Exclusive = true)]` |
 | `[Trait]` | `[Trait]` |
 | `IClassFixture<T>` | `[Container<T>]` with class scope |
 
@@ -198,7 +200,33 @@ public partial class ReceiptTests
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L52-L64' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`VerificationGlue.Tests` has no `TestContext.Current`. A test takes the built-in values it needs as parameters after its row values. [Parameters and where they come from](test-parameters.md#built-in-values) lists them. A helper method that needs the token takes it as a parameter too.
+A test takes the built-in values it needs, such as `CancellationToken`, `ITestOutput` and `TestContext`, as parameters after its row values. [Parameters and where they come from](test-parameters.md#built-in-values) lists them. Prefer a parameter in a test, and pass the value on to a helper method you call.
+
+`TestContext.Current` is for a helper or a service that has no parameter to take it, such as a logger that a container builds. It is the context of the test whose code is running, and it is null outside a test:
+
+<!-- snippet: migrate-from-xunit-context-current -->
+<a id='snippet-migrate-from-xunit-context-current'></a>
+```cs
+/// <summary>Writes to the output of the test whose code is running, and does nothing outside a test.</summary>
+public static class ReceiptLog
+{
+    public static void Write(string line) => TestContext.Current?.Output.WriteLine(line);
+}
+
+public partial class ReceiptLogTests
+{
+    [VerifyTest]
+    public async Task Logs_the_receipt(CancellationToken cancellationToken)
+    {
+        var receipt = await new Receipts().PrintAsync(20, cancellationToken);
+
+        ReceiptLog.Write(receipt);
+        Verify(TestContext.Current is not null);
+    }
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L110-L128' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
 
 ## Tests that must not overlap
 
@@ -263,6 +291,65 @@ public partial class RestockTests
 <!-- endSnippet -->
 
 To run all the tests of a class one at a time, put the class in a schedule group with `MaxParallel = 1`. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes both.
+
+## Tests that must run alone
+
+xunit runs a collection with `DisableParallelization = true` after the other tests, with nothing beside it. Use it for tests that change process-wide state:
+
+<!-- snippet: migrate-from-xunit-disable-parallelization-before -->
+<a id='snippet-migrate-from-xunit-disable-parallelization-before'></a>
+```cs
+[CollectionDefinition("tax-rate", DisableParallelization = true)]
+public class TaxRateCollection;
+
+[Collection("tax-rate")]
+public class TaxTests
+{
+    [Fact]
+    public void Adds_the_tax_rate()
+    {
+        TaxRate.Percent = 20;
+        try
+        {
+            Assert.Equal(120, TaxRate.WithTax(100));
+        }
+        finally
+        {
+            TaxRate.Percent = 0;
+        }
+    }
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L89-L110' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Put the classes in a schedule group with `Exclusive = true`. An exclusive group starts after every other group has finished, and no test of another group starts while it runs. `MaxParallel = 1` also runs its own tests one at a time, as xunit does:
+
+<!-- snippet: migrate-from-xunit-disable-parallelization-after -->
+<a id='snippet-migrate-from-xunit-disable-parallelization-after'></a>
+```cs
+[ScheduleGroup("tax-rate", MaxParallel = 1, Exclusive = true)]
+public partial class TaxTests
+{
+    [VerifyTest]
+    public void Adds_the_tax_rate()
+    {
+        TaxRate.Percent = 20;
+        try
+        {
+            Verify(TaxRate.WithTax(100) == 120);
+        }
+        finally
+        {
+            TaxRate.Percent = 0;
+        }
+    }
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L90-L108' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The group needs no `[RunAfter]`, and a group added later does not run beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-group-alone) describes exclusive groups.
 
 ## Traits
 

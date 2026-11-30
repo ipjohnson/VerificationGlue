@@ -1,7 +1,44 @@
+using System.Reflection;
 using VerificationGlue.Tests;
 using static VerificationGlue.VerifySyntax;
 
+[assembly: Use<Fixture.InFlightMiddleware>]
+
 namespace Fixture;
+
+/// <summary>
+/// Counts the tests of groups that are not exclusive while they run, and how many of them have started,
+/// so a test of an exclusive group can log whether any other test was in flight beside it.
+/// </summary>
+public sealed class InFlightMiddleware : ITestMiddleware
+{
+    private static int s_running;
+    private static int s_started;
+
+    public static int Running => Volatile.Read(ref s_running);
+
+    public static int Started => Volatile.Read(ref s_started);
+
+    public async ValueTask InvokeAsync(TestContext context, Func<ValueTask> next)
+    {
+        if ((context.Method?.GetCustomAttribute<ScheduleGroupAttribute>() ?? context.TestClass.GetCustomAttribute<ScheduleGroupAttribute>())?.Exclusive == true)
+        {
+            await next();
+            return;
+        }
+
+        Interlocked.Increment(ref s_started);
+        Interlocked.Increment(ref s_running);
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            Interlocked.Decrement(ref s_running);
+        }
+    }
+}
 
 /// <summary>
 /// Logs "start {group} {test}" and "end {group} {test}" around a short wait, so the specs can tell
@@ -42,6 +79,43 @@ public partial class ReportGroupTests
 
     [VerifyTest]
     public Task Report_second() => Timed.RunAsync("reports", nameof(Report_second));
+}
+
+/// <summary>
+/// Logs "start" and "end" lines as <see cref="Timed"/> does, each with how many tests of other groups
+/// were running and how many had started.
+/// </summary>
+public static class Alone
+{
+    public static async Task RunAsync(string group, string test)
+    {
+        Log.Write($"start {group} {test} running={InFlightMiddleware.Running} started={InFlightMiddleware.Started}");
+        await Task.Delay(300);
+        Log.Write($"end {group} {test} running={InFlightMiddleware.Running} started={InFlightMiddleware.Started}");
+    }
+}
+
+[ScheduleGroup("maintenance", MaxParallel = 2, Exclusive = true)]
+public partial class MaintenanceTests
+{
+    [VerifyTest]
+    public Task Maintenance_first() => Alone.RunAsync("maintenance", nameof(Maintenance_first));
+
+    [VerifyTest]
+    public Task Maintenance_second() => Alone.RunAsync("maintenance", nameof(Maintenance_second));
+
+    [VerifyTest]
+    public Task Maintenance_third() => Alone.RunAsync("maintenance", nameof(Maintenance_third));
+}
+
+[ScheduleGroup("lockdown", Exclusive = true)]
+public partial class LockdownTests
+{
+    [VerifyTest]
+    public Task Lockdown_first() => Alone.RunAsync("lockdown", nameof(Lockdown_first));
+
+    [VerifyTest]
+    public Task Lockdown_second() => Alone.RunAsync("lockdown", nameof(Lockdown_second));
 }
 
 [Resource("payments")]

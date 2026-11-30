@@ -1,6 +1,6 @@
 # Scheduling groups and resources
 
-At the end of this page you can choose how many tests run at once, keep tests that share something from overlapping, and make one set of tests wait for another.
+At the end of this page you can choose how many tests run at once, keep tests that share something from overlapping, make one set of tests wait for another, and run a set of tests with nothing else beside it.
 
 ## Tests run in parallel by group
 
@@ -40,7 +40,7 @@ public partial class OrderRepositoryTests
     public async Task Deletes_an_order() => Verify(await OrderDatabase.QueryAsync() <= 2);
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L58-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-schedule-group' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L60-L73' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-schedule-group' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `OrderDatabase.QueryAsync` returns how many queries were running with it, so each test fails if a third one ran beside it.
@@ -65,7 +65,7 @@ public partial class PaymentTests
     public async Task Refunds_a_card() => Verify(await PaymentsSandbox.UseAloneAsync());
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L73-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-resource' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L75-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-resource' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The scheduler holds a test back while another running test holds one of its keys, and starts other tests of the group in the meantime.
@@ -87,12 +87,53 @@ public partial class DailyReportTests
     public void Starts_after_the_database_tests() => Verify(OrderDatabase.Open == 0);
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L86-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-run-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L88-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-run-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `[RunAfter]` applies to the whole group, so another class in `reports` waits too. A class can carry more than one `[RunAfter]`. A group that is named but has no selected tests, such as one that `--filter-uid` left out, does not hold anything back.
 
 When the groups that `[RunAfter]` names lead back to the group that waits, the build fails with [VGT0003](../diagnostics/VGT0003.md).
+
+## Run a group alone
+
+`Exclusive = true` on `[ScheduleGroup]` runs the group with no test of another group beside it. Use it for tests that change process-wide state, such as an environment variable. It replaces xunit's collection with `DisableParallelization = true`:
+
+<!-- snippet: tests-exclusive-group -->
+<a id='snippet-tests-exclusive-group'></a>
+```cs
+[ScheduleGroup("process-settings", MaxParallel = 1, Exclusive = true)]
+public partial class RegionSettingTests
+{
+    [VerifyTest]
+    public async Task Reads_the_region_from_the_environment()
+    {
+        Environment.SetEnvironmentVariable("ORDERS_REGION", "eu");
+        try
+        {
+            await Task.Delay(100);
+            Verify(Environment.GetEnvironmentVariable("ORDERS_REGION") == "eu");
+            Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ORDERS_REGION", null);
+        }
+    }
+
+    [VerifyTest]
+    public void Runs_with_no_test_of_another_group() => Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
+}
+```
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L98-L121' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-exclusive-group' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`OrderDatabase.Open` counts the running database queries and `PaymentsSandbox.Users` counts the running payment tests, so each test fails if a test of `database` or `default` ran beside it.
+
+The scheduler starts an exclusive group after every selected group that is not exclusive has finished, as xunit runs its non-parallel collections last. It starts no test of another group while the exclusive group runs. When the assembly has several exclusive groups, they run one at a time, and `[RunAfter]` between them sets their order. This holds whatever groups the assembly declares, so a group added later needs no change to the exclusive group.
+
+`Exclusive` and `MaxParallel` are separate. `MaxParallel` still limits how many of the exclusive group's own tests run at once, so `MaxParallel = 1` also runs them one at a time. When one group name is declared both with and without `Exclusive`, the group is exclusive, as the smallest `MaxParallel` applies.
+
+A group that is not exclusive cannot run after an exclusive group, because the exclusive group waits for it. The build fails with [VGT0003](../diagnostics/VGT0003.md). A run that selects only the exclusive group, or none of it, runs as usual.
 
 ## Scopes under parallel runs
 
@@ -104,7 +145,7 @@ Output that a class or assembly scope writes goes to the test whose code is runn
 
 `[assembly: Scheduler<T>]` replaces these rules with an `ITestScheduler` of your own, for example to split the tests between machines. [Extending VerificationGlue.Tests](extending.md#schedulers) shows one.
 
-`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources and `[RunAfter]` against `test/VerificationGlue.Tests.Fixture`.
+`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources, `[RunAfter]` and exclusive groups against `test/VerificationGlue.Tests.Fixture`.
 
 ## Next
 

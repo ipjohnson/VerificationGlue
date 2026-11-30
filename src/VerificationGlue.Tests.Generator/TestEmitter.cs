@@ -599,6 +599,11 @@ internal static class TestEmitter
 
         text.Append(",\n                scheduleGroup: ").Append(Literal(schedule.Group))
             .Append(",\n                maxParallel: ").Append(schedule.MaxParallel);
+        if (schedule.Exclusive)
+        {
+            text.Append(",\n                exclusive: true");
+        }
+
         if (schedule.RunAfter.Count > 0)
         {
             text.Append(",\n                runAfter: ").Append(Strings(schedule.RunAfter));

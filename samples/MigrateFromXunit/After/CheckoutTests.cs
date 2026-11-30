@@ -86,3 +86,43 @@ public partial class RestockTests
     }
 }
 #endregion
+
+#region migrate-from-xunit-disable-parallelization-after
+[ScheduleGroup("tax-rate", MaxParallel = 1, Exclusive = true)]
+public partial class TaxTests
+{
+    [VerifyTest]
+    public void Adds_the_tax_rate()
+    {
+        TaxRate.Percent = 20;
+        try
+        {
+            Verify(TaxRate.WithTax(100) == 120);
+        }
+        finally
+        {
+            TaxRate.Percent = 0;
+        }
+    }
+}
+#endregion
+
+#region migrate-from-xunit-context-current
+/// <summary>Writes to the output of the test whose code is running, and does nothing outside a test.</summary>
+public static class ReceiptLog
+{
+    public static void Write(string line) => TestContext.Current?.Output.WriteLine(line);
+}
+
+public partial class ReceiptLogTests
+{
+    [VerifyTest]
+    public async Task Logs_the_receipt(CancellationToken cancellationToken)
+    {
+        var receipt = await new Receipts().PrintAsync(20, cancellationToken);
+
+        ReceiptLog.Write(receipt);
+        Verify(TestContext.Current is not null);
+    }
+}
+#endregion

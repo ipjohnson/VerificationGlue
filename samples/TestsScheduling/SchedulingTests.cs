@@ -39,6 +39,8 @@ public static class PaymentsSandbox
 {
     private static int s_users;
 
+    public static int Users => Volatile.Read(ref s_users);
+
     /// <summary>Uses the sandbox and returns true when no other test used it at the same time.</summary>
     public static async Task<bool> UseAloneAsync()
     {
@@ -90,6 +92,31 @@ public partial class DailyReportTests
 {
     [VerifyTest]
     public void Starts_after_the_database_tests() => Verify(OrderDatabase.Open == 0);
+}
+#endregion
+
+#region tests-exclusive-group
+[ScheduleGroup("process-settings", MaxParallel = 1, Exclusive = true)]
+public partial class RegionSettingTests
+{
+    [VerifyTest]
+    public async Task Reads_the_region_from_the_environment()
+    {
+        Environment.SetEnvironmentVariable("ORDERS_REGION", "eu");
+        try
+        {
+            await Task.Delay(100);
+            Verify(Environment.GetEnvironmentVariable("ORDERS_REGION") == "eu");
+            Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ORDERS_REGION", null);
+        }
+    }
+
+    [VerifyTest]
+    public void Runs_with_no_test_of_another_group() => Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
 }
 #endregion
 

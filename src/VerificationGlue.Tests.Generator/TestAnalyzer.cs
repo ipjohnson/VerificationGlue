@@ -14,8 +14,8 @@ namespace VerificationGlue.Tests.Generator;
 /// <summary>
 /// Reports the <c>[VerifyTest]</c> methods the runner cannot call (VGT0004), the attributes the
 /// registration leaves out (VGT0006), test IDs that two tests share (VGT0001), <c>[Row]</c> values
-/// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups
-/// (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c> parameters under a shared container that cannot take
+/// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups,
+/// including a group that runs after an exclusive group (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c> parameters under a shared container that cannot take
 /// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
 /// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), and VerificationGlue
 /// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012).
@@ -40,6 +40,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
 
             var uids = new ConcurrentBag<(string Uid, Location Location)>();
             var waits = new ConcurrentDictionary<(string From, string To, Location Location), byte>();
+            var groups = new ConcurrentDictionary<string, bool>(System.StringComparer.Ordinal);
             var reported = new ConcurrentDictionary<SyntaxReference, byte>();
             var unappliedTesting = new ConcurrentDictionary<SyntaxReference, byte>();
             var assemblyChecked = 0;
@@ -79,7 +80,9 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     }
                 }
 
-                var group = TestDiscovery.Schedule(method, compilation).Group;
+                var schedule = TestDiscovery.Schedule(method, compilation);
+                var group = schedule.Group;
+                groups.AddOrUpdate(group, schedule.Exclusive, (_, exclusive) => exclusive || schedule.Exclusive);
                 foreach (var (attribute, waitsOn) in TestDiscovery.RunAfter(method))
                 {
                     var attributeLocation = attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
@@ -145,7 +148,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     }
                 }
 
-                ReportCycles(waits.Keys, end.ReportDiagnostic);
+                ReportCycles(waits.Keys, groups, end.ReportDiagnostic);
             });
         });
     }
@@ -197,9 +200,13 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
 
     /// <summary>
     /// Reports each <c>[RunAfter]</c> whose group can be reached again from the group it waits on, with
-    /// the shortest path back.
+    /// the shortest path back. An exclusive group in <paramref name="groups"/> waits on every group of
+    /// tests that is not exclusive, so a group that runs after an exclusive group closes a loop.
     /// </summary>
-    private static void ReportCycles(IEnumerable<(string From, string To, Location Location)> waits, System.Action<Diagnostic> report)
+    private static void ReportCycles(
+        IEnumerable<(string From, string To, Location Location)> waits,
+        IReadOnlyDictionary<string, bool> groups,
+        System.Action<Diagnostic> report)
     {
         var edges = waits
             .OrderBy(wait => wait.Location.SourceTree?.FilePath, System.StringComparer.Ordinal)
@@ -208,14 +215,33 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         var next = edges
             .GroupBy(edge => edge.From, System.StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Select(edge => edge.To).Distinct(System.StringComparer.Ordinal).ToList(), System.StringComparer.Ordinal);
+        var shared = groups.Where(group => !group.Value).Select(group => group.Key).OrderBy(name => name, System.StringComparer.Ordinal).ToList();
+        foreach (var exclusive in groups.Where(group => group.Value).Select(group => group.Key))
+        {
+            if (!next.TryGetValue(exclusive, out var following))
+            {
+                following = [];
+                next.Add(exclusive, following);
+            }
+
+            following.AddRange(shared.Where(name => !following.Contains(name, System.StringComparer.Ordinal)));
+        }
 
         foreach (var (from, to, location) in edges)
         {
             if (Path(next, to, from) is { } path)
             {
-                report(Diagnostic.Create(Diagnostics.RunAfterCycle, location, from, to, string.Join(" -> ", new[] { from }.Concat(path))));
+                var cycle = new[] { from }.Concat(path).ToList();
+                var alone = cycle.Zip(cycle.Skip(1), (first, second) => (first, second))
+                    .Where(step => IsExclusive(step.first) && !IsExclusive(step.second))
+                    .Select(step => step.first)
+                    .FirstOrDefault();
+                var because = alone is null ? "" : $", because the exclusive group '{alone}' starts only after every group that is not exclusive has finished";
+                report(Diagnostic.Create(Diagnostics.RunAfterCycle, location, from, to, string.Join(" -> ", cycle), because));
             }
         }
+
+        bool IsExclusive(string group) => groups.TryGetValue(group, out var exclusive) && exclusive;
     }
 
     /// <summary>The shortest list of groups from <paramref name="start"/> to <paramref name="target"/>, both included, or null.</summary>
