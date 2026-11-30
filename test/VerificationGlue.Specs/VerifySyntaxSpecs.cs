@@ -429,6 +429,56 @@ public class VerifySyntaxSpecs
     }
 
     [VerifyTest]
+    public void IsExactly_returns_the_value_as_the_type()
+    {
+        object error = new ArgumentException("name");
+
+        ArgumentException typed = IsExactly<ArgumentException>(error);
+
+        Assert.Same(error, typed);
+    }
+
+    [VerifyTest]
+    public void IsExactly_returns_a_boxed_value_type()
+    {
+        object boxed = 42;
+
+        int number = IsExactly<int>(boxed);
+
+        Assert.Equal(42, number);
+    }
+
+    [VerifyTest]
+    public void IsExactly_fails_for_a_derived_type_and_names_both_types()
+    {
+        object error = new ArgumentNullException("name");
+
+        var failure = Assert.Throws<VerifyException>(() => IsExactly<ArgumentException>(error));
+
+        Assert.Equal("IsExactly failed: error\n  expected exactly ArgumentException, but it was ArgumentNullException", failure.Message);
+    }
+
+    [VerifyTest]
+    public void IsExactly_fails_for_a_boxed_value_of_another_type()
+    {
+        object boxed = 42L;
+
+        var failure = Assert.Throws<VerifyException>(() => IsExactly<int>(boxed));
+
+        Assert.Equal("IsExactly failed: boxed\n  expected exactly Int32, but it was Int64", failure.Message);
+    }
+
+    [VerifyTest]
+    public void IsExactly_reports_null()
+    {
+        object? value = null;
+
+        var failure = Assert.Throws<VerifyException>(() => IsExactly<string>(value));
+
+        Assert.Equal("IsExactly failed: value\n  expected exactly String, but it was null", failure.Message);
+    }
+
+    [VerifyTest]
     public void NotNull_returns_a_reference_typed_non_null()
     {
         string? name = "a";

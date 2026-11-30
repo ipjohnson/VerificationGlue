@@ -393,7 +393,7 @@ internal sealed class CopyBuilder
                     (mapped.StartLinePosition.Line + 1).ToString(CultureInfo.InvariantCulture));
             }
 
-            case CallKind.Single or CallKind.SingleWhere or CallKind.Is or CallKind.NotNull or CallKind.NotNullValue:
+            case CallKind.Single or CallKind.SingleWhere or CallKind.Is or CallKind.IsExactly or CallKind.NotNull or CallKind.NotNullValue:
             {
                 var single = kind is CallKind.Single or CallKind.SingleWhere;
                 var subject = VerifyCalls.Argument(call, single ? VerifyCalls.ItemsParameter : VerifyCalls.ValueParameter)!;
@@ -414,7 +414,7 @@ internal sealed class CopyBuilder
                     expressions += ", " + (predicateExpression is null ? Literal(predicate.ToString()) : Render(predicateExpression.Span));
                 }
 
-                var name = single ? "Single" : kind == CallKind.Is ? "Is" : "NotNull";
+                var name = single ? "Single" : kind switch { CallKind.Is => "Is", CallKind.IsExactly => "IsExactly", _ => "NotNull" };
                 return $"{Runtime}.{name}{typeArguments}({arguments}{expressions}, {where})";
             }
 

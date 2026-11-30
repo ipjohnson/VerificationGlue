@@ -296,6 +296,9 @@ public class RewriteSpecs
             public static void IsInCopy(object value) => Is<string>(value);
 
             [Verify]
+            public static void IsExactlyInCopy(object value) => IsExactly<object>(value);
+
+            [Verify]
             public static void NotNullInCopy(string? text)
             {
                 var length = NotNull(text).Length;
@@ -692,6 +695,7 @@ public class RewriteSpecs
         ("SingleInCopy", 2, "Single(items);", "Single failed: items\n  expected one item, but found 2: [0, 0]"),
         ("SingleMatchInCopy", 1,"Single(items, n => n > 1)", "Single failed: items, n => n > 1\n  expected one match, but found 0"),
         ("IsInCopy", 3, "Is<string>(value)", "Is failed: value\n  expected String, but it was Int32"),
+        ("IsExactlyInCopy", 3, "IsExactly<object>(value)", "IsExactly failed: value\n  expected exactly Object, but it was Int32"),
         ("NotNullInCopy", null, "NotNull(text)", "NotNull failed: text"),
         ("NotNullValueInCopy", null, "NotNull(count)", "NotNull failed: count"),
     ];

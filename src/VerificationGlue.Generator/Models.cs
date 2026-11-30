@@ -14,6 +14,7 @@ internal enum CallKind
     Single,
     SingleWhere,
     Is,
+    IsExactly,
     NotNull,
     NotNullValue,
     VerifyLambda,

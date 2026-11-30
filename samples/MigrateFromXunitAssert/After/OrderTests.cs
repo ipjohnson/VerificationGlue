@@ -64,8 +64,9 @@ public class OrderTests
         Order order = new PaidOrder(8, 10, [10], "standard");
 
         #region xunit-assert-types-after
-        Verify(order is Order);
-        Verify(order.GetType() == typeof(PaidOrder));
+        Is<Order>(order);
+        var paid = IsExactly<PaidOrder>(order);
+        Verify(paid.Id == 8);
         #endregion
     }
 

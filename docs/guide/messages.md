@@ -216,6 +216,26 @@ Is failed: item
 ```
 <!-- endMessage -->
 
+### IsExactly
+
+`IsExactly<T>` returns the value as a `T` when its type is exactly `T`. It fails when the value is null or of any other type, including a type derived from `T`. The message names the expected type and the actual type.
+
+<!-- snippet: message-tier2-is-exactly -->
+<a id='snippet-message-tier2-is-exactly'></a>
+```cs
+var argument = IsExactly<ArgumentException>(error);
+```
+<sup><a href='/samples/Messages/ValueMessages.cs#L37-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-is-exactly' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: tier2-is-exactly -->
+```text
+IsExactly failed: error
+  expected exactly ArgumentException, but it was ArgumentNullException
+  at ValueMessages.cs:38
+```
+<!-- endMessage -->
+
 ### NotNull
 
 `NotNull` returns the value when it is not null. Its message has no line beyond the expression and the location.
@@ -225,13 +245,13 @@ Is failed: item
 ```cs
 var found = NotNull(order);
 ```
-<sup><a href='/samples/Messages/ValueMessages.cs#L37-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-not-null-value' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/ValueMessages.cs#L45-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-not-null-value' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier2-not-null-value -->
 ```text
 NotNull failed: order
-  at ValueMessages.cs:38
+  at ValueMessages.cs:46
 ```
 <!-- endMessage -->
 

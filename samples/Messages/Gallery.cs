@@ -19,6 +19,7 @@ public static class Gallery
         ("tier2-single", ValueMessages.SingleItem),
         ("tier2-single-match", ValueMessages.SingleMatch),
         ("tier2-is", ValueMessages.IsType),
+        ("tier2-is-exactly", ValueMessages.IsExactlyType),
         ("tier2-not-null-value", ValueMessages.NotNullValue),
         ("tier2-equivalent", EquivalentMessages.Members),
         ("tier2-equivalent-maps", EquivalentMessages.Maps),
