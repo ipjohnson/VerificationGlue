@@ -24,8 +24,10 @@ internal static class TestEmitter
     public static string Emit(TestClassFile file, bool rewrite)
     {
         var testClass = file.Class;
-        var aliases = file.Methods.SelectMany(method => method.ExternAliases).Distinct().OrderBy(alias => alias, System.StringComparer.Ordinal);
-        var text = Header(aliases);
+        var scope = Scope(file);
+        var aliases = file.Methods.SelectMany(method => method.ExternAliases).Concat(scope?.ExternAliases ?? [])
+            .Distinct().OrderBy(alias => alias, System.StringComparer.Ordinal);
+        var text = scope is null ? Header(aliases) : Header(aliases, scope);
         text.Append("    file static class Registration\n    {\n");
         text.Append("        [").Append(Render(KnownTypes.ModuleInitializerAttribute)).Append("]\n");
         text.Append("        internal static void Register()\n        {\n");
@@ -43,8 +45,67 @@ internal static class TestEmitter
             }
         }
 
-        text.Append("        }\n    }\n}\n");
+        text.Append("        }\n    }\n");
+        for (var i = 0; i < (scope?.Namespaces.Count ?? 1); i++)
+        {
+            text.Append("}\n");
+        }
+
         return text.ToString();
+    }
+
+    /// <summary>
+    /// The scope that the registration of <paramref name="file"/> copies, or null when every parameter type
+    /// resolves. One unresolved parameter type, or several from one file, give the scope of their file. The
+    /// namespaces come from the file whose path sorts first, and each other file adds its directives that the
+    /// result does not have yet: compilation unit directives to the compilation unit, and namespace directives
+    /// to the same namespace declaration when the files declare the same names, or else to the innermost one.
+    /// </summary>
+    private static ScopeModel? Scope(TestClassFile file)
+    {
+        var scopes = file.Class.ConstructorParameters.Concat(file.Methods.SelectMany(method => method.Parameters))
+            .Select(parameter => parameter.Scope)
+            .OfType<ScopeModel>()
+            .Distinct()
+            .OrderBy(scope => scope.FilePath, System.StringComparer.Ordinal)
+            .ToList();
+        if (scopes.Count == 0)
+        {
+            return null;
+        }
+
+        var first = scopes[0];
+        var names = first.Namespaces.Select(level => level.Name).ToList();
+        var externs = new List<string>(first.ExternAliases);
+        var usings = new List<string>(first.Usings);
+        var levels = first.Namespaces.Select(level => new List<string>(level.Directives)).ToList();
+        foreach (var other in scopes.Skip(1))
+        {
+            AddNew(externs, other.ExternAliases);
+            AddNew(usings, other.Usings);
+            var sameNames = other.Namespaces.Select(level => level.Name).SequenceEqual(names, System.StringComparer.Ordinal);
+            for (var i = 0; i < other.Namespaces.Count; i++)
+            {
+                AddNew(sameNames ? levels[i] : levels.Count > 0 ? levels[levels.Count - 1] : usings, other.Namespaces[i].Directives);
+            }
+        }
+
+        return new ScopeModel(
+            first.FilePath,
+            externs.ToArray(),
+            usings.ToArray(),
+            names.Select((name, i) => new NamespaceScopeModel(name, levels[i].ToArray())).ToArray());
+
+        static void AddNew(List<string> target, IEnumerable<string> values)
+        {
+            foreach (var value in values)
+            {
+                if (!target.Contains(value))
+                {
+                    target.Add(value);
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -63,7 +124,7 @@ internal static class TestEmitter
     private static void AppendDescriptor(StringBuilder text, TestClassModel testClass, TestMethodModel method, string uid, string arguments, bool rewrite, string? dataSources)
     {
         text.Append("            ").Append(Render(KnownTypes.TestRegistry)).Append(".Add(new ").Append(Render(KnownTypes.TestDescriptor)).Append("(\n");
-        text.Append("                ").Append(Literal(uid)).Append(",\n");
+        text.Append("                ").Append(TypeNameText(uid)).Append(",\n");
         text.Append("                static context => ").Append(method.NameFormatter).Append(".Format(in context),\n");
         text.Append("                ").Append(arguments).Append(",\n");
         text.Append("                typeof(").Append(Render(testClass.Type)).Append("),\n");
@@ -482,7 +543,7 @@ internal static class TestEmitter
         {
             text.Append("                    new(").Append(Literal(parameter.Name))
                 .Append(", typeof(").Append(parameter.Type).Append(')')
-                .Append(", ").Append(Literal(parameter.TypeName))
+                .Append(", ").Append(TypeNameText(parameter.TypeName))
                 .Append(", ").Append(position++)
                 .Append(", ").Append(isConstructor ? "true" : "false")
                 .Append(", ").Append(Attributes(parameter.Attributes))
@@ -562,6 +623,36 @@ internal static class TestEmitter
         return text.Append("namespace ").Append(KnownTypes.GeneratedNamespace).Append("\n{\n");
     }
 
+    /// <summary>
+    /// The header of a registration that names a type as written in source: the using directives and the
+    /// namespace declarations of <paramref name="scope"/>, so the name binds as it does where it is declared.
+    /// A test class in the global namespace gets a registration in the global namespace.
+    /// </summary>
+    private static StringBuilder Header(IEnumerable<string> externAliases, ScopeModel scope)
+    {
+        var text = new StringBuilder("// <auto-generated/>\n#nullable enable\n#pragma warning disable\n");
+        foreach (var alias in externAliases)
+        {
+            text.Append("extern alias ").Append(alias).Append(";\n");
+        }
+
+        foreach (var directive in scope.Usings)
+        {
+            text.Append(directive).Append('\n');
+        }
+
+        foreach (var level in scope.Namespaces)
+        {
+            text.Append("namespace ").Append(level.Name).Append("\n{\n");
+            foreach (var directive in level.Directives)
+            {
+                text.Append(directive).Append('\n');
+            }
+        }
+
+        return text;
+    }
+
     private static string New(AttributeModel attribute)
     {
         var text = new StringBuilder("new ").Append(Render(attribute.Type)).Append('(')
@@ -575,6 +666,40 @@ internal static class TestEmitter
     }
 
     private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, quote: true);
+
+    /// <summary>
+    /// A test ID or type name as a C# string expression. Each unresolved type that <see cref="TestDiscovery"/>
+    /// marked is written by <c>TestRuntime.TypeName(typeof(T))</c>, which binds in the copied scope, so the ID
+    /// names the type fully qualified, as it does for a type that resolves.
+    /// </summary>
+    private static string TypeNameText(string value)
+    {
+        if (value.IndexOf(TestDiscovery.UnresolvedStart) < 0)
+        {
+            return Literal(value);
+        }
+
+        var parts = new List<string>();
+        var position = 0;
+        while (value.IndexOf(TestDiscovery.UnresolvedStart, position) is var start and >= 0)
+        {
+            var end = value.IndexOf(TestDiscovery.UnresolvedEnd, start);
+            if (start > position)
+            {
+                parts.Add(Literal(value.Substring(position, start - position)));
+            }
+
+            parts.Add(Render(KnownTypes.TestRuntime) + ".TypeName(typeof(" + value.Substring(start + 1, end - start - 1) + "))");
+            position = end + 1;
+        }
+
+        if (position < value.Length)
+        {
+            parts.Add(Literal(value.Substring(position)));
+        }
+
+        return string.Join(" + ", parts);
+    }
 
     private static string Render(ITypeDefinition type)
     {

@@ -33,6 +33,77 @@ public static class TestRuntime
         where T : ITestContainerBootstrap =>
         T.BuildAsync(context);
 
+    /// <summary>
+    /// <paramref name="type"/> as test IDs write it, such as <c>System.Collections.Generic.List&lt;System.Int32&gt;</c>.
+    /// The generated registration calls it for a parameter type that another generator writes, which the
+    /// generator cannot name itself.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    public static string TypeName(Type type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        var text = new System.Text.StringBuilder();
+        AppendTypeName(text, type);
+        return text.ToString();
+    }
+
+    private static void AppendTypeName(System.Text.StringBuilder text, Type type)
+    {
+        if (type.IsArray)
+        {
+            AppendTypeName(text, type.GetElementType()!);
+            text.Append('[').Append(',', type.GetArrayRank() - 1).Append(']');
+            return;
+        }
+
+        if (type.IsGenericParameter)
+        {
+            text.Append(type.Name);
+            return;
+        }
+
+        var arguments = type.IsGenericType ? type.GetGenericArguments() : Type.EmptyTypes;
+        AppendNamed(text, type, arguments, arguments.Length);
+    }
+
+    /// <summary>
+    /// A named type whose own type arguments end at <paramref name="end"/> in <paramref name="arguments"/>.
+    /// A nested type's arguments start with those of the types around it, as reflection gives them.
+    /// </summary>
+    private static void AppendNamed(System.Text.StringBuilder text, Type type, Type[] arguments, int end)
+    {
+        var start = 0;
+        if (type.DeclaringType is { } outer)
+        {
+            start = outer.IsGenericType ? outer.GetGenericArguments().Length : 0;
+            AppendNamed(text, outer, arguments, start);
+            text.Append('.');
+        }
+        else if (!string.IsNullOrEmpty(type.Namespace))
+        {
+            text.Append(type.Namespace).Append('.');
+        }
+
+        var name = type.Name;
+        var tick = name.IndexOf('`', StringComparison.Ordinal);
+        text.Append(tick < 0 ? name : name.Substring(0, tick));
+        if (end > start)
+        {
+            text.Append('<');
+            for (var i = start; i < end; i++)
+            {
+                if (i > start)
+                {
+                    text.Append(',');
+                }
+
+                AppendTypeName(text, arguments[i]);
+            }
+
+            text.Append('>');
+        }
+    }
+
     /// <summary>The failure for a test class the runner cannot create.</summary>
     /// <param name="type">The test class.</param>
     public static InvalidOperationException NoConstructor(string type) =>

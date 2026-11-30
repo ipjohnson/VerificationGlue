@@ -15,6 +15,8 @@ internal sealed record NamedArgumentModel(string Name, string Value);
 /// One parameter of a test method or of its class's constructor. <see cref="Type"/> is the C# type
 /// for <c>typeof</c> and casts, and <see cref="TypeName"/> is the type as the test ID writes it.
 /// <see cref="ServiceKey"/> and <see cref="DefaultValue"/> are C# expressions, or null when absent.
+/// <see cref="Scope"/> is set when the type names a type the compilation cannot resolve, which
+/// <see cref="Type"/> then holds as written in source.
 /// </summary>
 internal sealed record ParameterModel(
     string Name,
@@ -23,7 +25,22 @@ internal sealed record ParameterModel(
     bool IsMock,
     string? ServiceKey,
     string? DefaultValue,
-    EquatableArray<AttributeModel> Attributes);
+    EquatableArray<AttributeModel> Attributes,
+    ScopeModel? Scope = null);
+
+/// <summary>
+/// The directives and namespace declarations of the file that declares a parameter: the extern aliases
+/// and the using directives of the compilation unit, without global usings, then each enclosing
+/// namespace declaration from the outermost, as written.
+/// </summary>
+internal sealed record ScopeModel(
+    string FilePath,
+    EquatableArray<string> ExternAliases,
+    EquatableArray<string> Usings,
+    EquatableArray<NamespaceScopeModel> Namespaces);
+
+/// <summary>One namespace declaration: its name and its extern alias and using directives, as written.</summary>
+internal sealed record NamespaceScopeModel(string Name, EquatableArray<string> Directives);
 
 internal enum ReturnKind
 {

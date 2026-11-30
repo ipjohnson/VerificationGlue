@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using CSharpAuthor.Roslyn;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using VerificationGlue.Shared;
 
 namespace VerificationGlue.Tests.Generator;
@@ -661,17 +663,68 @@ internal static class TestDiscovery
             IsMock(parameter),
             serviceKey,
             AttributeMaterializer.WriteDefault(parameter, names),
-            AttributeMaterializer.Materialize(parameter.GetAttributes(), compilation));
+            AttributeMaterializer.Materialize(parameter.GetAttributes(), compilation),
+            IsUnresolved(parameter.Type) ? Scope(parameter) : null);
+    }
+
+    /// <summary>
+    /// True when <paramref name="type"/> or a type in it, such as a type argument, cannot be resolved.
+    /// A type that another generator writes is one, because a generator does not see the others' output.
+    /// </summary>
+    public static bool IsUnresolved(ITypeSymbol type) =>
+        type switch
+        {
+            { TypeKind: TypeKind.Error } => true,
+            IArrayTypeSymbol array => IsUnresolved(array.ElementType),
+            IPointerTypeSymbol pointer => IsUnresolved(pointer.PointedAtType),
+            INamedTypeSymbol named => named.TypeArguments.Any(IsUnresolved) || (named.ContainingType is { } outer && IsUnresolved(outer)),
+            _ => false,
+        };
+
+    /// <summary>The directives and namespace declarations around the declaration of <paramref name="parameter"/>, or null when it has no syntax.</summary>
+    private static ScopeModel? Scope(IParameterSymbol parameter)
+    {
+        if (parameter.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is not { } node ||
+            node.SyntaxTree.GetRoot() is not CompilationUnitSyntax unit)
+        {
+            return null;
+        }
+
+        var namespaces = node.Ancestors()
+            .OfType<BaseNamespaceDeclarationSyntax>()
+            .Reverse()
+            .Select(declaration => new NamespaceScopeModel(
+                declaration.Name.ToString(),
+                declaration.Externs.Select(directive => directive.ToString()).Concat(declaration.Usings.Select(directive => directive.ToString())).ToArray()))
+            .ToArray();
+
+        return new ScopeModel(
+            node.SyntaxTree.FilePath,
+            unit.Externs.Select(directive => directive.Identifier.ValueText).ToArray(),
+            unit.Usings.Where(directive => directive.GlobalKeyword.IsKind(SyntaxKind.None)).Select(directive => directive.ToString()).ToArray(),
+            namespaces);
     }
 
     private static bool IsAwaitable(ITypeSymbol type) =>
         type is INamedTypeSymbol { ContainingNamespace: { Name: "Tasks", ContainingNamespace: { Name: "Threading", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } } } named &&
         named.Name is "Task" or "ValueTask" && named.TypeArguments.Length <= 1;
 
+    /// <summary>
+    /// Marks the start of a type in a test ID or type name that the compilation cannot resolve. The text up
+    /// to <see cref="UnresolvedEnd"/> is the type as C#, and the registration writes its name with
+    /// <c>TestRuntime.TypeName(typeof(...))</c>, so the ID is the one the analyzer computes once the type resolves.
+    /// </summary>
+    public const char UnresolvedStart = '\u0001';
+
+    public const char UnresolvedEnd = '\u0002';
+
     private static void AppendTypeName(StringBuilder text, ITypeSymbol type)
     {
         switch (type)
         {
+            case { TypeKind: TypeKind.Error }:
+                text.Append(UnresolvedStart).Append(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).Append(UnresolvedEnd);
+                return;
             case IArrayTypeSymbol array:
                 AppendTypeName(text, array.ElementType);
                 text.Append('[').Append(',', array.Rank - 1).Append(']');

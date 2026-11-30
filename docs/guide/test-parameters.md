@@ -103,6 +103,16 @@ public sealed partial class CheckoutTests([Mock] IClock clock, OrderService sut)
 
 When the container itself returns the test class, the runner uses that instance and leaves its disposal to the container.
 
+## A type that another generator writes
+
+A method or constructor parameter can name a type that another source generator writes, such as a configuration interface. The name can stand alone or be a type argument, as in `IOptions<IOrdersOptions>`. Write it as you would anywhere else in the file. You do not need a `global::` name.
+
+The generator cannot see the other generator's type, so it writes the name as the test does. It copies the using directives and namespace declarations of the test's file into the registration, so the name finds the same type there. For a partial class, it combines the using directives of each file that declares such a parameter. A name that two of those namespaces both declare is then ambiguous, and the build fails with CS0104. Write that one type from `global::`.
+
+The test ID names the type fully qualified, as it does for any other type, such as `Shop.Tests.OrderTests.Direct(Shop.Configuration.IOrdersOptions)`. Renaming a using alias does not change it, so `--filter-uid` and retries keep finding the test.
+
+`test/VerificationGlue.Tests.Generator.Specs/GeneratedTypeParameterSpecs.cs` runs a second generator beside VerificationGlue's and checks each case.
+
 ## Built-in values
 
 - `CancellationToken` is cancelled when the run is cancelled.
