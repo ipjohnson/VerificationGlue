@@ -50,11 +50,14 @@ public sealed class MixedSolutionFilterSpecs : IDisposable
     [Fact]
     public void A_filter_that_leaves_every_project_empty_exits_8_on_both_runners()
     {
-        var run = Test("--filter", "FullyQualifiedName~No_such_test");
+        const string filter = "FullyQualifiedName~No_such_test";
+        var solution = Test("--filter", filter);
+        var xunit = TestProject("Before", "--filter", filter);
+        var verificationGlue = TestProject("After", "--filter", filter);
 
-        Assert.True(run.ExitCode == 8, run.Output);
-        Assert.Contains("MigrateFromXunit.Before.dll (net10.0|" + Architecture + ") Zero tests ran", run.Output);
-        Assert.Contains("MigrateFromXunit.After.dll (net10.0|" + Architecture + ") Zero tests ran", run.Output);
+        Assert.True(solution.ExitCode == 8, solution.Output);
+        Assert.True(xunit.ExitCode == 8 && xunit.Output.Contains("Zero tests ran", StringComparison.Ordinal), xunit.Output);
+        Assert.True(verificationGlue.ExitCode == 8 && verificationGlue.Output.Contains("Zero tests ran", StringComparison.Ordinal), verificationGlue.Output);
     }
 
     /// <summary>xunit.v3 has no <c>Name</c> property and reads it as a trait, so only VerificationGlue.Tests selects tests.</summary>
@@ -63,17 +66,20 @@ public sealed class MixedSolutionFilterSpecs : IDisposable
     {
         var failed = Test("--filter", "Name=Totals");
         var ignored = Test("--filter", "Name=Totals", "--ignore-exit-code", "8");
+        var xunit = TestProject("Before", "--filter", "Name=Totals");
+        var verificationGlue = TestProject("After", "--filter", "Name=Totals");
 
         Assert.True(failed.ExitCode == 8, failed.Output);
-        Assert.Contains("MigrateFromXunit.Before.dll (net10.0|" + Architecture + ") Zero tests ran", failed.Output);
-        Assert.Contains("MigrateFromXunit.After.dll (net10.0|" + Architecture + ") passed", failed.Output);
         Assert.True(ignored.ExitCode == 0, ignored.Output);
+        Assert.True(xunit.ExitCode == 8 && xunit.Output.Contains("Zero tests ran", StringComparison.Ordinal), xunit.Output);
+        Assert.True(verificationGlue.ExitCode == 0 && verificationGlue.Output.Contains("total: 2", StringComparison.Ordinal), verificationGlue.Output);
     }
-
-    private static string Architecture => System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
     private ProcessResult Test(params string[] arguments) =>
         Fixture.Dotnet(Fixture.RepositoryRoot, ["test", "--solution", Solution, "-c", Fixture.Configuration, "--no-build", .. arguments]);
+
+    private static ProcessResult TestProject(string project, params string[] arguments) =>
+        Fixture.Dotnet(Fixture.RepositoryRoot, ["test", "--project", Path.Combine(Samples, project), "-c", Fixture.Configuration, "--no-build", .. arguments]);
 
     /// <summary>
     /// The tests each project lists, as method name and arguments. xunit.v3 starts a display name with
