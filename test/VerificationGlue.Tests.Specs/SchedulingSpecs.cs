@@ -1,8 +1,8 @@
 namespace VerificationGlue.Tests.Specs;
 
 /// <summary>
-/// Schedule groups, resources and <c>[RunAfter]</c> under the default scheduler, read from the
-/// "start" and "end" lines that the fixture's timed tests log.
+/// Schedule groups, exclusive groups, resources and <c>[RunAfter]</c> under the default scheduler, read
+/// from the "start" and "end" lines that the fixture's timed tests log.
 /// </summary>
 public class SchedulingSpecs
 {
@@ -39,6 +39,40 @@ public class SchedulingSpecs
     }
 
     [Fact]
+    public void An_exclusive_group_runs_with_no_test_of_another_group_in_flight()
+    {
+        var lines = Exclusive(FullLog.Value);
+
+        Assert.Equal(10, lines.Length);
+        Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
+        Assert.Single(lines.Select(line => line[line.IndexOf(" started=", StringComparison.Ordinal)..]).Distinct());
+    }
+
+    [Fact]
+    public void Exclusive_groups_start_after_the_other_groups_finish_and_one_at_a_time()
+    {
+        var log = FullLog.Value;
+        var lastShared = Array.FindLastIndex(log, line => line.StartsWith("end ", StringComparison.Ordinal) && Exclusive([line]).Length == 0);
+        var firstExclusive = Array.IndexOf(log, Exclusive(log)[0]);
+
+        Assert.True(lastShared >= 0 && firstExclusive > lastShared, string.Join('\n', log));
+        Assert.True(Span(log, "maintenance").End < Span(log, "lockdown").Start || Span(log, "lockdown").End < Span(log, "maintenance").Start, string.Join('\n', log));
+        Assert.Equal(2, MostAtOnce(log, "maintenance"));
+    }
+
+    [Theory]
+    [InlineData("group:maintenance", 3, 0)]
+    [InlineData("group:database", 0, 4)]
+    public void A_filtered_run_with_all_or_none_of_an_exclusive_group_passes(string filter, int maintenance, int database)
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", filter);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal(maintenance, log.Count(line => line.StartsWith("end maintenance ", StringComparison.Ordinal)));
+        Assert.Equal(database, log.Count(line => line.StartsWith("end database ", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void Tests_of_the_default_group_run_at_the_same_time()
     {
         var results = TrxReport.Run();
@@ -46,6 +80,15 @@ public class SchedulingSpecs
         Assert.Equal("Passed", results["Meets_its_partner_first"].Outcome);
         Assert.Equal("Passed", results["Meets_its_partner_second"].Outcome);
     }
+
+    /// <summary>The start and end lines of the fixture's exclusive groups, maintenance and lockdown.</summary>
+    private static string[] Exclusive(string[] log) =>
+        log.Where(line => new[] { "start maintenance ", "end maintenance ", "start lockdown ", "end lockdown " }.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
+
+    /// <summary>The index of the first start line and of the last end line of <paramref name="group"/>.</summary>
+    private static (int Start, int End) Span(string[] log, string group) =>
+        (Array.FindIndex(log, line => line.StartsWith($"start {group} ", StringComparison.Ordinal)),
+         Array.FindLastIndex(log, line => line.StartsWith($"end {group} ", StringComparison.Ordinal)));
 
     /// <summary>The most tests of <paramref name="group"/> that were between their start and end lines at once.</summary>
     private static int MostAtOnce(string[] log, string group)

@@ -66,6 +66,10 @@ internal static class Registrations
         return tests;
     }
 
+    /// <summary>The assembly compiled from <paramref name="source"/> with the test generator, loaded and not run.</summary>
+    public static System.Reflection.Assembly Assembly(string source) =>
+        Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
+
     /// <summary>The ID and display name of each emitted test, in registration order.</summary>
     public static (string Uid, string DisplayName)[] Names(string source)
     {

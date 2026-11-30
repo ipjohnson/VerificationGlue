@@ -36,3 +36,11 @@ public static class Stock
         return s_count;
     }
 }
+
+/// <summary>The tax rate of the whole process. A test that changes it changes it for every test that runs beside it.</summary>
+public static class TaxRate
+{
+    public static int Percent { get; set; }
+
+    public static int WithTax(int total) => total + (total * Percent / 100);
+}

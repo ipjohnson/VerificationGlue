@@ -24,6 +24,14 @@ public sealed class ScheduleGroupAttribute(string name) : Attribute
     /// group is declared with different limits, the smallest applies.
     /// </summary>
     public int MaxParallel { get; set; }
+
+    /// <summary>
+    /// True when the group runs alone. Its tests start after every test of the groups that are not
+    /// exclusive has finished, and no test of another group runs beside them. Exclusive groups run one at
+    /// a time. <see cref="MaxParallel"/> still limits the group's own tests. When one group is declared
+    /// both with and without it, the group is exclusive.
+    /// </summary>
+    public bool Exclusive { get; set; }
 }
 
 /// <summary>Tests that hold the same key never run at the same time, in any group.</summary>
@@ -36,7 +44,8 @@ public sealed class ResourceAttribute(string key) : Attribute
 
 /// <summary>
 /// The schedule group of this class's tests starts after every test of <see cref="Group"/> has finished.
-/// A cycle of these is build error VGT0003.
+/// A cycle of these is build error VGT0003. A group that is not exclusive cannot run after an exclusive
+/// group, because the exclusive group waits for it, so that is VGT0003 too.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
 public sealed class RunAfterAttribute(string group) : Attribute
@@ -80,10 +89,11 @@ public interface ITestScheduler
 /// <summary>A selected test, with what a scheduler needs to know about it.</summary>
 public sealed class ScheduledTest
 {
-    internal ScheduledTest(TestDescriptor test, int maxParallel, IReadOnlyList<string> runAfter)
+    internal ScheduledTest(TestDescriptor test, int maxParallel, bool exclusive, IReadOnlyList<string> runAfter)
     {
         Test = test;
         MaxParallel = maxParallel;
+        Exclusive = exclusive;
         RunAfter = runAfter;
     }
 
@@ -102,6 +112,12 @@ public sealed class ScheduledTest
     /// <summary>How many tests of <see cref="Group"/> run at once. At least 1, and the same for every test of the group.</summary>
     public int MaxParallel { get; }
 
+    /// <summary>
+    /// True when <see cref="Group"/> runs alone: after every group that is not exclusive has finished,
+    /// with no test of another group beside it. The same for every test of the group.
+    /// </summary>
+    public bool Exclusive { get; }
+
     /// <summary>The groups that must finish before <see cref="Group"/> starts. The same for every test of the group.</summary>
     public IReadOnlyList<string> RunAfter { get; }
 
@@ -112,16 +128,19 @@ public sealed class ScheduledTest
 
     /// <summary>
     /// The tests as a scheduler sees them. Each group takes the smallest limit its tests declare, with 0
-    /// meaning the processor count, and the union of the groups its classes run after.
+    /// meaning the processor count, the union of the groups its classes run after, and is exclusive when
+    /// any of its tests declares it so.
     /// </summary>
     internal static IReadOnlyList<ScheduledTest> From(IReadOnlyList<TestDescriptor> tests)
     {
         var limits = new Dictionary<string, int>(StringComparer.Ordinal);
+        var exclusive = new Dictionary<string, bool>(StringComparer.Ordinal);
         var runAfter = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         foreach (var test in tests)
         {
             var limit = test.MaxParallel > 0 ? test.MaxParallel : Environment.ProcessorCount;
             limits[test.ScheduleGroup] = limits.TryGetValue(test.ScheduleGroup, out var current) ? Math.Min(current, limit) : limit;
+            exclusive[test.ScheduleGroup] = test.Exclusive || (exclusive.TryGetValue(test.ScheduleGroup, out var alone) && alone);
             if (!runAfter.TryGetValue(test.ScheduleGroup, out var groups))
             {
                 groups = [];
@@ -137,7 +156,7 @@ public sealed class ScheduledTest
             }
         }
 
-        return tests.Select(test => new ScheduledTest(test, limits[test.ScheduleGroup], runAfter[test.ScheduleGroup])).ToArray();
+        return tests.Select(test => new ScheduledTest(test, limits[test.ScheduleGroup], exclusive[test.ScheduleGroup], runAfter[test.ScheduleGroup])).ToArray();
     }
 }
 
@@ -146,7 +165,9 @@ public sealed class ScheduledTest
 /// each group's tests in the given order, at most <see cref="ScheduledTest.MaxParallel"/> at once, with the
 /// groups side by side. It holds a test while another running test holds one of its resource keys, and it
 /// starts a group only after the groups in its <see cref="ScheduledTest.RunAfter"/> have finished. A group
-/// that waits on a group with no selected tests does not wait.
+/// that waits on a group with no selected tests does not wait. An <see cref="ScheduledTest.Exclusive"/>
+/// group also waits on every selected group that is not exclusive, and only one exclusive group runs at a
+/// time.
 /// </summary>
 public sealed class DefaultTestScheduler : ITestScheduler
 {
@@ -159,7 +180,7 @@ public sealed class DefaultTestScheduler : ITestScheduler
         {
             if (!byName.TryGetValue(test.Group, out var group))
             {
-                group = new Group(test.Group, Math.Max(1, test.MaxParallel), test.RunAfter);
+                group = new Group(test.Group, Math.Max(1, test.MaxParallel), test.Exclusive, test.RunAfter);
                 byName.Add(test.Group, group);
                 groups.Add(group);
             }
@@ -171,6 +192,10 @@ public sealed class DefaultTestScheduler : ITestScheduler
         foreach (var group in groups)
         {
             group.WaitsOn.AddRange(group.RunAfterNames.Where(name => name != group.Name && byName.ContainsKey(name)).Select(name => byName[name]));
+            if (group.Exclusive)
+            {
+                group.WaitsOn.AddRange(groups.Where(other => !other.Exclusive && !group.WaitsOn.Contains(other)));
+            }
         }
 
         ThrowOnCycle(groups);
@@ -180,6 +205,7 @@ public sealed class DefaultTestScheduler : ITestScheduler
         var held = new HashSet<string>(StringComparer.Ordinal);
         var failures = new List<Exception>();
         var running = 0;
+        Group? alone = null;
         while (true)
         {
             lock (gate)
@@ -188,7 +214,7 @@ public sealed class DefaultTestScheduler : ITestScheduler
                 {
                     foreach (var group in groups)
                     {
-                        if (group.WaitsOn.Any(other => other.Unfinished > 0))
+                        if (group.WaitsOn.Any(other => other.Unfinished > 0) || (group.Exclusive && alone is not null && alone != group))
                         {
                             continue;
                         }
@@ -206,6 +232,11 @@ public sealed class DefaultTestScheduler : ITestScheduler
                             group.Running++;
                             running++;
                             held.UnionWith(test.Resources);
+                            if (group.Exclusive)
+                            {
+                                alone = group;
+                            }
+
                             _ = Task.Run(() => RunOneAsync(test, group));
                         }
                     }
@@ -246,6 +277,10 @@ public sealed class DefaultTestScheduler : ITestScheduler
                     group.Unfinished--;
                     running--;
                     held.ExceptWith(test.Resources);
+                    if (alone == group && group.Unfinished == 0)
+                    {
+                        alone = null;
+                    }
                 }
 
                 finished.Release();
@@ -253,7 +288,10 @@ public sealed class DefaultTestScheduler : ITestScheduler
         }
     }
 
-    /// <summary>Throws when groups wait on each other, which VGT0003 reports at build time.</summary>
+    /// <summary>
+    /// Throws when groups wait on each other, which VGT0003 reports at build time. A group that is not
+    /// exclusive and runs after an exclusive group is such a loop, because the exclusive group waits on it.
+    /// </summary>
     private static void ThrowOnCycle(List<Group> groups)
     {
         var ordered = new HashSet<Group>();
@@ -273,17 +311,23 @@ public sealed class DefaultTestScheduler : ITestScheduler
 
         if (ordered.Count < groups.Count)
         {
-            var names = groups.Where(group => !ordered.Contains(group)).Select(group => group.Name);
+            var stuck = groups.Where(group => !ordered.Contains(group)).ToList();
+            var exclusive = stuck.Where(group => !group.Exclusive).SelectMany(group => group.WaitsOn).FirstOrDefault(group => group.Exclusive);
+            var because = exclusive is null
+                ? ""
+                : $" The exclusive group '{exclusive.Name}' starts only after every group that is not exclusive has finished.";
             throw new InvalidOperationException(
-                $"VGT0003: The schedule groups {string.Join(", ", names)} wait on each other through [RunAfter], so they cannot start.");
+                $"VGT0003: The schedule groups {string.Join(", ", stuck.Select(group => group.Name))} wait on each other through [RunAfter], so they cannot start.{because}");
         }
     }
 
-    private sealed class Group(string name, int limit, IReadOnlyList<string> runAfter)
+    private sealed class Group(string name, int limit, bool exclusive, IReadOnlyList<string> runAfter)
     {
         public string Name { get; } = name;
 
         public int Limit { get; } = limit;
+
+        public bool Exclusive { get; } = exclusive;
 
         public IReadOnlyList<string> RunAfterNames { get; } = runAfter;
 

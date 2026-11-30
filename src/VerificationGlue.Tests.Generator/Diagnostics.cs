@@ -30,7 +30,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor RunAfterCycle = new(
         id: "VGT0003",
         title: "[RunAfter] makes schedule groups wait on each other",
-        messageFormat: "[RunAfter(\"{1}\")] makes the schedule group '{0}' wait on itself through {2}, so none of these groups can start",
+        messageFormat: "[RunAfter(\"{1}\")] makes the schedule group '{0}' wait on itself through {2}, so none of these groups can start{3}",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,

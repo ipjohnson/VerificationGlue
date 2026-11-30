@@ -59,6 +59,7 @@ public sealed class TestDescriptor
     /// True when a container applies to the test's class or assembly but the test takes nothing from it, so
     /// the runner builds none.
     /// </param>
+    /// <param name="exclusive">The <c>Exclusive</c> of the narrowest <c>[ScheduleGroup]</c>.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -84,9 +85,11 @@ public sealed class TestDescriptor
         KeyValuePair<string, string>[]? traits = null,
         Func<MethodInfo>? method = null,
         TestContainerBinding? container = null,
-        bool takesNoContainer = false)
+        bool takesNoContainer = false,
+        bool exclusive = false)
     {
         _method = method;
+        Exclusive = exclusive;
         Container = container;
         TakesNoContainer = takesNoContainer;
         CreateDataSources = createDataSources;
@@ -176,6 +179,9 @@ public sealed class TestDescriptor
     /// <summary>The <c>MaxParallel</c> of the narrowest <c>[ScheduleGroup]</c>, where 0 means the processor count.</summary>
     public int MaxParallel { get; }
 
+    /// <summary>The <c>Exclusive</c> of the narrowest <c>[ScheduleGroup]</c>.</summary>
+    public bool Exclusive { get; }
+
     /// <summary>The groups in the <c>[RunAfter]</c> attributes of the class.</summary>
     public IReadOnlyList<string> RunAfter { get; }
 
@@ -213,7 +219,7 @@ public sealed class TestDescriptor
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
-            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer)
+            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive)
         {
             SourceFailure = failure,
         };

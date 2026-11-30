@@ -658,7 +658,7 @@ internal static class TestDiscovery
 
     /// <summary>
     /// The schedule group of <paramref name="method"/> from the narrowest <c>[ScheduleGroup]</c>: the
-    /// method's, the class's, then the assembly's. The <c>[RunAfter]</c> groups come from the class, and
+    /// method's, the class's, then the assembly's, with its <c>MaxParallel</c> and <c>Exclusive</c>. The <c>[RunAfter]</c> groups come from the class, and
     /// the <c>[Resource]</c> keys from the class and the method, widest first.
     /// </summary>
     public static ScheduleModel Schedule(IMethodSymbol method, Compilation compilation)
@@ -669,10 +669,12 @@ internal static class TestDiscovery
             ?? FindLast(compilation.Assembly.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
         var name = group is null ? null : StringArgument(group);
         var maxParallel = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "MaxParallel").Value.Value is int limit ? limit : 0;
+        var exclusive = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "Exclusive").Value.Value is true;
 
         return new ScheduleModel(
             name ?? ScheduleModel.DefaultGroup,
             name is null ? 0 : maxParallel,
+            name is not null && exclusive,
             Strings(type.GetAttributes(), KnownTypes.RunAfterAttribute),
             Strings(type.GetAttributes().Concat(method.GetAttributes()), KnownTypes.ResourceAttribute));
     }

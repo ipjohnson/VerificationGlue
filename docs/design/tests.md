@@ -62,7 +62,7 @@ The MTP 3 previews are published only on the dnceng `test-tools` feed. The repos
 | `[Container<T>]` | Assembly, class, method | The container for these tests. `Scope = Test` (default), `Class` or `Assembly`. The generator writes `T.BuildAsync` into the test's `TestContainerBinding` when `T` implements `ITestContainerBootstrap`. |
 | `[NameFormatter<T>] where T : ITestNameFormatter` | Assembly, class, method | Display names |
 | `[Use<T>] where T : ITestMiddleware` | Assembly, class, method, many | Middleware around each test |
-| `[ScheduleGroup(name, MaxParallel = n)]` | Assembly, class, method | Schedule group and its limit |
+| `[ScheduleGroup(name, MaxParallel = n, Exclusive = b)]` | Assembly, class, method | Schedule group, its limit, and whether it runs alone |
 | `[Resource(key)]` | Class, method, many | Tests holding the same key never overlap |
 | `[RunAfter(group)]` | Class | This class's group starts after the named group finishes |
 | `[Scheduler<T>] where T : ITestScheduler` | Assembly | Replaces the scheduling policy |
@@ -283,9 +283,12 @@ public partial class CheckoutPageTests { ... }
 
 [RunAfter("database")]
 public partial class ReportTests { ... }
+
+[ScheduleGroup("process-settings", MaxParallel = 1, Exclusive = true)]
+public partial class RegionSettingTests { ... }
 ```
 
-The default scheduler runs one queue per group with that group's limit. It holds a test until its resource keys are free, and starts a group after the groups it waits on. A cycle in `[RunAfter]` is build error VGT0003. Class scopes are created when the first test of the class starts, in whichever group it runs.
+The default scheduler runs one queue per group with that group's limit. It holds a test until its resource keys are free, and starts a group after the groups it waits on. A cycle in `[RunAfter]` is build error VGT0003. An exclusive group waits on every selected group that is not exclusive, and exclusive groups run one at a time, so no test of another group runs beside one. This replaces xunit's collection with `DisableParallelization`. A group is exclusive when any of its declarations says so, as the smallest `MaxParallel` applies. A group that is not exclusive and runs after an exclusive group can never start, so it is VGT0003 too. `ScheduledTest.Exclusive` carries the flag to a custom scheduler. Class scopes are created when the first test of the class starts, in whichever group it runs.
 
 `ITestScheduler` replaces the whole policy, for example to run slow tests first, to shard across machines, or to read limits from configuration.
 
@@ -318,7 +321,7 @@ Every interface is public and versioned with the package. A breaking change to a
 |---|---|---|
 | VGT0001 | Error | Duplicate test UID |
 | VGT0002 | Error | A `[Row]` value that does not match its parameter type |
-| VGT0003 | Error | A cycle in `[RunAfter]` |
+| VGT0003 | Error | A cycle in `[RunAfter]`, including a group that runs after an exclusive group |
 | VGT0004 | Warning | A `[VerifyTest]` method that is not public, or is generic with no rows to close it |
 | VGT0005 | Error | A `[RowSource]` member that is missing or returns the wrong shape |
 | VGT0006 | Warning | An attribute that cannot be materialised, so extension points will not see it, with the reason |

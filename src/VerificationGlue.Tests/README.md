@@ -64,6 +64,8 @@ public partial class CartTests
 
 Run the tests with `dotnet test`, or with `dotnet run` on the test project. Select tests by ID with `--filter-uid`. Select them by name or trait with `--filter`, which takes the VSTest filter syntax that xunit.v3 takes, or with `--vg-filter`, which also selects schedule groups. With both, a test runs only when it matches both. [CI setup with TRX and retries](../../docs/guide/ci-setup-with-trx-and-retries.md#select-tests-with---filter) lists what `--filter` does not support. Add `Microsoft.Testing.Extensions.TrxReport` for `--report-trx`.
 
+Tests run in parallel, including the tests of one class. `[Resource]` keeps tests that share something apart, `[ScheduleGroup]` with `MaxParallel` limits a group, and `Exclusive = true` runs a group with no other test beside it. [Scheduling groups and resources](../../docs/guide/scheduling-groups-and-resources.md) shows each.
+
 ## Docs
 
 - [Getting started with VerificationGlue.Tests](../../docs/guide/getting-started-tests.md)

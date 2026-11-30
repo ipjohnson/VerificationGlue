@@ -257,7 +257,7 @@ A scheduler decides when each selected test runs. `DefaultTestScheduler` runs th
 
 The runner calls `RunAsync` once per run with these arguments:
 
-- `tests` is every selected test, ordered by UID. Each `ScheduledTest` has its `Uid`, `DisplayName`, `TestClass`, `Group`, the group's `MaxParallel` and `RunAfter`, and its `Resources`. `MaxParallel` is at least 1, and every test of a group has the same `MaxParallel` and `RunAfter`.
+- `tests` is every selected test, ordered by UID. Each `ScheduledTest` has its `Uid`, `DisplayName`, `TestClass`, `Group`, the group's `MaxParallel`, `Exclusive` and `RunAfter`, and its `Resources`. `MaxParallel` is at least 1, and every test of a group has the same `MaxParallel`, `Exclusive` and `RunAfter`. A scheduler that honours `Exclusive` runs the group after every group that is not exclusive, with no test of another group beside it.
 - `run` runs one test through its scopes and reports its result. Call it at most once for each test. A failed test does not make it throw, but a second call for the same test throws `InvalidOperationException`.
 - `cancellationToken` is cancelled when the run is cancelled. Start no more tests after that.
 
@@ -288,7 +288,7 @@ public sealed class ShardScheduler : ITestScheduler
     }
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L96-L116' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L123-L143' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Tests are ordered by UID, so every machine computes the same split. `test/VerificationGlue.Tests.Specs/SchedulerSpecs.cs` runs the sample with `VG_SHARD` set to `0/2` and `1/2`, and checks that each test runs on exactly one of them.
