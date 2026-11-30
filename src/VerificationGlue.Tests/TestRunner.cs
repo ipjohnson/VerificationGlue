@@ -89,6 +89,11 @@ internal sealed class TestRunner
             _cancellationToken.ThrowIfCancellationRequested();
             container = await BuildContainerAsync(context, classScope);
             context.Container = container;
+            if (test.SkipConditions.Count > 0 && await AskAsync(test, SkipConditionLevel.Services, context) is { } servicesReason)
+            {
+                throw new SkipException(servicesReason);
+            }
+
             await RunMiddlewareAsync(context, failures);
         }
         catch (Exception failure)

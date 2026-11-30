@@ -276,11 +276,22 @@ internal static class TestDiscovery
         TakesNothingFromContainer(method, compilation) ? ContainerDecision.None : Wiring(method, compilation);
 
     /// <summary>
+    /// True when the generator knows that <paramref name="method"/> has no container: nothing wires one, and no
+    /// attribute of the method, its class or the assembly has a type the generator cannot resolve, which
+    /// another generator may write as a <c>[Container&lt;T&gt;]</c>.
+    /// </summary>
+    public static bool HasNoContainer(IMethodSymbol method, Compilation compilation) =>
+        Wiring(method, compilation) is { Kind: null, Problem: null } &&
+        !method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes())
+            .Any(attribute => attribute.AttributeClass is null || IsUnresolved(attribute.AttributeClass));
+
+    /// <summary>
     /// True when the test takes nothing from a container, so it builds none: the method and the constructor
     /// the runner calls take only row values and built-in values, and the method itself has no
     /// <c>[Container&lt;T&gt;]</c>, module attribute, <c>[ServiceCollection]</c> or DependencyModules.Testing
     /// attribute. A parameter the generator cannot classify, such as one with an unresolved type, an
-    /// attribute, or a value from a <c>[RowSource]</c> or <c>ITestDataSource</c>, keeps the container.
+    /// attribute, or a value from a <c>[RowSource]</c> or <c>ITestDataSource</c>, keeps the container. A skip
+    /// condition of the method or the class that takes a service keeps it too.
     /// </summary>
     public static bool TakesNothingFromContainer(IMethodSymbol method, Compilation compilation)
     {
@@ -290,6 +301,11 @@ internal static class TestDiscovery
                 IsServiceCollection(attribute) ||
                 IsTestingAttribute(attribute) ||
                 (hasModules && ModuleDiscovery.IsModuleAttribute(attribute, compilation))))
+        {
+            return false;
+        }
+
+        if (SkipConditionReader.ReadsContainer(method, compilation))
         {
             return false;
         }
@@ -574,7 +590,7 @@ internal static class TestDiscovery
         return null;
     }
 
-    private static bool CanBox(ITypeSymbol type) =>
+    public static bool CanBox(ITypeSymbol type) =>
         type is not (IPointerTypeSymbol or IFunctionPointerTypeSymbol) && !type.IsRefLikeType && type.SpecialType != SpecialType.System_Void;
 
     /// <summary>

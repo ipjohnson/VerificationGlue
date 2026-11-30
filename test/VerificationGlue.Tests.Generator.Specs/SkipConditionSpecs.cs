@@ -164,8 +164,11 @@ public class SkipConditionSpecs
     [Row("public sealed class C { public static bool Skip { set { } } }", "[SkipWhen<C>]", "has the property Skip, which has no getter")]
     [Row("public sealed class C { public static bool Skip = true; }", "[SkipWhen<C>]", "has the field Skip, which is not a method or a property")]
     [Row("public sealed class C { public static bool Skip<T>() => true; }", "[SkipWhen<C>]", "has the generic method Skip, which the generated code cannot call without type arguments")]
-    [Row("public sealed class C { public static bool Skip(int value) => true; }", "[SkipWhen<C>]", "has the member Skip, which takes the parameter 'value' of type int. A condition takes only TestContext, CancellationToken and ITestOutput, and a service parameter is not supported yet")]
-    [Row("public interface IClock; public sealed class C(IClock clock) { public bool Skip => clock is null; }", "[SkipWhen<C>]", "has a constructor that takes the parameter 'clock' of type IClock. A condition takes only TestContext, CancellationToken and ITestOutput, and a service parameter is not supported yet")]
+    [Row("public sealed class C { public static bool Skip(int value) => true; }", "[SkipWhen<C>]", "takes the parameter 'value' of type int from the test's container, and the test has no container. Name one with [Container<T>] on the test, its class or the assembly")]
+    [Row("public interface IClock; public sealed class C(IClock clock) { public bool Skip => clock is null; }", "[SkipWhen<C>]", "takes the parameter 'clock' of type IClock from the test's container, and the test has no container. Name one with [Container<T>] on the test, its class or the assembly")]
+    [Row("public interface IClock; public sealed class C([VerificationGlue.Mocks.Mock] IClock clock) { public bool Skip => clock is null; }", "[SkipWhen<C>]", "has a constructor that takes the parameter 'clock' of type IClock with [Mock]. A skip condition does not take a mock. Take the service from the container instead")]
+    [Row("public interface IClock; public sealed class C { public static bool Skip([VerificationGlue.Mocks.Mock] IClock clock) => true; }", "[SkipWhen<C>]", "has the member Skip, which takes the parameter 'clock' of type IClock with [Mock]. A skip condition does not take a mock. Take the service from the container instead")]
+    [Row("public sealed class C { public static bool Skip(ref int value) => true; }", "[SkipWhen<C>]", "has the member Skip, which takes the ref parameter 'value'. A condition's parameters take no ref, out or in")]
     [Row("public sealed class C { private C() { } public bool Skip => true; }", "[SkipWhen<C>]", "has no constructor the generated code can call to create it for Skip")]
     [Row("public abstract class C { public bool Skip => true; }", "[SkipWhen<C>]", "is abstract, so the generated code cannot create it to call Skip")]
     [Row("public interface C { bool Skip { get; } }", "[SkipWhen<C>]", "is an interface, so the generated code cannot create it to call Skip")]
@@ -178,9 +181,9 @@ public class SkipConditionSpecs
         var compilation = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
         var diagnostics = await compilation.WithAnalyzers([new TestAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
 
-        // A private condition type also makes the attribute itself VGT0006.
+        // A private condition type also makes the attribute itself VGT0006, and a [Mock] that the runner does not read is VGT0012.
         var diagnostic = Assert.Single(diagnostics, candidate => candidate.Id == "VGT0013");
-        Assert.All(diagnostics, candidate => Assert.Contains(candidate.Id, new[] { "VGT0013", "VGT0006" }));
+        Assert.All(diagnostics, candidate => Assert.Contains(candidate.Id, new[] { "VGT0013", "VGT0006", "VGT0012" }));
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.EndsWith($"' {reason}", diagnostic.GetMessage(), StringComparison.Ordinal);
         Assert.Equal(attribute, "[" + diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan) + "]");

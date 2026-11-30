@@ -116,7 +116,7 @@ public class RunnerSpecs
         "Container_fails_to_dispose_after_the_skip",
         "Scope_fails_to_dispose_after_the_skip",
         "Instance_fails_to_dispose_after_the_skip",
-        "Fails_when_the_condition_throws",
+        .. SkipWhenSpecs.Failing,
     ];
 
     [Fact]

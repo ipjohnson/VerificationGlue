@@ -85,6 +85,12 @@ public enum SkipConditionLevel
     /// test's container and creates the test class.
     /// </summary>
     Context,
+
+    /// <summary>
+    /// The condition takes a service from the test's container, so the runner asks it once the container is
+    /// built, before it creates the test class and runs middleware.
+    /// </summary>
+    Services,
 }
 
 /// <summary>

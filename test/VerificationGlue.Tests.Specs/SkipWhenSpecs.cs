@@ -27,7 +27,28 @@ public class SkipWhenSpecs
         "Runs_past_skip_when_and_skip_unless_of_conditions_that_let_it_run",
         "Skip_when_of_a_condition_throws_outside_a_test",
         "Skips_under_native_aot",
+        "Runs_when_the_service_condition_is_false",
         .. Platform.Where(test => !test.Skips).Select(test => test.Name),
+    ];
+
+    /// <summary>The tests that a condition that takes a service skips once their container is built.</summary>
+    internal static readonly string[] SkippedByServices =
+    [
+        "Skips_with_a_service_in_the_constructor",
+        "Skips_with_a_service_in_the_method",
+        "Skips_with_an_async_service_condition",
+        "Skips_when_a_negated_service_condition_is_false",
+        "Skips_with_built_in_values_and_services",
+        "Disposes_the_condition_after_asking_it",
+        "Shared_condition_first",
+        "Shared_condition_second",
+    ];
+
+    internal static readonly string[] Failing =
+    [
+        "Fails_when_the_condition_throws",
+        "Fails_when_the_container_lacks_the_service",
+        "Fails_when_the_condition_fails_to_dispose",
     ];
 
     /// <summary>The tests that a condition skips before the runner creates any scope.</summary>
@@ -63,6 +84,8 @@ public class SkipWhenSpecs
         "Skips_with_skip_unless_async_of_a_condition",
         "Skips_in_its_body_unless_under_native_aot",
         "Builds_no_container",
+        "Asks_the_service_condition_last",
+        .. SkippedByServices,
     ];
 
     private static readonly Lazy<Dictionary<string, TrxResult>> Results = new(TrxReport.Run);
@@ -255,6 +278,119 @@ public class SkipWhenSpecs
     {
         Assert.Equal("Passed", Results.Value["Runs_past_skip_when_and_skip_unless_of_conditions_that_let_it_run"].Outcome);
         Assert.Equal("Passed", Results.Value["Skip_when_of_a_condition_throws_outside_a_test"].Outcome);
+    }
+
+    [Theory]
+    [InlineData("Skips_with_a_service_in_the_constructor", "Constructor: the clock is SystemClock.")]
+    [InlineData("Skips_with_a_service_in_the_method", "Method: the order service has a SystemClock.")]
+    [InlineData("Skips_with_an_async_service_condition", "Async: Skips_with_an_async_service_condition has its container.")]
+    [InlineData("Skips_when_a_negated_service_condition_is_false", "Skipped because ClockIsFixed is false.")]
+    [InlineData("Skips_with_built_in_values_and_services", "Mixed: Skips_with_built_in_values_and_services took built-in values and services.")]
+    public void A_condition_that_takes_a_service_is_asked_after_the_container_is_built_and_before_the_class_is_created(string name, string reason)
+    {
+        var uid = $"Fixture.ServiceConditionTests.{name}()";
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", $"name:Fixture.ServiceConditionTests.{name}");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains("skipped: 1", result.Output);
+        LifecycleLog.AssertInOrder(log, "Test scope created: " + uid, "container built: " + uid, "Test scope disposing: " + uid, "container disposed: " + uid);
+        Assert.DoesNotContain("ServiceConditionTests created", log);
+        Assert.DoesNotContain($"{name} ran", log);
+        Assert.Equal("NotExecuted", Results.Value[name].Outcome);
+        Assert.Equal(reason, Results.Value[name].Message);
+    }
+
+    [Fact]
+    public void A_test_whose_only_use_of_the_container_is_its_condition_gets_its_container()
+    {
+        const string Uid = "Fixture.ServiceConditionTests.Skips_with_a_service_in_the_constructor()";
+        var (_, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", "name:Fixture.ServiceConditionTests.Skips_with_a_service_in_the_constructor");
+
+        LifecycleLog.AssertInOrder(log, "container built: " + Uid, "ClockInConstructor asked with SystemClock", "container disposed: " + Uid);
+    }
+
+    [Fact]
+    public void A_condition_that_takes_a_service_and_answers_false_lets_the_test_run()
+    {
+        const string Uid = "Fixture.ServiceConditionTests.Runs_when_the_service_condition_is_false(Fixture.OrderService)";
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", "name:Fixture.ServiceConditionTests.Runs_when_the_service_condition_is_false");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains("succeeded: 1", result.Output);
+        LifecycleLog.AssertInOrder(
+            log, "container built: " + Uid, "ServiceConditionTests created", "Runs_when_the_service_condition_is_false ran with SystemClock", "container disposed: " + Uid);
+    }
+
+    [Fact]
+    public void The_cheaper_conditions_are_asked_first_and_a_skip_there_builds_no_container()
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", "name:Fixture.ServiceConditionTests.Asks_the_service_condition_last");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal(
+            [
+                "Class scope created: Fixture.ServiceConditionTests",
+                "ContextCondition asked for Asks_the_service_condition_last",
+                "Class scope disposing: Fixture.ServiceConditionTests",
+            ],
+            log);
+        Assert.Equal("Context: asked before the services.", Results.Value["Asks_the_service_condition_last"].Message);
+    }
+
+    [Fact]
+    public void A_class_condition_under_a_class_container_resolves_from_each_test_child_container()
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", "name:Fixture.ClassServiceConditionTests.*");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains("skipped: 2", result.Output);
+        Assert.Single(log, "container built: Fixture.ClassServiceConditionTests");
+        Assert.Single(log, "database 1 created");
+        Assert.All(["Shared_condition_first", "Shared_condition_second"], name =>
+        {
+            var uid = $"Fixture.ClassServiceConditionTests.{name}()";
+            LifecycleLog.AssertInOrder(
+                log,
+                "container built: Fixture.ClassServiceConditionTests",
+                "container built: " + uid,
+                $"SharedDatabaseCondition asked for {name} with database 1",
+                "container disposed: " + uid);
+            Assert.DoesNotContain($"{name} ran", log);
+            Assert.Equal("Class: the class container's database is up.", Results.Value[name].Message);
+        });
+        LifecycleLog.AssertInOrder(log, "database 1 disposed", "container disposed: Fixture.ClassServiceConditionTests");
+    }
+
+    [Fact]
+    public void A_service_the_container_does_not_resolve_fails_the_test_with_the_condition_and_the_parameter()
+    {
+        const string Uid = "Fixture.ServiceConditionTests.Fails_when_the_container_lacks_the_service()";
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", "name:Fixture.ServiceConditionTests.Fails_when_the_container_lacks_the_service");
+
+        Assert.Equal(2, result.ExitCode);
+        Assert.DoesNotContain("ServiceConditionTests created", log);
+        LifecycleLog.AssertInOrder(log, "container built: " + Uid, "container disposed: " + Uid);
+        Assert.Equal("Failed", Results.Value["Fails_when_the_container_lacks_the_service"].Outcome);
+        Assert.Equal(
+            "The skip condition 'NeedsUnregisteredService' takes the parameter 'unregistered' of type Fixture.IUnregistered, and the test's container (FixtureContainer) does not resolve it.",
+            Results.Value["Fails_when_the_container_lacks_the_service"].Message);
+    }
+
+    [Fact]
+    public void The_runner_disposes_a_condition_it_created_after_asking_it_and_a_failure_there_fails_the_test()
+    {
+        const string Uid = "Fixture.ServiceConditionTests.Disposes_the_condition_after_asking_it()";
+        const string FailingUid = "Fixture.ServiceConditionTests.Fails_when_the_condition_fails_to_dispose()";
+        var (result, log) = Fixture.RunLogged(
+            new Dictionary<string, string>(),
+            "--vg-filter", "name:Fixture.ServiceConditionTests.Disposes_the_condition_after_asking_it | name:Fixture.ServiceConditionTests.Fails_when_the_condition_fails_to_dispose");
+
+        Assert.Equal(2, result.ExitCode);
+        LifecycleLog.AssertInOrder(log, "container built: " + Uid, "DisposableServiceCondition asked", "DisposableServiceCondition disposed", "container disposed: " + Uid);
+        LifecycleLog.AssertInOrder(log, "container built: " + FailingUid, "container disposed: " + FailingUid);
+        Assert.Equal("Disposal: the condition is disposed after it is asked.", Results.Value["Disposes_the_condition_after_asking_it"].Message);
+        Assert.Equal("Failed", Results.Value["Fails_when_the_condition_fails_to_dispose"].Outcome);
+        Assert.Equal("The condition failed to dispose.", Results.Value["Fails_when_the_condition_fails_to_dispose"].Message);
     }
 
     [Fact]

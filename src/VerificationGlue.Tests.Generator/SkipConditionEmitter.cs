@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 using CSharpAuthor;
 using CSharpAuthor.Expressions;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace VerificationGlue.Tests.Generator;
 
@@ -10,13 +11,17 @@ namespace VerificationGlue.Tests.Generator;
 /// Writes the invoker of one skip condition type, which every test that names the type shares.
 /// <c>When</c> asks the condition for <c>[SkipWhen&lt;T&gt;]</c>, and <c>Unless</c> asks it for
 /// <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c> and negates the answer. Each returns the reason to skip, or null. An
-/// invoker whose condition answers synchronously is not an async method.
+/// invoker whose condition answers synchronously and needs no disposal is not an async method. An invoker
+/// disposes an instance it created, and leaves one the container resolved to the container.
 /// </summary>
 internal static class SkipConditionEmitter
 {
     private static readonly Ex Context = Ex.Id("context");
     private static readonly Ex Reason = Ex.Id("reason");
     private static readonly Ex Instance = Ex.Id("condition");
+    private static readonly Ex Resolved = Ex.Id("resolved");
+    private static readonly ITypeDefinition Disposable = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "System", "IDisposable");
+    private static readonly ITypeDefinition AsyncDisposable = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "System", "IAsyncDisposable");
     private static readonly ITypeDefinition String = TypeDefinition.Get(typeof(string));
     private static readonly ITypeDefinition Result =
         new GenericTypeDefinition(TypeDefinitionEnum.ClassDefinition, "System.Threading.Tasks", "ValueTask", new[] { String.MakeNullable() });
@@ -57,9 +62,33 @@ internal static class SkipConditionEmitter
         method.AddParameter(KnownTypes.TestContextType.MakeNullable(), "context");
         method.AddParameter(String.MakeNullable(), "reason");
 
+        BaseBlockDefinition body = method;
+        var dispose = SkipDispose.None;
         if (condition.NeedsInstance(negate))
         {
-            method.Assign(New(condition)).ToVar("condition");
+            // A condition that takes a service may be registered in the container, which then owns the instance.
+            var fromContainer = condition.IsClass && condition.Level(negate) == SkipLevel.Services;
+            if (fromContainer)
+            {
+                method.Assign(Ex.Raw("context!.Services?.GetService(typeof(", condition.Type, ")) as ", condition.Type)).ToVar("resolved");
+                method.Assign(Ex.Coalesce(Resolved, New(condition))).ToVar("condition");
+            }
+            else
+            {
+                method.Assign(New(condition)).ToVar("condition");
+            }
+
+            dispose = condition.Dispose;
+            if (dispose != SkipDispose.None)
+            {
+                var attempt = method.Try();
+                body = attempt;
+                var cleanup = attempt.Finally();
+                var owned = fromContainer ? cleanup.If(Ex.Is(Resolved, Pat.Null)) : cleanup;
+                owned.AddIndentedStatement(dispose == SkipDispose.DisposeAsync
+                    ? Ex.Await(Ex.Paren(Ex.Cast(AsyncDisposable, Instance)).Call("DisposeAsync"))
+                    : Ex.Paren(Ex.Cast(Disposable, Instance)).Call("Dispose"));
+            }
         }
 
         var asked = Read(condition, condition.Skip);
@@ -71,16 +100,17 @@ internal static class SkipConditionEmitter
         var skips = negate ? Ex.Not(asked) : asked;
         var description = negate || condition.Description is null ? null : condition.Description;
         var fallback = Ex.Str($"Skipped because {condition.Name} is {(negate ? "false" : "true")}.");
-        if (condition.Skip.Await != SkipAwait.None)
+        // An instance to dispose makes the invoker async, so the finally block runs after an async description.
+        if (condition.Skip.Await != SkipAwait.None || dispose != SkipDispose.None)
         {
             method.Modifiers |= ComponentModifier.Async;
             var described = description is null ? fallback : description.Await == SkipAwait.None ? Read(condition, description) : Ex.Await(Read(condition, description));
-            method.If(skips).Return(Ex.Coalesce(Reason, described));
-            method.Return(Ex.Null);
+            body.If(skips).Return(Ex.Coalesce(Reason, described));
+            body.Return(Ex.Null);
             return;
         }
 
-        var block = method.If(skips);
+        var block = body.If(skips);
         if (description is { Await: not SkipAwait.None })
         {
             block.If(Ex.Is(Reason, Pat.NotNull())).Return(Ex.NewTargetTyped(Reason));
@@ -92,12 +122,12 @@ internal static class SkipConditionEmitter
             block.Return(Ex.NewTargetTyped(Ex.Coalesce(Reason, description is null ? fallback : Read(condition, description))));
         }
 
-        method.Return(Ex.Default());
+        body.Return(Ex.Default());
     }
 
-    /// <summary><c>new T(args)</c> with the built-in values the chosen constructor takes.</summary>
+    /// <summary><c>new T(args)</c> with the values the chosen constructor takes.</summary>
     private static Ex New(SkipConditionModel condition) =>
-        Ex.Raw(new object[] { "new ", condition.Type, "(" }.Concat(Arguments(condition.Constructor)).Append(")").ToArray());
+        Ex.Raw(new object[] { "new ", condition.Type, "(" }.Concat(Arguments(condition, condition.Constructor)).Append(")").ToArray());
 
     /// <summary>
     /// Reads <paramref name="member"/>: on the type when it is static, through the interface when the type
@@ -115,13 +145,13 @@ internal static class SkipConditionEmitter
             return target.Dot(member.Name);
         }
 
-        return target.Call(member.Name, member.Parameters.Select(Value).ToArray());
+        return target.Call(member.Name, member.Parameters.Select(parameter => Value(condition, parameter)).ToArray());
     }
 
-    private static IEnumerable<object> Arguments(IEnumerable<BuiltInValue> values)
+    private static IEnumerable<object> Arguments(SkipConditionModel condition, IEnumerable<SkipParameterModel> parameters)
     {
         var first = true;
-        foreach (var value in values)
+        foreach (var parameter in parameters)
         {
             if (!first)
             {
@@ -129,14 +159,22 @@ internal static class SkipConditionEmitter
             }
 
             first = false;
-            yield return Value(value);
+            yield return Value(condition, parameter);
         }
     }
 
-    private static Ex Value(BuiltInValue value) => value switch
+    /// <summary>A built-in value from the context, or a service from <c>TestRuntime.SkipConditionArgument</c>.</summary>
+    private static Ex Value(SkipConditionModel condition, SkipParameterModel parameter) => parameter.Value switch
     {
         BuiltInValue.TestContext => Ex.SuppressNullWarning(Context),
         BuiltInValue.CancellationToken => Ex.SuppressNullWarning(Context).Dot("CancellationToken"),
-        _ => Ex.SuppressNullWarning(Context).Dot("Output"),
+        BuiltInValue.Output => Ex.SuppressNullWarning(Context).Dot("Output"),
+        _ => Ex.RawAt(
+            ExPrecedence.Primary,
+            "((", parameter.Type, ")", KnownTypes.TestRuntime, ".SkipConditionArgument(context!, ",
+            Literal(condition.Name), ", ", Literal(parameter.Name), ", typeof(", parameter.Type, "), ", Literal(parameter.TypeName), ", ",
+            parameter.ServiceKey ?? "null", ", ", parameter.DefaultValue is null ? "false, null" : "true, " + parameter.DefaultValue, ")!)"),
     };
+
+    private static string Literal(string value) => SymbolDisplay.FormatLiteral(value, quote: true);
 }
