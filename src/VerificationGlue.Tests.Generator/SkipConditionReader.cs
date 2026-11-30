@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.CodeAnalysis;
+using VerificationGlue.Shared;
 
 namespace VerificationGlue.Tests.Generator;
 
@@ -22,7 +23,9 @@ internal sealed record SkipResult(AttributeData Attribute, string ConditionName,
 /// <c>DescriptionAsync</c> are collected in one pass. When <c>T</c> has no <c>Skip</c> or <c>SkipAsync</c> of
 /// its own and implements <c>ISkipCondition</c> or <c>IAsyncSkipCondition</c>, the interface's member is
 /// called through the interface, and the same holds for <c>Description</c>. That reaches a default body,
-/// which is not a member of the class.
+/// which is not a member of the class. A parameter of the constructor or of a member is a built-in value by its
+/// type, <c>TestContext</c>, <c>CancellationToken</c> or <c>ITestOutput</c>, and otherwise a service from the
+/// test's container.
 /// </remarks>
 internal static class SkipConditionReader
 {
@@ -32,7 +35,6 @@ internal static class SkipConditionReader
     public const string DescriptionAsyncName = "DescriptionAsync";
 
     private const string UnresolvedReason = "cannot be resolved. Another source generator may write it, and this generator cannot see that output";
-    private const string BuiltIns = "A condition takes only TestContext, CancellationToken and ITestOutput, and a service parameter is not supported yet";
 
     public static bool IsSkip(AttributeData attribute) => attribute.AttributeClass?.ToDisplayString() == KnownTypes.SkipAttribute;
 
@@ -42,7 +44,8 @@ internal static class SkipConditionReader
     /// <summary>
     /// Each <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> of the class and the method, in the order the runner asks
     /// them: each <c>[Skip]</c>, then the conditions that take nothing, then the ones that take built-in
-    /// values. Within each, the class's come before the method's, in source order.
+    /// values, then the ones that take a service. Within each, the class's come before the method's, in source
+    /// order. A condition that takes a service on a test the generator knows has no container is VGT0013.
     /// </summary>
     public static IReadOnlyList<SkipResult> Read(IMethodSymbol method, Compilation compilation)
     {
@@ -67,19 +70,41 @@ internal static class SkipConditionReader
             var error = Check(type, compilation, out var negate, out var condition);
             if (error is not null)
             {
-                var unresolved = error == UnresolvedReason;
+                var unresolved = error.EndsWith(UnresolvedReason, System.StringComparison.Ordinal);
                 var location = unresolved ? LocationModel.Of(attribute) : null;
                 results.Add((1, order, new SkipResult(attribute, name, new SkipUseModel(SkipKind.Invalid, SkipLevel.None, null, null, negate, null, name, error, location), error, unresolved)));
                 continue;
             }
 
             var level = condition!.Level(negate);
+            if (level == SkipLevel.Services && condition.FirstService(negate) is { } service && TestDiscovery.HasNoContainer(method, compilation))
+            {
+                var noContainer = $"takes the parameter '{service.Name}' of type {service.TypeName} from the test's container, and the test has no container. " +
+                    "Name one with [Container<T>] on the test, its class or the assembly";
+                results.Add((1, order, new SkipResult(attribute, name, new SkipUseModel(SkipKind.Invalid, SkipLevel.None, null, null, negate, null, name, noContainer, null), noContainer, false)));
+                continue;
+            }
+
             var (reasonText, reasonFrom) = Reason(attribute, compilation);
             var use = new SkipUseModel(SkipKind.Condition, level, reasonText, reasonFrom, negate, condition, null, null, null);
-            results.Add((level == SkipLevel.None ? 1 : 2, order, new SkipResult(attribute, name, use, null, false)));
+            results.Add(((int)level + 1, order, new SkipResult(attribute, name, use, null, false)));
         }
 
         return results.OrderBy(entry => entry.Rank).ThenBy(entry => entry.Order).Select(entry => entry.Result).ToList();
+    }
+
+    /// <summary>True when a skip condition of the method or its class takes a service from the test's container.</summary>
+    public static bool ReadsContainer(IMethodSymbol method, Compilation compilation)
+    {
+        foreach (var attribute in method.ContainingType.GetAttributes().Concat(method.GetAttributes()))
+        {
+            if (Condition(attribute) is { } type && Check(type, compilation, out var negate, out var condition) is null && condition!.Level(negate) == SkipLevel.Services)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -174,18 +199,19 @@ internal static class SkipConditionReader
             return $"has more than one Description or DescriptionAsync member: {Describe(descriptions)}. It may have one";
         }
 
-        if (Member(skips[0], fromInterface, compilation, out var skip) is { } skipError)
+        var names = new TypeNames(compilation);
+        if (Member(skips[0], fromInterface, compilation, names, out var skip) is { } skipError)
         {
             return skipError;
         }
 
         SkipMemberModel? description = null;
-        if (descriptions.Count == 1 && Member(descriptions[0], fromInterface, compilation, out description) is { } descriptionError)
+        if (descriptions.Count == 1 && Member(descriptions[0], fromInterface, compilation, names, out description) is { } descriptionError)
         {
             return descriptionError;
         }
 
-        var constructor = new List<BuiltInValue>();
+        var constructor = new List<SkipParameterModel>();
         if (!skip!.IsStatic || description is { IsStatic: false })
         {
             var instanceMember = !skip.IsStatic ? skip.Name : description!.Name;
@@ -201,17 +227,19 @@ internal static class SkipConditionReader
 
             foreach (var parameter in chosen.Parameters)
             {
-                if (BuiltIn(parameter) is not { } value)
+                if (Parameter(parameter, compilation, names, out var value) is { } parameterError)
                 {
-                    return $"has a constructor that takes the parameter '{parameter.Name}' of type {parameter.Type.ToDisplayString()}. {BuiltIns}";
+                    return "has a constructor that takes " + parameterError;
                 }
 
-                constructor.Add(value);
+                constructor.Add(value!);
             }
         }
 
-        var names = new TypeNames(compilation);
         var typeName = names.Write(named);
+        var dispose = named.AllInterfaces.Any(candidate => candidate.ToDisplayString() == "System.IAsyncDisposable") ? SkipDispose.DisposeAsync
+            : named.AllInterfaces.Any(candidate => candidate.SpecialType == SpecialType.System_IDisposable) ? SkipDispose.Dispose
+            : SkipDispose.None;
         model = new SkipConditionModel(
             typeName,
             named.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
@@ -219,7 +247,58 @@ internal static class SkipConditionReader
             skip,
             description,
             constructor.ToArray(),
+            named.TypeKind == TypeKind.Class,
+            dispose,
             names.Aliases);
+        return null;
+    }
+
+    /// <summary>
+    /// Why the generated code cannot supply <paramref name="parameter"/>, as the end of a sentence that starts with
+    /// "takes", or null with its <paramref name="model"/>: a built-in value by its type, or a service.
+    /// </summary>
+    private static string? Parameter(IParameterSymbol parameter, Compilation compilation, TypeNames names, out SkipParameterModel? model)
+    {
+        model = null;
+        var described = $"the parameter '{parameter.Name}' of type {parameter.Type.ToDisplayString()}";
+        if (parameter.RefKind != RefKind.None)
+        {
+            return $"the {parameter.RefKind.ToString().ToLowerInvariant()} parameter '{parameter.Name}'. A condition's parameters take no ref, out or in";
+        }
+
+        if (TestDiscovery.IsUnresolved(parameter.Type))
+        {
+            return described + ", which " + UnresolvedReason;
+        }
+
+        if (parameter.GetAttributes().Any(attribute => MockAttributeNames.IsMockAttribute(attribute.AttributeClass?.ToDisplayString())))
+        {
+            return described + " with [Mock]. A skip condition does not take a mock. Take the service from the container instead";
+        }
+
+        if (BuiltIn(parameter) is { } value)
+        {
+            model = SkipParameterModel.BuiltIn(value);
+            return null;
+        }
+
+        if (!TestDiscovery.CanBox(parameter.Type) || !compilation.IsSymbolAccessibleWithin(parameter.Type, compilation.Assembly))
+        {
+            return described + ", which the generated code cannot resolve from the container";
+        }
+
+        var serviceKey = parameter.GetAttributes()
+            .FirstOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.FromKeyedServicesAttribute && attribute.ConstructorArguments.Length == 1)
+            is { } keyed
+            ? AttributeMaterializer.Write(keyed.ConstructorArguments[0], compilation)
+            : null;
+        model = new SkipParameterModel(
+            BuiltInValue.Service,
+            parameter.Name,
+            names.Write(parameter.Type),
+            parameter.Type.ToDisplayString(),
+            serviceKey,
+            AttributeMaterializer.WriteDefault(parameter, names));
         return null;
     }
 
@@ -284,7 +363,7 @@ internal static class SkipConditionReader
         }));
 
     /// <summary>Why <paramref name="symbol"/> cannot be called for its name, or null with its <paramref name="model"/>.</summary>
-    private static string? Member(ISymbol symbol, HashSet<ISymbol> fromInterface, Compilation compilation, out SkipMemberModel? model)
+    private static string? Member(ISymbol symbol, HashSet<ISymbol> fromInterface, Compilation compilation, TypeNames names, out SkipMemberModel? model)
     {
         model = null;
         var name = symbol.Name;
@@ -326,15 +405,15 @@ internal static class SkipConditionReader
             return $"has the member {name}, which returns {returnType.ToDisplayString()}, not {shape}";
         }
 
-        var values = new List<BuiltInValue>();
+        var values = new List<SkipParameterModel>();
         foreach (var parameter in parameters)
         {
-            if (BuiltIn(parameter) is not { } value)
+            if (Parameter(parameter, compilation, names, out var value) is { } parameterError)
             {
-                return $"has the member {name}, which takes the parameter '{parameter.Name}' of type {parameter.Type.ToDisplayString()}. {BuiltIns}";
+                return $"has the member {name}, which takes {parameterError}";
             }
 
-            values.Add(value);
+            values.Add(value!);
         }
 
         var contract = throughInterface ? symbol.ContainingType.ToDisplayString() : null;

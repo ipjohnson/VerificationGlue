@@ -23,6 +23,55 @@ public static class TestRuntime
     public static object? ConstructorArgument(TestContext context, int position) => Resolve(context, context.ConstructorParameters[position]);
 
     /// <summary>
+    /// The value of a skip condition's parameter that is not a built-in value, from the test's container, or its
+    /// default value when the container has none. The generated invoker of a condition calls it.
+    /// </summary>
+    /// <param name="context">The running test.</param>
+    /// <param name="condition">The condition type, as the failure names it.</param>
+    /// <param name="name">The parameter name.</param>
+    /// <param name="type">The parameter type.</param>
+    /// <param name="typeName">The parameter type, as the failure names it.</param>
+    /// <param name="serviceKey">The key from <c>[FromKeyedServices]</c>, or null.</param>
+    /// <param name="hasDefaultValue">True when the parameter has a default value.</param>
+    /// <param name="defaultValue">The default value.</param>
+    public static object? SkipConditionArgument(
+        TestContext context,
+        string condition,
+        string name,
+        Type type,
+        string typeName,
+        object? serviceKey,
+        bool hasDefaultValue,
+        object? defaultValue)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var described = $"The skip condition '{condition}' takes the parameter '{name}' of type {typeName}";
+        if (context.Container is not { } container)
+        {
+            return hasDefaultValue
+                ? defaultValue
+                : throw new InvalidOperationException($"{described} from the test's container, and the test has no container. Name one with [Container<T>] on the test, its class or the assembly.");
+        }
+
+        // A constructor parameter, so a container resolves it by its type and key, not by the test method's parameters.
+        var parameter = new TestParameter(name, type, typeName, 0, true, static () => [], null, serviceKey, hasDefaultValue, defaultValue);
+        bool resolved;
+        object? value;
+        try
+        {
+            resolved = container.TryResolve(parameter, out value);
+        }
+        catch (Exception failure) when (failure is not SkipException)
+        {
+            throw new InvalidOperationException($"{described}, and the container ({container.GetType().Name}) threw {failure.GetType().Name}: {failure.Message}", failure);
+        }
+
+        return resolved ? value
+            : hasDefaultValue ? defaultValue
+            : throw new InvalidOperationException($"{described}, and the test's container ({container.GetType().Name}) does not resolve it.");
+    }
+
+    /// <summary>
     /// Builds a container with <typeparamref name="T"/>. The generated registration calls it for a
     /// bootstrap that implements <see cref="ITestContainerBootstrap.BuildAsync"/> explicitly, and
     /// calls <c>T.BuildAsync</c> directly otherwise.

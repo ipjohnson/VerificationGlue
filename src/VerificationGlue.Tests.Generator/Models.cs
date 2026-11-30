@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using CSharpAuthor;
 using CSharpAuthor.Collections;
 
@@ -161,14 +163,35 @@ internal enum SkipLevel
 {
     None,
     Context,
+    Services,
 }
 
-/// <summary>A built-in value that a skip condition member or constructor takes.</summary>
+/// <summary>What a parameter of a skip condition member or constructor takes: a built-in value or a service.</summary>
 internal enum BuiltInValue
 {
     TestContext,
     CancellationToken,
     Output,
+    Service,
+}
+
+/// <summary>
+/// A parameter of a skip condition member or constructor. For a <see cref="BuiltInValue.Service"/>,
+/// <see cref="Name"/> names it, <see cref="Type"/> is its C# type, <see cref="TypeName"/> is the type as a message
+/// shows it, <see cref="ServiceKey"/> is the C#
+/// of its <c>[FromKeyedServices]</c> key, and <see cref="DefaultValue"/> the C# of its default value.
+/// </summary>
+internal sealed record SkipParameterModel(BuiltInValue Value, string Name, string Type, string TypeName, string? ServiceKey, string? DefaultValue)
+{
+    public static SkipParameterModel BuiltIn(BuiltInValue value) => new(value, "", "", "", null, null);
+}
+
+/// <summary>How the invoker disposes a condition instance it created.</summary>
+internal enum SkipDispose
+{
+    None,
+    Dispose,
+    DisposeAsync,
 }
 
 /// <summary>What a skip condition member returns: a value, a <c>Task&lt;T&gt;</c> or a <c>ValueTask&lt;T&gt;</c>.</summary>
@@ -196,12 +219,14 @@ internal enum SkipKind
 /// <see cref="Interface"/> is the full name of <c>ISkipCondition</c> or <c>IAsyncSkipCondition</c> when the
 /// member is called through it.
 /// </summary>
-internal sealed record SkipMemberModel(string Name, bool IsMethod, bool IsStatic, string? Interface, SkipAwait Await, EquatableArray<BuiltInValue> Parameters);
+internal sealed record SkipMemberModel(string Name, bool IsMethod, bool IsStatic, string? Interface, SkipAwait Await, EquatableArray<SkipParameterModel> Parameters);
 
 /// <summary>
 /// A condition type that fits the shape. <see cref="Type"/> is the C# type, <see cref="Name"/> the name a
 /// reason shows, and <see cref="Invoker"/> the generated class that asks it. <see cref="Constructor"/> holds the
-/// built-in values of the constructor that creates it when a member is an instance member.
+/// parameters of the constructor that creates it when a member is an instance member. <see cref="IsClass"/> is
+/// true when the invoker of a condition that takes a service asks the container for the instance first, and
+/// <see cref="Dispose"/> says how the invoker disposes an instance it created.
 /// </summary>
 internal sealed record SkipConditionModel(
     string Type,
@@ -209,19 +234,31 @@ internal sealed record SkipConditionModel(
     string Invoker,
     SkipMemberModel Skip,
     SkipMemberModel? Description,
-    EquatableArray<BuiltInValue> Constructor,
+    EquatableArray<SkipParameterModel> Constructor,
+    bool IsClass,
+    SkipDispose Dispose,
     EquatableArray<string> ExternAliases)
 {
     /// <summary>True when the invoker creates the condition. A negated condition does not call <see cref="Description"/>.</summary>
     public bool NeedsInstance(bool negate) => !Skip.IsStatic || (!negate && Description is { IsStatic: false });
 
     /// <summary>The highest level that the members the invoker calls and the constructor need together.</summary>
-    public SkipLevel Level(bool negate) =>
-        Skip.Parameters.Count > 0 ||
-        (NeedsInstance(negate) && Constructor.Count > 0) ||
-        (!negate && Description is { Parameters.Count: > 0 })
-            ? SkipLevel.Context
+    public SkipLevel Level(bool negate)
+    {
+        var used = Used(negate).ToList();
+        return used.Any(parameter => parameter.Value == BuiltInValue.Service) ? SkipLevel.Services
+            : used.Count > 0 ? SkipLevel.Context
             : SkipLevel.None;
+    }
+
+    /// <summary>The first service parameter the invoker supplies, or null.</summary>
+    public SkipParameterModel? FirstService(bool negate) => Used(negate).FirstOrDefault(parameter => parameter.Value == BuiltInValue.Service);
+
+    /// <summary>The parameters of the members the invoker calls and of the constructor when it creates the condition.</summary>
+    private IEnumerable<SkipParameterModel> Used(bool negate) =>
+        Skip.Parameters
+            .Concat(NeedsInstance(negate) ? Constructor : [])
+            .Concat(!negate && Description is not null ? Description.Parameters : []);
 
     /// <summary>A class name for the invoker of <paramref name="type"/> that no other condition type shares.</summary>
     public static string InvokerName(string type)

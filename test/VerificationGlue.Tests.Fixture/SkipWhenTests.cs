@@ -228,6 +228,165 @@ public partial class ContextConditionTests
     public void Builds_no_container(OrderService service) => Log.Write("Builds_no_container ran");
 }
 
+/// <summary>
+/// Conditions that take a service from the test's container. The runner asks them after it builds the
+/// container, before it creates the class. No test here takes a service itself, except the one that runs.
+/// </summary>
+[LogScopes]
+[Container<FixtureBootstrap>]
+public partial class ServiceConditionTests
+{
+    public ServiceConditionTests() => Log.Write("ServiceConditionTests created");
+
+    [VerifyTest]
+    [SkipWhen<ClockInConstructor>]
+    public void Skips_with_a_service_in_the_constructor() => Log.Write("Skips_with_a_service_in_the_constructor ran");
+
+    [VerifyTest]
+    [SkipWhen<ServiceInSkip>]
+    public void Skips_with_a_service_in_the_method() => Log.Write("Skips_with_a_service_in_the_method ran");
+
+    [VerifyTest]
+    [SkipWhen<AsyncServiceCondition>]
+    public void Skips_with_an_async_service_condition() => Log.Write("Skips_with_an_async_service_condition ran");
+
+    [VerifyTest]
+    [SkipWhen<Not<ClockIsFixed>>]
+    public void Skips_when_a_negated_service_condition_is_false() => Log.Write("Skips_when_a_negated_service_condition_is_false ran");
+
+    [VerifyTest]
+    [SkipWhen<MixedCondition>]
+    public void Skips_with_built_in_values_and_services() => Log.Write("Skips_with_built_in_values_and_services ran");
+
+    [VerifyTest]
+    [SkipWhen<ClockIsFixed>]
+    public void Runs_when_the_service_condition_is_false(OrderService service) =>
+        Log.Write($"Runs_when_the_service_condition_is_false ran with {service.Clock.GetType().Name}");
+
+    [VerifyTest]
+    [SkipWhen<NeedsUnregisteredService>]
+    public void Fails_when_the_container_lacks_the_service() => Log.Write("Fails_when_the_container_lacks_the_service ran");
+
+    [VerifyTest]
+    [SkipWhen<DisposableServiceCondition>]
+    public void Disposes_the_condition_after_asking_it() => Log.Write("Disposes_the_condition_after_asking_it ran");
+
+    [VerifyTest]
+    [SkipWhen<FailingDisposeCondition>]
+    public void Fails_when_the_condition_fails_to_dispose() => Log.Write("Fails_when_the_condition_fails_to_dispose ran");
+
+    [VerifyTest]
+    [SkipWhen<ClockInConstructor>("Services: not asked.")]
+    [SkipWhen<ContextCondition>("Context: asked before the services.")]
+    public void Asks_the_service_condition_last() => Log.Write("Asks_the_service_condition_last ran");
+}
+
+/// <summary>A class attribute whose condition takes a service from the child of a class container.</summary>
+[LogScopes]
+[Container<FixtureBootstrap>(Scope = ContainerScope.Class)]
+[SkipWhen<SharedDatabaseCondition>]
+public partial class ClassServiceConditionTests
+{
+    [VerifyTest]
+    public void Shared_condition_first() => Log.Write("Shared_condition_first ran");
+
+    [VerifyTest]
+    public void Shared_condition_second() => Log.Write("Shared_condition_second ran");
+}
+
+public sealed class ClockInConstructor(IClock clock)
+{
+    public bool Skip
+    {
+        get
+        {
+            Log.Write($"ClockInConstructor asked with {clock.GetType().Name}");
+            return true;
+        }
+    }
+
+    public string Description => $"Constructor: the clock is {clock.GetType().Name}.";
+}
+
+public sealed class ServiceInSkip
+{
+    public static bool Skip(OrderService service) => service.Clock is SystemClock;
+
+    public static string Description(OrderService service) => $"Method: the order service has a {service.Clock.GetType().Name}.";
+}
+
+public sealed class AsyncServiceCondition(OrderService service) : IAsyncSkipCondition
+{
+    public async ValueTask<bool> SkipAsync(TestContext context)
+    {
+        await Task.Yield();
+        return context.Services?.GetService(typeof(OrderService)) is not null && service.Clock is not null;
+    }
+
+    public string Description(TestContext context) => $"Async: {context.DisplayName} has its container.";
+}
+
+public sealed class ClockIsFixed(IClock clock)
+{
+    public bool Skip => clock is FixedClock;
+}
+
+public sealed class MixedCondition(TestContext context, IClock clock)
+{
+    public bool Skip(CancellationToken cancellationToken, OrderService service) =>
+        !cancellationToken.IsCancellationRequested && service.Clock.GetType() == clock.GetType();
+
+    public string Description(ITestOutput output)
+    {
+        output.WriteLine("MixedCondition described");
+        return $"Mixed: {context.DisplayName} took built-in values and services.";
+    }
+}
+
+public interface IUnregistered;
+
+public sealed class NeedsUnregisteredService(IUnregistered unregistered)
+{
+    public bool Skip => unregistered is not null;
+}
+
+public sealed class DisposableServiceCondition(IClock clock) : IDisposable
+{
+    public bool Skip
+    {
+        get
+        {
+            Log.Write("DisposableServiceCondition asked");
+            return clock is not null;
+        }
+    }
+
+    public string Description => "Disposal: the condition is disposed after it is asked.";
+
+    public void Dispose() => Log.Write("DisposableServiceCondition disposed");
+}
+
+public sealed class FailingDisposeCondition(IClock clock) : IAsyncDisposable
+{
+    public bool Skip => clock is not null;
+
+    public ValueTask DisposeAsync() => throw new InvalidOperationException("The condition failed to dispose.");
+}
+
+public sealed class SharedDatabaseCondition(Database database, TestContext context)
+{
+    public bool Skip
+    {
+        get
+        {
+            Log.Write($"SharedDatabaseCondition asked for {context.DisplayName} with database {database.Id}");
+            return true;
+        }
+    }
+
+    public string Description => "Class: the class container's database is up.";
+}
+
 public sealed class AlwaysSkips
 {
     public static bool Skip => true;

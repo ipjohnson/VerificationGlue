@@ -63,7 +63,7 @@ By default each test builds its own container and disposes it when the test ends
 
 ## A test that takes nothing from the container
 
-A test builds no container when its method and its class's constructor take only row values and the built-in values `CancellationToken`, `TestContext` and `ITestOutput`, and its method has no `[Container<T>]`. Then `TestContext.Container` and `TestContext.Services` are null:
+A test builds no container when its method and its class's constructor take only row values and the built-in values `CancellationToken`, `TestContext` and `ITestOutput`, its method has no `[Container<T>]`, and no skip condition of the test or its class takes a service. A [skip condition that takes a service](skip-a-test.md#what-a-condition-costs) reads from the container, so the test builds its container for it. Then `TestContext.Container` and `TestContext.Services` are null:
 
 <!-- snippet: tests-container-takes-nothing -->
 <a id='snippet-tests-container-takes-nothing'></a>

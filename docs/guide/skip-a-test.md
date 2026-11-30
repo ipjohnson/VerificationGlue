@@ -88,8 +88,8 @@ The generator collects the members of `T` and its base classes named `Skip`, `Sk
 
 - `T` has exactly one `Skip` or `SkipAsync`. Two of them, such as two overloads or both names, are an error.
 - `Description` returns `string`, and `DescriptionAsync` returns `Task<string>` or `ValueTask<string>`. They are optional, and `T` has at most one of them.
-- Each is a method or a property, static or instance. A method can take `TestContext`, `CancellationToken` and `ITestOutput`, the built-in values a test can take.
-- For an instance member, the generated code creates `T` with the accessible constructor that has the most parameters, as it does for a test class. That constructor takes only built-in values, or nothing.
+- Each is a method or a property, static or instance. A method can take `TestContext`, `CancellationToken` and `ITestOutput`, the built-in values a test can take. Any other parameter is a service from the test's container.
+- For an instance member, the generated code creates `T` with the accessible constructor that has the most parameters, as it does for a test class. Its parameters are built-in values and services too. A `[Mock]` parameter is not supported.
 
 A type that does not fit is build error [VGT0013](../diagnostics/VGT0013.md), reported at the attribute with the reason.
 
@@ -289,7 +289,50 @@ public partial class ExportTests
 
 A condition through `ISkipCondition` takes `TestContext`, so the runner asks it in the test's scope. The shipped conditions take nothing, because their static members answer for the attribute.
 
-A condition that answers synchronously costs no async state machine in the generated code. The generator writes one invoker for each condition type, which every test that names the type shares.
+- A condition that takes a service, through `Skip`, `SkipAsync`, `Description` or the constructor, is asked once the test's container is built. The runner has not yet created the test class or run middleware. The service comes from the test's container as a test class constructor's parameter does:
+
+<!-- snippet: skip-when-takes-a-service -->
+<a id='snippet-skip-when-takes-a-service'></a>
+```cs
+public sealed class NoDockerDaemon(IDockerClient docker)
+{
+    public async ValueTask<bool> SkipAsync(TestContext context) => !await docker.PingAsync(context.CancellationToken);
+
+    public static string Description => "The Docker daemon does not answer.";
+}
+
+public sealed class DockerServices
+{
+    public static void Configure(IServiceCollection services)
+    {
+        services.AddSingleton<IDockerClient, DockerHostClient>();
+        services.AddTransient<ImageStore>();
+    }
+}
+
+[ServiceCollection<DockerServices>]
+public partial class ImageTests
+{
+    [VerifyTest]
+    [SkipWhen<NoDockerDaemon>]
+    public async Task Pulls_an_image(ImageStore store, CancellationToken cancellationToken) =>
+        Verify(await store.PullAsync("alpine", cancellationToken) == "alpine");
+}
+```
+<sup><a href='/samples/TestsSkipping/ServiceConditionTests.cs#L25-L50' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-when-takes-a-service' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A test whose only use of the container is such a condition still gets its container. When the test has no container, the condition is [VGT0013](../diagnostics/VGT0013.md). Under a shared container with `Scope = Class` or `Scope = Assembly`, the condition resolves from the test's child container. When the container resolves the condition type itself, the runner uses that instance. Otherwise it creates one.
+
+| The condition takes | The runner asks it | What the runner has created when it asks |
+|---|---|---|
+| nothing | before any scope | nothing |
+| `TestContext`, `CancellationToken` or `ITestOutput` | in the test's scope | the class and test scopes |
+| a service | after the test's container is built | the scopes and the test's container |
+
+When a condition skips the test, the runner disposes what it created, as for any test. A failure there fails the test. The runner disposes a condition instance it created when the instance implements `IDisposable` or `IAsyncDisposable`, after it has asked it, and a failure there fails the test too. An instance the container created belongs to the container.
+
+A condition that answers synchronously and needs no disposal costs no async state machine in the generated code. The generator writes one invoker for each condition type, which every test that names the type shares.
 
 ## The order of several conditions
 
@@ -298,6 +341,7 @@ A test can have several skip attributes. The runner asks them in this order and 
 1. Each `[Skip]`.
 2. The conditions that take nothing.
 3. The conditions that take built-in values.
+4. The conditions that take a service.
 
 Within each step, the class's attributes come before the method's, in source order. The result shows the reason of the first condition that skips. A condition that throws fails the test with its exception, and the test is not skipped.
 
