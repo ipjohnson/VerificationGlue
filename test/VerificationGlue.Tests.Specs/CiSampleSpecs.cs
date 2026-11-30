@@ -44,22 +44,41 @@ public class CiSampleSpecs
     [InlineData("name:TestsCi.CheckoutTests.* & !trait:Category=Manual", new[] { "Adds_tax" })]
     [InlineData("name:Adds_* | name:Converts*", new[] { "Adds_tax", "Converts(code: \"EUR\")", "Converts(code: \"GBP\")" })]
     [InlineData("group:default & trait:Category", new[] { "Adds_tax", "Prints_a_receipt" })]
-    public void Each_filter_in_the_guide_selects_the_tests_it_lists(string filter, string[] expected)
+    public void Each_filter_in_the_guide_selects_the_tests_it_lists(string filter, string[] expected) =>
+        Assert.Equal(expected, Listed("--vg-filter", filter));
+
+    [Theory]
+    [InlineData("FullyQualifiedName~CheckoutTests", new[] { "Adds_tax", "Prints_a_receipt" })]
+    [InlineData("FullyQualifiedName=TestsCi.CurrencyTests.Converts", new[] { "Converts(code: \"EUR\")", "Converts(code: \"GBP\")" })]
+    [InlineData("Name=Adds_tax", new[] { "Adds_tax" })]
+    [InlineData("Converts", new[] { "Converts(code: \"EUR\")", "Converts(code: \"GBP\")" })]
+    [InlineData("DisplayName=Converts\\(code: \"GBP\"\\)", new[] { "Converts(code: \"GBP\")" })]
+    [InlineData("Category=Manual", new[] { "Prints_a_receipt" })]
+    [InlineData("category!=manual", new[] { "Adds_tax", "Converts(code: \"EUR\")", "Converts(code: \"GBP\")" })]
+    [InlineData("(Category=Checkout | Name=Converts) & DisplayName!~GBP", new[] { "Adds_tax", "Converts(code: \"EUR\")", "Prints_a_receipt" })]
+    public void Each_vstest_filter_in_the_guide_selects_the_tests_it_lists(string filter, string[] expected) =>
+        Assert.Equal(expected, Listed("--filter", filter));
+
+    [Fact]
+    public void The_guide_example_with_both_filters_runs_the_tests_that_match_both() =>
+        Assert.Equal(["Adds_tax"], Listed("--filter", "Category=Checkout", "--vg-filter", "!trait:Category=Manual"));
+
+    /// <summary>The display names that <c>--list-tests</c> prints for samples/TestsCi with <paramref name="arguments"/>, in order.</summary>
+    private static string[] Listed(params string[] arguments)
     {
         var output = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsCi", "bin", Fixture.Configuration, "net10.0");
         var build = Fixture.Dotnet(Fixture.RepositoryRoot, "build", Path.Combine("samples", "TestsCi", "TestsCi.csproj"), "-c", Fixture.Configuration);
         Assert.True(build.ExitCode == 0, build.Output);
 
-        var run = Fixture.Dotnet(output, Path.Combine(output, "TestsCi.dll"), "--list-tests", "--vg-filter", filter);
+        var run = Fixture.Dotnet(output, [Path.Combine(output, "TestsCi.dll"), "--list-tests", .. arguments]);
 
         Assert.True(run.ExitCode == 0, run.Output);
-        Assert.Equal(
-            expected,
-            run.Output.Replace("\r\n", "\n").Split('\n')
-                .TakeWhile(line => !line.StartsWith("Test discovery summary", StringComparison.Ordinal))
-                .Where(line => line.StartsWith("  ", StringComparison.Ordinal))
-                .Select(line => line.Trim())
-                .Order(StringComparer.Ordinal));
+        return run.Output.Replace("\r\n", "\n").Split('\n')
+            .TakeWhile(line => !line.StartsWith("Test discovery summary", StringComparison.Ordinal))
+            .Where(line => line.StartsWith("  ", StringComparison.Ordinal))
+            .Select(line => line.Trim())
+            .Order(StringComparer.Ordinal)
+            .ToArray();
     }
 
     [Theory]

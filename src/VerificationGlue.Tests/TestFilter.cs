@@ -134,7 +134,10 @@ internal sealed class TestFilter
     }
 }
 
-/// <summary>Registers <c>--vg-filter</c> and rejects an expression that does not parse, before any test runs.</summary>
+/// <summary>
+/// Registers <c>--vg-filter</c> and <c>--filter</c>, and rejects an expression that does not parse, before
+/// any test runs.
+/// </summary>
 internal sealed class TestFilterOption : ICommandLineOptionsProvider
 {
     public string Uid => "VerificationGlue.Tests.Filter";
@@ -155,10 +158,22 @@ internal sealed class TestFilterOption : ICommandLineOptionsProvider
             "& joins terms that must all match, | joins alternatives, ! negates a term, and * matches any characters.",
             ArgumentArity.ExactlyOne,
             isHidden: false),
+        new(
+            VsTestFilter.OptionName,
+            "Selects tests with the VSTest filter syntax, such as 'FullyQualifiedName~Checkout', 'Name=Adds_tax' or '(Category=Slow|Category=Database)&DisplayName!~GBP'. " +
+            "The properties are FullyQualifiedName, Name, DisplayName and the name of a [Trait]. With --vg-filter, a test runs only when it matches both.",
+            ArgumentArity.ExactlyOne,
+            isHidden: false),
     ];
 
-    public Task<ValidationResult> ValidateOptionArgumentsAsync(CommandLineOption commandOption, string[] arguments) =>
-        TestFilter.TryParse(arguments[0], out var error) is null ? ValidationResult.InvalidTask(error) : ValidationResult.ValidTask;
+    public Task<ValidationResult> ValidateOptionArgumentsAsync(CommandLineOption commandOption, string[] arguments)
+    {
+        string error;
+        var valid = commandOption.Name == VsTestFilter.OptionName
+            ? VsTestFilter.TryParse(arguments[0], out error) is not null
+            : TestFilter.TryParse(arguments[0], out error) is not null;
+        return valid ? ValidationResult.ValidTask : ValidationResult.InvalidTask(error);
+    }
 
     public Task<ValidationResult> ValidateCommandLineOptionsAsync(ICommandLineOptions commandLineOptions) => ValidationResult.ValidTask;
 }
