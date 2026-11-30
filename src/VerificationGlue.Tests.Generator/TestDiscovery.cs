@@ -159,7 +159,7 @@ internal static class TestDiscovery
             return UnresolvedAttributes.AnyType;
         }
 
-        return Container(method, compilation).Kind == ContainerKind.Modules ? UnresolvedAttributes.Modules : UnresolvedAttributes.None;
+        return Wiring(method, compilation).Kind == ContainerKind.Modules ? UnresolvedAttributes.Modules : UnresolvedAttributes.None;
     }
 
     /// <summary>
@@ -263,13 +263,80 @@ internal static class TestDiscovery
     ];
 
     /// <summary>
-    /// The container of <paramref name="method"/>. The narrowest <c>[Container&lt;T&gt;]</c> that the
-    /// registration creates decides first: the method's, then the class's, then the assembly's. The
-    /// runner picks the same attribute from the created attributes. A bootstrap <c>T</c> is built by its
-    /// <c>BuildAsync</c>, and a DependencyModules module <c>T</c> by the module container. Without one, the
-    /// recognizers are asked. The decision holds a VGT0009 or VGT0010 reason when the container cannot be wired.
+    /// The container of <paramref name="method"/>: none when <see cref="TakesNothingFromContainer"/> holds,
+    /// and otherwise <see cref="Wiring"/>. VGT0009, VGT0010 and VGT0011 report from this decision, so a test
+    /// that builds no container reports none of them.
     /// </summary>
-    public static ContainerDecision Container(IMethodSymbol method, Compilation compilation)
+    public static ContainerDecision Container(IMethodSymbol method, Compilation compilation) =>
+        TakesNothingFromContainer(method, compilation) ? ContainerDecision.None : Wiring(method, compilation);
+
+    /// <summary>
+    /// True when the test takes nothing from a container, so it builds none: the method and the constructor
+    /// the runner calls take only row values and built-in values, and the method itself has no
+    /// <c>[Container&lt;T&gt;]</c>, module attribute, <c>[ServiceCollection]</c> or DependencyModules.Testing
+    /// attribute. A parameter the generator cannot classify, such as one with an unresolved type, an
+    /// attribute, or a value from a <c>[RowSource]</c> or <c>ITestDataSource</c>, keeps the container.
+    /// </summary>
+    public static bool TakesNothingFromContainer(IMethodSymbol method, Compilation compilation)
+    {
+        var hasModules = ModuleDiscovery.HasModules(compilation);
+        if (method.GetAttributes().Any(attribute =>
+                Bootstrap(attribute.AttributeClass) is not null ||
+                IsServiceCollection(attribute) ||
+                IsTestingAttribute(attribute) ||
+                (hasModules && ModuleDiscovery.IsModuleAttribute(attribute, compilation))))
+        {
+            return false;
+        }
+
+        var rowWidth = RowWidth(method);
+        for (var i = 0; i < method.Parameters.Length; i++)
+        {
+            if (IsMock(method.Parameters[i]) || (i >= rowWidth && !IsBuiltIn(method.Parameters[i])))
+            {
+                return false;
+            }
+        }
+
+        return Constructor(method, compilation) is not { } constructor || constructor.Parameters.All(IsBuiltIn);
+    }
+
+    /// <summary>
+    /// The number of leading method parameters that every row gives a value: the fewest values of a
+    /// <c>[Row]</c>, or 0 when the method has no rows or reads rows at discovery.
+    /// </summary>
+    private static int RowWidth(IMethodSymbol method)
+    {
+        var attributes = method.GetAttributes();
+        if (attributes.Any(attribute => RowSourceReader.IsRowSource(attribute) || RowSourceReader.IsDataSource(attribute)))
+        {
+            return 0;
+        }
+
+        var widths = attributes
+            .Where(attribute => RowReader.IsRow(attribute) && attribute.ConstructorArguments.Length == 1 && attribute.ConstructorArguments[0].Kind == TypedConstantKind.Array)
+            .Select(attribute => attribute.ConstructorArguments[0].IsNull ? 1 : attribute.ConstructorArguments[0].Values.Length)
+            .ToList();
+        return widths.Count == 0 ? 0 : widths.Min();
+    }
+
+    /// <summary>
+    /// True for a parameter without attributes whose type is one of the built-in values: <c>CancellationToken</c>,
+    /// <c>TestContext</c> or <c>ITestOutput</c>.
+    /// </summary>
+    private static bool IsBuiltIn(IParameterSymbol parameter) =>
+        parameter.GetAttributes().IsEmpty &&
+        parameter.Type.ToDisplayString() is KnownTypes.CancellationToken or KnownTypes.TestContext or KnownTypes.ITestOutput;
+
+    /// <summary>
+    /// How the container of <paramref name="method"/> is wired when it has one. The narrowest
+    /// <c>[Container&lt;T&gt;]</c> that the registration creates decides first: the method's, then the class's,
+    /// then the assembly's. The runner picks the same attribute from the created attributes. A bootstrap
+    /// <c>T</c> is built by its <c>BuildAsync</c>, and a DependencyModules module <c>T</c> by the module
+    /// container. Without one, the recognizers are asked. The decision holds a VGT0009 or VGT0010 reason
+    /// when the container cannot be wired.
+    /// </summary>
+    private static ContainerDecision Wiring(IMethodSymbol method, Compilation compilation)
     {
         var attribute = Created(method.GetAttributes()) ?? Created(method.ContainingType.GetAttributes()) ?? Created(compilation.Assembly.GetAttributes());
         if (attribute is not null)
@@ -556,7 +623,9 @@ internal static class TestDiscovery
             AttributeMaterializer.Materialize(type.GetAttributes(), compilation, ConstructsUnresolved(type, compilation)));
 
         var fromSyntax = ConstructsUnresolved(method, compilation);
-        var decision = Container(method, compilation);
+        var wiring = Wiring(method, compilation);
+        var takesNoContainer = wiring != ContainerDecision.None && TakesNothingFromContainer(method, compilation);
+        var decision = takesNoContainer ? ContainerDecision.None : wiring;
         var container = Binding(decision, names, compilation);
         var lookup = MethodLookup(method, decision, compilation, names, parameters);
 
@@ -580,6 +649,7 @@ internal static class TestDiscovery
             method.GetAttributes().Any(RowSourceReader.IsDataSource),
             Traits(method),
             container,
+            takesNoContainer,
             lookup,
             names.Aliases);
 

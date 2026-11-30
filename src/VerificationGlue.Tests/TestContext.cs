@@ -62,7 +62,10 @@ public sealed class TestContext
     /// <summary>The test's output. An <see cref="ITestOutput"/> test parameter receives it.</summary>
     public ITestOutput Output => Scope.Output;
 
-    /// <summary>The test's container, or null when no <c>[Container&lt;T&gt;]</c> applies.</summary>
+    /// <summary>
+    /// The test's container, or null when none applies or the test takes nothing from it: its method and
+    /// constructor take no service and no <c>[Mock]</c>, and the method names no container or module.
+    /// </summary>
     public ITestContainer? Container { get; internal set; }
 
     /// <summary>The services of the test's container, or null.</summary>

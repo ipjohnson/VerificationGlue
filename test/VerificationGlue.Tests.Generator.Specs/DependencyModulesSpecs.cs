@@ -484,6 +484,63 @@ public class DependencyModulesSpecs
         Assert.DoesNotContain("container:", Tree(Generate(Sources(source), [Shop.Value.Reference, .. references]), "Shop.Tests.OrderTests.Tests.g.cs"));
     }
 
+    /// <summary>
+    /// VGT0009 and VGT0010 report only a test that builds a container. A test that takes only row values and
+    /// built-in values builds none, so a class container that cannot be wired does not affect it.
+    /// </summary>
+    [VerifyTest]
+    [Row("[Container<string>]", "", "TestContext context, CancellationToken token, ITestOutput output", "")]
+    [Row("[Container<GreetingModule>]", "", "", "")]
+    [Row("[Container<BothModule>]", "", "", "")]
+    [Row("[Container<string>]", "[Row(3)]", "int count", "")]
+    [Row("[Container<string>]", "", "[VerificationGlue.Mocks.Mock] IClock clock", "VGT0009")]
+    [Row("[Container<string>]", "", "OrderService sut", "VGT0009")]
+    [Row("[Container<string>]", "[Row(3)]", "int count, OrderService sut", "VGT0009")]
+    [Row("[Container<BothModule>]", "", "OrderService sut", "VGT0010")]
+    [Row("", "[Container<string>]", "", "VGT0009")]
+    [Row("", "[Container<BothModule>]", "", "VGT0010")]
+    public async Task A_container_that_cannot_be_wired_is_reported_only_for_a_test_that_builds_it(
+        string classAttribute, string methodAttribute, string parameters, string id)
+    {
+        var source = $$"""
+            using Shop;
+            using VerificationGlue.Tests;
+
+            namespace Shop.Tests
+            {
+                [DependencyModules.Runtime.Attributes.DependencyModule]
+                public partial class BothModule : ITestContainerBootstrap
+                {
+                    public static ValueTask<ITestContainer> BuildAsync(TestContainerContext context) => throw new NotSupportedException();
+                }
+
+                {{classAttribute}}
+                public partial class OrderTests
+                {
+                    [VerifyTest]
+                    {{methodAttribute}}
+                    public void Pays({{parameters}}) { }
+                }
+            }
+            """;
+        var input = Input(Sources(source), [Shop.Value.Reference, .. References]);
+
+        var diagnostics = (await Analyze(RunDependencyModules(input))).Where(diagnostic => diagnostic.Id.StartsWith("VGT", StringComparison.Ordinal)).ToList();
+
+        var tree = Tree(Generate(Sources(source), [Shop.Value.Reference, .. References]), "Shop.Tests.OrderTests.Tests.g.cs");
+        Assert.DoesNotContain("container:", tree);
+        if (id.Length == 0)
+        {
+            Assert.Empty(diagnostics);
+            Assert.Contains("takesNoContainer: true", tree);
+        }
+        else
+        {
+            Assert.Equal(id, Assert.Single(diagnostics).Id);
+            Assert.DoesNotContain("takesNoContainer", tree);
+        }
+    }
+
     [VerifyTest]
     public async Task A_module_attribute_without_Microsoft_Extensions_DependencyInjection_reports_VGT0009()
     {
@@ -495,7 +552,7 @@ public class DependencyModulesSpecs
             public partial class OrderTests
             {
                 [VerifyTest]
-                public void Pays() { }
+                public void Pays(OrderService sut) { }
             }
             """;
         var input = Input([("/repo/Tests/OrderTests.cs", source)], [Shop.Value.Reference, References[0], References[2]]);

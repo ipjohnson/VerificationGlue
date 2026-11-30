@@ -181,7 +181,82 @@ public class ContainerBindingSpecs
             public partial class NotABootstrapTests
             {
                 [VerifyTest]
-                public void Fails_before_it_runs() => Verify(false);
+                public void Fails_before_it_runs(Marker marker) => Verify(false);
+            }
+
+            [Container<TestBootstrap>]
+            public partial class TakesNothingTests
+            {
+                [VerifyTest]
+                public void Built_in_values_build_no_container(TestContext context, CancellationToken token, ITestOutput output)
+                {
+                    Verify(context.Container is null);
+                    Verify(context.Services is null);
+                    Verify(context.Method is null);
+                }
+
+                [VerifyTest]
+                [Row(3)]
+                public void A_row_value_builds_no_container(int count, TestContext context) => Verify(context.Services is null);
+
+                [VerifyTest]
+                public static void A_static_test_without_parameters_builds_no_container() => Verify(TestContext.Current!.Services is null);
+
+                [VerifyTest]
+                public void A_service_builds_the_container(BuiltFor builtFor, TestContext context) => Verify(context.Services is not null);
+
+                [VerifyTest]
+                public void A_mock_builds_the_container([Mock] IClock clock, TestContext context) => Verify(context.Services is not null);
+
+                [VerifyTest]
+                public void A_parameter_with_a_default_value_builds_the_container(TestContext context, string name = "x") => Verify(context.Services is not null);
+
+                [VerifyTest]
+                [Container<MarkerBootstrap>]
+                public void A_container_on_the_method_builds_it(TestContext context) => Verify(context.Services?.GetService(typeof(Marker)) is not null);
+            }
+
+            [Container<TestBootstrap>]
+            public partial class ConstructorServiceTests(BuiltFor builtFor)
+            {
+                [VerifyTest]
+                public void A_constructor_service_builds_the_container(TestContext context) => Verify(builtFor.Test == context);
+            }
+
+            [Container<TestBootstrap>]
+            public partial class ConstructorBuiltInTests(TestContext context)
+            {
+                [VerifyTest]
+                public void A_constructor_built_in_value_builds_no_container() => Verify(context.Services is null);
+            }
+
+            public sealed class ClassCountingBootstrap : ITestContainerBootstrap, ISupportsChildOverrides
+            {
+                public static int Builds;
+
+                public static ValueTask<ITestContainer> BuildAsync(TestContainerContext context)
+                {
+                    Interlocked.Increment(ref Builds);
+                    return new(new Container(context));
+                }
+            }
+
+            [Container<ClassCountingBootstrap>(Scope = ContainerScope.Class)]
+            public partial class ClassScopeTakesNothingTests
+            {
+                [VerifyTest]
+                public void First_takes_nothing(TestContext context)
+                {
+                    Verify(context.Services is null);
+                    Verify(ClassCountingBootstrap.Builds == 0);
+                }
+
+                [VerifyTest]
+                public void Then_a_service_builds_the_class_container(BuiltFor builtFor, TestContext context)
+                {
+                    Verify(builtFor.Test == context);
+                    Verify(ClassCountingBootstrap.Builds == 1);
+                }
             }
 
             public static class ManualTests
@@ -273,6 +348,114 @@ public class ContainerBindingSpecs
     public async Task A_descriptor_binding_without_a_container_attribute_builds_a_test_container_and_its_method_lookup_is_the_method()
     {
         Assert.Empty(await Run(Loaded.Value, "ManualTests.Run"));
+    }
+
+    [VerifyTest]
+    [Row("Built_in_values_build_no_container")]
+    [Row("A_row_value_builds_no_container")]
+    [Row("A_static_test_without_parameters_builds_no_container")]
+    [Row("A_constructor_built_in_value_builds_no_container")]
+    public async Task A_test_that_takes_only_row_and_built_in_values_builds_no_container(string test)
+    {
+        Assert.Empty(await Run(Loaded.Value, test));
+    }
+
+    [VerifyTest]
+    [Row("A_service_builds_the_container")]
+    [Row("A_mock_builds_the_container")]
+    [Row("A_parameter_with_a_default_value_builds_the_container")]
+    [Row("A_constructor_service_builds_the_container")]
+    [Row("A_container_on_the_method_builds_it")]
+    public async Task A_test_that_takes_a_service_or_a_mock_or_names_its_container_builds_it(string test)
+    {
+        Assert.Empty(await Run(Loaded.Value, test));
+    }
+
+    [VerifyTest]
+    public async Task A_class_container_is_built_when_the_first_test_that_takes_from_it_starts()
+    {
+        // The input tests read a build count, so they run in this order on a load of their own.
+        var tests = Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator());
+
+        Assert.Empty(await Run(tests, "First_takes_nothing"));
+        Assert.Empty(await Run(tests, "Then_a_service_builds_the_class_container"));
+    }
+
+    private const string AssemblyTests = """
+        using VerificationGlue.Tests;
+        using static VerificationGlue.VerifySyntax;
+
+        [assembly: Container<Shop.CountingBootstrap>(Scope = ContainerScope.Assembly)]
+
+        namespace Shop
+        {
+            public sealed class Service;
+
+            public sealed class Container : ITestContainer, IServiceProvider
+            {
+                public IServiceProvider Services => this;
+
+                public object? GetService(Type type) => type == typeof(Service) ? new Service() : null;
+
+                public bool TryResolve(TestParameter parameter, out object? value)
+                {
+                    value = GetService(parameter.Type);
+                    return value is not null;
+                }
+
+                public ValueTask<ITestContainer> CreateChildAsync(TestContainerContext child) => new(new Container());
+
+                public ValueTask DisposeAsync() => default;
+            }
+
+            public sealed class CountingBootstrap : ITestContainerBootstrap, ISupportsChildOverrides
+            {
+                public static int Builds;
+
+                public static ValueTask<ITestContainer> BuildAsync(TestContainerContext context)
+                {
+                    Interlocked.Increment(ref Builds);
+                    return new(new Container());
+                }
+            }
+
+            public partial class FirstTests
+            {
+                [VerifyTest]
+                public void Takes_nothing(TestContext context)
+                {
+                    Verify(context.Services is null);
+                    Verify(CountingBootstrap.Builds == 0);
+                }
+            }
+
+            public partial class SecondTests
+            {
+                [VerifyTest]
+                public void Takes_nothing_either(TestContext context)
+                {
+                    Verify(context.Services is null);
+                    Verify(CountingBootstrap.Builds == 0);
+                }
+
+                [VerifyTest]
+                public void Takes_a_service(Service service, TestContext context)
+                {
+                    Verify(context.Services is not null);
+                    Verify(CountingBootstrap.Builds == 1);
+                }
+            }
+        }
+        """;
+
+    [VerifyTest]
+    public async Task An_assembly_container_is_built_for_no_test_until_one_takes_from_it()
+    {
+        var tests = Registrations.Load(AssemblyTests, rewrite: false, new TestGenerator());
+
+        Assert.Empty(await Run(tests, "Takes_nothing"));
+        Assert.Empty(await Run(tests, "Takes_nothing_either"));
+        Assert.Empty(await Run(tests, "Takes_a_service"));
     }
 
     private static Task<IReadOnlyList<Exception>> Run(Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> tests, string name) =>

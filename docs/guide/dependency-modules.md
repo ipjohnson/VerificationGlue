@@ -38,7 +38,7 @@ public partial class SutModule;
 <sup><a href='/samples/ModulesShop/Shop.cs#L7-L10' title='Snippet source file'>snippet source</a> | <a href='#snippet-sut-module' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Put `[SutModule]` on a test class. Each test then gets a container with the module's services, and its parameters come from that container. A `[Mock]` parameter replaces the registration of its type, so `OrderService` receives the mock:
+Put `[SutModule]` on a test class. Each test that takes a service or a `[Mock]` then gets a container with the module's services, and its parameters come from that container. A `[Mock]` parameter replaces the registration of its type, so `OrderService` receives the mock:
 
 <!-- snippet: module-attribute-alone -->
 <a id='snippet-module-attribute-alone'></a>
@@ -90,6 +90,48 @@ public partial class MailModule(string host, int port) : IServiceCollectionConfi
 <!-- endSnippet -->
 
 `[MailModule("smtp.example.com", 587, Sender = "orders@example.com")]` passes those values to the module. [Runtime mode](#the-runtime-mode-and-the-testing-mode) below shows it on a method.
+
+## A test that takes nothing from the container
+
+A test builds no container when both of these hold:
+
+- Its method and its class's constructor take no service and no `[Mock]`. A row value and the built-in values `CancellationToken`, `TestContext` and `ITestOutput` do not count.
+- Its method has no `[Container<T>]`, no module attribute, no `[ServiceCollection]` and no DependencyModules.Testing attribute.
+
+Then `TestContext.Container` and `TestContext.Services` are null. The startup attributes of the class and the assembly do not run for the test, because they run against a container. A container shared with `Scope = ContainerScope.Class` or `Scope = ContainerScope.Assembly` is built when the first test that takes from it starts, and never when no selected test does.
+
+A test keeps its container when it takes a parameter such as `IServiceProvider`, or when the module attribute is on its method:
+
+<!-- snippet: test-that-takes-nothing -->
+<a id='snippet-test-that-takes-nothing'></a>
+```cs
+[SutModule]
+public partial class TakesNothingTests
+{
+    [VerifyTest]
+    public void Builds_no_container(TestContext context)
+    {
+        Verify(context.Services is null);
+    }
+
+    [VerifyTest]
+    public void A_service_parameter_keeps_the_container(IServiceProvider services)
+    {
+        Verify(services.GetService(typeof(IOrderStore)) is not null);
+    }
+
+    [VerifyTest]
+    [SutModule]
+    public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
+    {
+        Verify(context.Services?.GetService(typeof(IOrderStore)) is not null);
+    }
+}
+```
+<sup><a href='/samples/TestsModuleContainers/ModuleTests.cs#L45-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-test-that-takes-nothing' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A parameter that is not a row value or a built-in value counts as a service, even when it has a default value or an attribute supplies it. When the generator cannot tell whether a row gives a parameter its value, the parameter counts as a service too. A method with `[RowSource]` or an `ITestDataSource` gets its rows when the tests are discovered, so each of its parameters that is not a built-in value keeps the container.
 
 ## Name a module with `[Container<T>]`
 

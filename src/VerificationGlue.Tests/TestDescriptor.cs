@@ -55,6 +55,10 @@ public sealed class TestDescriptor
     /// is needed, as a typed <c>typeof(X).GetMethod(...)</c> call.
     /// </param>
     /// <param name="container">Builds the test's container, or is null when the test has none.</param>
+    /// <param name="takesNoContainer">
+    /// True when a container applies to the test's class or assembly but the test takes nothing from it, so
+    /// the runner builds none.
+    /// </param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -79,10 +83,12 @@ public sealed class TestDescriptor
         Func<TestDescriptor, IReadOnlyList<ITestDataSource>>? createDataSources = null,
         KeyValuePair<string, string>[]? traits = null,
         Func<MethodInfo>? method = null,
-        TestContainerBinding? container = null)
+        TestContainerBinding? container = null,
+        bool takesNoContainer = false)
     {
         _method = method;
         Container = container;
+        TakesNoContainer = takesNoContainer;
         CreateDataSources = createDataSources;
         Traits = traits ?? [];
         ScheduleGroup = scheduleGroup;
@@ -188,6 +194,9 @@ public sealed class TestDescriptor
     /// <summary>Builds the test's container, or is null when the test has none.</summary>
     internal TestContainerBinding? Container { get; }
 
+    /// <summary>True when the test takes nothing from the container of its class or assembly, so it builds none.</summary>
+    internal bool TakesNoContainer { get; }
+
     /// <summary>The test method from the descriptor's <c>method:</c> lookup, or null when it has none.</summary>
     internal MethodInfo? Method => _method is null ? null : _methodInfo ??= _method();
 
@@ -204,7 +213,7 @@ public sealed class TestDescriptor
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
-            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container)
+            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer)
         {
             SourceFailure = failure,
         };

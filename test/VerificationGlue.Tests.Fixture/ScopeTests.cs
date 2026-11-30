@@ -120,7 +120,7 @@ public sealed partial class ContainerOwnedTests(Database database) : IDisposable
 public partial class OutputTests
 {
     [VerifyTest]
-    public void Writes_its_output_in_order(ITestOutput output) => output.WriteLine("the test ran");
+    public void Writes_its_output_in_order(ITestOutput output, OrderService service) => output.WriteLine("the test ran");
 }
 
 public partial class CheckTests
@@ -142,7 +142,7 @@ public partial class CheckTests
 public sealed partial class MultipleFailuresTests : IDisposable
 {
     [VerifyTest]
-    public void Keeps_every_failure()
+    public void Keeps_every_failure(OrderService service)
     {
         var total = 2;
         Check(total == 3);
@@ -178,7 +178,7 @@ public partial class BrokenClassTests
 public partial class CancelledSetupTests
 {
     [VerifyTest]
-    public void Is_cancelled_while_its_container_is_created() => Log.Write("Is_cancelled_while_its_container_is_created ran");
+    public void Is_cancelled_while_its_container_is_created(OrderService service) => Log.Write("Is_cancelled_while_its_container_is_created ran");
 }
 
 [Container<FixtureBootstrap>]

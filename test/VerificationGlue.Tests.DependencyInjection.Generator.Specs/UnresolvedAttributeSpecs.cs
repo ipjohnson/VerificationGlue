@@ -79,7 +79,7 @@ public class UnresolvedAttributeSpecs
             [VerifyTest]
             {{method}}
             [SutModule(3, "method", Types = new[] { typeof(int), typeof(List<>) })]
-            public void Pays(TestContext context) => Seen.Test = context.Attributes;
+            public void Pays(TestContext context, IServiceProvider services) => Seen.Test = context.Attributes;
         }
         """;
 

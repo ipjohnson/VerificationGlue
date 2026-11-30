@@ -105,6 +105,8 @@ The log shows these rules:
 
 `test/VerificationGlue.Tests.Specs/LifecycleSampleSpecs.cs` runs the sample and fails when its log differs from the steps above.
 
+A test that takes nothing from its container skips the container steps. It builds no container, gets no child and runs no startup attribute of a module container. A class or assembly container is built only when the first test that takes from it starts. [A test that takes nothing from the container](containers-and-scopes.md#a-test-that-takes-nothing-from-the-container) gives the rule.
+
 ## Who disposes what
 
 Each instance has one owner, and only that owner disposes it:

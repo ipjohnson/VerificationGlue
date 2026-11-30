@@ -189,6 +189,70 @@ public class DependencyModulesTestingSpecs
                 }
             }
 
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public sealed class CountStartupAttribute : Attribute, ITestStartupAttribute
+            {
+                public static readonly List<string> Ran = new();
+
+                public Task StartupAsync(ITestMethodContext testMethod, IServiceProvider serviceProvider)
+                {
+                    lock (Ran)
+                    {
+                        Ran.Add(testMethod.Method.Name);
+                    }
+
+                    return Task.CompletedTask;
+                }
+            }
+
+            // DependencyModules.xUnit builds a container only for a [ModuleTest]. VerificationGlue builds one
+            // for a test that takes a service or a [Mock], or names a module, a container or a testing attribute.
+            [SutModule]
+            [CountStartup]
+            public partial class TakesNothingTests
+            {
+                [VerifyTest]
+                public void Takes_nothing_and_runs_no_startup(TestContext context)
+                {
+                    Verify(context.Services is null);
+                    Verify(!CountStartupAttribute.Ran.Contains(nameof(Takes_nothing_and_runs_no_startup)));
+                }
+
+                [VerifyTest]
+                public void A_service_provider_keeps_the_container(IServiceProvider services, TestContext context)
+                {
+                    Verify(context.Services is not null);
+                    Verify(CountStartupAttribute.Ran.Contains(nameof(A_service_provider_keeps_the_container)));
+                }
+
+                [VerifyTest]
+                [SutModule]
+                public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
+                {
+                    Verify(context.Services is not null);
+                    Verify(CountStartupAttribute.Ran.Contains(nameof(A_module_attribute_on_the_method_keeps_the_container)));
+                }
+
+                [VerifyTest]
+                [Container<SutModule>]
+                public void A_container_on_the_method_keeps_the_container(TestContext context) => Verify(context.Services is not null);
+
+                [VerifyTest]
+                [CountStartup]
+                public void A_testing_attribute_on_the_method_keeps_the_container(TestContext context) => Verify(context.Services is not null);
+            }
+
+            [Container<SutModule>(Scope = ContainerScope.Class)]
+            [CountStartup]
+            public partial class ClassScopeTakesNothingTests
+            {
+                [VerifyTest]
+                public void Takes_nothing_under_a_class_scope(TestContext context) => Verify(context.Services is null);
+
+                [VerifyTest]
+                public void A_mock_keeps_the_class_container([Mock] IClock clock, TestContext context) => Verify(context.Services is not null);
+            }
+
             public sealed class DisposalProbe : IDisposable
             {
                 public static int Disposed;
@@ -490,6 +554,19 @@ public class DependencyModulesTestingSpecs
     }
 
     [VerifyTest]
+    [Row("Takes_nothing_and_runs_no_startup")]
+    [Row("A_service_provider_keeps_the_container")]
+    [Row("A_module_attribute_on_the_method_keeps_the_container")]
+    [Row("A_container_on_the_method_keeps_the_container")]
+    [Row("A_testing_attribute_on_the_method_keeps_the_container")]
+    [Row("Takes_nothing_under_a_class_scope")]
+    [Row("A_mock_keeps_the_class_container")]
+    public async Task A_test_that_takes_nothing_from_its_container_builds_none_and_runs_no_startup(string test)
+    {
+        Assert.Empty((await Run(test)).Failures);
+    }
+
+    [VerifyTest]
     [Row("Method_beats_class")]
     [Row("Class_applies_when_the_method_declares_none")]
     public async Task The_narrowest_IServiceProviderBuilderAttribute_builds_the_container(string test)
@@ -694,6 +771,41 @@ public class DependencyModulesTestingSpecs
             "a DependencyModules.Testing older than 1.8.0, which has no ModuleTestComposition. Update DependencyModules.Testing to 1.8.0 or later",
             diagnostic.GetMessage());
         Assert.StartsWith("TestExport(", diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A class-level testing attribute applies only through a container, so a test that builds none
+    /// reports no VGT0011 for it. A test of the class that takes a service still reports it.
+    /// </summary>
+    [VerifyTest]
+    [Row("public void Pays(TestContext context) { }", 0)]
+    [Row("public void Pays(IClock clock) { }", 1)]
+    public async Task VGT0011_reports_a_class_testing_attribute_only_for_a_test_that_builds_a_container(string test, int count)
+    {
+        var source = $$"""
+            using DependencyModules.Testing.Attributes;
+            using Shop;
+            using VerificationGlue.Tests;
+
+            namespace Shop.Tests
+            {
+                [SutModule]
+                [TestExport(typeof(IClock))]
+                public partial class OrderTests
+                {
+                    [VerifyTest]
+                    {{test}}
+                }
+            }
+            """;
+        var old = Library.Compile("DependencyModules.Testing", OldTesting);
+        var input = DependencyModulesSpecs.Input(
+            DependencyModulesSpecs.Sources(source), [DependencyModulesSpecs.Shop.Value.Reference, old.Reference, .. DependencyModulesSpecs.RuntimeReferences]);
+
+        var diagnostics = (await DependencyModulesSpecs.Analyze(DependencyModulesSpecs.RunDependencyModules(input)))
+            .Where(diagnostic => diagnostic.Id.StartsWith("VGT", StringComparison.Ordinal));
+
+        Assert.Equal(Enumerable.Repeat("VGT0011", count), diagnostics.Select(diagnostic => diagnostic.Id));
     }
 
     [VerifyTest]

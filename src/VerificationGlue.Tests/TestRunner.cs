@@ -300,10 +300,15 @@ internal sealed class TestRunner
     /// <summary>
     /// Builds the test's container with the descriptor's <see cref="TestContainerBinding"/>. The narrowest
     /// <see cref="ContainerAttribute"/> gives the scope and the key of a shared container. A binding
-    /// without one builds a test-scoped container.
+    /// without one builds a test-scoped container. A test that takes nothing from its container builds none.
     /// </summary>
     private async ValueTask<ITestContainer?> BuildContainerAsync(TestContext context, TestScope classScope)
     {
+        if (context.Test.TakesNoContainer)
+        {
+            return null;
+        }
+
         ContainerAttribute? attribute = null;
         foreach (var candidate in context.Attributes)
         {

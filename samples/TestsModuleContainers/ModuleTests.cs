@@ -41,3 +41,28 @@ public partial class OrderTotalTests
     }
 }
 #endregion
+
+#region test-that-takes-nothing
+[SutModule]
+public partial class TakesNothingTests
+{
+    [VerifyTest]
+    public void Builds_no_container(TestContext context)
+    {
+        Verify(context.Services is null);
+    }
+
+    [VerifyTest]
+    public void A_service_parameter_keeps_the_container(IServiceProvider services)
+    {
+        Verify(services.GetService(typeof(IOrderStore)) is not null);
+    }
+
+    [VerifyTest]
+    [SutModule]
+    public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
+    {
+        Verify(context.Services?.GetService(typeof(IOrderStore)) is not null);
+    }
+}
+#endregion

@@ -61,6 +61,36 @@ A `[Mock]` parameter that also has `[FromKeyedServices(key)]` registers its mock
 
 By default each test builds its own container and disposes it when the test ends.
 
+## A test that takes nothing from the container
+
+A test builds no container when its method and its class's constructor take only row values and the built-in values `CancellationToken`, `TestContext` and `ITestOutput`, and its method has no `[Container<T>]`. Then `TestContext.Container` and `TestContext.Services` are null:
+
+<!-- snippet: tests-container-takes-nothing -->
+<a id='snippet-tests-container-takes-nothing'></a>
+```cs
+[Container<ShopBootstrap>]
+public partial class TaxTests
+{
+    [VerifyTest]
+    [Row(100, 20)]
+    public void Builds_no_container(int net, int tax, TestContext context)
+    {
+        Verify(net * 20 / 100 == tax);
+        Verify(context.Services is null);
+    }
+
+    [VerifyTest]
+    public void Builds_the_container_for_a_service(OrderService sut, TestContext context)
+    {
+        Verify(context.Services is not null);
+    }
+}
+```
+<sup><a href='/samples/TestsContainers/ContainerTests.cs#L63-L81' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-container-takes-nothing' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A `[Container<T>]` on the method keeps the container, as a service or `[Mock]` parameter does. A parameter with a default value or an attribute counts as a service. Under `Scope = ContainerScope.Class` or `Scope = ContainerScope.Assembly`, the shared container is built when the first test that takes from it starts, and never when no selected test does. [Test a DependencyModules application](dependency-modules.md#a-test-that-takes-nothing-from-the-container) gives the rule for module attributes.
+
 ## Share a container across a class or the assembly
 
 `Scope = ContainerScope.Class` builds one container for each test class. `Scope = ContainerScope.Assembly` builds one for the whole test run. Each test gets a child of the shared container, with its own overrides:

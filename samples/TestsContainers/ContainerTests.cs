@@ -59,3 +59,23 @@ public partial class ReportTests
     }
 }
 #endregion
+
+#region tests-container-takes-nothing
+[Container<ShopBootstrap>]
+public partial class TaxTests
+{
+    [VerifyTest]
+    [Row(100, 20)]
+    public void Builds_no_container(int net, int tax, TestContext context)
+    {
+        Verify(net * 20 / 100 == tax);
+        Verify(context.Services is null);
+    }
+
+    [VerifyTest]
+    public void Builds_the_container_for_a_service(OrderService sut, TestContext context)
+    {
+        Verify(context.Services is not null);
+    }
+}
+#endregion
