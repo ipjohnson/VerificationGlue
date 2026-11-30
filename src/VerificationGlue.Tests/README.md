@@ -66,6 +66,8 @@ Run the tests with `dotnet test`, or with `dotnet run` on the test project. Sele
 
 Tests run in parallel, including the tests of one class. `[Resource]` keeps tests that share something apart, `[ScheduleGroup]` with `MaxParallel` limits a group, and `Exclusive = true` runs a group with no other test beside it. [Scheduling groups and resources](../../docs/guide/scheduling-groups-and-resources.md) shows each.
 
+`Skip.When`, `Skip.Unless` and `Skip.Test` stop a test and report it as skipped with a reason. A failed check or a cleanup failure still reports the test as failed. [Test lifecycle](../../docs/guide/test-lifecycle.md#skip-a-test) gives the rules.
+
 ## Docs
 
 - [Getting started with VerificationGlue.Tests](../../docs/guide/getting-started-tests.md)

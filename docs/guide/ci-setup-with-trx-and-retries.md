@@ -1,6 +1,6 @@
 # CI setup with TRX and retries
 
-At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process, and selects tests by name, trait or schedule group with `--vg-filter`. You can also select tests with `--filter` and the VSTest filter syntax that xunit, NUnit and MSTest projects take.
+At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process, and selects tests by name, trait or schedule group with `--vg-filter`. You can also tell a skipped test from a passed one in the TRX report. You can also select tests with `--filter` and the VSTest filter syntax that xunit, NUnit and MSTest projects take.
 
 ## Add the extensions
 
@@ -197,6 +197,16 @@ xunit.v3 reads `--filter` with the same operators and precedence. It also compar
 ### Filter a solution that mixes runners
 
 `dotnet test --solution Shop.slnx --filter "FullyQualifiedName~Checkout"` passes the filter to each test project in the solution. A project in which the filter selects no test exits with code 8, so the solution run fails. Each runner does this, so a filter that selects tests in only some of the projects fails the run. Add `--ignore-exit-code 8` to pass such a run. With it, a run in which no project selects a test passes too.
+
+## Skipped tests
+
+A test that calls `Skip`, or that a custom scheduler does not run, is reported as skipped with its reason. The console prints the reason under the test's name. In the TRX file the result has the outcome `NotExecuted`, and its `Output/ErrorInfo/Message` element holds the reason. The `notExecuted` attribute of the TRX `Counters` element counts the skipped tests. A skipped test keeps the output it wrote before the skip, in `Output/StdOut`.
+
+The retry extension does not run a skipped test again, because a skip is not a failure.
+
+A run in which every test is skipped passes with exit code 0. A CI job that must notice it can pass `--minimum-expected-tests` with the number of tests that should run. It counts only the tests that ran, so a run in which every test skips fails it with exit code 9. The job can also read the `executed` and `notExecuted` counters of the TRX file.
+
+`test/VerificationGlue.Tests.Specs/SkipSpecs.cs` checks the TRX content, the retry and both exit codes. [Skip a test](test-lifecycle.md#skip-a-test) describes when a test is skipped.
 
 ## Next
 

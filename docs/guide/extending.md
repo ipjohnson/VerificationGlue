@@ -125,6 +125,8 @@ public sealed class LogMiddleware : ITestMiddleware
 
 `[Use<T>]` can go on the assembly, a class or a method, more than once. Middleware from the assembly runs outside middleware from the class, which runs outside middleware from the method. An exception that `next` throws reaches the middleware, and the runner reports it whether or not the middleware catches it. An exception the middleware throws on leaving is reported after it.
 
+A test that calls `Skip` throws `SkipException`, and the exception passes through middleware as any other exception does. A middleware that catches exceptions should let `SkipException` through. When it throws another exception in its place, such as one that wraps it, the test is reported as failed and not as skipped. A middleware can also call `Skip` before it calls `next`, to skip the test. [Skip a test](test-lifecycle.md#skip-a-test) gives the rules.
+
 ## Scope listeners
 
 An attribute that implements `ITestScopeListener` is told when each scope it applies to is created and before it is disposed. An assembly attribute hears about the assembly scope, each class scope and each test scope. A class attribute hears about its class scope and its test scopes.

@@ -1,6 +1,6 @@
 # Test lifecycle
 
-At the end of this page you know when the runner creates and disposes each scope, container and test class, and how it reports a test that fails more than once.
+At the end of this page you know when the runner creates and disposes each scope, container and test class, how it reports a test that fails more than once, and how it reports a test that skips.
 
 ## Scopes
 
@@ -144,10 +144,57 @@ A failed `Check` or a cleanup failure fails a test that otherwise passed. `Check
 
 A class or assembly scope that fails to dispose is reported as a failed node of its own, such as `Shop.OrderTests#class-scope`.
 
+## Skip a test
+
+`Skip.When(condition, reason)`, `Skip.Unless(condition, reason)` and `Skip.Test(reason)` stop the test and report it as skipped with the reason. They throw `SkipException`. The runner still runs every cleanup step, and the skipped result keeps the test's output and timing. [Migrate from xunit](migrate-from-xunit.md#skipped-tests) shows each call.
+
+A failure beats a skip. The test is reported as failed, with the failure and without the skip, when it also has one of these:
+
+- a `Check` that failed before the skip
+- another exception, such as one that middleware throws on leaving
+- a failure while the runner disposes the test class, the test scope or the test's container
+
+A skip can come from anywhere the test's setup runs code. A skip from the test class constructor, from middleware, from a parameter provider or while the test's container is built skips that test. Each data row is its own test, so a skip in one row leaves the other rows to run.
+
+A skip while a class or assembly scope is created skips every test of that scope with the reason, and nothing is reported as failed. That includes a scope listener's `OnCreatedAsync` and the build of a class or assembly container. This class container skips its class when its database is not set:
+
+<!-- snippet: tests-skip-shared-container -->
+<a id='snippet-tests-skip-shared-container'></a>
+```cs
+/// <summary>Builds the class's container only when <c>ORDER_DATABASE_URL</c> names a database.</summary>
+public sealed class OrderDatabaseBootstrap : ITestContainerBootstrap
+{
+    public static ValueTask<ITestContainer> BuildAsync(TestContainerContext context)
+    {
+        var url = Environment.GetEnvironmentVariable("ORDER_DATABASE_URL");
+        Skip.Unless(url is not null, "Set ORDER_DATABASE_URL to run the order database tests.");
+
+        var services = new ServiceCollection();
+        services.AddSingleton<IOrderStore, InMemoryOrderStore>();
+        return new(new ServiceProviderContainer(services.BuildServiceProvider()));
+    }
+}
+
+[Container<OrderDatabaseBootstrap>(Scope = ContainerScope.Class)]
+public partial class OrderDatabaseTests
+{
+    [VerifyTest]
+    public void Starts_empty(IOrderStore store) => Verify(store.Orders.Count == 0);
+}
+```
+<sup><a href='/samples/TestsContainers/SkipTests.cs#L7-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-skip-shared-container' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The runner builds a shared container once, so the bootstrap runs once and each test of the class is reported as skipped with its reason.
+
+A skipped test is not retried. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#skipped-tests) shows how a skip appears in the TRX file and why a run of skipped tests passes.
+
+`test/VerificationGlue.Tests.Specs/SkipSpecs.cs` checks each rule in this section against `test/VerificationGlue.Tests.Fixture/SkipTests.cs`.
+
 ## Failures outside the test
 
 - An attribute constructor that throws fails only the scope that owns it. A failing class attribute fails every test of that class with `The class scope Shop.OrderTests could not be created:` and the attribute's message. Tests in other classes still run.
-- A class or assembly container that fails to build fails each test that uses it, with the scope named in the message. The runner does not try to build it again.
+- A class or assembly container that fails to build fails each test that uses it, with the scope named in the message. The runner does not try to build it again. A container that skips while it is built skips those tests instead, as [Skip a test](#skip-a-test) describes.
 - When the run is cancelled during setup, such as by `--timeout`, the runner disposes what setup created, including the test scope's listeners and the class container, and starts no more tests.
 - A cancelled run is reported as aborted with exit code 3. MTP drops the results that arrive after the cancellation, so a test or scope that fails after it, such as in cleanup, is not in the TRX file or the summary's counts. The runner writes those failures to the console output instead, under the test or scope they belong to and in the order they happened. Each failure's stack trace follows its type and message:
 

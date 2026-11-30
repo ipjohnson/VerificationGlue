@@ -34,7 +34,7 @@ public class SchedulerSpecs
         var results = Run(null);
 
         Assert.Equal(Tests, results.Keys.Order());
-        Assert.All(Tests, name => Assert.Equal("Passed", results[name]));
+        Assert.All(Tests, name => Assert.Equal("Passed", results[name].Outcome));
     }
 
     [Fact]
@@ -43,17 +43,17 @@ public class SchedulerSpecs
         var first = Run("0/2");
         var second = Run("1/2");
 
-        var ranFirst = first.Where(result => result.Value == "Passed").Select(result => result.Key).ToHashSet();
-        var ranSecond = second.Where(result => result.Value == "Passed").Select(result => result.Key).ToHashSet();
+        var ranFirst = first.Where(result => result.Value.Outcome == "Passed").Select(result => result.Key).ToHashSet();
+        var ranSecond = second.Where(result => result.Value.Outcome == "Passed").Select(result => result.Key).ToHashSet();
         Assert.Equal(4, ranFirst.Count);
         Assert.Equal(4, ranSecond.Count);
         Assert.Empty(ranFirst.Intersect(ranSecond));
-        Assert.All(Tests.Except(ranFirst), name => Assert.Equal("NotExecuted", first[name]));
-        Assert.All(Tests.Except(ranSecond), name => Assert.Equal("NotExecuted", second[name]));
+        Assert.All(Tests.Except(ranFirst), name => Assert.Equal(("NotExecuted", "The test scheduler did not run this test."), first[name]));
+        Assert.All(Tests.Except(ranSecond), name => Assert.Equal(("NotExecuted", "The test scheduler did not run this test."), second[name]));
     }
 
-    /// <summary>Runs the sample with <c>VG_SHARD</c> and returns each test's TRX outcome by name.</summary>
-    private static Dictionary<string, string> Run(string? shard)
+    /// <summary>Runs the sample with <c>VG_SHARD</c> and returns each test's TRX outcome and message by name.</summary>
+    private static Dictionary<string, (string Outcome, string Message)> Run(string? shard)
     {
         var output = Built.Value;
         var results = Directory.CreateTempSubdirectory("vg-shard-");
@@ -70,7 +70,9 @@ public class SchedulerSpecs
             XNamespace trx = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
             return XDocument.Load(Path.Combine(results.FullName, "shard.trx"))
                 .Descendants(trx + "UnitTestResult")
-                .ToDictionary(test => test.Attribute("testName")!.Value, test => test.Attribute("outcome")!.Value);
+                .ToDictionary(
+                    test => test.Attribute("testName")!.Value,
+                    test => (test.Attribute("outcome")!.Value, test.Descendants(trx + "Message").FirstOrDefault()?.Value ?? ""));
         }
         finally
         {

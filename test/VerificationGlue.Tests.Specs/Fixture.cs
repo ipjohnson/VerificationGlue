@@ -28,6 +28,10 @@ internal static class Fixture
     /// <summary>Runs the fixture executable with <paramref name="arguments"/>.</summary>
     public static ProcessResult Run(params string[] arguments) => Process(Executable, OutputDirectory, new Dictionary<string, string>(), arguments);
 
+    /// <summary>Runs the fixture executable with <paramref name="arguments"/> and <paramref name="environment"/>.</summary>
+    public static ProcessResult Run(IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
+        Process(Executable, OutputDirectory, environment, arguments);
+
     /// <summary>
     /// Runs the fixture executable with <paramref name="arguments"/> and <c>VG_FIXTURE_LOG</c> set to a
     /// new file, and returns the lines the fixture logged with the result.

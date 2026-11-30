@@ -49,6 +49,36 @@ public partial class PricingTests
     #endregion
 }
 
+public partial class EnvironmentTests
+{
+    #region migrate-from-xunit-skip-unless-after
+    [VerifyTest]
+    public void Refunds_through_the_sandbox()
+    {
+        var url = Sandbox.Url;
+        Skip.Unless(url is not null, "Set PAYMENTS_SANDBOX_URL to run the sandbox tests.");
+        Verify(url.StartsWith("https://", StringComparison.Ordinal));
+    }
+    #endregion
+
+    #region migrate-from-xunit-skip-when-after
+    [VerifyTest]
+    public void Writes_unix_line_endings()
+    {
+        Skip.When(OperatingSystem.IsWindows(), "Windows writes CRLF line endings.");
+        Verify(Environment.NewLine == "\n");
+    }
+    #endregion
+
+    #region migrate-from-xunit-skip-after
+    [VerifyTest]
+    public void Pays_with_a_gift_card()
+    {
+        Skip.Test("Gift cards are not supported yet.");
+    }
+    #endregion
+}
+
 #region migrate-from-xunit-context-after
 public partial class ReceiptTests
 {

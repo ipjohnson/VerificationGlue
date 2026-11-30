@@ -57,6 +57,9 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Collection]` with `DisableParallelization = true` | `[ScheduleGroup(name, MaxParallel = 1, Exclusive = true)]` |
 | `[Trait]` | `[Trait]` |
 | `IClassFixture<T>` | `[Container<T>]` with class scope |
+| `Assert.Skip(reason)` | `Skip.Test(reason)` |
+| `Assert.SkipWhen(condition, reason)` | `Skip.When(condition, reason)` |
+| `Assert.SkipUnless(condition, reason)` | `Skip.Unless(condition, reason)` |
 
 Put `using VerificationGlue.Tests;` in each test file, or add it as a global using.
 
@@ -179,7 +182,7 @@ public class ReceiptTests(ITestOutputHelper output)
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L51-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L81-L93' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: migrate-from-xunit-context-after -->
@@ -197,7 +200,7 @@ public partial class ReceiptTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L52-L64' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L82-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A test takes the built-in values it needs, such as `CancellationToken`, `ITestOutput` and `TestContext`, as parameters after its row values. [Parameters and where they come from](test-parameters.md#built-in-values) lists them. Prefer a parameter in a test, and pass the value on to a helper method you call.
@@ -224,7 +227,7 @@ public class ReceiptLogTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L112-L129' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L142-L159' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 reads `VerificationGlue.Tests.TestContext.Current` instead:
@@ -250,7 +253,7 @@ public partial class ReceiptLogTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L110-L128' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L140-L158' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Tests that must not overlap
@@ -284,7 +287,7 @@ public class RestockTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L65-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L95-L117' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: migrate-from-xunit-collection-after -->
@@ -312,7 +315,7 @@ public partial class RestockTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L66-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L96-L118' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 To run all the tests of a class one at a time, put the class in a schedule group with `MaxParallel = 1`. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes both.
@@ -345,7 +348,7 @@ public class TaxTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L89-L110' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L119-L140' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Put the classes in a schedule group with `Exclusive = true`. An exclusive group starts after every other group has finished, and no test of another group starts while it runs. `MaxParallel = 1` also runs its own tests one at a time, as xunit does:
@@ -371,7 +374,7 @@ public partial class TaxTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L90-L108' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L120-L138' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The group needs no `[RunAfter]`, and a group added later does not run beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-group-alone) describes exclusive groups.
@@ -412,7 +415,95 @@ A class fixture becomes a container that the class shares. [Containers and scope
 
 ## Skipped tests
 
-`VerificationGlue.Tests` has no `Skip`. Delete a test that should not run. A test that must not run in some environments returns early, as `test/Generator.Harness.Specs/SnapshotSpecs.cs` does when snapshots are being accepted.
+A test that calls `Skip` stops there and is reported as skipped with its reason. Replace each `Assert.Skip` call with the `Skip` call of the same form. Do not replace it with an early `return`, because a test that returns is reported as passed.
+
+`Assert.SkipUnless` becomes `Skip.Unless`:
+
+<!-- snippet: migrate-from-xunit-skip-unless-before -->
+<a id='snippet-migrate-from-xunit-skip-unless-before'></a>
+```cs
+[Fact]
+public void Refunds_through_the_sandbox()
+{
+    var url = Sandbox.Url;
+    Assert.SkipUnless(url is not null, "Set PAYMENTS_SANDBOX_URL to run the sandbox tests.");
+    Assert.StartsWith("https://", url);
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L53-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-unless-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: migrate-from-xunit-skip-unless-after -->
+<a id='snippet-migrate-from-xunit-skip-unless-after'></a>
+```cs
+[VerifyTest]
+public void Refunds_through_the_sandbox()
+{
+    var url = Sandbox.Url;
+    Skip.Unless(url is not null, "Set PAYMENTS_SANDBOX_URL to run the sandbox tests.");
+    Verify(url.StartsWith("https://", StringComparison.Ordinal));
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L54-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-unless-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Skip.Unless` tells the compiler that the condition holds after the call, so `url` is not null on the next line.
+
+`Assert.SkipWhen` becomes `Skip.When`:
+
+<!-- snippet: migrate-from-xunit-skip-when-before -->
+<a id='snippet-migrate-from-xunit-skip-when-before'></a>
+```cs
+[Fact]
+public void Writes_unix_line_endings()
+{
+    Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows writes CRLF line endings.");
+    Assert.Equal("\n", Environment.NewLine);
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L63-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-when-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: migrate-from-xunit-skip-when-after -->
+<a id='snippet-migrate-from-xunit-skip-when-after'></a>
+```cs
+[VerifyTest]
+public void Writes_unix_line_endings()
+{
+    Skip.When(OperatingSystem.IsWindows(), "Windows writes CRLF line endings.");
+    Verify(Environment.NewLine == "\n");
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L64-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-when-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Assert.Skip` becomes `Skip.Test`:
+
+<!-- snippet: migrate-from-xunit-skip-before -->
+<a id='snippet-migrate-from-xunit-skip-before'></a>
+```cs
+[Fact]
+public void Pays_with_a_gift_card()
+{
+    Assert.Skip("Gift cards are not supported yet.");
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L72-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: migrate-from-xunit-skip-after -->
+<a id='snippet-migrate-from-xunit-skip-after'></a>
+```cs
+[VerifyTest]
+public void Pays_with_a_gift_card()
+{
+    Skip.Test("Gift cards are not supported yet.");
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L73-L79' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The console prints the reason under the test's name, and the TRX file gives the test the outcome `NotExecuted` with the reason as its message. A failure beats a skip. A check that failed before the skip, or a failure while the runner disposes the test, reports the test as failed. [Test lifecycle](test-lifecycle.md#skip-a-test) gives the rules.
 
 ## Keep xunit's Assert
 

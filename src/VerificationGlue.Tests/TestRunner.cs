@@ -96,7 +96,9 @@ internal sealed class TestRunner
 
         context?.End();
         _sharedOutput.Target = null;
-        return new TestOutcome(failures, output.ToString());
+        var skip = failures.OfType<SkipException>().FirstOrDefault();
+        failures.RemoveAll(failure => failure is SkipException);
+        return new TestOutcome(failures, output.ToString(), failures.Count == 0 ? skip?.Reason : null);
     }
 
     /// <summary>Disposes the test's class scope when <paramref name="test"/> was its last selected test.</summary>
@@ -446,8 +448,14 @@ internal sealed class TestRunner
         }
     }
 
-    private static TestScopeException ScopeFailed(TestScope scope, string what, Exception failure) =>
-        new($"The {scope.Kind.ToString().ToLowerInvariant()} scope {scope.Uid} {what}: {failure.Message}", failure);
+    /// <summary>
+    /// The exception for each test of a scope that failed. A scope skipped with <see cref="Skip"/> skips
+    /// each of its tests with the same reason.
+    /// </summary>
+    private static Exception ScopeFailed(TestScope scope, string what, Exception failure) =>
+        failure is SkipException skip
+            ? new SkipException(skip.Reason, skip)
+            : new TestScopeException($"The {scope.Kind.ToString().ToLowerInvariant()} scope {scope.Uid} {what}: {failure.Message}", failure);
 
     /// <summary>The output of a class or assembly scope, which goes to the test whose code writes to it.</summary>
     private sealed class ForwardingOutput : ITestOutput
@@ -464,8 +472,11 @@ internal sealed class TestRunner
     }
 }
 
-/// <summary>The failures of one test, in the order they happened, and its output.</summary>
-internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, string Output);
+/// <summary>
+/// The failures of one test, in the order they happened, and its output. <see cref="SkipReason"/> is
+/// set when the test skipped and nothing failed.
+/// </summary>
+internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, string Output, string? SkipReason = null);
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>
 internal sealed record ScopeFailure(TestScope Scope, IReadOnlyList<Exception> Failures);
