@@ -15,7 +15,8 @@ namespace VerificationGlue.Mocks.Generator;
 /// Generates a mock class for each type named in <c>Mock.Of&lt;T&gt;()</c>, <c>[Mock]</c> or
 /// <c>[assembly: GenerateMock(typeof(T))]</c> and for the recursive mocks their members return up to
 /// <c>VerificationGlueMocksRecursionDepth</c>, a module initializer that registers them, and one
-/// file of <c>Arg</c> interceptors per source file. Diagnostics come from <see cref="MockAnalyzer"/>,
+/// file of <c>Arg</c> interceptors per source file. With DependencyModules.Testing it also writes
+/// <c>VerificationGlueMockSupportAttribute</c> (<see cref="MockSupportEmitter"/>). Diagnostics come from <see cref="MockAnalyzer"/>,
 /// so no model here holds a location.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
@@ -26,6 +27,7 @@ public sealed class MockGenerator : IIncrementalGenerator
     public const string RegistryStep = "Registry";
     public const string ArgSitesStep = "ArgSites";
     public const string ArgFilesStep = "ArgFiles";
+    public const string MockSupportStep = "MockSupport";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -122,6 +124,18 @@ public sealed class MockGenerator : IIncrementalGenerator
 
         context.RegisterSourceOutput(argFiles, static (output, file) =>
             output.AddSource(ArgInterceptorEmitter.HintName(file.FilePath), ArgInterceptorEmitter.Emit(file)));
+
+        var mockSupport = context.CompilationProvider
+            .Select(static (compilation, _) => MockSupportEmitter.ShouldEmit(compilation))
+            .WithTrackingName(MockSupportStep);
+
+        context.RegisterSourceOutput(mockSupport, static (output, emit) =>
+        {
+            if (emit)
+            {
+                output.AddSource(MockSupportEmitter.HintName, MockSupportEmitter.Source);
+            }
+        });
     }
 
     private static MockModel? FromCall(GeneratorSyntaxContext syntax, CancellationToken token) =>

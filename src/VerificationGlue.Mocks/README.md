@@ -2,7 +2,7 @@
 
 # VerificationGlue.Mocks
 
-Source-generated mocks for .NET tests, with NSubstitute-style setup and a typed setup surface. The generator writes each mock at build time, so mocks work under Native AOT and trimming. They work in xunit, NUnit, MSTest, TUnit and plain application code. The package is a preview, released as 0.x.
+Source-generated mocks for .NET tests, with NSubstitute-style setup and a typed setup surface. The generator writes each mock at build time, so mocks work under Native AOT and trimming. They work in xunit, NUnit, MSTest, TUnit, DependencyModules' runners and plain application code. The package is a preview, released as 0.x.
 
 ## Install
 
@@ -57,7 +57,7 @@ Verify(calc.Calls().Reset() == 0);
 
 ## Mocks as test parameters
 
-`Mock.Of<T>()` needs no hook. A test parameter marked `[Mock]` needs a short hook for its framework. Copy the one you need into the test project. CI runs each hook in a test project under `samples/`.
+`Mock.Of<T>()` needs no hook. A test parameter marked `[Mock]` needs a short hook for its framework. Copy the one you need into the test project. CI runs each hook in a test project under `samples/`. DependencyModules needs no copied hook, because the generator writes it.
 
 ### xunit v3
 
@@ -223,6 +223,36 @@ public async Task Bill_with_mock_parameters([Mock] IPriceList prices, [Mock] IRe
 ```
 <sup><a href='/samples/MocksInTUnit/InvoiceTests.cs#L23-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-parameter-in-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+### DependencyModules.xUnit, DependencyModules.NUnit and `TestParameterResolver`
+
+When the project references DependencyModules.Testing, the generator writes `VerificationGlueMockSupportAttribute`, an `IMockSupportAttribute` over `MockRegistry.Create(Type)`. Apply it to the assembly, a class or a method:
+
+<!-- snippet: mocks-support-dependency-modules -->
+<a id='snippet-mocks-support-dependency-modules'></a>
+```cs
+[assembly: VerificationGlueMockSupport]
+```
+<sup><a href='/samples/MocksInDependencyModulesXunit/OrderServiceTests.cs#L7-L9' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-support-dependency-modules' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A DependencyModules.Testing `[Mock]` parameter then gets a generated mock:
+
+<!-- snippet: mocks-in-dependency-modules-xunit -->
+<a id='snippet-mocks-in-dependency-modules-xunit'></a>
+```cs
+[ModuleTest(typeof(SutModule))]
+public void Create_stamps_the_order_with_the_clock([Mock] IClock clock, OrderService sut)
+{
+    clock.Now.Returns(new DateTime(2026, 11, 30));
+
+    Assert.Equal(new DateTime(2026, 11, 30), sut.Create(quantity: 1, price: 1).Created);
+}
+```
+<sup><a href='/samples/MocksInDependencyModulesXunit/OrderServiceTests.cs#L15-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-in-dependency-modules-xunit' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The generator writes a mock for each `[Mock]` parameter's type. Add `[assembly: GenerateMock(typeof(T))]` only for a type that the attribute is asked for and that no `[Mock]` parameter and no `Mock.Of<T>()` names.
 
 ## Docs
 

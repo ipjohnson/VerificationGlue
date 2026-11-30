@@ -56,7 +56,7 @@ Keep the reference to the project that declares the modules, and keep `Dependenc
 | `[ModuleTest(typeof(SutModule))]` | `[VerifyTest]` with `[Container<SutModule>]` or `[SutModule]` |
 | `[ModuleTest]` with module attributes | `[VerifyTest]` with the same module attributes |
 | `[ModuleTest(typeof(A), typeof(B))]` | `[VerifyTest]` with `[Container<A>]` and `[B]`, or `[A]` and `[B]` |
-| `[NSubstituteSupport]`, `[MoqSupport]` or `[FakeItEasySupport]` | Nothing. `[Mock]` gives a VerificationGlue mock. |
+| `[NSubstituteSupport]`, `[MoqSupport]` or `[FakeItEasySupport]` | Nothing on a `[VerifyTest]`. `[Mock]` gives a VerificationGlue mock. Code that calls `TestParameterResolver` and a test still on `[ModuleTest]` use the generated `[VerificationGlueMockSupport]`. |
 | `[InlineData]` | `[Row]` |
 | `[MemberData]` or `[ClassData]` | `[RowSource]` |
 | `ITestCaseInfo` | a `TestContext` parameter |
@@ -223,6 +223,8 @@ public void Create_stamps_the_order_with_the_clock([Mock] IClock clock, OrderSer
 
 The file imports `VerificationGlue.Mocks` for `Returns` and `DependencyModules.Testing.Attributes` for `[TestExport]`. `[Mock]` still compiles, because VerificationGlue.Tests adds a global `MockAttribute` alias. [`[Mock]` from either package](dependency-modules.md#mock-from-either-package) describes it. The setup calls move from NSubstitute to VerificationGlue.Mocks. [Migrate from NSubstitute](migrate-from-nsubstitute.md) maps them.
 
+Some code still asks DependencyModules for a `[Mock]` parameter's mock: a test that stays on `[ModuleTest]` during the move, and a test that calls `TestParameterResolver` itself. Replace `[NSubstituteSupport]` there with `[VerificationGlueMockSupport]`. The VerificationGlue.Mocks generator writes that attribute into each project that references DependencyModules.Testing, so the project declares no attribute class of its own. Delete a `VerificationGlueMockSupportAttribute` that the project wrote itself, or `[VerificationGlueMockSupport]` is CS0104 in a file that imports both namespaces. [Call `TestParameterResolver` yourself](dependency-modules.md#call-testparameterresolver-yourself) shows the attribute, and which types need `[assembly: GenerateMock]`.
+
 ## Rows
 
 <!-- snippet: migrate-from-dependencymodules-xunit-rows-before -->
@@ -346,7 +348,7 @@ public partial class StoreTests(IOrderStore store)
 
 ## What VerificationGlue does not support
 
-- **NSubstitute, Moq and FakeItEasy support.** A `[Mock]` parameter always gets a VerificationGlue mock. An `IMockSupportAttribute` such as `[NSubstituteSupport]` still runs as a setup attribute, but it never creates a `[Mock]` parameter's mock. Move the setup and the checks to VerificationGlue.Mocks.
+- **NSubstitute, Moq and FakeItEasy support.** A `[Mock]` parameter always gets a VerificationGlue mock. An `IMockSupportAttribute` such as `[NSubstituteSupport]` still runs as a setup attribute, but it never creates a `[Mock]` parameter's mock. Move the setup and the checks to VerificationGlue.Mocks. Where DependencyModules itself creates the mock, `[VerificationGlueMockSupport]` supplies a VerificationGlue mock, as [Mocks](#mocks) describes.
 - **Environments and startup attributes in a shared container.** A container shared with `Scope = ContainerScope.Class` or `Scope = ContainerScope.Assembly` is built before any test, so it uses the default environment and runs no `ITestStartupAttribute`. A `[Shared]` service can come from another environment than the test declares. Each test's child uses the test's environment. [Environments](dependency-modules.md#environments) shows it.
 - **DependencyModules parameter attributes on constructor parameters.** A test class constructor parameter gets a registered service or a mock. Its `[InjectValues]` and other `ITestParameterValueProvider` attributes do not run. Move such a parameter to the test method.
 - **xUnit types.** `ITestCaseInfo`, `IXunitTestMethodContext`, xUnit's data attributes and `TheoryDataRow` do not apply. The tables above give the replacements.

@@ -29,6 +29,7 @@
     <Project Path="samples/MigrateFromNSubstitute/Before/MigrateFromNSubstitute.Before.csproj" />
     <Project Path="samples/MigrateFromXunitAssert/Store/Store.csproj" />
     <Project Path="samples/MocksGuide/MocksGuide.csproj" />
+    <Project Path="samples/MocksInDependencyModulesXunit/MocksInDependencyModulesXunit.csproj" />
     <Project Path="samples/MocksInMSTest/MocksInMSTest.csproj" />
     <Project Path="samples/MocksInNUnit/MocksInNUnit.csproj" />
     <Project Path="samples/MocksInTUnit/MocksInTUnit.csproj" />
