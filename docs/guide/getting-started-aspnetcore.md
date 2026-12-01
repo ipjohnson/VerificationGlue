@@ -15,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IOrderStore, OrderStore>();
 builder.Services.AddControllers();
+builder.Services.AddApiKeyAuthentication();
 
 var app = builder.Build();
 
@@ -34,7 +35,7 @@ app.MapControllers();
 
 app.Run();
 ```
-<sup><a href='/samples/ShopApi/Program.cs#L4-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/ShopApi/Program.cs#L4-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: shop-api-controller -->
@@ -48,7 +49,7 @@ public sealed class ClockController(IClock clock) : ControllerBase
     public DateTime Get() => clock.Now;
 }
 ```
-<sup><a href='/samples/ShopApi/Shop.cs#L52-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-controller' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/ShopApi/Shop.cs#L53-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-controller' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The app needs no change for its tests. It does not declare `public partial class Program`, and it does not give the test project access to its internals.
@@ -200,6 +201,7 @@ The app's log at level `Information` and above goes to the test's output, after 
 - [Configure the app for a test](configure-the-app-for-a-test.md)
 - [Test an app on a real port](test-an-app-on-a-real-port.md)
 - [Share an app across a class](share-an-app-across-a-class.md)
+- [Sign in a test user](sign-in-a-test-user.md)
 - [Generated entry types](generated/web-app-entry.md)
 - [Migrate from WebApplicationFactory](migrate-from-webapplicationfactory.md)
 - [Containers and scopes](containers-and-scopes.md)

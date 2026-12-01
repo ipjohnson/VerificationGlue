@@ -6,6 +6,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IOrderStore, OrderStore>();
 builder.Services.AddControllers();
+builder.Services.AddApiKeyAuthentication();
 
 var app = builder.Build();
 
