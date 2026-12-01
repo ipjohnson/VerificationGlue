@@ -6,11 +6,30 @@ using MockSweep;
 namespace VerificationGlue.Mocks.Generator.Specs;
 
 /// <summary>
-/// Snapshots of the generated mock for <c>IPriceList</c> in <c>samples/Billing</c>.
-/// <c>docs/guide/generated/mocks.md</c> shows these snapshots.
+/// Snapshots of the generated mock for <c>IPriceList</c> in <c>samples/Billing</c>, and of the
+/// <c>Arg</c> interceptors of a test file that uses it.
+/// <c>docs/guide/generated/mocks.md</c> shows the mock and registry snapshots.
 /// </summary>
 public class GeneratedCodeSpecs
 {
+    private const string PriceTests = """
+        using VerificationGlue.Mocks;
+
+        static class PriceTests
+        {
+            static void Run(Billing.IReceipts receipts)
+            {
+                var prices = Mock.Of<Billing.IPriceList>();
+                prices.PriceOf(Arg.Any<string>()).Returns(3);
+                prices.PriceOf(Arg.Is<string>(sku => sku.Length > 0)).Returns(4);
+                prices.PriceOf(Arg.Is("a")).Returns(5);
+                prices.PriceOfAsync(Arg.Do<string>(sku => { }));
+                receipts.Send("customer", Arg.Any<int>());
+                receipts.Send(Arg.Any<string>(), Arg.Any<int>());
+            }
+        }
+        """;
+
     private static readonly Lazy<GeneratorDriverRunResult> Result = new(Generate);
 
     [VerifyTest]
@@ -20,6 +39,10 @@ public class GeneratedCodeSpecs
     [VerifyTest]
     public void Registry_for_the_billing_sample() =>
         Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Registry_for_the_billing_sample), Source(RegistryEmitter.HintName));
+
+    [VerifyTest]
+    public void Arg_interceptors_for_a_billing_test() =>
+        Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Arg_interceptors_for_a_billing_test), Source(ArgInterceptorEmitter.HintName("PriceTests.cs")));
 
     private static string Source(string hintName) =>
         Result.Value.Results.Single().GeneratedSources.Single(source => source.HintName == hintName).SourceText.ToString();
@@ -34,6 +57,7 @@ public class GeneratedCodeSpecs
                 CSharpSyntaxTree.ParseText(File.ReadAllText(billing), parseOptions, "Billing.cs"),
                 CSharpSyntaxTree.ParseText("global using System; global using System.Linq; global using System.Threading.Tasks;", parseOptions, "ImplicitUsings.cs"),
                 CSharpSyntaxTree.ParseText("static class Uses { static object Price() => VerificationGlue.Mocks.Mock.Of<Billing.IPriceList>(); }", parseOptions, "Uses.cs"),
+                CSharpSyntaxTree.ParseText(PriceTests, parseOptions, "PriceTests.cs"),
             ],
             ShapeCase.FrameworkReferences.Append(MockCompiler.RuntimeReference),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
