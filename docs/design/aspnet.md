@@ -252,7 +252,7 @@ The app's log reaches the test's output through the logger provider. The spike's
   - A test-scoped container gets a null `TestContainerContext.Parent`.
   - `TestScope` holds no state, and the runner creates the attributes again for each scope, so an `ITestScopeListener` on the assembly scope cannot hand a value to a test scope without a static field.
 
-  The core needs a place for a scope to hold a value that narrower scopes can read. The database itself stays outside the package. A test can set a fixed connection string with `[AppSetting]` in the meantime.
+  The core needs a place for a scope to hold a value that narrower scopes can read. The database itself stays outside the package. A test can set a fixed connection string with `[AppSetting]` in the meantime. [Fixtures, pools and leases](fixtures-and-leases.md) is the design for it.
 - **A per-test mock under a shared app.** VGT0008 stays.
 - **Authentication.** The package has no helper for a test user. A test can add a scheme with a `[Mock]` of the app's own abstraction, or set the header on its `HttpClient`.
 - **Capturing the app's standard error.** See above.
