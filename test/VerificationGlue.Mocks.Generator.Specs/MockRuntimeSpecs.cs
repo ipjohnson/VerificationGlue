@@ -1,5 +1,5 @@
 using System.Reflection;
-using Generator.Harness;
+using VerificationGlue.Generators.Testing;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using MockSweep;

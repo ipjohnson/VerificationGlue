@@ -5,6 +5,6 @@
     <ProjectReference Include="../../src/VerificationGlue.CodeFixes/VerificationGlue.CodeFixes.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
-    <ProjectReference Include="../Generator.Harness/Generator.Harness.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
   </ItemGroup>
 </Project>

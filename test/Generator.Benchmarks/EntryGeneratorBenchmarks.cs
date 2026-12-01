@@ -1,5 +1,5 @@
 using BenchmarkDotNet.Attributes;
-using Generator.Harness;
+using VerificationGlue.Generators.Testing;
 using Microsoft.CodeAnalysis;
 
 namespace Generator.Benchmarks;

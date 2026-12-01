@@ -127,7 +127,7 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # The five packages target net10.0 and net8.0. This job builds the samples and their runtime specs for net8.0
+  # The six packages target net10.0 and net8.0. This job builds the samples and their runtime specs for net8.0
   # and runs them on .NET 8. The samples compile with C# 12 there, the default of a .NET 8 project.
   # VerificationGlue.Tests.Specs and VerificationGlue.Tests.AspNetCore.Specs build their fixtures and the
   # samples they run for their own framework.

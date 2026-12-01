@@ -1,6 +1,6 @@
 # VerificationGlue repository
 
-> Four .NET packages for tests: `VerificationGlue` for assertions with generated failure messages, `VerificationGlue.Mocks` for source-generated mocks, `VerificationGlue.Tests` for a test runner, and `VerificationGlue.Tests.AspNetCore` for testing an ASP.NET Core app from a test parameter. `VerificationGlue.Tests.AspNetCore` starts an app for each test. Its later phases are designed in `docs/design/aspnet.md` and are not built yet.
+> Six .NET packages for tests: `VerificationGlue` for assertions with generated failure messages, `VerificationGlue.Mocks` for source-generated mocks, `VerificationGlue.Tests` for a test runner, `VerificationGlue.Tests.AspNetCore` for testing an ASP.NET Core app from a test parameter, `VerificationGlue.Tests.DependencyInjection` for a service collection in each test, and `VerificationGlue.Generators.Testing` for testing an incremental source generator. `VerificationGlue.Tests.AspNetCore` starts an app for each test. Its later phases are designed in `docs/design/aspnet.md` and are not built yet.
 
 ## Packages
 
@@ -8,6 +8,8 @@
 - [VerificationGlue.Mocks](src/VerificationGlue.Mocks/README.md): `Mock.Of<T>()`, setups and call checks.
 - [VerificationGlue.Tests](src/VerificationGlue.Tests/llms.txt): `[VerifyTest]`, data rows, scheduling, containers and `[Mock]` parameters on Microsoft.Testing.Platform. The agent guide for writing tests and for moving them from xunit.
 - [VerificationGlue.Tests.AspNetCore](src/VerificationGlue.Tests.AspNetCore/llms.txt): `[WebAppEntry<Program>]` and `[WebApp<TEntry>]`. The agent guide for testing an ASP.NET Core app.
+- [VerificationGlue.Tests.DependencyInjection](src/VerificationGlue.Tests.DependencyInjection/llms.txt): `[ServiceCollection]` containers with the test's mocks.
+- [VerificationGlue.Generators.Testing](docs/guide/test-a-source-generator.md): `GeneratorDriverHarness`, `StepReasons` and `GeneratorSnapshot.Match` for the specs of an incremental source generator.
 
 ## Rules
 

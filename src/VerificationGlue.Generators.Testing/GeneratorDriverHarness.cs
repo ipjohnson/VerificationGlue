@@ -5,7 +5,7 @@ using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace Generator.Harness;
+namespace VerificationGlue.Generators.Testing;
 
 /// <summary>
 /// Runs one incremental generator over an in-memory compilation and keeps the driver between runs,
@@ -21,6 +21,11 @@ public sealed class GeneratorDriverHarness
     private CSharpCompilation compilation;
     private GeneratorDriver driver;
 
+    /// <summary>
+    /// Creates a harness for <paramref name="generator"/> with an empty compilation. Without
+    /// <paramref name="references"/> the compilation references <see cref="PlatformReferences.All"/>.
+    /// Without <paramref name="parseOptions"/> sources parse with the preview language version.
+    /// </summary>
     public GeneratorDriverHarness(IIncrementalGenerator generator, IEnumerable<MetadataReference>? references = null, CSharpParseOptions? parseOptions = null)
     {
         this.parseOptions = parseOptions ?? DefaultParseOptions;
@@ -66,6 +71,8 @@ public sealed class GeneratorDriverHarness
         return this;
     }
 
+    /// <summary>Removes the source file with this path.</summary>
+    /// <exception cref="ArgumentException">No source file has this path.</exception>
     public GeneratorDriverHarness WithoutSource(string path)
     {
         if (!trees.Remove(path, out var old))
@@ -77,6 +84,10 @@ public sealed class GeneratorDriverHarness
         return this;
     }
 
+    /// <summary>
+    /// Runs the generator over the current sources and references. The driver keeps the state of the
+    /// previous run, so the generator reuses each step output whose input did not change.
+    /// </summary>
     public GeneratorDriverRunResult Run()
     {
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out _);
@@ -110,6 +121,7 @@ public sealed class GeneratorDriverHarness
 /// <summary>The assemblies of the running .NET, as metadata references.</summary>
 public static class PlatformReferences
 {
+    /// <summary>The <c>System.*</c>, <c>mscorlib</c> and <c>netstandard</c> assemblies of the running .NET.</summary>
     public static IReadOnlyList<MetadataReference> All { get; } =
     [
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)

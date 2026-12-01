@@ -1,3 +1,5 @@
+using VerificationGlue.Generators.Testing;
+
 namespace Generator.Harness.Specs;
 
 public class SnapshotSpecs

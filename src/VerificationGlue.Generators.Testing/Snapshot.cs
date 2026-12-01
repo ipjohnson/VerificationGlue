@@ -6,7 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using Microsoft.CodeAnalysis;
 
-namespace Generator.Harness;
+namespace VerificationGlue.Generators.Testing;
 
 /// <summary>
 /// Compares text with a file named <c>Snapshots/{SpecsClass}.{Spec}.verified.txt</c> in the specs
@@ -15,9 +15,20 @@ namespace Generator.Harness;
 /// </summary>
 public static class Snapshot
 {
+    /// <summary>The environment variable that accepts the actual text when it is <c>1</c>.</summary>
     public const string AcceptVariable = "VERIFICATIONGLUE_ACCEPT_SNAPSHOTS";
+
+    /// <summary>
+    /// The key of the <see cref="AssemblyMetadataAttribute"/> that holds the directory of the specs
+    /// project. The package's <c>build/VerificationGlue.Generators.Testing.props</c> adds it.
+    /// </summary>
     public const string ProjectDirectoryKey = "VerificationGlue.ProjectDirectory";
 
+    /// <summary>
+    /// Compares <paramref name="actual"/> with the verified file of <paramref name="spec"/> in
+    /// <paramref name="specs"/>. Line endings do not count.
+    /// </summary>
+    /// <exception cref="SnapshotMismatchException">The text differs from the verified file, or the file does not exist.</exception>
     public static void Match(Type specs, string spec, string actual)
     {
         var directory = Path.Combine(ProjectDirectory(specs.Assembly), "Snapshots");
@@ -52,7 +63,7 @@ public static class Snapshot
 
     private static string ProjectDirectory(Assembly assembly) =>
         assembly.GetCustomAttributes<AssemblyMetadataAttribute>().SingleOrDefault(attribute => attribute.Key == ProjectDirectoryKey)?.Value
-        ?? throw new InvalidOperationException($"{assembly.GetName().Name} has no {ProjectDirectoryKey} assembly metadata. test/Directory.Build.props adds it to .Specs projects.");
+        ?? throw new InvalidOperationException($"{assembly.GetName().Name} has no {ProjectDirectoryKey} assembly metadata. A project that references the VerificationGlue.Generators.Testing package gets it from the package's build props.");
 
     private static string Normalize(string text) => text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
@@ -72,11 +83,14 @@ public static class Snapshot
     }
 }
 
+/// <summary>Thrown by <see cref="Snapshot.Match"/> when the text differs from the verified file.</summary>
+/// <param name="message">The first different line and the path of the received file.</param>
 public sealed class SnapshotMismatchException(string message) : Exception(message);
 
 /// <summary>Snapshots of a generator run: its diagnostics, then each generated file in output order.</summary>
 public static class GeneratorSnapshot
 {
+    /// <summary>The text of a run: each generator's diagnostics, then each generated file with its hint name.</summary>
     public static string Render(GeneratorDriverRunResult run)
     {
         var text = new StringBuilder();
@@ -99,6 +113,11 @@ public static class GeneratorSnapshot
         return text.ToString();
     }
 
+    /// <summary>
+    /// Compares <see cref="Render"/> of <paramref name="run"/> with
+    /// <c>Snapshots/{TSpecs}.{spec}.verified.txt</c>, where <paramref name="spec"/> defaults to the calling method.
+    /// </summary>
+    /// <exception cref="SnapshotMismatchException">The output differs from the verified file, or the file does not exist.</exception>
     public static void Match<TSpecs>(GeneratorDriverRunResult run, [CallerMemberName] string spec = "") =>
         Snapshot.Match(typeof(TSpecs), spec, Render(run));
 }

@@ -1,4 +1,4 @@
-using Generator.Harness;
+using VerificationGlue.Generators.Testing;
 
 namespace VerificationGlue.Generator.Specs;
 

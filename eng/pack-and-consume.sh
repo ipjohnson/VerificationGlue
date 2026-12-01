@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Packs the five packages into a local feed and checks them as a user would see them:
+# Packs the six packages into a local feed and checks them as a user would see them:
 #   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg, the package
-#      layout, one version for all five, the license, authors, copyright, icon, tags, release notes and a
+#      layout, one version for all six, the license, authors, copyright, icon, tags, release notes and a
 #      repository element with the commit in each nuspec, a README with no snippet HTML, version placeholder or relative link,
 #      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore and
-#      VerificationGlue.Tests.DependencyInjection, and no dependency on a DependencyModules package;
+#      VerificationGlue.Tests.DependencyInjection, a dependency of VerificationGlue.Generators.Testing on
+#      Microsoft.CodeAnalysis.CSharp only, and no dependency on a DependencyModules package;
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
 #      its own NuGet.config plus the local feed, builds, runs and
 #      publishes under Native AOT with warnings as errors without the global.json runner setting. dotnet test
@@ -25,11 +26,15 @@
 #      in samples/AppTestsAot/Shop, publishes under Native AOT with warnings as errors and runs its app
 #      tests on TestServer and Kestrel from the published binary. The JIT build then runs them, and the
 #      script records how long the runs take;
-#   7. all five packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
-#      TestHost of each framework, and the five samples above build with warnings as errors and run on
+#   7. samples/GeneratorConsumer, a generator and a specs project that references
+#      VerificationGlue.Generators.Testing and VerificationGlue.Tests, runs its caching and snapshot specs.
+#      A changed verified file fails the snapshot spec and writes the received file, and
+#      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes the output back as the verified file;
+#   8. all six packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
+#      TestHost of each framework, and the six samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
-#   8. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
-#   9. samples/SourceLinkConsumer, which references only VerificationGlue, finds the PDB of the assembly it
+#   9. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
+#  10. samples/SourceLinkConsumer, which references only VerificationGlue, finds the PDB of the assembly it
 #      loads in the .snupkg and maps each of its source files through Source Link to the file at the commit.
 # Extra arguments are passed to dotnet pack, for example -p:VersionSuffix=ci.42 or --no-build.
 # NATIVE_AOT=false skips each Native AOT publish and run, for a platform where the supported matrix in
@@ -57,7 +62,7 @@ dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@" 2>
 if grep -E ': warning ' "$work/pack.log"; then fail "the pack has a warning"; fi
 commit="$(git -C "$root" rev-parse HEAD)"
 
-packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection"
+packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Generators.Testing"
 version=""
 for package in $packages; do
   matches=("$feed/$package".[0-9]*.nupkg)
@@ -68,7 +73,7 @@ for package in $packages; do
   [ "$package_version" = "$version" ] || fail "$package has version $package_version, expected $version"
   [ -f "$feed/$package.$version.snupkg" ] || fail "$package $version has no .snupkg"
 done
-echo "All five packages have version $version"
+echo "All six packages have version $version"
 
 echo "== Package layout"
 expect_entry() {
@@ -81,6 +86,8 @@ for framework in net10.0 net8.0; do
   expect_entry VerificationGlue.Tests "lib/$framework/VerificationGlue.Tests.dll"
   expect_entry VerificationGlue.Tests.DependencyInjection "lib/$framework/VerificationGlue.Tests.DependencyInjection.dll"
   expect_entry VerificationGlue.Tests.AspNetCore "lib/$framework/VerificationGlue.Tests.AspNetCore.dll"
+  expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.dll"
+  expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.xml"
   for package in $packages; do
     unzip -Z1 "$feed/$package.$version.snupkg" | grep -x "lib/$framework/$package.pdb" > /dev/null \
       || fail "the .snupkg of $package does not contain lib/$framework/$package.pdb"
@@ -105,6 +112,8 @@ expect_entry VerificationGlue.Tests.AspNetCore "llms.txt"
 expect_entry VerificationGlue.Tests.DependencyInjection "analyzers/dotnet/cs/VerificationGlue.Tests.DependencyInjection.Generator.dll"
 expect_entry VerificationGlue.Tests.DependencyInjection "README.md"
 expect_entry VerificationGlue.Tests.DependencyInjection "llms.txt"
+expect_entry VerificationGlue.Generators.Testing "build/VerificationGlue.Generators.Testing.props"
+expect_entry VerificationGlue.Generators.Testing "README.md"
 
 for package in $packages; do
   expect_entry "$package" "icon.png"
@@ -139,6 +148,11 @@ expect_dependency VerificationGlue.Tests.AspNetCore Microsoft.AspNetCore.TestHos
 expect_dependency VerificationGlue.Tests.AspNetCore Microsoft.AspNetCore.TestHost '8\.0\.0'
 expect_dependency VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests "\[$version\]"
 expect_dependency VerificationGlue.Tests.DependencyInjection Microsoft.Extensions.DependencyInjection '[^"]*'
+expect_dependency VerificationGlue.Generators.Testing Microsoft.CodeAnalysis.CSharp '[^"]*'
+if unzip -p "$feed/VerificationGlue.Generators.Testing.$version.nupkg" VerificationGlue.Generators.Testing.nuspec \
+  | grep '<dependency id=' | grep -v '<dependency id="Microsoft.CodeAnalysis.CSharp"' > /dev/null; then
+  fail "VerificationGlue.Generators.Testing depends on a package other than Microsoft.CodeAnalysis.CSharp"
+fi
 for package in $packages; do
   if unzip -p "$feed/$package.$version.nupkg" "$package.nuspec" | grep '<dependency id="DependencyModules' > /dev/null; then
     fail "$package depends on a DependencyModules package"
@@ -300,6 +314,44 @@ fi
 dotnet build "$modules/ModulesConsumer.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$modules/bin/Release/net10.0/ModulesConsumer" || fail "the ModulesConsumer tests failed on the JIT"
 
+# Builds the specs of samples/GeneratorConsumer in $1 for $2 and runs them. It then changes the verified
+# snapshot, checks that the snapshot spec fails and writes the received file, and accepts the output again.
+generator_specs() {
+  local dir="$1" framework="$2"
+  local specs="$dir/Specs"
+  local verified="$specs/Snapshots/EnumNamesGeneratorSpecs.Generated_source_matches_the_snapshot.verified.txt"
+  local received="$specs/Snapshots/EnumNamesGeneratorSpecs.Generated_source_matches_the_snapshot.received.txt"
+  local binary="$specs/bin/Release/$framework/EnumNames.Specs"
+  dotnet build "$specs/EnumNames.Specs.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
+  grep -F "\"lib/$framework/VerificationGlue.Generators.Testing.dll\"" "$specs/obj/project.assets.json" > /dev/null \
+    || fail "the generator specs on $framework do not use the $framework asset of VerificationGlue.Generators.Testing"
+  "$binary" || fail "the generator specs failed on $framework"
+  "$binary" --list-tests | grep -q "found 4 test(s)" || fail "the generator specs on $framework did not list 4 tests"
+  [ ! -e "$received" ] || fail "the passing snapshot spec on $framework wrote $received"
+
+  cp "$verified" "$dir/reviewed.txt"
+  echo "// changed" >> "$verified"
+  local output status
+  set +e
+  output="$("$binary" 2>&1)"
+  status=$?
+  set -e
+  echo "$output"
+  [ $status -ne 0 ] || fail "the snapshot spec on $framework passed with a changed verified file"
+  echo "$output" | grep -F 'expected `// changed`, received ``' > /dev/null \
+    || fail "the snapshot failure on $framework does not name the changed line"
+  cmp -s "$received" "$dir/reviewed.txt" || fail "the received file on $framework is not the generator output"
+
+  VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 "$binary" || fail "the generator specs failed on $framework while accepting snapshots"
+  cmp -s "$verified" "$dir/reviewed.txt" || fail "accepting on $framework did not write the output as the verified file"
+  [ ! -e "$received" ] || fail "accepting on $framework left $received"
+  "$binary" || fail "the generator specs failed on $framework after accepting the snapshot"
+}
+
+echo "== Generator specs"
+write_sample "$work/generator-consumer" GeneratorConsumer
+generator_specs "$work/generator-consumer" net10.0
+
 # Publishes samples/AppTestsAot in $1 under Native AOT and runs its tests, then builds it for $2 and runs them on the JIT.
 app_tests() {
   local dir="$1" framework="$2"
@@ -358,6 +410,13 @@ for project in "$net8/Tests/AppTestsAot.csproj" "$net8/Shop/AotShop.csproj"; do
   grep -q '<TargetFramework>net8.0</TargetFramework>' "$project" || fail "the net8.0 copy of $project does not target net8.0"
 done
 app_tests "$net8" net8.0
+net8="$work/net8/GeneratorConsumer"
+write_sample "$net8" GeneratorConsumer
+sed -i.bak 's|<TargetFramework>net10.0</TargetFramework>|<TargetFramework>net8.0</TargetFramework>|' "$net8/Specs/EnumNames.Specs.csproj"
+rm "$net8/Specs/EnumNames.Specs.csproj.bak"
+grep -q '<TargetFramework>net8.0</TargetFramework>' "$net8/Specs/EnumNames.Specs.csproj" \
+  || fail "the net8.0 copy of the GeneratorConsumer specs does not target net8.0"
+generator_specs "$net8" net8.0
 
 echo "== Mismatched VerificationGlue version"
 # A separate artifacts path keeps this build from overwriting src/VerificationGlue/bin.

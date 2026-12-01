@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>Runs an incremental source generator over in-memory sources, reports why each tracked step ran again, and compares its output with a reviewed snapshot.</Description>
+    <PackageTags>testing source-generator incremental roslyn snapshot</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <None Include="build/VerificationGlue.Generators.Testing.props" Pack="true" PackagePath="build/" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,4 @@
-using Generator.Harness;
+using VerificationGlue.Generators.Testing;
 using Microsoft.CodeAnalysis;
 using VerificationGlue.Mocks.Generator;
 

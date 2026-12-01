@@ -1,0 +1,6 @@
+<Project>
+  <!-- Snapshot.Match finds the Snapshots folder of the specs project through this assembly metadata. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="VerificationGlue.ProjectDirectory" Value="$(MSBuildProjectDirectory)" />
+  </ItemGroup>
+</Project>
