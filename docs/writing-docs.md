@@ -40,6 +40,10 @@ An MSBuild `Error` task with a `VG` code in a package's `.targets` file, such as
 
 ## Links and style
 
-CI runs [lychee](https://lychee.cli.rs) on every markdown file outside `spikes/` and fails on a broken link or a missing anchor. It also runs Vale with the rules in [`STYLE.md`](STYLE.md).
+CI runs [lychee](https://lychee.cli.rs) on every markdown file outside `spikes/`. That includes the `AnalyzerReleases` files under `src/`, which link to the Roslyn release tracking help. The check covers relative links to files in the repository, anchors in those files, and links to other sites. Image URLs on `raw.githubusercontent.com` for this repository are checked against the files in the checkout.
+
+The check fails on a missing file, a missing anchor, or a 4xx answer from another site, such as 404. It passes on a 429 or 5xx answer, because those say the other site is busy or down. They do not say the link is wrong. So the result depends on the content of the pull request and not on the state of github.com that day.
+
+CI also runs Vale with the rules in [`STYLE.md`](STYLE.md).
 
 `eng/check-docs.sh` runs the snippet, link and style checks as CI does. It needs `lychee` and `vale` on `PATH`. Pass `--offline` to skip links to other sites.

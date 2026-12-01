@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Checks the docs the way CI does:
 #   1. snippets: MarkdownSnippets expands every snippet reference, and the result must match the committed files;
-#   2. links: lychee finds no broken link or missing anchor;
+#   2. links: lychee finds no broken link or missing anchor, where a 429 or 5xx answer from another site passes;
 #   3. style: Vale finds no break of the rules in docs/STYLE.md.
 # The diagnostic page check is a spec in test/Docs.Specs and runs with the other specs.
 # Needs lychee and vale on PATH. Pass --offline to skip links to other sites.
@@ -41,9 +41,12 @@ if [ $changed -ne 0 ]; then
 fi
 
 echo "== Links"
+# A 429 or 5xx answer says the other site is busy or down, not that the link is wrong, so it passes after
+# lychee's retries. Any other 4xx answer, such as 404, fails.
+accept='100..=103,200..=299,429,500..=599'
 # The package READMEs show images by their raw URL on main, because nuget.org does not resolve relative
 # paths. Those URLs are checked against the files in this checkout, so a branch that adds an image passes.
-lychee --no-progress --root-dir "$root" --include-fragments \
+lychee --no-progress --root-dir "$root" --include-fragments --accept "$accept" \
   --remap "^https://raw\.githubusercontent\.com/ipjohnson/VerificationGlue/main/(.*)\$ file://$root/\$1" \
   ${lychee_args[@]+"${lychee_args[@]}"} "${markdown[@]}"
 
