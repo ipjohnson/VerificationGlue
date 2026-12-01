@@ -355,4 +355,40 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(value))] string? expression = null)
         where T : struct =>
         VerifyFailure.NotNull(value, expression, null, 0);
+
+    /// <summary>
+    /// Returns the bytes that <paramref name="body"/> allocates on the calling thread. Compare the
+    /// result in a check: <c>Verify(Allocated(() =&gt; parser.Parse(input)) == 0);</c>
+    /// </summary>
+    /// <remarks>
+    /// It calls <paramref name="body"/> once to warm up and then measures it
+    /// <see cref="AllocatedRuns"/> times. It returns the smallest of those runs. It reads the thread's
+    /// own counter, so other threads that allocate at the same time do not change the result. The
+    /// count misses what <paramref name="body"/> allocates on another thread, and it is wrong for code
+    /// that awaits, because the code can resume on another thread.
+    /// </remarks>
+    /// <param name="body">The sync code to measure. It runs <see cref="AllocatedRuns"/> + 1 times.</param>
+    /// <returns>The bytes allocated by the run that allocated least.</returns>
+    public static long Allocated(Action body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        body();
+        var least = long.MaxValue;
+        for (var run = 0; run < AllocatedRuns; run++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            body();
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            if (bytes < least)
+            {
+                least = bytes;
+            }
+        }
+
+        return least;
+    }
+
+    /// <summary>The number of measured runs of <see cref="Allocated(Action)"/>, after its warm-up call.</summary>
+    public const int AllocatedRuns = 3;
 }
