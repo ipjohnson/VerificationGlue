@@ -194,7 +194,7 @@ In child mode the framework runs the selected test as any run does, with these d
 2. When the UID selects no test, it writes a `missing` record and ends. A runtime source that returns other rows in the child causes this.
 3. It creates the assembly and class scopes and the shared containers that the test uses before it creates the test scope. The test is the only test, so it would wait for them anyway. The test's time limit then starts when the test scope is created, with nothing to pause for.
 4. It writes a `start` record, then runs the test through its test scope as in process.
-5. While the test runs, each line written through `ITestOutput`, `Console.Out` or `Console.Error` becomes an `output` record as it is written. An in-process test's console writes reach the terminal and not its result. In a child, the whole process belongs to the test, so they go to the result.
+5. While the test runs, each line written through `ITestOutput`, `Console.Out` or `Console.Error` becomes an `output` record as it is written. In process, the runner routes a console write to the test whose flow made it, and a write from any other flow reaches the terminal. In a child, the whole process belongs to the test, so every write goes to the result.
 6. It writes the `result` record with the state that `TestFramework.State` computes, so the child, where the real exception types exist, decides between failed and error.
 7. It disposes the class and assembly scopes and writes a `scope` record for each one whose disposal failed.
 8. It writes the `end` record and returns from the session.
