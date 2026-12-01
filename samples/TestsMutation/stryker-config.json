@@ -1,0 +1,7 @@
+{
+  "stryker-config": {
+    "test-runner": "mtp",
+    "project": "MutationShop.csproj",
+    "break-on-initial-test-failure": true
+  }
+}

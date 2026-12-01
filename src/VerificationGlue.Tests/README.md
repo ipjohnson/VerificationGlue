@@ -111,6 +111,7 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 - [Skip a test](../../docs/guide/skip-a-test.md)
 - [Scheduling groups and resources](../../docs/guide/scheduling-groups-and-resources.md)
 - [CI setup with TRX and retries](../../docs/guide/ci-setup-with-trx-and-retries.md)
+- [Run mutation testing with Stryker](../../docs/guide/mutation-testing.md)
 - [Extending VerificationGlue.Tests](../../docs/guide/extending.md)
 - [Run tests under Native AOT](../../docs/guide/run-tests-under-native-aot.md)
 - [Generated test registrations](../../docs/guide/generated/test-registrations.md)

@@ -32,6 +32,7 @@
 - [Data rows](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/data-rows.md): `[Row]`, `[RowSource]`, `ITestDataSource` and row IDs.
 - [Scheduling groups and resources](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/scheduling-groups-and-resources.md): `[ScheduleGroup]`, `[Resource]` and `[RunAfter]`.
 - [CI setup with TRX and retries](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/ci-setup-with-trx-and-retries.md): the workflow, `--vg-filter`, `--filter`, TRX reports and retries.
+- [Run mutation testing with Stryker](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/mutation-testing.md): `dotnet stryker` with the `mtp` runner, and which features were checked with Stryker.NET 5.2.0.
 - [Test lifecycle](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-lifecycle.md): the order of setup, run and cleanup, and who disposes what.
 - [Skip a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/skip-a-test.md): `Skip.When` in a body, `[Skip]`, `[SkipWhen<T>]`, `[SkipWhen<Not<T>>]`, the shipped conditions and what each condition costs.
 - [Extending VerificationGlue.Tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/extending.md): data sources, name formatters, schedulers, middleware and parameter providers.
