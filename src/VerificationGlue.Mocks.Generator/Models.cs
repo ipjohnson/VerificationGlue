@@ -23,6 +23,28 @@ internal enum ReturnKind
     ValueTaskOfT,
 }
 
+/// <summary>The empty value an unconfigured member returns for an array, a collection or an async sequence.</summary>
+internal enum AutoValueKind
+{
+    /// <summary><c>Array.Empty&lt;T&gt;()</c>, for an array and the read-only sequence interfaces.</summary>
+    Array,
+
+    /// <summary>A new <c>List&lt;T&gt;</c>.</summary>
+    List,
+
+    /// <summary>A new <c>HashSet&lt;T&gt;</c>.</summary>
+    HashSet,
+
+    /// <summary>A new <c>Dictionary&lt;TKey, TValue&gt;</c>.</summary>
+    Dictionary,
+
+    /// <summary>An empty <c>IAsyncEnumerable&lt;T&gt;</c>.</summary>
+    AsyncEnumerable,
+}
+
+/// <summary>The auto-value of a return type, or of the awaited type of a <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c>, and the type arguments it is created with.</summary>
+internal sealed record AutoValueModel(AutoValueKind Kind, EquatableArray<ITypeDefinition> TypeArguments);
+
 internal enum RefReturn
 {
     None,
@@ -55,7 +77,8 @@ internal sealed record ParameterModel(
 /// members whose typed setup members would have the same C# signature, such as <c>M(string)</c> and
 /// <c>M(out string?)</c>, so the surface keeps only the first. <see cref="MockReturn"/> is the
 /// return type when a recursive mock could stand for it, and <see cref="ReturnsMock"/> is true when
-/// the generated member returns one.
+/// the generated member returns one. <see cref="AutoValue"/> is set when an unconfigured call returns
+/// an empty array or collection instead of <c>default</c>.
 /// </summary>
 internal sealed record MockMemberModel(
     MemberKind Kind,
@@ -76,7 +99,8 @@ internal sealed record MockMemberModel(
     string? Unsupported,
     string SurfaceKey,
     MockReturnModel? MockReturn = null,
-    bool ReturnsMock = false);
+    bool ReturnsMock = false,
+    AutoValueModel? AutoValue = null);
 
 /// <summary>
 /// An interface return type outside the <c>System</c> namespaces that a recursive mock can stand

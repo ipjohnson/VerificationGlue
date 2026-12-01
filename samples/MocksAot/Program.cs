@@ -74,6 +74,22 @@ Check(await typed.ComputeAsync(1) == 8, "Setup() with Arg<T>.Is on a Task<int> m
 Check(typed.Calls().Add(1, 2) == 1 && typed.Calls().Add(1, Arg<int>.Any()) == 1, "Calls() counts matching calls");
 Check(typed.Calls().Add(5, 5).ToString() == "0 (Add received 2 calls: Add(1, 2), Add(2, 2))", "CallCount lists the calls to the member");
 
+var catalog = Mock.Of<ICatalog>();
+Check(catalog.Ids.Length == 0 && catalog.Many<string>().Length == 0, "An unconfigured array member returns an empty array");
+Check(!catalog.Names().Any() && catalog.Tags.Count == 0, "An unconfigured collection member returns an empty collection");
+Check(catalog.Stock.Count == 0 && catalog.Set().Count == 0, "An unconfigured dictionary or set member returns an empty one");
+Check(ReferenceEquals(catalog.Tags, catalog.Tags), "The same arguments return the same collection");
+Check((await catalog.IdsAsync()).Length == 0, "An unconfigured Task<int[]> holds an empty array");
+var streamed = 0;
+await foreach (var _ in catalog.StreamAsync())
+{
+    streamed++;
+}
+
+Check(streamed == 0, "An unconfigured IAsyncEnumerable<T> member returns an empty sequence");
+catalog.Names().Returns(["a"]);
+Check(catalog.Names().Single() == "a", "Returns replaces the empty collection");
+
 var clock = Make<IClock>();
 clock.Now.Returns(new DateTime(2026, 11, 17));
 Check(clock.Now == new DateTime(2026, 11, 17), "Mock.Of<T>() in a generic helper with [assembly: GenerateMock]");
@@ -109,6 +125,25 @@ public interface ICalculator
     Task<int> ComputeAsync(int value);
 
     event EventHandler<int>? Changed;
+}
+
+public interface ICatalog
+{
+    int[] Ids { get; }
+
+    IEnumerable<string> Names();
+
+    List<string> Tags { get; }
+
+    IDictionary<string, int> Stock { get; }
+
+    ISet<string> Set();
+
+    Task<int[]> IdsAsync();
+
+    IAsyncEnumerable<string> StreamAsync();
+
+    T[] Many<T>();
 }
 
 public interface IClock

@@ -34,7 +34,7 @@ Verify(!ReferenceEquals(first, calc.History.Find(2)));
 
 Arguments decide the mock as they do for an exact match. Equal strings, and arrays with equal elements, get the same mock even when they are different objects. A setup on the member, such as `calc.History.Returns(history)`, replaces the recursive mock, even after the test has read it.
 
-A member that returns `Task<T>` or `ValueTask<T>` returns a completed task with `default`, not a task holding a mock. An interface in a `System` namespace, such as `IServiceProvider`, gets no recursive mock. `Received()` and `DidNotReceive()` checks create no mocks.
+A member that returns `Task<T>` or `ValueTask<T>` returns a completed task with `default`, not a task holding a mock. An interface in a `System` namespace, such as `IServiceProvider`, gets no recursive mock. A collection interface such as `IList<T>` returns an empty collection instead. `Received()` and `DidNotReceive()` checks create no mocks.
 
 ## The depth
 

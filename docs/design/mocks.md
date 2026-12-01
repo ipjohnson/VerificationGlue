@@ -85,6 +85,7 @@ internal sealed class Contracts_ICalculator_Mock : ICalculator, IMock
 
 - Each member passes a member ID, its name, the generic type arguments as `Type[]`, and the arguments.
 - The adapter method is chosen from the return type: `Call<T>`, `CallVoid`, `CallTask`, `CallTask<T>`, `CallValueTask<T>`, and `CallMock<T>` for a return type that gets a recursive mock. Auto-values need no reflection as a result.
+- A member that returns a one-dimensional array, a collection type from `System.Collections.Generic` or `IAsyncEnumerable<T>`, directly or in a `Task<T>` or `ValueTask<T>`, passes a factory for its empty value to the `Call<T>`, `CallTask<T>` or `CallValueTask<T>` overload that takes one. The generator writes `Array.Empty<T>()` for an array and the read-only sequence interfaces, a new `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>` for the mutable ones, and `MockAdapter.EmptyAsyncEnumerable<T>()` for an async sequence. The adapter keeps the value for the arguments of the call, as it keeps a recursive mock, so an item added to it stays. A by-ref return, a multidimensional array and a collection of a ref struct keep `default`.
 - `ref` and `out` values are written back from the argument array.
 - Events use a typed delegate field and the generated accessors.
 - Members are implemented explicitly, so name collisions between inherited interfaces do not matter.
@@ -415,7 +416,7 @@ The phase is built in this order, and each preview ships when its items are done
    - [x] Pipeline layer of the conformance suite, including the stale-model regression test.
    - [x] Generator time and compile time budgets set from a benchmark and enforced in CI.
 
-   The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour`, the diagnostics and pipeline layers in `test/VerificationGlue.Mocks.Generator.Specs`, and `samples/MocksAot` runs each feature under Native AOT in `eng/pack-and-consume.sh`. The first release added the `VerificationGlueMockAttribute` MSBuild item and the auto-value for `string`. Not yet done: the auto-values for arrays and collections, which still return `default`.
+   The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour`, the diagnostics and pipeline layers in `test/VerificationGlue.Mocks.Generator.Specs`, and `samples/MocksAot` runs each feature under Native AOT in `eng/pack-and-consume.sh`. The first release added the `VerificationGlueMockAttribute` MSBuild item and the auto-value for `string`. A later change added the empty auto-values for arrays, collections and `IAsyncEnumerable<T>`, with behaviour cases in `Behaviour/AutoValues.cs`.
 2. Preview B: typed surface.
    - [x] The typed `Setup()` and `Calls()` surface, with `Arg<T>.Any()`, `Arg<T>.Is(...)` and the call-count type.
 

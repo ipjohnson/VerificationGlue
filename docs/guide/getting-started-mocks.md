@@ -47,7 +47,9 @@ public void Quote_adds_the_prices()
 <sup><a href='/samples/MocksInXunit/InvoiceTests.cs#L9-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-in-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-An unconfigured member returns an empty string for `string`, a completed task for `Task` and `ValueTask`, and a mock for an interface outside the `System` namespaces, up to the [recursion depth](recursive-mocks.md). It returns `default` for the rest, including arrays and collections.
+An unconfigured member returns an empty string for `string`, a completed task for `Task` and `ValueTask`, and a mock for an interface outside the `System` namespaces, up to the [recursion depth](recursive-mocks.md). It returns `default` for the rest.
+
+An unconfigured member that returns an array, a collection or an `IAsyncEnumerable<T>` returns an empty one, so code that loops over the result runs with no setup. This covers one-dimensional arrays, `IEnumerable<T>`, `IReadOnlyCollection<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IList<T>`, `List<T>`, `ISet<T>`, `IReadOnlySet<T>`, `HashSet<T>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>`, `Dictionary<TKey, TValue>` and `IAsyncEnumerable<T>`. A `Task<T>` or `ValueTask<T>` of one of these types holds an empty one. The same arguments return the same collection, so an item the code under test adds stays there. A member that returns by reference, and a multidimensional array, return `default`.
 
 The setup above is the NSubstitute style. The package also generates a typed `Setup()` and `Calls()` surface for each mocked interface. [Choose a setup style](choose-a-setup-style.md) compares the two.
 

@@ -264,7 +264,8 @@ internal sealed class MockModelBuilder
             false,
             unsupported,
             "M:" + method.Name + "`" + method.Arity + "(" + ParameterKeys(method.Parameters) + ")",
-            returnKind == ReturnKind.Value && unsupported == null ? MockReturn(method.ReturnType) : null));
+            returnKind == ReturnKind.Value && unsupported == null ? MockReturn(method.ReturnType) : null,
+            AutoValue: unsupported == null ? AutoValue(method.ReturnType, returnKind) : null));
         return null;
     }
 
@@ -304,7 +305,8 @@ internal sealed class MockModelBuilder
             false,
             unsupported,
             property.IsIndexer ? "I:" + ParameterKeys(property.Parameters) : "P:" + property.MetadataName,
-            returnKind == ReturnKind.Value && unsupported == null && property.GetMethod != null ? MockReturn(property.Type) : null));
+            returnKind == ReturnKind.Value && unsupported == null && property.GetMethod != null ? MockReturn(property.Type) : null,
+            AutoValue: unsupported == null && property.GetMethod != null ? AutoValue(property.Type, returnKind) : null));
         _nextId += 2;
         return null;
     }
@@ -472,6 +474,54 @@ internal sealed class MockModelBuilder
         }
 
         return new MockReturnModel(named.ToDisplayString(MessageFormat), MockName(named), id, assembly.Identity.GetDisplayName());
+    }
+
+    /// <summary>
+    /// The empty value of a member that returns a one-dimensional array, a collection type from
+    /// <c>System.Collections.Generic</c>, or a <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c> of
+    /// one. A by-ref return, and a collection of a ref struct, keep <c>default</c>.
+    /// </summary>
+    private AutoValueModel? AutoValue(ITypeSymbol type, ReturnKind returnKind)
+    {
+        switch (returnKind)
+        {
+            case ReturnKind.Value:
+                break;
+            case ReturnKind.TaskOfT or ReturnKind.ValueTaskOfT when type is INamedTypeSymbol { TypeArguments.Length: 1 } task:
+                type = task.TypeArguments[0];
+                break;
+            default:
+                return null;
+        }
+
+        if (type is IArrayTypeSymbol { IsSZArray: true } array)
+        {
+            return new AutoValueModel(AutoValueKind.Array, new[] { _types.Convert(array.ElementType) });
+        }
+
+        if (type is not INamedTypeSymbol
+            {
+                IsGenericType: true,
+                ContainingNamespace: { Name: "Generic", ContainingNamespace: { Name: "Collections", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } },
+            } named)
+        {
+            return null;
+        }
+
+        AutoValueKind? kind = named.MetadataName switch
+        {
+            "IEnumerable`1" or "IReadOnlyCollection`1" or "IReadOnlyList`1" => AutoValueKind.Array,
+            "ICollection`1" or "IList`1" or "List`1" => AutoValueKind.List,
+            "ISet`1" or "IReadOnlySet`1" or "HashSet`1" => AutoValueKind.HashSet,
+            "IDictionary`2" or "IReadOnlyDictionary`2" or "Dictionary`2" => AutoValueKind.Dictionary,
+            "IAsyncEnumerable`1" => AutoValueKind.AsyncEnumerable,
+            _ => null,
+        };
+
+        // Array.Empty<T>, the collections and the empty async sequence do not take a ref struct.
+        return kind is { } found && !named.TypeArguments.Any(IsRefLike)
+            ? new AutoValueModel(found, named.TypeArguments.Select(_types.Convert).ToArray())
+            : null;
     }
 
     private static bool IsInSystem(INamespaceSymbol? ns)

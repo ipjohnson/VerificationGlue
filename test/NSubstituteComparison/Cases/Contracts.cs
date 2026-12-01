@@ -28,3 +28,24 @@ public interface ICalculator
 
     Task SaveAsync();
 }
+
+public interface ICatalog
+{
+    int[] Ids { get; }
+
+    string[] Find(string text);
+
+    IEnumerable<string> Names();
+
+    IReadOnlyList<int> Prices();
+
+    IList<string> List(int page);
+
+    List<string> Tags { get; }
+
+    IDictionary<string, int> Stock { get; }
+
+    IAsyncEnumerable<string> StreamAsync();
+
+    Task<int[]> IdsAsync();
+}
