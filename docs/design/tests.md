@@ -298,6 +298,8 @@ public partial class RegionSettingTests { ... }
 
 The default scheduler runs one queue per group with that group's limit. It holds a test until its resource keys are free, and starts a group after the groups it waits on. A cycle in `[RunAfter]` is build error VGT0003. An exclusive group waits on every selected group that is not exclusive, and exclusive groups run one at a time, so no test of another group runs beside one. This replaces xunit's collection with `DisableParallelization`. A group is exclusive when any of its declarations says so, as the smallest `MaxParallel` applies. A group that is not exclusive and runs after an exclusive group can never start, so it is VGT0003 too. `ScheduledTest.Exclusive` carries the flag to a custom scheduler. Class scopes are created when the first test of the class starts, in whichever group it runs.
 
+[Fixtures, pools and leases](fixtures-and-leases.md) designs pooled resources, which the scheduler counts with the resource keys.
+
 `ITestScheduler` replaces the whole policy, for example to run slow tests first, to shard across machines, or to read limits from configuration.
 
 ## Extension points
