@@ -18,8 +18,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # eng/pack-and-consume.sh runs the packed samples on .NET 8 as well.
       - uses: actions/setup-dotnet@v5
         with:
+          dotnet-version: 8.0.x
           global-json-file: global.json
 
       - name: Install Native AOT prerequisites
@@ -124,6 +126,52 @@ jobs:
           path: artifacts/evidence/
           retention-days: 30
           if-no-files-found: ignore
+
+  # VerificationGlue, VerificationGlue.Mocks, VerificationGlue.Tests and VerificationGlue.Tests.DependencyInjection
+  # target net10.0 and net8.0. This job builds the samples and their runtime specs for net8.0 and runs them on
+  # .NET 8. The samples compile with C# 12 there, the default of a .NET 8 project. The ASP.NET Core
+  # samples stay on net10.0 with VerificationGlue.Tests.AspNetCore. VerificationGlue.Tests.Specs builds
+  # its fixture and the samples it runs for its own framework.
+  net8:
+    runs-on: ubuntu-latest
+    env:
+      VerificationGlueTargetFramework: net8.0
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+          global-json-file: global.json
+
+      - name: Write the solution filters
+        run: |
+          mkdir -p artifacts/net8
+          projects=$(grep -o 'Path="[^"]*\.csproj"' VerificationGlue.slnx | cut -d'"' -f2 \
+            | grep -E '^samples/|^test/(VerificationGlue\.Specs|VerificationGlue\.Mocks\.Specs|VerificationGlue\.Tests\.Specs)/' \
+            | grep -vE '^samples/(ShopApi|TestsAspNetCore)/')
+          nunit=$(grep -l '"NUnit3TestAdapter"' $projects)
+          printf '%s\n' $projects | jq -R . \
+            | jq -s '{solution: {path: "../../VerificationGlue.slnx", projects: .}}' > artifacts/net8/build.slnf
+          printf '%s\n' $projects | grep -vxF "$nunit" | jq -R . \
+            | jq -s '{solution: {path: "../../VerificationGlue.slnx", projects: .}}' > artifacts/net8/specs.slnf
+          printf '%s\n' $nunit > artifacts/net8/nunit.txt
+
+      - name: Build
+        id: build
+        run: dotnet build artifacts/net8/build.slnf -c Release
+
+      - name: Run specs and samples
+        run: dotnet test --solution artifacts/net8/specs.slnf -c Release --no-build
+
+      - name: Run the NUnit samples
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          status=0
+          for project in $(cat artifacts/net8/nunit.txt); do
+            dotnet test --project "$project" -c Release --no-build || status=1
+          done
+          exit $status
 
   # Times cold builds with the generator off, tier 2 alone and tier 3 in this one job, so the
   # ratios compare builds on the same machine. Fails when a configuration is over a limit in

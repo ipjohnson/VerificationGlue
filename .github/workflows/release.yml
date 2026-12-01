@@ -31,8 +31,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # eng/pack-and-consume.sh runs the packed samples on .NET 8 as well.
       - uses: actions/setup-dotnet@v5
         with:
+          dotnet-version: 8.0.x
           global-json-file: global.json
 
       - name: Install Native AOT prerequisites

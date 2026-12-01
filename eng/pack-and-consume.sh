@@ -19,7 +19,10 @@
 #   5. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as
 #      errors and runs its tests from the published binary. The JIT build then runs them;
-#   6. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007.
+#   6. VerificationGlue, VerificationGlue.Mocks, VerificationGlue.Tests and VerificationGlue.Tests.DependencyInjection
+#      have net10.0 and net8.0 assets, and the four samples above build with warnings as errors and run on
+#      net8.0 with C# 12;
+#   7. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007.
 # Extra arguments are passed to dotnet pack, for example -p:VersionSuffix=ci.42 or --no-build.
 # NATIVE_AOT=false skips each Native AOT publish and run, for a platform where the supported matrix in
 # docs/design/hardening.md has no Native AOT. The JIT builds still run.
@@ -61,17 +64,20 @@ expect_entry() {
   # grep -q would stop reading early, and unzip's SIGPIPE then fails the pipe under pipefail.
   unzip -Z1 "$feed/$1.$version.nupkg" | grep -x "$2" > /dev/null || fail "$1 does not contain $2"
 }
-expect_entry VerificationGlue "lib/net10.0/VerificationGlue.dll"
+for framework in net10.0 net8.0; do
+  expect_entry VerificationGlue "lib/$framework/VerificationGlue.dll"
+  expect_entry VerificationGlue.Mocks "lib/$framework/VerificationGlue.Mocks.dll"
+  expect_entry VerificationGlue.Tests "lib/$framework/VerificationGlue.Tests.dll"
+  expect_entry VerificationGlue.Tests.DependencyInjection "lib/$framework/VerificationGlue.Tests.DependencyInjection.dll"
+done
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.Generator.dll"
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.CodeFixes.dll"
 expect_entry VerificationGlue "buildTransitive/VerificationGlue.props"
 expect_entry VerificationGlue "llms.txt"
-expect_entry VerificationGlue.Mocks "lib/net10.0/VerificationGlue.Mocks.dll"
 expect_entry VerificationGlue.Mocks "analyzers/dotnet/cs/VerificationGlue.Mocks.Generator.dll"
 expect_entry VerificationGlue.Mocks "buildTransitive/VerificationGlue.Mocks.props"
 expect_entry VerificationGlue.Mocks "buildTransitive/VerificationGlue.Mocks.targets"
 expect_entry VerificationGlue.Mocks "README.md"
-expect_entry VerificationGlue.Tests "lib/net10.0/VerificationGlue.Tests.dll"
 expect_entry VerificationGlue.Tests "analyzers/dotnet/cs/VerificationGlue.Tests.Generator.dll"
 expect_entry VerificationGlue.Tests "build/VerificationGlue.Tests.props"
 expect_entry VerificationGlue.Tests "build/VerificationGlue.Tests.targets"
@@ -81,7 +87,6 @@ expect_entry VerificationGlue.Tests.AspNetCore "lib/net10.0/VerificationGlue.Tes
 expect_entry VerificationGlue.Tests.AspNetCore "analyzers/dotnet/cs/VerificationGlue.Tests.AspNetCore.Generator.dll"
 expect_entry VerificationGlue.Tests.AspNetCore "README.md"
 expect_entry VerificationGlue.Tests.AspNetCore "llms.txt"
-expect_entry VerificationGlue.Tests.DependencyInjection "lib/net10.0/VerificationGlue.Tests.DependencyInjection.dll"
 expect_entry VerificationGlue.Tests.DependencyInjection "analyzers/dotnet/cs/VerificationGlue.Tests.DependencyInjection.Generator.dll"
 expect_entry VerificationGlue.Tests.DependencyInjection "README.md"
 expect_entry VerificationGlue.Tests.DependencyInjection "llms.txt"
@@ -266,6 +271,21 @@ if [ "$native_aot" = true ]; then
 fi
 dotnet build "$modules/ModulesConsumer.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$modules/bin/Release/net10.0/ModulesConsumer" || fail "the ModulesConsumer tests failed on the JIT"
+
+echo "== net8.0"
+# Each sample gets its own copy, so the net8.0 restore does not replace the net10.0 one above.
+# Without the repository's Directory.Build.props a net8.0 build compiles with C# 12, the default for .NET 8.
+for name in PackageConsumer VerifyAot MocksAot ModulesConsumer; do
+  net8="$work/net8/$name"
+  write_sample "$net8" "$name"
+  # Restore ignores a TargetFramework given on the command line, so the copy's project file names net8.0.
+  sed -i.bak 's|<TargetFramework>net10.0</TargetFramework>|<TargetFramework>net8.0</TargetFramework>|' "$net8/$name.csproj"
+  rm "$net8/$name.csproj.bak"
+  grep -q '<TargetFramework>net8.0</TargetFramework>' "$net8/$name.csproj" || fail "the net8.0 copy of $name does not target net8.0"
+  dotnet build "$net8/$name.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
+  [ -f "$net8/bin/Release/net8.0/$name.dll" ] || fail "the net8.0 build of $name produced no $name.dll"
+  "$net8/bin/Release/net8.0/$name" || fail "$name failed on .NET 8"
+done
 
 echo "== Mismatched VerificationGlue version"
 # A separate artifacts path keeps this build from overwriting src/VerificationGlue/bin.

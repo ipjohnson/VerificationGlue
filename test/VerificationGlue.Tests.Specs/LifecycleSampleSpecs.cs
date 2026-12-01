@@ -14,7 +14,7 @@ public class LifecycleSampleSpecs
         Assert.True(build.ExitCode == 0, build.Output);
 
         // dotnet test on the solution runs the sample too, so this run uses a copy with its own lifecycle.log.
-        var output = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsLifecycle", "bin", Fixture.Configuration, "net10.0");
+        var output = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsLifecycle", "bin", Fixture.Configuration, Fixture.TargetFramework);
         var copy = Directory.CreateTempSubdirectory("vg-lifecycle-");
         try
         {

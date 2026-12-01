@@ -26,7 +26,7 @@ public class CiSampleSpecs
             Assert.True(run.ExitCode == 0, run.Output);
             Assert.Equal(["rate EUR", "rate GBP", "rate GBP"], File.ReadAllLines(log).Order(StringComparer.Ordinal));
 
-            var last = Outcomes(Path.Combine(results.FullName, "TestsCi_net10.0_" + Architecture + ".trx"));
+            var last = Outcomes(Path.Combine(results.FullName, "TestsCi_" + Fixture.TargetFramework + "_" + Architecture + ".trx"));
             var first = Outcomes(Assert.Single(Directory.GetFiles(Path.Combine(results.FullName, "Retries"), "*.trx", SearchOption.AllDirectories)));
             Assert.Equal(["Converts(code: \"GBP\") Passed"], last);
             Assert.Equal(["Adds_tax Passed", "Converts(code: \"EUR\") Passed", "Converts(code: \"GBP\") Failed"], first);
@@ -66,7 +66,7 @@ public class CiSampleSpecs
     /// <summary>The display names that <c>--list-tests</c> prints for samples/TestsCi with <paramref name="arguments"/>, in order.</summary>
     private static string[] Listed(params string[] arguments)
     {
-        var output = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsCi", "bin", Fixture.Configuration, "net10.0");
+        var output = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsCi", "bin", Fixture.Configuration, Fixture.TargetFramework);
         var build = Fixture.Dotnet(Fixture.RepositoryRoot, "build", Path.Combine("samples", "TestsCi", "TestsCi.csproj"), "-c", Fixture.Configuration);
         Assert.True(build.ExitCode == 0, build.Output);
 

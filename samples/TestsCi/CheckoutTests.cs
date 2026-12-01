@@ -48,7 +48,7 @@ public static class ReceiptPrinter
 public static class RateFeed
 {
     private static readonly string? s_log = Environment.GetEnvironmentVariable("TESTSCI_LOG");
-    private static readonly Lock s_lock = new();
+    private static readonly object s_lock = new();
 
     public static async Task<decimal> RateAsync(string code)
     {

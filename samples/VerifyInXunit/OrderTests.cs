@@ -68,14 +68,20 @@ public class OrderTests
         // A Func<bool> cannot contain await.
         Verify(await Task.FromResult(orders.Length) == 1);
 
-        // A lambda cannot capture a Span<T>.
-        ReadOnlySpan<Order?> span = orders;
-        Verify(span.Length == 1);
-
         // Only Verify(bool) tells the compiler that first is not null on the next line.
         var first = orders[0];
         Verify(first is not null);
         Verify(() => first.Total == 40);
+    }
+
+    [Fact]
+    public void A_check_on_a_span_keeps_Verify_bool()
+    {
+        var orders = new Order?[] { new Order(Id: 7, Total: 40) };
+
+        // A lambda cannot capture a Span<T>.
+        ReadOnlySpan<Order?> span = orders;
+        Verify(span.Length == 1);
     }
     #endregion
 }

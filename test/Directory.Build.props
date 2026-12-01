@@ -25,7 +25,7 @@
 
   <!-- The harness, the sample generator and the benchmarks are not test projects. -->
   <PropertyGroup Condition="'$(IsSpecsProject)' == 'true'">
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>$(VerificationGlueTargetFramework)</TargetFramework>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>

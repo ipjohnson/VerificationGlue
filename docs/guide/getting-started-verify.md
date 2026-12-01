@@ -62,17 +62,23 @@ public async Task Some_checks_keep_Verify_bool()
     // A Func<bool> cannot contain await.
     Verify(await Task.FromResult(orders.Length) == 1);
 
-    // A lambda cannot capture a Span<T>.
-    ReadOnlySpan<Order?> span = orders;
-    Verify(span.Length == 1);
-
     // Only Verify(bool) tells the compiler that first is not null on the next line.
     var first = orders[0];
     Verify(first is not null);
     Verify(() => first.Total == 40);
 }
+
+[Fact]
+public void A_check_on_a_span_keeps_Verify_bool()
+{
+    var orders = new Order?[] { new Order(Id: 7, Total: 40) };
+
+    // A lambda cannot capture a Span<T>.
+    ReadOnlySpan<Order?> span = orders;
+    Verify(span.Length == 1);
+}
 ```
-<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L62-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-keep-verify-bool-in-xunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L62-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-keep-verify-bool-in-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Analyzer [VG0009](../diagnostics/VG0009.md) suggests the lambda form for every other `Verify(condition)` and `Check(condition)` in a test method.
