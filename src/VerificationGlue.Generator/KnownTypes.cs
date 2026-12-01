@@ -18,4 +18,7 @@ internal static class KnownTypes
     public static readonly ITypeDefinition Exception = TypeDefinition.Get(typeof(Exception));
     public static readonly ITypeDefinition Action = TypeDefinition.Get(typeof(Action));
     public static readonly ITypeDefinition FuncOfTask = TypeDefinition.Get(typeof(Func<Task>));
+    public static readonly ITypeDefinition Attribute = TypeDefinition.Get(typeof(Attribute));
+    public static readonly ITypeDefinition AttributeUsageAttribute = TypeDefinition.Get(typeof(AttributeUsageAttribute));
+    public static readonly ITypeDefinition AttributeTargets = TypeDefinition.Get(typeof(AttributeTargets));
 }
