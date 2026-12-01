@@ -157,6 +157,26 @@ Two earlier Rider debug sessions of `FileUsings` bound a breakpoint on line 37 a
 
 Hot Reload cannot be checked on this spike. The copies are hand-written, so an edit to `src/UserTests.cs` changes only the original method. The runner calls the copy, which keeps the old body. Hot Reload needs the tier 3 generator from `verification-glue.md` Phase 2, which regenerates the copy on each edit. Its limitations alone do not block the default.
 
+## Product results
+
+Date: 2026-12-01. These checks run the real `VerificationGlue.Tests` framework and generators on `samples/TestsGettingStarted`, with MTP 3.0.0-preview.26566.9 and the .NET SDK 10.0.403 on osx-arm64. `spikes/ide/Product.slnx` holds only that sample, and `spikes/ide/product-checks.md` gives the IDE steps.
+
+### Host
+
+Each row ran with `VerificationGlueRewrite` unset and again with it set to `true` **(verified)**.
+
+| Check | Tier 3 off | Tier 3 on |
+|---|---|---|
+| Build, Debug | Passes | Passes |
+| `--list-tests` | 2 tests | 2 tests |
+| `--filter-uid "TestsGettingStarted.CartTests.Checkout_empties_the_cart(System.Threading.CancellationToken)"` | 1 test runs and passes | 1 test runs and passes |
+| Server mode `testing/discoverTests` | 2 nodes with `location.file`, `location.line-start`, `location.type`, `location.method` and `location.method-arity` | Same. The locations point at the original methods, lines 31 and 45. |
+| Server mode `testing/runTests` with one UID | Only that test runs and passes | Same |
+
+With tier 3 on, `PdbCheck` shows that every visible sequence point of `Total_adds_the_line_prices__Verified` is in `samples/TestsGettingStarted/CartTests.cs`, on lines 32 to 42. The capture locals `__vg0_0` and `__vg0_1` sit in the method's scope. `Checkout_empties_the_cart__Verified` is async, so its sequence points are in its state machine, which `PdbCheck` does not print.
+
+The generator writes line-only `#line 41` directives, not the `#line (line, column) - (line, column)` spans the spike used. The `if` of the `Verify` on line 41 therefore keeps the columns of the generated text, 41:9-41:57, on a line that is 33 columns long. A debugger highlights line 41 from column 9 to its end **(inference)**. The line is right, so stepping and breakpoints are not affected.
+
 ## Limitations
 
 - Line numbers are part of every `#line` span, so an edit above a method changes its copy. `verification-glue.md` already accounts for this in the cold-build benchmark **(inference)**.
