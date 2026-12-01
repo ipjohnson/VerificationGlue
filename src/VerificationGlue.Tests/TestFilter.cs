@@ -51,8 +51,19 @@ internal sealed class TestFilter
 
     public bool Matches(TestDescriptor test) => _clauses.Any(clause => clause.All(term => term.Matches(test)));
 
+    /// <summary>
+    /// True when a clause matches <paramref name="test"/> and one of its terms names it: a <c>name:</c>
+    /// term, or a <c>trait:</c> term with a value, without <c>!</c> or <c>*</c>. Only such a filter runs an
+    /// explicit test.
+    /// </summary>
+    public bool Names(TestDescriptor test) =>
+        _clauses.Any(clause => clause.All(term => term.Matches(test)) && clause.Any(term => term.Names));
+
     private sealed class Term(string kind, string pattern, string? traitValue, bool negated)
     {
+        public bool Names { get; } =
+            !negated && !pattern.Contains('*') && (kind == "name" || (kind == "trait" && traitValue is not null && !traitValue.Contains('*')));
+
         public static bool TryParse(string text, out Term? term, out string error)
         {
             term = null;

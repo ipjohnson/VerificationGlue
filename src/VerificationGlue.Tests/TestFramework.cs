@@ -25,11 +25,11 @@ namespace VerificationGlue.Tests;
 internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDeviceDataProducer
 {
     private readonly TrxCapability _trx;
-    private readonly Func<TestDescriptor, bool>? _selection;
+    private readonly TestSelection? _selection;
     private readonly IOutputDevice? _outputDevice;
     private IReadOnlyList<TestDescriptor> _tests = [];
 
-    public TestFramework(TrxCapability trx, Func<TestDescriptor, bool>? selection = null, IOutputDevice? outputDevice = null)
+    public TestFramework(TrxCapability trx, TestSelection? selection = null, IOutputDevice? outputDevice = null)
     {
         _trx = trx;
         _selection = selection;
@@ -38,9 +38,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
     /// <summary>
     /// The tests that <c>--vg-filter</c> and <c>--filter</c> select, or null when neither is set. With both,
-    /// a test must match both. <see cref="TestFilterOption"/> has validated them.
+    /// a test must match both, and an explicit test must be named by one of them.
+    /// <see cref="TestFilterOption"/> has validated them.
     /// </summary>
-    internal static Func<TestDescriptor, bool>? ReadSelection(ICommandLineOptions options)
+    internal static TestSelection? ReadSelection(ICommandLineOptions options)
     {
         var vgFilter = options.TryGetOptionArgumentList(TestFilter.OptionName, out var vgArguments)
             ? TestFilter.TryParse(vgArguments[0], out var vgError) ?? throw new InvalidOperationException(vgError)
@@ -51,9 +52,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         return (vgFilter, filter) switch
         {
             (null, null) => null,
-            ({ } only, null) => only.Matches,
-            (null, { } only) => only.Matches,
-            ({ } first, { } second) => test => first.Matches(test) && second.Matches(test),
+            ({ } only, null) => new TestSelection(only.Matches, only.Names),
+            (null, { } only) => new TestSelection(only.Matches, only.Names),
+            ({ } first, { } second) => new TestSelection(
+                test => first.Matches(test) && second.Matches(test),
+                test => first.Names(test) || second.Names(test)),
         };
     }
 
@@ -102,7 +105,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             switch (context.Request)
             {
                 case DiscoverTestExecutionRequest discover:
-                    var discoverFilter = Filter(discover.Filter);
+                    var discoverFilter = Filter(discover.Filter, discovering: true);
                     foreach (var test in _tests.Where(discoverFilter))
                     {
                         if (test.SourceFailure is { } failure)
@@ -118,7 +121,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                     break;
 
                 case RunTestExecutionRequest run:
-                    await RunAsync(context, run.Session.SessionUid, _tests.Where(Filter(run.Filter)).ToArray());
+                    await RunAsync(context, run.Session.SessionUid, _tests.Where(Filter(run.Filter, discovering: false)).ToArray());
                     break;
             }
         }
@@ -344,26 +347,39 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
     /// <summary>
     /// The tests a request selects: those that match <c>--vg-filter</c>, <c>--filter</c> and the request's
-    /// filter, so a retry of a filtered run with <c>--filter-uid</c> stays inside the selection.
+    /// filter, so a retry of a filtered run with <c>--filter-uid</c> stays inside the selection. An explicit
+    /// test also needs a filter that names it: the request's UID list, or a term that
+    /// <see cref="TestSelection.Names"/> accepts. Discovery with no filter lists every test, so an IDE
+    /// shows the explicit ones and can run one by its UID.
     /// </summary>
-    private Func<TestDescriptor, bool> Filter(ITestExecutionFilter? filter)
+    private Func<TestDescriptor, bool> Filter(ITestExecutionFilter? filter, bool discovering)
     {
         var request = RequestFilter(filter);
-        return _selection is { } selection ? test => selection(test) && request(test) : request;
+        var selection = _selection;
+        if (request is null && selection is null)
+        {
+            return discovering ? static _ => true : static test => !test.IsExplicit;
+        }
+
+        return test =>
+            (selection is null || selection.Matches(test)) &&
+            (request is null || request(test)) &&
+            (!test.IsExplicit || request is not null || selection!.Names(test));
     }
 
     /// <summary>
     /// The tests a request's filter selects. <c>--filter-uid</c> and the IDEs send a <see cref="TestNodeUidListFilter"/>.
     /// The other MTP 3 filters are experimental (TPEXP), and docs/design/tests.md rules them out. The ID
     /// of a row also selects the failed node of its method's data sources, so a retry of that row in a
-    /// process where the source fails reports the failure and runs no other row.
+    /// process where the source fails reports the failure and runs no other row. Null when the request
+    /// has no filter.
     /// </summary>
-    private static Func<TestDescriptor, bool> RequestFilter(ITestExecutionFilter? filter)
+    private static Func<TestDescriptor, bool>? RequestFilter(ITestExecutionFilter? filter)
     {
         switch (filter)
         {
             case null or NopFilter:
-                return static _ => true;
+                return null;
             case TestNodeUidListFilter list:
                 var uids = list.TestNodeUids.Select(uid => uid.Value).ToHashSet(StringComparer.Ordinal);
                 return test => uids.Contains(test.Uid) || (test.SourceFailure is not null && uids.Any(uid => uid.StartsWith(test.Uid + "#", StringComparison.Ordinal)));
@@ -373,6 +389,13 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         }
     }
 }
+
+/// <summary>
+/// What <c>--vg-filter</c> and <c>--filter</c> select. <see cref="Matches"/> is true for a test that every
+/// given filter matches. <see cref="Names"/> is true for a test that a filter names without a wildcard,
+/// which an explicit test needs as well.
+/// </summary>
+internal sealed record TestSelection(Func<TestDescriptor, bool> Matches, Func<TestDescriptor, bool> Names);
 
 /// <summary>Tells the TRX extension that test nodes carry TRX properties once it enables them.</summary>
 internal sealed class TrxCapability : ITrxReportCapability

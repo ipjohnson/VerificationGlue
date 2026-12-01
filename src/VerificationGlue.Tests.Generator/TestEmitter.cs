@@ -264,6 +264,11 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("skipConditions", Ex.NewArrayMultiLine(KnownTypes.TestSkipCondition, method.Skips.Select(SkipCondition).ToArray())));
         }
 
+        if (method.IsExplicit)
+        {
+            arguments.Add(Ex.Named("isExplicit", Ex.True));
+        }
+
         return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));
     }
 

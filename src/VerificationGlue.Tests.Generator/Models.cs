@@ -64,6 +64,7 @@ internal sealed record RowModel(string Uid, EquatableArray<string> Arguments);
 /// none or it cannot be wired (VGT0009, VGT0010). <see cref="MethodLookup"/> is the C# expression that
 /// finds the method by reflection, written only for a container that needs a <c>MethodInfo</c>.
 /// <see cref="Skips"/> are its <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes in the order the runner asks them.
+/// <see cref="IsExplicit"/> is true when <c>[Explicit]</c> is on the method or its class.
 /// </summary>
 internal sealed record TestMethodModel(
     string Name,
@@ -88,7 +89,8 @@ internal sealed record TestMethodModel(
     bool TakesNoContainer,
     string? MethodLookup,
     EquatableArray<string> ExternAliases,
-    EquatableArray<SkipUseModel> Skips)
+    EquatableArray<SkipUseModel> Skips,
+    bool IsExplicit)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
     public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes;

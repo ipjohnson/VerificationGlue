@@ -64,6 +64,7 @@ public sealed class TestDescriptor
     /// The <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes of the class and the method, in the order
     /// the runner asks them: the cheapest first.
     /// </param>
+    /// <param name="isExplicit">True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -91,9 +92,11 @@ public sealed class TestDescriptor
         TestContainerBinding? container = null,
         bool takesNoContainer = false,
         bool exclusive = false,
-        TestSkipCondition[]? skipConditions = null)
+        TestSkipCondition[]? skipConditions = null,
+        bool isExplicit = false)
     {
         _method = method;
+        IsExplicit = isExplicit;
         SkipConditions = skipConditions ?? [];
         Exclusive = exclusive;
         Container = container;
@@ -197,6 +200,9 @@ public sealed class TestDescriptor
     /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Traits { get; }
 
+    /// <summary>True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</summary>
+    public bool IsExplicit { get; }
+
     /// <summary>The full name of <see cref="TestClass"/>, with <c>+</c> between nested types.</summary>
     internal string FullTypeName => Namespace.Length == 0 ? TypeName : Namespace + "." + TypeName;
 
@@ -228,7 +234,7 @@ public sealed class TestDescriptor
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
-            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions])
+            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions], IsExplicit)
         {
             SourceFailure = failure,
         };

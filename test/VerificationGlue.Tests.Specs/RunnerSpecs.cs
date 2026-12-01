@@ -122,14 +122,17 @@ public class RunnerSpecs
         .. SkipWhenSpecs.Failing,
     ];
 
+    /// <summary>The fixture's explicit tests. Discovery lists them, and a run with no filter leaves them out.</summary>
+    internal static readonly string[] Explicit = ["Seeds_the_database", "Rebuilds_the_index"];
+
     [Fact]
     public void Discovers_every_test()
     {
         var result = Fixture.Run("--list-tests");
 
         Assert.True(result.ExitCode == 0, result.Output);
-        Assert.Contains($"found {Passing.Length + Failing.Length + Skipped.Length} test(s)", result.Output);
-        Assert.All(Passing.Concat(Failing).Concat(Skipped), name => Assert.Contains("  " + name + "\n", result.Output.Replace("\r\n", "\n")));
+        Assert.Contains($"found {Passing.Length + Failing.Length + Skipped.Length + Explicit.Length} test(s)", result.Output);
+        Assert.All(Passing.Concat(Failing).Concat(Skipped).Concat(Explicit), name => Assert.Contains("  " + name + "\n", result.Output.Replace("\r\n", "\n")));
     }
 
     [Fact]
