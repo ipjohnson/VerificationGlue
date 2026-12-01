@@ -51,6 +51,8 @@ public static class Gallery
         ("check-tier2", CheckMessages.Tier2),
         ("check-tier3", CheckMessages.Tier3),
         ("check-equivalent", EquivalentMessages.CheckInScope),
+        ("allocated-lambda", AllocationMessages.Lambda),
+        ("allocated-tier2", AllocationMessages.Tier2),
         ("helper-direct", HelperMessages.Direct),
         ("helper-nested", HelperMessages.Nested),
         ("helper-async", () => HelperMessages.Async().GetAwaiter().GetResult()),

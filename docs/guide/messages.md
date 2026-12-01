@@ -904,6 +904,52 @@ Check failed: parsed.Lines.Count == 2
 ```
 <!-- endMessage -->
 
+## Allocations
+
+`Allocated(() => ...)` returns the bytes that sync code allocates on the calling thread. It calls the code once to warm up, then measures it three times and returns the smallest run. Other threads that allocate at the same time do not change the result. Code that awaits can resume on another thread, so `Allocated` does not measure it.
+
+### The bytes in the message
+
+Put the call in a lambda, or in a `[Verify]` method that tier 3 rewrites, to list the bytes:
+
+<!-- snippet: message-allocated-lambda -->
+<a id='snippet-message-allocated-lambda'></a>
+```cs
+var input = "12345";
+Verify(() => Allocated(() => input.ToCharArray()) == 0);
+```
+<sup><a href='/samples/Messages/AllocationMessages.cs#L10-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-lambda' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: allocated-lambda -->
+```text
+Verify failed: Allocated(() => input.ToCharArray()) == 0
+  Allocated(() => input.ToCharArray()) → 40
+  at AllocationMessages.cs:12
+```
+<!-- endMessage -->
+
+### Tier 2
+
+Without the lambda, the message gives the shape of the condition and not the bytes:
+
+<!-- snippet: message-allocated-tier2 -->
+<a id='snippet-message-allocated-tier2'></a>
+```cs
+var input = "12345";
+Verify(Allocated(() => input.ToCharArray()) == 0);
+```
+<sup><a href='/samples/Messages/AllocationMessages.cs#L18-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-tier2' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: allocated-tier2 -->
+```text
+Verify failed: Allocated(() => input.ToCharArray()) == 0
+  expected Allocated(() => input.ToCharArray()) to equal 0
+  at AllocationMessages.cs:20
+```
+<!-- endMessage -->
+
 ## Helpers: the lines that called them
 
 A failure inside a method marked `[VerifyHelper]` gives the line of the failed call after `at`, then each line that called the helper after `called from`, the innermost first. The generator adds the lines at each call, so they appear on the JIT and under Native AOT, at tier 2 and in a tier 3 copy. The helper can be private. [VG0012](../diagnostics/VG0012.md) reports a call whose line the generator cannot add, such as a helper passed as a delegate.
