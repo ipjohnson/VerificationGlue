@@ -8,6 +8,9 @@ const github = 'https://github.com/ipjohnson/VerificationGlue/blob/main/';
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 await cp(path.join(site, 'pages'), out, { recursive: true });
+for (const name of ['mark.svg', 'mark-dark.svg', 'icon-small.svg', 'icon-32.png', 'icon-256.png', 'social.png']) {
+  await cp(path.join(repo, 'assets/logo', name), path.join(out, 'public/logo', name));
+}
 async function visit(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const file = path.join(dir, entry.name);

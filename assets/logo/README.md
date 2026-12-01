@@ -15,6 +15,7 @@ The VerificationGlue logo is the glue drop: a green drop with a check cut out of
 | `lockup-card.svg` | `lockup.svg` on a light card. It reads on light and dark pages, so the repository README uses it. |
 | `lockup-card-dark.svg` | `lockup-dark.svg` on a dark card |
 | `lockup-card.png`, `lockup-card-dark.png` | The cards as PNG at 368 px wide. Each package README shows `lockup-card.png`, because nuget.org shows no SVG and cannot switch an image by theme. |
+| `social.svg`, `social.png` | `lockup.svg` centred on a light 1200 by 630 card. The documentation site uses `social.png` as its link preview image. |
 | `wordmark.svg` | The wordmark outlines that the lockups are built from |
 
 Use a transparent lockup only where the page picks it by its own theme. GitHub picks a `<picture>` source by the operating system's theme, not by the GitHub theme, so a transparent lockup can land on the wrong background there.

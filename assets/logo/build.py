@@ -26,6 +26,9 @@ MARK_SCALE, MARK_BODY_Y, MARK_GAP = 0.7, 31.5, 11
 CARD_PAD_X, CARD_PAD_Y = 20, 12
 CARD_PNG_SCALE = 1.25
 
+# The link preview image is the size Open Graph and X recommend for a large card.
+SOCIAL_WIDTH, SOCIAL_HEIGHT, SOCIAL_SCALE = 1200, 630, 3.4
+
 
 def short(d):
     return re.sub(r"\d+\.\d+", lambda n: f"{float(n.group()):.2f}".rstrip("0").rstrip("."), d)
@@ -106,6 +109,19 @@ def icon(drop_scale, stroke):
             f'stroke-linecap="round" stroke-linejoin="round"/></g></svg>\n')
 
 
+def social(colors):
+    inner, width = lockup(colors, False)
+    w = width * SOCIAL_SCALE
+    h = 64 * SOCIAL_SCALE
+    x, y = (SOCIAL_WIDTH - w) / 2, (SOCIAL_HEIGHT - h) / 2
+    inner = re.sub(r' width="[^"]+" height="[^"]+"', f' x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}"',
+                   inner, count=1)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SOCIAL_WIDTH} {SOCIAL_HEIGHT}" '
+            f'width="{SOCIAL_WIDTH}" height="{SOCIAL_HEIGHT}">'
+            f'<rect width="{SOCIAL_WIDTH}" height="{SOCIAL_HEIGHT}" fill="{colors["background"]}"/>'
+            f'{inner.rstrip()}</svg>\n')
+
+
 def png(svg_name, png_name, width):
     data = resvg_py.svg_to_bytes(svg_path=str(here / svg_name), width=round(width))
     (here / png_name).write_bytes(bytes(data))
@@ -130,3 +146,6 @@ for name, colors, card in (("lockup", LIGHT, False), ("lockup-dark", DARK, False
     (here / f"{name}.svg").write_text(svg)
     if card:
         png(f"{name}.svg", f"{name}.png", width * CARD_PNG_SCALE)
+
+(here / "social.svg").write_text(social(LIGHT))
+png("social.svg", "social.png", SOCIAL_WIDTH)

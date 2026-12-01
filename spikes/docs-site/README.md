@@ -15,7 +15,7 @@ npm run build
 npm run preview
 ```
 
-The build writes `.vitepress/dist`. Source Markdown is copied from `docs/` into the ignored `.generated` directory before development and build. To pick up edits to the original docs during development, run `npm run prepare:docs` again. Change presentation copy in `pages/` and styles in `.vitepress/theme/`.
+The build writes `.vitepress/dist`. Source Markdown is copied from `docs/` into the ignored `.generated` directory before development and build. To pick up edits to the original docs during development, run `npm run prepare:docs` again. Change presentation copy in `pages/` and styles in `.vitepress/theme/`. The same step copies the top bar marks, the tab icons and the link preview image from [`assets/logo`](../../assets/logo/README.md) into `.generated/public/logo`.
 
 ## Review routes
 
@@ -31,7 +31,7 @@ The root README introduces the packages and links to this preview. It retains th
 
 ## Hosting
 
-The site is published at `https://ipjohnson.github.io/VerificationGlue/`. [`.github/workflows/docs-pages.yml`](../../.github/workflows/docs-pages.yml) builds this directory and deploys `.vitepress/dist` to GitHub Pages. It runs on a push to `main` that changes `docs/`, this directory or the root README, and it can be run by hand from the Actions tab. The repository's Pages source is GitHub Actions. The Pages environment and permissions follow the [VitePress deployment guide](https://vitepress.dev/guide/deploy).
+The site is published at `https://ipjohnson.github.io/VerificationGlue/`. [`.github/workflows/docs-pages.yml`](../../.github/workflows/docs-pages.yml) builds this directory and deploys `.vitepress/dist` to GitHub Pages. It runs on a push to `main` that changes `docs/`, this directory, `assets/logo/` or the root README, and it can be run by hand from the Actions tab. The repository's Pages source is GitHub Actions. The Pages environment and permissions follow the [VitePress deployment guide](https://vitepress.dev/guide/deploy).
 
 ## Screenshots and validation
 

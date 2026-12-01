@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['docs/**', 'spikes/docs-site/**', 'README.md', '.github/workflows/docs-pages.yml']
+    paths: ['docs/**', 'spikes/docs-site/**', 'assets/logo/**', 'README.md', '.github/workflows/docs-pages.yml']
 
 permissions:
   contents: read
