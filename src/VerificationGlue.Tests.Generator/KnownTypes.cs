@@ -54,4 +54,33 @@ internal static class KnownTypes
     public static readonly ITypeDefinition TestDataSources = TypeDefinition.Get("VerificationGlue.Tests", "TestDataSources");
     public static readonly ITypeDefinition Attribute = TypeDefinition.Get("System", "Attribute");
     public static readonly ITypeDefinition ModuleInitializerAttribute = TypeDefinition.Get("System.Runtime.CompilerServices", "ModuleInitializerAttribute");
+
+    // The DependencyModules container files.
+    public static readonly ITypeDefinition ITestContainer = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "VerificationGlue.Tests", "ITestContainer");
+    public static readonly ITypeDefinition TestContainerContext = TypeDefinition.Get("VerificationGlue.Tests", "TestContainerContext");
+    public static readonly ITypeDefinition ContainerAttributeType = TypeDefinition.Get("VerificationGlue.Tests", "ContainerAttribute");
+    public static readonly ITypeDefinition ITestOutputType = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "VerificationGlue.Tests", "ITestOutput");
+    public static readonly ITypeDefinition IServiceProvider = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "System", "IServiceProvider");
+    public static readonly ITypeDefinition Exception = TypeDefinition.Get("System", "Exception");
+    public static readonly ITypeDefinition CancellationTokenType = TypeDefinition.Get("System.Threading", "CancellationToken");
+    public static readonly ITypeDefinition ValueTask = TypeDefinition.Get("System.Threading.Tasks", "ValueTask");
+    public static readonly ITypeDefinition Assembly = TypeDefinition.Get("System.Reflection", "Assembly");
+    public static readonly ITypeDefinition ParameterInfo = TypeDefinition.Get("System.Reflection", "ParameterInfo");
+    public static readonly ITypeDefinition ServiceProvider = TypeDefinition.Get("Microsoft.Extensions.DependencyInjection", "ServiceProvider");
+    public static readonly ITypeDefinition ServiceCollection = TypeDefinition.Get("Microsoft.Extensions.DependencyInjection", "ServiceCollection");
+    public static readonly ITypeDefinition ServiceCollectionServiceExtensions = TypeDefinition.Get("Microsoft.Extensions.DependencyInjection", "ServiceCollectionServiceExtensions");
+    public static readonly ITypeDefinition ServiceCollectionContainerBuilderExtensionsType = TypeDefinition.Get("Microsoft.Extensions.DependencyInjection", "ServiceCollectionContainerBuilderExtensions");
+    public static readonly ITypeDefinition IKeyedServiceProvider = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "Microsoft.Extensions.DependencyInjection", "IKeyedServiceProvider");
+    public static readonly ITypeDefinition IDependencyModuleType = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "DependencyModules.Runtime.Interfaces", "IDependencyModule");
+    public static readonly ITypeDefinition IDependencyModuleProviderType = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "DependencyModules.Runtime.Interfaces", "IDependencyModuleProvider");
+    public static readonly ITypeDefinition IModuleEnvironment = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "DependencyModules.Runtime.Interfaces", "IModuleEnvironment");
+    public static readonly ITypeDefinition IModuleEnvironmentProviderType = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "DependencyModules.Runtime.Interfaces", "IModuleEnvironmentProvider");
+    public static readonly ITypeDefinition ModuleServiceCollectionExtensions = TypeDefinition.Get("DependencyModules.Runtime", "ServiceCollectionExtensions");
+    public static readonly ITypeDefinition CurrentTest = TypeDefinition.Get("DependencyModules.Testing.Impl", "CurrentTest");
+    public static readonly ITypeDefinition ModuleTestContainer = TypeDefinition.Get("DependencyModules.Testing.Impl", "ModuleTestContainer");
+    public static readonly ITypeDefinition ModuleTestCompositionType = TypeDefinition.Get("DependencyModules.Testing.Impl", "ModuleTestComposition");
+    public static readonly ITypeDefinition TestServiceOverride = TypeDefinition.Get("DependencyModules.Testing.Impl", "TestServiceOverride");
+    public static readonly ITypeDefinition TestMethodContext = TypeDefinition.Get("DependencyModules.Testing.Impl", "TestMethodContext");
+    public static readonly ITypeDefinition ITestParameterValueProvider = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, TestingInterfacesNamespace, "ITestParameterValueProvider");
+    public static readonly ITypeDefinition ICurrentTestProvider = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, TestingInterfacesNamespace, "ICurrentTestProvider");
 }

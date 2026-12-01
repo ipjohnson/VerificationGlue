@@ -392,7 +392,7 @@ public class DependencyModulesSpecs
         Assert.Contains("method: static () => typeof(global::Shop.Tests.ServiceCollectionTests)", Tree(output, "Shop.Tests.ServiceCollectionTests.Tests.g.cs"));
         var assembly = Assert.Single(output.SyntaxTrees, tree => tree.FilePath.EndsWith("VerificationGlue.Tests.DependencyModules.g.cs", StringComparison.Ordinal)).ToString();
         Assert.Contains("global::DependencyModules.Testing.Impl.ModuleTestComposition.BuildAsync(", assembly);
-        Assert.Contains("global::DependencyModules.Testing.Impl.CurrentTest.Provider ??= new DependencyModulesCurrentTest(null);", assembly);
+        Assert.Contains("global::DependencyModules.Testing.Impl.CurrentTest.Provider ??= new global::VerificationGlue.Tests.Generated.DependencyModulesCurrentTest(null);", assembly);
     }
 
     [VerifyTest]
