@@ -100,4 +100,21 @@ public sealed class TestContext
         mock = value;
         return found;
     }
+
+    /// <summary>The instances the runner constructed for parameters, in the order it constructed them.</summary>
+    internal List<object> Constructed { get; } = [];
+
+    /// <summary>The instance the runner constructed for <paramref name="type"/> in this test, or null.</summary>
+    internal object? FindConstructed(Type type)
+    {
+        foreach (var instance in Constructed)
+        {
+            if (instance.GetType() == type)
+            {
+                return instance;
+            }
+        }
+
+        return null;
+    }
 }
