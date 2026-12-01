@@ -42,4 +42,4 @@ A version on nuget.org cannot be deleted or replaced. A bad release is unlisted 
 
   The packages are in `artifacts/pack-and-consume/feed`. Another project can use that folder as a package source to try them before the release.
 
-- A project that references `VerificationGlue.Tests` also needs the `test-tools` feed for the MTP 3 previews. [Getting started with VerificationGlue.Tests](guide/getting-started-tests.md) shows the feed line.
+- A project that references `VerificationGlue.Tests` also needs the `test-tools` feed for the MTP 3 previews. [Getting started with VerificationGlue.Tests](guide/getting-started-tests.md) shows the `NuGet.config`.

@@ -64,7 +64,7 @@ dotnet add package VerificationGlue.Tests --prerelease
 dotnet add package VerificationGlue.Tests.AspNetCore --prerelease
 ```
 
-The two packages must have the same version. `VerificationGlue.Tests` adds its build files only to a project that references it, so the test project needs both references. `VerificationGlue.Tests` needs the MTP 3 preview feed in `NuGet.config` and the test runner in `global.json`. [Install VerificationGlue.Tests](getting-started-tests.md#install) shows both lines.
+The two packages must have the same version. `VerificationGlue.Tests` adds its build files only to a project that references it, so the test project needs both references. `VerificationGlue.Tests` needs the MTP 3 preview feed in `NuGet.config` and the test runner in `global.json`. [Install VerificationGlue.Tests](getting-started-tests.md#install) shows the `NuGet.config` and the `global.json` line.
 
 Then reference the app's project:
 

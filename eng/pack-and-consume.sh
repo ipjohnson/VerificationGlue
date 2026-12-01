@@ -4,7 +4,8 @@
 #      a README with no snippet HTML, version placeholder or relative link,
 #      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore and
 #      VerificationGlue.Tests.DependencyInjection, and no dependency on a DependencyModules package;
-#   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests, builds, runs and
+#   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
+#      its own NuGet.config plus the local feed, builds, runs and
 #      publishes under Native AOT with warnings as errors without the global.json runner setting. dotnet test
 #      fails with VGT1001 without the setting and runs the tests with it. The sample turns tier 3 rewriting
 #      on, and one test checks a message with captured values. Its skip attributes skip two tests in each
@@ -134,40 +135,35 @@ echo "Layout and dependencies are correct"
 
 # A run gets its own package folder and NuGet.config, so a package cached by an earlier run
 # with the same version is never used, and the VerificationGlue packages come only from the feed.
+# The NuGet.config is samples/PackageConsumer/NuGet.config, the one the getting-started page shows,
+# with the local feed, its mapping and the package folder added.
 write_sample() {
   local dir="$1"
   local name="${2:-PackageConsumer}"
   mkdir -p "$dir"
   cp -R "$root/samples/$name/." "$dir/"
   cp "$root/global.json" "$dir/"
-  cat > "$dir/NuGet.config" <<CONFIG
-<?xml version="1.0" encoding="utf-8"?>
-<configuration>
-  <packageSources>
-    <clear />
-    <add key="local" value="$feed" />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-    <add key="test-tools" value="https://pkgs.dev.azure.com/dnceng/public/_packaging/test-tools/nuget/v3/index.json" />
-  </packageSources>
-  <packageSourceMapping>
-    <packageSource key="local">
-      <package pattern="VerificationGlue" />
-      <package pattern="VerificationGlue.*" />
-    </packageSource>
-    <packageSource key="nuget.org">
-      <package pattern="*" />
-      <!-- The stable Microsoft.Testing.* versions the samples need are on nuget.org; the MTP 3 previews are on test-tools. -->
-      <package pattern="Microsoft.Testing.*" />
-    </packageSource>
-    <packageSource key="test-tools">
-      <package pattern="Microsoft.Testing.*" />
-    </packageSource>
-  </packageSourceMapping>
-  <config>
-    <add key="globalPackagesFolder" value="$dir/packages" />
-  </config>
-</configuration>
-CONFIG
+  "$python" -I - "$root/samples/PackageConsumer/NuGet.config" "$dir/NuGet.config" "$feed" "$dir/packages" <<'PY'
+import sys
+source, target, feed, packages = sys.argv[1:]
+text = open(source).read()
+
+def insert(anchor, extra, before=False):
+    global text
+    if text.count(anchor) != 1:
+        sys.exit(f"pack-and-consume: expected one {anchor} in {source}")
+    text = text.replace(anchor, extra + anchor if before else anchor + extra)
+
+insert("<clear />", f'\n    <add key="local" value="{feed}" />')
+insert("<packageSourceMapping>", '\n    <packageSource key="local">'
+       '\n      <package pattern="VerificationGlue" />'
+       '\n      <package pattern="VerificationGlue.*" />'
+       '\n    </packageSource>')
+insert("</configuration>", '  <config>'
+       f'\n    <add key="globalPackagesFolder" value="{packages}" />'
+       '\n  </config>\n', before=True)
+open(target, "w").write(text)
+PY
 }
 
 now_ms() { "$python" -I -c 'import time; print(int(time.time() * 1000))'; }

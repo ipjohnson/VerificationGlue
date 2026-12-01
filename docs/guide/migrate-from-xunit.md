@@ -35,6 +35,32 @@ Reference `VerificationGlue.Tests` instead:
 
 The package makes the project a test application, so the project needs no `OutputType`. `xunit.v3` and `VerificationGlue.Tests` run on different versions of Microsoft.Testing.Platform, so one project cannot reference both.
 
+`VerificationGlue.Tests` depends on the MTP 3 previews, which are published on the `test-tools` feed and not on nuget.org. xunit v3 restores from nuget.org alone, so the solution may have no `NuGet.config` yet. Put this `NuGet.config` next to the solution, or add its `test-tools` source and mapping to the one there:
+
+<!-- snippet: verificationglue-tests-nuget-config -->
+<a id='snippet-verificationglue-tests-nuget-config'></a>
+```config
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <!-- The MTP 3 previews that VerificationGlue.Tests depends on are published only on this feed. -->
+    <add key="test-tools" value="https://pkgs.dev.azure.com/dnceng/public/_packaging/test-tools/nuget/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+      <package pattern="Microsoft.Testing.*" />
+    </packageSource>
+    <packageSource key="test-tools">
+      <package pattern="Microsoft.Testing.*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
+```
+<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
 `dotnet test` needs this line in the `global.json` next to the solution, as it does for xunit v3 on Microsoft.Testing.Platform:
 
 ```json
