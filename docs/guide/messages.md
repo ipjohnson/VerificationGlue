@@ -660,6 +660,8 @@ Items print the way values do, and a list of items stops after 10 with `…`. Ea
 
 `Verify(() => ...)` and `Check(() => ...)` take the condition as a lambda. The generator writes a check for each call that reads the variables the lambda captured and runs the lambda's body once, keeping the value of each part. It works in any method, including a test body in xunit, NUnit, MSTest or TUnit. The method needs no `[Verify]`, its type needs no `partial`, and the project does not need `VerificationGlueRewrite`.
 
+A string after the lambda, such as `Verify(() => order.Total == 40, "the discount was not applied")`, is a message. The failure shows it on a line after the values.
+
 ### Values
 
 <!-- snippet: message-lambda-values -->

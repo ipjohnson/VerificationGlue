@@ -261,7 +261,7 @@ internal sealed class CopyBuilder
         {
             if (VerifyCalls.RewritableStatement(invocation, body) is { } lambdaStatement &&
                 (lambdaStatement is not ArrowExpressionClauseSyntax || ReturnsNothing(method)) &&
-                invocation.ArgumentList.Arguments.Count == 1 &&
+                VerifyCalls.Argument(invocation, VerifyCalls.ExpressionParameter, 2) is null &&
                 VerifyCalls.LambdaBody(VerifyCalls.Argument(invocation, VerifyCalls.ConditionParameter)) is { } lambdaBody &&
                 !lambdaBody.DescendantNodesAndSelf().Any(node => node is SingleVariableDesignationSyntax or QueryExpressionSyntax))
             {
@@ -323,7 +323,7 @@ internal sealed class CopyBuilder
             failure.Append(')');
         }
 
-        if (kind is CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check && VerifyCalls.Argument(call, VerifyCalls.MessageParameter, 1) is { } message)
+        if (VerifyCalls.Argument(call, VerifyCalls.MessageParameter, 1) is { } message)
         {
             failure.Append(next).Append("Message(").Append(Render(message.Span)).Append(')');
         }
@@ -422,12 +422,13 @@ internal sealed class CopyBuilder
             {
                 var condition = VerifyCalls.Argument(call, VerifyCalls.ConditionParameter)!;
                 var lambda = kind is CallKind.VerifyLambda or CallKind.CheckLambda;
-                var expression = VerifyCalls.Argument(call, VerifyCalls.ExpressionParameter, lambda ? 1 : 2);
-                var userMessage = lambda ? null : VerifyCalls.Argument(call, VerifyCalls.MessageParameter, 1);
-                var shown = kind is CallKind.VerifyLambda or CallKind.CheckLambda && VerifyCalls.LambdaBody(condition) is { } body ? body : condition;
+                var expression = VerifyCalls.Argument(call, VerifyCalls.ExpressionParameter, 2);
+                var userMessage = VerifyCalls.Argument(call, VerifyCalls.MessageParameter, 1);
+                var shown = lambda && VerifyCalls.LambdaBody(condition) is { } body ? body : condition;
                 var message = Shapes.Condition(shown, _model, _token);
+                var userArgument = userMessage is not null ? Render(userMessage.Span) + ", " : lambda ? "null, " : "";
                 return $"{Runtime}.{(VerifyCalls.IsCheck(kind) ? "Check" : "Verify")}({Render(condition.Span)}, " +
-                       (userMessage is null ? "" : Render(userMessage.Span) + ", ") +
+                       userArgument +
                        $"{(expression is null ? Literal(shown.ToString()) : Render(expression.Span))}, {LiteralOrNull(message)}, {where})";
             }
         }

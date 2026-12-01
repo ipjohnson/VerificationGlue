@@ -79,7 +79,8 @@ internal sealed class LambdaBuilder
 
         string? members = null;
         var extensions = Array.Empty<string>();
-        if (body is not null && argument is ParenthesizedLambdaExpressionSyntax lambda && call.ArgumentList.Arguments.Count == 1)
+        if (body is not null && argument is ParenthesizedLambdaExpressionSyntax lambda &&
+            VerifyCalls.Argument(call, VerifyCalls.ExpressionParameter, 2) is null)
         {
             try
             {
@@ -169,7 +170,7 @@ internal sealed class LambdaBuilder
         }
 
         var check = kind == CallKind.CheckLambda;
-        text.Append("    public static bool ").Append(MethodName(kind, _site)).Append("(object? __target, string __path)\n    {\n")
+        text.Append("    public static bool ").Append(MethodName(kind, _site)).Append("(object? __target, string? __message, string __path)\n    {\n")
             .Append(declarations);
         if (reads.Length > 0)
         {
@@ -208,7 +209,7 @@ internal sealed class LambdaBuilder
             text.Append(')');
         }
 
-        text.Append(check ? ".Report();\n" : ".Build();\n").Append("        }\n\n        return true;\n#line default\n    }\n");
+        text.Append("\n                .Message(__message)").Append(check ? ".Report();\n" : ".Build();\n").Append("        }\n\n        return true;\n#line default\n    }\n");
         return text.ToString();
     }
 

@@ -42,14 +42,14 @@ internal static class LambdaEmitter
             var line = call.MappedLine.ToString(CultureInfo.InvariantCulture);
             var check = call.Kind == CallKind.CheckLambda;
             var lambda = call.Lambda!;
-            var fallback = $"{Runtime}.{(check ? "Check" : "Verify")}(condition, " +
+            var fallback = $"{Runtime}.{(check ? "Check" : "Verify")}(condition, message, " +
                 (lambda.Members is null && lambda.Expression.Length == 0 ? "expression" : CopyBuilder.Literal(lambda.Expression)) + ", " +
                 (call.Message is null ? "null" : CopyBuilder.Literal(call.Message)) + $", {path}, {line});";
 
             text.Append("        [global::System.Runtime.CompilerServices.InterceptsLocation(")
                 .Append(call.LocationVersion.ToString(CultureInfo.InvariantCulture)).Append(", ").Append(CopyBuilder.Literal(call.LocationData)).Append(")]\n")
                 .Append("        public static void ").Append(call.Kind).Append('_').Append(site)
-                .Append("(global::System.Func<bool> condition, string? expression = null)\n        {\n");
+                .Append("(global::System.Func<bool> condition, string? message = null, string? expression = null)\n        {\n");
             if (lambda.Members is null)
             {
                 text.Append("            ").Append(fallback).Append("\n        }\n\n");
@@ -58,7 +58,7 @@ internal static class LambdaEmitter
 
             var owner = classes.First(entry => entry.Calls.Contains(call));
             text.Append("            if (!").Append(owner.Key.Namespace is null ? "global::" : "global::" + owner.Key.Namespace + ".").Append(owner.Name).Append('.')
-                .Append(LambdaBuilder.MethodName(call.Kind, site)).Append("(condition.Target, ").Append(path).Append("))\n            {\n")
+                .Append(LambdaBuilder.MethodName(call.Kind, site)).Append("(condition.Target, message, ").Append(path).Append("))\n            {\n")
                 .Append("                ").Append(fallback).Append("\n            }\n        }\n\n");
         }
 
