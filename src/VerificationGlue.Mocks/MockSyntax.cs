@@ -10,73 +10,73 @@ namespace VerificationGlue.Mocks;
 public static class MockSyntax
 {
     /// <summary>Makes the mock call before this one return <paramref name="value"/>.</summary>
-    public static void Returns<T>(this T call, T value) => Bind(_ => value);
+    public static ConfiguredCall Returns<T>(this T call, T value) => Bind(_ => value);
 
     /// <summary>Makes the mock call before this one return each value in turn, repeating the last.</summary>
-    public static void Returns<T>(this T call, T first, params T[] then) => Bind(Responses.Sequence(first, then));
+    public static ConfiguredCall Returns<T>(this T call, T first, params T[] then) => Bind(Responses.Sequence(first, then));
 
     /// <summary>Makes the mock call before this one return the result of <paramref name="factory"/>, which can also set <c>out</c> and <c>ref</c> arguments.</summary>
-    public static void Returns<T>(this T call, Func<CallInfo, T> factory) => Bind(info => factory(info));
+    public static ConfiguredCall Returns<T>(this T call, Func<CallInfo, T> factory) => Bind(info => factory(info));
 
     /// <summary>Makes the mock call before this one return a completed task with <paramref name="value"/>.</summary>
-    public static void Returns<T>(this Task<T> call, T value) => Bind(_ => Task.FromResult(value));
+    public static ConfiguredCall Returns<T>(this Task<T> call, T value) => Bind(_ => Task.FromResult(value));
 
     /// <summary>Makes the mock call before this one return a completed value task with <paramref name="value"/>.</summary>
-    public static void Returns<T>(this ValueTask<T> call, T value) => Bind(_ => new ValueTask<T>(value));
+    public static ConfiguredCall Returns<T>(this ValueTask<T> call, T value) => Bind(_ => new ValueTask<T>(value));
 
     /// <summary>Makes the member of the mock call before this one return <paramref name="value"/> for any arguments.</summary>
-    public static void ReturnsForAnyArgs<T>(this T call, T value) => Bind(_ => value, anyArguments: true);
+    public static ConfiguredCall ReturnsForAnyArgs<T>(this T call, T value) => Bind(_ => value, anyArguments: true);
 
     /// <summary>Makes the member of the mock call before this one return each value in turn for any arguments, repeating the last.</summary>
-    public static void ReturnsForAnyArgs<T>(this T call, T first, params T[] then) => Bind(Responses.Sequence(first, then), anyArguments: true);
+    public static ConfiguredCall ReturnsForAnyArgs<T>(this T call, T first, params T[] then) => Bind(Responses.Sequence(first, then), anyArguments: true);
 
     /// <summary>Makes the member of the mock call before this one return the result of <paramref name="factory"/> for any arguments.</summary>
-    public static void ReturnsForAnyArgs<T>(this T call, Func<CallInfo, T> factory) => Bind(info => factory(info), anyArguments: true);
+    public static ConfiguredCall ReturnsForAnyArgs<T>(this T call, Func<CallInfo, T> factory) => Bind(info => factory(info), anyArguments: true);
 
     /// <summary>Makes the member of the mock call before this one return a completed task with <paramref name="value"/> for any arguments.</summary>
-    public static void ReturnsForAnyArgs<T>(this Task<T> call, T value) => Bind(_ => Task.FromResult(value), anyArguments: true);
+    public static ConfiguredCall ReturnsForAnyArgs<T>(this Task<T> call, T value) => Bind(_ => Task.FromResult(value), anyArguments: true);
 
     /// <summary>Makes the member of the mock call before this one return a completed value task with <paramref name="value"/> for any arguments.</summary>
-    public static void ReturnsForAnyArgs<T>(this ValueTask<T> call, T value) => Bind(_ => new ValueTask<T>(value), anyArguments: true);
+    public static ConfiguredCall ReturnsForAnyArgs<T>(this ValueTask<T> call, T value) => Bind(_ => new ValueTask<T>(value), anyArguments: true);
 
     /// <summary>Makes the mock call before this one throw <paramref name="exception"/>.</summary>
-    public static void Throws<T>(this T call, Exception exception) => Bind(_ => throw exception);
+    public static ConfiguredCall Throws<T>(this T call, Exception exception) => Bind(_ => throw exception);
 
     /// <summary>Makes the mock call before this one return a task faulted with <paramref name="exception"/>.</summary>
-    public static void ThrowsAsync(this Task call, Exception exception) => Bind(_ => new AsyncFault(exception));
+    public static ConfiguredCall ThrowsAsync(this Task call, Exception exception) => Bind(_ => new AsyncFault(exception));
 
     /// <summary>Makes the mock call before this one return a task faulted with <paramref name="exception"/>.</summary>
-    public static void ThrowsAsync<T>(this Task<T> call, Exception exception) => Bind(_ => new AsyncFault(exception));
+    public static ConfiguredCall ThrowsAsync<T>(this Task<T> call, Exception exception) => Bind(_ => new AsyncFault(exception));
 
     /// <summary>Makes the mock call before this one return a task faulted with a new <typeparamref name="TException"/> on each call.</summary>
-    public static void ThrowsAsync<TException>(this Task call)
+    public static ConfiguredCall ThrowsAsync<TException>(this Task call)
         where TException : Exception, new() => Bind(_ => new AsyncFault(new TException()));
 
     /// <summary>Makes the mock call before this one return a task faulted with the exception <paramref name="createException"/> returns.</summary>
-    public static void ThrowsAsync(this Task call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
+    public static ConfiguredCall ThrowsAsync(this Task call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
 
     /// <summary>Makes the mock call before this one return a task faulted with the exception <paramref name="createException"/> returns.</summary>
-    public static void ThrowsAsync<T>(this Task<T> call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
+    public static ConfiguredCall ThrowsAsync<T>(this Task<T> call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
 
     /// <summary>Makes the mock call before this one return a value task faulted with <paramref name="exception"/>.</summary>
-    public static void ThrowsAsync(this ValueTask call, Exception exception) => Bind(_ => new AsyncFault(exception));
+    public static ConfiguredCall ThrowsAsync(this ValueTask call, Exception exception) => Bind(_ => new AsyncFault(exception));
 
     /// <summary>Makes the mock call before this one return a value task faulted with <paramref name="exception"/>.</summary>
-    public static void ThrowsAsync<T>(this ValueTask<T> call, Exception exception) => Bind(_ => new AsyncFault(exception));
+    public static ConfiguredCall ThrowsAsync<T>(this ValueTask<T> call, Exception exception) => Bind(_ => new AsyncFault(exception));
 
     /// <summary>Makes the mock call before this one return a value task faulted with a new <typeparamref name="TException"/> on each call.</summary>
-    public static void ThrowsAsync<TException>(this ValueTask call)
+    public static ConfiguredCall ThrowsAsync<TException>(this ValueTask call)
         where TException : Exception, new() => Bind(_ => new AsyncFault(new TException()));
 
     /// <summary>Makes the mock call before this one return a value task faulted with a new <typeparamref name="TException"/> on each call.</summary>
-    public static void ThrowsAsync<T, TException>(this ValueTask<T> call)
+    public static ConfiguredCall ThrowsAsync<T, TException>(this ValueTask<T> call)
         where TException : Exception, new() => Bind(_ => new AsyncFault(new TException()));
 
     /// <summary>Makes the mock call before this one return a value task faulted with the exception <paramref name="createException"/> returns.</summary>
-    public static void ThrowsAsync(this ValueTask call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
+    public static ConfiguredCall ThrowsAsync(this ValueTask call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
 
     /// <summary>Makes the mock call before this one return a value task faulted with the exception <paramref name="createException"/> returns.</summary>
-    public static void ThrowsAsync<T>(this ValueTask<T> call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
+    public static ConfiguredCall ThrowsAsync<T>(this ValueTask<T> call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
 
     /// <summary>Makes the next call on <paramref name="mock"/> in this flow check that it was received at least once.</summary>
     public static T Received<T>(this T mock)
@@ -148,16 +148,18 @@ public static class MockSyntax
             throw Misuse(new MockSetupException("When(...) did not call a member of the mock it was given."));
         }
 
-        adapter.AddArgumentActions(spec);
         return new WhenCall(adapter, spec);
     }
 
-    private static void Bind(Func<CallInfo, object?> response, bool anyArguments = false)
+    private static ConfiguredCall Bind(Func<CallInfo, object?> response, bool anyArguments = false)
     {
         var last = MockContext.TakeLastCall() ?? throw Misuse(new MockSetupException(
             "Returns or Throws was called, but no mock call came before it in this async flow. " +
             "Call it directly on a mock call, such as calc.Add(1, 2).Returns(3)."));
-        last.Adapter.BindResponse(last.Record, anyArguments ? last.Spec.ForAnyArguments() : last.Spec, response);
+        var spec = anyArguments ? last.Spec.ForAnyArguments() : last.Spec;
+        var setup = !anyArguments && last.Setup is { } made ? made : last.Adapter.AddSetup(spec);
+        last.Adapter.BindResponse(last.Record, spec, response);
+        return new ConfiguredCall(setup);
     }
 
     /// <summary>Clears the flow's pending state, so the next mock operation starts from nothing, and returns <paramref name="exception"/> to throw.</summary>
@@ -193,16 +195,29 @@ public sealed class WhenCall
 {
     private readonly MockAdapter _adapter;
     private readonly CallSpec _spec;
+    private SetupRecord? _setup;
 
     internal WhenCall(MockAdapter adapter, CallSpec spec)
     {
         _adapter = adapter;
         _spec = spec;
+        if (spec.HasActions)
+        {
+            _setup = adapter.AddSetup(spec);
+            adapter.AddArgumentActions(spec);
+        }
     }
 
     /// <summary>Runs <paramref name="callback"/> on each matching call, before the call returns.</summary>
-    public void Do(Action<CallInfo> callback) => _adapter.AddCallback(_spec, callback);
+    public ConfiguredCall Do(Action<CallInfo> callback) => Add(callback);
 
     /// <summary>Makes each matching call throw <paramref name="exception"/>.</summary>
-    public void Throw(Exception exception) => _adapter.AddCallback(_spec, _ => throw exception);
+    public ConfiguredCall Throw(Exception exception) => Add(_ => throw exception);
+
+    private ConfiguredCall Add(Action<CallInfo> callback)
+    {
+        _setup ??= _adapter.AddSetup(_spec);
+        _adapter.AddCallback(_spec, callback);
+        return new ConfiguredCall(_setup);
+    }
 }

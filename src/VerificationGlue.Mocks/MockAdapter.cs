@@ -32,6 +32,7 @@ public sealed class MockAdapter
     private readonly List<(CallSpec Spec, Func<CallInfo, object?> Response)> _responses = [];
     private readonly List<(CallSpec Spec, Action<CallInfo> Callback)> _callbacks = [];
     private readonly List<(CallSpec Spec, object? Value)> _autoValues = [];
+    private readonly List<SetupRecord> _setups = [];
 
     /// <summary>Creates the adapter for one mock.</summary>
     /// <param name="mockName">The generated mock class name, used in messages.</param>
@@ -54,13 +55,78 @@ public sealed class MockAdapter
 
     /// <summary>
     /// Forgets the calls this mock received. Later checks see only the calls made after this one.
-    /// Responses, callbacks, property values and the auto-values the mock returned are kept.
+    /// Responses, callbacks, property values and the auto-values the mock returned are kept. A setup
+    /// that a forgotten call matched stays used.
     /// </summary>
     public void ClearReceivedCalls()
     {
         lock (_gate)
         {
+            MarkUsedSetups();
             _calls.Clear();
+        }
+    }
+
+    /// <summary>Records a setup made from <paramref name="spec"/>, with the location of the statement that made it.</summary>
+    internal SetupRecord AddSetup(CallSpec spec)
+    {
+        var setup = new SetupRecord(spec, Interlocked.Increment(ref s_sequence), SetupLocation.Capture());
+        lock (_gate)
+        {
+            _setups.Add(setup);
+        }
+
+        return setup;
+    }
+
+    /// <summary>
+    /// The setups that no call made after them matched and that are not allowed to go unused. Adds the
+    /// recursive mocks this mock returned to <paramref name="children"/>.
+    /// </summary>
+    internal List<SetupRecord> UnusedSetups(List<MockAdapter> children)
+    {
+        var unused = new List<SetupRecord>();
+        lock (_gate)
+        {
+            MarkUsedSetups();
+            foreach (var setup in _setups)
+            {
+                if (!setup.Used && !setup.Allowed)
+                {
+                    unused.Add(setup);
+                }
+            }
+
+            foreach (var (_, value) in _autoValues)
+            {
+                if (value is IMock child)
+                {
+                    children.Add(child.Adapter);
+                }
+            }
+        }
+
+        return unused;
+    }
+
+    /// <summary>Marks each setup that a recorded call made after it matches. The caller holds <see cref="_gate"/>.</summary>
+    private void MarkUsedSetups()
+    {
+        foreach (var setup in _setups)
+        {
+            if (setup.Used)
+            {
+                continue;
+            }
+
+            foreach (var call in _calls)
+            {
+                if (call.Sequence > setup.Sequence && setup.Spec.Matches(call))
+                {
+                    setup.Used = true;
+                    break;
+                }
+            }
         }
     }
 
@@ -394,7 +460,7 @@ public sealed class MockAdapter
             // call and runs no callbacks, but a Returns after it still binds to it.
             AddArgumentActions(spec);
             recorded = true;
-            MockContext.SetLastCall(this, new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, (object?[])arguments.Clone()), spec);
+            MockContext.SetLastCall(this, new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, (object?[])arguments.Clone()), spec, AddSetup(spec));
             return false;
         }
 

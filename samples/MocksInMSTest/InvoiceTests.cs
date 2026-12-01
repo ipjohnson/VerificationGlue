@@ -23,7 +23,7 @@ public class InvoiceTests
     #endregion
 
     #region mocks-parameter-in-mstest
-    [TestMethod, MockData]
+    [MockTestMethod, MockData]
     public void Bill_with_mock_parameters([Mock] IPriceList prices, [Mock] IReceipts receipts)
     {
         prices.Setup().PriceOf(Arg<string>.Any()).Returns(5);

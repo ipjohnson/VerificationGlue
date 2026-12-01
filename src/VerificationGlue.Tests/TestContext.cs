@@ -94,6 +94,9 @@ public sealed class TestContext
 
     internal void SetMock(TestParameter parameter, object mock) => _mocks[parameter] = mock;
 
+    /// <summary>The mocks of the <c>[Mock]</c> parameters. Parameters that share a mock give it once for each.</summary>
+    internal IEnumerable<object> Mocks => _mocks.Values;
+
     internal bool TryGetMock(TestParameter parameter, out object? mock)
     {
         var found = _mocks.TryGetValue(parameter, out var value);

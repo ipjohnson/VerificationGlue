@@ -6,6 +6,7 @@ using System.Runtime.ExceptionServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using VerificationGlue.Mocks;
 
 namespace VerificationGlue.Tests;
 
@@ -100,6 +101,19 @@ internal sealed class TestRunner
         catch (Exception failure)
         {
             if (!failures.Contains(failure))
+            {
+                failures.Add(failure);
+            }
+        }
+
+        // A test that already failed may have stopped before the calls its setups wait for.
+        if (failures.Count == 0 && context is not null)
+        {
+            try
+            {
+                UnusedSetups.Check(context.Attributes, context.Mocks);
+            }
+            catch (UnusedSetupException failure)
             {
                 failures.Add(failure);
             }

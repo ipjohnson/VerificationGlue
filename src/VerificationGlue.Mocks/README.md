@@ -64,8 +64,8 @@ Verify(calc.Calls().Reset() == 0);
 <!-- snippet: mocks-hook-xunit -->
 <a id='snippet-mocks-hook-xunit'></a>
 ```cs
-/// <summary>Passes a generated mock to each parameter marked [Mock].</summary>
-public sealed class MockDataAttribute : DataAttribute
+/// <summary>Passes a generated mock to each parameter marked [Mock], and fails the test when one of their setups went unused.</summary>
+public sealed class MockDataAttribute : DataAttribute, IBeforeAfterTestAttribute
 {
     public override ValueTask<IReadOnlyCollection<ITheoryDataRow>> GetData(MethodInfo testMethod, DisposalTracker disposalTracker)
     {
@@ -77,9 +77,16 @@ public sealed class MockDataAttribute : DataAttribute
     }
 
     public override bool SupportsDiscoveryEnumeration() => false;
+
+    public void Before(MethodInfo methodUnderTest, IXunitTest test)
+    {
+    }
+
+    public void After(MethodInfo methodUnderTest, IXunitTest test) =>
+        UnusedSetups.Check(methodUnderTest, test.TestMethodArguments);
 }
 ```
-<sup><a href='/samples/MocksInXunit/MockDataAttribute.cs#L10-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-xunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInXunit/MockDataAttribute.cs#L10-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-parameter-in-xunit -->
@@ -104,6 +111,10 @@ public void Bill_with_mock_parameters([Mock] IPriceList prices, [Mock] IReceipts
 <!-- snippet: mocks-hook-nunit -->
 <a id='snippet-mocks-hook-nunit'></a>
 ```cs
+[assembly: MocksInNUnit.UnusedSetupCheck]
+
+namespace MocksInNUnit;
+
 /// <summary>Passes a generated mock to the parameter it marks.</summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class MockAttribute : Attribute, IParameterDataSource
@@ -114,8 +125,27 @@ public sealed class MockAttribute : Attribute, IParameterDataSource
         yield return MockRegistry.Create(parameter.ParameterType);
     }
 }
+
+/// <summary>Fails a test that passed when a setup on one of its mock parameters went unused.</summary>
+[AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class UnusedSetupCheckAttribute : Attribute, ITestAction
+{
+    public ActionTargets Targets => ActionTargets.Test;
+
+    public void BeforeTest(ITest test)
+    {
+    }
+
+    public void AfterTest(ITest test)
+    {
+        if (test.Method is { } method && TestContext.CurrentContext.Result.Outcome.Status != TestStatus.Failed)
+        {
+            UnusedSetups.Check(method.MethodInfo, test.Arguments);
+        }
+    }
+}
 ```
-<sup><a href='/samples/MocksInNUnit/MockAttribute.cs#L8-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-nunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInNUnit/MockAttribute.cs#L7-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-nunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Name the hook's attribute in the project file, so the generator makes mocks for the parameters it marks:
@@ -166,14 +196,38 @@ public sealed class MockDataAttribute : Attribute, ITestDataSource
 
     public string? GetDisplayName(MethodInfo methodInfo, object?[]? data) => methodInfo.Name;
 }
+
+/// <summary>A [TestMethod] that fails a passing test when a setup on one of its mock parameters went unused.</summary>
+public sealed class MockTestMethodAttribute([CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = -1)
+    : TestMethodAttribute(callerFilePath, callerLineNumber)
+{
+    public override async Task<TestResult[]> ExecuteAsync(ITestMethod testMethod)
+    {
+        var results = await base.ExecuteAsync(testMethod);
+        foreach (var result in results.Where(result => result.Outcome == UnitTestOutcome.Passed))
+        {
+            try
+            {
+                UnusedSetups.Check(testMethod.MethodInfo, testMethod.Arguments);
+            }
+            catch (UnusedSetupException failure)
+            {
+                result.Outcome = UnitTestOutcome.Failed;
+                result.TestFailureException = failure;
+            }
+        }
+
+        return results;
+    }
+}
 ```
-<sup><a href='/samples/MocksInMSTest/MockDataAttribute.cs#L8-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-mstest' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInMSTest/MockDataAttribute.cs#L8-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-mstest' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-parameter-in-mstest -->
 <a id='snippet-mocks-parameter-in-mstest'></a>
 ```cs
-[TestMethod, MockData]
+[MockTestMethod, MockData]
 public void Bill_with_mock_parameters([Mock] IPriceList prices, [Mock] IReceipts receipts)
 {
     prices.Setup().PriceOf(Arg<string>.Any()).Returns(5);
@@ -192,8 +246,8 @@ public void Bill_with_mock_parameters([Mock] IPriceList prices, [Mock] IReceipts
 <!-- snippet: mocks-hook-tunit -->
 <a id='snippet-mocks-hook-tunit'></a>
 ```cs
-/// <summary>Passes a generated mock to each parameter of the test.</summary>
-public sealed class MockDataAttribute : UntypedDataSourceGeneratorAttribute
+/// <summary>Passes a generated mock to each parameter of the test, and fails the test when one of their setups went unused.</summary>
+public sealed class MockDataAttribute : UntypedDataSourceGeneratorAttribute, ITestEndEventReceiver
 {
     protected override IEnumerable<Func<object?[]?>> GenerateDataSources(DataGeneratorMetadata dataGeneratorMetadata)
     {
@@ -202,9 +256,21 @@ public sealed class MockDataAttribute : UntypedDataSourceGeneratorAttribute
             .Select(parameter => (object?)MockRegistry.Create(parameter.Type))
             .ToArray();
     }
+
+    public ValueTask OnTestEnd(TestContext context)
+    {
+        var test = context.Metadata.TestDetails;
+        if (context.Execution.Result?.State == TestState.Passed)
+        {
+            var parameterTypes = test.MethodMetadata.Parameters.Select(parameter => parameter.Type).ToArray();
+            UnusedSetups.Check(test.MethodMetadata.Type.GetMethod(test.MethodName, parameterTypes)!, test.TestMethodArguments);
+        }
+
+        return default;
+    }
 }
 ```
-<sup><a href='/samples/MocksInTUnit/MockDataAttribute.cs#L5-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-tunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInTUnit/MockDataAttribute.cs#L6-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-parameter-in-tunit -->

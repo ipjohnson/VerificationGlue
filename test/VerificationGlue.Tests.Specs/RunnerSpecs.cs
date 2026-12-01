@@ -9,6 +9,7 @@ public class RunnerSpecs
     internal static readonly string[] Passing =
     [
         .. SkipWhenSpecs.Passing,
+        .. UnusedSetupSpecs.Passing,
         "A_creates_an_instance",
         "B_sees_the_first_instance_disposed",
         "Gets_the_cancellation_token",
@@ -122,6 +123,7 @@ public class RunnerSpecs
         "Scope_fails_to_dispose_after_the_skip",
         "Instance_fails_to_dispose_after_the_skip",
         .. SkipWhenSpecs.Failing,
+        .. UnusedSetupSpecs.Failing,
     ];
 
     /// <summary>The fixture's explicit tests. Discovery lists them, and a run with no filter leaves them out.</summary>
