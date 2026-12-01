@@ -1,5 +1,6 @@
 using Generator.Harness.Sample;
 using Microsoft.CodeAnalysis;
+using VerificationGlue.Generators.Testing;
 
 namespace Generator.Harness.Specs;
 

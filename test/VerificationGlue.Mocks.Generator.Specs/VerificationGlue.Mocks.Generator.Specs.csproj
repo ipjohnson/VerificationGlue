@@ -3,7 +3,7 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <ProjectReference Include="../../src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" />
     <ProjectReference Include="../MockSweep/MockSweep.csproj" />
-    <ProjectReference Include="../Generator.Harness/Generator.Harness.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
   </ItemGroup>
   <!-- The shape files are inputs that the specs compile, not part of this project. -->
   <ItemGroup>

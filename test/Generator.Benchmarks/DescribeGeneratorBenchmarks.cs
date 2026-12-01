@@ -1,7 +1,7 @@
 using System.Linq;
 using BenchmarkDotNet.Attributes;
-using Generator.Harness;
 using Generator.Harness.Sample;
+using VerificationGlue.Generators.Testing;
 using Microsoft.CodeAnalysis;
 
 namespace Generator.Benchmarks;

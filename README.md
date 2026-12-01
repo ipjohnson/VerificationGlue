@@ -66,10 +66,11 @@ public partial class OrderTests
 | `VerificationGlue.Tests` | Tests registered at build time with `[VerifyTest]` | [Run your first test](docs/guide/getting-started-tests.md) |
 | `VerificationGlue.Tests.AspNetCore` | An ASP.NET Core app started for each test, with an `HttpClient` and the test's mocks | [Test an app](docs/guide/getting-started-aspnetcore.md) |
 | `VerificationGlue.Tests.DependencyInjection` | A Microsoft.Extensions.DependencyInjection container for each test, with the test's mocks | [Give tests a service collection](docs/guide/service-collection.md) |
+| `VerificationGlue.Generators.Testing` | An incremental source generator run over in-memory sources, the reason each tracked step ran again, and snapshots of its output | [Test a source generator](docs/guide/test-a-source-generator.md) |
 
 Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package includes both and runs on Microsoft.Testing.Platform.
 
-> **Preview packages:** all five packages are previews. VerificationGlue.Tests builds against the MTP 3 preview and needs the feed and runner settings in its [setup guide](docs/guide/getting-started-tests.md).
+> **Preview packages:** all six packages are previews. VerificationGlue.Tests builds against the MTP 3 preview and needs the feed and runner settings in its [setup guide](docs/guide/getting-started-tests.md).
 
 ## Bring your existing tests
 
@@ -114,7 +115,7 @@ dotnet run --project test/Generator.Benchmarks -c Release --no-build -- --filter
 eng/pack-and-consume.sh --no-build
 ```
 
-`eng/pack-and-consume.sh` packs the five packages into a local feed. It checks their layout, their shared version and their exact dependencies on each other, and publishes `samples/PackageConsumer`, `samples/VerifyAot`, `samples/MocksAot` and `samples/ModulesConsumer` with Native AOT. `samples/ModulesConsumer` uses `VerificationGlue.Tests.DependencyInjection` with DependencyModules modules, and the script runs its tests from the published binary. `samples/PackageConsumer` is a `VerificationGlue.Tests` project, and the script runs its tests from the published binary and records how long they take. The script also checks that a mismatched `VerificationGlue` version fails with VGT0007, and that `dotnet test` without the `global.json` runner setting fails with VGT1001. CI runs the same four commands.
+`eng/pack-and-consume.sh` packs the six packages into a local feed. It checks their layout, their shared version and their exact dependencies on each other, and publishes `samples/PackageConsumer`, `samples/VerifyAot`, `samples/MocksAot` and `samples/ModulesConsumer` with Native AOT. It runs the specs of `samples/GeneratorConsumer`, a generator outside the solution, on the packed `VerificationGlue.Generators.Testing`. `samples/ModulesConsumer` uses `VerificationGlue.Tests.DependencyInjection` with DependencyModules modules, and the script runs its tests from the published binary. `samples/PackageConsumer` is a `VerificationGlue.Tests` project, and the script runs its tests from the published binary and records how long they take. The script also checks that a mismatched `VerificationGlue` version fails with VGT0007, and that `dotnet test` without the `global.json` runner setting fails with VGT1001. CI runs the same four commands.
 
 `VerificationGlue.Tests` builds against the MTP 3 preview from the `test-tools` feed in `NuGet.config`. Every other project restores from nuget.org.
 
@@ -122,7 +123,7 @@ The samples under `samples/VerifyIn*` and `samples/MocksIn*` are test projects i
 
 ### Generator harnesses
 
-`test/Generator.Harness` holds the code that generator specs and benchmarks share. `test/Generator.Harness.Sample` is a small generator that shows each harness in use.
+`src/VerificationGlue.Generators.Testing` holds the code that generator specs and benchmarks share, and ships as the `VerificationGlue.Generators.Testing` package. [Test a source generator](docs/guide/test-a-source-generator.md) shows it in a generator outside this repository. `test/Generator.Harness.Sample` is a small generator that shows each harness in use.
 
 - `GeneratorDriverHarness` runs a generator over in-memory sources and keeps its driver between runs. After an edit and a second run, `StepReasons` returns the `IncrementalStepRunReason` of each output of a tracked step.
 - `GeneratorSnapshot.Match` compares the diagnostics and generated files of a run with `Snapshots/{Specs}.{Spec}.verified.txt` in the specs project. On a difference it writes a `.received.txt` file next to it and fails. Run the specs with `VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1` to accept the received output.
