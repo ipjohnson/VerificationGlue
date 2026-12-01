@@ -1312,6 +1312,61 @@
       "followUp": "Decide one array comparison for Arg.Is(value) and Arg<T>.Is(value), which disagree. docs/guide/nsubstitute-array-arguments.md#follow-up names it. No issue is filed yet."
     },
     {
+      "id": "MOCK-057",
+      "contract": "Received.InOrder passes when the mocks received the block's calls in the block's order, and otherwise throws ReceivedCallsException that lists the expected calls and the matching received calls, each in order. The block's calls are not recorded.",
+      "source": "docs/guide/check-the-order-of-calls.md#check-that-one-call-came-before-another",
+      "support": "supported",
+      "evidence": [
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Persist_then_notify_passes",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Notify_then_persist_fails_with_the_expected_sequence_and_the_calls_received",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_missing_call_fails_and_lists_the_calls_that_were_received",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.The_calls_in_the_block_are_not_recorded",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Two_mocks_of_one_type_are_told_apart_in_the_message",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.An_async_block_checks_awaited_calls",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_misuse_in_the_block_ends_the_block",
+        "test/NSubstituteComparison/Cases/CallOrder.cs#CallOrder.Two_mocks_in_order_and_reversed",
+        "test/NSubstituteComparison/Cases/CallOrder.cs#CallOrder.Calls_in_the_check_are_not_recorded",
+        "test/NSubstituteComparison/Cases/CallOrder.cs#CallOrder.Two_mocks_of_one_type",
+        "samples/MocksGuide/CallOrder.cs#CallOrder.Persist_then_notify",
+        "samples/MocksGuide/CallOrder.cs#CallOrder.Reversed_calls_fail"
+      ]
+    },
+    {
+      "id": "MOCK-058",
+      "contract": "Received.InOrder compares only the received calls of the block's mocks that match one of the block's calls, so a repeated call must appear as often as it was received, Arg matchers decide which calls are compared, and unrelated calls and property reads are left out.",
+      "source": "docs/guide/check-the-order-of-calls.md#which-calls-the-check-compares",
+      "support": "supported",
+      "evidence": [
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_repeated_call_must_appear_in_the_block_as_often_as_it_was_received",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_repeated_notification_after_the_save_fails_when_the_block_expects_one",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Argument_matchers_select_the_calls_that_are_compared",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_matcher_compares_only_the_calls_it_matches",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Unrelated_calls_to_the_same_mocks_and_to_other_mocks_are_ignored",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_property_read_in_the_block_is_answered_and_is_not_an_expected_call",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_recursive_mock_read_in_the_block_is_the_one_the_code_received",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Calls_cleared_with_ClearReceivedCalls_are_not_compared",
+        "test/NSubstituteComparison/Cases/CallOrder.cs#CallOrder.Repeated_call",
+        "test/NSubstituteComparison/Cases/CallOrder.cs#CallOrder.Matchers",
+        "test/NSubstituteComparison/Cases/CallOrder.cs#CallOrder.Unrelated_calls",
+        "test/NSubstituteComparison/Cases/CallOrder.cs#CallOrder.Property_reads",
+        "samples/MocksGuide/CallOrder.cs#CallOrder.Repeated_calls",
+        "samples/MocksGuide/CallOrder.cs#CallOrder.Matchers_and_unrelated_calls"
+      ]
+    },
+    {
+      "id": "MOCK-059",
+      "contract": "Each recorded call takes its place in one process-wide order while its mock records it. Calls of one flow keep program order across awaits, a callback's call comes after the call that ran it, a call that starts after an awaited or joined call comes after it, and checks on independent mocks in parallel do not see each other's calls.",
+      "source": "docs/guide/check-the-order-of-calls.md#which-order-calls-from-several-threads-get",
+      "support": "supported",
+      "dimensions": ["flow: one flow, callback, awaited Task.Run, 200 parallel flows on shared mocks, 200 independent checks in parallel"],
+      "evidence": [
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.A_call_a_callback_makes_comes_after_the_call_that_ran_it",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Calls_on_other_threads_keep_the_order_the_awaits_give_them",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Each_parallel_flow_keeps_its_own_order_on_shared_mocks",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs#InOrder.Independent_checks_in_parallel_do_not_see_each_others_calls"
+      ]
+    },
+    {
       "id": "SHAPE-001",
       "contract": "A mock compiles for inherited interfaces, overlapping names, overloads, generic constraints, nullability, properties, indexers, events, supported parameter modifiers, obsolete types, extern aliases and InternalsVisibleTo. Created through Mock.Of<T>(), a [Mock] parameter, MockRegistry.Create(Type) and a generic helper, it can be set up, called and checked.",
       "source": "docs/design/mocks-shape-sweep.md#triage",

@@ -97,6 +97,8 @@ receipts.DidNotReceive().Send("bob", Arg.Any<int>());
 
 `receipts.ClearReceivedCalls()` needs no change. It forgets the calls received so far and keeps every setup, as in NSubstitute. [Clear the received calls](choose-a-setup-style.md#clear-the-received-calls) shows it.
 
+`Received.InOrder(() => { ... })` needs no change. It compares the same calls as NSubstitute does. A failed check throws `ReceivedCallsException`, where NSubstitute throws `CallSequenceNotFoundException`. A property read inside the block returns the value its setup gives, where NSubstitute returns the default value. [Check the order of calls across mocks](check-the-order-of-calls.md) shows it.
+
 ## Async members
 
 <!-- snippet: nsubstitute-async-before -->
@@ -238,7 +240,7 @@ The generator reports two mistakes that NSubstitute finds only at run time, or n
 
 These NSubstitute features have no counterpart in the first release:
 
-- Class mocks, `Received.InOrder` and partial mocks with `ForPartsOf`.
+- Class mocks and partial mocks with `ForPartsOf`.
 - Several `Returns` factories in one call.
 - `ThrowsForAnyArgs`, `ThrowsAsyncForAnyArgs`, `ReturnsNullForAnyArgs` and `WhenForAnyArgs`.
 - `Arg.Do` and `Arg.Invoke`. Use `When(...).Do(...)` and read the arguments from `CallInfo`.

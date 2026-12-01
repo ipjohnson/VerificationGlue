@@ -17,7 +17,7 @@ The spike behind this design passed 28 of 28 checks in a Native AOT publish of 1
 
 `VerificationGlue.Mocks` is one package with no dependencies. It contains:
 
-- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockRegistry`, `MockFactory<T>`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received`, `DidNotReceive` and `ClearReceivedCalls` extensions, and `[Mock]`.
+- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockRegistry`, `MockFactory<T>`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received`, `DidNotReceive` and `ClearReceivedCalls` extensions, `Received.InOrder`, and `[Mock]`.
 - `analyzers/dotnet/cs`: the generator and analyzers.
 - `buildTransitive/VerificationGlue.Mocks.props`: adds `VerificationGlue.Mocks.Generated` to `InterceptorsNamespaces`. Without it, `Arg` interceptors fail with CS9137. Props in `build/` do not reach a project that gets this package through `VerificationGlue.Tests`, so this file is in `buildTransitive/`.
 
@@ -139,6 +139,26 @@ These orderings are unsupported, and a test must not rely on what they give:
 - Setups in parallel flows that match the same call. The one that runs last wins, and that depends on timing.
 - Matchers, a pending check or a last call that one flow leaves behind. The step 3 misuse set states what the next operation in that flow does, and a [misuse failure](#throwing-predicates-and-misuse-failures) clears them.
 
+### Order of calls across mocks
+
+`Received.InOrder(() => { orders.Save(order); notifier.Notify(7); })` checks that the mocks received the block's calls in the block's order.
+
+How it works:
+
+- Each `CallRecord` has an internal `Sequence`. The adapter takes it from one process-wide counter with `Interlocked.Increment` while it holds its lock to add the call, before callbacks and responses run.
+- `Received.InOrder` puts an `InOrderCalls` list in `MockContext` and runs the block. A mock call in the block adds its adapter and `CallSpec` to the list and is not recorded. A getter call in the block is answered from the setups, is not recorded and is not added, so `notifier.Notify(orders.Count)` expects the configured count and `calc.History.Find(1)` reaches the recursive mock the code under test received.
+- The check reads the received calls of each adapter in the list, keeps the calls that are not getters and that match a spec of the same adapter, and sorts them by `Sequence`. It passes when the kept calls and the list have the same length and each kept call matches the spec at its position. This is NSubstitute's rule, and `test/NSubstituteComparison/Cases/CallOrder.cs` compares the two.
+- A failure throws `ReceivedCallsException` with the expected calls and the kept calls, each numbered and prefixed with the mock class name. Two mocks of one class get `#1` and `#2` in the order the block first uses them.
+
+The ordering rule follows from where the counter is read:
+
+1. Calls that one flow makes one after another keep that order, whichever threads its awaits resume on.
+2. A call that a callback makes comes after the call that ran the callback.
+3. A call that starts after another flow's call returned, through an await or a join, comes after it, because `Interlocked.Increment` is linearizable.
+4. Calls from flows that run at the same time without waiting for each other get the order in which they took the counter. A test must not rely on that order.
+
+A check reads only the adapters in its block, so tests that run in parallel with their own mocks do not see each other's calls. The counter is shared, but only the relative order of the kept calls matters. `Behaviour/InOrder.cs` checks each rule, with 200 parallel flows on shared mocks and 200 independent checks in parallel.
+
 ### Matcher positions
 
 NSubstitute gives a queued matcher to the first argument that holds a default value. For `calc.Add(0, Arg.Any<int>())` both arguments are `0`, so the matcher lands on the wrong one. The generator fixes this with one interceptor per `Arg` call site that passes the parameter ordinal read from the syntax. A matcher stored in a local has no syntax position. Analyzer VGM0002 reports it, and at run time it falls back to the NSubstitute rule.
@@ -236,7 +256,8 @@ A class mock calls the base member for every virtual member that has not been se
 | A type nested in a generic type whose type arguments come from an extern-aliased assembly | No. Error VGM0001 for the mocked type, whether it is that type or names it in a member. This settles `CD-10` of the [hardening exercise](hardening.md#contract-decisions). |
 | `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs`, `ThrowsAsync` | Yes |
 | `ClearReceivedCalls` | Yes. It keeps every setup. |
-| `Received.InOrder`, strict mode, delegates | Later |
+| `Received.InOrder` | Yes, in Phase 3 |
+| Strict mode, delegates | Later |
 
 ## Use from other frameworks
 
@@ -377,7 +398,7 @@ This package owns these pages. The rules for producing and checking them are in 
 
 - README and `docs/guide/getting-started-mocks.md`, showing both the NSubstitute style and the typed style, with a section per host framework.
 - One tested snippet per host framework for `[Mock]` parameters: xunit v3, NUnit, MSTest and TUnit.
-- Guides: "Choose a setup style", "Mock async members", "Arguments and matchers", "Recursive mocks", "Mock a class", "Mock a type from a generic helper".
+- Guides: "Choose a setup style", "Mock async members", "Arguments and matchers", "Recursive mocks", "Check the order of calls across mocks", "Mock a class", "Mock a type from a generic helper".
 - Migration guides from NSubstitute and Moq, as paired samples that both compile. The NSubstitute guide ships with the first release. The Moq guide ships with Phase 3, which delivers class mocks and `Received.InOrder`, and it lists the Moq features that are still unsupported.
 - A "Known differences from NSubstitute" page generated from the comparison run, so each recorded difference has its case.
 - `docs/diagnostics/VGM0001.md` to `VGM0007.md`.
@@ -453,7 +474,7 @@ Needs: Phase 1, and the issue mining from Phase 2 for the `ref struct` decision.
 
 - [ ] Classes with virtual members, calling the base by default, and VGM0006.
 - [x] `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs` and `ThrowsAsync`.
-- [ ] `Received.InOrder`.
+- [x] `Received.InOrder`, as [Order of calls across mocks](#order-of-calls-across-mocks) describes. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs`, the comparison cases in `test/NSubstituteComparison/Cases/CallOrder.cs`, and the guide is [Check the order of calls across mocks](../guide/check-the-order-of-calls.md).
 - [ ] The `ref struct` decision below.
 - [ ] Pages: the guide "Mock a class", the migration guide from Moq, `docs/diagnostics/VGM0006.md`, and the class mock part of the generated-code page.
 

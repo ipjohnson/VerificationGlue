@@ -56,6 +56,27 @@ public sealed class Observations
         }
     }
 
+    /// <summary>
+    /// Runs the check <paramref name="action"/> and records <c>passes</c>, <c>fails</c> when it throws
+    /// the library's failed-check exception, or the type of another exception it throws.
+    /// </summary>
+    public void Check(string label, Action action)
+    {
+        try
+        {
+            action();
+            _entries.Add(new Observation(label, "passes"));
+        }
+        catch (Exception exception) when (exception.GetType().Name is "ReceivedCallsException" or "CallSequenceNotFoundException")
+        {
+            _entries.Add(new Observation(label, "fails"));
+        }
+        catch (Exception exception)
+        {
+            _entries.Add(new Observation(label, Thrown(exception)));
+        }
+    }
+
     internal void Add(Observation observation) => _entries.Add(observation);
 
     internal static string Thrown(Exception exception) => "throws " + exception.GetType().Name;
