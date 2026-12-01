@@ -10,6 +10,27 @@
     <PackageIcon>icon.png</PackageIcon>
   </PropertyGroup>
 
+  <!-- The Web SDK warns when the solution's pack reaches an app it does not pack, such as samples/ShopApi. -->
+  <PropertyGroup Condition="'$(IsPackable)' != 'true'">
+    <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+  </PropertyGroup>
+
+  <!--
+    On CI the packages' PDBs name each source file by its path in the repository rather than the
+    runner's checkout path. The SDK derives DeterministicSourcePaths before it imports this file, so it is set here too.
+  -->
+  <PropertyGroup Condition="'$(IsPackable)' == 'true' and '$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <DeterministicSourcePaths>true</DeterministicSourcePaths>
+  </PropertyGroup>
+
+  <!-- The SDK sets PackageVersion after this file, so the release notes are set when the nuspec is written. -->
+  <Target Name="SetPackageReleaseNotes" BeforeTargets="GenerateNuspec" Condition="'$(IsPackable)' == 'true' and '$(PackageReleaseNotes)' == ''">
+    <PropertyGroup>
+      <PackageReleaseNotes>The changes in this version are at $(RepositoryUrl)/releases/tag/v$(PackageVersion).</PackageReleaseNotes>
+    </PropertyGroup>
+  </Target>
+
   <ItemGroup Condition="'$(IsPackable)' == 'true'">
     <None Include="$(MSBuildThisFileDirectory)assets/logo/icon-128.png" Pack="true" PackagePath="icon.png" Visible="false" />
   </ItemGroup>

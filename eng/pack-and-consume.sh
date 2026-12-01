@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Packs the five packages into a local feed and checks them as a user would see them:
-#   1. the package layout, one version for all five, the license, author, icon and tags in each nuspec,
-#      a README with no snippet HTML, version placeholder or relative link,
+#   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg, the package
+#      layout, one version for all five, the license, authors, copyright, icon, tags, release notes and a
+#      repository element with the commit in each nuspec, a README with no snippet HTML, version placeholder or relative link,
 #      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore and
 #      VerificationGlue.Tests.DependencyInjection, and no dependency on a DependencyModules package;
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
@@ -27,7 +28,9 @@
 #   7. all five packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
 #      TestHost of each framework, and the five samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
-#   8. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007.
+#   8. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
+#   9. samples/SourceLinkConsumer, which references only VerificationGlue, finds the PDB of the assembly it
+#      loads in the .snupkg and maps each of its source files through Source Link to the file at the commit.
 # Extra arguments are passed to dotnet pack, for example -p:VersionSuffix=ci.42 or --no-build.
 # NATIVE_AOT=false skips each Native AOT publish and run, for a platform where the supported matrix in
 # docs/design/hardening.md has no Native AOT. The JIT builds still run.
@@ -50,7 +53,9 @@ mkdir -p "$feed"
 fail() { echo "pack-and-consume: $*" >&2; exit 1; }
 
 echo "== Pack"
-dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@"
+dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@" 2>&1 | tee "$work/pack.log"
+if grep -E ': warning ' "$work/pack.log"; then fail "the pack has a warning"; fi
+commit="$(git -C "$root" rev-parse HEAD)"
 
 packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection"
 version=""
@@ -61,6 +66,7 @@ for package in $packages; do
   package_version="${package_version#"$package".}"
   if [ -z "$version" ]; then version="$package_version"; fi
   [ "$package_version" = "$version" ] || fail "$package has version $package_version, expected $version"
+  [ -f "$feed/$package.$version.snupkg" ] || fail "$package $version has no .snupkg"
 done
 echo "All five packages have version $version"
 
@@ -75,6 +81,10 @@ for framework in net10.0 net8.0; do
   expect_entry VerificationGlue.Tests "lib/$framework/VerificationGlue.Tests.dll"
   expect_entry VerificationGlue.Tests.DependencyInjection "lib/$framework/VerificationGlue.Tests.DependencyInjection.dll"
   expect_entry VerificationGlue.Tests.AspNetCore "lib/$framework/VerificationGlue.Tests.AspNetCore.dll"
+  for package in $packages; do
+    unzip -Z1 "$feed/$package.$version.snupkg" | grep -x "lib/$framework/$package.pdb" > /dev/null \
+      || fail "the .snupkg of $package does not contain lib/$framework/$package.pdb"
+  done
 done
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.Generator.dll"
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.CodeFixes.dll"
@@ -100,7 +110,9 @@ for package in $packages; do
   expect_entry "$package" "icon.png"
   nuspec="$(unzip -p "$feed/$package.$version.nupkg" "$package.nuspec")"
   for element in '<license type="expression">MIT</license>' '<icon>icon.png</icon>' '<readme>README.md</readme>' \
-                 '<authors>Ian Johnson</authors>' '<tags>'; do
+                 '<authors>Ian Johnson</authors>' '<copyright>Copyright (c) 2026 Ian Johnson</copyright>' '<tags>' \
+                 "<releaseNotes>The changes in this version are at https://github.com/ipjohnson/VerificationGlue/releases/tag/v$version.</releaseNotes>" \
+                 '<repository type="git" url="https://github.com/ipjohnson/VerificationGlue"' "commit=\"$commit\""; do
     echo "$nuspec" | grep -F "$element" > /dev/null || fail "the nuspec of $package has no $element"
   done
   # nuget.org shows inline HTML as text and resolves relative links against nuget.org.
@@ -251,6 +263,14 @@ if [ "$native_aot" = true ]; then
 fi
 dotnet build "$aot/VerifyAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$aot/bin/Release/net10.0/VerifyAot" || fail "VerifyAot reported a wrong message on the JIT"
+
+echo "== Source Link"
+# On CI the checkout is the commit, so the file in the root is the file the Source Link URL serves.
+source_link="$work/source-link"
+write_sample "$source_link" SourceLinkConsumer
+dotnet build "$source_link/SourceLinkConsumer.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
+"$source_link/bin/Release/net10.0/SourceLinkConsumer" "$feed/VerificationGlue.$version.snupkg" "$root" "$commit" \
+  || fail "the debugger could not step into the source of VerificationGlue"
 
 echo "== Mocks"
 mocks="$work/mocks-aot"
