@@ -17,7 +17,7 @@ The spike behind this design passed 28 of 28 checks in a Native AOT publish of 1
 
 `VerificationGlue.Mocks` is one package with no dependencies. It contains:
 
-- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockRegistry`, `MockFactory<T>`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received` and `DidNotReceive` extensions, and `[Mock]`.
+- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockRegistry`, `MockFactory<T>`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received`, `DidNotReceive` and `ClearReceivedCalls` extensions, and `[Mock]`.
 - `analyzers/dotnet/cs`: the generator and analyzers.
 - `buildTransitive/VerificationGlue.Mocks.props`: adds `VerificationGlue.Mocks.Generated` to `InterceptorsNamespaces`. Without it, `Arg` interceptors fail with CS9137. Props in `build/` do not reach a project that gets this package through `VerificationGlue.Tests`, so this file is in `buildTransitive/`.
 
@@ -189,7 +189,7 @@ A misuse failure clears the flow's queued matchers, last call, pending check or 
 - `MockSetupException` from `Returns`, `Throws` or `When` with no mock call.
 - `AmbiguousArgumentsException` from queued matchers that fit no argument of the next call.
 - `ArgumentOutOfRangeException` from `Received` with a negative count.
-- `ArgumentException` from `Received`, `DidNotReceive` or `When` on a value that is not a mock.
+- `ArgumentException` from `Received`, `DidNotReceive`, `When` or `ClearReceivedCalls` on a value that is not a mock.
 
 `test/Hardening.Specs/Mocks/MockMisuseSpecs.cs` checks the next operation after each one. A failed check, `ReceivedCallsException`, is not misuse. A setup whose mock call throws because of an earlier `Throws` is not misuse either. Its call stays recorded and stays the flow's last call.
 
@@ -235,6 +235,7 @@ A class mock calls the base member for every virtual member that has not been se
 | Pointer members | No. Warning VGM0003 and the member throws. A project without `AllowUnsafeBlocks` gets error VGM0001 for the type. |
 | A type nested in a generic type whose type arguments come from an extern-aliased assembly | No. Error VGM0001 for the mocked type, whether it is that type or names it in a member. This settles `CD-10` of the [hardening exercise](hardening.md#contract-decisions). |
 | `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs`, `ThrowsAsync` | Yes |
+| `ClearReceivedCalls` | Yes. It keeps every setup. |
 | `Received.InOrder`, strict mode, delegates | Later |
 
 ## Use from other frameworks

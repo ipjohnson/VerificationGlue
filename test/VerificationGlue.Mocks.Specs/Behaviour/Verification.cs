@@ -98,4 +98,89 @@ public class Verification
         calc.DidNotReceive().Mode = Mode.Basic;
         _ = calc.Received().Label;
     }
+
+    [VerifyTest]
+    public void ClearReceivedCalls_leaves_only_later_calls_for_Received_and_Calls()
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.Add(1, 2);
+        calc.Reset();
+
+        calc.ClearReceivedCalls();
+        calc.Add(1, 2);
+
+        calc.Received(1).Add(1, 2);
+        calc.DidNotReceive().Reset();
+        Assert.True(calc.Calls().Add(1, 2) == 1);
+        Assert.True(calc.Calls().Reset() == 0);
+        Assert.Single(((IMock)calc).Adapter.ReceivedCalls());
+    }
+
+    [VerifyTest]
+    public void ClearReceivedCalls_keeps_every_setup()
+    {
+        var calc = Mock.Of<ICalculator>();
+        var resets = 0;
+        calc.Add(1, 2).Returns(3);
+        calc.Divide(1, 0).Throws(new DivideByZeroException());
+        calc.Setup().Add(5, 5).Returns(10);
+        calc.Echo(Arg.Any<string>()).ReturnsForAnyArgs("echo");
+        calc.ComputeAsync(4).Returns(16);
+        calc.When(c => c.Reset()).Do(_ => resets++);
+        calc.Scale(ref Arg.Any<int>()).Returns(1, 2, 3);
+        calc.Mode = Mode.Scientific;
+        var value = 0;
+        var first = calc.Scale(ref value);
+        var history = calc.History;
+
+        calc.ClearReceivedCalls();
+
+        Assert.Equal(3, calc.Add(1, 2));
+        Assert.Throws<DivideByZeroException>(() => calc.Divide(1, 0));
+        Assert.Equal(10, calc.Add(5, 5));
+        Assert.Equal("echo", calc.Echo("hi"));
+        Assert.Equal(16, calc.ComputeAsync(4).Result);
+        calc.Reset();
+        Assert.Equal(1, resets);
+        Assert.Equal([1, 2], [first, calc.Scale(ref value)]);
+        Assert.Equal(Mode.Scientific, calc.Mode);
+        Assert.Same(history, calc.History);
+    }
+
+    [VerifyTest]
+    public void A_check_after_ClearReceivedCalls_lists_only_later_calls()
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.Add(1, 2);
+        calc.ClearReceivedCalls();
+
+        var empty = Assert.Throws<ReceivedCallsException>(() => calc.Received().Add(1, 2));
+        calc.Add(3, 4);
+        var later = Assert.Throws<ReceivedCallsException>(() => calc.Received().Add(1, 2));
+
+        Assert.EndsWith("but received 0.\nThe mock received no calls.", empty.Message);
+        Assert.EndsWith("but received 0.\nCalls received:\n  Add(3, 4)", later.Message);
+    }
+
+    [VerifyTest]
+    public void ClearReceivedCalls_clears_only_its_own_mock()
+    {
+        var calc = Mock.Of<ICalculator>();
+        var other = Mock.Of<ICalculator>();
+        calc.Add(1, 2);
+        other.Add(1, 2);
+
+        calc.ClearReceivedCalls();
+
+        calc.DidNotReceive().Add(1, 2);
+        other.Received(1).Add(1, 2);
+    }
+
+    [VerifyTest]
+    public void ClearReceivedCalls_rejects_an_object_that_is_not_a_mock()
+    {
+        var error = Assert.Throws<ArgumentException>(() => new object().ClearReceivedCalls());
+
+        Assert.StartsWith("System.Object is not a generated mock.", error.Message);
+    }
 }

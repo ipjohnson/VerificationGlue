@@ -95,6 +95,8 @@ receipts.DidNotReceive().Send("bob", Arg.Any<int>());
 <sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L27-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-received-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+`receipts.ClearReceivedCalls()` needs no change. It forgets the calls received so far and keeps every setup, as in NSubstitute. [Clear the received calls](choose-a-setup-style.md#clear-the-received-calls) shows it.
+
 ## Async members
 
 <!-- snippet: nsubstitute-async-before -->

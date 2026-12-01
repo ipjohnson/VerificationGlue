@@ -50,6 +50,18 @@ public sealed class MockAdapter
         }
     }
 
+    /// <summary>
+    /// Forgets the calls this mock received. Later checks see only the calls made after this one.
+    /// Responses, callbacks, property values and the auto-values the mock returned are kept.
+    /// </summary>
+    public void ClearReceivedCalls()
+    {
+        lock (_gate)
+        {
+            _calls.Clear();
+        }
+    }
+
     /// <summary>A call to a member that returns <c>void</c>.</summary>
     public void CallVoid(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
         Dispatch(memberId, name, typeArguments, arguments, out _);
