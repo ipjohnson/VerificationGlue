@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
@@ -76,6 +77,12 @@ internal sealed class HostCapture(IReadOnlyList<TestOverride> overrides, IReadOn
                         services.AddKeyedSingleton(entry.ServiceType, entry.Key, entry.Instance);
                     }
                 }
+
+                // Every app gets these, because a shared app is built before a test states its user.
+                var users = new AppUsers();
+                services.AddSingleton(users);
+                services.AddSingleton<IStartupFilter>(new AppUserStartupFilter(users));
+                AppUserHandlerProvider.Wrap(services, users);
             });
         }
         else if (value.Key == "HostBuilt")

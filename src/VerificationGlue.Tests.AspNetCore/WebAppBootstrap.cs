@@ -87,7 +87,15 @@ public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap
         }
 
         output.WriteLine($"{TEntry.ApplicationName} started in {clock.Elapsed.TotalMilliseconds:F1} ms");
-        return new WebAppContainer(host, entryPoint.Task);
+        var user = AppUser.Read(attributes);
+        if (WebAppContainer.NoAuthentication(host, user) is { } failure)
+        {
+            host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
+            await Task.WhenAny(entryPoint.Task);
+            throw failure;
+        }
+
+        return new WebAppContainer(host, entryPoint.Task, user);
     }
 
     private static InvalidOperationException ReturnedEarly(int exitCode, string when) =>

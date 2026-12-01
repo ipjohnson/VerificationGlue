@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ShopApi;
@@ -56,5 +57,18 @@ public sealed class ClockController(IClock clock) : ControllerBase
 {
     [HttpGet]
     public DateTime Get() => clock.Now;
+}
+#endregion
+
+public sealed record Refund(int OrderId, string RefundedBy);
+
+#region shop-api-refund
+[ApiController]
+[Route("orders/{id:int}/refund")]
+[Authorize(Roles = "admin")]
+public sealed class RefundController : ControllerBase
+{
+    [HttpPost]
+    public Refund Post(int id) => new(id, User.Identity!.Name!);
 }
 #endregion
