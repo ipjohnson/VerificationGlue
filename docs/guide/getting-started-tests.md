@@ -24,13 +24,33 @@ The sample sets `VerificationGlueVersion` to the version it tests. A project wri
 
 The package depends on the same version of `VerificationGlue` and `VerificationGlue.Mocks`, so `Verify`, `Check` and `Mock.Of<T>()` need no other reference. Its `build/VerificationGlue.Tests.props` makes the project an executable test application. The entry point is generated, so the project has no `Main`.
 
-The MTP 3 previews are published on the `test-tools` feed, not on nuget.org. Add the feed to the `NuGet.config` next to the solution:
+The package depends on the MTP 3 previews. They are published on the `test-tools` feed, not on nuget.org, so a restore from nuget.org alone fails with NU1102. Put this `NuGet.config` next to the solution:
 
-```xml
-<packageSources>
-  <add key="test-tools" value="https://pkgs.dev.azure.com/dnceng/public/_packaging/test-tools/nuget/v3/index.json" />
-</packageSources>
+<!-- snippet: verificationglue-tests-nuget-config -->
+<a id='snippet-verificationglue-tests-nuget-config'></a>
+```config
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+    <!-- The MTP 3 previews that VerificationGlue.Tests depends on are published only on this feed. -->
+    <add key="test-tools" value="https://pkgs.dev.azure.com/dnceng/public/_packaging/test-tools/nuget/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="nuget.org">
+      <package pattern="*" />
+      <package pattern="Microsoft.Testing.*" />
+    </packageSource>
+    <packageSource key="test-tools">
+      <package pattern="Microsoft.Testing.*" />
+    </packageSource>
+  </packageSourceMapping>
+</configuration>
 ```
+<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`samples/PackageConsumer` restores with this file. The mapping takes `Microsoft.Testing.*` packages from either feed and every other package from nuget.org. If the solution already has a `NuGet.config`, add the `test-tools` source and its `packageSource` entry to it.
 
 `dotnet test` needs one more line. Add the test runner to the `global.json` next to the solution:
 
