@@ -10,6 +10,11 @@
     <PackageIcon>icon.png</PackageIcon>
   </PropertyGroup>
 
+  <!-- The Web SDK warns when the solution's pack reaches an app it does not pack, such as samples/ShopApi. -->
+  <PropertyGroup Condition="'$(IsPackable)' != 'true'">
+    <WarnOnPackingNonPackableProject>false</WarnOnPackingNonPackableProject>
+  </PropertyGroup>
+
   <!--
     On CI the packages' PDBs name each source file by its path in the repository rather than the
     runner's checkout path. The SDK derives DeterministicSourcePaths before it imports this file, so it is set here too.

@@ -54,7 +54,7 @@ fail() { echo "pack-and-consume: $*" >&2; exit 1; }
 
 echo "== Pack"
 dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@" 2>&1 | tee "$work/pack.log"
-if grep -E ': warning [A-Z]+[0-9]+' "$work/pack.log" > /dev/null; then fail "the pack has a warning"; fi
+if grep -E ': warning ' "$work/pack.log"; then fail "the pack has a warning"; fi
 commit="$(git -C "$root" rev-parse HEAD)"
 
 packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection"
