@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using CSharpAuthor;
 using Microsoft.CodeAnalysis.CSharp;
@@ -36,8 +37,10 @@ internal static class EntryEmitter
         _ => "global::System.Threading.Tasks.Task<int>",
     };
 
+    /// <summary>Writes the entry type of <paramref name="entry"/>, whose <see cref="EntryClassModel.AssemblyName"/> the caller has set to the app's.</summary>
     public static string Emit(EntryClassModel entry, EntryPointModel entryPoint, bool hasUnsafeAccessorType)
     {
+        var assemblyName = entry.AssemblyName ?? throw new ArgumentException("The entry names no assembly.", nameof(entry));
         var call = (hasUnsafeAccessorType, entryPoint.HasArgs) switch
         {
             (true, true) => "EntryPoint(null, args)",
@@ -54,7 +57,7 @@ internal static class EntryEmitter
         text.Append('\n');
         text.Append("partial class ").Append(entry.Name).Append(" : ").Append(Render(IWebAppEntry)).Append('\n');
         text.Append("{\n");
-        text.Append("    public static string ApplicationName => ").Append(Literal(entry.AssemblyName)).Append(";\n\n");
+        text.Append("    public static string ApplicationName => ").Append(Literal(assemblyName)).Append(";\n\n");
         text.Append("    public static int Run(string[] args)\n    {\n");
         text.Append(entryPoint.Return switch
         {
@@ -70,7 +73,7 @@ internal static class EntryEmitter
             var parameterTypes = entryPoint.HasArgs ? "[typeof(string[])]" : Render(Type) + ".EmptyTypes";
             var flags = Render(BindingFlags);
             text.Append("    private static ").Append(ReturnType(entryPoint.Return)).Append(" EntryPoint(").Append(entryPoint.HasArgs ? "string[] args" : "").Append(") =>\n");
-            text.Append("        ").Append(Render(Type)).Append(".GetType(").Append(Literal(entryPoint.TypeName + ", " + entry.AssemblyName)).Append(", throwOnError: true)!\n");
+            text.Append("        ").Append(Render(Type)).Append(".GetType(").Append(Literal(entryPoint.TypeName + ", " + assemblyName)).Append(", throwOnError: true)!\n");
             text.Append("            .GetMethod(").Append(Literal(entryPoint.MethodName)).Append(", ")
                 .Append(flags).Append(".Static | ").Append(flags).Append(".Public | ").Append(flags).Append(".NonPublic, ")
                 .Append(parameterTypes).Append(")!\n");
@@ -82,7 +85,7 @@ internal static class EntryEmitter
         text.Append("    [").Append(Render(UnsafeAccessor)).Append('(').Append(Render(UnsafeAccessorKind)).Append(".StaticMethod, Name = ")
             .Append(Literal(entryPoint.MethodName)).Append(")]\n");
         text.Append("    private static extern ").Append(ReturnType(entryPoint.Return)).Append(" EntryPoint(\n");
-        text.Append("        [").Append(Render(UnsafeAccessorType)).Append('(').Append(Literal(entryPoint.TypeName + ", " + entry.AssemblyName)).Append(")] object? type");
+        text.Append("        [").Append(Render(UnsafeAccessorType)).Append('(').Append(Literal(entryPoint.TypeName + ", " + assemblyName)).Append(")] object? type");
         text.Append(entryPoint.HasArgs ? ",\n        string[] args);\n" : ");\n");
         text.Append("}\n");
         return text.ToString();

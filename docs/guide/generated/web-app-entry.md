@@ -1,22 +1,28 @@
 # Generated entry types
 
-This page shows the code the generator of `VerificationGlue.Tests.AspNetCore` writes for a class marked `[WebAppEntry]`. After reading it you can tell which method of your app a test calls, and why the test project needs no access to the app's `Program` class.
+This page shows the code the generator of `VerificationGlue.Tests.AspNetCore` writes for a class marked `[WebAppEntry]`. After reading it you can tell which method of your app a test calls, and why the generated code needs no access to the app's `Program` class.
 
 ## What the generator writes
 
-For each partial class marked `[WebAppEntry("App")]`, the generator writes `{Namespace}.{Class}.WebAppEntry.g.cs`. The file makes the class implement `IWebAppEntry`:
+The attribute names the app in one of three ways. Each one gives the same file for the same app:
 
-- `ApplicationName` returns the assembly name from the attribute. `WebAppBootstrap<TEntry>` passes it as `--applicationName`, so MVC finds the app's controllers.
+- `[WebAppEntry<Program>]` names the assembly that declares the type argument. Any type of the app that the test project can see works, such as `[WebAppEntry<ShopApi.OrderStore>]`.
+- `[WebAppEntry("ShopApi")]` names the app's assembly by its name.
+- `[WebAppEntry]` alone names the one referenced assembly that has an entry point. The generator reads only the referenced assemblies outside .NET and VerificationGlue that have a method named `Main`, `<Main>` or `<Main>$`. It reports [VGA0004](../../diagnostics/VGA0004.md) when none or more than one has an entry point.
+
+For each partial class marked with one of these, the generator writes `{Namespace}.{Class}.WebAppEntry.g.cs`. The file makes the class implement `IWebAppEntry`:
+
+- `ApplicationName` returns the app's assembly name. `WebAppBootstrap<TEntry>` passes it as `--applicationName`, so MVC finds the app's controllers.
 - `Run` calls the app's entry point and returns its exit code. It returns 0 for an entry point that returns `void` or `Task`.
 - `EntryPoint` is an `UnsafeAccessor` for the entry point. Its first parameter names the entry point's type as a string, such as `"Program, VoidApp"`, so the test project needs no access to that type. An internal `Program` and a static class work without `InternalsVisibleTo`.
 
 The generator reads the entry point from the app's reference. In a build, a project reference passes the app's reference assembly. A reference assembly keeps only the method the compiler marks as the entry point. For an async entry point that is `<Main>`, which the compiler adds to call the method you wrote and wait for its task. The full assembly holds both methods, so an entry type for either one works when the test runs.
 
-If the generator finds no entry point, or entry points in more than one type, it reports [VGA0001](../../diagnostics/VGA0001.md). A class that is not partial, is generic or is nested gets [VGA0002](../../diagnostics/VGA0002.md).
+If the generator finds no entry point, or entry points in more than one type, it reports [VGA0001](../../diagnostics/VGA0001.md). A class that is not partial, is generic, is nested or has two `[WebAppEntry]` attributes gets [VGA0002](../../diagnostics/VGA0002.md).
 
 ## The entry type for each shape
 
-Each example below is the file the generator writes in a build, for an app with that entry point and a test project class in the namespace `Specs`. The specs in `test/VerificationGlue.Tests.AspNetCore.Generator.Specs` produce these files and call `Run` on each.
+Each example below is the file the generator writes in a build, for an app with that entry point and a test project class in the namespace `Specs`. The examples name the app by its assembly name. `[WebAppEntry]` gives the same file, and so does `[WebAppEntry<T>]` with a type `T` of the app that the test project can see. The specs in `test/VerificationGlue.Tests.AspNetCore.Generator.Specs` produce these files and call `Run` on each.
 
 ### Top-level statements that return nothing
 

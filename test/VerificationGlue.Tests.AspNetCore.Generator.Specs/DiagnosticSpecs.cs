@@ -51,6 +51,79 @@ public class DiagnosticSpecs
     }
 
     [VerifyTest]
+    public void A_type_of_a_class_library_is_VGA0001()
+    {
+        var library = Library("Clock", "namespace Clock; public static class Clocks { public static void Main(int seconds) { } } public sealed class Ticker;");
+
+        var diagnostic = SingleDiagnostic("""[VerificationGlue.Tests.AspNetCore.WebAppEntry<Clock.Ticker>] public sealed partial class ClockEntry;""", library);
+
+        Assert.Equal("VGA0001", diagnostic.Id);
+        Assert.Equal(
+            "[WebAppEntry] names the assembly 'Clock', but it has no static method named Main, <Main> or <Main>$ with an entry point signature",
+            diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public void A_type_of_the_test_project_is_VGA0001()
+    {
+        var source = """
+            [VerificationGlue.Tests.AspNetCore.WebAppEntry<Program>] public sealed partial class VoidAppEntry;
+            public sealed class Program;
+            """;
+
+        var diagnostic = SingleDiagnostic(source, MetadataReference.CreateFromImage(Shapes.Get("VoidApp").Reference));
+
+        Assert.Equal("VGA0001", diagnostic.Id);
+        Assert.Equal(
+            "[WebAppEntry] names the assembly 'SpecsInput', but it is the test project itself, which declares 'Program'. Name a type that the app declares",
+            diagnostic.GetMessage());
+        Assert.Equal("VerificationGlue.Tests.AspNetCore.WebAppEntry<Program>", Text(source, diagnostic));
+    }
+
+    [VerifyTest]
+    public void No_app_named_and_two_apps_referenced_is_VGA0004_with_both_apps()
+    {
+        var source = """[VerificationGlue.Tests.AspNetCore.WebAppEntry] public sealed partial class ShopApiEntry;""";
+        var diagnostic = SingleDiagnostic(
+            source,
+            MetadataReference.CreateFromImage(Shapes.Get("VoidApp").Reference),
+            MetadataReference.CreateFromImage(Shapes.Get("IntApp").Reference),
+            Library("Clock", "public static class Clocks { public static void Main(int seconds) { } }"));
+
+        Assert.Equal("VGA0004", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(
+            "[WebAppEntry] names no app, and the project references more than one assembly with an entry point: IntApp, VoidApp. Name the app with [WebAppEntry<Program>] or [WebAppEntry(\"AssemblyName\")].",
+            diagnostic.GetMessage());
+        Assert.Equal("VerificationGlue.Tests.AspNetCore.WebAppEntry", Text(source, diagnostic));
+    }
+
+    [VerifyTest]
+    public void No_app_named_and_no_app_referenced_is_VGA0004_with_the_referenced_assemblies()
+    {
+        var diagnostic = SingleDiagnostic(
+            """[VerificationGlue.Tests.AspNetCore.WebAppEntry] public sealed partial class ShopApiEntry;""",
+            Library("Clock", "public static class Clocks { public static void Main(int seconds) { } }"),
+            Library("Orders", "public sealed class Order;"));
+
+        Assert.Equal("VGA0004", diagnostic.Id);
+        Assert.Equal(
+            "[WebAppEntry] names no app, and the project references no assembly with an entry point. It references these assemblies outside .NET and VerificationGlue: Clock, Orders. Name the app with [WebAppEntry<Program>] or [WebAppEntry(\"AssemblyName\")].",
+            diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public void No_app_named_and_no_assembly_referenced_is_VGA0004()
+    {
+        var diagnostic = SingleDiagnostic("""[VerificationGlue.Tests.AspNetCore.WebAppEntry] public sealed partial class ShopApiEntry;""");
+
+        Assert.Equal("VGA0004", diagnostic.Id);
+        Assert.Equal(
+            "[WebAppEntry] names no app, and the project references no assembly outside .NET and VerificationGlue. Name the app with [WebAppEntry<Program>] or [WebAppEntry(\"AssemblyName\")].",
+            diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
     [Row("public sealed class ShopEntry;", "ShopEntry", "is not partial")]
     [Row("public sealed partial class ShopEntry<T>;", "ShopEntry", "is generic")]
     [Row("public static partial class Outer { [WebAppEntry(\"VoidApp\")] public sealed partial class ShopEntry; }", "ShopEntry", "is nested in 'Specs.Outer'")]
@@ -64,9 +137,25 @@ public class DiagnosticSpecs
         Assert.Equal("VGA0002", diagnostic.Id);
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Equal(
-            $"The class '{name}' has [WebAppEntry], but it {reason}. The generator adds the entry type only to a partial class that is not generic and not nested.",
+            $"The class '{name}' has [WebAppEntry], but it {reason}. The generator adds the entry type only to a partial class that is not generic, is not nested and has one [WebAppEntry].",
             diagnostic.GetMessage());
         Assert.Equal(name, Text(source, diagnostic));
+    }
+
+    /// <summary>The class gets the entry type that <c>[WebAppEntry("VoidApp")]</c> names, and VGA0002 for the second attribute.</summary>
+    [VerifyTest]
+    public void A_class_with_both_forms_of_the_attribute_is_VGA0002()
+    {
+        var source = "namespace Specs; using VerificationGlue.Tests.AspNetCore; [WebAppEntry(\"VoidApp\")] [WebAppEntry<OrderTests>] public sealed partial class ShopEntry; public sealed class OrderTests;";
+
+        var (run, _) = GeneratorHarness.Run(source, MetadataReference.CreateFromImage(Shapes.Get("VoidApp").Reference));
+
+        Assert.Single(run.GeneratedTrees);
+        var diagnostic = Assert.Single(run.Diagnostics);
+        Assert.Equal("VGA0002", diagnostic.Id);
+        Assert.Equal(
+            "The class 'ShopEntry' has [WebAppEntry], but it has both [WebAppEntry<Specs.OrderTests>] and [WebAppEntry]. The generator adds the entry type only to a partial class that is not generic, is not nested and has one [WebAppEntry].",
+            diagnostic.GetMessage());
     }
 
     private static Diagnostic SingleDiagnostic(string source, params MetadataReference[] references)

@@ -16,31 +16,52 @@ internal static class EntryPointReader
 {
     private const string NoEntryPoint = "it has no static method named Main, <Main> or <Main>$ with an entry point signature";
 
-    /// <summary>The name of the assembly that <paramref name="reference"/> holds, or null when it cannot be read.</summary>
-    public static string? AssemblyName(MetadataReference reference)
+    /// <summary>
+    /// The name of the assembly that <paramref name="reference"/> holds, or null when it cannot be read,
+    /// and whether it has a method named like an entry point. Only such an assembly can be an app, so
+    /// <c>[WebAppEntry]</c> without a name reads no other.
+    /// </summary>
+    public static (string? Name, bool HasEntryPointName) Identify(MetadataReference reference)
     {
         switch (reference)
         {
             case CompilationReference compilation:
-                return compilation.Compilation.AssemblyName;
+                return (compilation.Compilation.AssemblyName, true);
             case PortableExecutableReference executable:
                 try
                 {
                     return executable.GetMetadata() is AssemblyMetadata assembly && assembly.GetModules() is { Length: > 0 } modules
-                        ? Name(modules[0].GetMetadataReader())
-                        : null;
+                        ? Describe(modules[0].GetMetadataReader())
+                        : (null, false);
                 }
                 catch (Exception failure) when (failure is BadImageFormatException or System.IO.IOException or InvalidOperationException)
                 {
-                    return null;
+                    return (null, false);
                 }
 
             default:
-                return null;
+                return (null, false);
         }
 
-        static string? Name(MetadataReader reader) =>
-            reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : null;
+        static (string? Name, bool HasEntryPointName) Describe(MetadataReader reader)
+        {
+            if (!reader.IsAssembly)
+            {
+                return (null, false);
+            }
+
+            var name = reader.GetString(reader.GetAssemblyDefinition().Name);
+            foreach (var handle in reader.MethodDefinitions)
+            {
+                var method = reader.GetMethodDefinition(handle).Name;
+                if (reader.StringComparer.Equals(method, "Main") || reader.StringComparer.Equals(method, "<Main>") || reader.StringComparer.Equals(method, "<Main>$"))
+                {
+                    return (name, true);
+                }
+            }
+
+            return (name, false);
+        }
     }
 
     public static AppModel Read(string assemblyName, MetadataReference reference)

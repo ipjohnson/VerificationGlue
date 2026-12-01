@@ -14,16 +14,19 @@ internal sealed record LocationModel(string FilePath, TextSpan Span, LinePositio
 }
 
 /// <summary>
-/// A class marked <c>[WebAppEntry]</c>. <see cref="Problem"/> is the reason for VGA0002, or null when
-/// the generator can add to the class.
+/// A class marked <c>[WebAppEntry]</c>. <see cref="AssemblyName"/> is null when the attribute names no
+/// app, so the generator looks for the one referenced app. <see cref="Problem"/> is the reason for
+/// VGA0002, or null when the generator can add to the class. <see cref="AppProblem"/> is the reason
+/// for VGA0001 that the attribute alone shows.
 /// </summary>
 internal sealed record EntryClassModel(
     string? Namespace,
     string Name,
-    string AssemblyName,
+    string? AssemblyName,
     string? Problem,
     LocationModel ClassLocation,
-    LocationModel AttributeLocation);
+    LocationModel AttributeLocation,
+    string? AppProblem = null);
 
 internal enum EntryReturn
 {
@@ -47,3 +50,9 @@ internal sealed record AppModel(string AssemblyName, EntryPointModel? EntryPoint
 
 /// <summary>The names of the referenced assemblies, for the VGA0001 message of an assembly that is not one of them.</summary>
 internal sealed record ReferencedAssemblies(EquatableArray<string> Names);
+
+/// <summary>
+/// The assemblies the <c>[WebAppEntry]</c> attributes name, and whether one names no app, so that every
+/// referenced assembly with a method named like an entry point is read.
+/// </summary>
+internal sealed record WantedApps(EquatableArray<string> Names, bool FindOne);

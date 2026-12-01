@@ -80,7 +80,7 @@ Then reference the app's project:
 
 ## Name the app
 
-Write a partial class with `[WebAppEntry]` and the name of the app's assembly:
+Write a partial class with `[WebAppEntry<Program>]`, where `Program` is the app's `Program` class:
 
 <!-- snippet: name-the-app -->
 <a id='snippet-name-the-app'></a>
@@ -89,13 +89,20 @@ using VerificationGlue.Tests.AspNetCore;
 
 namespace TestsAspNetCore;
 
-[WebAppEntry("ShopApi")]
+[WebAppEntry<Program>]
 public sealed partial class ShopApiEntry;
 ```
 <sup><a href='/samples/TestsAspNetCore/ShopApiEntry.cs#L1-L8' title='Snippet source file'>snippet source</a> | <a href='#snippet-name-the-app' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The generator in the package makes `ShopApiEntry` implement `IWebAppEntry`. On .NET 10 the generated code calls the app's entry point with no reflection. On .NET 8 it finds the entry point by constant names, which Native AOT keeps. [Generated entry types](generated/web-app-entry.md) shows both. If the generator cannot find the entry point, it reports [VGA0001](../diagnostics/VGA0001.md). A class that is not partial, is generic or is nested gets [VGA0002](../diagnostics/VGA0002.md).
+The type argument names the app by a type it declares, so a rename of the app's assembly needs no change here. A web project on .NET 10 makes the `Program` of top-level statements public. When the app's `Program` is internal or static, name any public type of the app instead, such as `[WebAppEntry<ShopApi.OrderStore>]`.
+
+Two other forms name the same app:
+
+- `[WebAppEntry]` alone names the one assembly the test project references that has an entry point. If the project references none or more than one, the build fails with [VGA0004](../diagnostics/VGA0004.md), which lists them.
+- `[WebAppEntry("ShopApi")]` names the app by its assembly name. It needs no access to any type of the app.
+
+The generator in the package makes `ShopApiEntry` implement `IWebAppEntry`. On .NET 10 the generated code calls the app's entry point with no reflection. On .NET 8 it finds the entry point by constant names, which Native AOT keeps. [Generated entry types](generated/web-app-entry.md) shows both. If the generator cannot find the entry point, it reports [VGA0001](../diagnostics/VGA0001.md). A class that is not partial, is generic, is nested or has two `[WebAppEntry]` attributes gets [VGA0002](../diagnostics/VGA0002.md).
 
 ## Write a test
 

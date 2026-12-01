@@ -3,6 +3,6 @@ using VerificationGlue.Tests.AspNetCore;
 
 namespace TestsAspNetCore;
 
-[WebAppEntry("ShopApi")]
+[WebAppEntry<Program>]
 public sealed partial class ShopApiEntry;
 #endregion

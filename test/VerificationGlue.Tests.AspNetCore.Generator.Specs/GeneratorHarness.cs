@@ -26,7 +26,7 @@ internal static class GeneratorHarness
 
     /// <summary>
     /// Runs <see cref="EntryGenerator"/> on <paramref name="source"/> with the runtime's
-    /// <c>WebAppEntryAttribute</c>, and returns the run and the compilation with the generated files.
+    /// <c>WebAppEntryAttribute</c> and <c>WebAppEntryAttribute&lt;TApp&gt;</c>, and returns the run and the compilation with the generated files.
     /// </summary>
     public static (GeneratorDriverRunResult Run, Compilation Output) Run(string source, params MetadataReference[] references)
     {
@@ -41,18 +41,23 @@ internal static class GeneratorHarness
                 CSharpSyntaxTree.ParseText(source, path: "Entry.cs"),
                 CSharpSyntaxTree.ParseText(Interface, path: "IWebAppEntry.cs"),
                 CSharpSyntaxTree.ParseText(AttributeSource, path: "WebAppEntryAttribute.cs"),
+                CSharpSyntaxTree.ParseText(GenericAttributeSource, path: "WebAppEntryAttributeOfTApp.cs"),
             ],
             [.. PlatformReferences.All, .. references],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-    /// <summary>A <see cref="GeneratorDriverHarness"/> for <see cref="EntryGenerator"/> that holds <c>IWebAppEntry</c> and <c>WebAppEntryAttribute</c>.</summary>
+    /// <summary>A <see cref="GeneratorDriverHarness"/> for <see cref="EntryGenerator"/> that holds <c>IWebAppEntry</c> and both forms of <c>WebAppEntryAttribute</c>.</summary>
     public static GeneratorDriverHarness Pipeline() =>
         new GeneratorDriverHarness(new EntryGenerator())
             .WithSource("IWebAppEntry.cs", Interface)
-            .WithSource("WebAppEntryAttribute.cs", AttributeSource);
+            .WithSource("WebAppEntryAttribute.cs", AttributeSource)
+            .WithSource("WebAppEntryAttributeOfTApp.cs", GenericAttributeSource);
 
     private static string AttributeSource { get; } =
         File.ReadAllText(Path.Combine(RepositoryRoot, "src", "VerificationGlue.Tests.AspNetCore", "WebAppEntryAttribute.cs"));
+
+    private static string GenericAttributeSource { get; } =
+        File.ReadAllText(Path.Combine(RepositoryRoot, "src", "VerificationGlue.Tests.AspNetCore", "WebAppEntryAttributeOfTApp.cs"));
 
     public static GeneratorDriver Driver() =>
         CSharpGeneratorDriver.Create(

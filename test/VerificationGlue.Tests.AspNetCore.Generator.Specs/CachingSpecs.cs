@@ -54,6 +54,21 @@ public class CachingSpecs
         Assert.Contains("return EntryPoint(null, args);", harness.LastRun.GeneratedTrees.Single().ToString(), StringComparison.Ordinal);
     }
 
+    [VerifyTest]
+    public void Without_a_name_only_assemblies_with_an_entry_point_name_are_read_and_an_edit_reads_none()
+    {
+        var harness = GeneratorHarness.Pipeline()
+            .WithSource("Entry.cs", """[VerificationGlue.Tests.AspNetCore.WebAppEntry] public sealed partial class VoidAppEntry;""")
+            .WithReference("VoidApp", MetadataReference.CreateFromImage(Shapes.Get("VoidApp").Reference))
+            .WithReference("Orders", MetadataReference.CreateFromImage(Shape.Compile("Orders", ["public sealed class Order;"], OutputKind.DynamicallyLinkedLibrary).Reference));
+        harness.Run();
+        Assert.Equal([IncrementalStepRunReason.New], harness.StepReasons(EntryGenerator.AppsStep));
+        Assert.Single(harness.LastRun.GeneratedTrees);
+
+        harness.WithSource("OrderTests.cs", "public class OrderTests { }").Run();
+        Assert.Equal([IncrementalStepRunReason.Cached], harness.StepReasons(EntryGenerator.AppsStep));
+    }
+
     private static GeneratorDriverHarness Pipeline() =>
         GeneratorHarness.Pipeline()
             .WithSource("Entry.cs", Entry)
