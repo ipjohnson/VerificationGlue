@@ -97,6 +97,30 @@ Verify(calc.Add(3, 4) == 12);
 
 `When(...).Do(...)` and the typed `Does(...)` receive the same `CallInfo`.
 
+## Capture an argument with Arg.Do
+
+`Arg.Do<T>(action)` matches any value of `T`. Each later call that matches passes its argument to the action when the call is made. The call that holds `Arg.Do` is a setup, so it is not a received call:
+
+<!-- snippet: mocks-matchers-arg-do -->
+<a id='snippet-mocks-matchers-arg-do'></a>
+```cs
+var seen = new List<int>();
+calc.Add(Arg.Do<int>(seen.Add), 1);
+
+calc.Add(4, 1);
+calc.Add(5, 2);
+
+Verify(seen.SequenceEqual([4]));
+```
+<sup><a href='/samples/MocksGuide/Matchers.cs#L88-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-arg-do' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Arg<T>.Do(action)` does the same in a `Setup()` call.
+
+## Match any type argument
+
+`Arg.AnyType` stands for any type in a type argument. It also matches inside another type, such as an array or `Func<Arg.AnyType, Exception?, string>`. A check of `ILogger.Log<TState>` uses it for the state type: `logger.Received().Log<Arg.AnyType>(LogLevel.Error, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>())`. `Arg.Is` with a predicate matches only values of its own type.
+
 ## Matchers in checks
 
 `Received`, `DidNotReceive` and `Calls()` take the same matchers:
@@ -107,5 +131,5 @@ Verify(calc.Add(3, 4) == 12);
 calc.Received().Add(Arg.Is<int>(x => x > 0), 2);
 Verify(calc.Calls().Add(Arg<int>.Is(x => x > 0), 2) == 1);
 ```
-<sup><a href='/samples/MocksGuide/Matchers.cs#L89-L92' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-received' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/Matchers.cs#L105-L108' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-received' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

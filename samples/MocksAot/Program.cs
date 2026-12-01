@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using VerificationGlue.Mocks;
 
 [assembly: GenerateMock(typeof(IClock))]
@@ -90,6 +91,31 @@ Check(typed.Add(1, 2) == 3 && typed.Add(2, 2) == 0, "Setup() with Arg<T>.Any()")
 Check(await typed.ComputeAsync(1) == 8, "Setup() with Arg<T>.Is on a Task<int> member");
 Check(typed.Calls().Add(1, 2) == 1 && typed.Calls().Add(1, Arg<int>.Any()) == 1, "Calls() counts matching calls");
 Check(typed.Calls().Add(5, 5).ToString() == "0 (Add received 2 calls: Add(1, 2), Add(2, 2))", "CallCount lists the calls to the member");
+
+#region mocks-any-type-logger
+var logger = Mock.Of<ILogger<ICalculator>>();
+logger.LogError(new InvalidOperationException("boom"), "Order {Id} failed", 7);
+logger.LogInformation("Order {Id} saved", 8);
+logger.Received(1).Log<Arg.AnyType>(
+    LogLevel.Error, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>());
+#endregion
+Fails<ReceivedCallsException>(
+    () => logger.Received().Log<Arg.AnyType>(
+        LogLevel.Warning, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>()),
+    "Received with Arg.AnyType on a log level that was not logged");
+Check(
+    logger.Calls().Log<Arg.AnyType>(
+        LogLevel.Error, Arg<EventId>.Any(), Arg<Arg.AnyType>.Any(), Arg<Exception?>.Any(), Arg<Func<Arg.AnyType, Exception?, string>>.Any()) == 1,
+    "Calls() with Arg.AnyType counts the error");
+
+var captured = Mock.Of<ICalculator>();
+var seen = new List<int>();
+captured.Add(Arg.Do<int>(seen.Add), 1);
+captured.Add(4, 1);
+captured.Add(5, 2);
+captured.Add(6, 1);
+Check(seen.SequenceEqual([4, 6]), "Arg.Do captures the argument of each matching call");
+captured.Received(2).Add(Arg.Any<int>(), 1);
 
 var catalog = Mock.Of<ICatalog>();
 Check(catalog.Ids.Length == 0 && catalog.Many<string>().Length == 0, "An unconfigured array member returns an empty array");

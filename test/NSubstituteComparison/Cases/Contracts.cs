@@ -36,6 +36,11 @@ public interface INotifier
     void Notify(int id);
 }
 
+public interface IConverter
+{
+    string Convert<T>(T value);
+}
+
 public interface ICatalog
 {
     int[] Ids { get; }

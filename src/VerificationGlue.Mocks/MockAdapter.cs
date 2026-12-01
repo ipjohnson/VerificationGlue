@@ -240,11 +240,28 @@ public sealed class MockAdapter
 
     /// <summary>The target of a generated <c>Setup()</c> member that returns a value. Each argument is an <see cref="Arg{T}"/>.</summary>
     public MockSetup<TResult> SetupCall<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        new(this, CallSpec.FromMatchers(memberId, name, typeArguments, Responses.Matchers(arguments)));
+        new(this, SetupSpec(memberId, name, typeArguments, arguments));
 
     /// <summary>The target of a generated <c>Setup()</c> member that returns <c>void</c>. Each argument is an <see cref="Arg{T}"/>.</summary>
     public MockSetup SetupVoidCall(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        new(this, CallSpec.FromMatchers(memberId, name, typeArguments, Responses.Matchers(arguments)));
+        new(this, SetupSpec(memberId, name, typeArguments, arguments));
+
+    /// <summary>The spec of a typed setup. An <see cref="Arg{T}.Do"/> argument runs its action from the next matching call.</summary>
+    private CallSpec SetupSpec(int memberId, string name, Type[]? typeArguments, object?[] arguments)
+    {
+        var spec = CallSpec.FromMatchers(memberId, name, typeArguments, Responses.Matchers(arguments));
+        AddArgumentActions(spec);
+        return spec;
+    }
+
+    /// <summary>Runs the actions of the <c>Arg.Do</c> matchers in <paramref name="spec"/> on each matching call.</summary>
+    internal void AddArgumentActions(CallSpec spec)
+    {
+        if (spec.HasActions)
+        {
+            AddCallback(spec, spec.InvokeActions);
+        }
+    }
 
     /// <summary>The target of a generated <c>Calls()</c> member: the number of recorded calls that match. Each argument is an <see cref="Arg{T}"/>.</summary>
     public CallCount CountCalls(int memberId, string name, Type[]? typeArguments, object?[] arguments)
@@ -369,6 +386,16 @@ public sealed class MockAdapter
             // is not an expected call. Its recursive mock is the one the code under test received.
             recorded = true;
             return Respond(new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, arguments), arguments, typeArguments, out result);
+        }
+
+        if (spec.HasActions)
+        {
+            // As in NSubstitute, a call that holds Arg.Do sets up its actions. It is not a received
+            // call and runs no callbacks, but a Returns after it still binds to it.
+            AddArgumentActions(spec);
+            recorded = true;
+            MockContext.SetLastCall(this, new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, (object?[])arguments.Clone()), spec);
+            return false;
         }
 
         CallRecord record;

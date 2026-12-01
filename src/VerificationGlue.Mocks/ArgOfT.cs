@@ -39,6 +39,13 @@ public readonly struct Arg<T> : IArgSource
     /// <summary>Matches a value equal to <paramref name="value"/>.</summary>
     public static Arg<T> Is(T value) => new(new EqualsMatcher(value));
 
+    /// <summary>
+    /// Matches any value of type <typeparamref name="T"/>, including null. In a <c>Setup()</c>, it
+    /// passes the argument of each matching call to <paramref name="action"/> when that call is made.
+    /// </summary>
+    public static Arg<T> Do(Action<T> action) =>
+        new(new DoMatcher<T>(action ?? throw new ArgumentNullException(nameof(action)), "Arg<" + typeof(T).Name + ">.Do(action)", -1));
+
     /// <summary>Matches a value equal to <paramref name="value"/>.</summary>
     public static implicit operator Arg<T>(T value) => new(new EqualsMatcher(value));
 

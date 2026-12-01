@@ -13,4 +13,8 @@
     <Compile Remove="Cases/**" />
     <None Include="Cases/**" />
   </ItemGroup>
+  <!-- The cases check an ILogger<T> with Arg.AnyType. Both case assemblies get the package through this reference. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
 </Project>

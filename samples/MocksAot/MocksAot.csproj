@@ -19,6 +19,11 @@
   </ItemGroup>
   <!-- end-snippet -->
 
+  <!-- Program.cs checks that an ILogger<T> logged an error, with Arg.AnyType for the state type. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+  </ItemGroup>
+
   <!-- Rooting the runtime makes the Native AOT publish analyze all of its code, not only what this sample calls. -->
   <ItemGroup>
     <TrimmerRootAssembly Include="VerificationGlue.Mocks" />

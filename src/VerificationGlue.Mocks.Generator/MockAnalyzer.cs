@@ -163,9 +163,12 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
     private static string TypedReplacement(IInvocationOperation invocation, ArgKind kind)
     {
         var type = "Arg<" + invocation.TargetMethod.TypeArguments[0].ToDisplayString(MessageFormat) + ">";
-        return kind == ArgKind.Any
-            ? type + ".Any()"
-            : type + ".Is(" + invocation.Arguments[0].Syntax + ")";
+        return kind switch
+        {
+            ArgKind.Any => type + ".Any()",
+            ArgKind.Do => type + ".Do(" + invocation.Arguments[0].Syntax + ")",
+            _ => type + ".Is(" + invocation.Arguments[0].Syntax + ")",
+        };
     }
 
     /// <summary>True when the matcher is passed directly to a mock member, or assigned directly to a mock property.</summary>

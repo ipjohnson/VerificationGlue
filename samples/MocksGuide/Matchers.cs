@@ -81,6 +81,22 @@ public class Matchers
     }
 
     [Fact]
+    public void Arg_Do_captures_each_matching_argument()
+    {
+        var calc = Mock.Of<ICalculator>();
+
+        #region mocks-matchers-arg-do
+        var seen = new List<int>();
+        calc.Add(Arg.Do<int>(seen.Add), 1);
+
+        calc.Add(4, 1);
+        calc.Add(5, 2);
+
+        Verify(seen.SequenceEqual([4]));
+        #endregion
+    }
+
+    [Fact]
     public void Matchers_in_checks()
     {
         var calc = Mock.Of<ICalculator>();

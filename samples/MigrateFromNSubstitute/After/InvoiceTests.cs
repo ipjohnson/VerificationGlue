@@ -105,6 +105,23 @@ public class InvoiceTests
     }
 
     [Fact]
+    public void Bill_sends_the_total_to_the_receipts()
+    {
+        var prices = Mock.Of<IPriceList>();
+        var receipts = Mock.Of<IReceipts>();
+        prices.PriceOf(Arg.Any<string>()).Returns(2);
+
+        #region nsubstitute-arg-do-after
+        var totals = new List<int>();
+        receipts.Send("ana", Arg.Do<int>(totals.Add));
+        #endregion
+
+        new Invoice(prices, receipts).Bill("ana", "apple", "pear");
+
+        Assert.Equal([4], totals);
+    }
+
+    [Fact]
     public void Bill_with_the_typed_surface()
     {
         #region nsubstitute-typed-after
