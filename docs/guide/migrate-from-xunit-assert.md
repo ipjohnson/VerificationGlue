@@ -1,6 +1,6 @@
 # Migrate from xunit Assert
 
-This guide shows the `Verify` form of each common xunit `Assert` call. After reading it you can move a test class from `Assert` to `Verify`, `Check` and `Throws`, and keep it running on xunit.
+This guide shows the `Verify` form of each common xunit `Assert` call. After reading it you can move a test class from `Assert` to `Verify`, `Check`, `Throws` and `Fail`, and keep it running on xunit.
 
 Each pair comes from two test projects that CI builds and runs: [`samples/MigrateFromXunitAssert/Before`](../../samples/MigrateFromXunitAssert/Before), which uses only xunit, and [`samples/MigrateFromXunitAssert/After`](../../samples/MigrateFromXunitAssert/After), which uses VerificationGlue.
 
@@ -135,7 +135,7 @@ Verify failed: _order.Lines.All(line => line > 0)
   first item that fails at index 1: 0
   _order.Lines → 3 items: 10, 0, 30
   _order       → order 7
-  at XunitAssertMessages.cs:27
+  at XunitAssertMessages.cs:29
 ```
 <!-- endMessage -->
 
@@ -145,7 +145,7 @@ Without the lambda, `Verify(_order.Lines.All(line => line > 0))` in an xunit tes
 ```text
 Verify failed: _order.Lines.All(line => line > 0)
   expected _order.Lines.All(line => line > 0) to return true
-  at XunitAssertMessages.cs:32
+  at XunitAssertMessages.cs:34
 ```
 <!-- endMessage -->
 
@@ -179,7 +179,7 @@ Verify failed: _order.Lines.All(line => line > 0 && line % 10 == 0)
   first item that fails at index 1: 25
   _order.Lines → 3 items: 10, 25, 30
   _order       → order 7
-  at XunitAssertMessages.cs:37
+  at XunitAssertMessages.cs:39
 ```
 <!-- endMessage -->
 
@@ -208,12 +208,12 @@ With the lines 10, 0 and 25, the scope fails with this message:
 
 Check failed: line > 0
   line → 0
-  at XunitAssertMessages.cs:46
+  at XunitAssertMessages.cs:48
 
 Check failed: line % 10 == 0
   line % 10 → 5
   line      → 25
-  at XunitAssertMessages.cs:47
+  at XunitAssertMessages.cs:49
 ```
 <!-- endMessage -->
 
@@ -248,7 +248,7 @@ The count check fails first when the count is wrong, so no index is read past th
 ```text
 Verify failed: _order.Lines[1] == 30
   expected _order.Lines[1] to equal 30
-  at XunitAssertMessages.cs:56
+  at XunitAssertMessages.cs:58
 ```
 <!-- endMessage -->
 
@@ -425,6 +425,50 @@ using (VerifyScope.Begin())
 <!-- endSnippet -->
 
 `Check` records each failure, and the scope reports them all when it ends. The [Check guide](check.md) explains scopes.
+
+## Explicit failure
+
+<!-- snippet: xunit-assert-fail-before -->
+<a id='snippet-xunit-assert-fail-before'></a>
+```cs
+switch (shipping)
+{
+    case "express":
+        return 1;
+    case "standard":
+        return 5;
+}
+
+Assert.Fail($"no shipping option named {shipping}");
+return 0;
+```
+<sup><a href='/samples/MigrateFromXunitAssert/Before/OrderTests.cs#L168-L179' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-fail-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: xunit-assert-fail-after -->
+<a id='snippet-xunit-assert-fail-after'></a>
+```cs
+switch (shipping)
+{
+    case "express":
+        return 1;
+    case "standard":
+        return 5;
+}
+
+throw Fail($"no shipping option named {shipping}");
+```
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L182-L192' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-fail-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Assert.Fail(message)` becomes `Fail(message)`. `Fail` always throws. Its return type is `VerifyException`, so `throw Fail(...)` ends a method that returns a value, and the compiler needs no `return` after it. `Fail` throws inside a `VerifyScope` too. With the option `pickup`, the method fails with this message:
+
+<!-- message: xunit-assert-fail -->
+```text
+Fail: no shipping option named pickup
+  at XunitAssertMessages.cs:71
+```
+<!-- endMessage -->
 
 ## Get captured values
 

@@ -372,7 +372,7 @@ var failure = Assert.Throws<VerifyException>(() => Verify(count == 3));
 
 Assert.Equal("Verify failed: count == 3", failure.Message);
 ```
-<sup><a href='/test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#L20-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-tier-1-message' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#L21-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-tier-1-message' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `VerifyEquivalent` without the generator compares the two values with `Equals`, so a record compares member by member and a class compares by reference. Its message gives both values and says that the generator did not run. The [messages page](messages.md#verifyequivalent) shows the message with the generator.

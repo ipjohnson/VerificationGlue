@@ -156,4 +156,26 @@ public class OrderTests
             () => Assert.Equal(2, _order.Lines.Count));
         #endregion
     }
+
+    [Fact]
+    public void Explicit_failure()
+    {
+        Assert.Equal(1, ShippingDays(_order.Shipping));
+    }
+
+    private static int ShippingDays(string shipping)
+    {
+        #region xunit-assert-fail-before
+        switch (shipping)
+        {
+            case "express":
+                return 1;
+            case "standard":
+                return 5;
+        }
+
+        Assert.Fail($"no shipping option named {shipping}");
+        return 0;
+        #endregion
+    }
 }

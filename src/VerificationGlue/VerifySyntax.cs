@@ -314,6 +314,26 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null) =>
         VerifyFailure.EquivalentWithoutGenerator("CheckEquivalent", actual, expected, actualExpression, expectedExpression);
 
+    /// <summary>
+    /// Throws a <see cref="VerifyException"/> with <paramref name="message"/> and the file and line of
+    /// the call.
+    /// </summary>
+    /// <remarks>
+    /// It throws inside a <see cref="VerifyScope"/> too. Without the generator the failure names the
+    /// file without its directory. With the generator it names the path from the project directory,
+    /// as the other calls do. Write <c>throw Fail("...")</c> to end a method that returns a value.
+    /// </remarks>
+    /// <param name="message">The reason the test fails.</param>
+    /// <param name="file">The file of the call. The compiler fills it in.</param>
+    /// <param name="line">The line of the call. The compiler fills it in.</param>
+    /// <returns>Never returns. The return type lets a caller write <c>throw Fail("...")</c>.</returns>
+    [DoesNotReturn]
+    public static VerifyException Fail(
+        string message,
+        [CallerFilePath] string? file = null,
+        [CallerLineNumber] int line = 0) =>
+        throw VerifyFailure.Fail(message, VerifyFailure.FileName(file), line);
+
     /// <summary>Returns <paramref name="value"/> when it is not null, and throws a <see cref="VerifyException"/> when it is.</summary>
     /// <remarks>It throws inside a <see cref="VerifyScope"/> too, because a failure has no value to return.</remarks>
     /// <typeparam name="T">The reference type of the value.</typeparam>
