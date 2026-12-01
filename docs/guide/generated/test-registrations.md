@@ -147,7 +147,9 @@ namespace VerificationGlue.Tests.Generated
                 new global::VerificationGlue.Tests.TestParameter[]
                 {
                     new("clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", 0, true, static () => [new global::VerificationGlue.Mocks.MockAttribute()], static () => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(), null, false, null),
-                    new("sut", typeof(global::TestsContainers.OrderService), "TestsContainers.OrderService", 1, true, static () => [], null, null, false, null),
+                    new("sut", typeof(global::TestsContainers.OrderService), "TestsContainers.OrderService", 1, true, static () => [], null, null, false, null, static (context, parameter) => new global::TestsContainers.OrderService(
+                        (global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Dependency(context, parameter, "clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", null, false, null)!,
+                        (global::TestsContainers.IOrderStore)global::VerificationGlue.Tests.TestRuntime.Dependency(context, parameter, "store", typeof(global::TestsContainers.IOrderStore), "TestsContainers.IOrderStore", null, false, null)!)),
                 },
                 new global::VerificationGlue.Tests.TestParameter[]
                 {
@@ -165,7 +167,7 @@ namespace VerificationGlue.Tests.Generated
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L46' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The registration never names a generated mock class, because the mock generator writes those and this generator cannot see them. It calls `Mock.Of<IClock>()`, and the mock generator writes the mock for each `[Mock]` parameter. The runner creates one mock for both `clock` parameters, because they have the same type and no key. It registers that mock as an override before it builds the container, so the `OrderService` from the container receives it too. The `container:` argument calls `ShopBootstrap.BuildAsync`, because the class has `[Container<ShopBootstrap>]`.

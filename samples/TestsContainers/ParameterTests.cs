@@ -58,3 +58,19 @@ public sealed partial class CheckoutTests([Mock] IClock clock, OrderService sut)
     }
 }
 #endregion
+
+#region tests-class-under-test
+public partial class OrderServiceTests
+{
+    [VerifyTest]
+    public void Creates_an_order_with_the_mocks([Mock] IClock clock, [Mock] IOrderStore store, OrderService sut)
+    {
+        clock.Now.Returns(new DateTime(2026, 12, 1));
+
+        var order = sut.Create(quantity: 2, price: 5);
+
+        Verify(order.Created == new DateTime(2026, 12, 1));
+        store.Received().Save(order);
+    }
+}
+#endregion

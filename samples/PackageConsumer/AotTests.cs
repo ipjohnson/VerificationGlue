@@ -164,3 +164,10 @@ public partial class AotContainerTests
         Verify(stamp.Clock.Now.Day == 17);
     }
 }
+
+// No container applies, so the runner constructs Stamp with the mock through the generated constructor call.
+public partial class AotConstructedTests
+{
+    [VerifyTest]
+    public void Constructs_the_class_under_test([Mock] IClock clock, Stamp sut) => Verify(ReferenceEquals(sut.Clock, clock));
+}

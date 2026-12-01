@@ -161,7 +161,7 @@ public static class TestRuntime
     /// <summary>
     /// Supplies a parameter from, in order: the data row, the <c>[Mock]</c> factory or a provider
     /// attribute on the parameter, provider attributes of the method, the class and the assembly, the
-    /// container, the built-in values, and the default value.
+    /// container, the built-in values, the generated constructor of the parameter's class, and the default value.
     /// </summary>
     internal static object? Resolve(TestContext context, TestParameter parameter)
     {
@@ -242,6 +242,11 @@ public static class TestRuntime
             return context.Output;
         }
 
+        if (parameter.Construct is { } construct)
+        {
+            return Construct(context, parameter, construct);
+        }
+
         if (parameter.HasDefaultValue)
         {
             return parameter.DefaultValue;
@@ -249,6 +254,124 @@ public static class TestRuntime
 
         throw NoValue(parameter, tried);
     }
+
+    /// <summary>
+    /// The value of a constructor parameter of the class that the runner constructs for <paramref name="parameter"/>,
+    /// from, in order: the test's overrides, which hold its <c>[Mock]</c> parameters, the container, the
+    /// built-in values, and the default value. The generated factory of the class calls it.
+    /// </summary>
+    /// <param name="context">The running test.</param>
+    /// <param name="parameter">The test parameter whose class the runner constructs.</param>
+    /// <param name="name">The name of the constructor parameter.</param>
+    /// <param name="type">The type of the constructor parameter.</param>
+    /// <param name="typeName">The type of the constructor parameter, as the failure names it.</param>
+    /// <param name="serviceKey">The key from <c>[FromKeyedServices]</c>, or null.</param>
+    /// <param name="hasDefaultValue">True when the constructor parameter has a default value.</param>
+    /// <param name="defaultValue">The default value.</param>
+    public static object? Dependency(
+        TestContext context,
+        TestParameter parameter,
+        string name,
+        Type type,
+        string typeName,
+        object? serviceKey,
+        bool hasDefaultValue,
+        object? defaultValue)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(parameter);
+        var overrides = context.Scope.Overrides;
+        for (var i = overrides.Count - 1; i >= 0; i--)
+        {
+            if (overrides[i].ServiceType == type && Equals(overrides[i].Key, serviceKey))
+            {
+                return overrides[i].Instance;
+            }
+        }
+
+        var tried = new List<string> { "the test's [Mock] parameters and overrides" };
+        if (context.Container is { } container)
+        {
+            tried.Add("the container (" + container.GetType().Name + ")");
+            var dependency = new TestParameter(name, type, typeName, 0, true, static () => [], null, serviceKey, hasDefaultValue, defaultValue);
+            bool resolved;
+            object? value;
+            try
+            {
+                resolved = container.TryResolve(dependency, out value);
+            }
+            catch (Exception failure) when (failure is not SkipException)
+            {
+                throw new TestParameterException(
+                    $"{Describe(parameter)} has no value. The runner constructs {parameter.TypeName}, and {tried[^1]} threw " +
+                    $"{failure.GetType().Name} for its constructor parameter '{name}' of type {typeName}: {failure.Message}",
+                    failure);
+            }
+
+            if (resolved)
+            {
+                return value;
+            }
+        }
+        else
+        {
+            tried.Add("the container (none, because no [Container<T>] applies)");
+        }
+
+        tried.Add(BuiltIns);
+        if (type == typeof(CancellationToken))
+        {
+            return context.CancellationToken;
+        }
+
+        if (type == typeof(TestContext))
+        {
+            return context;
+        }
+
+        if (type == typeof(ITestOutput))
+        {
+            return context.Output;
+        }
+
+        if (hasDefaultValue)
+        {
+            return defaultValue;
+        }
+
+        throw new TestParameterException(
+            $"{Describe(parameter)} has no value. The runner constructs {parameter.TypeName}, and its constructor parameter '{name}' of type {typeName} has no value. " +
+            $"The providers tried were: {string.Join(", ", tried)}. It has no default value. " +
+            $"Add a [Mock] parameter of type {typeName} to the test, or register {typeName} in the test's container.");
+    }
+
+    /// <summary>
+    /// Constructs the class of <paramref name="parameter"/>, or returns the instance it constructed for an
+    /// earlier parameter of the same type in this test.
+    /// </summary>
+    private static object Construct(TestContext context, TestParameter parameter, Func<TestContext, TestParameter, object> construct)
+    {
+        if (context.FindConstructed(parameter.Type) is { } shared)
+        {
+            return shared;
+        }
+
+        object instance;
+        try
+        {
+            instance = construct(context, parameter);
+        }
+        catch (Exception failure) when (failure is not SkipException and not TestParameterException)
+        {
+            throw SourceThrew(parameter, "the constructor of " + parameter.TypeName, failure);
+        }
+
+        context.Constructed.Add(instance);
+        return instance;
+    }
+
+    /// <summary>A parameter of a class the runner constructs has no value, so the class has none.</summary>
+    private sealed class TestParameterException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
 
     internal static InvalidOperationException NoValue(TestParameter parameter, IReadOnlyList<string> tried) =>
         new($"{Describe(parameter)} has no value. " +

@@ -18,7 +18,8 @@ internal sealed record NamedArgumentModel(string Name, string Value);
 /// for <c>typeof</c> and casts, and <see cref="TypeName"/> is the type as the test ID writes it.
 /// <see cref="ServiceKey"/> and <see cref="DefaultValue"/> are C# expressions, or null when absent.
 /// <see cref="Scope"/> is set when the type names a type the compilation cannot resolve, which
-/// <see cref="Type"/> then holds as written in source.
+/// <see cref="Type"/> then holds as written in source. <see cref="Construct"/> is set when the runner
+/// can construct the parameter's class.
 /// </summary>
 internal sealed record ParameterModel(
     string Name,
@@ -28,7 +29,11 @@ internal sealed record ParameterModel(
     string? ServiceKey,
     string? DefaultValue,
     EquatableArray<AttributeModel> Attributes,
-    ScopeModel? Scope = null);
+    ScopeModel? Scope = null,
+    ConstructModel? Construct = null);
+
+/// <summary>The class to construct for a parameter, written for <c>new</c>, and the parameters of the constructor to call.</summary>
+internal sealed record ConstructModel(string Type, EquatableArray<ParameterModel> Parameters);
 
 /// <summary>
 /// The directives and namespace declarations of the file that declares a parameter: the extern aliases

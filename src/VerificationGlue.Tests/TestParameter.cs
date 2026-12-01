@@ -33,6 +33,38 @@ public sealed class TestParameter
         object? serviceKey,
         bool hasDefaultValue,
         object? defaultValue)
+        : this(name, type, typeName, position, isConstructorParameter, createAttributes, createMock, serviceKey, hasDefaultValue, defaultValue, null)
+    {
+    }
+
+    /// <summary>Creates a parameter whose class the runner can construct. Generated code calls this.</summary>
+    /// <param name="name">The parameter name.</param>
+    /// <param name="type">The parameter type.</param>
+    /// <param name="typeName">The parameter type written as the test ID writes it.</param>
+    /// <param name="position">The zero-based position.</param>
+    /// <param name="isConstructorParameter">True for a parameter of the test class's constructor.</param>
+    /// <param name="createAttributes">Creates the parameter's attributes.</param>
+    /// <param name="createMock">Calls <c>Mock.Of&lt;T&gt;()</c> for a <c>[Mock]</c> parameter, or is null.</param>
+    /// <param name="serviceKey">The key from <c>[FromKeyedServices]</c>, or null.</param>
+    /// <param name="hasDefaultValue">True when the parameter has a default value.</param>
+    /// <param name="defaultValue">The default value.</param>
+    /// <param name="construct">
+    /// Calls the constructor of the parameter's class with a value for each of its parameters from
+    /// <see cref="TestRuntime.Dependency"/>, or is null.
+    /// </param>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public TestParameter(
+        string name,
+        Type type,
+        string typeName,
+        int position,
+        bool isConstructorParameter,
+        Func<IReadOnlyList<Attribute>> createAttributes,
+        Func<object>? createMock,
+        object? serviceKey,
+        bool hasDefaultValue,
+        object? defaultValue,
+        Func<TestContext, TestParameter, object>? construct)
     {
         Name = name;
         Type = type;
@@ -44,6 +76,7 @@ public sealed class TestParameter
         ServiceKey = serviceKey;
         HasDefaultValue = hasDefaultValue;
         DefaultValue = defaultValue;
+        Construct = construct;
     }
 
     /// <summary>The parameter name.</summary>
@@ -79,5 +112,13 @@ public sealed class TestParameter
     /// </summary>
     public IReadOnlyList<Attribute> Attributes => _attributes ??= _createAttributes();
 
+    /// <summary>
+    /// True when the runner constructs the parameter's class, with the test's mocks, when no other source
+    /// supplies it.
+    /// </summary>
+    public bool CanConstruct => Construct is not null;
+
     internal Func<object>? CreateMock { get; }
+
+    internal Func<TestContext, TestParameter, object>? Construct { get; }
 }
