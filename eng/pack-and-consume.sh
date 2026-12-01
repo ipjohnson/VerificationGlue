@@ -242,12 +242,12 @@ echo "dotnet test without the runner setting failed with VGT1001"
 if [ "$native_aot" = true ]; then
   echo "== Run the tests under Native AOT"
   "$sample/publish/PackageConsumer" || fail "the tests failed under Native AOT"
-  "$sample/publish/PackageConsumer" --list-tests | grep -q "found 11 test(s)" || fail "the Native AOT binary did not list 11 tests"
+  "$sample/publish/PackageConsumer" --list-tests | grep -q "found 12 test(s)" || fail "the Native AOT binary did not list 12 tests"
   "$sample/publish/PackageConsumer" --filter-uid "PackageConsumer.AotTests.Runs_a_test()" | grep -q "total: 1" \
     || fail "--filter-uid did not select exactly one test under Native AOT"
   "$sample/publish/PackageConsumer" --report-trx --report-trx-filename aot.trx --results-directory "$sample/results" > /dev/null
-  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "9" ] \
-    || fail "the TRX report from the Native AOT binary does not show 9 passed tests"
+  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "10" ] \
+    || fail "the TRX report from the Native AOT binary does not show 10 passed tests"
   # [Skip] and [SkipWhen<NativeAot>] skip under Native AOT, and [SkipWhen<Not<NativeAot>>] runs.
   [ "$(grep -o 'outcome="NotExecuted"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "2" ] \
     || fail "the TRX report from the Native AOT binary does not show 2 skipped tests"
@@ -258,7 +258,7 @@ if [ "$native_aot" = true ]; then
   "$sample/bin/Release/net10.0/PackageConsumer" > /dev/null || fail "the tests failed before the Native AOT publish"
   jit_ms="$(run_ms "$sample/bin/Release/net10.0/PackageConsumer")" || fail "the timed JIT run of PackageConsumer failed"
   aot_ms="$(run_ms "$sample/publish/PackageConsumer")" || fail "the timed Native AOT run of PackageConsumer failed"
-  summarize "Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 11 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
+  summarize "Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 12 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
 fi
 
 echo "== dotnet test with the runner setting"

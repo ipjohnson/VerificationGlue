@@ -307,17 +307,54 @@ internal static partial class TestEmitter
             return Ex.CallGeneric(Array, "Empty", new[] { KnownTypes.TestParameter });
         }
 
-        return Ex.NewArrayMultiLine(KnownTypes.TestParameter, parameters.Select((parameter, position) => Ex.NewTargetTyped(
-            Ex.Str(parameter.Name),
-            TypeOf(parameter.Type),
-            TypeNameText(parameter.TypeName),
-            Ex.Int(position),
-            Ex.Bool(isConstructor),
-            Attributes(parameter.Attributes),
-            parameter.IsMock ? Lambda(Ex.RawAt(ExPrecedence.Primary, KnownTypes.Mock, ".Of<", parameter.Type, ">").Invoke()) : Ex.Null,
-            parameter.ServiceKey is null ? Ex.Null : Code(parameter.ServiceKey),
-            Ex.Bool(parameter.DefaultValue is not null),
-            parameter.DefaultValue is null ? Ex.Null : Code(parameter.DefaultValue))).ToArray());
+        return Ex.NewArrayMultiLine(KnownTypes.TestParameter, parameters.Select((parameter, position) =>
+        {
+            var arguments = new List<Ex>
+            {
+                Ex.Str(parameter.Name),
+                TypeOf(parameter.Type),
+                TypeNameText(parameter.TypeName),
+                Ex.Int(position),
+                Ex.Bool(isConstructor),
+                Attributes(parameter.Attributes),
+                parameter.IsMock ? Lambda(Ex.RawAt(ExPrecedence.Primary, KnownTypes.Mock, ".Of<", parameter.Type, ">").Invoke()) : Ex.Null,
+                parameter.ServiceKey is null ? Ex.Null : Code(parameter.ServiceKey),
+                Ex.Bool(parameter.DefaultValue is not null),
+                parameter.DefaultValue is null ? Ex.Null : Code(parameter.DefaultValue),
+            };
+
+            if (parameter.Construct is { } construct)
+            {
+                arguments.Add(Construct(construct));
+            }
+
+            return Ex.NewTargetTyped(arguments.ToArray());
+        }).ToArray());
+    }
+
+    /// <summary>
+    /// <c>static (context, parameter) =&gt; new T(...)</c>, with each constructor argument from
+    /// <c>TestRuntime.Dependency</c>. It calls the constructor directly, so it runs under Native AOT.
+    /// </summary>
+    private static Ex Construct(ConstructModel construct)
+    {
+        var dependencies = construct.Parameters.Select(dependency => Ex.RawAt(
+            ExPrecedence.Unary,
+            "(", dependency.Type, ")",
+            Ex.SuppressNullWarning(Ex.Call(
+                KnownTypes.TestRuntime,
+                "Dependency",
+                Context,
+                Ex.Id("parameter"),
+                Ex.Str(dependency.Name),
+                TypeOf(dependency.Type),
+                Ex.Str(dependency.TypeName),
+                dependency.ServiceKey is null ? Ex.Null : Code(dependency.ServiceKey),
+                Ex.Bool(dependency.DefaultValue is not null),
+                dependency.DefaultValue is null ? Ex.Null : Code(dependency.DefaultValue))))).ToArray();
+
+        return ExLambda.Of("context", "parameter").Static().Body(
+            Ex.RawAt(ExPrecedence.Primary, "new ", construct.Type, new ArgumentLines([], dependencies)));
     }
 
     private static Ex CreateInstance(TestClassModel testClass, TestMethodModel method)

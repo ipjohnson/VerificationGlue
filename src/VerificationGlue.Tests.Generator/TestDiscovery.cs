@@ -762,15 +762,84 @@ internal static class TestDiscovery
             ? AttributeMaterializer.Write(keyed.ConstructorArguments[0], compilation)
             : null;
 
+        var defaultValue = AttributeMaterializer.WriteDefault(parameter, names);
         return new ParameterModel(
             parameter.Name,
             names.Write(parameter.Type),
             TypeName(parameter.Type),
             IsMock(parameter),
             serviceKey,
-            AttributeMaterializer.WriteDefault(parameter, names),
+            defaultValue,
             AttributeMaterializer.Materialize(parameter.GetAttributes(), compilation),
-            IsUnresolved(parameter.Type) ? Scope(parameter) : null);
+            IsUnresolved(parameter.Type) ? Scope(parameter) : null,
+            serviceKey is null && defaultValue is null && !IsMock(parameter) && !IsBuiltIn(parameter) ? Construct(parameter.Type, compilation, names) : null);
+    }
+
+    /// <summary>
+    /// The class the runner constructs for a parameter of <paramref name="type"/> that no other source supplies:
+    /// a concrete class outside the <c>System</c> and <c>Microsoft</c> namespaces, with an accessible constructor
+    /// and no required member that the constructor leaves unset. Null for any other type.
+    /// </summary>
+    private static ConstructModel? Construct(ITypeSymbol type, Compilation compilation, TypeNames names)
+    {
+        if (type is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } named ||
+            IsUnresolved(named) ||
+            HasTypeParameter(named) ||
+            IsFrameworkNamespace(named.ContainingNamespace) ||
+            Constructor(named, compilation) is not { } constructor ||
+            constructor.Parameters.Any(parameter => IsUnresolved(parameter.Type) || HasTypeParameter(parameter.Type)) ||
+            (HasRequiredMembers(named) && !constructor.GetAttributes().Any(attribute =>
+                attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute")))
+        {
+            return null;
+        }
+
+        var dependencies = constructor.Parameters.Select(parameter => new ParameterModel(
+            parameter.Name,
+            names.Write(parameter.Type),
+            TypeName(parameter.Type),
+            false,
+            parameter.GetAttributes()
+                .FirstOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.FromKeyedServicesAttribute && attribute.ConstructorArguments.Length == 1)
+                is { } keyed
+                ? AttributeMaterializer.Write(keyed.ConstructorArguments[0], compilation)
+                : null,
+            AttributeMaterializer.WriteDefault(parameter, names),
+            [])).ToArray();
+
+        return new ConstructModel(names.Write(named), dependencies);
+    }
+
+    private static bool HasTypeParameter(ITypeSymbol type) =>
+        type switch
+        {
+            ITypeParameterSymbol => true,
+            IArrayTypeSymbol array => HasTypeParameter(array.ElementType),
+            INamedTypeSymbol named => named.TypeArguments.Any(HasTypeParameter) || (named.ContainingType is { } outer && HasTypeParameter(outer)),
+            _ => false,
+        };
+
+    private static bool IsFrameworkNamespace(INamespaceSymbol? ns)
+    {
+        while (ns is { ContainingNamespace.IsGlobalNamespace: false })
+        {
+            ns = ns.ContainingNamespace;
+        }
+
+        return ns is { Name: "System" or "Microsoft" };
+    }
+
+    private static bool HasRequiredMembers(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.GetMembers().Any(member => member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true }))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

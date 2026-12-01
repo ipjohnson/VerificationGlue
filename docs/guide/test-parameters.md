@@ -11,7 +11,8 @@ The runner supplies each parameter of a test method, and each parameter of its c
 3. Attributes that implement `ITestParameterProvider` on the method, then the class, then the assembly.
 4. The test's [container](containers-and-scopes.md).
 5. The built-in values: `CancellationToken`, `TestContext` and `ITestOutput`.
-6. The parameter's default value.
+6. The [class under test](#the-class-under-test), which the runner constructs with the test's mocks.
+7. The parameter's default value.
 
 This test takes a value from each source:
 
@@ -102,6 +103,49 @@ public sealed partial class CheckoutTests([Mock] IClock clock, OrderService sut)
 `[Mock]` parameters of the same type and key share one mock within a test, so the constructor, the method and the container all see the same instance.
 
 When the container itself returns the test class, the runner uses that instance and leaves its disposal to the container.
+
+## The class under test
+
+A test can name the class under test as a parameter without registering it anywhere. When no other source supplies the parameter, the runner constructs the class with the test's mocks. The test needs no container:
+
+<!-- snippet: tests-class-under-test -->
+<a id='snippet-tests-class-under-test'></a>
+```cs
+public partial class OrderServiceTests
+{
+    [VerifyTest]
+    public void Creates_an_order_with_the_mocks([Mock] IClock clock, [Mock] IOrderStore store, OrderService sut)
+    {
+        clock.Now.Returns(new DateTime(2026, 12, 1));
+
+        var order = sut.Create(quantity: 2, price: 5);
+
+        Verify(order.Created == new DateTime(2026, 12, 1));
+        store.Received().Save(order);
+    }
+}
+```
+<sup><a href='/samples/TestsContainers/ParameterTests.cs#L62-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-class-under-test' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The generator writes the constructor call into the test's registration, so it runs under Native AOT. It calls the accessible constructor with the most parameters. Each constructor parameter comes from the first source that has a value:
+
+1. The test's `[Mock]` parameters and other overrides of the same type and key.
+2. The test's container.
+3. The built-in values.
+4. The constructor parameter's default value.
+
+The runner constructs a class only when the test's container does not return it. A parameter of a class that the container returns gets the container's instance.
+
+The runner constructs a parameter that is a concrete class outside the `System` and `Microsoft` namespaces, with an accessible constructor. It does not construct a parameter that has a default value or `[FromKeyedServices]`, or a class with a `required` member that the constructor does not set. Parameters of the same class in one test share one instance, so the constructor and the method see the same object. The runner disposes the instance after the test.
+
+When a constructor parameter has no value, the test fails. The message names the test parameter and the constructor parameter:
+
+```text
+Test parameter 'sut' of type Shop.OrderService has no value. The runner constructs Shop.OrderService, and its constructor parameter 'clock' of type Shop.IClock has no value. The providers tried were: the test's [Mock] parameters and overrides, the container (none, because no [Container<T>] applies), built-in values (CancellationToken, TestContext, ITestOutput). It has no default value. Add a [Mock] parameter of type Shop.IClock to the test, or register Shop.IClock in the test's container.
+```
+
+When the constructor throws, the test fails, and the exception is the `InnerException`. `TestParameter.CanConstruct` is true for a parameter the runner can construct. `test/VerificationGlue.Tests.Generator.Specs/ConstructedParameterSpecs.cs` checks each case.
 
 ## A type that another generator writes
 
