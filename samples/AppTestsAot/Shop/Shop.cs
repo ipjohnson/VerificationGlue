@@ -50,8 +50,10 @@ public sealed class OrderStore : IOrderStore
     }
 }
 
+#region app-json-context
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(CreateOrder))]
 [JsonSerializable(typeof(Order))]
 [JsonSerializable(typeof(Order[]))]
 public sealed partial class ShopJson : JsonSerializerContext;
+#endregion

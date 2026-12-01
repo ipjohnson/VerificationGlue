@@ -21,7 +21,8 @@
 #      errors and runs its tests from the published binary. The JIT build then runs them;
 #   6. samples/AppTestsAot, a test project that references VerificationGlue.Tests.AspNetCore and the app
 #      in samples/AppTestsAot/Shop, publishes under Native AOT with warnings as errors and runs its app
-#      tests on TestServer and Kestrel from the published binary. The JIT build then runs them;
+#      tests on TestServer and Kestrel from the published binary. The JIT build then runs them, and the
+#      script records how long the runs take;
 #   7. all five packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
 #      TestHost of each framework, and the five samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
@@ -172,6 +173,20 @@ CONFIG
 
 now_ms() { "$python" -I -c 'import time; print(int(time.time() * 1000))'; }
 
+# Prints how many milliseconds the command takes from process start to exit, and fails when the command fails.
+run_ms() {
+  local start
+  start="$(now_ms)"
+  "$@" > /dev/null || return 1
+  echo $(( $(now_ms) - start ))
+}
+
+# Prints the line to the log and adds it to the GitHub job summary.
+summarize() {
+  echo "$1"
+  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$1" >> "$GITHUB_STEP_SUMMARY"; fi
+}
+
 echo "== Consume as a test project without the global.json runner setting"
 sample="$work/sample"
 write_sample "$sample"
@@ -218,16 +233,9 @@ if [ "$native_aot" = true ]; then
 
   # Timed after the runs above, so the first launch of each binary is not part of the figure.
   "$sample/bin/Release/net10.0/PackageConsumer" > /dev/null || fail "the tests failed before the Native AOT publish"
-  jit_start="$(now_ms)"
-  "$sample/bin/Release/net10.0/PackageConsumer" > /dev/null
-  jit_ms=$(( $(now_ms) - jit_start ))
-  aot_start="$(now_ms)"
-  "$sample/publish/PackageConsumer" > /dev/null
-  aot_ms=$(( $(now_ms) - aot_start ))
-
-  summary="Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 11 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
-  echo "$summary"
-  if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
+  jit_ms="$(run_ms "$sample/bin/Release/net10.0/PackageConsumer")" || fail "the timed JIT run of PackageConsumer failed"
+  aot_ms="$(run_ms "$sample/publish/PackageConsumer")" || fail "the timed Native AOT run of PackageConsumer failed"
+  summarize "Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 11 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
 fi
 
 echo "== dotnet test with the runner setting"
@@ -298,6 +306,14 @@ app_tests() {
   fi
   dotnet build "$dir/Tests/AppTestsAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
   "$dir/Tests/bin/Release/$framework/AppTestsAot" || fail "the app tests failed on the JIT on $framework"
+  if [ "$native_aot" = true ]; then
+    # Timed after the runs above, so the first launch of each binary is not part of the figure.
+    local jit_ms aot_ms
+    jit_ms="$(run_ms "$dir/Tests/bin/Release/$framework/AppTestsAot")" \
+      || fail "the timed JIT run of AppTestsAot on $framework failed"
+    aot_ms="$(run_ms "$dir/publish/AppTestsAot")" || fail "the timed Native AOT run of AppTestsAot on $framework failed"
+    summarize "Native AOT test run of samples/AppTestsAot on $framework: ${aot_ms} ms for 4 app tests on TestServer and Kestrel, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
+  fi
 }
 
 echo "== App tests"
