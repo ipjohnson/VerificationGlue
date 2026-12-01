@@ -32,7 +32,8 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class Registration
     {
-        [global::System.Runtime.CompilerServices.ModuleInitializerAttribute]
+
+        [global::System.Runtime.CompilerServices.ModuleInitializer]
         internal static void Register()
         {
             global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
@@ -82,7 +83,7 @@ namespace VerificationGlue.Tests.Generated
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt#L1-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt#L1-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Both tests are eligible for tier 3, so each registration calls the `__Verified` copy, such as `Total_adds_the_line_prices__Verified()`. [Generated tier 3 copies](rewritten-methods.md) shows what a copy holds. Without `VerificationGlueRewrite`, or for a test that is not eligible, the registration calls the method itself.
@@ -101,9 +102,9 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class AssemblyAttributes
     {
-        [global::System.Runtime.CompilerServices.ModuleInitializerAttribute]
-        internal static void Register() =>
-            global::VerificationGlue.Tests.TestRegistry.SetAssemblyAttributes(static () => []);
+
+        [global::System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void Register() => global::VerificationGlue.Tests.TestRegistry.SetAssemblyAttributes(static () => []);
     }
 }
 ```
@@ -126,7 +127,8 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class Registration
     {
-        [global::System.Runtime.CompilerServices.ModuleInitializerAttribute]
+
+        [global::System.Runtime.CompilerServices.ModuleInitializer]
         internal static void Register()
         {
             global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
@@ -163,7 +165,7 @@ namespace VerificationGlue.Tests.Generated
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The registration never names a generated mock class, because the mock generator writes those and this generator cannot see them. It calls `Mock.Of<IClock>()`, and the mock generator writes the mock for each `[Mock]` parameter. The runner creates one mock for both `clock` parameters, because they have the same type and no key. It registers that mock as an override before it builds the container, so the `OrderService` from the container receives it too. The `container:` argument calls `ShopBootstrap.BuildAsync`, because the class has `[Container<ShopBootstrap>]`.

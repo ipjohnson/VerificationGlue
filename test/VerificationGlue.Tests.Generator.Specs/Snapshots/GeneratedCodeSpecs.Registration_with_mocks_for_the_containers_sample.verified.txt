@@ -5,7 +5,8 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class Registration
     {
-        [global::System.Runtime.CompilerServices.ModuleInitializerAttribute]
+
+        [global::System.Runtime.CompilerServices.ModuleInitializer]
         internal static void Register()
         {
             global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
