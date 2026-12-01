@@ -30,7 +30,7 @@ Each test gets its own app on TestServer. The app stops when the test ends, and 
 
 The test project references this package, `VerificationGlue.Tests` and the app's project.
 
-`ShopApiEntry` is the app's entry type. The test project declares it with `[WebAppEntry<Program>]`, which names the app by its public `OrderStore` class, and the generator in this package makes it an `IWebAppEntry` that calls the app's entry point:
+`ShopApiEntry` is the app's entry type. The test project declares it with `[WebAppEntry<OrderStore>]`, which names the app by its public `OrderStore` class, and the generator in this package makes it an `IWebAppEntry` that calls the app's entry point:
 
 <!-- snippet: name-the-app -->
 <a id='snippet-name-the-app'></a>
