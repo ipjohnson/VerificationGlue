@@ -72,6 +72,22 @@ The scheduler holds a test back while another running test holds one of its keys
 
 Use a resource when the tests that conflict are in different groups, or when only a few tests of a group conflict. Use a group with `MaxParallel = 1` when the tests of a class must run one at a time.
 
+## Run the tests of a class one at a time
+
+This line on the assembly runs the tests of each class one at a time and different classes in parallel, as xunit does by default:
+
+<!-- snippet: migrate-from-xunit-class-schedule-after -->
+<a id='snippet-migrate-from-xunit-class-schedule-after'></a>
+```cs
+[assembly: RunClassTestsOneAtATime]
+```
+<sup><a href='/samples/MigrateFromXunit/After/ClassScheduleTests.cs#L5-L7' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-class-schedule-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The generator gives each test the resource key `class:` followed by the full name of its class, such as `class:Shop.OrderTests`. A custom scheduler sees that key in `ScheduledTest.Resources`. The tests stay in their group, so the group's limit still applies across classes.
+
+A test whose method or class has its own `[ScheduleGroup]` gets no class key, so that group's `MaxParallel` decides how many of its tests run at once. A `[ScheduleGroup]` on the assembly does not count, because it is the group of every test. `[Resource]` keys on the class or the method still apply beside the class key.
+
 ## Wait for another group
 
 `[RunAfter(group)]` on a class makes the group of its tests start only after every test of the named group has finished:

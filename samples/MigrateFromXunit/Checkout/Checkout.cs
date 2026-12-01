@@ -72,3 +72,41 @@ public static class TaxRate
 
     public static int WithTax(int total) => total + (total * Percent / 100);
 }
+
+/// <summary>A cart that the tests of one class share, so those tests must not overlap.</summary>
+public static class Cart
+{
+    private static int s_users;
+
+    /// <summary>Uses the cart for 100 ms and returns the most tests that used it at once, the caller included.</summary>
+    public static async Task<int> UseAsync()
+    {
+        var most = Interlocked.Increment(ref s_users);
+        try
+        {
+            await Task.Delay(100);
+            return Math.Max(most, Volatile.Read(ref s_users));
+        }
+        finally
+        {
+            Interlocked.Decrement(ref s_users);
+        }
+    }
+}
+
+/// <summary>Two tests that each wait up to 30 seconds for the other to arrive, so both pass only when they run at the same time.</summary>
+public static class Meeting
+{
+    private static readonly TaskCompletionSource s_first = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly TaskCompletionSource s_second = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public static Task<bool> FirstArrivesAsync() => ArriveAsync(s_first, s_second);
+
+    public static Task<bool> SecondArrivesAsync() => ArriveAsync(s_second, s_first);
+
+    private static async Task<bool> ArriveAsync(TaskCompletionSource arrived, TaskCompletionSource other)
+    {
+        arrived.TrySetResult();
+        return await Task.WhenAny(other.Task, Task.Delay(TimeSpan.FromSeconds(30))) == other.Task;
+    }
+}

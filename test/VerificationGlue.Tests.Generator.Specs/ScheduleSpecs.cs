@@ -50,6 +50,53 @@ public class ScheduleSpecs
     }
 
     [VerifyTest]
+    public void RunClassTestsOneAtATime_gives_each_test_without_a_narrower_ScheduleGroup_its_class_key()
+    {
+        var schedules = Schedules("""
+            using VerificationGlue.Tests;
+
+            [assembly: RunClassTestsOneAtATime]
+            [assembly: ScheduleGroup("everything", MaxParallel = 8)]
+
+            namespace Shop;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                public void Plain() { }
+
+                [VerifyTest]
+                [Resource("orders-table")]
+                public void With_a_resource() { }
+
+                [VerifyTest]
+                [ScheduleGroup("ui", MaxParallel = 1)]
+                public void With_a_group() { }
+
+                public partial class Nested
+                {
+                    [VerifyTest]
+                    public void Inner() { }
+                }
+            }
+
+            [ScheduleGroup("database", MaxParallel = 2)]
+            [Resource("orders-table")]
+            public partial class DatabaseTests
+            {
+                [VerifyTest]
+                public void From_the_class() { }
+            }
+            """);
+
+        Assert.Equal(("everything", 8, "", "class:Shop.OrderTests"), schedules["Shop.OrderTests.Plain()"]);
+        Assert.Equal(("everything", 8, "", "class:Shop.OrderTests,orders-table"), schedules["Shop.OrderTests.With_a_resource()"]);
+        Assert.Equal(("ui", 1, "", ""), schedules["Shop.OrderTests.With_a_group()"]);
+        Assert.Equal(("everything", 8, "", "class:Shop.OrderTests.Nested"), schedules["Shop.OrderTests.Nested.Inner()"]);
+        Assert.Equal(("database", 2, "", "orders-table"), schedules["Shop.DatabaseTests.From_the_class()"]);
+    }
+
+    [VerifyTest]
     public void A_test_with_no_ScheduleGroup_is_in_the_default_group()
     {
         var schedules = Schedules("""
