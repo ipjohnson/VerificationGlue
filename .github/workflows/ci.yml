@@ -201,6 +201,36 @@ jobs:
             artifacts/cold-build/report.json
           if-no-files-found: ignore
 
+  # Runs Stryker.NET on samples/TestsMutation with the Microsoft.Testing.Platform runner, as
+  # docs/guide/mutation-testing.md shows. Fails when Stryker fails, finds no test, or a mutant survives.
+  stryker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Run Stryker on the mutation sample
+        run: eng/run-stryker.sh
+
+      - name: Add the report to the job summary
+        if: always()
+        run: |
+          if [ -f artifacts/stryker/reports/mutation-report.md ]; then
+            cat artifacts/stryker/reports/mutation-report.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: stryker
+          path: artifacts/stryker/reports/
+          if-no-files-found: ignore
+
   # Runs the pull request cases of docs/design/hardening.md beside cold-build. The step 2 cases in
   # test/Hardening.Specs have a 2-minute budget, its step 3 cases, marked [Trait("Step", "3")], have a
   # 2-minute budget, and the step 4 cases in test/Hardening.Lifecycle.Specs have a 1-minute budget. A
