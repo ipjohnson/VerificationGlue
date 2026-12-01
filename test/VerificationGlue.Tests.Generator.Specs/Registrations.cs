@@ -103,6 +103,16 @@ internal static class Registrations
             .ToArray();
     }
 
+    /// <summary>The ID of each emitted test and its <c>IsExplicit</c>, in registration order.</summary>
+    public static (string Uid, bool IsExplicit)[] Explicit(string source)
+    {
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
+        var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
+        return Expand(assembly)
+            .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (bool)descriptorType.GetProperty("IsExplicit")!.GetValue(descriptor)!))
+            .ToArray();
+    }
+
     /// <summary>
     /// The registered tests after discovery has replaced each test with data sources by its rows, or by
     /// the failed node of its sources, in registration order.

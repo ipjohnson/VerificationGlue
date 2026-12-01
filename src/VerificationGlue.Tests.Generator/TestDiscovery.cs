@@ -674,7 +674,9 @@ internal static class TestDiscovery
             takesNoContainer,
             lookup,
             names.Aliases,
-            SkipConditionReader.Read(method, compilation).Select(result => result.Use).ToArray());
+            SkipConditionReader.Read(method, compilation).Select(result => result.Use).ToArray(),
+            method.GetAttributes().Concat(method.ContainingType.GetAttributes())
+                .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.ExplicitAttribute));
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }

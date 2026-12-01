@@ -91,6 +91,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Fact(Skip = reason, SkipWhen = nameof(P))]` | `[SkipWhen<T>(reason)]`, where `T` has a `Skip` member |
 | `[Fact(Skip = reason, SkipUnless = nameof(P))]` | `[SkipWhen<Not<T>>(reason)]` |
 | `SkipType = typeof(X)` | `T` is the condition type, so there is no separate property |
+| `[Fact(Explicit = true)]` | `[VerifyTest]` with `[Explicit]` |
 
 Put `using VerificationGlue.Tests;` in each test file, or add it as a global using.
 
@@ -656,6 +657,25 @@ public sealed class HasSandbox
 The runner asks these conditions before it creates the test's scopes, so a skipped test costs nothing. [Skip a test](skip-a-test.md) shows every form.
 
 The console prints the reason under the test's name, and the TRX file gives the test the outcome `NotExecuted` with the reason as its message. A failure beats a skip. A check that failed before the skip, or a failure while the runner disposes the test, reports the test as failed. [Test lifecycle](test-lifecycle.md#skip-a-test) gives the rules.
+
+## Explicit tests
+
+xunit's `Explicit = true` on `[Fact]` or `[Theory]` becomes `[Explicit]` on the method. `[Explicit]` can also go on a class, which makes each of its tests explicit:
+
+```cs
+[Fact(Explicit = true)]
+public void Rebuilds_the_search_index() => Assert.True(SearchIndex.Rebuild() > 0);
+```
+
+becomes:
+
+```cs
+[VerifyTest]
+[Explicit]
+public void Rebuilds_the_search_index() => Verify(SearchIndex.Rebuild() > 0);
+```
+
+A run with no filter leaves the test out, and running the test alone in an IDE runs it, as in xunit. xunit's `--explicit on` and `--explicit only` have no equivalent. A filter runs the test when it names the test by its ID, by its exact name or by an exact trait value. A wildcard or a `~` condition does not. [Explicit tests](ci-setup-with-trx-and-retries.md#explicit-tests) lists each filter that names a test.
 
 ## Keep xunit's Assert
 

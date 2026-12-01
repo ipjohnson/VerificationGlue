@@ -198,6 +198,31 @@ xunit.v3 reads `--filter` with the same operators and precedence. It also compar
 
 `dotnet test --solution Shop.slnx --filter "FullyQualifiedName~Checkout"` passes the filter to each test project in the solution. A project in which the filter selects no test exits with code 8, so the solution run fails. Each runner does this, so a filter that selects tests in only some of the projects fails the run. Add `--ignore-exit-code 8` to pass such a run. With it, a run in which no project selects a test passes too.
 
+## Explicit tests
+
+`[Explicit]` on a test method or a class keeps the test out of a run that has no filter. Use it for a test that a person starts by hand, in place of a `Manual` trait and `--vg-filter "!trait:Category=Manual"` on every run:
+
+```cs
+public partial class MaintenanceTests
+{
+    [VerifyTest]
+    [Explicit]
+    public void Rebuilds_the_search_index() => Verify(SearchIndex.Rebuild() > 0);
+}
+```
+
+A run with no filter does not run the test and does not report it. Discovery with no filter lists it, so an IDE shows it. The test runs when a filter names it:
+
+| Filter | Names the test |
+| --- | --- |
+| `--filter-uid` with the test's ID | Yes. An IDE sends this when it runs the test. |
+| `--vg-filter` `name:` term without `*` that matches it, such as `name:Rebuilds_the_search_index` | Yes |
+| `--vg-filter` `trait:` term with a value and without `*`, such as `trait:Category=Maintenance` | Yes |
+| `--filter` condition with `=` that matches it, such as `Name=Rebuilds_the_search_index` or `Category=Maintenance` | Yes |
+| A term with `*`, a `--filter` condition with `~`, `!=` or `!~`, or a negated `--vg-filter` term | No |
+
+So `--vg-filter "name:Shop.MaintenanceTests.*"` and `--filter "FullyQualifiedName~Maintenance"` leave the test out, although they match its class. Every filter on the command line must still match the test, as for any other test. With `--filter` and `--vg-filter` together, one of them must name it. `test/VerificationGlue.Tests.Specs/ExplicitSpecs.cs` checks each case.
+
 ## Skipped tests
 
 A test that calls `Skip`, or that a custom scheduler does not run, is reported as skipped with its reason. The console prints the reason under the test's name. In the TRX file the result has the outcome `NotExecuted`, and its `Output/ErrorInfo/Message` element holds the reason. The `notExecuted` attribute of the TRX `Counters` element counts the skipped tests. A skipped test keeps the output it wrote before the skip, in `Output/StdOut`.

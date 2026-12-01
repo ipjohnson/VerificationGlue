@@ -39,6 +39,13 @@ internal sealed class VsTestFilter
     public bool Matches(TestDescriptor test) => _root.Matches(test);
 
     /// <summary>
+    /// True when the expression matches <paramref name="test"/> through a condition with <c>=</c> that
+    /// matches it. A <c>~</c>, <c>!=</c> or <c>!~</c> condition does not name a test. Only such a filter
+    /// runs an explicit test.
+    /// </summary>
+    public bool Names(TestDescriptor test) => _root.Names(test);
+
+    /// <summary>
     /// Splits <paramref name="expression"/> into <c>( ) &amp; |</c> and the text of each condition, which
     /// keeps its escapes for <see cref="Condition.TryParse"/>.
     /// </summary>
@@ -168,16 +175,24 @@ internal sealed class VsTestFilter
     private abstract class Node
     {
         public abstract bool Matches(TestDescriptor test);
+
+        /// <summary>True when the node matches <paramref name="test"/> and a condition with <c>=</c> in it matches the test.</summary>
+        public abstract bool Names(TestDescriptor test);
     }
 
     private sealed class All(Node left, Node right) : Node
     {
         public override bool Matches(TestDescriptor test) => left.Matches(test) && right.Matches(test);
+
+        public override bool Names(TestDescriptor test) =>
+            Matches(test) && (left.Names(test) || right.Names(test));
     }
 
     private sealed class Any(Node left, Node right) : Node
     {
         public override bool Matches(TestDescriptor test) => left.Matches(test) || right.Matches(test);
+
+        public override bool Names(TestDescriptor test) => left.Names(test) || right.Names(test);
     }
 
     /// <summary>
@@ -252,6 +267,8 @@ internal sealed class VsTestFilter
 
             return new Condition(parts[0], operations[0], parts[1]);
         }
+
+        public override bool Names(TestDescriptor test) => operation == "=" && Matches(test);
 
         public override bool Matches(TestDescriptor test)
         {

@@ -96,6 +96,8 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 
 `[Skip(reason)]` always skips, and `[SkipWhen<T>]` skips when the condition type `T` answers true. `T` is any class with a member named `Skip`, and `[SkipWhen<Not<T>>]` skips when it answers false. `OnWindows`, `OnLinux`, `OnMacOS`, `NativeAot` and `EnvironmentVariableCondition` ship in the package. A condition that takes nothing is asked before any scope is created. [Skip a test](../../docs/guide/skip-a-test.md) shows each form.
 
+`[Explicit]` on a method or a class keeps the test out of a run with no filter. It runs when `--filter-uid`, an IDE, or a filter term without a wildcard names it. [Explicit tests](../../docs/guide/ci-setup-with-trx-and-retries.md#explicit-tests) lists the terms that name a test.
+
 ## Docs
 
 - [Getting started with VerificationGlue.Tests](../../docs/guide/getting-started-tests.md)
