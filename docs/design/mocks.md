@@ -234,7 +234,8 @@ A class mock calls the base member for every virtual member that has not been se
 | `ref struct` parameters | No in the first release. Warning VGM0003 and the member throws. See the open question. |
 | Pointer members | No. Warning VGM0003 and the member throws. A project without `AllowUnsafeBlocks` gets error VGM0001 for the type. |
 | A type nested in a generic type whose type arguments come from an extern-aliased assembly | No. Error VGM0001 for the mocked type, whether it is that type or names it in a member. This settles `CD-10` of the [hardening exercise](hardening.md#contract-decisions). |
-| `ReturnsForAnyArgs`, `Received.InOrder`, strict mode, delegates | Later |
+| `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs`, `ThrowsAsync` | Yes |
+| `Received.InOrder`, strict mode, delegates | Later |
 
 ## Use from other frameworks
 
@@ -363,7 +364,7 @@ Each case file starts with a header:
 | VGM0002 | Warning or Error | As a warning, an `Arg` matcher outside a mock call, or stored in a local. As an error, an NSubstitute-style `Arg` call passed to a `Setup()` or `Calls()` parameter |
 | VGM0003 | Warning | A member that cannot be mocked, such as one with a `ref struct` or pointer parameter |
 | VGM0004 | Warning | `Mock.Of<T>()` for a `T` that is not discovered anywhere |
-| VGM0005 | Error | `Returns` or `Throws` on an expression that is not a mock call, such as `"abc".Length.Returns(3)` |
+| VGM0005 | Error | `Returns`, `ReturnsForAnyArgs`, `Throws` or `ThrowsAsync` on an expression that is not a mock call, such as `"abc".Length.Returns(3)`, and a `Received` or `DidNotReceive` check, with or without `WithAnyArgs`, that no mock call follows directly |
 | VGM0006 | Error | Setup on a non-virtual member of a class mock |
 | VGM0007 | Info | A return type beyond the recursion depth, so that member returns `default` |
 
@@ -450,7 +451,8 @@ When done, users can mock classes and use the remaining NSubstitute features.
 Needs: Phase 1, and the issue mining from Phase 2 for the `ref struct` decision. Nothing from the other packages.
 
 - [ ] Classes with virtual members, calling the base by default, and VGM0006.
-- [ ] `ReturnsForAnyArgs` and `Received.InOrder`.
+- [x] `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs` and `ThrowsAsync`.
+- [ ] `Received.InOrder`.
 - [ ] The `ref struct` decision below.
 - [ ] Pages: the guide "Mock a class", the migration guide from Moq, `docs/diagnostics/VGM0006.md`, and the class mock part of the generated-code page.
 

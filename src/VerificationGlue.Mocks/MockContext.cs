@@ -52,12 +52,12 @@ internal static class MockContext
     }
 
     /// <summary>Makes the next call on <paramref name="adapter"/> in this flow a check against its recorded calls.</summary>
-    public static void SetPendingCheck(MockAdapter adapter, int min, int max) =>
-        s_state.Value = Current with { Pending = new Pending(adapter, PendingKind.Check, min, max) };
+    public static void SetPendingCheck(MockAdapter adapter, int min, int max, bool anyArguments) =>
+        s_state.Value = Current with { Pending = new Pending(adapter, PendingKind.Check, min, max, anyArguments) };
 
     /// <summary>Makes the next call on <paramref name="adapter"/> in this flow a capture for <c>When</c>.</summary>
     public static void BeginCapture(MockAdapter adapter) =>
-        s_state.Value = Current with { Pending = new Pending(adapter, PendingKind.Capture, 0, 0), Captured = null };
+        s_state.Value = Current with { Pending = new Pending(adapter, PendingKind.Capture, 0, 0, false), Captured = null };
 
     /// <summary>The pending check or capture, when it belongs to <paramref name="adapter"/>.</summary>
     public static Pending? TakePending(MockAdapter adapter)
@@ -109,7 +109,7 @@ internal static class MockContext
 
     internal sealed record LastCall(MockAdapter Adapter, CallRecord Record, CallSpec Spec);
 
-    internal sealed record Pending(MockAdapter Adapter, PendingKind Kind, int Min, int Max);
+    internal sealed record Pending(MockAdapter Adapter, PendingKind Kind, int Min, int Max, bool AnyArguments);
 
     private sealed record State(IArgMatcher[] Matchers, LastCall? Last, Pending? Pending, CallSpec? Captured, object?[]? Raise)
     {

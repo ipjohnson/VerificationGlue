@@ -34,7 +34,7 @@ public static class DifferencesPage
         }
 
         page.Append($"| Total | {results.Count} | {differing} |\n\n");
-        page.Append("The comparison is bounded to these areas. It does not cover members that only one library has, such as NSubstitute's `ReturnsForAnyArgs` and `Received.InOrder`.\n");
+        page.Append("The comparison is bounded to these areas. It does not cover members that only one library has, such as NSubstitute's `Received.InOrder` and `ForPartsOf`.\n");
 
         foreach (var area in areas.Where(area => area.Any(result => result.Differs)))
         {

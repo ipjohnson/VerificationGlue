@@ -104,21 +104,31 @@ public sealed class MockAdapter
 
     /// <summary>A call to a member that returns <see cref="Task"/>.</summary>
     public Task CallTask(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        Dispatch(memberId, name, typeArguments, arguments, out var result) && result is Task task ? task : Task.CompletedTask;
+        Dispatch(memberId, name, typeArguments, arguments, out var result) switch
+        {
+            true when result is Task task => task,
+            true when result is AsyncFault fault => Task.FromException(fault.Exception),
+            _ => Task.CompletedTask,
+        };
 
     /// <summary>A call to a member that returns <see cref="Task{TResult}"/>.</summary>
     public Task<TResult> CallTask<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        Dispatch(memberId, name, typeArguments, arguments, out var result) && result is Task<TResult> task
+        Dispatch(memberId, name, typeArguments, arguments, out var result) && AsTask<TResult>(result) is { } task
             ? task
             : Task.FromResult(AutoValue<TResult>());
 
     /// <summary>A call to a member that returns <see cref="ValueTask"/>.</summary>
     public ValueTask CallValueTask(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        Dispatch(memberId, name, typeArguments, arguments, out var result) && result is ValueTask task ? task : default;
+        Dispatch(memberId, name, typeArguments, arguments, out var result) switch
+        {
+            true when result is ValueTask task => task,
+            true when result is AsyncFault fault => ValueTask.FromException(fault.Exception),
+            _ => default,
+        };
 
     /// <summary>A call to a member that returns <see cref="ValueTask{TResult}"/>.</summary>
     public ValueTask<TResult> CallValueTask<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        Dispatch(memberId, name, typeArguments, arguments, out var result) && result is ValueTask<TResult> task
+        Dispatch(memberId, name, typeArguments, arguments, out var result) && AsValueTask<TResult>(result) is { } task
             ? task
             : new ValueTask<TResult>(AutoValue<TResult>());
 
@@ -126,7 +136,7 @@ public sealed class MockAdapter
     public Task<TResult> CallTask<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments, Func<TResult> autoValue)
     {
         var passed = (object?[])arguments.Clone();
-        return Dispatch(memberId, name, typeArguments, arguments, out var result, out var recorded) && result is Task<TResult> task
+        return Dispatch(memberId, name, typeArguments, arguments, out var result, out var recorded) && AsTask<TResult>(result) is { } task
             ? task
             : Task.FromResult(recorded ? Remembered(memberId, name, typeArguments, passed, autoValue) : default!);
     }
@@ -135,10 +145,26 @@ public sealed class MockAdapter
     public ValueTask<TResult> CallValueTask<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments, Func<TResult> autoValue)
     {
         var passed = (object?[])arguments.Clone();
-        return Dispatch(memberId, name, typeArguments, arguments, out var result, out var recorded) && result is ValueTask<TResult> task
+        return Dispatch(memberId, name, typeArguments, arguments, out var result, out var recorded) && AsValueTask<TResult>(result) is { } task
             ? task
             : new ValueTask<TResult>(recorded ? Remembered(memberId, name, typeArguments, passed, autoValue) : default!);
     }
+
+    /// <summary>A response of type <see cref="Task{TResult}"/>, or a faulted one for an <see cref="AsyncFault"/>, or null for another value.</summary>
+    private static Task<TResult>? AsTask<TResult>(object? result) => result switch
+    {
+        Task<TResult> task => task,
+        AsyncFault fault => Task.FromException<TResult>(fault.Exception),
+        _ => null,
+    };
+
+    /// <summary>A response of type <see cref="ValueTask{TResult}"/>, or a faulted one for an <see cref="AsyncFault"/>, or null for another value.</summary>
+    private static ValueTask<TResult>? AsValueTask<TResult>(object? result) => result switch
+    {
+        ValueTask<TResult> task => task,
+        AsyncFault fault => ValueTask.FromException<TResult>(fault.Exception),
+        _ => null,
+    };
 
     /// <summary>An <see cref="IAsyncEnumerable{T}"/> with no items, the auto-value generated code passes for that type.</summary>
     public static IAsyncEnumerable<T> EmptyAsyncEnumerable<T>() => EmptyAsync<T>.Instance;
@@ -313,7 +339,7 @@ public sealed class MockAdapter
 
         if (pending is { Kind: MockContext.PendingKind.Check })
         {
-            Check(spec, pending.Min, pending.Max);
+            Check(pending.AnyArguments ? spec.ForAnyArguments() : spec, pending.Min, pending.Max);
             return false;
         }
 

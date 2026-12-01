@@ -17,6 +17,9 @@ public class MockAnalyzerSpecs
         {
             int Add(int a, int b);
             int Length { get; }
+            int Mode { get; set; }
+            event EventHandler? Changed;
+            System.Threading.Tasks.Task<int> ComputeAsync(int value);
         }
 
         public struct Point { }
@@ -236,6 +239,65 @@ public class MockAnalyzerSpecs
             [
                 "VGM0005 line 7 '\"abc\".Length': '\"abc\".Length' is not a call to a mock member, so Returns would apply to whichever mock call came before it",
                 "VGM0005 line 9 'value': 'value' is not a call to a mock member, so Throws would apply to whichever mock call came before it",
+            ],
+            diagnostics);
+    }
+
+    [VerifyTest]
+    public void ReturnsForAnyArgs_or_ThrowsAsync_on_a_value_that_is_not_a_mock_call_reports_VGM0005(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Tests
+            {
+                public void Run(ICalculator calc)
+                {
+                    calc.Add(1, 2).ReturnsForAnyArgs(3);
+                    calc.ComputeAsync(1).ThrowsAsync(new Exception());
+                    calc.ComputeAsync(1).ThrowsAsync<TimeoutException>();
+                    "abc".Length.ReturnsForAnyArgs(3);
+                    var task = calc.ComputeAsync(1);
+                    task.ThrowsAsync(new Exception());
+                    System.Threading.Tasks.Task.CompletedTask.ThrowsAsync<TimeoutException>();
+                }
+            }
+            """);
+
+        Assert.Equal(
+            [
+                "VGM0005 line 8 '\"abc\".Length': '\"abc\".Length' is not a call to a mock member, so ReturnsForAnyArgs would apply to whichever mock call came before it",
+                "VGM0005 line 10 'task': 'task' is not a call to a mock member, so ThrowsAsync would apply to whichever mock call came before it",
+                "VGM0005 line 11 'System.Threading.Tasks.Task.CompletedTask': 'System.Threading.Tasks.Task.CompletedTask' is not a call to a mock member, so ThrowsAsync would apply to whichever mock call came before it",
+            ],
+            diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_Received_or_DidNotReceive_check_that_no_mock_call_follows_reports_VGM0005(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Tests
+            {
+                public void Run(ICalculator calc)
+                {
+                    calc.Received().Add(1, 2);
+                    calc.ReceivedWithAnyArgs(2).Add(1, 2);
+                    calc.DidNotReceiveWithAnyArgs().Mode = 3;
+                    calc.Received().Changed += (sender, args) => { };
+                    _ = calc.ReceivedWithAnyArgs().Length;
+                    MockSyntax.DidNotReceive(calc).Add(1, 2);
+                    calc.ReceivedWithAnyArgs();
+                    var check = calc.DidNotReceiveWithAnyArgs();
+                    check.Add(1, 2);
+                    calc.Received(1).ToString();
+                }
+            }
+            """);
+
+        Assert.Equal(
+            [
+                "VGM0005 line 11 'calc.ReceivedWithAnyArgs()': 'calc.ReceivedWithAnyArgs()' is not followed directly by a call to a mock member, so ReceivedWithAnyArgs would check whichever call the mock receives next",
+                "VGM0005 line 12 'calc.DidNotReceiveWithAnyArgs()': 'calc.DidNotReceiveWithAnyArgs()' is not followed directly by a call to a mock member, so DidNotReceiveWithAnyArgs would check whichever call the mock receives next",
+                "VGM0005 line 14 'calc.Received(1)': 'calc.Received(1)' is not followed directly by a call to a mock member, so Received would check whichever call the mock receives next",
             ],
             diagnostics);
     }

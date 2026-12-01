@@ -13,7 +13,8 @@ namespace VerificationGlue.Mocks.Generator;
 
 /// <summary>
 /// Reports VGM0001 to VGM0005 and VGM0007 at the code that causes them: the place that names a type
-/// to mock, a misplaced <c>Arg</c> matcher, or a setup on a value that no mock call returned.
+/// to mock, a misplaced <c>Arg</c> matcher, a setup on a value that no mock call returned, or a
+/// check that no mock call follows.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class MockAnalyzer : DiagnosticAnalyzer
@@ -29,6 +30,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
         MockDiagnostics.MemberCannotBeMocked,
         MockDiagnostics.TypeNotDiscovered,
         MockDiagnostics.SetupWithoutMockCall,
+        MockDiagnostics.CheckWithoutMockCall,
         MockDiagnostics.BeyondRecursionDepth);
 
     public override void Initialize(AnalysisContext context)
@@ -91,6 +93,15 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
                 MockDiagnostics.SetupWithoutMockCall,
                 receiver.Syntax.GetLocation(),
                 receiver.Syntax.ToString(),
+                (method.ReducedFrom ?? method).Name));
+        }
+
+        if (MockDiscovery.IsCheck(method) && !IsMockMemberOf(Outermost(invocation)))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                MockDiagnostics.CheckWithoutMockCall,
+                invocation.Syntax.GetLocation(),
+                invocation.Syntax.ToString(),
                 (method.ReducedFrom ?? method).Name));
         }
     }
@@ -174,6 +185,15 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
     {
         IInvocationOperation invocation => MockDiscovery.IsMockableMember(invocation.TargetMethod),
         IPropertyReferenceOperation property => MockDiscovery.IsMockableMember(property.Property),
+        _ => false,
+    };
+
+    /// <summary>True when <paramref name="check"/> is the instance of a call to a mock member, or of a mock property or event.</summary>
+    private static bool IsMockMemberOf(IOperation check) => check.Parent switch
+    {
+        IInvocationOperation invocation when invocation.Instance == check => MockDiscovery.IsMockableMember(invocation.TargetMethod),
+        IPropertyReferenceOperation property when property.Instance == check => MockDiscovery.IsMockableMember(property.Property),
+        IEventReferenceOperation @event when @event.Instance == check => MockDiscovery.IsMockableMember(@event.Event),
         _ => false,
     };
 

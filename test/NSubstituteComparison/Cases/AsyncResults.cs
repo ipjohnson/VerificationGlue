@@ -100,6 +100,87 @@ public static class AsyncResults
         observe.Try("ComputeAsync(0)", () => calc.ComputeAsync(0));
     }
 
+    [Case("ThrowsAsync on a Task<int> member returns a faulted task")]
+    public static async Task Throws_async_on_a_task_of_int(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.ComputeAsync(0).ThrowsAsync(new InvalidOperationException());
+
+        var first = calc.ComputeAsync(0);
+        var second = calc.ComputeAsync(0);
+        observe.Record("IsFaulted", first.IsFaulted);
+        observe.Record("a new task on each call", !ReferenceEquals(first, second));
+        observe.Record("the same exception on each call", ReferenceEquals(first.Exception!.InnerException, second.Exception!.InnerException));
+        await observe.TryAsync("await ComputeAsync(0)", () => calc.ComputeAsync(0));
+        observe.Record("ComputeAsync(1)", await calc.ComputeAsync(1));
+    }
+
+    [Case("ThrowsAsync on Task, ValueTask and ValueTask<int> members")]
+    public static async Task Throws_async_on_other_task_types(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.SaveAsync().ThrowsAsync(new InvalidOperationException());
+        calc.FlushAsync().ThrowsAsync(new TimeoutException());
+        calc.CountAsync().ThrowsAsync(new ArgumentException());
+
+        observe.Record("SaveAsync().IsFaulted", calc.SaveAsync().IsFaulted);
+        await observe.TryAsync("await SaveAsync()", () => calc.SaveAsync());
+        observe.Record("FlushAsync().IsFaulted", calc.FlushAsync().IsFaulted);
+        await observe.TryAsync("await FlushAsync()", async () => await calc.FlushAsync());
+        observe.Record("CountAsync().IsFaulted", calc.CountAsync().IsFaulted);
+        await observe.TryAsync("await CountAsync()", async () => await calc.CountAsync());
+    }
+
+    [Case("ThrowsAsync with a factory that reads the arguments")]
+    public static async Task Throws_async_from_a_factory(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.ComputeAsync(Arg.Any<int>()).ThrowsAsync(x => new ArgumentException("value " + x.ArgAt<int>(0)));
+
+        try
+        {
+            await calc.ComputeAsync(4);
+        }
+        catch (ArgumentException exception)
+        {
+            observe.Record("message", exception.Message);
+        }
+    }
+
+    [Case("ThrowsAsync with an exception type creates a new exception on each call")]
+    public static async Task Throws_async_with_an_exception_type(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.SaveAsync().ThrowsAsync<TimeoutException>();
+        calc.FlushAsync().ThrowsAsync<InvalidOperationException>();
+        calc.CountAsync().ThrowsAsync<int, ArgumentException>();
+
+        var first = calc.SaveAsync();
+        var second = calc.SaveAsync();
+        observe.Record("a new exception on each call", !ReferenceEquals(first.Exception!.InnerException, second.Exception!.InnerException));
+        await observe.TryAsync("await SaveAsync()", () => calc.SaveAsync());
+        await observe.TryAsync("await FlushAsync()", async () => await calc.FlushAsync());
+        await observe.TryAsync("await CountAsync()", async () => await calc.CountAsync());
+    }
+
+    [Case("ThrowsAsync with an exception type on a Task<int> member")]
+    public static async Task Throws_async_with_an_exception_type_on_a_task_of_int(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        observe.Try("ComputeAsync(0).ThrowsAsync<TimeoutException>()", () => calc.ComputeAsync(0).ThrowsAsync<TimeoutException>());
+
+        await observe.TryAsync("await ComputeAsync(0)", () => calc.ComputeAsync(0));
+    }
+
+    [Case("The call inside ThrowsAsync is not a received call")]
+    public static void Throws_async_setup_call_is_not_received(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.ComputeAsync(0).ThrowsAsync(new InvalidOperationException());
+
+        observe.Try("DidNotReceive().ComputeAsync(0)", () => calc.DidNotReceive().ComputeAsync(0));
+    }
+
     [Case("A setup whose value comes from an await")]
     [Difference(
         "VerificationGlue.Mocks keeps the last call in an AsyncLocal, so it follows the setup across the await. " +

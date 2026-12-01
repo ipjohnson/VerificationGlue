@@ -312,6 +312,7 @@ public sealed partial class Interpreter
 
     private string CheckCalls(object mock, Check check)
     {
+#pragma warning disable VGM0005 // Call makes the checked call on the receiver the check returns.
         var receiver = mock switch
         {
             IService service => (object)((check.Min, check.Max) switch
@@ -334,6 +335,7 @@ public sealed partial class Interpreter
             },
             _ => throw new HarnessException($"The interpreter has no checks for {mock}."),
         };
+#pragma warning restore VGM0005
 
         try
         {
