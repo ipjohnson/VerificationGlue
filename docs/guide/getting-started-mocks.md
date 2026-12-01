@@ -6,6 +6,8 @@ The mocks are generated at build time, so they work under Native AOT and trimmin
 
 ## Install
 
+The package supports projects that target `net10.0` or `net8.0`. Build either one with the .NET 10 SDK, version 10.0.403 or a later patch. A `net8.0` project then runs on the .NET 8 runtime and compiles with C# 12. The .NET 8 SDK cannot build it, because the package's generator needs the Roslyn 4.14 compiler.
+
 Add the `VerificationGlue.Mocks` package to the test project:
 
 <!-- snippet: install-verificationglue-mocks -->

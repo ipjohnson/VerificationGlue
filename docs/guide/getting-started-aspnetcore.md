@@ -55,6 +55,8 @@ The app needs no change for its tests. It does not declare `public partial class
 
 ## Install
 
+The packages support an app and a test project that target `net10.0` or `net8.0`. Build either one with the .NET 10 SDK, version 10.0.403 or a later patch. On `net8.0` the test project runs on the .NET 8 runtime and uses TestHost 8.0. The .NET 8 SDK cannot build it, for the reasons [Install VerificationGlue.Tests](getting-started-tests.md#install) gives.
+
 Add both packages to the test project. They are previews:
 
 ```sh
