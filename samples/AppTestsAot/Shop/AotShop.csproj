@@ -9,6 +9,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <!-- begin-snippet: publish-app-with-native-aot -->
+  <PropertyGroup>
     <PublishAot>true</PublishAot>
   </PropertyGroup>
+  <!-- end-snippet -->
 </Project>

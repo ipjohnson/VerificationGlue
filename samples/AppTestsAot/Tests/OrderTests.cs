@@ -7,6 +7,7 @@ using static VerificationGlue.VerifySyntax;
 
 namespace AppTestsAot;
 
+#region app-tests-under-native-aot
 [WebAppEntry("AotShop")]
 public sealed partial class AotShopEntry;
 
@@ -54,3 +55,4 @@ public partial class OrderTests
         Verify(order!.Created == new DateTime(2026, 11, 18));
     }
 }
+#endregion

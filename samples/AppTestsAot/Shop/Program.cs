@@ -1,5 +1,6 @@
 using AotShop;
 
+#region app-for-native-aot
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.TypeInfoResolverChain.Insert(0, ShopJson.Default));
 builder.Services.AddSingleton<IClock, SystemClock>();
@@ -11,3 +12,4 @@ app.MapPost("/orders", (CreateOrder request, IClock clock, IOrderStore store) =>
 app.MapGet("/orders", (IOrderStore store) => store.Orders);
 
 app.Run();
+#endregion
