@@ -72,3 +72,57 @@ public interface IGreeter
 {
     string Greet(string name);
 }
+
+/// <summary>Every return type whose auto-value is empty, and two that keep <c>default</c>.</summary>
+public interface ICatalog
+{
+    int[] Ids { get; }
+
+    string[]? Find(string text);
+
+    IEnumerable<string> Names();
+
+    IReadOnlyCollection<string> ReadOnlyCollection();
+
+    IReadOnlyList<string> ReadOnlyList();
+
+    ICollection<string> Collection();
+
+    IList<string> List(int page);
+
+    List<string> Tags { get; }
+
+    ISet<string> Set();
+
+    IReadOnlySet<string> ReadOnlySet();
+
+    HashSet<string> HashSet();
+
+    IDictionary<string, int> Stock { get; }
+
+    IReadOnlyDictionary<string, int> ReadOnlyStock();
+
+    Dictionary<string, int> Prices();
+
+    IAsyncEnumerable<string> StreamAsync();
+
+    Task<int[]> IdsAsync();
+
+    ValueTask<IList<string>> ListAsync();
+
+    T[] Many<T>();
+
+    int[,] Grid();
+
+    ref int[] Slot();
+}
+
+/// <summary>An open generic interface whose collection members use its type parameters.</summary>
+public interface IRepository<TKey, TValue>
+{
+    IEnumerable<TValue> All();
+
+    IDictionary<TKey, TValue> Index();
+
+    IAsyncEnumerable<TValue> StreamAsync();
+}

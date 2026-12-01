@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace VerificationGlue.Mocks;
@@ -15,7 +16,9 @@ namespace VerificationGlue.Mocks;
 /// generic method or null, and the arguments. Generated code writes <c>ref</c> and <c>out</c>
 /// values back from the argument array after the call. An unconfigured call returns the auto-value
 /// for its return type: an empty string, <c>default</c>, a completed <see cref="Task"/> or
-/// <see cref="ValueTask"/> holding that value, or a recursive mock from <see cref="CallMock{TResult}"/>.
+/// <see cref="ValueTask"/> holding that value, a recursive mock from <see cref="CallMock{TResult}"/>,
+/// or the empty array or collection that generated code passes to the <c>Call</c> overloads that
+/// take an auto-value.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class MockAdapter
@@ -26,7 +29,7 @@ public sealed class MockAdapter
     private readonly List<CallRecord> _calls = [];
     private readonly List<(CallSpec Spec, Func<CallInfo, object?> Response)> _responses = [];
     private readonly List<(CallSpec Spec, Action<CallInfo> Callback)> _callbacks = [];
-    private readonly List<(CallSpec Spec, object Mock)> _recursiveMocks = [];
+    private readonly List<(CallSpec Spec, object? Value)> _autoValues = [];
 
     /// <summary>Creates the adapter for one mock.</summary>
     /// <param name="mockName">The generated mock class name, used in messages.</param>
@@ -70,26 +73,26 @@ public sealed class MockAdapter
             return result is TResult typed ? typed : default!;
         }
 
-        if (!recorded || MockFactory<TResult>.Create is not { } create)
+        return recorded && MockFactory<TResult>.Create is { } create
+            ? Remembered(memberId, name, typeArguments, passed, create)
+            : default!;
+    }
+
+    /// <summary>
+    /// A call to a member whose return type has an empty auto-value, such as an array or a
+    /// collection. An unconfigured call returns the value <paramref name="autoValue"/> creates, on
+    /// the first call, and returns it again for the same arguments. A call that <c>Received()</c>
+    /// checks returns <c>default</c>.
+    /// </summary>
+    public TResult Call<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments, Func<TResult> autoValue)
+    {
+        var passed = (object?[])arguments.Clone();
+        if (Dispatch(memberId, name, typeArguments, arguments, out var result, out var recorded))
         {
-            return default!;
+            return result is TResult typed ? typed : default!;
         }
 
-        var call = new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, passed);
-        lock (_gate)
-        {
-            foreach (var (spec, mock) in _recursiveMocks)
-            {
-                if (spec.Matches(call) && mock is TResult existing)
-                {
-                    return existing;
-                }
-            }
-
-            var created = create();
-            _recursiveMocks.Add((CallSpec.Create(memberId, name, typeArguments, passed, []), created));
-            return created;
-        }
+        return recorded ? Remembered(memberId, name, typeArguments, passed, autoValue) : default!;
     }
 
     /// <summary>A call to a member that returns by reference. The reference points at a new location holding the response or the auto-value.</summary>
@@ -118,6 +121,27 @@ public sealed class MockAdapter
         Dispatch(memberId, name, typeArguments, arguments, out var result) && result is ValueTask<TResult> task
             ? task
             : new ValueTask<TResult>(AutoValue<TResult>());
+
+    /// <summary>A call to a member that returns <see cref="Task{TResult}"/> of a type with an empty auto-value. The task holds the value <see cref="Call{TResult}(int, string, Type[], object[], Func{TResult})"/> would return.</summary>
+    public Task<TResult> CallTask<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments, Func<TResult> autoValue)
+    {
+        var passed = (object?[])arguments.Clone();
+        return Dispatch(memberId, name, typeArguments, arguments, out var result, out var recorded) && result is Task<TResult> task
+            ? task
+            : Task.FromResult(recorded ? Remembered(memberId, name, typeArguments, passed, autoValue) : default!);
+    }
+
+    /// <summary>A call to a member that returns <see cref="ValueTask{TResult}"/> of a type with an empty auto-value. The task holds the value <see cref="Call{TResult}(int, string, Type[], object[], Func{TResult})"/> would return.</summary>
+    public ValueTask<TResult> CallValueTask<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments, Func<TResult> autoValue)
+    {
+        var passed = (object?[])arguments.Clone();
+        return Dispatch(memberId, name, typeArguments, arguments, out var result, out var recorded) && result is ValueTask<TResult> task
+            ? task
+            : new ValueTask<TResult>(recorded ? Remembered(memberId, name, typeArguments, passed, autoValue) : default!);
+    }
+
+    /// <summary>An <see cref="IAsyncEnumerable{T}"/> with no items, the auto-value generated code passes for that type.</summary>
+    public static IAsyncEnumerable<T> EmptyAsyncEnumerable<T>() => EmptyAsync<T>.Instance;
 
     /// <summary>
     /// A property or indexer setter. The recorded arguments are the index arguments followed by the
@@ -235,6 +259,26 @@ public sealed class MockAdapter
 
     /// <summary>The value of an unconfigured call: an empty string for <see cref="string"/>, and <c>default</c> otherwise.</summary>
     private static TResult AutoValue<TResult>() => typeof(TResult) == typeof(string) ? (TResult)(object)"" : default!;
+
+    /// <summary>The auto-value an earlier call with the same arguments created, or a new one from <paramref name="create"/>.</summary>
+    private TResult Remembered<TResult>(int memberId, string name, Type[]? typeArguments, object?[] passed, Func<TResult> create)
+    {
+        var call = new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, passed);
+        lock (_gate)
+        {
+            foreach (var (spec, value) in _autoValues)
+            {
+                if (spec.Matches(call) && value is TResult existing)
+                {
+                    return existing;
+                }
+            }
+
+            var created = create();
+            _autoValues.Add((CallSpec.Create(memberId, name, typeArguments, passed, []), created));
+            return created;
+        }
+    }
 
     /// <summary>The response when a configured response answered the call, including a null response, and the auto-value otherwise.</summary>
     private static TResult Answer<TResult>(bool answered, object? result) =>
@@ -376,5 +420,18 @@ public sealed class MockAdapter
         }
 
         throw new ReceivedCallsException(message.ToString());
+    }
+
+    private sealed class EmptyAsync<T> : IAsyncEnumerable<T>, IAsyncEnumerator<T>
+    {
+        public static readonly EmptyAsync<T> Instance = new();
+
+        public T Current => default!;
+
+        public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default) => this;
+
+        public ValueTask<bool> MoveNextAsync() => new(false);
+
+        public ValueTask DisposeAsync() => default;
     }
 }

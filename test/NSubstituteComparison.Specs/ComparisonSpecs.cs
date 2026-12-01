@@ -36,7 +36,7 @@ public class ComparisonSpecs
     public void Each_area_of_the_bounded_comparison_has_cases()
     {
         Assert.Equal(
-            ["Argument matching", "Setup precedence", "Response sequences", "Async results", "Last-call hazards", "Parallel use"],
+            ["Argument matching", "Setup precedence", "Response sequences", "Async results", "Last-call hazards", "Parallel use", "Auto-values"],
             Comparison.Cases(Comparison.GlueCases).Select(@case => @case.AreaTitle).Distinct());
     }
 }

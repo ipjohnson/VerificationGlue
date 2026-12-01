@@ -189,7 +189,6 @@ These NSubstitute features have no counterpart in the first release:
 - Class mocks, `ReturnsForAnyArgs`, `Received.InOrder` and partial mocks with `ForPartsOf`.
 - Several `Returns` factories in one call, and `ThrowsAsync`. Return a faulted task with `Returns(Task.FromException<T>(...))` instead.
 - `Arg.Do` and `Arg.Invoke`. Use `When(...).Do(...)` and read the arguments from `CallInfo`.
-- Auto-values of empty arrays and collections. An unconfigured member returns `default` for them.
 
 ## Behaviour that differs
 

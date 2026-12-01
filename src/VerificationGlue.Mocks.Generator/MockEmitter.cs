@@ -287,7 +287,8 @@ internal static class MockEmitter
     private static string Call(MockMemberModel member, string name, string typeArguments, string arguments)
     {
         var head = $"{Adapter}.";
-        var tail = $"({member.Id}, {Literal(name)}, {typeArguments}, {arguments})";
+        var autoValue = member.AutoValue is { } value ? ", () => " + AutoValue(value) : "";
+        var tail = $"({member.Id}, {Literal(name)}, {typeArguments}, {arguments}{autoValue})";
         return member.ReturnKind switch
         {
             ReturnKind.Void => head + "CallVoid" + tail,
@@ -298,6 +299,19 @@ internal static class MockEmitter
             ReturnKind.Ref => head + "CallRef<" + Render(member.Type!) + ">" + tail,
             ReturnKind.Value when member.ReturnsMock => head + "CallMock<" + Render(member.Type!) + ">" + tail,
             _ => head + "Call<" + Render(member.Type!) + ">" + tail,
+        };
+    }
+
+    private static string AutoValue(AutoValueModel value)
+    {
+        var typeArguments = "<" + string.Join(", ", value.TypeArguments.Select(Render)) + ">";
+        return value.Kind switch
+        {
+            AutoValueKind.Array => "global::System.Array.Empty" + typeArguments + "()",
+            AutoValueKind.List => "new global::System.Collections.Generic.List" + typeArguments + "()",
+            AutoValueKind.HashSet => "new global::System.Collections.Generic.HashSet" + typeArguments + "()",
+            AutoValueKind.Dictionary => "new global::System.Collections.Generic.Dictionary" + typeArguments + "()",
+            _ => Render(KnownTypes.MockAdapter) + ".EmptyAsyncEnumerable" + typeArguments + "()",
         };
     }
 

@@ -1281,6 +1281,22 @@
       ]
     },
     {
+      "id": "MOCK-055",
+      "contract": "An unconfigured member that returns an array, a collection or an IAsyncEnumerable<T>, directly or in a Task<T> or ValueTask<T>, returns an empty one, the same one for the same arguments, on the JIT and under Native AOT.",
+      "source": "docs/guide/getting-started-mocks.md#create-a-mock-and-set-it-up",
+      "support": "supported",
+      "evidence": [
+        "test/VerificationGlue.Mocks.Specs/Behaviour/AutoValues.cs#AutoValues.Each_array_and_collection_member_returns_an_empty_value",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/AutoValues.cs#AutoValues.The_same_arguments_return_the_same_collection",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/AutoValues.cs#AutoValues.A_setup_replaces_the_empty_value",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/AutoValues.cs#AutoValues.Parallel_calls_with_the_same_arguments_get_one_collection",
+        "test/NSubstituteComparison/Cases/AutoValues.cs#AutoValues.Unconfigured_enumerable",
+        "test/NSubstituteComparison/Cases/AutoValues.cs#AutoValues.Unconfigured_async_enumerable",
+        "test/VerificationGlue.Mocks.Generator.Specs/Shapes/Collections.cs",
+        "samples/MocksAot/Program.cs"
+      ]
+    },
+    {
       "id": "SHAPE-001",
       "contract": "A mock compiles for inherited interfaces, overlapping names, overloads, generic constraints, nullability, properties, indexers, events, supported parameter modifiers, obsolete types, extern aliases and InternalsVisibleTo. Created through Mock.Of<T>(), a [Mock] parameter, MockRegistry.Create(Type) and a generic helper, it can be set up, called and checked.",
       "source": "docs/design/mocks-shape-sweep.md#triage",

@@ -34,7 +34,7 @@ Verify(await calc.ComputeAsync(5) == 25);
 
 ## Unconfigured members
 
-An unconfigured async member returns a completed task. A `Task<T>` or `ValueTask<T>` holds the auto-value of `T`, which is an empty string for `string`:
+An unconfigured `IAsyncEnumerable<T>` member returns a sequence with no items. An unconfigured async member returns a completed task. A `Task<T>` or `ValueTask<T>` holds the auto-value of `T`. That is an empty array or collection for the types [getting started](getting-started-mocks.md#create-a-mock-and-set-it-up) lists, and an empty string for `string`:
 
 <!-- snippet: mocks-async-auto-values -->
 <a id='snippet-mocks-async-auto-values'></a>
