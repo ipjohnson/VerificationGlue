@@ -36,8 +36,12 @@ internal static class MockContext
         return current.Matchers;
     }
 
-    public static void SetLastCall(MockAdapter adapter, CallRecord record, CallSpec spec) =>
-        s_state.Value = Current with { Last = new LastCall(adapter, record, spec) };
+    /// <param name="adapter">The mock that received the call.</param>
+    /// <param name="record">The call.</param>
+    /// <param name="spec">The spec a setup of the call uses.</param>
+    /// <param name="setup">The setup the call itself made, such as one with <c>Arg.Do</c>, which a <c>Returns</c> after it joins.</param>
+    public static void SetLastCall(MockAdapter adapter, CallRecord record, CallSpec spec, SetupRecord? setup = null) =>
+        s_state.Value = Current with { Last = new LastCall(adapter, record, spec, setup) };
 
     public static LastCall? TakeLastCall()
     {
@@ -123,7 +127,7 @@ internal static class MockContext
         Capture,
     }
 
-    internal sealed record LastCall(MockAdapter Adapter, CallRecord Record, CallSpec Spec);
+    internal sealed record LastCall(MockAdapter Adapter, CallRecord Record, CallSpec Spec, SetupRecord? Setup);
 
     internal sealed record Pending(MockAdapter Adapter, PendingKind Kind, int Min, int Max, bool AnyArguments);
 

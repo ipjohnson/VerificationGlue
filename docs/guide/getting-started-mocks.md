@@ -57,19 +57,21 @@ The setup above is the NSubstitute style. The package also generates a typed `Se
 
 `Mock.Of<T>()` works the same in every test framework. A test parameter marked `[Mock]` needs a short hook that asks `MockRegistry.Create(Type)` for each mock. The package does not ship the hooks for xunit, NUnit, MSTest and TUnit. Copy the one for your framework into the test project. DependencyModules.xUnit and DependencyModules.NUnit are the exception. The generator writes their hook, as [DependencyModules.xUnit and DependencyModules.NUnit](#dependencymodulesxunit-and-dependencymodulesnunit) shows.
 
+Each hook also runs the [unused setup check](#unused-setups) when the test ends, with one call to `UnusedSetups.Check`.
+
 Each hook calls `RuntimeHelpers.RunModuleConstructor` first. The generated mocks register themselves in a module initializer, and a framework can ask for data before any code in the test assembly has run.
 
 The hooks read the test method's parameters through reflection. Under Native AOT, use `Mock.Of<T>()` instead.
 
 ### xunit
 
-The test in [Create a mock and set it up](#create-a-mock-and-set-it-up) is an xunit v3 test. The hook is a `DataAttribute`:
+The test in [Create a mock and set it up](#create-a-mock-and-set-it-up) is an xunit v3 test. The hook is a `DataAttribute`. It is also an `IBeforeAfterTestAttribute`, whose `After` runs the check:
 
 <!-- snippet: mocks-hook-xunit -->
 <a id='snippet-mocks-hook-xunit'></a>
 ```cs
-/// <summary>Passes a generated mock to each parameter marked [Mock].</summary>
-public sealed class MockDataAttribute : DataAttribute
+/// <summary>Passes a generated mock to each parameter marked [Mock], and fails the test when one of their setups went unused.</summary>
+public sealed class MockDataAttribute : DataAttribute, IBeforeAfterTestAttribute
 {
     public override ValueTask<IReadOnlyCollection<ITheoryDataRow>> GetData(MethodInfo testMethod, DisposalTracker disposalTracker)
     {
@@ -81,9 +83,16 @@ public sealed class MockDataAttribute : DataAttribute
     }
 
     public override bool SupportsDiscoveryEnumeration() => false;
+
+    public void Before(MethodInfo methodUnderTest, IXunitTest test)
+    {
+    }
+
+    public void After(MethodInfo methodUnderTest, IXunitTest test) =>
+        UnusedSetups.Check(methodUnderTest, test.TestMethodArguments);
 }
 ```
-<sup><a href='/samples/MocksInXunit/MockDataAttribute.cs#L10-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-xunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInXunit/MockDataAttribute.cs#L10-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-parameter-in-xunit -->
@@ -124,11 +133,15 @@ public void Quote_adds_the_prices()
 <sup><a href='/samples/MocksInNUnit/InvoiceTests.cs#L9-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-in-nunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-NUnit asks each parameter attribute for its values, so the hook is the project's own `[Mock]` attribute:
+NUnit asks each parameter attribute for its values, so the hook is the project's own `[Mock]` attribute. A parameter attribute cannot run code after the test, so the check is an `ITestAction` that the assembly applies:
 
 <!-- snippet: mocks-hook-nunit -->
 <a id='snippet-mocks-hook-nunit'></a>
 ```cs
+[assembly: MocksInNUnit.UnusedSetupCheck]
+
+namespace MocksInNUnit;
+
 /// <summary>Passes a generated mock to the parameter it marks.</summary>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class MockAttribute : Attribute, IParameterDataSource
@@ -139,8 +152,27 @@ public sealed class MockAttribute : Attribute, IParameterDataSource
         yield return MockRegistry.Create(parameter.ParameterType);
     }
 }
+
+/// <summary>Fails a test that passed when a setup on one of its mock parameters went unused.</summary>
+[AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class UnusedSetupCheckAttribute : Attribute, ITestAction
+{
+    public ActionTargets Targets => ActionTargets.Test;
+
+    public void BeforeTest(ITest test)
+    {
+    }
+
+    public void AfterTest(ITest test)
+    {
+        if (test.Method is { } method && TestContext.CurrentContext.Result.Outcome.Status != TestStatus.Failed)
+        {
+            UnusedSetups.Check(method.MethodInfo, test.Arguments);
+        }
+    }
+}
 ```
-<sup><a href='/samples/MocksInNUnit/MockAttribute.cs#L8-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-nunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInNUnit/MockAttribute.cs#L7-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-nunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The generator makes mocks for the parameters that `VerificationGlue.Mocks.MockAttribute` marks. Add the full name of the hook's attribute to the `VerificationGlueMockAttribute` item, so the generator makes mocks for its parameters too:
@@ -195,7 +227,7 @@ public void Quote_adds_the_prices()
 <sup><a href='/samples/MocksInMSTest/InvoiceTests.cs#L10-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-in-mstest' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The hook is an `ITestDataSource`:
+The hook is an `ITestDataSource`. A data source cannot run code after the test, so the check is in `[MockTestMethod]`, a `[TestMethod]` that a test with `[Mock]` parameters uses instead:
 
 <!-- snippet: mocks-hook-mstest -->
 <a id='snippet-mocks-hook-mstest'></a>
@@ -214,14 +246,38 @@ public sealed class MockDataAttribute : Attribute, ITestDataSource
 
     public string? GetDisplayName(MethodInfo methodInfo, object?[]? data) => methodInfo.Name;
 }
+
+/// <summary>A [TestMethod] that fails a passing test when a setup on one of its mock parameters went unused.</summary>
+public sealed class MockTestMethodAttribute([CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = -1)
+    : TestMethodAttribute(callerFilePath, callerLineNumber)
+{
+    public override async Task<TestResult[]> ExecuteAsync(ITestMethod testMethod)
+    {
+        var results = await base.ExecuteAsync(testMethod);
+        foreach (var result in results.Where(result => result.Outcome == UnitTestOutcome.Passed))
+        {
+            try
+            {
+                UnusedSetups.Check(testMethod.MethodInfo, testMethod.Arguments);
+            }
+            catch (UnusedSetupException failure)
+            {
+                result.Outcome = UnitTestOutcome.Failed;
+                result.TestFailureException = failure;
+            }
+        }
+
+        return results;
+    }
+}
 ```
-<sup><a href='/samples/MocksInMSTest/MockDataAttribute.cs#L8-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-mstest' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInMSTest/MockDataAttribute.cs#L8-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-mstest' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-parameter-in-mstest -->
 <a id='snippet-mocks-parameter-in-mstest'></a>
 ```cs
-[TestMethod, MockData]
+[MockTestMethod, MockData]
 public void Bill_with_mock_parameters([Mock] IPriceList prices, [Mock] IReceipts receipts)
 {
     prices.Setup().PriceOf(Arg<string>.Any()).Returns(5);
@@ -256,13 +312,13 @@ public async Task Quote_adds_the_prices()
 <sup><a href='/samples/MocksInTUnit/InvoiceTests.cs#L8-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-in-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The hook is an `UntypedDataSourceGeneratorAttribute`. It passes a mock to every parameter of the test:
+The hook is an `UntypedDataSourceGeneratorAttribute`. It passes a mock to every parameter of the test. It is also an `ITestEndEventReceiver`, whose `OnTestEnd` runs the check:
 
 <!-- snippet: mocks-hook-tunit -->
 <a id='snippet-mocks-hook-tunit'></a>
 ```cs
-/// <summary>Passes a generated mock to each parameter of the test.</summary>
-public sealed class MockDataAttribute : UntypedDataSourceGeneratorAttribute
+/// <summary>Passes a generated mock to each parameter of the test, and fails the test when one of their setups went unused.</summary>
+public sealed class MockDataAttribute : UntypedDataSourceGeneratorAttribute, ITestEndEventReceiver
 {
     protected override IEnumerable<Func<object?[]?>> GenerateDataSources(DataGeneratorMetadata dataGeneratorMetadata)
     {
@@ -271,9 +327,21 @@ public sealed class MockDataAttribute : UntypedDataSourceGeneratorAttribute
             .Select(parameter => (object?)MockRegistry.Create(parameter.Type))
             .ToArray();
     }
+
+    public ValueTask OnTestEnd(TestContext context)
+    {
+        var test = context.Metadata.TestDetails;
+        if (context.Execution.Result?.State == TestState.Passed)
+        {
+            var parameterTypes = test.MethodMetadata.Parameters.Select(parameter => parameter.Type).ToArray();
+            UnusedSetups.Check(test.MethodMetadata.Type.GetMethod(test.MethodName, parameterTypes)!, test.TestMethodArguments);
+        }
+
+        return default;
+    }
 }
 ```
-<sup><a href='/samples/MocksInTUnit/MockDataAttribute.cs#L5-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-tunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksInTUnit/MockDataAttribute.cs#L6-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-hook-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-parameter-in-tunit -->
@@ -340,7 +408,41 @@ The generator writes a mock for each type named in a `[Mock]` parameter, in `Moc
 
 ### VerificationGlue.Tests
 
-`VerificationGlue.Tests` supports `[Mock]` parameters without a hook. The runner creates each one with `Mock.Of<T>()` and registers it in the test's container, so the system under test receives the same mock. [Containers and scopes](containers-and-scopes.md) shows it.
+`VerificationGlue.Tests` supports `[Mock]` parameters without a hook. The runner creates each one with `Mock.Of<T>()` and registers it in the test's container, so the system under test receives the same mock. [Containers and scopes](containers-and-scopes.md) shows it. The runner runs the [unused setup check](#unused-setups) on those mocks when the test ends.
+
+## Unused setups
+
+When a test ends, a setup on one of its `[Mock]` parameters that no call matched fails the test. A setup is a `Returns`, `Throws`, `ThrowsAsync`, `When(...).Do`, an `Arg.Do` call, or a typed `Setup()` member with `Returns`, `Throws` or `Does`. Only a call made after the setup counts, and a `Received` check is not a call. A setup on a recursive mock that a `[Mock]` parameter returned is checked too. A mock from `Mock.Of<T>()` is not checked. The failure is an `UnusedSetupException` that lists each unused setup with its file and line:
+
+```text
+1 setup on the test's mocks matched no call:
+  Billing_IPriceList_Mock.PriceOf(pear) at /src/Tests/InvoiceTests.cs:15
+Remove the setup, call AllowUnused() on it, or add [AllowUnusedSetups] to the test, its class or its assembly.
+```
+
+The file and line come from the stack when the setup is made. They need the test assembly's symbols, which a test project has by default. In an optimized build the line can be one away from the setup. A test that already failed is not checked, so its own failure is the one it reports. The xunit hook is the exception, because `After` cannot tell whether the test failed.
+
+To let one setup go unused, call `AllowUnused()` on it:
+
+```cs
+prices.PriceOf("pear").Returns(4).AllowUnused();
+prices.Setup().PriceOf("kiwi").AllowUnused().Returns(1);
+```
+
+To turn the check off for a test, a class or an assembly, add `[AllowUnusedSetups]`. The attribute nearest the test wins, so `[AllowUnusedSetups(false)]` on a class turns the check back on below an assembly that turned it off:
+
+```cs
+[assembly: AllowUnusedSetups]
+
+[AllowUnusedSetups(false)]
+public class InvoiceTests
+{
+    [Test, MockData, AllowUnusedSetups]
+    public void Bill_with_a_spare_price([Mock] IPriceList prices) => prices.PriceOf("pear").Returns(4);
+}
+```
+
+A hook for another framework runs the check with `UnusedSetups.Check(testMethod, arguments)`. It ignores each argument that is not a generated mock. The overload that takes the attributes of the test's assembly, class and method, in that order, serves a framework that gives attributes instead of a `MethodInfo`.
 
 ## Native AOT
 

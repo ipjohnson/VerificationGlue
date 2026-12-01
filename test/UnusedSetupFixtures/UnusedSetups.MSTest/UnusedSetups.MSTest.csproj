@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    An MSTest project that test/VerificationGlue.Tests.Specs/UnusedSetupSpecs.cs runs as a process. One of
+    its tests fails on purpose, so it is not in the solution. It compiles the hook of samples/MocksInMSTest.
+  -->
+  <Import Project="../../../src/VerificationGlue.Mocks/buildTransitive/VerificationGlue.Mocks.props" />
+
+  <PropertyGroup>
+    <TargetFramework>$(VerificationGlueTargetFramework)</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>UnusedSetupsFixture</RootNamespace>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <DefineConstants>$(DefineConstants);MSTEST</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../samples/MocksInMSTest/MockDataAttribute.cs" Link="MockDataAttribute.cs" />
+    <Compile Include="../UnusedSetupTests.cs" Link="UnusedSetupTests.cs" />
+    <PackageReference Include="MSTest" />
+    <ProjectReference Include="../../../samples/Billing/Billing.csproj" />
+    <ProjectReference Include="../../../src/VerificationGlue.Mocks/VerificationGlue.Mocks.csproj" />
+    <ProjectReference Include="../../../src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="../../../src/VerificationGlue.Mocks/buildTransitive/VerificationGlue.Mocks.targets" />
+</Project>

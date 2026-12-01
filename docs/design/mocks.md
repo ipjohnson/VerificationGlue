@@ -17,7 +17,7 @@ The spike behind this design passed 28 of 28 checks in a Native AOT publish of 1
 
 `VerificationGlue.Mocks` is one package with no dependencies. It contains:
 
-- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockRegistry`, `MockFactory<T>`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received`, `DidNotReceive` and `ClearReceivedCalls` extensions, `Received.InOrder`, and `[Mock]`.
+- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockRegistry`, `MockFactory<T>`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received`, `DidNotReceive` and `ClearReceivedCalls` extensions, `Received.InOrder`, `[Mock]`, and the unused setup check: `UnusedSetups.Check`, `[AllowUnusedSetups]` and `AllowUnused()`.
 - `analyzers/dotnet/cs`: the generator and analyzers.
 - `buildTransitive/VerificationGlue.Mocks.props`: adds `VerificationGlue.Mocks.Generated` to `InterceptorsNamespaces`. Without it, `Arg` interceptors fail with CS9137. Props in `build/` do not reach a project that gets this package through `VerificationGlue.Tests`, so this file is in `buildTransitive/`.
 
