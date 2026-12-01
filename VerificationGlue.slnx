@@ -20,6 +20,8 @@
     <Project Path="samples/Messages/Messages.csproj" />
     <Project Path="samples/MigrateFromDependencyModulesXunit/After/MigrateFromDependencyModulesXunit.After.csproj" />
     <Project Path="samples/MigrateFromDependencyModulesXunit/Before/MigrateFromDependencyModulesXunit.Before.csproj" />
+    <Project Path="samples/MigrateFromWebApplicationFactory/After/MigrateFromWebApplicationFactory.After.csproj" />
+    <Project Path="samples/MigrateFromWebApplicationFactory/Before/MigrateFromWebApplicationFactory.Before.csproj" />
     <Project Path="samples/MigrateFromXunit/After/MigrateFromXunit.After.csproj" />
     <Project Path="samples/MigrateFromXunit/Before/MigrateFromXunit.Before.csproj" />
     <Project Path="samples/MigrateFromXunit/Checkout/Checkout.csproj" />

@@ -13,9 +13,13 @@
     <PublishAot>true</PublishAot>
   </PropertyGroup>
 
+  <!-- begin-snippet: reference-verificationglue-tests-aspnetcore -->
   <ItemGroup>
     <PackageReference Include="VerificationGlue.Tests" Version="$(VerificationGlueVersion)" />
     <PackageReference Include="VerificationGlue.Tests.AspNetCore" Version="$(VerificationGlueVersion)" />
+  </ItemGroup>
+  <!-- end-snippet -->
+  <ItemGroup>
     <ProjectReference Include="../Shop/AotShop.csproj" />
   </ItemGroup>
 
