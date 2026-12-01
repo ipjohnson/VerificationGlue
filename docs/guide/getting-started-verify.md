@@ -405,3 +405,7 @@ It reports a `VerifyEquivalent` option that the comparer cannot apply, and a typ
 
 - [VG0010](../diagnostics/VG0010.md): an `Unordered` or `Ignore` lambda that is not a chain of member accesses, or that names a member the comparer does not read.
 - [VG0011](../diagnostics/VG0011.md): a type that the comparer compares by reference or with `ValueType.Equals`, because it has no public field or property or the generated code cannot name it, and an open generic type.
+
+It reports a call of a `[VerifyHelper]` method whose line a failure cannot name:
+
+- [VG0012](../diagnostics/VG0012.md): a helper passed as a delegate, or a call that generated code cannot reach.

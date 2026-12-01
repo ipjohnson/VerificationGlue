@@ -19,8 +19,9 @@ namespace VerificationGlue.Generator;
 /// each <c>Verify</c> or <c>Check</c> statement becomes an <c>if</c> that captures values; a
 /// <c>Verify</c> or <c>Check</c> call that cannot be rewritten, such as one in a lambda, and every
 /// other <c>VerifySyntax</c> call, such as <c>Throws</c> or <c>Single</c>, calls its tier 2 form; a direct call to a method that tier 3 rewrites
-/// calls that method's copy; and a call that leaves out a <c>[CallerMemberName]</c> argument passes
-/// the original method name. <c>#line</c> directives map the text to the original file.
+/// calls that method's copy; a call to a <c>[VerifyHelper]</c> method enters a
+/// <c>VerifyHelperCall</c> with its line; and a call that leaves out a <c>[CallerMemberName]</c>
+/// argument passes the original method name. <c>#line</c> directives map the text to the original file.
 /// </summary>
 internal sealed class CopyBuilder
 {
@@ -195,6 +196,12 @@ internal sealed class CopyBuilder
                 _edits.Add(new Edit(name.Span, () => name.ValueText + VerifyRewriteRules.Suffix));
             }
 
+            if (VerifyHelpers.IsHelper(target) && HelperEdit(invocation, target, method) is { } helper)
+            {
+                _edits.Add(helper);
+                _wholeEdits.Add(invocation);
+            }
+
             if (target.Parameters.Length > invocation.ArgumentList.Arguments.Count &&
                 target.Parameters.Any(parameter => parameter.IsOptional && IsCallerMemberName(parameter)) &&
                 _model.GetOperation(invocation, _token) is IInvocationOperation operation)
@@ -216,6 +223,103 @@ internal sealed class CopyBuilder
         _edits.Sort((left, right) => left.Span.Start != right.Span.Start
             ? left.Span.Start.CompareTo(right.Span.Start)
             : right.Span.Length.CompareTo(left.Span.Length));
+    }
+
+    /// <summary>
+    /// The edit that makes a call of a <c>[VerifyHelper]</c> method in the copy add its line to
+    /// failures, or null when the call keeps its text. No interceptor reaches a call in a copy.
+    /// </summary>
+    /// <remarks>
+    /// A statement becomes <c>using (Enter(...)) statement</c>, and so does the body of a lambda or an
+    /// arrow, in a block. A call whose value is used elsewhere becomes <c>Exit(Enter(...), call)</c>.
+    /// </remarks>
+    private Edit? HelperEdit(InvocationExpressionSyntax invocation, IMethodSymbol target, IMethodSymbol method)
+    {
+        if (target.ReturnsByRef || target.ReturnsByRefReadonly || target.ReturnType.IsRefLikeType)
+        {
+            return null;
+        }
+
+        ExpressionSyntax call = invocation;
+        while (call.Parent is ConditionalAccessExpressionSyntax access && access.WhenNotNull == call)
+        {
+            call = access;
+        }
+
+        if (call is not ConditionalAccessExpressionSyntax && StartsWithBinding(invocation))
+        {
+            return null;
+        }
+
+        var outer = call;
+        while (outer.Parent is AwaitExpressionSyntax or ParenthesizedExpressionSyntax)
+        {
+            outer = (ExpressionSyntax)outer.Parent;
+        }
+
+        var mapped = invocation.GetLocation().GetMappedLineSpan();
+        var enter = "global::VerificationGlue.VerifyHelperCall.Enter(" +
+                    PathPlaceholder(mapped.HasMappedPath ? mapped.Path : invocation.SyntaxTree.FilePath) + ", " +
+                    (mapped.StartLinePosition.Line + 1).ToString(CultureInfo.InvariantCulture) + ")";
+        switch (outer.Parent)
+        {
+            case ExpressionStatementSyntax statement:
+                return Wrap(statement.Span, statement.Span, text => $"using ({enter}) {text}");
+
+            // The body of Verify(() => ...) can become a condition, so it takes the expression form.
+            case LambdaExpressionSyntax lambda when lambda.ExpressionBody == outer &&
+                                                    !(lambda.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax owner } &&
+                                                      _model.GetSymbolInfo(owner, _token).Symbol is IMethodSymbol ownerMethod &&
+                                                      VerifyCalls.KindOf(ownerMethod) is CallKind.VerifyLambda or CallKind.CheckLambda):
+                if (_model.GetTypeInfo(lambda, _token).ConvertedType is INamedTypeSymbol { Name: "Expression" } ||
+                    _model.GetSymbolInfo(lambda, _token).Symbol is not IMethodSymbol function)
+                {
+                    return null;
+                }
+
+                return Wrap(outer.Span, outer.Span, text => $"{{ using ({enter}) {(ReturnsNothing(function) ? "" : "return ")}{text}; }}");
+
+            case ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax } when ReturnsNothing(method):
+                return Wrap(outer.Span, outer.Span, text => $"{{ using ({enter}) {text}; }}");
+
+            case ArrowExpressionClauseSyntax { Parent: LocalFunctionStatementSyntax local } arrow
+                when _model.GetDeclaredSymbol(local, _token) is IMethodSymbol localFunction && ReturnsNothing(localFunction):
+                return Wrap(arrow.Span, outer.Span, text => $"{{ using ({enter}) {text}; }}");
+        }
+
+        return target.ReturnsVoid ? null : Wrap(call.Span, call.Span, text => $"global::VerificationGlue.VerifyHelperCall.Exit({enter}, {text})");
+    }
+
+    /// <summary>An edit that replaces <paramref name="replaced"/> with the text of <paramref name="rendered"/>, with its own edits, put in <paramref name="format"/>.</summary>
+    private Edit Wrap(TextSpan replaced, TextSpan rendered, Func<string, string> format)
+    {
+        Edit? edit = null;
+        edit = new Edit(replaced, () => format(Render(rendered, edit)));
+        return edit;
+    }
+
+    /// <summary>Whether the call is the inner part of a <c>?.</c> chain, such as <c>.Check()</c> in <c>order?.Check().Total</c>.</summary>
+    private static bool StartsWithBinding(ExpressionSyntax expression)
+    {
+        while (true)
+        {
+            switch (expression)
+            {
+                case MemberBindingExpressionSyntax or ElementBindingExpressionSyntax:
+                    return true;
+                case InvocationExpressionSyntax invocation:
+                    expression = invocation.Expression;
+                    break;
+                case MemberAccessExpressionSyntax access:
+                    expression = access.Expression;
+                    break;
+                case ElementAccessExpressionSyntax element:
+                    expression = element.Expression;
+                    break;
+                default:
+                    return false;
+            }
+        }
     }
 
     private static bool IsCallerMemberName(IParameterSymbol parameter) =>
@@ -446,14 +550,15 @@ internal sealed class CopyBuilder
 
     private string RenderForCondition(SyntaxNode node) => Render(node.Span);
 
-    private string Render(TextSpan span)
+    /// <summary>The text of <paramref name="span"/> with the edits inside it, except <paramref name="skip"/>.</summary>
+    private string Render(TextSpan span, Edit? skip = null)
     {
         var text = new StringBuilder();
         var position = span.Start;
         foreach (var edit in _edits)
         {
             // An insertion at the end of the span belongs to the node that encloses it.
-            if (edit.Span.Start < position || edit.Span.Start < span.Start || edit.Span.End > span.End ||
+            if (edit == skip || edit.Span.Start < position || edit.Span.Start < span.Start || edit.Span.End > span.End ||
                 (edit.Span.Length == 0 && edit.Span.Start == span.End))
             {
                 continue;

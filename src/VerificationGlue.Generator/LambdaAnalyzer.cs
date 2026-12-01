@@ -113,7 +113,8 @@ public sealed class LambdaAnalyzer : DiagnosticAnalyzer
     /// <summary>
     /// Whether <c>() =&gt; condition</c> would not compile, or would lose what <c>Verify(bool)</c>
     /// gives the code after the call: an <c>out var</c> the condition declares, a value assigned through
-    /// <c>out</c>, or a null state that <c>[DoesNotReturnIf(false)]</c> narrows.
+    /// <c>out</c>, or a null state that <c>[DoesNotReturnIf(false)]</c> narrows. A call of a
+    /// <c>[VerifyHelper]</c> method counts too, because the lambda's check keeps its tier 2 form.
     /// </summary>
     /// <remarks>
     /// A pattern variable is not definitely assigned after <c>Verify(bool)</c>, so later code cannot read it.
@@ -128,6 +129,7 @@ public sealed class LambdaAnalyzer : DiagnosticAnalyzer
             switch (operation)
             {
                 case IAwaitOperation:
+                case IInvocationOperation { TargetMethod: var called } when VerifyHelpers.IsHelper(called):
                 case IAssignmentOperation or IIncrementOrDecrementOperation:
                 case IArgumentOperation { Parameter.RefKind: RefKind.Out, Value: not IDeclarationExpressionOperation }:
                 case IInstanceReferenceOperation { Type.IsValueType: true }:

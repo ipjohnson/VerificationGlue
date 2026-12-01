@@ -149,7 +149,14 @@ internal enum RedirectKind
 
 internal sealed record Parameter(string Type, string Name, string RefKind);
 
-/// <summary>A direct call from user source to a method that tier 3 rewrites, sent to its copy by an interceptor.</summary>
+/// <summary>
+/// A direct call from user source that an interceptor replaces: a call to a method that tier 3
+/// rewrites, which the interceptor sends to its copy when <see cref="CallsCopy"/> is true, or a call
+/// to a <c>[VerifyHelper]</c> method, whose line the interceptor adds to failures inside it.
+/// </summary>
+/// <param name="TypeArguments">The type arguments of a generic method, such as <c>&lt;global::System.Int32&gt;</c>, or an empty string.</param>
+/// <param name="CallsCopy">Whether the method has a tier 3 copy. The pipeline sets it to false when rewriting is off.</param>
+/// <param name="Helper">The line the call adds to failures, or null for a call that is not to a helper.</param>
 internal sealed record Redirect(
     string FilePath,
     int Line,
@@ -160,6 +167,12 @@ internal sealed record Redirect(
     string ContainingType,
     string Name,
     string? ReturnType,
-    EquatableArray<Parameter> Parameters);
+    EquatableArray<Parameter> Parameters,
+    string TypeArguments,
+    bool CallsCopy,
+    HelperCall? Helper);
 
-internal sealed record FileRedirects(string FilePath, EquatableArray<Redirect> Redirects);
+/// <summary>The line of a <c>[VerifyHelper]</c> call, as <c>#line</c> maps it, and how the interceptor reaches the method.</summary>
+internal sealed record HelperCall(string MappedPath, int MappedLine, HelperAccess Access);
+
+internal sealed record FileRedirects(string FilePath, string ProjectDirectory, EquatableArray<Redirect> Redirects);

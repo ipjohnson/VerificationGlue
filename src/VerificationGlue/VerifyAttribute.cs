@@ -14,6 +14,22 @@ public sealed class VerifyAttribute : Attribute
 }
 
 /// <summary>
+/// Marks a method whose failures name the line that called it. With the generator running, each
+/// call of the method adds its file and line to the message of a failure inside the call, as a
+/// <c>called from</c> line after the <c>at</c> line. A helper called from another helper adds a
+/// line for each call, the innermost first.
+/// </summary>
+/// <remarks>
+/// A call adds its line in an async method, in a lambda and in a tier 3 copy. A call that the
+/// generator cannot reach, such as a method group passed as a delegate, adds nothing, and VG0012
+/// reports it.
+/// </remarks>
+[AttributeUsage(AttributeTargets.Method, Inherited = false)]
+public sealed class VerifyHelperAttribute : Attribute
+{
+}
+
+/// <summary>
 /// Marks an attribute whose methods a runner always calls through their <c>__Verified</c> copy, such
 /// as <c>[VerifyTest]</c> from <c>VerificationGlue.Tests</c>. A method with such an attribute is a
 /// tier 3 candidate like a <c>[Verify]</c> method.

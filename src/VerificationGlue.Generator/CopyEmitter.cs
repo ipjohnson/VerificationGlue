@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -5,7 +6,7 @@ namespace VerificationGlue.Generator;
 
 /// <summary>
 /// Writes the file of one tier 3 copy, and the file of the interceptors that send direct calls to
-/// copies.
+/// copies and add the line of each <c>[VerifyHelper]</c> call to failures inside it.
 /// </summary>
 /// <remarks>
 /// These files are written as text, not with CSharpAuthor. The copy is mostly user text with
@@ -55,10 +56,11 @@ internal static class CopyEmitter
         text.Append("namespace ").Append(InterceptorEmitter.GeneratedNamespace).Append("\n{\n    file static class Redirects\n    {\n");
         foreach (var redirect in file.Redirects)
         {
+            var site = redirect.Line.ToString(CultureInfo.InvariantCulture) + "_" + redirect.Column.ToString(CultureInfo.InvariantCulture);
+            var returnType = redirect.ReturnType ?? "void";
             text.Append("        [global::System.Runtime.CompilerServices.InterceptsLocation(")
                 .Append(redirect.LocationVersion).Append(", ").Append(CopyBuilder.Literal(redirect.LocationData)).Append(")]\n")
-                .Append("        public static ").Append(redirect.ReturnType ?? "void").Append(' ')
-                .Append("Redirect_").Append(redirect.Line).Append('_').Append(redirect.Column).Append('(');
+                .Append("        public static ").Append(returnType).Append(' ').Append("Redirect_").Append(site).Append('(');
 
             var parameters = redirect.Parameters.Select((parameter, index) =>
                 (index == 0 && redirect.Kind == RedirectKind.Extension ? "this " : "") + Prefix(parameter.RefKind) + parameter.Type + " p" + index).ToList();
@@ -67,11 +69,41 @@ internal static class CopyEmitter
                 parameters.Insert(0, "this " + redirect.ContainingType + " @this");
             }
 
-            var arguments = string.Join(", ", redirect.Parameters.Select((parameter, index) => Argument(parameter.RefKind) + "p" + index));
-            var receiver = redirect.Kind == RedirectKind.Instance ? "@this" : redirect.ContainingType;
-            text.Append(string.Join(", ", parameters)).Append(") => ")
-                .Append(receiver).Append('.').Append(redirect.Name).Append(Shared.VerifyRewriteRules.Suffix)
-                .Append('(').Append(arguments).Append(");\n\n");
+            var arguments = redirect.Parameters.Select((parameter, index) => Argument(parameter.RefKind) + "p" + index).ToList();
+            string call;
+            if (!redirect.CallsCopy && redirect.Helper?.Access == HelperAccess.Accessor)
+            {
+                arguments.Insert(0, redirect.Kind == RedirectKind.Instance ? "@this" : "default!");
+                call = "Call_" + site + "(" + string.Join(", ", arguments) + ")";
+            }
+            else
+            {
+                var receiver = redirect.Kind == RedirectKind.Instance ? "@this" : redirect.ContainingType;
+                call = receiver + "." + redirect.Name + (redirect.CallsCopy ? Shared.VerifyRewriteRules.Suffix : "") + redirect.TypeArguments +
+                       "(" + string.Join(", ", arguments) + ")";
+            }
+
+            text.Append(string.Join(", ", parameters)).Append(')');
+            if (redirect.Helper is not { } helper)
+            {
+                text.Append(" => ").Append(call).Append(";\n\n");
+                continue;
+            }
+
+            text.Append("\n        {\n            using (global::VerificationGlue.VerifyHelperCall.Enter(")
+                .Append(CopyBuilder.Literal(InterceptorEmitter.DisplayPath(helper.MappedPath, file.ProjectDirectory))).Append(", ")
+                .Append(helper.MappedLine.ToString(CultureInfo.InvariantCulture)).Append("))\n            {\n                ")
+                .Append(redirect.ReturnType is null ? "" : "return ").Append(call).Append(";\n            }\n        }\n\n");
+
+            if (!redirect.CallsCopy && helper.Access == HelperAccess.Accessor)
+            {
+                var accessorParameters = redirect.Parameters.Select((parameter, index) => Prefix(parameter.RefKind) + parameter.Type + " p" + index).ToList();
+                accessorParameters.Insert(0, redirect.ContainingType + " target");
+                text.Append("        [global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.")
+                    .Append(redirect.Kind == RedirectKind.Instance ? "Method" : "StaticMethod").Append(", Name = ").Append(CopyBuilder.Literal(redirect.Name)).Append(")]\n")
+                    .Append("        private static extern ").Append(returnType).Append(" Call_").Append(site).Append('(')
+                    .Append(string.Join(", ", accessorParameters)).Append(");\n\n");
+            }
         }
 
         return text.Append("    }\n}\n").ToString();

@@ -13,7 +13,8 @@ namespace VerificationGlue.Generator;
 /// <c>Check</c>, <c>Throws</c> or <c>Single</c>, reporting the file, the line and a message for the shape of the call, all
 /// fixed at compile time. Tier 3, when the <c>VerificationGlueRewrite</c> property is true: a
 /// <c>__Verified</c> copy of each eligible method that reports captured values, and interceptors
-/// that send direct calls of those methods to their copies.
+/// that send direct calls of those methods to their copies. At either tier: an interceptor for each
+/// direct call of a <c>[VerifyHelper]</c> method that adds the call's line to failures inside it.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class VerificationGlueGenerator : IIncrementalGenerator
@@ -84,12 +85,15 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             .Select(static (redirect, _) => redirect!)
             .WithTrackingName(RedirectsStep);
 
-        var redirectFiles = redirects.Collect().Combine(rewrite).SelectMany(static (pair, _) =>
-            pair.Right
-                ? pair.Left.GroupBy(redirect => redirect.FilePath).Select(group => new FileRedirects(
+        var redirectFiles = redirects.Collect().Combine(rewrite).Combine(projectDirectory).SelectMany(static (pair, _) =>
+            pair.Left.Left
+                .Select(redirect => redirect.CallsCopy && !pair.Left.Right ? redirect with { CallsCopy = false } : redirect)
+                .Where(redirect => redirect.CallsCopy || redirect.Helper is not null)
+                .GroupBy(redirect => redirect.FilePath)
+                .Select(group => new FileRedirects(
                     group.Key,
-                    new EquatableArray<Redirect>(group.OrderBy(redirect => redirect.Line).ThenBy(redirect => redirect.Column).ToArray())))
-                : Enumerable.Empty<FileRedirects>());
+                    pair.Right,
+                    new EquatableArray<Redirect>(group.OrderBy(redirect => redirect.Line).ThenBy(redirect => redirect.Column).ToArray()))));
 
         context.RegisterSourceOutput(redirectFiles, static (output, file) =>
             output.AddSource(InterceptorEmitter.HintName(file.FilePath).Replace(".Interceptors.g.cs", ".Redirects.g.cs"), CopyEmitter.Redirects(file)));
@@ -200,14 +204,27 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
     {
         var invocation = (InvocationExpressionSyntax)syntax.Node;
         if (syntax.SemanticModel.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol target ||
-            VerifyCalls.KindOf(target) is not null ||
-            !VerifyRewriteRules.WillRewrite(target) ||
+            VerifyCalls.KindOf(target) is not null)
+        {
+            return null;
+        }
+
+        var callsCopy = VerifyRewriteRules.WillRewrite(target);
+        HelperCall? helper = null;
+        if (VerifyHelpers.IsHelper(target) &&
+            VerifyHelpers.WhyNotIntercepted(target, invocation, syntax.SemanticModel.Compilation, out var access) is null)
+        {
+            var mapped = invocation.GetLocation().GetMappedLineSpan();
+            helper = new HelperCall(mapped.Path, mapped.StartLinePosition.Line + 1, access);
+        }
+
+        if ((!callsCopy && helper is null) ||
             syntax.SemanticModel.GetInterceptableLocation(invocation, token) is not { } location)
         {
             return null;
         }
 
-        var declared = target.ReducedFrom ?? target;
+        var declared = VerifyHelpers.Unreduced(target);
         var kind = target.ReducedFrom is not null ? RedirectKind.Extension : target.IsStatic ? RedirectKind.Static : RedirectKind.Instance;
         var span = invocation.GetLocation().GetLineSpan();
         return new Redirect(
@@ -230,7 +247,10 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
                     RefKind.In => "in",
                     RefKind.RefReadOnlyParameter => "ref readonly",
                     _ => "",
-                })).ToArray()));
+                })).ToArray()),
+            declared.IsGenericMethod ? "<" + string.Join(", ", declared.TypeArguments.Select(type => type.ToDisplayString(TypeNames.Format))) + ">" : "",
+            callsCopy,
+            helper);
     }
 }
 

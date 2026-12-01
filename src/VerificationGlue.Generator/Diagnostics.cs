@@ -108,4 +108,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VG0011.md");
+
+    public static readonly DiagnosticDescriptor HelperLineLost = new(
+        id: "VG0012",
+        title: "A [VerifyHelper] method does not get the line that calls it here",
+        messageFormat: "A failure in '{0}' does not name this line, because {1}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VG0012.md");
 }

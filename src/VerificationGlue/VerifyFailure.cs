@@ -14,8 +14,9 @@ namespace VerificationGlue;
 /// </summary>
 /// <remarks>
 /// A message has a first line with the kind of call and its source text. The lines after it are
-/// indented: the message for the shape of the call, details from the run, the user's message, and
-/// the file and line. A line that is not known is left out.
+/// indented: the message for the shape of the call, details from the run, the user's message, the
+/// file and line, and a <c>called from</c> line for each <c>[VerifyHelper]</c> call the failure is
+/// inside. A line that is not known is left out.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class VerifyFailure
@@ -437,6 +438,7 @@ public static class VerifyFailure
             AppendLine(text, $"at {file}:{line}");
         }
 
+        VerifyHelperCall.AppendCallers(text);
         throw new VerifyException(text.ToString());
     }
 
@@ -601,6 +603,7 @@ public static class VerifyFailure
             AppendLine(text, $"at {file}:{line}");
         }
 
+        VerifyHelperCall.AppendCallers(text);
         return text.ToString();
     }
 
