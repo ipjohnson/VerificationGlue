@@ -10,6 +10,7 @@ Status: design. Parent: `docs/north-star.md`. Research: `docs/research/aspnet-re
 - A test can also take `IHost` and any service the app registers.
 - What the app logs while it serves the test goes to that test's output.
 - Attributes on the test, its class or its assembly set configuration values, the environment name, and whether the app listens on a real port.
+- An attribute or a call in the test body states the user a request runs as. The app sees that user through its own authentication schemes, with no identity provider. See [A test user](#a-test-user).
 - The test project publishes with Native AOT on net10.0 and net8.0. On .NET 10 the app starts with no reflection.
 
 ```csharp
@@ -83,8 +84,11 @@ A test project that already references `VerificationGlue.Tests` adds this packag
 | `[AppEnvironment(name)]` | Assembly, class, method | The environment name. The default is `Development`. |
 | `[Kestrel]` | Assembly, class, method | The app listens on a free loopback port instead of TestServer. |
 | `[WatchAppConfiguration]` | Assembly, class, method | Leaves the configuration file watcher on. |
+| `[AppUser(name, Roles = [...])]` | Assembly, class, method | The user that the requests of the test's `HttpClient` run as. See [A test user](#a-test-user). |
+| `[AppUserClaim(type, value)]` | Assembly, class, method, many | One more claim of the `[AppUser]` on the same element. |
+| `[NoAppUser]` | Assembly, class, method | The test's `HttpClient` sends no user, even when a wider scope states one. |
 
-The placement rules are those of `docs/design/tests.md`. `[AppEnvironment]`, `[Kestrel]` and `[WatchAppConfiguration]` are single-valued, so the narrowest wins. `[AppSetting]` adds up widest first, and a narrower value for the same key replaces a wider one.
+The placement rules are those of `docs/design/tests.md`. `[AppEnvironment]`, `[Kestrel]` and `[WatchAppConfiguration]` are single-valued, so the narrowest wins. `[AppUser]` and `[NoAppUser]` count as one single-valued setting, so the narrowest of the two wins. The claims are those of the winning `[AppUser]`'s element only. `[AppSetting]` adds up widest first, and a narrower value for the same key replaces a wider one.
 
 The bootstrap reads all of these from `TestContainerContext.Attributes`, which already holds the materialised attributes of the scope. They need no change to `VerificationGlue.Tests`.
 
@@ -213,6 +217,113 @@ A shared app writes its log to the runner's shared output, which follows the tes
 
 A configuration attribute on a test method whose app is shared cannot reach the app either. The generator reports it as VGA0003.
 
+## A test user
+
+This section is the design for ipjohnson/VerificationGlue#280. A test states the user its requests run as. The app's endpoints, `[Authorize]` attributes and policies see that user with its name, roles and claims. A test that states no user is anonymous, and the app's own schemes answer it.
+
+```csharp
+[WebApp<ShopApiEntry>]
+public partial class RefundTests
+{
+    [VerifyTest]
+    [AppUser("alice", Roles = ["admin"])]
+    public async Task An_admin_can_refund(HttpClient client)
+    {
+        var response = await client.PostAsync("/orders/7/refund", null);
+
+        Verify(response.StatusCode == HttpStatusCode.OK);
+    }
+
+    [VerifyTest]
+    public async Task An_anonymous_caller_cannot_refund(HttpClient client)
+    {
+        var response = await client.PostAsync("/orders/7/refund", null);
+
+        Verify(response.StatusCode == HttpStatusCode.Unauthorized);
+    }
+
+    [VerifyTest]
+    [AppUser("alice")]
+    public async Task A_clerk_cannot_refund_an_order_that_alice_placed(HttpClient client)
+    {
+        var placed = await client.PostAsJsonAsync("/orders", new CreateOrder(2, 10));
+        var order = await placed.Content.ReadFromJsonAsync<Order>();
+
+        var bob = client.AsUser("bob", "clerk");
+        var refund = await bob.PostAsync($"/orders/{order!.Id}/refund", null);
+
+        Verify(refund.StatusCode == HttpStatusCode.Forbidden);
+    }
+}
+```
+
+The second test gets 401 when the app's scheme answers an anonymous request with 401, as a bearer scheme does. An app whose default challenge is a cookie scheme redirects to its login page instead. The test sees what the real app does for an anonymous caller.
+
+### The user
+
+`[AppUser(name)]` makes a `ClaimsPrincipal` with one `ClaimsIdentity`:
+
+- a `ClaimTypes.Name` claim with the name,
+- a `ClaimTypes.Role` claim for each entry of `Roles`,
+- a claim for each `[AppUserClaim(type, value)]` on the same element as the `[AppUser]`.
+
+The identity's name and role claim types are `ClaimTypes.Name` and `ClaimTypes.Role`, so `User.Identity.Name`, `User.IsInRole` and `RequireRole` work. The identity's authentication type is the name of the scheme the app asked for, so `User.Identity.IsAuthenticated` is true. An app that reads another claim, such as `sub`, needs an `[AppUserClaim]` for it.
+
+### How the user travels with a request
+
+The user travels in a header that holds a key, not the claims:
+
+1. The bootstrap registers a table of users in the app's services, keyed by a random 128-bit value.
+2. The test's `HttpClient` has a handler of ours in front of the server's handler. When the client has a user, the handler puts the user in the table once under a new key, and adds the header `VerificationGlue-User: <key>` to each request.
+3. On `HostBuilding` the bootstrap adds an `IStartupFilter`. Its middleware runs before the app's own middleware. It removes the header, looks the key up, and sets an `IAppUserFeature` on the `HttpContext` with the user. A key that is not in the table leaves the request anonymous.
+4. The container removes a client's entry from the table when it disposes the client.
+
+A key keeps the claims out of the request, so no format for claims is needed and the size of the header does not grow with them. A `ClaimsPrincipal` from the test body reaches the app as the same instance. Under `[Kestrel]` another process on the machine can reach the port, but it cannot guess a key.
+
+The execution context is not used to carry the user. Kestrel does not pass it to a request, as [Scopes](#scopes) says. A test that acts as two users at once would need two contexts.
+
+Requests that do not go through the test's client carry no user. These are a client the test builds itself from `IHost`, a WebSocket client from `TestServer.CreateWebSocketClient`, and requests the app makes to itself.
+
+### How the test user wins over the app's schemes
+
+The bootstrap does not add a scheme or change `AuthenticationOptions`. It wraps the app's `IAuthenticationHandlerProvider`:
+
+- On `HostBuilding` it finds the `IAuthenticationHandlerProvider` registration that `AddAuthentication` made, and replaces it with a scoped wrapper around the same registration. The services of `HostBuilding` are added after the app's own, so the wrapper sees the app's registration in every entry point shape. This is the same order that lets `[Mock]` overrides replace the app's services **(inference, from the overrides verified in #37)**.
+- When the request has an `IAppUserFeature`, the wrapper's `GetHandlerAsync(context, scheme)` returns a handler of ours for any scheme name. It does not ask the app's handler.
+- When the request has no `IAppUserFeature`, the wrapper returns the app's handler. A test without a user runs the app's authentication unchanged.
+
+The handler implements `IAuthenticationHandler` directly, not `AuthenticationHandler<TOptions>`, because it serves scheme names it does not know in advance and has no options for them:
+
+- `AuthenticateAsync` returns success with a ticket for the user, under the scheme the app asked for.
+- `ChallengeAsync` sets 401 and `ForbidAsync` sets 403.
+- It also implements `IAuthenticationSignInHandler`. Sign-in and sign-out go to the app's handler for the scheme, so a test user can call an endpoint that signs in with a cookie.
+- It does not implement `IAuthenticationRequestHandler`, so the callbacks of a remote scheme, such as OpenID Connect, do not run for a request with a test user.
+
+`AuthenticationService` gets every handler through `IAuthenticationHandlerProvider`. So the wrapper reaches the authentication middleware, `[Authorize]`, policies and `HttpContext.AuthenticateAsync` with one change **(inference, from the ASP.NET Core source)**.
+
+### Answers to the issue's questions
+
+ipjohnson/VerificationGlue#280 lists four open questions.
+
+1. **How the test scheme wins over the app's default scheme.** There is no test scheme to win. The authentication middleware authenticates the app's default scheme by its name, and the wrapper returns the test user's handler for that name. Setting `DefaultScheme` or `DefaultAuthenticateScheme` through `PostConfigure<AuthenticationOptions>` was rejected. It would miss a policy or an `[Authorize]` that names a scheme, and it would change what an anonymous test sees. Setting `ForwardDefaultSelector` on each scheme's options was rejected too. Each handler has its own options type, and the bootstrap would need reflection to find them, which Native AOT does not allow.
+2. **A shared app.** The user works under class and assembly scope. The wrapper and the middleware are part of every app the bootstrap starts, because a shared app is built before the bootstrap sees a test's attributes. A child container reads `[AppUser]` from `TestContainerContext.Attributes`, which holds the method's attributes for a test scope, and gives its own client that user. Tests that share an app and run at once each send their own key. VGA0003 therefore does not report `[AppUser]`, `[AppUserClaim]` or `[NoAppUser]` on a test method under a shared app.
+3. **An app with several schemes or with policies that name a scheme.** Every scheme the app asks for returns the test user. This covers the default scheme, `[Authorize(AuthenticationSchemes = "ApiKey")]`, a policy built with `AddAuthenticationSchemes`, and a scheme from `AddPolicyScheme`, whose forwarding does not run. One request carries one user, so a test cannot make one scheme return alice and another return bob in the same request. A test of a scheme's own behaviour, such as an expired token, sends no test user and sets the real credentials on the request.
+4. **A user set in the test body.** Extension methods on `HttpClient` return a new client for another user:
+
+   ```csharp
+   public static HttpClient AsUser(this HttpClient client, string name, params string[] roles);
+   public static HttpClient AsUser(this HttpClient client, ClaimsPrincipal user);
+   public static HttpClient AsAnonymous(this HttpClient client);
+   ```
+
+   The new client has the same server handler and `BaseAddress` as `client`. The container disposes it when the test ends, so the test need not. The `ClaimsPrincipal` form passes the principal to the app as it is. Its identity needs an authentication type, or the app sees a user that is not authenticated. `AsUser` throws `InvalidOperationException` for a client that a `[WebApp<TEntry>]` container did not give.
+
+   The methods return a new client instead of changing the user of `client`. A test can then send requests as two users at once, and the parameter keeps the user that the attribute stated. No type of ours is added for the test to take as a parameter, as [Parameters](#parameters) says.
+
+### An app without authentication
+
+An app that does not call `AddAuthentication` has no `IAuthenticationHandlerProvider`, and the bootstrap adds none. A test that states a user for such an app fails when its container is built, with `InvalidOperationException`: "The test states a user with [AppUser], but ShopApi registers no authentication." `AsUser` throws the same exception. Adding authentication to the app would change the app for the test, and the app's endpoints would still not ask for a user.
+
 ## Apps that start at once
 
 Apps start at once when the runner runs tests in parallel. Each app gets its own host and its own overrides, on the JIT and under Native AOT **(verified)**.
@@ -242,6 +353,7 @@ The message does not include the app's standard error. `Console.SetError` is glo
 | VGA0002 | Error | `[WebAppEntry]` is on a class that is not `partial`, is generic, is nested or has both forms of the attribute. |
 | VGA0004 | Error | `[WebAppEntry]` names no app, and the test project references no assembly with an entry point or more than one. The message lists the candidates. |
 | VGA0003 | Error | `[AppSetting]`, `[AppEnvironment]`, `[Kestrel]` or `[WatchAppConfiguration]` on a test method whose `[WebApp<TEntry>]` has class or assembly scope. |
+| VGA0005 | Error | `[AppUserClaim]` on an element without `[AppUser]`, or `[AppUser]` and `[NoAppUser]` on the same element. |
 
 VGT0008 from `VerificationGlue.Tests` covers a `[Mock]` parameter under a shared app.
 
@@ -256,7 +368,7 @@ The app's log reaches the test's output through the logger provider. The spike's
 
   The core needs a place for a scope to hold a value that narrower scopes can read. The database itself stays outside the package. A test can set a fixed connection string with `[AppSetting]` in the meantime. [Fixtures, pools and leases](fixtures-and-leases.md) is the design for it.
 - **A per-test mock under a shared app.** VGT0008 stays.
-- **Authentication.** The package has no helper for a test user. A test can add a scheme with a `[Mock]` of the app's own abstraction, or set the header on its `HttpClient`.
+- **Authentication.** The first cut has no helper for a test user. A test can add a scheme with a `[Mock]` of the app's own abstraction, or set the header on its `HttpClient`. [A test user](#a-test-user) is the design for it, delivered in Phase 3.
 - **Capturing the app's standard error.** See above.
 - **Apps that are not ASP.NET Core.** A worker service has a host but no `HttpClient`. The entry type and the host capture would work for it, but it is not tested.
 
@@ -265,9 +377,9 @@ The app's log reaches the test's output through the logger provider. The spike's
 This package owns these pages. The rules for producing and checking them are in the north star.
 
 - README and `docs/guide/getting-started-aspnetcore.md`.
-- Guides: "Configure the app for a test", "Share an app across a class", "Test an app on a real port", "Run app tests under Native AOT".
+- Guides: "Configure the app for a test", "Share an app across a class", "Test an app on a real port", "Run app tests under Native AOT", "Sign in a test user".
 - A migration guide from `WebApplicationFactory`, as paired samples that both compile.
-- `docs/diagnostics/VGA0001.md` to `VGA0003.md`.
+- `docs/diagnostics/VGA0001.md` to `VGA0005.md`.
 - A generated-code page showing an entry type for each shape.
 - The package's `llms.txt`.
 
@@ -315,10 +427,26 @@ Needs: Phase 1.
 - [x] The guides "Share an app across a class" and "Test an app on a real port", `docs/guide/share-an-app-across-a-class.md` and `docs/guide/test-an-app-on-a-real-port.md`.
 - [x] Pages: `docs/diagnostics/VGA0003.md` and the migration guide from `WebApplicationFactory`, `docs/guide/migrate-from-webapplicationfactory.md`.
 
+### Phase 3: a test user
+
+When done, a test states its user with `[AppUser]` or `AsUser`, and the app sees that user through each of its schemes. This is ipjohnson/VerificationGlue#280.
+
+Needs: Phase 2.
+
+- [ ] An app in `test/VerificationGlue.Tests.AspNetCore.Apps` with a default scheme that answers 401, a second scheme named by a policy, a cookie scheme, a scheme from `AddPolicyScheme`, and endpoints that require a role, a claim and each scheme. An app with no authentication is already there.
+- [ ] The wrapper around `IAuthenticationHandlerProvider`, the handler, the middleware, the table of users and the client's handler, on TestServer and `[Kestrel]`. Specs check that each scheme and each policy returns the user, that a test without a user gets the app's 401, and that sign-in reaches the cookie handler.
+- [ ] `[AppUser]`, `[AppUserClaim]` and `[NoAppUser]` with the placement rules above, and VGA0005.
+- [ ] `AsUser` and `AsAnonymous`, with a test that sends requests as two users at once.
+- [ ] Class and assembly scope, with tests that run at once as different users of one app.
+- [ ] The failure for an app without authentication.
+- [ ] `samples/AppTestsAot` runs a test with a user under Native AOT with no new warning.
+- [ ] Pages: the guide "Sign in a test user", `docs/guide/sign-in-a-test-user.md`, and `docs/diagnostics/VGA0005.md`.
+
 ## Risks and open questions
 
 - The bootstrap depends on the `HostBuilding` and `HostBuilt` events of the hosting `DiagnosticListener`. `WebApplicationFactory` depends on them too, so they are unlikely to change, but they are not a documented API.
 - The Native AOT fault in `UseStartup` is in ASP.NET Core. If it is fixed, the serial build can be removed. It should be reported to the ASP.NET Core repository with the `ConcurrentBuild` project.
 - The spike's app has three services. An app with EF Core, hosted services or a slow start was not measured, so an app per test may be slower for such apps. A class-scoped app is the answer when it is.
 - An app that reads configuration before `Build()` and does not pass `args` to its builder does not see a test's `[AppSetting]` values in that code.
+- The test user depends on `AuthenticationService` getting every handler through `IAuthenticationHandlerProvider`. App code that creates a handler itself does not see the test user. The mechanics of [A test user](#a-test-user) are read from the ASP.NET Core source and are not yet run. The specs of Phase 3 run them.
 - The package follows ASP.NET Core 10 and 8, with the TestHost of each. A new ASP.NET Core major may need a new major of the package, which the shared version number then forces on all four packages.
