@@ -143,9 +143,10 @@ public sealed class ScheduledTest
     /// <summary>
     /// The tests as a scheduler sees them. Each group takes the smallest limit its tests declare, with 0
     /// meaning the processor count, the union of the groups its classes run after, and is exclusive when
-    /// any of its tests declares it so.
+    /// any of its tests declares it so. A <paramref name="maxParallel"/> above 0, from
+    /// <c>--vg-max-parallel</c>, lowers each group's limit to it.
     /// </summary>
-    internal static IReadOnlyList<ScheduledTest> From(IReadOnlyList<TestDescriptor> tests)
+    internal static IReadOnlyList<ScheduledTest> From(IReadOnlyList<TestDescriptor> tests, int maxParallel = 0)
     {
         var limits = new Dictionary<string, int>(StringComparer.Ordinal);
         var exclusive = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -153,6 +154,11 @@ public sealed class ScheduledTest
         foreach (var test in tests)
         {
             var limit = test.MaxParallel > 0 ? test.MaxParallel : Environment.ProcessorCount;
+            if (maxParallel > 0)
+            {
+                limit = Math.Min(limit, maxParallel);
+            }
+
             limits[test.ScheduleGroup] = limits.TryGetValue(test.ScheduleGroup, out var current) ? Math.Min(current, limit) : limit;
             exclusive[test.ScheduleGroup] = test.Exclusive || (exclusive.TryGetValue(test.ScheduleGroup, out var alone) && alone);
             if (!runAfter.TryGetValue(test.ScheduleGroup, out var groups))
@@ -181,10 +187,13 @@ public sealed class ScheduledTest
 /// starts a group only after the groups in its <see cref="ScheduledTest.RunAfter"/> have finished. A group
 /// that waits on a group with no selected tests does not wait. An <see cref="ScheduledTest.Exclusive"/>
 /// group also waits on every selected group that is not exclusive, and only one exclusive group runs at a
-/// time.
+/// time. With <c>--vg-max-parallel</c> it also runs no more than that many tests at once across groups.
 /// </summary>
 public sealed class DefaultTestScheduler : ITestScheduler
 {
+    /// <summary>How many tests of any group run at once. <c>--vg-max-parallel</c> sets it.</summary>
+    internal int MaxRunning { get; init; } = int.MaxValue;
+
     /// <inheritdoc/>
     public async ValueTask RunAsync(IReadOnlyList<ScheduledTest> tests, Func<ScheduledTest, ValueTask> run, CancellationToken cancellationToken)
     {
@@ -233,7 +242,7 @@ public sealed class DefaultTestScheduler : ITestScheduler
                             continue;
                         }
 
-                        for (var i = 0; i < group.Pending.Count && group.Running < group.Limit;)
+                        for (var i = 0; i < group.Pending.Count && group.Running < group.Limit && running < MaxRunning;)
                         {
                             var test = group.Pending[i];
                             if (test.Resources.Any(held.Contains))

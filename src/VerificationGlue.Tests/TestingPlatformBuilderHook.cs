@@ -29,8 +29,13 @@ public static class TestApplicationBuilderExtensions
     {
         var trx = new TrxCapability();
         builder.CommandLine.AddProvider(() => new TestFilterOption());
+        builder.CommandLine.AddProvider(() => new MaxParallelOption());
         builder.RegisterTestFramework(
             _ => new TestFrameworkCapabilities(trx),
-            (_, services) => new TestFramework(trx, TestFramework.ReadSelection(services.GetCommandLineOptions()), services.GetOutputDevice()));
+            (_, services) => new TestFramework(
+                trx,
+                TestFramework.ReadSelection(services.GetCommandLineOptions()),
+                services.GetOutputDevice(),
+                MaxParallelOption.Read(services.GetCommandLineOptions())));
     }
 }

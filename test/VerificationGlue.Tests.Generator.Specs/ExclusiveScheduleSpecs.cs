@@ -3,7 +3,8 @@ namespace VerificationGlue.Tests.Generator.Specs;
 /// <summary>
 /// <c>[ScheduleGroup(Exclusive = true)]</c> under <see cref="DefaultTestScheduler"/>. Each spec compiles
 /// tests in five groups with a probe that runs the selected tests through the scheduler. The probe logs
-/// each start with the groups that were running at that moment, and each end.
+/// each start with the groups that were running at that moment and how many tests were running, and each
+/// end. The specs with a cap run the scheduler as <c>--vg-max-parallel</c> does.
 /// </summary>
 public class ExclusiveScheduleSpecs
 {
@@ -60,7 +61,7 @@ public class ExclusiveScheduleSpecs
 
         public static class Probe
         {
-            public static async Task<string[]> RunAsync(string[] groups)
+            public static async Task<string[]> RunAsync(string[] groups, int maxParallel)
             {
                 var selected = TestRegistry.Tests
                     .Where(test => groups.Length == 0 || groups.Contains(test.ScheduleGroup))
@@ -69,15 +70,16 @@ public class ExclusiveScheduleSpecs
                 var gate = new object();
                 var running = new Dictionary<string, int>(StringComparer.Ordinal);
                 var log = new List<string>();
+                var scheduler = new DefaultTestScheduler { MaxRunning = maxParallel > 0 ? maxParallel : int.MaxValue };
                 try
                 {
-                    await new DefaultTestScheduler().RunAsync(ScheduledTest.From(selected), async test =>
+                    await scheduler.RunAsync(ScheduledTest.From(selected, maxParallel), async test =>
                     {
                         lock (gate)
                         {
                             running[test.Group] = running.TryGetValue(test.Group, out var count) ? count + 1 : 1;
                             var others = running.Where(pair => pair.Key != test.Group && pair.Value > 0).Select(pair => pair.Key).OrderBy(name => name, StringComparer.Ordinal);
-                            log.Add("start " + test.Group + " " + running[test.Group] + " " + (test.Exclusive ? "exclusive" : "shared") + " [" + string.Join(",", others) + "]");
+                            log.Add("start " + test.Group + " " + running[test.Group] + " " + (test.Exclusive ? "exclusive" : "shared") + " [" + string.Join(",", others) + "] " + running.Values.Sum());
                         }
 
                         await Task.Delay(100);
@@ -169,16 +171,53 @@ public class ExclusiveScheduleSpecs
         Assert.Equal(5, Starts(log).Length);
     }
 
-    /// <summary>Compiles <paramref name="source"/> with the probe and runs the tests of <paramref name="groups"/>, or every test.</summary>
-    private static async Task<string[]> RunAsync(string source, params string[] groups)
+    [VerifyTest]
+    public async Task A_cap_of_1_runs_every_test_alone_and_keeps_the_order_of_groups()
     {
-        var probe = Registrations.Assembly(source + Probe).GetType("Probe", throwOnError: true)!;
-        return await (Task<string[]>)probe.GetMethod("RunAsync")!.Invoke(null, [groups])!;
+        var log = await RunWithCapAsync(Groups, 1);
+        var starts = Starts(log);
+
+        Assert.Equal(15, starts.Length);
+        Assert.All(starts, start => Assert.Equal(1, start.Total));
+        Assert.True(Array.FindLastIndex(log, line => line == "end database") < Array.FindIndex(log, line => line.StartsWith("start reports ", StringComparison.Ordinal)), string.Join('\n', log));
+        var lastShared = Array.FindLastIndex(log, line => line.StartsWith("end ", StringComparison.Ordinal) && !Exclusive.Contains(line["end ".Length..]));
+        var firstExclusive = Array.FindIndex(log, line => Exclusive.Any(group => line.StartsWith($"start {group} ", StringComparison.Ordinal)));
+        Assert.True(lastShared >= 0 && firstExclusive > lastShared, string.Join('\n', log));
     }
 
-    private static (string Group, int Running, bool Exclusive, string[] Others)[] Starts(string[] log) =>
+    [VerifyTest]
+    public async Task A_cap_above_a_groups_MaxParallel_leaves_the_groups_limit()
+    {
+        var starts = Starts(await RunWithCapAsync(Groups, 3));
+
+        Assert.Equal(15, starts.Length);
+        Assert.Equal(2, starts.Where(start => start.Group == "database").Max(start => start.Running));
+        Assert.Equal(2, starts.Where(start => start.Group == "settings").Max(start => start.Running));
+        Assert.True(starts.Max(start => start.Total) <= 3);
+    }
+
+    [VerifyTest]
+    public async Task A_cap_below_a_groups_MaxParallel_lowers_the_groups_limit()
+    {
+        var starts = Starts(await RunWithCapAsync(Groups, 1));
+
+        Assert.Equal(1, starts.Where(start => start.Group == "database").Max(start => start.Running));
+        Assert.Equal(1, starts.Where(start => start.Group == "settings").Max(start => start.Running));
+    }
+
+    /// <summary>Compiles <paramref name="source"/> with the probe and runs the tests of <paramref name="groups"/>, or every test.</summary>
+    private static Task<string[]> RunAsync(string source, params string[] groups) => RunWithCapAsync(source, 0, groups);
+
+    /// <summary>Runs as <see cref="RunAsync"/> does, with <c>--vg-max-parallel</c> set to <paramref name="maxParallel"/> when it is above 0.</summary>
+    private static async Task<string[]> RunWithCapAsync(string source, int maxParallel, params string[] groups)
+    {
+        var probe = Registrations.Assembly(source + Probe).GetType("Probe", throwOnError: true)!;
+        return await (Task<string[]>)probe.GetMethod("RunAsync")!.Invoke(null, [groups, maxParallel])!;
+    }
+
+    private static (string Group, int Running, bool Exclusive, string[] Others, int Total)[] Starts(string[] log) =>
         log.Where(line => line.StartsWith("start ", StringComparison.Ordinal))
             .Select(line => line.Split(' '))
-            .Select(parts => (parts[1], int.Parse(parts[2]), parts[3] == "exclusive", parts[4].Trim('[', ']').Split(',', StringSplitOptions.RemoveEmptyEntries)))
+            .Select(parts => (parts[1], int.Parse(parts[2]), parts[3] == "exclusive", parts[4].Trim('[', ']').Split(',', StringSplitOptions.RemoveEmptyEntries), int.Parse(parts[5])))
             .ToArray();
 }

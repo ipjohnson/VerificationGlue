@@ -13,6 +13,18 @@ public class SchedulingSpecs
         return log;
     });
 
+    /// <summary>The fixture's tests that log "start" and "end" lines: four database, two reports, three maintenance, two lockdown and two payments.</summary>
+    private const string TimedFilter = "group:database | group:reports | group:maintenance | group:lockdown | name:Fixture.RefundTests.* | name:Fixture.ChargeTests.*";
+
+    private const int TimedTests = 13;
+
+    private static readonly Lazy<string[]> OneAtATimeLog = new(() =>
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", TimedFilter, "--vg-max-parallel", "1");
+        Assert.True(result.ExitCode == 0, result.Output);
+        return log;
+    });
+
     [Fact]
     public void A_group_never_runs_more_tests_at_once_than_its_limit()
     {
@@ -73,6 +85,54 @@ public class SchedulingSpecs
     }
 
     [Fact]
+    public void Max_parallel_1_runs_every_test_one_at_a_time()
+    {
+        var log = OneAtATimeLog.Value;
+
+        Assert.Equal(TimedTests, log.Count(line => line.StartsWith("end ", StringComparison.Ordinal)));
+        Assert.Equal(1, MostAtOnce(log, ""));
+    }
+
+    [Fact]
+    public void Max_parallel_1_keeps_RunAfter_and_exclusive_groups()
+    {
+        var log = OneAtATimeLog.Value;
+        var lastDatabaseEnd = Array.FindLastIndex(log, line => line.StartsWith("end database ", StringComparison.Ordinal));
+        var firstReportStart = Array.FindIndex(log, line => line.StartsWith("start reports ", StringComparison.Ordinal));
+        var lastShared = Array.FindLastIndex(log, line => line.StartsWith("end ", StringComparison.Ordinal) && Exclusive([line]).Length == 0);
+        var firstExclusive = Array.IndexOf(log, Exclusive(log)[0]);
+
+        Assert.True(lastDatabaseEnd >= 0 && firstReportStart > lastDatabaseEnd, string.Join('\n', log));
+        Assert.True(lastShared >= 0 && firstExclusive > lastShared, string.Join('\n', log));
+        Assert.All(Exclusive(log), line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
+        Assert.Equal(1, MostAtOnce(log, "payments"));
+    }
+
+    [Fact]
+    public void Max_parallel_above_a_groups_limit_leaves_the_limit()
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", TimedFilter, "--vg-max-parallel", "3");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal(2, MostAtOnce(log, "database"));
+        Assert.Equal(2, MostAtOnce(log, "maintenance"));
+        Assert.Equal(1, MostAtOnce(log, "payments"));
+        Assert.InRange(MostAtOnce(log, ""), 1, 3);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("two")]
+    public void Max_parallel_that_is_not_a_whole_number_of_1_or_more_fails_the_run(string value)
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-max-parallel", value);
+
+        Assert.True(result.ExitCode == 5, result.Output);
+        Assert.Contains($"The --vg-max-parallel value '{value}' is not a whole number of 1 or more.", result.Output);
+        Assert.Empty(log);
+    }
+
+    [Fact]
     public void Tests_of_the_default_group_run_at_the_same_time()
     {
         var results = TrxReport.Run();
@@ -90,17 +150,22 @@ public class SchedulingSpecs
         (Array.FindIndex(log, line => line.StartsWith($"start {group} ", StringComparison.Ordinal)),
          Array.FindLastIndex(log, line => line.StartsWith($"end {group} ", StringComparison.Ordinal)));
 
-    /// <summary>The most tests of <paramref name="group"/> that were between their start and end lines at once.</summary>
+    /// <summary>
+    /// The most tests of <paramref name="group"/> that were between their start and end lines at once.
+    /// An empty <paramref name="group"/> counts the tests of every group.
+    /// </summary>
     private static int MostAtOnce(string[] log, string group)
     {
+        var start = group.Length == 0 ? "start " : $"start {group} ";
+        var end = group.Length == 0 ? "end " : $"end {group} ";
         int running = 0, most = 0;
         foreach (var line in log)
         {
-            if (line.StartsWith($"start {group} ", StringComparison.Ordinal))
+            if (line.StartsWith(start, StringComparison.Ordinal))
             {
                 most = Math.Max(most, ++running);
             }
-            else if (line.StartsWith($"end {group} ", StringComparison.Ordinal))
+            else if (line.StartsWith(end, StringComparison.Ordinal))
             {
                 running--;
             }

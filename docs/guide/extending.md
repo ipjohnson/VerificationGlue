@@ -265,6 +265,8 @@ The runner calls `RunAsync` once per run with these arguments:
 
 Return after every call to `run` has finished, because the runner disposes the class and assembly scopes when `RunAsync` returns. A test the scheduler never runs is reported as skipped. When `RunAsync` throws, each test it did not run fails with its message.
 
+With `--vg-max-parallel <n>`, each group's `MaxParallel` is at most `n`, and a call to `run` waits while `n` tests run. So the cap holds for a custom scheduler too.
+
 This scheduler splits the tests between machines. It picks its share, and passes it to `DefaultTestScheduler`, so groups, resources and `[RunAfter]` still apply within the share:
 
 <!-- snippet: tests-shard-scheduler -->
