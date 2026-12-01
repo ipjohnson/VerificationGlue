@@ -83,6 +83,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Collection]` with `DisableParallelization = true` | `[ScheduleGroup(name, MaxParallel = 1, Exclusive = true)]` |
 | `[Trait]` | `[Trait]` |
 | `IClassFixture<T>` | `[Container<T>]` with class scope |
+| `IAsyncLifetime` on a test class | `IAsyncInitializer` and `IAsyncDisposable`, with the same `InitializeAsync` and `DisposeAsync` bodies |
 | `Assert.Skip(reason)` | `Skip.Test(reason)` |
 | `Assert.SkipWhen(condition, reason)` | `Skip.When(condition, reason)` |
 | `Assert.SkipUnless(condition, reason)` | `Skip.Unless(condition, reason)` |
@@ -257,7 +258,7 @@ public class ReceiptLogTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L171-L188' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L188-L205' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 reads `VerificationGlue.Tests.TestContext.Current` instead:
@@ -283,7 +284,7 @@ public partial class ReceiptLogTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L170-L188' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L187-L205' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Tests that must not overlap
@@ -317,7 +318,7 @@ public class RestockTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L124-L146' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L141-L163' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: migrate-from-xunit-collection-after -->
@@ -345,7 +346,7 @@ public partial class RestockTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L126-L148' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L143-L165' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-collection-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 To run all the tests of a class one at a time, put the class in a schedule group with `MaxParallel = 1`. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes both.
@@ -378,7 +379,7 @@ public class TaxTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L148-L169' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L165-L186' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Put the classes in a schedule group with `Exclusive = true`. An exclusive group starts after every other group has finished, and no test of another group starts while it runs. `MaxParallel = 1` also runs its own tests one at a time, as xunit does:
@@ -404,7 +405,7 @@ public partial class TaxTests
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L150-L168' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L167-L185' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The group needs no `[RunAfter]`, and a group added later does not run beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-group-alone) describes exclusive groups.
@@ -442,6 +443,56 @@ public void Unknown_code_keeps_the_total()
 ## Fixtures
 
 A class fixture becomes a container that the class shares. [Containers and scopes](containers-and-scopes.md#share-a-container-across-a-class-or-the-assembly) shows `[Container<T>(Scope = ContainerScope.Class)]`. The runner disposes a test class instance that it created, as xunit does. [Test lifecycle](test-lifecycle.md#who-disposes-what) lists who disposes what.
+
+## Async setup with IAsyncLifetime
+
+A test class that implements xunit's `IAsyncLifetime` implements `IAsyncInitializer` and `IAsyncDisposable` instead. `IAsyncInitializer.InitializeAsync` returns `ValueTask`, as xunit v3's does, so the body moves unchanged. The runner awaits it before each test, after it creates the class, as xunit does.
+
+<!-- snippet: migrate-from-xunit-async-lifetime-before -->
+<a id='snippet-migrate-from-xunit-async-lifetime-before'></a>
+```cs
+public class PriceListTests : IAsyncLifetime
+{
+    private PriceList _prices = null!;
+
+    public async ValueTask InitializeAsync() => _prices = await PriceList.LoadAsync();
+
+    public ValueTask DisposeAsync() => _prices.DisposeAsync();
+
+    [Fact]
+    public void Pen_costs_two()
+    {
+        Assert.Equal(2, _prices["pen"]);
+    }
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L124-L139' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-async-lifetime-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+becomes:
+
+<!-- snippet: migrate-from-xunit-async-lifetime-after -->
+<a id='snippet-migrate-from-xunit-async-lifetime-after'></a>
+```cs
+public sealed partial class PriceListTests : IAsyncInitializer, IAsyncDisposable
+{
+    private PriceList _prices = null!;
+
+    public async ValueTask InitializeAsync() => _prices = await PriceList.LoadAsync();
+
+    public ValueTask DisposeAsync() => _prices.DisposeAsync();
+
+    [VerifyTest]
+    public void Pen_costs_two()
+    {
+        Verify(_prices["pen"] == 2);
+    }
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L126-L141' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-async-lifetime-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+When `InitializeAsync` throws, the test fails with that exception and the runner still disposes the instance. [Test lifecycle](test-lifecycle.md#async-setup) shows where the setup runs among the other steps.
 
 ## Skipped tests
 

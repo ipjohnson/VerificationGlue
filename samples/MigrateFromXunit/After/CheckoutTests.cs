@@ -123,6 +123,23 @@ public partial class ReceiptTests
 }
 #endregion
 
+#region migrate-from-xunit-async-lifetime-after
+public sealed partial class PriceListTests : IAsyncInitializer, IAsyncDisposable
+{
+    private PriceList _prices = null!;
+
+    public async ValueTask InitializeAsync() => _prices = await PriceList.LoadAsync();
+
+    public ValueTask DisposeAsync() => _prices.DisposeAsync();
+
+    [VerifyTest]
+    public void Pen_costs_two()
+    {
+        Verify(_prices["pen"] == 2);
+    }
+}
+#endregion
+
 #region migrate-from-xunit-collection-after
 [Resource("stock")]
 public partial class TakeTests

@@ -16,12 +16,23 @@ public interface ITestParameterProvider
     bool TryProvide(TestContext context, TestParameter parameter, out object? value);
 }
 
+/// <summary>
+/// Async setup of a test class. The runner awaits <see cref="InitializeAsync"/> before each test, after
+/// it creates or resolves the class and before the test method runs. A failure in it fails the test,
+/// and every cleanup step still runs, including disposal of the instance.
+/// </summary>
+public interface IAsyncInitializer
+{
+    /// <summary>Sets up the instance before its test runs.</summary>
+    ValueTask InitializeAsync();
+}
+
 /// <summary>Runs around each test, after its container is built and before its class is created.</summary>
 public interface ITestMiddleware
 {
     /// <summary>Runs the test by calling <paramref name="next"/>.</summary>
     /// <param name="context">The running test.</param>
-    /// <param name="next">Creates the class, resolves the parameters, runs the test and disposes an instance the runner created.</param>
+    /// <param name="next">Creates the class, awaits its <see cref="IAsyncInitializer"/>, resolves the parameters, runs the test and disposes an instance the runner created.</param>
     ValueTask InvokeAsync(TestContext context, Func<ValueTask> next);
 }
 

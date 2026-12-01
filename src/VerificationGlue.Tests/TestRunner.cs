@@ -446,7 +446,7 @@ internal sealed class TestRunner
     }
 
     /// <summary>
-    /// Creates the class, runs the test and disposes an instance the runner created. Records each
+    /// Creates the class, awaits its <see cref="IAsyncInitializer"/>, runs the test and disposes an instance the runner created. Records each
     /// failure, then throws the first so middleware sees it.
     /// </summary>
     private static async ValueTask InvokeAsync(TestContext context, List<Exception> failures)
@@ -465,6 +465,11 @@ internal sealed class TestRunner
                     instance = test.CreateInstance(context);
                     owned = true;
                 }
+            }
+
+            if (instance is IAsyncInitializer initializer)
+            {
+                await initializer.InitializeAsync();
             }
 
             await test.Invoke(context, instance);
