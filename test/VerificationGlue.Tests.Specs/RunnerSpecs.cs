@@ -65,6 +65,8 @@ public class RunnerSpecs
         "Charges_through_the_sandbox",
         "Meets_its_partner_first",
         "Meets_its_partner_second",
+        "Formats_in_french",
+        "Formats_in_the_process_culture",
         "Checkout_adds_tax",
         "Checkout_charges_the_card",
         "Refund_reverses_the_charge",

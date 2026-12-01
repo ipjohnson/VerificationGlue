@@ -98,6 +98,8 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 
 `[Explicit]` on a method or a class keeps the test out of a run with no filter. It runs when `--filter-uid`, an IDE, or a filter term without a wildcard names it. [Explicit tests](../../docs/guide/ci-setup-with-trx-and-retries.md#explicit-tests) lists the terms that name a test.
 
+`[Culture("de-DE")]` on a method, a class or the assembly runs the test under that culture, and the narrowest attribute wins. The runner restores the culture after the test, also when it fails. A test that runs at the same time keeps its own culture. [Run a test under a culture](../../docs/guide/run-a-test-under-a-culture.md) shows each form.
+
 ## Docs
 
 - [Getting started with VerificationGlue.Tests](../../docs/guide/getting-started-tests.md)
@@ -109,6 +111,7 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 - [Data rows](../../docs/guide/data-rows.md)
 - [Test lifecycle](../../docs/guide/test-lifecycle.md)
 - [Skip a test](../../docs/guide/skip-a-test.md)
+- [Run a test under a culture](../../docs/guide/run-a-test-under-a-culture.md)
 - [Scheduling groups and resources](../../docs/guide/scheduling-groups-and-resources.md)
 - [CI setup with TRX and retries](../../docs/guide/ci-setup-with-trx-and-retries.md)
 - [Run mutation testing with Stryker](../../docs/guide/mutation-testing.md)
