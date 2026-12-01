@@ -19,7 +19,7 @@ Verify(calc.Add(7, 7) == 49);
 <sup><a href='/samples/MocksGuide/Matchers.cs#L14-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-any-is' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-An array argument matches an array with equal elements.
+An array argument matches an array with equal elements. `Arg.Is<int[]>(candidate => ReferenceEquals(candidate, values))` matches only the same array object. [Array arguments after a move from NSubstitute](nsubstitute-array-arguments.md) compares this with NSubstitute.
 
 A predicate that throws does not match, and its exception does not reach the caller. For example, `Arg.Is<string>(s => s.Length > 3)` does not match a null argument, and another setup answers the call. NSubstitute does the same.
 

@@ -111,6 +111,74 @@ public static class Matching
         observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
     }
 
+    // The region is outside the method, so the differences page, which shows the method body, leaves it out.
+    #region mocks-array-setup-over-any
+    [Case("An array setup after an Arg.Any setup, called with a new array of the same values")]
+    [Difference(
+        "The call returns a different value with no error. NSubstitute skips the array setup, because the new array is not the same object, and the Arg.Any setup answers. " +
+        "VerificationGlue.Mocks matches the array setup by its elements. [Array arguments](nsubstitute-array-arguments.md) shows how to ask for either comparison.")]
+    public static void Array_setup_over_any(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        var values = new[] { 1, 2 };
+        calc.Count(Arg.Any<int[]>()).Returns(1);
+        calc.Count(values).Returns(2);
+
+        observe.Record("Count(values)", calc.Count(values));
+        observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
+    }
+    #endregion
+
+    [Case("Received with a new array of the same values")]
+    [Difference(
+        "VerificationGlue.Mocks compares the array in a check by its elements, so the check passes. NSubstitute compares it by reference and throws.")]
+    public static void Received_array_argument(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        calc.Count(new[] { 1, 2 });
+
+        observe.Try("Received().Count(new[] { 1, 2 })", () => calc.Received().Count(new[] { 1, 2 }));
+    }
+
+    [Case("A ReferenceEquals predicate matches only the same array")]
+    public static void Array_by_reference(Observations observe)
+    {
+        #region mocks-array-by-reference
+        var calc = Mock.Of<ICalculator>();
+        var values = new[] { 1, 2 };
+        calc.Count(Arg.Is<int[]>(candidate => ReferenceEquals(candidate, values))).Returns(2);
+
+        observe.Record("Count(values)", calc.Count(values));
+        observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
+        #endregion
+    }
+
+    [Case("Arg.Is with an array value matches only the same array")]
+    public static void Is_array_value(Observations observe)
+    {
+        #region mocks-array-arg-is-value
+        var calc = Mock.Of<ICalculator>();
+        var values = new[] { 1, 2 };
+        calc.Count(Arg.Is(values)).Returns(2);
+
+        observe.Record("Count(values)", calc.Count(values));
+        observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
+        #endregion
+    }
+
+    [Case("A SequenceEqual predicate matches a new array of the same values")]
+    public static void Array_by_elements(Observations observe)
+    {
+        #region mocks-array-by-elements
+        var calc = Mock.Of<ICalculator>();
+        var values = new[] { 1, 2 };
+        calc.Count(Arg.Is<int[]>(candidate => candidate.SequenceEqual(values))).Returns(2);
+
+        observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
+        observe.Record("Count(new[] { 2, 1 })", calc.Count(new[] { 2, 1 }));
+        #endregion
+    }
+
     [Case("Received with matchers")]
     public static void Received_with_matchers(Observations observe)
     {
