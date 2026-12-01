@@ -1,4 +1,5 @@
 using Shop;
+using VerificationGlue;
 using Xunit;
 using static VerificationGlue.VerifySyntax;
 
@@ -24,6 +25,20 @@ public class FailureTests
             () => Assert.Equal(8, order.Id),
             () => Verify(() => order.Total == 30),
             () => Assert.Equal(30, order.Total));
+    }
+    #endregion
+
+    #region check-in-xunit
+    [Fact]
+    public void Failed_checks_in_a_VerifyScope()
+    {
+        var order = new Order(Id: 7, Total: 40);
+
+        using (VerifyScope.Begin())
+        {
+            Check(() => order.Id == 8);
+            Check(() => order.Total == 30);
+        }
     }
     #endregion
 }

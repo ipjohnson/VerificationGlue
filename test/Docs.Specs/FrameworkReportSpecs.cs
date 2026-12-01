@@ -7,12 +7,15 @@ namespace Docs.Specs;
 /// <summary>
 /// <c>docs/guide/failed-verify-in-each-framework.md</c> has a table from a run of the projects under
 /// <c>samples/VerifyFailureReports</c>. Each project has a failed <c>Verify</c> alone and one inside the
-/// framework's multiple-assertion scope. These specs build and run the projects and check whether each
-/// run reports the <c>Verify</c> message of the scoped test, as the table says.
+/// framework's multiple-assertion scope, and a test with two failed <c>Check</c> calls in a <c>VerifyScope</c>.
+/// These specs build and run the projects. They check whether each run reports the <c>Verify</c> message of
+/// the scoped test, as the table says, and that it lists both <c>Check</c> failures.
 /// </summary>
 public class FrameworkReportSpecs
 {
     private const string VerifyMessage = "Verify failed: order.Total == 30";
+
+    private static readonly string[] CheckMessages = ["2 checks failed", "Check failed: order.Id == 8", "Check failed: order.Total == 30"];
 
     private static readonly string SamplesDirectory = Path.Combine(RepositoryRoot.Path, "samples", "VerifyFailureReports");
 
@@ -38,6 +41,10 @@ public class FrameworkReportSpecs
         Assert.True(exitCode != 0, text);
         var reported = text.Split(VerifyMessage).Length - 1;
         Assert.True(reported == (scopeReportsVerify ? 2 : 1), $"The run shows '{VerifyMessage}' {reported} times:\n{text}");
+        foreach (var line in CheckMessages)
+        {
+            Assert.True(text.Contains(line, StringComparison.Ordinal), $"The run does not show '{line}':\n{text}");
+        }
     }
 
     private static string Build()
