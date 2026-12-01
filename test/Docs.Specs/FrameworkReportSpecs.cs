@@ -1,0 +1,91 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Text;
+
+namespace Docs.Specs;
+
+/// <summary>
+/// <c>docs/guide/failed-verify-in-each-framework.md</c> has a table from a run of the projects under
+/// <c>samples/VerifyFailureReports</c>. Each project has a failed <c>Verify</c> alone and one inside the
+/// framework's multiple-assertion scope. These specs build and run the projects and check whether each
+/// run reports the <c>Verify</c> message of the scoped test, as the table says.
+/// </summary>
+public class FrameworkReportSpecs
+{
+    private const string VerifyMessage = "Verify failed: order.Total == 30";
+
+    private static readonly string SamplesDirectory = Path.Combine(RepositoryRoot.Path, "samples", "VerifyFailureReports");
+
+    private static readonly string Configuration = Metadata("VerificationGlue.Configuration");
+
+    private static readonly string TargetFramework = Metadata("VerificationGlue.TargetFramework");
+
+    private static readonly Lazy<string> Built = new(Build, LazyThreadSafetyMode.ExecutionAndPublication);
+
+    [VerifyTest]
+    [Row("Xunit", true)]
+    [Row("NUnit", true)]
+    [Row("MSTest", false)]
+    [Row("TUnit", false)]
+    public void The_run_matches_the_table(string framework, bool scopeReportsVerify)
+    {
+        _ = Built.Value;
+        var name = "VerifyFailureReports." + framework;
+        var output = Path.Combine(SamplesDirectory, framework, "bin", Configuration, TargetFramework);
+
+        var (exitCode, text) = Run("dotnet", output, name + ".dll");
+
+        Assert.True(exitCode != 0, text);
+        var reported = text.Split(VerifyMessage).Length - 1;
+        Assert.True(reported == (scopeReportsVerify ? 2 : 1), $"The run shows '{VerifyMessage}' {reported} times:\n{text}");
+    }
+
+    private static string Build()
+    {
+        var (exitCode, text) = Run("dotnet", RepositoryRoot.Path, "build", Path.Combine(SamplesDirectory, "VerifyFailureReports.slnx"), "-c", Configuration);
+        Assert.True(exitCode == 0, "dotnet build of samples/VerifyFailureReports failed:\n" + text);
+        return SamplesDirectory;
+    }
+
+    private static (int ExitCode, string Output) Run(string fileName, string directory, params string[] arguments)
+    {
+        var start = new ProcessStartInfo(fileName)
+        {
+            WorkingDirectory = directory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        foreach (var argument in arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        // An MTP application started by these specs would otherwise take them for its dotnet test host.
+        foreach (var variable in start.Environment.Keys.Where(key => key.StartsWith("TESTINGPLATFORM_", StringComparison.Ordinal)).ToList())
+        {
+            start.Environment.Remove(variable);
+        }
+
+        start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
+        start.Environment["NO_COLOR"] = "1";
+        start.Environment["VerificationGlueTargetFramework"] = TargetFramework;
+
+        using var process = Process.Start(start)!;
+        var output = new StringBuilder();
+        process.OutputDataReceived += (_, line) => { if (line.Data is not null) { lock (output) { output.AppendLine(line.Data); } } };
+        process.ErrorDataReceived += (_, line) => { if (line.Data is not null) { lock (output) { output.AppendLine(line.Data); } } };
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+        if (!process.WaitForExit(TimeSpan.FromMinutes(5)))
+        {
+            process.Kill(entireProcessTree: true);
+            Assert.Fail($"{fileName} {string.Join(' ', arguments)} did not finish in 5 minutes. Output so far:\n{output}");
+        }
+
+        process.WaitForExit();
+        return (process.ExitCode, output.ToString());
+    }
+
+    private static string Metadata(string key) =>
+        typeof(FrameworkReportSpecs).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == key).Value!;
+}

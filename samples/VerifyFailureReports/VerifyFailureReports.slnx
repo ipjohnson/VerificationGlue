@@ -1,0 +1,11 @@
+<!--
+  Every test in these projects fails on purpose, so they are not in VerificationGlue.slnx, where
+  dotnet test runs every project. test/Docs.Specs/FrameworkReportSpecs.cs builds this solution and runs
+  each project.
+-->
+<Solution>
+  <Project Path="MSTest/VerifyFailureReports.MSTest.csproj" />
+  <Project Path="NUnit/VerifyFailureReports.NUnit.csproj" />
+  <Project Path="TUnit/VerifyFailureReports.TUnit.csproj" />
+  <Project Path="Xunit/VerifyFailureReports.Xunit.csproj" />
+</Solution>

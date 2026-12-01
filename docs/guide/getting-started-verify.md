@@ -187,6 +187,8 @@ public async Task Checkout_reports_an_empty_cart()
 
 Each sample runs in CI with the framework's own runner.
 
+[A failed Verify in each test framework](failed-verify-in-each-framework.md) shows what each framework reports when a `Verify` fails, alone and inside the framework's multiple-assertion scope.
+
 ## Read a failure
 
 This test makes a lambda check fail on purpose and checks its message:
