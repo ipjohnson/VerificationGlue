@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using VerificationGlue;
 using static VerificationGlue.VerifySyntax;
 
@@ -565,6 +566,77 @@ public class VerifySyntaxSpecs
 
         Assert.Equal("NotNull failed: count", failure.Message);
     }
+
+    [VerifyTest]
+    public void Fail_reports_its_message_and_the_file_name_and_line()
+    {
+        var line = NextLine();
+        var failure = Assert.Throws<VerifyException>(() => Fail("no order has id 7"));
+
+        Assert.Equal($"Fail: no order has id 7\n  at VerifySyntaxSpecs.cs:{line}", failure.Message);
+    }
+
+    [VerifyTest]
+    public void Fail_throws_inside_a_scope()
+    {
+        using var scope = VerifyScope.Begin();
+
+        var failure = Assert.Throws<VerifyException>(() => Fail("stop here"));
+
+        Assert.StartsWith("Fail: stop here\n", failure.Message);
+    }
+
+    [VerifyTest]
+    public void Fail_ends_a_method_that_returns_a_value()
+    {
+        var failure = Assert.Throws<VerifyException>(() => Discount("unknown"));
+
+        Assert.Equal(1, Discount("gold"));
+        Assert.Equal($"Fail: no discount for unknown\n  at VerifySyntaxSpecs.cs:{_discountFailLine}", failure.Message);
+    }
+
+    [VerifyTest]
+    public void Fail_in_a_switch_expression_arm_reports_its_line()
+    {
+        var failure = Assert.Throws<VerifyException>(() => Rate("unknown"));
+
+        Assert.Equal(1, Rate("gold"));
+        Assert.Equal($"Fail: no rate for unknown\n  at VerifySyntaxSpecs.cs:{RateFailLine}", failure.Message);
+    }
+
+    [VerifyTest]
+    public void Fail_reports_a_file_and_line_passed_to_it()
+    {
+        var failure = Assert.Throws<VerifyException>(() => Fail("from a helper", "/src/Tests/OrderTests.cs", 12));
+
+        Assert.Equal("Fail: from a helper\n  at OrderTests.cs:12", failure.Message);
+    }
+
+    [VerifyTest]
+    public void Fail_without_a_file_gives_no_location()
+    {
+        var failure = Assert.Throws<VerifyException>(() => Fail("nowhere", "", 0));
+
+        Assert.Equal("Fail: nowhere", failure.Message);
+    }
+
+    private static int NextLine([CallerLineNumber] int line = 0) => line + 1;
+
+    private static int _discountFailLine;
+
+    private static int Discount(string code)
+    {
+        if (code == "gold")
+        {
+            return 1;
+        }
+
+        _discountFailLine = NextLine();
+        throw Fail($"no discount for {code}");
+    }
+
+    private static readonly int RateFailLine = NextLine();
+    private static int Rate(string code) => code switch { "gold" => 1, _ => throw Fail("no rate for " + code) };
 
     [VerifyTest]
     public void VerifyEquivalent_without_the_generator_passes_for_equal_records()

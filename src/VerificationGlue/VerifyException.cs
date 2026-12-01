@@ -2,7 +2,7 @@ using System;
 
 namespace VerificationGlue;
 
-/// <summary>Thrown when a <c>Verify</c>, <c>Throws</c> or <c>ThrowsAsync</c> call fails.</summary>
+/// <summary>Thrown when a <c>Verify</c>, <c>Throws</c> or <c>ThrowsAsync</c> call fails, and by <c>Fail</c>.</summary>
 public sealed class VerifyException : Exception, IAssertionException
 {
     /// <summary>Creates the exception with the failure message.</summary>

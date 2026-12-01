@@ -21,6 +21,7 @@ internal enum CallKind
     CheckLambda,
     VerifyEquivalent,
     CheckEquivalent,
+    Fail,
 }
 
 /// <summary>

@@ -56,5 +56,6 @@ public static class Gallery
         ("xunit-assert-all-checks", XunitAssertMessages.AllChecks),
         ("xunit-assert-all-scope", XunitAssertMessages.AllScope),
         ("xunit-assert-collection", XunitAssertMessages.Collection),
+        ("xunit-assert-fail", XunitAssertMessages.UnknownShipping),
     ];
 }

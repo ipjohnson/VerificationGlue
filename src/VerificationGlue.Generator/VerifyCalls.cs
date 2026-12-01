@@ -20,6 +20,8 @@ internal static class VerifyCalls
     public const string ActualExpressionParameter = "actualExpression";
     public const string ExpectedExpressionParameter = "expectedExpression";
     public const string OptionsParameter = "options";
+    public const string FileParameter = "file";
+    public const string LineParameter = "line";
 
     /// <summary>The options argument of a <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> call, or null for the overload without options.</summary>
     public static ExpressionSyntax? Options(InvocationExpressionSyntax invocation, IMethodSymbol method) =>
@@ -28,7 +30,7 @@ internal static class VerifyCalls
     /// <summary>A cheap syntax test: an invocation whose method name is one of ours.</summary>
     public static bool IsCandidate(SyntaxNode node) =>
         node is InvocationExpressionSyntax invocation && MethodName(invocation.Expression) is
-            "Verify" or "Check" or "Throws" or "ThrowsAsync" or "ThrowsExactly" or "ThrowsExactlyAsync" or "Single" or "Is" or "IsExactly" or "NotNull" or "VerifyEquivalent" or "CheckEquivalent";
+            "Verify" or "Check" or "Throws" or "ThrowsAsync" or "ThrowsExactly" or "ThrowsExactlyAsync" or "Single" or "Is" or "IsExactly" or "NotNull" or "VerifyEquivalent" or "CheckEquivalent" or "Fail";
 
     public static CallKind? KindOf(IMethodSymbol method)
     {
@@ -55,9 +57,14 @@ internal static class VerifyCalls
             "NotNull" => method.OriginalDefinition.TypeParameters[0].HasValueTypeConstraint ? CallKind.NotNullValue : CallKind.NotNull,
             "VerifyEquivalent" => CallKind.VerifyEquivalent,
             "CheckEquivalent" => CallKind.CheckEquivalent,
+            "Fail" => CallKind.Fail,
             _ => null,
         };
     }
+
+    /// <summary>Whether a <c>Fail</c> call passes its file or line itself, so the compiler does not fill them in.</summary>
+    public static bool PassesLocation(InvocationExpressionSyntax invocation) =>
+        Argument(invocation, FileParameter, 1) is not null || Argument(invocation, LineParameter, 2) is not null;
 
     /// <summary>Whether the kind is a <c>Check</c>, which records its failure in the current scope.</summary>
     public static bool IsCheck(CallKind kind) => kind is CallKind.Check or CallKind.CheckLambda or CallKind.CheckEquivalent;

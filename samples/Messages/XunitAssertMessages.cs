@@ -4,7 +4,7 @@ using static VerificationGlue.VerifySyntax;
 namespace Messages;
 
 /// <summary>
-/// The replacements for <c>Assert.All</c> and <c>Assert.Collection</c> in
+/// The replacements for <c>Assert.All</c>, <c>Assert.Collection</c> and <c>Assert.Fail</c> in
 /// <c>docs/guide/migrate-from-xunit-assert.md</c>, with the same conditions as
 /// <c>samples/MigrateFromXunitAssert/After</c> and lines that fail. Each runs at tier 2, as in an xunit test body.
 /// </summary>
@@ -21,6 +21,8 @@ public sealed class XunitAssertMessages(params int[] lines)
     public static void AllScope() => new XunitAssertMessages(10, 0, 25).SeveralChecksForEveryItemInAScope();
 
     public static void Collection() => new XunitAssertMessages(10, 20).EachItemByIndex();
+
+    public static void UnknownShipping() => ShippingDays("pickup");
 
     private void EveryItem()
     {
@@ -54,5 +56,18 @@ public sealed class XunitAssertMessages(params int[] lines)
         Verify(_order.Lines.Count == 2);
         Verify(_order.Lines[0] == 10);
         Verify(_order.Lines[1] == 30);
+    }
+
+    private static int ShippingDays(string shipping)
+    {
+        switch (shipping)
+        {
+            case "express":
+                return 1;
+            case "standard":
+                return 5;
+        }
+
+        throw Fail($"no shipping option named {shipping}");
     }
 }

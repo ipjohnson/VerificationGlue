@@ -418,6 +418,39 @@ public static class VerifyFailure
         where T : struct =>
         value ?? throw new VerifyException(Compose("NotNull", expression, null, null, null, file, line));
 
+    /// <summary>Throws the failure of a <c>Fail</c> call.</summary>
+    /// <param name="message">The message from the call, or null.</param>
+    /// <param name="file">The file of the call, or null.</param>
+    /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
+    /// <returns>Never returns. The return type lets a caller write <c>throw Fail(...)</c>.</returns>
+    [DoesNotReturn]
+    public static VerifyException Fail(string? message, string? file, int line)
+    {
+        var text = new StringBuilder("Fail");
+        if (!string.IsNullOrEmpty(message))
+        {
+            text.Append(": ").Append(message);
+        }
+
+        if (file is not null)
+        {
+            AppendLine(text, $"at {file}:{line}");
+        }
+
+        throw new VerifyException(text.ToString());
+    }
+
+    /// <summary>The name of the file at <paramref name="path"/>, or null when the path is empty.</summary>
+    internal static string? FileName(string? path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return null;
+        }
+
+        return path!.Substring(path.LastIndexOfAny(new[] { '/', '\\' }) + 1);
+    }
+
     /// <summary>Throws when a generated <c>VerifyEquivalent</c> comparer found any difference.</summary>
     /// <param name="differences">The differences the comparer found.</param>
     /// <param name="actualExpression">The source text of the actual value.</param>

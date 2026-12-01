@@ -170,4 +170,25 @@ public class OrderTests
         }
         #endregion
     }
+
+    [Fact]
+    public void Explicit_failure()
+    {
+        Verify(ShippingDays(_order.Shipping) == 1);
+    }
+
+    private static int ShippingDays(string shipping)
+    {
+        #region xunit-assert-fail-after
+        switch (shipping)
+        {
+            case "express":
+                return 1;
+            case "standard":
+                return 5;
+        }
+
+        throw Fail($"no shipping option named {shipping}");
+        #endregion
+    }
 }

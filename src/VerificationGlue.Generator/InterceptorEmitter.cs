@@ -162,6 +162,13 @@ internal static class InterceptorEmitter
                     AddExpression(method);
                     method.Return(Ex.Call(KnownTypes.VerifyFailure, "NotNull", Ex.Id("value"), Expression, path, line));
                     break;
+                case CallKind.Fail:
+                    method.SetReturnType(KnownTypes.VerifyException);
+                    method.AddParameter(KnownTypes.String, "message");
+                    method.AddParameter(KnownTypes.String.MakeNullable(), "file").DefaultValue = Ex.Null;
+                    method.AddParameter(typeof(int), "line").DefaultValue = Ex.Int(0);
+                    method.Return(Ex.Call(KnownTypes.VerifyFailure, "Fail", Ex.Id("message"), path, line));
+                    break;
             }
         }
 

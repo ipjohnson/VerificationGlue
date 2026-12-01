@@ -235,6 +235,11 @@ internal sealed class CopyBuilder
 
     private void AddVerifyEdit(InvocationExpressionSyntax invocation, IMethodSymbol target, CallKind kind, SyntaxNode body, IMethodSymbol method)
     {
+        if (kind == CallKind.Fail && VerifyCalls.PassesLocation(invocation))
+        {
+            return;
+        }
+
         _wholeEdits.Add(invocation);
         if (Tier3Statement(invocation, kind, body, method, out var condition) is { } statement)
         {
@@ -417,6 +422,9 @@ internal sealed class CopyBuilder
                 var name = single ? "Single" : kind switch { CallKind.Is => "Is", CallKind.IsExactly => "IsExactly", _ => "NotNull" };
                 return $"{Runtime}.{name}{typeArguments}({arguments}{expressions}, {where})";
             }
+
+            case CallKind.Fail:
+                return $"{Runtime}.Fail({Render(VerifyCalls.Argument(call, VerifyCalls.MessageParameter)!.Span)}, {where})";
 
             default:
             {
