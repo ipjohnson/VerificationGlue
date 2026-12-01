@@ -298,10 +298,13 @@ internal sealed class CopyBuilder
     /// Whether <paramref name="call"/> means the same in the body of a lambda: it awaits nothing,
     /// declares no variable, assigns nothing, passes no argument by reference, and reads no ref local,
     /// ref parameter or ref struct. An assignment in a lambda does not count for definite
-    /// assignment after it, and a pattern variable declared in it goes out of scope.
+    /// assignment after it, and a pattern variable declared in it goes out of scope. A local function
+    /// that writes a variable declared outside it is refused for the same reason, since a direct call
+    /// to it counts for definite assignment and a call in a lambda does not.
     /// </summary>
     private bool CanRunInLambda(ExpressionSyntax call)
     {
+        var seen = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
         foreach (var node in call.DescendantNodesAndSelf())
         {
             switch (node)
@@ -318,6 +321,7 @@ internal sealed class CopyBuilder
                     {
                         case ILocalSymbol local when local.RefKind != RefKind.None || local.Type.IsRefLikeType:
                         case IParameterSymbol parameter when parameter.RefKind != RefKind.None || parameter.Type.IsRefLikeType:
+                        case IMethodSymbol { MethodKind: MethodKind.LocalFunction } function when WritesOuterVariable(function, seen):
                             return false;
                     }
 
@@ -327,6 +331,59 @@ internal sealed class CopyBuilder
 
         return true;
     }
+
+    /// <summary>
+    /// Whether <paramref name="function"/>, or a local function it names, writes a local or parameter
+    /// declared outside its own declaration.
+    /// </summary>
+    private bool WritesOuterVariable(IMethodSymbol function, HashSet<IMethodSymbol> seen)
+    {
+        function = function.OriginalDefinition;
+        if (function.IsStatic || !seen.Add(function))
+        {
+            return false;
+        }
+
+        foreach (var reference in function.DeclaringSyntaxReferences)
+        {
+            var declaration = reference.GetSyntax(_token);
+            if (declaration.SyntaxTree != _model.SyntaxTree)
+            {
+                return true;
+            }
+
+            foreach (var node in declaration.DescendantNodes())
+            {
+                var written = node switch
+                {
+                    AssignmentExpressionSyntax assignment => assignment.Left,
+                    PrefixUnaryExpressionSyntax prefix when prefix.IsKind(SyntaxKind.PreIncrementExpression) || prefix.IsKind(SyntaxKind.PreDecrementExpression) => prefix.Operand,
+                    PostfixUnaryExpressionSyntax postfix when postfix.IsKind(SyntaxKind.PostIncrementExpression) || postfix.IsKind(SyntaxKind.PostDecrementExpression) => postfix.Operand,
+                    ArgumentSyntax argument when !argument.RefKindKeyword.IsKind(SyntaxKind.None) => argument.Expression,
+                    _ => null,
+                };
+
+                if (written is not null &&
+                    written.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(name => IsDeclaredOutside(name, declaration)))
+                {
+                    return true;
+                }
+
+                if (node is IdentifierNameSyntax named &&
+                    _model.GetSymbolInfo(named, _token).Symbol is IMethodSymbol { MethodKind: MethodKind.LocalFunction } inner &&
+                    WritesOuterVariable(inner, seen))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsDeclaredOutside(IdentifierNameSyntax name, SyntaxNode declaration) =>
+        _model.GetSymbolInfo(name, _token).Symbol is ILocalSymbol or IParameterSymbol &&
+        _model.GetSymbolInfo(name, _token).Symbol!.DeclaringSyntaxReferences.Any(reference => !declaration.Span.Contains(reference.Span));
 
     /// <summary>An edit that replaces <paramref name="replaced"/> with the text of <paramref name="rendered"/>, with its own edits, put in <paramref name="format"/>.</summary>
     private Edit Wrap(TextSpan replaced, TextSpan rendered, Func<string, string> format)

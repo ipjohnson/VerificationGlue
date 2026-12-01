@@ -159,6 +159,25 @@ public class HelperSpecs
             }
 
             [Verify]
+            public static void CopyLocalFunctionAssignment()
+            {
+                int total;
+                int Get() { total = 40; return 40; }
+                Console.WriteLine(Checked(Get()));
+                Verify(total == 41);
+            }
+
+            [Verify]
+            public static void CopyNestedLocalFunctionAssignment()
+            {
+                int total;
+                void Set() => total = 40;
+                int Get() { Set(); return 40; }
+                Console.WriteLine(Checked(Get()));
+                Verify(total == 41);
+            }
+
+            [Verify]
             public static void CopyCompoundAssignment()
             {
                 var total = 30;
@@ -350,6 +369,8 @@ public class HelperSpecs
 
     [VerifyTest]
     [Row("CopyAssignment__Verified")]
+    [Row("CopyLocalFunctionAssignment__Verified")]
+    [Row("CopyNestedLocalFunctionAssignment__Verified")]
     [Row("CopyCompoundAssignment__Verified")]
     [Row("CopyIncrement__Verified")]
     [Row("CopyPattern__Verified")]
