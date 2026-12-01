@@ -80,22 +80,23 @@ Then reference the app's project:
 
 ## Name the app
 
-Write a partial class with `[WebAppEntry<Program>]`, where `Program` is the app's `Program` class:
+Write a partial class with `[WebAppEntry<T>]`, where `T` is a public type of the app:
 
 <!-- snippet: name-the-app -->
 <a id='snippet-name-the-app'></a>
 ```cs
+using ShopApi;
 using VerificationGlue.Tests.AspNetCore;
 
 namespace TestsAspNetCore;
 
-[WebAppEntry<Program>]
+[WebAppEntry<OrderStore>]
 public sealed partial class ShopApiEntry;
 ```
-<sup><a href='/samples/TestsAspNetCore/ShopApiEntry.cs#L1-L8' title='Snippet source file'>snippet source</a> | <a href='#snippet-name-the-app' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsAspNetCore/ShopApiEntry.cs#L1-L9' title='Snippet source file'>snippet source</a> | <a href='#snippet-name-the-app' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The type argument names the app by a type it declares, so a rename of the app's assembly needs no change here. A web project on .NET 10 makes the `Program` of top-level statements public. When the app's `Program` is internal or static, name any public type of the app instead, such as `[WebAppEntry<ShopApi.OrderStore>]`.
+The type argument names the app by a type it declares, so a rename of the app's assembly needs no change here. A web project on .NET 10 makes the `Program` of top-level statements public, so `[WebAppEntry<Program>]` works there. On .NET 8 that `Program` is internal, and this sample builds for both, so it names `OrderStore`.
 
 Two other forms name the same app:
 
