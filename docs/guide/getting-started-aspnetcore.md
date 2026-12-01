@@ -2,7 +2,7 @@
 
 At the end of this page you have a test project that starts your ASP.NET Core app for each test, calls it with an `HttpClient`, and replaces one of its services with a `[Mock]`.
 
-`VerificationGlue.Tests.AspNetCore` builds on `VerificationGlue.Tests`. Read [Getting started with VerificationGlue.Tests](getting-started-tests.md) first if you have not written a `[VerifyTest]` yet.
+`VerificationGlue.Tests.AspNetCore` builds on `VerificationGlue.Tests`. Read [Getting started with VerificationGlue.Tests](getting-started-tests.md) first if you have not written a `[VerifyTest]` yet. If your tests use `WebApplicationFactory`, [Migrate from WebApplicationFactory](migrate-from-webapplicationfactory.md) moves them.
 
 ## The app
 
@@ -201,6 +201,7 @@ The app's log at level `Information` and above goes to the test's output, after 
 - [Test an app on a real port](test-an-app-on-a-real-port.md)
 - [Share an app across a class](share-an-app-across-a-class.md)
 - [Generated entry types](generated/web-app-entry.md)
+- [Migrate from WebApplicationFactory](migrate-from-webapplicationfactory.md)
 - [Containers and scopes](containers-and-scopes.md)
 - [Parameters and where they come from](test-parameters.md)
 - [The design of VerificationGlue.Tests.AspNetCore](../design/aspnet.md), with the phases that are not built yet

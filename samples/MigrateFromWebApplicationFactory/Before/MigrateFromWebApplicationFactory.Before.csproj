@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The WebApplicationFactory side of docs/guide/migrate-from-webapplicationfactory.md. It does not reference VerificationGlue. -->
+  <!-- begin-snippet: migrate-from-waf-project-before -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+  <!-- end-snippet -->
+  <ItemGroup>
+    <ProjectReference Include="../../ShopApi/ShopApi.csproj" />
+  </ItemGroup>
+</Project>

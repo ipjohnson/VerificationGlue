@@ -1833,7 +1833,7 @@
       "contract": "The migration guides' after-samples build and pass.",
       "source": "docs/guide/migrate-from-xunit-assert.md",
       "support": "supported",
-      "evidence": ["samples/MigrateFromXunitAssert/After", "samples/MigrateFromNSubstitute/After"]
+      "evidence": ["samples/MigrateFromXunitAssert/After", "samples/MigrateFromNSubstitute/After", "samples/MigrateFromWebApplicationFactory/After"]
     },
     {
       "id": "PKG-006",

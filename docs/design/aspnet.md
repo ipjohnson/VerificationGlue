@@ -313,7 +313,7 @@ Needs: Phase 1.
 - [x] VGA0003, from `ConfigurationAnalyzer`. `ConfigurationAnalyzerSpecs`.
 - [x] The guide "Configure the app for a test", `docs/guide/configure-the-app-for-a-test.md`.
 - [x] The guides "Share an app across a class" and "Test an app on a real port", `docs/guide/share-an-app-across-a-class.md` and `docs/guide/test-an-app-on-a-real-port.md`.
-- [ ] Pages: `docs/diagnostics/VGA0003.md` and the migration guide from `WebApplicationFactory`.
+- [x] Pages: `docs/diagnostics/VGA0003.md` and the migration guide from `WebApplicationFactory`, `docs/guide/migrate-from-webapplicationfactory.md`.
 
 ## Risks and open questions
 
