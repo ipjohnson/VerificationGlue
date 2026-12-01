@@ -107,6 +107,13 @@ internal sealed class LambdaBuilder
             throw new UnsupportedException();
         }
 
+        // The check runs a copy of the body, which no interceptor reaches, so a helper call would lose its line.
+        if (_body.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(invocation =>
+                _model.GetSymbolInfo(invocation, _token).Symbol is IMethodSymbol target && VerifyHelpers.IsHelper(target)))
+        {
+            throw new UnsupportedException();
+        }
+
         // The copy assigns the captured values to its own locals, so a write would not reach the variable.
         var flow = _model.AnalyzeDataFlow(_body);
         if (flow is not { Succeeded: true } || flow.WrittenInside.Any(IsCaptured))

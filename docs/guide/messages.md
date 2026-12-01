@@ -903,3 +903,118 @@ Check failed: parsed.Lines.Count == 2
   at EquivalentMessages.cs:82
 ```
 <!-- endMessage -->
+
+## Helpers: the lines that called them
+
+A failure inside a method marked `[VerifyHelper]` gives the line of the failed call after `at`, then each line that called the helper after `called from`, the innermost first. The generator adds the lines at each call, so they appear on the JIT and under Native AOT, at tier 2 and in a tier 3 copy. The helper can be private. [VG0012](../diagnostics/VG0012.md) reports a call whose line the generator cannot add, such as a helper passed as a delegate.
+
+In a tier 3 copy, a call whose value is used, such as `var total = Checked(35);`, adds no line when the call awaits, assigns, increments, declares a variable, passes an argument by `ref`, `out` or `in`, reads a ref local or a `ref struct`, or calls a local function that assigns a variable declared outside it. The copy keeps such a call as written, so it means the same as in the original.
+
+### A direct call
+
+<!-- snippet: message-helper-direct -->
+<a id='snippet-message-helper-direct'></a>
+```cs
+public static void Direct()
+{
+    var order = new Order(7, 35, "standard");
+    VerifyTotal(order, 40);
+}
+
+[VerifyHelper]
+internal static void VerifyTotal(Order order, int expected)
+{
+    Verify(order.Total == expected);
+}
+```
+<sup><a href='/samples/Messages/HelperMessages.cs#L9-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-helper-direct' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: helper-direct -->
+```text
+Verify failed: order.Total == expected
+  expected order.Total to equal expected
+  at HelperMessages.cs:19
+  called from HelperMessages.cs:13
+```
+<!-- endMessage -->
+
+### A helper that calls a helper
+
+<!-- snippet: message-helper-nested -->
+<a id='snippet-message-helper-nested'></a>
+```cs
+public static void Nested() => VerifyOrder(new Order(7, 35, "standard"));
+
+[VerifyHelper]
+internal static void VerifyOrder(Order order)
+{
+    Verify(order.Id > 0);
+    VerifyTotal(order, 40);
+}
+```
+<sup><a href='/samples/Messages/HelperMessages.cs#L23-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-helper-nested' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: helper-nested -->
+```text
+Verify failed: order.Total == expected
+  expected order.Total to equal expected
+  at HelperMessages.cs:19
+  called from HelperMessages.cs:30
+  called from HelperMessages.cs:24
+```
+<!-- endMessage -->
+
+### An async helper
+
+The line stays with the call after an `await` in the helper:
+
+<!-- snippet: message-helper-async -->
+<a id='snippet-message-helper-async'></a>
+```cs
+public static async Task Async() => await VerifySavedAsync(new Order(7, 35, "standard"));
+
+[VerifyHelper]
+internal static async Task VerifySavedAsync(Order order)
+{
+    await Task.Yield();
+    Verify(order.Shipping == "express");
+}
+```
+<sup><a href='/samples/Messages/HelperMessages.cs#L34-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-helper-async' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: helper-async -->
+```text
+Verify failed: order.Shipping == "express"
+  expected order.Shipping to equal "express"
+  at HelperMessages.cs:41
+  called from HelperMessages.cs:35
+```
+<!-- endMessage -->
+
+### A helper called from a lambda
+
+The second order fails, and the message names the line of the lambda:
+
+<!-- snippet: message-helper-lambda -->
+<a id='snippet-message-helper-lambda'></a>
+```cs
+public static void Lambda()
+{
+    List<Order> orders = [new(7, 40, "standard"), new(8, 35, "standard")];
+    orders.ForEach(order => VerifyTotal(order, 40));
+}
+```
+<sup><a href='/samples/Messages/HelperMessages.cs#L45-L51' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-helper-lambda' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: helper-lambda -->
+```text
+Verify failed: order.Total == expected
+  expected order.Total to equal expected
+  at HelperMessages.cs:19
+  called from HelperMessages.cs:49
+```
+<!-- endMessage -->

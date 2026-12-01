@@ -424,7 +424,9 @@ public sealed class VerifyFailureBuilder
             }
         }
 
-        return text.Append("\n  at ").Append(_file).Append(':').Append(_line.ToString(CultureInfo.InvariantCulture)).ToString();
+        text.Append("\n  at ").Append(_file).Append(':').Append(_line.ToString(CultureInfo.InvariantCulture));
+        VerifyHelperCall.AppendCallers(text);
+        return text.ToString();
     }
 
     /// <summary>
