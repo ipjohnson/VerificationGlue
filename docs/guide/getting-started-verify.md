@@ -44,6 +44,8 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 | `IsExactly<T>(value)` | Returns `value` as a `T`. Fails unless its type is exactly `T`, so a value of a type derived from `T` fails. |
 | `NotNull(value)` | Returns `value` when it is not null. Nullable analysis treats the result as non-null. |
 | `VerifyEquivalent(actual, expected)` | Compares the two values member by member, and arrays and lists item by item. Fails with the path of each member that differs. [Compare two values with VerifyEquivalent](verify-equivalent.md) has the details. |
+| `Allocated(action)` | Returns the bytes that `action` allocates on the calling thread. [Measure allocations](measure-allocations.md) has the details. |
+| `AllocatedAsync(func)` | Awaits `func` and returns the bytes that its async flow allocates on every thread it runs on. |
 
 `Throws`, `Single`, `Is`, `IsExactly` and `NotNull` return a value, so they throw on failure also inside a `VerifyScope`. `VerifyEquivalent` throws there too, like `Verify`. The [messages page](messages.md#single) shows what each one reports.
 
