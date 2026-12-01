@@ -1,5 +1,6 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shop;
+using VerificationGlue;
 using static VerificationGlue.VerifySyntax;
 
 namespace VerifyFailureReports.MSTest;
@@ -26,6 +27,20 @@ public class FailureTests
             Assert.AreEqual(8, order.Id);
             Verify(() => order.Total == 30);
             Assert.AreEqual(30, order.Total);
+        }
+    }
+    #endregion
+
+    #region check-in-mstest
+    [TestMethod]
+    public void Failed_checks_in_a_VerifyScope()
+    {
+        var order = new Order(Id: 7, Total: 40);
+
+        using (VerifyScope.Begin())
+        {
+            Check(() => order.Id == 8);
+            Check(() => order.Total == 30);
         }
     }
     #endregion

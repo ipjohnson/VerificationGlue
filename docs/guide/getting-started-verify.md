@@ -110,6 +110,26 @@ public async Task Checkout_reports_an_empty_cart()
 <sup><a href='/samples/VerifyInXunit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+To make several checks and see every failure, use `Check` with a `VerifyScope` in place of xunit's `Assert.Multiple`. The test fails when the scope ends, with one message that lists each failed `Check`:
+
+<!-- snippet: check-in-xunit -->
+<a id='snippet-check-in-xunit'></a>
+```cs
+[Fact]
+public void Failed_checks_in_a_VerifyScope()
+{
+    var order = new Order(Id: 7, Total: 40);
+
+    using (VerifyScope.Begin())
+    {
+        Check(() => order.Id == 8);
+        Check(() => order.Total == 30);
+    }
+}
+```
+<sup><a href='/samples/VerifyFailureReports/Xunit/FailureTests.cs#L31-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-in-xunit' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
 ### NUnit
 
 <!-- snippet: verify-in-nunit -->
@@ -133,6 +153,26 @@ public async Task Checkout_reports_an_empty_cart()
 }
 ```
 <sup><a href='/samples/VerifyInNUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-nunit' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+To make several checks and see every failure, use `Check` with a `VerifyScope` in place of NUnit's `Assert.EnterMultipleScope()`. The test fails when the scope ends, with one message that lists each failed `Check`:
+
+<!-- snippet: check-in-nunit -->
+<a id='snippet-check-in-nunit'></a>
+```cs
+[Test]
+public void Failed_checks_in_a_VerifyScope()
+{
+    var order = new Order(Id: 7, Total: 40);
+
+    using (VerifyScope.Begin())
+    {
+        Check(() => order.Id == 8);
+        Check(() => order.Total == 30);
+    }
+}
+```
+<sup><a href='/samples/VerifyFailureReports/NUnit/FailureTests.cs#L34-L46' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-in-nunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### MSTest
@@ -160,6 +200,26 @@ public async Task Checkout_reports_an_empty_cart()
 <sup><a href='/samples/VerifyInMSTest/OrderTests.cs#L11-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-mstest' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+To make several checks and see every failure, use `Check` with a `VerifyScope` in place of MSTest's `Assert.Scope()`. A `Verify` inside `Assert.Scope()` loses its message. The test fails when the scope ends, with one message that lists each failed `Check`:
+
+<!-- snippet: check-in-mstest -->
+<a id='snippet-check-in-mstest'></a>
+```cs
+[TestMethod]
+public void Failed_checks_in_a_VerifyScope()
+{
+    var order = new Order(Id: 7, Total: 40);
+
+    using (VerifyScope.Begin())
+    {
+        Check(() => order.Id == 8);
+        Check(() => order.Total == 30);
+    }
+}
+```
+<sup><a href='/samples/VerifyFailureReports/MSTest/FailureTests.cs#L34-L46' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-in-mstest' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
 ### TUnit
 
 <!-- snippet: verify-in-tunit -->
@@ -185,9 +245,31 @@ public async Task Checkout_reports_an_empty_cart()
 <sup><a href='/samples/VerifyInTUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Each sample runs in CI with the framework's own runner.
+To make several checks and see every failure, use `Check` with a `VerifyScope` in place of TUnit's `Assert.Multiple()`. A `Verify` inside `Assert.Multiple()` loses its message. The test fails when the scope ends, with one message that lists each failed `Check`:
 
-[A failed Verify in each test framework](failed-verify-in-each-framework.md) shows what each framework reports when a `Verify` fails, alone and inside the framework's multiple-assertion scope.
+<!-- snippet: check-in-tunit -->
+<a id='snippet-check-in-tunit'></a>
+```cs
+[Test]
+public void Failed_checks_in_a_VerifyScope()
+{
+    var order = new Order(Id: 7, Total: 40);
+
+    using (VerifyScope.Begin())
+    {
+        Check(() => order.Id == 8);
+        Check(() => order.Total == 30);
+    }
+}
+```
+<sup><a href='/samples/VerifyFailureReports/TUnit/FailureTests.cs#L32-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-in-tunit' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The `Verify` samples run in CI with the framework's own runner. The `Check` samples fail on purpose. `test/Docs.Specs` runs them and checks that each result lists both failures.
+
+[A failed Verify in each test framework](failed-verify-in-each-framework.md) shows what each framework reports when a `Verify` or a `Check` fails, alone and inside the framework's multiple-assertion scope. TUnit counts the failure as an error, and the other three count it as a failed assertion.
+
+[Soft checks with Check](check.md) covers `Check` and `VerifyScope` in detail.
 
 ## Read a failure
 
