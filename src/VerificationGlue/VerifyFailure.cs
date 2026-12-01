@@ -148,15 +148,16 @@ public static class VerifyFailure
     /// The lambda runs once.
     /// </summary>
     /// <param name="condition">The lambda that returns the condition.</param>
+    /// <param name="userMessage">The message from the call, or null.</param>
     /// <param name="expression">The source text of the lambda's body.</param>
     /// <param name="message">The message for the shape of the body, or null.</param>
     /// <param name="file">The file of the call.</param>
     /// <param name="line">The line of the call.</param>
-    public static void Verify(Func<bool> condition, string? expression, string? message, string? file, int line)
+    public static void Verify(Func<bool> condition, string? userMessage, string? expression, string? message, string? file, int line)
     {
         if (!condition())
         {
-            throw Static(expression, message, file, line);
+            throw Static(expression, message, file, line, userMessage);
         }
     }
 
@@ -165,15 +166,16 @@ public static class VerifyFailure
     /// The lambda runs once.
     /// </summary>
     /// <param name="condition">The lambda that returns the condition.</param>
+    /// <param name="userMessage">The message from the call, or null.</param>
     /// <param name="expression">The source text of the lambda's body.</param>
     /// <param name="message">The message for the shape of the body, or null.</param>
     /// <param name="file">The file of the call.</param>
     /// <param name="line">The line of the call.</param>
-    public static void Check(Func<bool> condition, string? expression, string? message, string? file, int line)
+    public static void Check(Func<bool> condition, string? userMessage, string? expression, string? message, string? file, int line)
     {
         if (!condition())
         {
-            CheckFailed(expression, message, file, line);
+            CheckFailed(expression, message, file, line, userMessage);
         }
     }
 

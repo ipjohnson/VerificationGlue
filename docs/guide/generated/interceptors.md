@@ -160,74 +160,74 @@ namespace VerificationGlue.Generated
     file static class LambdaInterceptors
     {
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnicBAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_15_9(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_15_9(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_15_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_15_9(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "order.Total == 40", "expected order.Total to equal 40", "OrderTests.cs", 15);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "order.Total == 40", "expected order.Total to equal 40", "OrderTests.cs", 15);
             }
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnuIBAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_19_9(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_19_9(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_19_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_19_9(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "error.Message == \"The cart is empty.\"", "expected error.Message to equal \"The cart is empty.\"", "OrderTests.cs", 19);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "error.Message == \"The cart is empty.\"", "expected error.Message to equal \"The cart is empty.\"", "OrderTests.cs", 19);
             }
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnnsCAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_22_9(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_22_9(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_22_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_22_9(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "exact.Message == \"The cart is empty.\"", "expected exact.Message to equal \"The cart is empty.\"", "OrderTests.cs", 22);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "exact.Message == \"The cart is empty.\"", "expected exact.Message to equal \"The cart is empty.\"", "OrderTests.cs", 22);
             }
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnh4DAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_25_9(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_25_9(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_25_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_25_9(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "timeout.Message.Contains(\"/orders/7\")", "expected timeout.Message.Contains(\"/orders/7\") to return true", "OrderTests.cs", 25);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "timeout.Message.Contains(\"/orders/7\")", "expected timeout.Message.Contains(\"/orders/7\") to return true", "OrderTests.cs", 25);
             }
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnlsEAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_37_9(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_37_9(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_37_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_37_9(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "failure.Message == \"\"\"\n            Verify failed: order.Total == 30\n              expected order.Total to equal 30\n              at OrderTests.cs:35\n            \"\"\"", null, "OrderTests.cs", 37);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "failure.Message == \"\"\"\n            Verify failed: order.Total == 30\n              expected order.Total to equal 30\n              at OrderTests.cs:35\n            \"\"\"", null, "OrderTests.cs", 37);
             }
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnvkFAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_51_53(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_51_53(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_51_53(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_51_53(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "order.Total == 30", "expected order.Total to equal 30", "OrderTests.cs", 51);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "order.Total == 30", "expected order.Total to equal 30", "OrderTests.cs", 51);
             }
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnhsGAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_53_9(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_53_9(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_53_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_53_9(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "failure.Message == \"\"\"\n            Verify failed: order.Total == 30\n              order.Total → 40\n              order       → Order { Id = 7, Total = 40 }\n              at OrderTests.cs:51\n            \"\"\"", null, "OrderTests.cs", 53);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "failure.Message == \"\"\"\n            Verify failed: order.Total == 30\n              order.Total → 40\n              order       → Order { Id = 7, Total = 40 }\n              at OrderTests.cs:51\n            \"\"\"", null, "OrderTests.cs", 53);
             }
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnswIAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_74_9(global::System.Func<bool> condition, string? expression = null)
+        public static void VerifyLambda_74_9(global::System.Func<bool> condition, string? message = null, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_74_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_74_9(condition.Target, message, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "first.Total == 40", "expected first.Total to equal 40", "OrderTests.cs", 74);
+                global::VerificationGlue.VerifyFailure.Verify(condition, message, "first.Total == 40", "expected first.Total to equal 40", "OrderTests.cs", 74);
             }
         }
 
@@ -240,7 +240,7 @@ namespace VerifyInXunit
     {
         private static readonly global::VerificationGlue.CapturedVariable __vg_15_9_0 = new("order");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_15_9(object? __target, string __path)
+        public static bool Verify_15_9(object? __target, string? __message, string __path)
         {
             global::Shop.Order? order;
             try
@@ -261,7 +261,8 @@ namespace VerifyInXunit
             {
                 throw global::VerificationGlue.VerifyFailure.Start("order.Total == 40", __path, 15)
                     .Value("order.Total", __vg_1)
-                    .Value("order", __vg_0).Build();
+                    .Value("order", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -270,7 +271,7 @@ namespace VerifyInXunit
 
         private static readonly global::VerificationGlue.CapturedVariable __vg_19_9_0 = new("error");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_19_9(object? __target, string __path)
+        public static bool Verify_19_9(object? __target, string? __message, string __path)
         {
             global::System.InvalidOperationException? error;
             try
@@ -292,7 +293,8 @@ namespace VerifyInXunit
                 throw global::VerificationGlue.VerifyFailure.Start("error.Message == \"The cart is empty.\"", __path, 19)
                     .StringDifference(__vg_1, "The cart is empty.")
                     .Value("error.Message", __vg_1)
-                    .Value("error", __vg_0).Build();
+                    .Value("error", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -301,7 +303,7 @@ namespace VerifyInXunit
 
         private static readonly global::VerificationGlue.CapturedVariable __vg_22_9_0 = new("exact");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_22_9(object? __target, string __path)
+        public static bool Verify_22_9(object? __target, string? __message, string __path)
         {
             global::System.InvalidOperationException? exact;
             try
@@ -323,7 +325,8 @@ namespace VerifyInXunit
                 throw global::VerificationGlue.VerifyFailure.Start("exact.Message == \"The cart is empty.\"", __path, 22)
                     .StringDifference(__vg_1, "The cart is empty.")
                     .Value("exact.Message", __vg_1)
-                    .Value("exact", __vg_0).Build();
+                    .Value("exact", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -332,7 +335,7 @@ namespace VerifyInXunit
 
         private static readonly global::VerificationGlue.CapturedVariable __vg_25_9_0 = new("timeout");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_25_9(object? __target, string __path)
+        public static bool Verify_25_9(object? __target, string? __message, string __path)
         {
             global::System.TimeoutException? timeout;
             try
@@ -353,7 +356,8 @@ namespace VerifyInXunit
             {
                 throw global::VerificationGlue.VerifyFailure.Start("timeout.Message.Contains(\"/orders/7\")", __path, 25)
                     .Value("timeout.Message", __vg_1)
-                    .Value("timeout", __vg_0).Build();
+                    .Value("timeout", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -362,7 +366,7 @@ namespace VerifyInXunit
 
         private static readonly global::VerificationGlue.CapturedVariable __vg_37_9_0 = new("failure");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_37_9(object? __target, string __path)
+        public static bool Verify_37_9(object? __target, string? __message, string __path)
         {
             global::VerificationGlue.VerifyException? failure;
             try
@@ -388,7 +392,8 @@ namespace VerifyInXunit
                 throw global::VerificationGlue.VerifyFailure.Start("failure.Message == \"\"\"\n            Verify failed: order.Total == 30\n              expected order.Total to equal 30\n              at OrderTests.cs:35\n            \"\"\"", __path, 37)
                     .StringDifference(__vg_1, "Verify failed: order.Total == 30\n  expected order.Total to equal 30\n  at OrderTests.cs:35")
                     .Value("failure.Message", __vg_1)
-                    .Value("failure", __vg_0).Build();
+                    .Value("failure", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -397,7 +402,7 @@ namespace VerifyInXunit
 
         private static readonly global::VerificationGlue.CapturedVariable __vg_51_53_0 = new("order");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_51_53(object? __target, string __path)
+        public static bool Verify_51_53(object? __target, string? __message, string __path)
         {
             global::Shop.Order? order;
             try
@@ -418,7 +423,8 @@ namespace VerifyInXunit
             {
                 throw global::VerificationGlue.VerifyFailure.Start("order.Total == 30", __path, 51)
                     .Value("order.Total", __vg_1)
-                    .Value("order", __vg_0).Build();
+                    .Value("order", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -427,7 +433,7 @@ namespace VerifyInXunit
 
         private static readonly global::VerificationGlue.CapturedVariable __vg_53_9_0 = new("failure");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_53_9(object? __target, string __path)
+        public static bool Verify_53_9(object? __target, string? __message, string __path)
         {
             global::VerificationGlue.VerifyException? failure;
             try
@@ -454,7 +460,8 @@ namespace VerifyInXunit
                 throw global::VerificationGlue.VerifyFailure.Start("failure.Message == \"\"\"\n            Verify failed: order.Total == 30\n              order.Total → 40\n              order       → Order { Id = 7, Total = 40 }\n              at OrderTests.cs:51\n            \"\"\"", __path, 53)
                     .StringDifference(__vg_1, "Verify failed: order.Total == 30\n  order.Total → 40\n  order       → Order { Id = 7, Total = 40 }\n  at OrderTests.cs:51")
                     .Value("failure.Message", __vg_1)
-                    .Value("failure", __vg_0).Build();
+                    .Value("failure", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -463,7 +470,7 @@ namespace VerifyInXunit
 
         private static readonly global::VerificationGlue.CapturedVariable __vg_74_9_0 = new("first");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_74_9(object? __target, string __path)
+        public static bool Verify_74_9(object? __target, string? __message, string __path)
         {
             global::Shop.Order? first;
             try
@@ -484,7 +491,8 @@ namespace VerifyInXunit
             {
                 throw global::VerificationGlue.VerifyFailure.Start("first.Total == 40", __path, 74)
                     .Value("first.Total", __vg_1)
-                    .Value("first", __vg_0).Build();
+                    .Value("first", __vg_0)
+                    .Message(__message).Build();
             }
 
             return true;
@@ -494,7 +502,7 @@ namespace VerifyInXunit
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Generator.Specs/Snapshots/GeneratedCodeSpecs.Interceptors_for_the_xunit_sample.verified.txt#L1-L451' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Interceptors_for_the_xunit_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Generator.Specs/Snapshots/GeneratedCodeSpecs.Interceptors_for_the_xunit_sample.verified.txt#L1-L459' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Interceptors_for_the_xunit_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs` runs the generator on the sample file and fails when its output differs from this snapshot.

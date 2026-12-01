@@ -82,17 +82,19 @@ public static class VerifySyntax
     /// <summary>
     /// Throws a <see cref="VerifyException"/> when <paramref name="condition"/> returns false. With the
     /// generator running, the message lists the value of each part of the lambda's body in any
-    /// method, and the body runs once.
+    /// method, and the body runs once. The failure includes <paramref name="message"/> when it is given.
     /// </summary>
     /// <param name="condition">A lambda that returns the condition that must hold, such as <c>() =&gt; order.Total == 40</c>.</param>
+    /// <param name="message">A string added to the failure message, or null.</param>
     /// <param name="expression">The source text of <paramref name="condition"/>. The compiler fills it in.</param>
     public static void Verify(
         Func<bool> condition,
+        string? message = null,
         [CallerArgumentExpression(nameof(condition))] string? expression = null)
     {
         if (!condition())
         {
-            throw VerifyFailure.Static(VerifyFailure.LambdaBody(expression), null, null, 0);
+            throw VerifyFailure.Static(VerifyFailure.LambdaBody(expression), null, null, 0, message);
         }
     }
 
@@ -100,17 +102,20 @@ public static class VerifySyntax
     /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="condition"/>
     /// returns false, and returns so the caller continues. With no open scope it throws a
     /// <see cref="VerifyException"/>. With the generator running, the message lists the value of each
-    /// part of the lambda's body, and the body runs once.
+    /// part of the lambda's body, and the body runs once. The failure includes
+    /// <paramref name="message"/> when it is given.
     /// </summary>
     /// <param name="condition">A lambda that returns the condition that should hold.</param>
+    /// <param name="message">A string added to the failure message, or null.</param>
     /// <param name="expression">The source text of <paramref name="condition"/>. The compiler fills it in.</param>
     public static void Check(
         Func<bool> condition,
+        string? message = null,
         [CallerArgumentExpression(nameof(condition))] string? expression = null)
     {
         if (!condition())
         {
-            VerifyFailure.CheckFailed(VerifyFailure.LambdaBody(expression), null, null, 0);
+            VerifyFailure.CheckFailed(VerifyFailure.LambdaBody(expression), null, null, 0, message);
         }
     }
 

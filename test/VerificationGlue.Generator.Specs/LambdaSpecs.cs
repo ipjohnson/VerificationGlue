@@ -175,6 +175,59 @@ public class LambdaSpecs
                 Verify(() => shipped == 3); /*Async*/
             }
 
+            private const string Reason = "x is wrong";
+
+            public void MessageLiteral()
+            {
+                var x = 4;
+                Verify(() => x == 7, "x is wrong"); /*MessageLiteral*/
+            }
+
+            public void MessageConstant()
+            {
+                var x = 4;
+                Verify(() => x == 7, Reason); /*MessageConstant*/
+            }
+
+            public void MessageLocal()
+            {
+                var x = 4;
+                var reason = "x is wrong";
+                Verify(() => x == 7, reason); /*MessageLocal*/
+            }
+
+            public void MessageNamed()
+            {
+                var x = 4;
+                Verify(message: "x is wrong", condition: () => x == 7); /*MessageNamed*/
+            }
+
+            public void CheckMessage()
+            {
+                var x = 4;
+                Check(() => x == 7, "x is wrong"); /*CheckMessage*/
+            }
+
+            public void MessageFallback()
+            {
+                var n = 3;
+                Verify(() => IsOdd(n) == false, "n is odd"); /*MessageFallback*/
+                static bool IsOdd(int value) => value % 2 == 1;
+            }
+
+            public void CheckMessageFallback()
+            {
+                var n = 3;
+                Check(() => IsOdd(n) == false, "n is odd"); /*CheckMessageFallback*/
+                static bool IsOdd(int value) => value % 2 == 1;
+            }
+
+            public void NamedExpression()
+            {
+                var x = 4;
+                Verify(() => x == 7, expression: "() => the x"); /*NamedExpression*/
+            }
+
             public void Passes()
             {
                 var x = 7;
@@ -216,6 +269,10 @@ public class LambdaSpecs
         ("NoCaptures", "Verify failed: NewOrder().Id == 8\n  NewOrder().Id → 7\n  NewOrder()    → order 7"),
         ("SideEffect", "Verify failed: queue.Dequeue() == 7\n  queue.Dequeue() → 1\n  queue           → 2 items: 2, 3"),
         ("Primary", "Verify failed: size == 5\n  size → 4"),
+        ("MessageLiteral", "Verify failed: x == 7\n  x → 4\n  x is wrong"),
+        ("MessageConstant", "Verify failed: x == 7\n  x → 4\n  x is wrong"),
+        ("MessageLocal", "Verify failed: x == 7\n  x → 4\n  x is wrong"),
+        ("MessageNamed", "Verify failed: x == 7\n  x → 4\n  x is wrong"),
     ];
 
     public static IEnumerable<(string Method, string Expected)> Fallbacks =>
@@ -225,6 +282,8 @@ public class LambdaSpecs
         ("PrivateType", "Verify failed: secret.Value == 4\n  expected secret.Value to equal 4"),
         ("Generic", "Verify failed: value!.Equals(5)\n  expected value!.Equals(5) to return true"),
         ("Delegate", "Verify failed: never"),
+        ("MessageFallback", "Verify failed: IsOdd(n) == false\n  expected IsOdd(n) to equal false\n  n is odd"),
+        ("NamedExpression", "Verify failed: x == 7\n  expected x to equal 7"),
     ];
 
     [VerifyTest]
@@ -294,6 +353,30 @@ public class LambdaSpecs
     }
 
     [VerifyTest]
+    public void A_check_lambda_with_a_message_in_a_scope_reports_the_message()
+    {
+        var scope = VerifyScope.Begin();
+        Invoke("CheckMessage");
+        Invoke("CheckMessageFallback");
+
+        var failure = Assert.Throws<VerifyException>(scope.Dispose);
+
+        Assert.Equal(
+            "2 checks failed\n\n" +
+            $"Check failed: x == 7\n  x → 4\n  x is wrong\n  at Tests/Lambdas.cs:{LineOf("CheckMessage")}\n\n" +
+            $"Check failed: IsOdd(n) == false\n  expected IsOdd(n) to equal false\n  n is odd\n  at Tests/Lambdas.cs:{LineOf("CheckMessageFallback")}",
+            failure.Message);
+    }
+
+    [VerifyTest]
+    public Task A_check_lambda_with_a_message_without_a_scope_throws_with_the_message() => OutsideTheRunnersScope(() =>
+    {
+        var failure = Fail("CheckMessage");
+
+        Assert.Equal($"Check failed: x == 7\n  x → 4\n  x is wrong\n  at Tests/Lambdas.cs:{LineOf("CheckMessage")}", failure.Message);
+    });
+
+    [VerifyTest]
     public void Passing_lambdas_do_not_throw()
     {
         Invoke("Passes");
@@ -313,6 +396,30 @@ public class LambdaSpecs
         var failure = FailRewritten("Declares");
 
         Assert.Equal("Verify failed: total is int n && n > 5\n  at Tests/Rewritten.cs:17", failure.Message);
+    }
+
+    [VerifyTest]
+    public void A_lambda_with_a_message_in_a_rewritten_method_keeps_the_message()
+    {
+        var failure = FailRewritten("BodyMessage");
+
+        Assert.Equal("Verify failed: total > 5\n  total → 3\n  too few\n  at Tests/Rewritten.cs:25", failure.Message);
+    }
+
+    [VerifyTest]
+    public void A_lambda_with_a_message_that_keeps_its_tier_2_form_keeps_the_message()
+    {
+        var failure = FailRewritten("DeclaresMessage");
+
+        Assert.Equal("Verify failed: total is int n && n > 5\n  too few\n  at Tests/Rewritten.cs:31", failure.Message);
+    }
+
+    [VerifyTest]
+    public void A_lambda_with_a_named_expression_in_a_rewritten_method_keeps_its_tier_2_form()
+    {
+        var failure = FailRewritten("NamedExpression");
+
+        Assert.Equal("Verify failed: () => the total\n  expected total to be greater than 5\n  at Tests/Rewritten.cs:39", failure.Message);
     }
 
     private static VerifyException FailRewritten(string method)
@@ -339,9 +446,36 @@ public class LambdaSpecs
                     n++;
                 }
 
+                [Verify]
+                public static void BodyMessage(int total)
+                {
+                    Verify(() => total > 5, "too few");
+                }
+
+                [Verify]
+                public static void DeclaresMessage(int total)
+                {
+                    Verify(() => total is int n && n > 5, "too few");
+                    var n = 1;
+                    n++;
+                }
+
+                [Verify]
+                public static void NamedExpression(int total)
+                {
+                    Verify(() => total > 5, expression: "() => the total");
+                }
+
                 public static void Call(string name)
                 {
-                    if (name == "Body") Body(3); else Declares(3);
+                    switch (name)
+                    {
+                        case "Body": Body(3); break;
+                        case "Declares": Declares(3); break;
+                        case "BodyMessage": BodyMessage(3); break;
+                        case "DeclaresMessage": DeclaresMessage(3); break;
+                        default: NamedExpression(3); break;
+                    }
                 }
             }
             """;
