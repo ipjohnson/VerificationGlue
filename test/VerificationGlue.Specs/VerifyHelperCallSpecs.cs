@@ -30,8 +30,8 @@ public class VerifyHelperCallSpecs
         {
         }
 
-        var call = VerifyHelperCall.Enter("Tests/OrderTests.cs", 14);
-        Assert.Equal(7, VerifyHelperCall.Exit(call, 7));
+        Assert.Equal(7, VerifyHelperCall.Run(VerifyHelperCall.Enter("Tests/OrderTests.cs", 14), () => 7));
+        Assert.Throws<VerifyException>(() => VerifyHelperCall.Run(VerifyHelperCall.Enter("Tests/OrderTests.cs", 16), Checked));
 
         Assert.Equal("Verify failed: total == 40", Assert.Throws<VerifyException>(() => Verify(total == 40)).Message);
     }
@@ -71,6 +71,13 @@ public class VerifyHelperCallSpecs
         }
 
         Assert.Equal("1 check failed\n\nCheck failed: total == 40\n  called from Tests/OrderTests.cs:20", Assert.Throws<VerifyException>(scope.Dispose).Message);
+    }
+
+    private static int Checked()
+    {
+        var total = 35;
+        Verify(total == 40);
+        return total;
     }
 
     private static async Task CheckLaterAsync(int total)

@@ -36,14 +36,23 @@ public readonly struct VerifyHelperCall : IDisposable
         return new VerifyHelperCall(previous);
     }
 
-    /// <summary>Disposes <paramref name="call"/> and returns <paramref name="value"/>, for a call whose value is used.</summary>
+    /// <summary>
+    /// Runs <paramref name="helper"/>, the helper call of an expression whose value is used, and
+    /// disposes <paramref name="call"/> when it returns or throws.
+    /// </summary>
     /// <typeparam name="T">The type of the value.</typeparam>
-    /// <param name="call">The call that <see cref="Enter"/> returned before the value was computed.</param>
-    /// <param name="value">The value of the helper call.</param>
-    public static T Exit<T>(VerifyHelperCall call, T value)
+    /// <param name="call">The call that <see cref="Enter"/> returned.</param>
+    /// <param name="helper">The helper call.</param>
+    public static T Run<T>(VerifyHelperCall call, Func<T> helper)
     {
-        call.Dispose();
-        return value;
+        try
+        {
+            return helper();
+        }
+        finally
+        {
+            call.Dispose();
+        }
     }
 
     /// <summary>Ends the call, so a later failure no longer names its line.</summary>

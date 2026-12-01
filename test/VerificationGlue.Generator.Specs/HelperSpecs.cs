@@ -119,6 +119,38 @@ public class HelperSpecs
             }
 
             [Verify]
+            public static void CopyCaughtValue()
+            {
+                Throws<VerifyException>(() => { var total = Checked(35); });
+                var after = 1;
+                Verify(after == 2);
+            }
+
+            [Verify]
+            public static void CopyTryCatchValue()
+            {
+                try
+                {
+                    Verify(Checked(35) == 35);
+                }
+                catch (VerifyException)
+                {
+                }
+
+                var after = 1;
+                Verify(after == 2);
+            }
+
+            [Verify]
+            public static void CopyRefArgument()
+            {
+                var total = 35;
+                Throws<VerifyException>(() => { var bumped = Bump(ref total); });
+                var after = 1;
+                Verify(after == 2);
+            }
+
+            [Verify]
             public static void CopyConditional()
             {
                 new HelperCases()?.CheckOwnTotal(35);
@@ -154,6 +186,13 @@ public class HelperSpecs
             {
                 Verify(total >= 40);
                 return total;
+            }
+
+            [VerifyHelper]
+            private static int Bump(ref int total)
+            {
+                Verify(total >= 40);
+                return ++total;
             }
 
             [VerifyHelper]
@@ -264,6 +303,9 @@ public class HelperSpecs
     [VerifyTest]
     [Row("Caught")]
     [Row("CopyCaught__Verified")]
+    [Row("CopyCaughtValue__Verified")]
+    [Row("CopyTryCatchValue__Verified")]
+    [Row("CopyRefArgument__Verified")]
     public void A_helper_call_that_threw_adds_no_line_to_a_later_failure(string method)
     {
         var copy = method.EndsWith("__Verified", StringComparison.Ordinal);

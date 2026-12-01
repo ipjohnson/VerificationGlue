@@ -231,7 +231,9 @@ internal sealed class CopyBuilder
     /// </summary>
     /// <remarks>
     /// A statement becomes <c>using (Enter(...)) statement</c>, and so does the body of a lambda or an
-    /// arrow, in a block. A call whose value is used elsewhere becomes <c>Exit(Enter(...), call)</c>.
+    /// arrow, in a block. A call whose value is used elsewhere becomes <c>Run(Enter(...), () =&gt; call)</c>,
+    /// which disposes the call when the helper throws. Such a call that a lambda cannot hold, such as
+    /// one with a <c>ref</c> argument, keeps its text.
     /// </remarks>
     private Edit? HelperEdit(InvocationExpressionSyntax invocation, IMethodSymbol target, IMethodSymbol method)
     {
@@ -287,7 +289,39 @@ internal sealed class CopyBuilder
                 return Wrap(arrow.Span, outer.Span, text => $"{{ using ({enter}) {text}; }}");
         }
 
-        return target.ReturnsVoid ? null : Wrap(call.Span, call.Span, text => $"global::VerificationGlue.VerifyHelperCall.Exit({enter}, {text})");
+        return target.ReturnsVoid || target.ReturnType is IPointerTypeSymbol or IFunctionPointerTypeSymbol || !CanRunInLambda(call)
+            ? null
+            : Wrap(call.Span, call.Span, text => $"global::VerificationGlue.VerifyHelperCall.Run({enter}, () => {text})");
+    }
+
+    /// <summary>
+    /// Whether <paramref name="call"/> means the same in the body of a lambda: it awaits nothing,
+    /// declares no variable, passes no argument by reference, and reads no ref local, ref parameter
+    /// or ref struct.
+    /// </summary>
+    private bool CanRunInLambda(ExpressionSyntax call)
+    {
+        foreach (var node in call.DescendantNodesAndSelf())
+        {
+            switch (node)
+            {
+                case AwaitExpressionSyntax or DeclarationExpressionSyntax or StackAllocArrayCreationExpressionSyntax or
+                    ImplicitStackAllocArrayCreationExpressionSyntax or RefExpressionSyntax:
+                case ArgumentSyntax argument when !argument.RefKindKeyword.IsKind(SyntaxKind.None):
+                    return false;
+                case IdentifierNameSyntax name:
+                    switch (_model.GetSymbolInfo(name, _token).Symbol)
+                    {
+                        case ILocalSymbol local when local.RefKind != RefKind.None || local.Type.IsRefLikeType:
+                        case IParameterSymbol parameter when parameter.RefKind != RefKind.None || parameter.Type.IsRefLikeType:
+                            return false;
+                    }
+
+                    break;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>An edit that replaces <paramref name="replaced"/> with the text of <paramref name="rendered"/>, with its own edits, put in <paramref name="format"/>.</summary>
