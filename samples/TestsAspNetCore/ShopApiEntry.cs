@@ -1,8 +1,9 @@
 #region name-the-app
+using ShopApi;
 using VerificationGlue.Tests.AspNetCore;
 
 namespace TestsAspNetCore;
 
-[WebAppEntry("ShopApi")]
+[WebAppEntry<OrderStore>]
 public sealed partial class ShopApiEntry;
 #endregion

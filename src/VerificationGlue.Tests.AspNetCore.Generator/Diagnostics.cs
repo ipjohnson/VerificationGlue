@@ -20,11 +20,20 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor InvalidEntryClass = new(
         id: "VGA0002",
         title: "[WebAppEntry] is on a class the generator cannot add to",
-        messageFormat: "The class '{0}' has [WebAppEntry], but it {1}. The generator adds the entry type only to a partial class that is not generic and not nested.",
+        messageFormat: "The class '{0}' has [WebAppEntry], but it {1}. The generator adds the entry type only to a partial class that is not generic, is not nested and has one [WebAppEntry].",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGA0002.md");
+
+    public static readonly DiagnosticDescriptor NoSingleApp = new(
+        id: "VGA0004",
+        title: "[WebAppEntry] names no app, and the project does not reference exactly one",
+        messageFormat: "[WebAppEntry] names no app, and {0}. Name the app with [WebAppEntry<Program>] or [WebAppEntry(\"AssemblyName\")].",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGA0004.md");
 
     public static readonly DiagnosticDescriptor ConfigurationOnSharedApp = new(
         id: "VGA0003",

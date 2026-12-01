@@ -15,6 +15,16 @@ namespace VerificationGlue.Tests.AspNetCore.Generator.Specs;
 [Resource("AppContext shape data")]
 public class EntryTypeSpecs
 {
+    /// <summary>An app with a public <c>Program</c>, as a .NET 10 web project has, and a public type in a namespace.</summary>
+    private static readonly Shape ShopApi = new(
+        "ShopApi",
+        0,
+        [
+            "const string Name = \"ShopApi\"; System.AppContext.SetData(Name, string.Join(\" \", args));",
+            "public partial class Program;",
+            "namespace ShopApi; public sealed class OrderService;",
+        ]);
+
     public static IEnumerable<string> Names => Shapes.Names;
 
     [VerifyTest]
@@ -53,6 +63,23 @@ public class EntryTypeSpecs
         Snapshot.Match(typeof(EntryTypeSpecs), "Entry_type_without_UnsafeAccessorType_for_" + name, fromReference);
     }
 
+    /// <summary>
+    /// A type the app declares and <c>[WebAppEntry]</c> alone name the same app as its assembly name.
+    /// The test project also references a class library, which <c>[WebAppEntry]</c> alone does not pick.
+    /// </summary>
+    [VerifyTest]
+    [Row("[WebAppEntry<Program>]")]
+    [Row("[WebAppEntry<ShopApi.OrderService>]")]
+    [Row("[WebAppEntry]")]
+    public void Each_way_to_name_the_app_writes_the_same_entry_type(string attribute)
+    {
+        var byName = GenerateAndRun(ShopApi, "[WebAppEntry(\"ShopApi\")]", ShopApiReferences());
+
+        var source = GenerateAndRun(ShopApi, attribute, ShopApiReferences());
+
+        Assert.Equal(byName, source);
+    }
+
     [VerifyTest]
     public void Entry_type_in_the_global_namespace()
     {
@@ -72,16 +99,22 @@ public class EntryTypeSpecs
     /// Generates the entry type of <paramref name="shape"/> from <paramref name="appImage"/>, compiles it,
     /// calls its Run with the app's full assembly loaded, and returns the generated source.
     /// </summary>
-    private static string GenerateAndRun(Shape shape, byte[] appImage)
+    private static string GenerateAndRun(Shape shape, byte[] appImage) =>
+        GenerateAndRun(shape, $"[WebAppEntry(\"{shape.Name}\")]", MetadataReference.CreateFromImage(appImage));
+
+    /// <summary>Generates the entry type of <paramref name="shape"/> for a class marked <paramref name="attribute"/>, compiles it and calls its Run.</summary>
+    private static string GenerateAndRun(Shape shape, string attribute, params MetadataReference[] references)
     {
         var (run, output) = GeneratorHarness.Run(
             $$"""
             namespace Specs;
 
-            [VerificationGlue.Tests.AspNetCore.WebAppEntry("{{shape.Name}}")]
+            using VerificationGlue.Tests.AspNetCore;
+
+            {{attribute}}
             public sealed partial class {{shape.Name}}Entry;
             """,
-            MetadataReference.CreateFromImage(appImage));
+            references);
         Assert.Empty(run.Diagnostics);
         RunEntry(shape, output);
         return Assert.Single(run.GeneratedTrees).ToString();
@@ -108,6 +141,12 @@ public class EntryTypeSpecs
         RunEntry(shape, compilation);
         return source;
     }
+
+    private static MetadataReference[] ShopApiReferences() =>
+    [
+        MetadataReference.CreateFromImage(ShopApi.Reference),
+        MetadataReference.CreateFromImage(Shape.Compile("ShopApi.Contracts", ["namespace ShopApi.Contracts; public sealed record CreateOrder(int Quantity);"], OutputKind.DynamicallyLinkedLibrary).Reference),
+    ];
 
     /// <summary>Compiles <paramref name="output"/> and calls the entry type's Run with the app's full assembly loaded.</summary>
     private static void RunEntry(Shape shape, Compilation output)

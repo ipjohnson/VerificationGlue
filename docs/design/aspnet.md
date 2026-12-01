@@ -77,7 +77,7 @@ A test project that already references `VerificationGlue.Tests` adds this packag
 
 | Attribute | Placement | Meaning |
 |---|---|---|
-| `[WebAppEntry(assemblyName)]` | Partial class | Asks the generator to make this class the entry type of the named app assembly. |
+| `[WebAppEntry<TApp>]`, `[WebAppEntry(assemblyName)]` or `[WebAppEntry]` | Partial class | Asks the generator to make this class the entry type of an app assembly: the one that declares `TApp`, the one named, or the one referenced assembly with an entry point. |
 | `[WebApp<TEntry>] where TEntry : IWebAppEntry` | Assembly, class, method | The app is the container of these tests. It derives from `ContainerAttribute<WebAppBootstrap<TEntry>>`, so `Scope = Test` (default), `Class` or `Assembly` works as for any container. |
 | `[AppSetting(key, value)]` | Assembly, class, method, many | One configuration value for the app. |
 | `[AppEnvironment(name)]` | Assembly, class, method | The environment name. The default is `Development`. |
@@ -139,7 +139,7 @@ ShopApi's top-level statements return `void`, so `Run` returns 0. For an `int` s
 
 `compilation.WithOptions(...)` creates a new compilation, and the spike did this on every run of the generator. The package's generator does not:
 
-- It takes the app's reference from `MetadataReferencesProvider`, filtered to the assembly that `[WebAppEntry]` names.
+- It takes the app's reference from `MetadataReferencesProvider`, filtered to the assembly that `[WebAppEntry]` names. `[WebAppEntry]` without a name keeps every reference outside .NET and VerificationGlue that has a method named `Main`, `<Main>` or `<Main>$`, which the generator checks in the reference's metadata tables.
 - It builds a compilation that holds only that reference, with `MetadataImportOptions.All`, and reads the entry point from it.
 - The model it caches holds the shape as plain values: the type name, the method name and the return type.
 
@@ -238,8 +238,9 @@ The message does not include the app's standard error. `Console.SetError` is glo
 
 | ID | Severity | Reports |
 |---|---|---|
-| VGA0001 | Error | `[WebAppEntry]` names an assembly the test project does not reference, or one with no entry point or entry points in more than one type. The message lists what the generator found. |
-| VGA0002 | Error | `[WebAppEntry]` is on a class that is not `partial`, is generic or is nested. |
+| VGA0001 | Error | `[WebAppEntry]` names an assembly the test project does not reference, the test project itself, or one with no entry point or entry points in more than one type. The message lists what the generator found. |
+| VGA0002 | Error | `[WebAppEntry]` is on a class that is not `partial`, is generic, is nested or has both forms of the attribute. |
+| VGA0004 | Error | `[WebAppEntry]` names no app, and the test project references no assembly with an entry point or more than one. The message lists the candidates. |
 | VGA0003 | Error | `[AppSetting]`, `[AppEnvironment]`, `[Kestrel]` or `[WatchAppConfiguration]` on a test method whose `[WebApp<TEntry>]` has class or assembly scope. |
 
 VGT0008 from `VerificationGlue.Tests` covers a `[Mock]` parameter under a shared app.
