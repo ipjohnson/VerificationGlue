@@ -166,7 +166,15 @@ The generator then writes a `{Name}__Verified` copy of each eligible test, and t
 
 Rider 2026.2 discovers, runs, opens and debugs the tests on the MTP 3 preview. Turn on Testing Platform support under Settings > Build, Execution, Deployment > Unit Testing > Testing Platform. Rider ships with it turned off.
 
-Visual Studio and VS Code with C# Dev Kit have not been checked on the MTP 3 preview yet. In both, `dotnet test` and the test executable run the tests. Test Explorer in Visual Studio and the Testing view in VS Code are not supported until they pass the checks in [the IDE report](../research/ide-report.md). To debug a test there, leave `VerificationGlueRewrite` unset, so the runner calls your method and not its copy.
+| IDE | Discover, run, run one test, open | Debug |
+|---|---|---|
+| Rider 2026.2 | Supported | Supported |
+| Visual Studio | Not checked. Use `dotnet test`, `dotnet run` or the test executable. | Not checked. Leave `VerificationGlueRewrite` unset. |
+| VS Code with C# Dev Kit | Not checked. Use `dotnet test`, `dotnet run` or the test executable in the terminal. | Not checked. Leave `VerificationGlueRewrite` unset. |
+
+Test Explorer in Visual Studio and the Testing view in VS Code are not supported until they pass the checks in [the IDE report](../research/ide-report.md#product-results). The framework reports each test's file, line and method, which both IDEs read for discovery and navigation, so the views may work. Nobody has run them on this framework yet. With `VerificationGlueRewrite` unset, the runner calls your method and not its `__Verified` copy, so a debugger stops in the code you wrote. To debug without the test view, start the test executable under the debugger and pass `--filter-uid` with the test ID. In Visual Studio, set the test project as the startup project and put the option in its launch profile's command line arguments. In VS Code, add a `launch.json` entry that starts the test executable with the option in its `args`.
+
+With tier 3 on, a debugger that stops on a `Verify` line may highlight from the `Verify` to the end of the line, not only the statement.
 
 ## Next
 
