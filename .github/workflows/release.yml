@@ -73,14 +73,18 @@ jobs:
         run: |
           mkdir -p artifacts/release
           for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection; do
-            cp "artifacts/pack-and-consume/feed/$package.$VERSION.nupkg" artifacts/release/ \
-              || { echo "::error::No $package $VERSION package"; exit 1; }
+            for extension in nupkg snupkg; do
+              cp "artifacts/pack-and-consume/feed/$package.$VERSION.$extension" artifacts/release/ \
+                || { echo "::error::No $package $VERSION .$extension"; exit 1; }
+            done
           done
 
       - uses: actions/upload-artifact@v5
         with:
           name: packages
-          path: artifacts/release/*.nupkg
+          path: |
+            artifacts/release/*.nupkg
+            artifacts/release/*.snupkg
 
       # The trusted publishing policy on nuget.org names this repository and release.yml.
       # The key lasts one hour.
@@ -90,6 +94,7 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
 
+      # dotnet nuget push also pushes the .snupkg next to each .nupkg, and nuget.org serves its PDBs from its symbol server.
       - name: Push to nuget.org
         env:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}

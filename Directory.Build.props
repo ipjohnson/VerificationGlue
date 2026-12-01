@@ -16,6 +16,16 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <!--
+      Source Link, which the .NET SDK includes, maps each source file in the PDB to its URL at the built
+      commit, and PublishRepositoryUrl writes that commit into the nuspec. The PDBs ship in a .snupkg,
+      which nuget.org serves from its symbol server.
+    -->
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!--
       The framework of the samples and the .Specs projects. The packages target net10.0 and net8.0, and
       the .NET 8 job of ci.yml sets this to net8.0 to run the specs and samples on .NET 8.
     -->
