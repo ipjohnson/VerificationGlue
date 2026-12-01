@@ -1,6 +1,6 @@
 # Test lifecycle
 
-At the end of this page you know when the runner creates and disposes each scope, container and test class, how it reports a test that fails more than once, and how it reports a test that skips.
+At the end of this page you know when the runner creates and disposes each scope, container and test class, when it awaits a test class's async setup, how it reports a test that fails more than once, and how it reports a test that skips.
 
 ## Scopes
 
@@ -16,7 +16,7 @@ flowchart TD
         A["Assembly and class scopes"] --> T["Test scope and OnCreatedAsync"] --> M["Mocks and overrides"] --> B["Test container"]
     end
     subgraph body[Run]
-        W["Middleware enters"] --> R["Class created, parameters resolved"] --> X["Test runs"]
+        W["Middleware enters"] --> R["Class created"] --> I["InitializeAsync awaited"] --> Q["Parameters resolved"] --> X["Test runs"]
     end
     subgraph teardown[Cleanup]
         D["Runner-owned instance disposed"] --> E["Middleware leaves"] --> L["OnDisposingAsync"] --> C["Test container disposed"] --> P["Check failures, result"]
@@ -26,16 +26,22 @@ flowchart TD
 
 ## A sample that logs every step
 
-`samples/TestsLifecycle` has an assembly-level [scope listener](extending.md#scope-listeners), [middleware](extending.md#middleware), a class container whose children log what they do, and a test class that logs when it is created and disposed:
+`samples/TestsLifecycle` has an assembly-level [scope listener](extending.md#scope-listeners), [middleware](extending.md#middleware), a class container whose children log what they do, and a test class that logs when it is created, set up and disposed:
 
 <!-- snippet: tests-lifecycle-sample -->
 <a id='snippet-tests-lifecycle-sample'></a>
 ```cs
 [Container<LoggingBootstrap>(Scope = ContainerScope.Class)]
 [Use<LogMiddleware>]
-public sealed partial class LifecycleTests : IAsyncDisposable
+public sealed partial class LifecycleTests : IAsyncInitializer, IAsyncDisposable
 {
     public LifecycleTests() => Steps.Write("test class created");
+
+    public ValueTask InitializeAsync()
+    {
+        Steps.Write("test class set up");
+        return default;
+    }
 
     [VerifyTest]
     public void First([Mock] IClock clock, Basket basket)
@@ -58,7 +64,7 @@ public sealed partial class LifecycleTests : IAsyncDisposable
     }
 }
 ```
-<sup><a href='/samples/TestsLifecycle/LifecycleTests.cs#L110-L137' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-lifecycle-sample' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsLifecycle/LifecycleTests.cs#L110-L143' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-lifecycle-sample' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The sample also sets `[assembly: ScheduleGroup("default", MaxParallel = 1)]`, so its two tests run one after the other and their steps do not mix in the log. Running it writes these steps to `lifecycle.log`:
@@ -73,6 +79,7 @@ class container built
 test container built with overrides for IClock
 middleware entered
 test class created
+test class set up
 parameter basket resolved from the test container
 first test runs
 test class disposed
@@ -83,6 +90,7 @@ test scope Second created
 test container built with overrides for IClock
 middleware entered
 test class created
+test class set up
 parameter basket resolved from the test container
 second test runs
 test class disposed
@@ -93,7 +101,7 @@ class scope LifecycleTests disposing
 class container disposed
 assembly scope disposing
 ```
-<sup><a href='/test/VerificationGlue.Tests.Specs/Snapshots/LifecycleSampleSpecs.Logs_every_step.verified.txt#L1-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-LifecycleSampleSpecs.Logs_every_step.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Specs/Snapshots/LifecycleSampleSpecs.Logs_every_step.verified.txt#L1-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-LifecycleSampleSpecs.Logs_every_step.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The log shows these rules:
@@ -101,11 +109,20 @@ The log shows these rules:
 - The class container is built while the first test is set up, after that test's scope is created. The second test reuses it.
 - Each test gets its own child container with its own `IClock` mock.
 - The runner creates the test class inside the middleware and disposes it before the middleware leaves.
+- The runner awaits `InitializeAsync` after it creates the test class and before it resolves the test's parameters.
 - The class scope and its container are disposed after the class's last test. The assembly scope is disposed after the last test of the run.
 
 `test/VerificationGlue.Tests.Specs/LifecycleSampleSpecs.cs` runs the sample and fails when its log differs from the steps above.
 
 A test that takes nothing from its container skips the container steps. It builds no container, gets no child and runs no startup attribute of a module container. A class or assembly container is built only when the first test that takes from it starts. [A test that takes nothing from the container](containers-and-scopes.md#a-test-that-takes-nothing-from-the-container) gives the rule.
+
+## Async setup
+
+A test class that implements `IAsyncInitializer` gets its `ValueTask InitializeAsync()` awaited before each of its tests. The runner awaits it inside the middleware, after it creates the class or takes it from the container, and before it resolves the test method's parameters and runs the test. Each test gets a new instance, so the setup runs once per test and once per data row. Put setup that the constructor cannot await here, and undo it in `DisposeAsync`.
+
+When `InitializeAsync` throws, the test fails with that exception and its body does not run. Every cleanup step still runs: the runner disposes the instance it created, the middleware leaves, and the test scope and container are disposed. A `Skip` call in `InitializeAsync` skips the test. `InitializeAsync` takes no parameters. Take a `CancellationToken` or `TestContext` in the constructor to stop the setup when the run is cancelled.
+
+`test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs` checks these rules against `AsyncSetupTests` and `FailingSetupTests` in `test/VerificationGlue.Tests.Fixture/ScopeTests.cs`.
 
 ## Who disposes what
 

@@ -5,6 +5,7 @@ class container built
 test container built with overrides for IClock
 middleware entered
 test class created
+test class set up
 parameter basket resolved from the test container
 first test runs
 test class disposed
@@ -15,6 +16,7 @@ test scope Second created
 test container built with overrides for IClock
 middleware entered
 test class created
+test class set up
 parameter basket resolved from the test container
 second test runs
 test class disposed

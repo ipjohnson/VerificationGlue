@@ -119,6 +119,19 @@ public sealed partial class SkippingConstructorTests
     public void Skips_from_the_constructor() => Log.Write("Skips_from_the_constructor ran");
 }
 
+/// <summary>Skips from <see cref="IAsyncInitializer.InitializeAsync"/>.</summary>
+public sealed partial class SkippingSetupTests : IAsyncInitializer
+{
+    public ValueTask InitializeAsync()
+    {
+        Skip.Test("The async setup skipped the test.");
+        return default;
+    }
+
+    [VerifyTest]
+    public void Skips_from_its_async_setup() => Log.Write("Skips_from_its_async_setup ran");
+}
+
 /// <summary>Skips from middleware, a parameter provider and the test's own container.</summary>
 public partial class SkipBeforeTheTestTests
 {

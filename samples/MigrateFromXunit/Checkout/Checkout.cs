@@ -21,6 +21,28 @@ public sealed class Receipts
     }
 }
 
+/// <summary>Prices that are loaded asynchronously and released when the caller is done with them.</summary>
+public sealed class PriceList : IAsyncDisposable
+{
+    private readonly Dictionary<string, int> _prices;
+
+    private PriceList(Dictionary<string, int> prices) => _prices = prices;
+
+    public int this[string item] => _prices[item];
+
+    public static async Task<PriceList> LoadAsync()
+    {
+        await Task.Delay(1);
+        return new PriceList(new Dictionary<string, int> { ["pen"] = 2, ["ink"] = 5 });
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        _prices.Clear();
+        return default;
+    }
+}
+
 /// <summary>Stock that every test in the process shares, so two tests that change it must not overlap.</summary>
 public static class Stock
 {

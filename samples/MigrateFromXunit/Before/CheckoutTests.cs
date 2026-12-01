@@ -121,6 +121,23 @@ public class ReceiptTests(ITestOutputHelper output)
 }
 #endregion
 
+#region migrate-from-xunit-async-lifetime-before
+public class PriceListTests : IAsyncLifetime
+{
+    private PriceList _prices = null!;
+
+    public async ValueTask InitializeAsync() => _prices = await PriceList.LoadAsync();
+
+    public ValueTask DisposeAsync() => _prices.DisposeAsync();
+
+    [Fact]
+    public void Pen_costs_two()
+    {
+        Assert.Equal(2, _prices["pen"]);
+    }
+}
+#endregion
+
 #region migrate-from-xunit-collection-before
 [Collection("stock")]
 public class TakeTests

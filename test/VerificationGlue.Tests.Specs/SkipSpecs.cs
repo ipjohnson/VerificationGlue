@@ -68,6 +68,7 @@ public class SkipSpecs
 
     [Theory]
     [InlineData("SkippingConstructorTests", "Skips_from_the_constructor", "The constructor skipped the test.")]
+    [InlineData("SkippingSetupTests", "Skips_from_its_async_setup", "The async setup skipped the test.")]
     [InlineData("SkipBeforeTheTestTests", "Skips_from_middleware", "The middleware skipped the test.")]
     [InlineData("SkipBeforeTheTestTests", "Skips_from_a_parameter_provider", "The parameter provider skipped the test.")]
     [InlineData("SkipBeforeTheTestTests", "Skips_while_its_container_is_built", "No Docker daemon is running.")]

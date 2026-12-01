@@ -4,7 +4,9 @@ namespace VerificationGlue.Tests.Specs;
 public class LifecycleSpecs
 {
     private const string CancelledTest = "Fixture.CancelledSetupTests.Is_cancelled_while_its_container_is_created(Fixture.OrderService)";
-    private const string RetriedTest = "Fixture.RetryTests.Passes_on_the_second_attempt(Fixture.Database)";
+    private const string SetupTest = "Fixture.AsyncSetupTests.Runs_after_its_async_setup(Fixture.OrderService)";
+    private const string FailedSetupTest = "Fixture.FailingSetupTests.Fails_in_its_async_setup(Fixture.OrderService)";
+    private const string RetriedTest ="Fixture.RetryTests.Passes_on_the_second_attempt(Fixture.Database)";
 
     private static readonly Lazy<Dictionary<string, TrxResult>> Results = new(TrxReport.Run);
 
@@ -92,6 +94,70 @@ public class LifecycleSpecs
         });
         Assert.Contains("The attribute constructor failed.", results["Has_an_attribute_that_throws"].Message);
         Assert.All(RunnerSpecs.Passing, name => Assert.Equal("Passed", results[name].Outcome));
+    }
+
+    [Fact]
+    public void Async_setup_runs_after_the_class_is_created_and_before_the_test()
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--filter-uid", SetupTest);
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Equal(
+            [
+                "container built: " + SetupTest,
+                "async setup class created",
+                "async setup ran",
+                "Runs_after_its_async_setup ran",
+                "async setup class disposed",
+                "container disposed: " + SetupTest,
+            ],
+            log);
+        Assert.Equal("Passed", Results.Value["Runs_after_its_async_setup"].Outcome);
+    }
+
+    [Fact]
+    public void A_failed_async_setup_fails_the_test_and_every_cleanup_step_runs()
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--filter-uid", FailedSetupTest);
+
+        Assert.True(result.ExitCode == 2, result.Output);
+        Assert.DoesNotContain("Fails_in_its_async_setup ran", log);
+        Assert.Equal(
+            [
+                "Class scope created: Fixture.FailingSetupTests",
+                "Test scope created: " + FailedSetupTest,
+                "container built: " + FailedSetupTest,
+                "failed setup instance disposed",
+                "Test scope disposing: " + FailedSetupTest,
+                "container disposed: " + FailedSetupTest,
+                "Class scope disposing: Fixture.FailingSetupTests",
+            ],
+            log);
+
+        var trx = Results.Value["Fails_in_its_async_setup"];
+        Assert.Equal("Failed", trx.Outcome);
+        Assert.StartsWith("The async setup failed.", trx.Message);
+        Assert.Contains("middleware leave", trx.Output);
+    }
+
+    [Fact]
+    public void Cancellation_during_async_setup_disposes_the_instance()
+    {
+        var (result, log) = Fixture.RunLogged(
+            new Dictionary<string, string> { ["VG_FIXTURE_HANG"] = "1" },
+            "--filter-uid", SetupTest, "--timeout", "2s");
+
+        Assert.True(result.ExitCode == 3, result.Output);
+        Assert.DoesNotContain("Runs_after_its_async_setup ran", log);
+        Assert.Equal(
+            [
+                "container built: " + SetupTest,
+                "async setup class created",
+                "async setup waits on its token",
+                "async setup class disposed",
+                "container disposed: " + SetupTest,
+            ],
+            log);
     }
 
     [Fact]

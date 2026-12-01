@@ -115,6 +115,68 @@ public sealed partial class ContainerOwnedTests(Database database) : IDisposable
     public void Dispose() => Log.Write("container-owned instance disposed");
 }
 
+/// <summary>
+/// The runner awaits the setup after it creates the class and before the test runs. When
+/// <c>VG_FIXTURE_HANG</c> is set, the setup waits on the test's token until the run is cancelled.
+/// </summary>
+[Container<FixtureBootstrap>]
+[Use<LogMiddleware>]
+public sealed partial class AsyncSetupTests : IAsyncInitializer, IAsyncDisposable
+{
+    private readonly CancellationToken _token;
+    private bool _initialized;
+
+    public AsyncSetupTests(CancellationToken token)
+    {
+        _token = token;
+        Log.Write("async setup class created");
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        await Task.Yield();
+        if (Environment.GetEnvironmentVariable("VG_FIXTURE_HANG") is not null)
+        {
+            Log.Write("async setup waits on its token");
+            await Task.Delay(Timeout.Infinite, _token);
+        }
+
+        _initialized = true;
+        Log.Write("async setup ran");
+    }
+
+    [VerifyTest]
+    public void Runs_after_its_async_setup(OrderService service)
+    {
+        Log.Write("Runs_after_its_async_setup ran");
+        Verify(_initialized);
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        Log.Write("async setup class disposed");
+        return default;
+    }
+}
+
+/// <summary>A setup that throws fails the test, and every cleanup step still runs.</summary>
+[Container<FixtureBootstrap>]
+[Use<LogMiddleware>]
+[LogScopes]
+public sealed partial class FailingSetupTests : IAsyncInitializer, IDisposable
+{
+    public async ValueTask InitializeAsync()
+    {
+        await Task.Yield();
+        throw new InvalidOperationException("The async setup failed.");
+    }
+
+    [VerifyTest]
+    public void Fails_in_its_async_setup(OrderService service) => Log.Write("Fails_in_its_async_setup ran");
+
+    public void Dispose() => Log.Write("failed setup instance disposed");
+}
+
 [Container<FixtureBootstrap>]
 [Use<LogMiddleware>]
 public partial class OutputTests

@@ -110,9 +110,15 @@ public sealed class LoggingBootstrap : ITestContainerBootstrap, ISupportsChildOv
 #region tests-lifecycle-sample
 [Container<LoggingBootstrap>(Scope = ContainerScope.Class)]
 [Use<LogMiddleware>]
-public sealed partial class LifecycleTests : IAsyncDisposable
+public sealed partial class LifecycleTests : IAsyncInitializer, IAsyncDisposable
 {
     public LifecycleTests() => Steps.Write("test class created");
+
+    public ValueTask InitializeAsync()
+    {
+        Steps.Write("test class set up");
+        return default;
+    }
 
     [VerifyTest]
     public void First([Mock] IClock clock, Basket basket)
