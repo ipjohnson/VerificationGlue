@@ -110,6 +110,8 @@ public class MockAnalyzerSpecs
                     Helpers.Sum(Arg.Is<int>(x => x > 1), 2);
                     calc.Add(any, Arg.Any<int>());
                     calc.Add(Arg.Is(3), 4);
+                    Helpers.Sum(Arg.Do<int>(_ => { }), 5);
+                    calc.Add(Arg.Do<int>(_ => { }), 6);
                 }
             }
             """);
@@ -118,6 +120,7 @@ public class MockAnalyzerSpecs
             [
                 "VGM0002 line 5 'Arg.Any<int>()': 'Arg.Any<int>()' is not passed directly as an argument of a mock member, so its argument position is unknown and it waits for the next mock call",
                 "VGM0002 line 6 'Arg.Is<int>(x => x > 1)': 'Arg.Is<int>(x => x > 1)' is not passed directly as an argument of a mock member, so its argument position is unknown and it waits for the next mock call",
+                "VGM0002 line 9 'Arg.Do<int>(_ => { })': 'Arg.Do<int>(_ => { })' is not passed directly as an argument of a mock member, so its argument position is unknown and it waits for the next mock call",
             ],
             diagnostics);
     }
@@ -135,6 +138,7 @@ public class MockAnalyzerSpecs
                     var calc = Mock.Of<ICalculator>();
                     calc.Setup().Add(1, Arg.Any<int>()).Returns(3);
                     calc.Setup().Add(Arg.Is<int>(x => x > 0), Arg<int>.Any()).Returns(4);
+                    calc.Setup().Add(Arg.Do<int>(_ => { }), 1).Returns(5);
                     return calc.Calls().Add(Arg.Is(2), 1) == 1;
                 }
             }
@@ -145,7 +149,8 @@ public class MockAnalyzerSpecs
             [
                 "Error VGM0002 line 6 'Arg.Any<int>()': 'Arg.Any<int>()' is an NSubstitute-style matcher, so this Arg<T> parameter matches only the default value and the matcher waits for the next mock call. Use 'Arg<int>.Any()'.",
                 "Error VGM0002 line 7 'Arg.Is<int>(x => x > 0)': 'Arg.Is<int>(x => x > 0)' is an NSubstitute-style matcher, so this Arg<T> parameter matches only the default value and the matcher waits for the next mock call. Use 'Arg<int>.Is(x => x > 0)'.",
-                "Error VGM0002 line 8 'Arg.Is(2)': 'Arg.Is(2)' is an NSubstitute-style matcher, so this Arg<T> parameter matches only the default value and the matcher waits for the next mock call. Use 'Arg<int>.Is(2)'.",
+                "Error VGM0002 line 8 'Arg.Do<int>(_ => { })': 'Arg.Do<int>(_ => { })' is an NSubstitute-style matcher, so this Arg<T> parameter matches only the default value and the matcher waits for the next mock call. Use 'Arg<int>.Do(_ => { })'.",
+                "Error VGM0002 line 9 'Arg.Is(2)': 'Arg.Is(2)' is an NSubstitute-style matcher, so this Arg<T> parameter matches only the default value and the matcher waits for the next mock call. Use 'Arg<int>.Is(2)'.",
             ],
             diagnostics);
     }

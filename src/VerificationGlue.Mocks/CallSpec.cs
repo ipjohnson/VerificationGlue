@@ -27,16 +27,28 @@ internal sealed class EqualsMatcher(object? expected) : IArgMatcher
     public override string ToString() => expected?.ToString() ?? "null";
 }
 
-/// <summary>A matcher for a value of <typeparamref name="T"/>. A predicate that throws does not match, as in NSubstitute.</summary>
+/// <summary>A matcher that also runs an action with the argument of each call it matches, such as <c>Arg.Do</c>.</summary>
+internal interface IArgAction
+{
+    void Invoke(object? value);
+}
+
+/// <summary>
+/// A matcher for a value of <typeparamref name="T"/>. A predicate that throws does not match, as in
+/// NSubstitute. With no predicate, a <typeparamref name="T"/> that holds <see cref="Arg.AnyType"/>
+/// also matches a value whose type differs only where <see cref="Arg.AnyType"/> is.
+/// </summary>
 internal sealed class PredicateMatcher<T>(Func<T, bool>? predicate, string text, int position) : IArgMatcher
 {
+    private static readonly bool s_anyType = AnyTypes.Contains(typeof(T));
+
     public int Position => position;
 
     public bool Matches(object? value) => value switch
     {
         T typed => Holds(typed),
         null => default(T) is null && Holds(default!),
-        _ => false,
+        _ => predicate is null && s_anyType && AnyTypes.Accepts(typeof(T), value.GetType()),
     };
 
     private bool Holds(T value)
@@ -60,6 +72,90 @@ internal sealed class PredicateMatcher<T>(Func<T, bool>? predicate, string text,
         value is null ? default(T) is null : value is T typed && EqualityComparer<T>.Default.Equals(typed, default!);
 
     public override string ToString() => text;
+}
+
+/// <summary>
+/// <c>Arg.Do</c>: matches what <c>Arg.Any</c> matches, and gives the argument of each matching call
+/// to its action. An argument that is not a <typeparamref name="T"/>, which only a
+/// <see cref="Arg.AnyType"/> match lets through, is not given to the action.
+/// </summary>
+internal sealed class DoMatcher<T>(Action<T> action, string text, int position) : IArgMatcher, IArgAction
+{
+    private readonly PredicateMatcher<T> _any = new(null, text, position);
+
+    public int Position => position;
+
+    public bool Matches(object? value) => _any.Matches(value);
+
+    public bool IsDefaultOfMatchedType(object? value) => _any.IsDefaultOfMatchedType(value);
+
+    public void Invoke(object? value)
+    {
+        if (value is T typed)
+        {
+            action(typed);
+        }
+        else if (value is null && default(T) is null)
+        {
+            action(default!);
+        }
+    }
+
+    public override string ToString() => text;
+}
+
+/// <summary>Matches types where <see cref="Arg.AnyType"/> stands for any type.</summary>
+internal static class AnyTypes
+{
+    public static bool Contains(Type type) =>
+        type == typeof(Arg.AnyType) ||
+        (type.HasElementType && Contains(type.GetElementType()!)) ||
+        (type.IsGenericType && Array.Exists(type.GenericTypeArguments, Contains));
+
+    /// <summary>True when <paramref name="actual"/> is <paramref name="pattern"/> with a type in place of each <see cref="Arg.AnyType"/>.</summary>
+    public static bool Matches(Type pattern, Type actual)
+    {
+        if (pattern == actual || pattern == typeof(Arg.AnyType))
+        {
+            return true;
+        }
+
+        if (pattern.IsArray)
+        {
+            return actual.IsArray && pattern.GetArrayRank() == actual.GetArrayRank() && Matches(pattern.GetElementType()!, actual.GetElementType()!);
+        }
+
+        if (!pattern.IsGenericType || !actual.IsGenericType || pattern.GetGenericTypeDefinition() != actual.GetGenericTypeDefinition())
+        {
+            return false;
+        }
+
+        var patternArguments = pattern.GenericTypeArguments;
+        var actualArguments = actual.GenericTypeArguments;
+        for (var i = 0; i < patternArguments.Length; i++)
+        {
+            if (!Matches(patternArguments[i], actualArguments[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>True when <paramref name="actual"/> or one of its base classes matches <paramref name="pattern"/>.</summary>
+    public static bool Accepts(Type pattern, Type actual)
+    {
+        for (Type? type = actual; type is not null; type = type.BaseType)
+        {
+            if (Matches(pattern, type))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }
 
 /// <summary>Any value, for the arguments of a <c>ForAnyArgs</c> setup or a <c>WithAnyArgs</c> check.</summary>
@@ -94,6 +190,21 @@ internal sealed class CallSpec
 
     public string MemberName { get; }
 
+    /// <summary>True when a matcher, such as <c>Arg.Do</c>, runs an action on each matching call.</summary>
+    public bool HasActions => Array.Exists(_matchers, matcher => matcher is IArgAction);
+
+    /// <summary>Gives each argument of a matching call to the action of its matcher.</summary>
+    public void InvokeActions(CallInfo call)
+    {
+        for (var i = 0; i < _matchers.Length; i++)
+        {
+            if (_matchers[i] is IArgAction action)
+            {
+                action.Invoke(call[i]);
+            }
+        }
+    }
+
     public bool Matches(CallRecord call)
     {
         if (call.MemberId != MemberId || call.Arguments.Count != _matchers.Length || call.TypeArguments.Count != _typeArguments.Length)
@@ -103,7 +214,7 @@ internal sealed class CallSpec
 
         for (var i = 0; i < _typeArguments.Length; i++)
         {
-            if (call.TypeArguments[i] != _typeArguments[i])
+            if (!AnyTypes.Matches(_typeArguments[i], call.TypeArguments[i]))
             {
                 return false;
             }

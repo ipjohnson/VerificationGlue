@@ -30,7 +30,7 @@ public static void Array_setup_over_any(Observations observe)
     observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
 }
 ```
-<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L115-L130' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-setup-over-any' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L117-L132' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-setup-over-any' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 | Call | NSubstitute | VerificationGlue.Mocks |
@@ -63,7 +63,7 @@ calc.Count(Arg.Is<int[]>(candidate => ReferenceEquals(candidate, values))).Retur
 observe.Record("Count(values)", calc.Count(values));
 observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
 ```
-<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L146-L153' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-by-reference' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L148-L155' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-by-reference' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Count(values)` returns 2 and `Count(new[] { 1, 2 })` returns 0 under both libraries.
@@ -80,7 +80,7 @@ calc.Count(Arg.Is<int[]>(candidate => candidate.SequenceEqual(values))).Returns(
 observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
 observe.Record("Count(new[] { 2, 1 })", calc.Count(new[] { 2, 1 }));
 ```
-<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L172-L179' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-by-elements' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L174-L181' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-by-elements' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Count(new[] { 1, 2 })` returns 2 and `Count(new[] { 2, 1 })` returns 0 under both libraries.
@@ -97,7 +97,7 @@ calc.Count(Arg.Is(values)).Returns(2);
 observe.Record("Count(values)", calc.Count(values));
 observe.Record("Count(new[] { 1, 2 })", calc.Count(new[] { 1, 2 }));
 ```
-<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L159-L166' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-arg-is-value' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/NSubstituteComparison/Cases/Matching.cs#L161-L168' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-arg-is-value' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The typed matcher `Arg<int[]>.Is(values)` compares by elements, as a plain array argument does:

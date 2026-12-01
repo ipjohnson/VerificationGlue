@@ -16,8 +16,9 @@
 #   3. samples/VerifyAot, which references only VerificationGlue, publishes under Native AOT with
 #      warnings as errors and runs. It checks that each message has its shape, file and line, at tier 2
 #      and, for its [Verify] methods, at tier 3. The JIT build then runs the same checks;
-#   4. samples/MocksAot, which references only VerificationGlue.Mocks, publishes under Native AOT with
-#      warnings as errors and runs. It checks each part of the NSubstitute-style setup and the typed surface.
+#   4. samples/MocksAot, which references VerificationGlue.Mocks and Microsoft.Extensions.Logging.Abstractions,
+#      publishes under Native AOT with warnings as errors and runs. It checks each part of the NSubstitute-style
+#      setup and the typed surface, and a check of an ILogger<T> with Arg.AnyType.
 #      The JIT build then runs the same checks;
 #   5. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as

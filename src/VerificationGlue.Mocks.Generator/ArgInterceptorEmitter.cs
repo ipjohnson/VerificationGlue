@@ -6,7 +6,7 @@ using CSharpAuthor.Collections;
 namespace VerificationGlue.Mocks.Generator;
 
 /// <summary>
-/// One <c>Arg.Any</c> or <c>Arg.Is</c> call passed directly to a mock member, with the ordinal of
+/// One <c>Arg.Any</c>, <c>Arg.Is</c> or <c>Arg.Do</c> call passed directly to a mock member, with the ordinal of
 /// the parameter it is passed to.
 /// </summary>
 internal sealed record ArgSite(int Position, ArgKind Kind, int Ordinal, int LocationVersion, string LocationData);
@@ -65,6 +65,7 @@ internal static class ArgInterceptorEmitter
             {
                 ArgKind.Any => $"ref T Any_{ordinal}<T>() => ref {Arg}.AnyAt<T>({ordinal});",
                 ArgKind.IsPredicate => $"ref T IsPredicate_{ordinal}<T>(global::System.Func<T, bool> predicate) => ref {Arg}.IsAt<T>({ordinal}, predicate);",
+                ArgKind.Do => $"ref T Do_{ordinal}<T>(global::System.Action<T> action) => ref {Arg}.DoAt<T>({ordinal}, action);",
                 _ => $"ref T IsValue_{ordinal}<T>(T value) => ref {Arg}.IsAt<T>({ordinal}, value);",
             }).Append('\n');
         }

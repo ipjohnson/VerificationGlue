@@ -143,9 +143,13 @@ public static class MockSyntax
             spec = MockContext.EndCapture(adapter);
         }
 
-        return spec is null
-            ? throw Misuse(new MockSetupException("When(...) did not call a member of the mock it was given."))
-            : new WhenCall(adapter, spec);
+        if (spec is null)
+        {
+            throw Misuse(new MockSetupException("When(...) did not call a member of the mock it was given."));
+        }
+
+        adapter.AddArgumentActions(spec);
+        return new WhenCall(adapter, spec);
     }
 
     private static void Bind(Func<CallInfo, object?> response, bool anyArguments = false)

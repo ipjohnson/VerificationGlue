@@ -209,6 +209,46 @@ receipts.When(r => r.Send("ana", Arg.Any<int>())).Do(call => sent.Add(call.ArgAt
 <sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L97-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-when-do-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+## Arg.Do
+
+`Arg.Do` keeps its form. It matches any value and passes the argument of each matching call to its action when the call is made. The call that holds `Arg.Do` sets it up and is not a received call, as in NSubstitute.
+
+<!-- snippet: nsubstitute-arg-do-before -->
+<a id='snippet-nsubstitute-arg-do-before'></a>
+```cs
+var totals = new List<int>();
+receipts.Send("ana", Arg.Do<int>(totals.Add));
+```
+<sup><a href='/samples/MigrateFromNSubstitute/Before/InvoiceTests.cs#L115-L118' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-arg-do-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: nsubstitute-arg-do-after -->
+<a id='snippet-nsubstitute-arg-do-after'></a>
+```cs
+var totals = new List<int>();
+receipts.Send("ana", Arg.Do<int>(totals.Add));
+```
+<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L114-L117' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-arg-do-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+In the typed surface, write `Arg<int>.Do(totals.Add)` in a `Setup()` call.
+
+## Arg.AnyType
+
+`Arg.AnyType` stands for any type in a type argument, as in NSubstitute. It also matches inside another type, such as the formatter of `ILogger.Log<TState>`. A check that an `ILogger<T>` logged an error keeps its form:
+
+<!-- snippet: mocks-any-type-logger -->
+<a id='snippet-mocks-any-type-logger'></a>
+```cs
+var logger = Mock.Of<ILogger<ICalculator>>();
+logger.LogError(new InvalidOperationException("boom"), "Order {Id} failed", 7);
+logger.LogInformation("Order {Id} saved", 8);
+logger.Received(1).Log<Arg.AnyType>(
+    LogLevel.Error, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>());
+```
+<sup><a href='/samples/MocksAot/Program.cs#L95-L101' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-any-type-logger' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
 ## The typed surface
 
 After the move, new tests can use the generated `Setup()` and `Calls()` members, which the compiler checks:
@@ -224,7 +264,7 @@ new Invoice(prices, receipts).Bill("ana", "apple", "pear");
 
 Assert.True(receipts.Calls().Send("ana", 4) == 1);
 ```
-<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L110-L118' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-typed-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L127-L135' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-typed-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 [Choose a setup style](choose-a-setup-style.md) compares the two styles.
@@ -243,7 +283,7 @@ These NSubstitute features have no counterpart in the first release:
 - Class mocks and partial mocks with `ForPartsOf`.
 - Several `Returns` factories in one call.
 - `ThrowsForAnyArgs`, `ThrowsAsyncForAnyArgs`, `ReturnsNullForAnyArgs` and `WhenForAnyArgs`.
-- `Arg.Do` and `Arg.Invoke`. Use `When(...).Do(...)` and read the arguments from `CallInfo`.
+- `Arg.Invoke`. Use `When(...).Do(...)` and call the delegate argument from `CallInfo`.
 
 ## Behaviour that differs
 

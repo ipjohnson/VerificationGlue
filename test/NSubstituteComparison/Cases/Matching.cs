@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+
 namespace NSubstituteComparison.Cases;
 
 [Area("Argument matching", 1)]
@@ -235,5 +237,127 @@ public static class Matching
         observe.TryValue("Add(2, 1)", () => calc.Add(2, 1));
         observe.TryValue("Add(0, 1)", () => calc.Add(0, 1));
         observe.Try("Received(1).Add(Arg.Is<int>(x => 10 / x > 1), 1)", () => calc.Received(1).Add(Arg.Is<int>(x => 10 / x > 1), 1));
+    }
+
+    [Case("Arg.AnyType checks that an ILogger<T> logged an error")]
+    public static void Any_type_checks_a_logger(Observations observe)
+    {
+        var logger = Mock.Of<ILogger<ICalculator>>();
+        logger.LogError(new InvalidOperationException("boom"), "Order {Id} failed", 7);
+        logger.LogInformation("Order {Id} saved", 8);
+
+        observe.Try(
+            "Received(1).Log<Arg.AnyType>(LogLevel.Error, ...)",
+            () => logger.Received(1).Log<Arg.AnyType>(
+                LogLevel.Error, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<InvalidOperationException>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>()));
+        observe.Try(
+            "Received(2).Log<Arg.AnyType>(Arg.Any<LogLevel>(), ...)",
+            () => logger.Received(2).Log<Arg.AnyType>(
+                Arg.Any<LogLevel>(), Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>()));
+        observe.Try(
+            "DidNotReceive().Log<Arg.AnyType>(LogLevel.Warning, ...)",
+            () => logger.DidNotReceive().Log<Arg.AnyType>(
+                LogLevel.Warning, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<Exception?>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>()));
+        observe.Try(
+            "Received().Log<Arg.AnyType>(LogLevel.Error, ..., Arg.Any<ArgumentException>(), ...)",
+            () => logger.Received().Log<Arg.AnyType>(
+                LogLevel.Error, Arg.Any<EventId>(), Arg.Any<Arg.AnyType>(), Arg.Any<ArgumentException>(), Arg.Any<Func<Arg.AnyType, Exception?, string>>()));
+    }
+
+    [Case("Arg.AnyType in a setup matches a generic call for each type argument")]
+    public static void Any_type_in_a_setup(Observations observe)
+    {
+        var converter = Mock.Of<IConverter>();
+        converter.Convert(Arg.Any<Arg.AnyType>()).Returns("any");
+        converter.Convert(Arg.Any<int>()).Returns("int");
+
+        observe.Record("Convert(1)", converter.Convert(1));
+        observe.Record("Convert(\"a\")", converter.Convert("a"));
+        observe.Record("Convert(new List<int>())", converter.Convert(new List<int>()));
+        observe.Try("Received(3).Convert(Arg.Any<Arg.AnyType>())", () => converter.Received(3).Convert(Arg.Any<Arg.AnyType>()));
+        observe.Try("Received(1).Convert(Arg.Any<string>())", () => converter.Received(1).Convert(Arg.Any<string>()));
+    }
+
+    [Case("Arg.Do captures the argument of each matching call")]
+    public static void Do_captures_each_call(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        var seen = new List<int>();
+        calc.Add(Arg.Do<int>(seen.Add), 1);
+
+        calc.Add(4, 1);
+        calc.Add(5, 2);
+        calc.Add(6, 1);
+
+        observe.Record("seen", string.Join(", ", seen));
+        observe.Try("Received(3).Add(Arg.Any<int>(), 1)", () => calc.Received(3).Add(Arg.Any<int>(), 1));
+        observe.Try("Received(2).Add(Arg.Any<int>(), 1)", () => calc.Received(2).Add(Arg.Any<int>(), 1));
+    }
+
+    [Case("A second Arg.Do setup of the same call")]
+    public static void Do_twice(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        var seen = new List<int>();
+        calc.Add(Arg.Do<int>(seen.Add), 1).Returns(3);
+        calc.Add(Arg.Do<int>(seen.Add), 1).Returns(4);
+
+        observe.Record("Add(9, 1)", calc.Add(9, 1));
+        observe.Record("seen", string.Join(", ", seen));
+    }
+
+    [Case("Arg.Do with Returns")]
+    public static void Do_with_returns(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        var seen = new List<int>();
+        calc.Add(Arg.Do<int>(seen.Add), Arg.Any<int>()).Returns(10);
+
+        observe.Record("Add(3, 4)", calc.Add(3, 4));
+        observe.Record("Add(5, 6)", calc.Add(5, 6));
+        observe.Record("seen", string.Join(", ", seen));
+    }
+
+    [Case("Arg.Do reads the argument when the call is made")]
+    public static void Do_at_the_moment_of_the_call(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        var firsts = new List<int>();
+        calc.Count(Arg.Do<int[]>(values => firsts.Add(values[0])));
+
+        var values = new[] { 1, 2 };
+        calc.Count(values);
+        values[0] = 9;
+        calc.Count(values);
+
+        observe.Record("firsts", string.Join(", ", firsts));
+    }
+
+    [Case("Arg.Do in When")]
+    public static void Do_in_when(Observations observe)
+    {
+        var notifier = Mock.Of<INotifier>();
+        var seen = new List<int>();
+        var callbacks = 0;
+        notifier.When(n => n.Notify(Arg.Do<int>(seen.Add))).Do(_ => callbacks++);
+
+        notifier.Notify(3);
+        notifier.Notify(4);
+
+        observe.Record("seen", string.Join(", ", seen));
+        observe.Record("callbacks", callbacks);
+    }
+
+    [Case("Arg.Do in Received")]
+    public static void Do_in_received(Observations observe)
+    {
+        var notifier = Mock.Of<INotifier>();
+        var seen = new List<int>();
+        notifier.Notify(3);
+
+        observe.Try("Received().Notify(Arg.Do<int>(seen.Add))", () => notifier.Received().Notify(Arg.Do<int>(seen.Add)));
+        notifier.Notify(4);
+
+        observe.Record("seen", string.Join(", ", seen));
     }
 }

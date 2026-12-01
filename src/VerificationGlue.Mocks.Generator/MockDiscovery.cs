@@ -12,6 +12,7 @@ internal enum ArgKind
     Any,
     IsPredicate,
     IsValue,
+    Do,
 }
 
 /// <summary>Recognises the runtime's members and the places that name a type to mock. The generator and the analyzer share it.</summary>
@@ -62,13 +63,13 @@ internal static class MockDiscovery
             _ => false,
         };
 
-    /// <summary>A syntax check for <c>Arg.Any</c> or <c>Arg.Is</c> written directly as an argument.</summary>
+    /// <summary>A syntax check for <c>Arg.Any</c>, <c>Arg.Is</c> or <c>Arg.Do</c> written directly as an argument.</summary>
     public static bool IsArgSyntax(SyntaxNode node) =>
         node is InvocationExpressionSyntax { Parent: ArgumentSyntax } invocation &&
         invocation.Expression switch
         {
-            MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Any" or "Is" } => true,
-            SimpleNameSyntax { Identifier.ValueText: "Any" or "Is" } => true,
+            MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Any" or "Is" or "Do" } => true,
+            SimpleNameSyntax { Identifier.ValueText: "Any" or "Is" or "Do" } => true,
             _ => false,
         };
 
@@ -87,6 +88,7 @@ internal static class MockDiscovery
             { Name: "Any", Parameters.Length: 0 } => ArgKind.Any,
             { Name: "Is", Parameters.Length: 1 } when method.Parameters[0].Type.TypeKind == TypeKind.Delegate => ArgKind.IsPredicate,
             { Name: "Is", Parameters.Length: 1 } => ArgKind.IsValue,
+            { Name: "Do", Parameters.Length: 1 } => ArgKind.Do,
             _ => null,
         };
     }
