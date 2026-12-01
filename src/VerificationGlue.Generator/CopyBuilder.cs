@@ -296,8 +296,9 @@ internal sealed class CopyBuilder
 
     /// <summary>
     /// Whether <paramref name="call"/> means the same in the body of a lambda: it awaits nothing,
-    /// declares no variable, passes no argument by reference, and reads no ref local, ref parameter
-    /// or ref struct.
+    /// declares no variable, assigns nothing, passes no argument by reference, and reads no ref local,
+    /// ref parameter or ref struct. An assignment in a lambda does not count for definite
+    /// assignment after it, and a pattern variable declared in it goes out of scope.
     /// </summary>
     private bool CanRunInLambda(ExpressionSyntax call)
     {
@@ -306,8 +307,11 @@ internal sealed class CopyBuilder
             switch (node)
             {
                 case AwaitExpressionSyntax or DeclarationExpressionSyntax or StackAllocArrayCreationExpressionSyntax or
-                    ImplicitStackAllocArrayCreationExpressionSyntax or RefExpressionSyntax:
+                    ImplicitStackAllocArrayCreationExpressionSyntax or RefExpressionSyntax or AssignmentExpressionSyntax or
+                    VariableDesignationSyntax:
                 case ArgumentSyntax argument when !argument.RefKindKeyword.IsKind(SyntaxKind.None):
+                case PrefixUnaryExpressionSyntax prefix when prefix.IsKind(SyntaxKind.PreIncrementExpression) || prefix.IsKind(SyntaxKind.PreDecrementExpression):
+                case PostfixUnaryExpressionSyntax postfix when postfix.IsKind(SyntaxKind.PostIncrementExpression) || postfix.IsKind(SyntaxKind.PostDecrementExpression):
                     return false;
                 case IdentifierNameSyntax name:
                     switch (_model.GetSymbolInfo(name, _token).Symbol)

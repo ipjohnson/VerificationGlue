@@ -908,6 +908,8 @@ Check failed: parsed.Lines.Count == 2
 
 A failure inside a method marked `[VerifyHelper]` gives the line of the failed call after `at`, then each line that called the helper after `called from`, the innermost first. The generator adds the lines at each call, so they appear on the JIT and under Native AOT, at tier 2 and in a tier 3 copy. The helper can be private. [VG0012](../diagnostics/VG0012.md) reports a call whose line the generator cannot add, such as a helper passed as a delegate.
 
+In a tier 3 copy, a call whose value is used, such as `var total = Checked(35);`, adds no line when the call awaits, assigns, increments, declares a variable, passes an argument by `ref`, `out` or `in`, or reads a ref local or a `ref struct`. The copy keeps such a call as written, so it means the same as in the original.
+
 ### A direct call
 
 <!-- snippet: message-helper-direct -->

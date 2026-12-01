@@ -151,6 +151,39 @@ public class HelperSpecs
             }
 
             [Verify]
+            public static void CopyAssignment()
+            {
+                int total;
+                Console.WriteLine(Checked(total = 40));
+                Verify(total == 41);
+            }
+
+            [Verify]
+            public static void CopyCompoundAssignment()
+            {
+                var total = 30;
+                var kept = Checked(total += 10);
+                Verify(total == 41);
+            }
+
+            [Verify]
+            public static void CopyIncrement()
+            {
+                var total = 39;
+                var kept = Checked(++total);
+                Verify(total == 41);
+            }
+
+            [Verify]
+            public static void CopyPattern()
+            {
+                object boxed = 40;
+                var kept = Checked(boxed is int total ? total : 0);
+                total = 40;
+                Verify(total == 41);
+            }
+
+            [Verify]
             public static void CopyConditional()
             {
                 new HelperCases()?.CheckOwnTotal(35);
@@ -313,6 +346,18 @@ public class HelperSpecs
 
         var detail = copy ? "after → 1" : "expected after to equal 2";
         Assert.Equal($"Verify failed: after == 2\n  {detail}\n  at Tests/Helpers.cs:{LineOf("Verify(after == 2);", after: method.Replace("__Verified", "") + "()")}", thrown.Message);
+    }
+
+    [VerifyTest]
+    [Row("CopyAssignment__Verified")]
+    [Row("CopyCompoundAssignment__Verified")]
+    [Row("CopyIncrement__Verified")]
+    [Row("CopyPattern__Verified")]
+    public void A_helper_call_that_a_lambda_cannot_hold_keeps_its_meaning_in_a_copy(string method)
+    {
+        var thrown = Throw(Tier3.Value, method);
+
+        Assert.Equal($"Verify failed: total == 41\n  total → 40\n  at Tests/Helpers.cs:{LineOf("Verify(total == 41);", method.Replace("__Verified", "") + "()")}", thrown.Message);
     }
 
     [VerifyTest]
