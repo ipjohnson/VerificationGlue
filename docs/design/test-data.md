@@ -2,7 +2,7 @@
 
 Status: design. Parent: [tests.md](tests.md). Issues: ipjohnson/VerificationGlue#253 (rows on a test class), ipjohnson/VerificationGlue#260 (tests of a base class), ipjohnson/VerificationGlue#261 (generic tests), ipjohnson/VerificationGlue#268 (a row's display name, skip reason and traits), ipjohnson/VerificationGlue#272 (combined parameter values) and ipjohnson/VerificationGlue#273 (`[RowSource]` on another type, with arguments).
 
-Each of the six issues adds a new way to produce a test from data. This design gives them one identity rule. A test ID is built from the class the test runs on, the method's declared signature, and the data of each dimension in a named segment. No segment comes from a source position, a declaration order or a display name. Every ID that exists today keeps its exact text, because a segment that does not apply is left out.
+Each of the six issues adds a new way to produce a test from data. This design gives them one identity rule. A test ID is built from the class the test runs on, the method's declared signature, and the data of each dimension in a named segment. No segment comes from a source position, a declaration order or a display name. A segment that does not apply is left out, so every ID that exists today keeps its exact text, with one exception. An `#index` ID of a method with more than one source changes from the source's position to the source's name, as "The rule" explains.
 
 ## The rule
 
