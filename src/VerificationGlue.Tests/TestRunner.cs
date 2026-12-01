@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Text;
@@ -423,14 +424,23 @@ internal sealed class TestRunner
         return await binding.Build(new TestContainerContext(scope, null, [], [], null, scope.Output, _cancellationToken));
     }
 
+    /// <summary>
+    /// Runs the middleware and the test under the culture of the narrowest <see cref="CultureAttribute"/>,
+    /// and restores the culture of the test's flow afterwards.
+    /// </summary>
     private static async ValueTask RunMiddlewareAsync(TestContext context, List<Exception> failures)
     {
         var middleware = new List<ITestMiddleware>();
+        CultureAttribute? culture = null;
         foreach (var attribute in context.Attributes)
         {
             if (attribute is UseAttribute use)
             {
                 middleware.Add(use.Create());
+            }
+            else if (attribute is CultureAttribute candidate)
+            {
+                culture = candidate;
             }
         }
 
@@ -442,7 +452,27 @@ internal sealed class TestRunner
             next = () => current.InvokeAsync(context, inner);
         }
 
-        await next();
+        if (culture is null)
+        {
+            await next();
+            return;
+        }
+
+        var formatting = new CultureInfo(culture.Name, useUserOverride: false);
+        var ui = culture.UICulture is { } uiName ? new CultureInfo(uiName, useUserOverride: false) : formatting;
+        var previous = CultureInfo.CurrentCulture;
+        var previousUI = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentCulture = formatting;
+        CultureInfo.CurrentUICulture = ui;
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+            CultureInfo.CurrentUICulture = previousUI;
+        }
     }
 
     /// <summary>

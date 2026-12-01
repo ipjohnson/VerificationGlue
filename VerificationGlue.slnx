@@ -44,6 +44,7 @@
     <Project Path="samples/TestsAspNetCore/TestsAspNetCore.csproj" />
     <Project Path="samples/TestsCi/TestsCi.csproj" />
     <Project Path="samples/TestsContainers/TestsContainers.csproj" />
+    <Project Path="samples/TestsCulture/TestsCulture.csproj" />
     <Project Path="samples/TestsDataRows/TestsDataRows.csproj" />
     <Project Path="samples/TestsDependencyInjection/TestsDependencyInjection.csproj" />
     <Project Path="samples/TestsDependencyModules/TestsDependencyModules.csproj" />
