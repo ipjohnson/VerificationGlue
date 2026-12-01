@@ -62,6 +62,20 @@ internal sealed class PredicateMatcher<T>(Func<T, bool>? predicate, string text,
     public override string ToString() => text;
 }
 
+/// <summary>Any value, for the arguments of a <c>ForAnyArgs</c> setup or a <c>WithAnyArgs</c> check.</summary>
+internal sealed class AnyMatcher : IArgMatcher
+{
+    public static readonly AnyMatcher Instance = new();
+
+    public int Position => -1;
+
+    public bool Matches(object? value) => true;
+
+    public bool IsDefaultOfMatchedType(object? value) => false;
+
+    public override string ToString() => "any";
+}
+
 /// <summary>Which calls a setup, a callback or a check applies to: a member, its type arguments and one matcher per argument.</summary>
 internal sealed class CallSpec
 {
@@ -110,6 +124,14 @@ internal sealed class CallSpec
     {
         var typeArguments = _typeArguments.Length == 0 ? "" : "<" + string.Join(", ", Array.ConvertAll(_typeArguments, type => type.Name)) + ">";
         return MemberName + typeArguments + "(" + string.Join(", ", (object[])_matchers) + ")";
+    }
+
+    /// <summary>A spec for the same member and type arguments that matches any arguments.</summary>
+    public CallSpec ForAnyArguments()
+    {
+        var matchers = new IArgMatcher[_matchers.Length];
+        Array.Fill(matchers, AnyMatcher.Instance);
+        return new CallSpec(MemberId, MemberName, _typeArguments, matchers);
     }
 
     /// <summary>A spec with one matcher per argument, each already in its place, as the typed surface gives them.</summary>

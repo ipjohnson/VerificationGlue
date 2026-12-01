@@ -27,6 +27,8 @@ public interface ICalculator
     ValueTask<int> CountAsync();
 
     Task SaveAsync();
+
+    ValueTask FlushAsync();
 }
 
 public interface ICatalog

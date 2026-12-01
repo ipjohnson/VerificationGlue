@@ -60,6 +60,35 @@ public class InvoiceTests
     }
 
     [Fact]
+    public void Bill_prices_any_item()
+    {
+        var prices = Substitute.For<IPriceList>();
+        var receipts = Substitute.For<IReceipts>();
+
+        #region nsubstitute-any-args-before
+        prices.PriceOf("").ReturnsForAnyArgs(5);
+
+        new Invoice(prices, receipts).Bill("ana", "apple", "pear");
+
+        receipts.ReceivedWithAnyArgs(1).Send("", 0);
+        prices.DidNotReceiveWithAnyArgs().PriceOfAsync("");
+        #endregion
+    }
+
+    [Fact]
+    public async Task BillAsync_passes_on_a_failed_price()
+    {
+        var prices = Substitute.For<IPriceList>();
+        var receipts = Substitute.For<IReceipts>();
+
+        #region nsubstitute-throws-async-before
+        prices.PriceOfAsync("plum").ThrowsAsync(new TimeoutException());
+        #endregion
+
+        await Assert.ThrowsAsync<TimeoutException>(() => new Invoice(prices, receipts).BillAsync("ana", "plum"));
+    }
+
+    [Fact]
     public void Bill_sends_one_receipt()
     {
         var prices = Substitute.For<IPriceList>();

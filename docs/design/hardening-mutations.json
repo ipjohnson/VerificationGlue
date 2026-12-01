@@ -29,8 +29,8 @@
       "kind": "Consume a response during verification",
       "change": "A Received or DidNotReceive check also runs the matching response, so a Returns sequence advances and a Returns factory runs.",
       "file": "src/VerificationGlue.Mocks/MockAdapter.cs",
-      "find": "Check(spec, pending.Min, pending.Max);",
-      "replace": "Check(spec, pending.Min, pending.Max);\n            var checkedCall = new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, (object?[])arguments.Clone());\n            Func<CallInfo, object?>? consumed = null;\n            lock (_gate)\n            {\n                for (var i = _responses.Count - 1; i >= 0; i--)\n                {\n                    if (_responses[i].Spec.Matches(checkedCall))\n                    {\n                        consumed = _responses[i].Response;\n                        break;\n                    }\n                }\n            }\n\n            try\n            {\n                consumed?.Invoke(new CallInfo(arguments, typeArguments));\n            }\n            catch (Exception)\n            {\n            }"
+      "find": "Check(pending.AnyArguments ? spec.ForAnyArguments() : spec, pending.Min, pending.Max);",
+      "replace": "Check(pending.AnyArguments ? spec.ForAnyArguments() : spec, pending.Min, pending.Max);\n            var checkedCall = new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, (object?[])arguments.Clone());\n            Func<CallInfo, object?>? consumed = null;\n            lock (_gate)\n            {\n                for (var i = _responses.Count - 1; i >= 0; i--)\n                {\n                    if (_responses[i].Spec.Matches(checkedCall))\n                    {\n                        consumed = _responses[i].Response;\n                        break;\n                    }\n                }\n            }\n\n            try\n            {\n                consumed?.Invoke(new CallInfo(arguments, typeArguments));\n            }\n            catch (Exception)\n            {\n            }"
     },
     {
       "id": "MUT-05",

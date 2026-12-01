@@ -135,6 +135,56 @@ prices.PriceOf("plum").Throws(new KeyNotFoundException());
 <sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L53-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-throws-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+## ThrowsAsync
+
+<!-- snippet: nsubstitute-throws-async-before -->
+<a id='snippet-nsubstitute-throws-async-before'></a>
+```cs
+prices.PriceOfAsync("plum").ThrowsAsync(new TimeoutException());
+```
+<sup><a href='/samples/MigrateFromNSubstitute/Before/InvoiceTests.cs#L84-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-throws-async-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: nsubstitute-throws-async-after -->
+<a id='snippet-nsubstitute-throws-async-after'></a>
+```cs
+prices.PriceOfAsync("plum").ThrowsAsync(new TimeoutException());
+```
+<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L83-L85' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-throws-async-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ThrowsAsync` makes the call return a faulted task, so the exception surfaces when the caller awaits it. It works on `Task`, `Task<T>`, `ValueTask` and `ValueTask<T>` members, and takes an exception, a factory that reads the call's arguments, or an exception type such as `ThrowsAsync<TimeoutException>()`.
+
+## ReturnsForAnyArgs and ReceivedWithAnyArgs
+
+<!-- snippet: nsubstitute-any-args-before -->
+<a id='snippet-nsubstitute-any-args-before'></a>
+```cs
+prices.PriceOf("").ReturnsForAnyArgs(5);
+
+new Invoice(prices, receipts).Bill("ana", "apple", "pear");
+
+receipts.ReceivedWithAnyArgs(1).Send("", 0);
+prices.DidNotReceiveWithAnyArgs().PriceOfAsync("");
+```
+<sup><a href='/samples/MigrateFromNSubstitute/Before/InvoiceTests.cs#L68-L75' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-any-args-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: nsubstitute-any-args-after -->
+<a id='snippet-nsubstitute-any-args-after'></a>
+```cs
+prices.PriceOf("").ReturnsForAnyArgs(5);
+
+new Invoice(prices, receipts).Bill("ana", "apple", "pear");
+
+receipts.ReceivedWithAnyArgs(1).Send("", 0);
+prices.DidNotReceiveWithAnyArgs().PriceOfAsync("");
+```
+<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L67-L74' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-any-args-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ReturnsForAnyArgs`, `ReceivedWithAnyArgs` and `DidNotReceiveWithAnyArgs` ignore the arguments written in the call, matchers included. They still keep the type arguments of a generic method.
+
 ## When and Do
 
 <!-- snippet: nsubstitute-when-do-before -->
@@ -143,7 +193,7 @@ prices.PriceOf("plum").Throws(new KeyNotFoundException());
 var sent = new List<int>();
 receipts.When(r => r.Send("ana", Arg.Any<int>())).Do(call => sent.Add(call.ArgAt<int>(1)));
 ```
-<sup><a href='/samples/MigrateFromNSubstitute/Before/InvoiceTests.cs#L69-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-when-do-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromNSubstitute/Before/InvoiceTests.cs#L98-L101' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-when-do-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: nsubstitute-when-do-after -->
@@ -152,7 +202,7 @@ receipts.When(r => r.Send("ana", Arg.Any<int>())).Do(call => sent.Add(call.ArgAt
 var sent = new List<int>();
 receipts.When(r => r.Send("ana", Arg.Any<int>())).Do(call => sent.Add(call.ArgAt<int>(1)));
 ```
-<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L68-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-when-do-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L97-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-when-do-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## The typed surface
@@ -170,7 +220,7 @@ new Invoice(prices, receipts).Bill("ana", "apple", "pear");
 
 Assert.True(receipts.Calls().Send("ana", 4) == 1);
 ```
-<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L81-L89' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-typed-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L110-L118' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-typed-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 [Choose a setup style](choose-a-setup-style.md) compares the two styles.
@@ -179,15 +229,16 @@ Assert.True(receipts.Calls().Send("ana", 4) == 1);
 
 The generator reports two mistakes that NSubstitute finds only at run time, or not at all:
 
-- [VGM0005](../diagnostics/VGM0005.md): `Returns` or `Throws` on a value that is not a mock call, such as `"abc".Length.Returns(3)`. Under NSubstitute that line rebinds the mock call before it without an error.
+- [VGM0005](../diagnostics/VGM0005.md): `Returns`, `ReturnsForAnyArgs`, `Throws` or `ThrowsAsync` on a value that is not a mock call, such as `"abc".Length.Returns(3)`. Under NSubstitute that line rebinds the mock call before it without an error. It also reports a `Received`, `DidNotReceive` or `WithAnyArgs` check that no mock call follows directly, such as `calc.Received();` on its own line.
 - [VGM0002](../diagnostics/VGM0002.md): an `Arg` matcher that is not an argument of a mock call, such as one stored in a local.
 
 ## Not supported yet
 
 These NSubstitute features have no counterpart in the first release:
 
-- Class mocks, `ReturnsForAnyArgs`, `Received.InOrder` and partial mocks with `ForPartsOf`.
-- Several `Returns` factories in one call, and `ThrowsAsync`. Return a faulted task with `Returns(Task.FromException<T>(...))` instead.
+- Class mocks, `Received.InOrder` and partial mocks with `ForPartsOf`.
+- Several `Returns` factories in one call.
+- `ThrowsForAnyArgs`, `ThrowsAsyncForAnyArgs`, `ReturnsNullForAnyArgs` and `WhenForAnyArgs`.
 - `Arg.Do` and `Arg.Invoke`. Use `When(...).Do(...)` and read the arguments from `CallInfo`.
 
 ## Behaviour that differs

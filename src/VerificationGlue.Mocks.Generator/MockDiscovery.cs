@@ -91,11 +91,19 @@ internal static class MockDiscovery
         };
     }
 
-    /// <summary>True for <c>Returns</c> and <c>Throws</c>, which apply to the mock call before them.</summary>
+    /// <summary>True for <c>Returns</c>, <c>ReturnsForAnyArgs</c>, <c>Throws</c> and <c>ThrowsAsync</c>, which apply to the mock call before them.</summary>
     public static bool IsSetup(IMethodSymbol method)
     {
         var definition = method.ReducedFrom ?? method;
-        return definition.Name is "Returns" or "Throws" && IsRuntimeType(definition.ContainingType, "MockSyntax");
+        return definition.Name is "Returns" or "ReturnsForAnyArgs" or "Throws" or "ThrowsAsync" && IsRuntimeType(definition.ContainingType, "MockSyntax");
+    }
+
+    /// <summary>True for <c>Received</c>, <c>DidNotReceive</c> and their <c>WithAnyArgs</c> forms, which check the next call on the mock.</summary>
+    public static bool IsCheck(IMethodSymbol method)
+    {
+        var definition = method.ReducedFrom ?? method;
+        return definition.Name is "Received" or "DidNotReceive" or "ReceivedWithAnyArgs" or "DidNotReceiveWithAnyArgs" &&
+            IsRuntimeType(definition.ContainingType, "MockSyntax");
     }
 
     /// <summary>A member a generated mock implements and records: an instance member of an interface.</summary>

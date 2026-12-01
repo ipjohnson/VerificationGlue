@@ -24,8 +24,59 @@ public static class MockSyntax
     /// <summary>Makes the mock call before this one return a completed value task with <paramref name="value"/>.</summary>
     public static void Returns<T>(this ValueTask<T> call, T value) => Bind(_ => new ValueTask<T>(value));
 
+    /// <summary>Makes the member of the mock call before this one return <paramref name="value"/> for any arguments.</summary>
+    public static void ReturnsForAnyArgs<T>(this T call, T value) => Bind(_ => value, anyArguments: true);
+
+    /// <summary>Makes the member of the mock call before this one return each value in turn for any arguments, repeating the last.</summary>
+    public static void ReturnsForAnyArgs<T>(this T call, T first, params T[] then) => Bind(Responses.Sequence(first, then), anyArguments: true);
+
+    /// <summary>Makes the member of the mock call before this one return the result of <paramref name="factory"/> for any arguments.</summary>
+    public static void ReturnsForAnyArgs<T>(this T call, Func<CallInfo, T> factory) => Bind(info => factory(info), anyArguments: true);
+
+    /// <summary>Makes the member of the mock call before this one return a completed task with <paramref name="value"/> for any arguments.</summary>
+    public static void ReturnsForAnyArgs<T>(this Task<T> call, T value) => Bind(_ => Task.FromResult(value), anyArguments: true);
+
+    /// <summary>Makes the member of the mock call before this one return a completed value task with <paramref name="value"/> for any arguments.</summary>
+    public static void ReturnsForAnyArgs<T>(this ValueTask<T> call, T value) => Bind(_ => new ValueTask<T>(value), anyArguments: true);
+
     /// <summary>Makes the mock call before this one throw <paramref name="exception"/>.</summary>
     public static void Throws<T>(this T call, Exception exception) => Bind(_ => throw exception);
+
+    /// <summary>Makes the mock call before this one return a task faulted with <paramref name="exception"/>.</summary>
+    public static void ThrowsAsync(this Task call, Exception exception) => Bind(_ => new AsyncFault(exception));
+
+    /// <summary>Makes the mock call before this one return a task faulted with <paramref name="exception"/>.</summary>
+    public static void ThrowsAsync<T>(this Task<T> call, Exception exception) => Bind(_ => new AsyncFault(exception));
+
+    /// <summary>Makes the mock call before this one return a task faulted with a new <typeparamref name="TException"/> on each call.</summary>
+    public static void ThrowsAsync<TException>(this Task call)
+        where TException : Exception, new() => Bind(_ => new AsyncFault(new TException()));
+
+    /// <summary>Makes the mock call before this one return a task faulted with the exception <paramref name="createException"/> returns.</summary>
+    public static void ThrowsAsync(this Task call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
+
+    /// <summary>Makes the mock call before this one return a task faulted with the exception <paramref name="createException"/> returns.</summary>
+    public static void ThrowsAsync<T>(this Task<T> call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
+
+    /// <summary>Makes the mock call before this one return a value task faulted with <paramref name="exception"/>.</summary>
+    public static void ThrowsAsync(this ValueTask call, Exception exception) => Bind(_ => new AsyncFault(exception));
+
+    /// <summary>Makes the mock call before this one return a value task faulted with <paramref name="exception"/>.</summary>
+    public static void ThrowsAsync<T>(this ValueTask<T> call, Exception exception) => Bind(_ => new AsyncFault(exception));
+
+    /// <summary>Makes the mock call before this one return a value task faulted with a new <typeparamref name="TException"/> on each call.</summary>
+    public static void ThrowsAsync<TException>(this ValueTask call)
+        where TException : Exception, new() => Bind(_ => new AsyncFault(new TException()));
+
+    /// <summary>Makes the mock call before this one return a value task faulted with a new <typeparamref name="TException"/> on each call.</summary>
+    public static void ThrowsAsync<T, TException>(this ValueTask<T> call)
+        where TException : Exception, new() => Bind(_ => new AsyncFault(new TException()));
+
+    /// <summary>Makes the mock call before this one return a value task faulted with the exception <paramref name="createException"/> returns.</summary>
+    public static void ThrowsAsync(this ValueTask call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
+
+    /// <summary>Makes the mock call before this one return a value task faulted with the exception <paramref name="createException"/> returns.</summary>
+    public static void ThrowsAsync<T>(this ValueTask<T> call, Func<CallInfo, Exception> createException) => Bind(info => new AsyncFault(createException(info)));
 
     /// <summary>Makes the next call on <paramref name="mock"/> in this flow check that it was received at least once.</summary>
     public static T Received<T>(this T mock)
@@ -48,6 +99,27 @@ public static class MockSyntax
     public static T DidNotReceive<T>(this T mock)
         where T : class => CheckNext(mock, 0, 0);
 
+    /// <summary>Makes the next call on <paramref name="mock"/> in this flow check that its member was received at least once, with any arguments.</summary>
+    public static T ReceivedWithAnyArgs<T>(this T mock)
+        where T : class => CheckNext(mock, 1, int.MaxValue, anyArguments: true);
+
+    /// <summary>Makes the next call on <paramref name="mock"/> in this flow check that its member was received exactly <paramref name="count"/> times, with any arguments.</summary>
+    public static T ReceivedWithAnyArgs<T>(this T mock, int count)
+        where T : class
+    {
+        if (count < 0)
+        {
+            MockContext.Clear();
+            throw new ArgumentOutOfRangeException(nameof(count), count, "The count cannot be negative.");
+        }
+
+        return CheckNext(mock, count, count, anyArguments: true);
+    }
+
+    /// <summary>Makes the next call on <paramref name="mock"/> in this flow check that its member was never received, with any arguments.</summary>
+    public static T DidNotReceiveWithAnyArgs<T>(this T mock)
+        where T : class => CheckNext(mock, 0, 0, anyArguments: true);
+
     /// <summary>Selects the call <paramref name="call"/> makes on <paramref name="mock"/>, for a callback added with <see cref="WhenCall.Do"/>.</summary>
     public static WhenCall When<T>(this T mock, Action<T> call)
         where T : class
@@ -69,12 +141,12 @@ public static class MockSyntax
             : new WhenCall(adapter, spec);
     }
 
-    private static void Bind(Func<CallInfo, object?> response)
+    private static void Bind(Func<CallInfo, object?> response, bool anyArguments = false)
     {
         var last = MockContext.TakeLastCall() ?? throw Misuse(new MockSetupException(
             "Returns or Throws was called, but no mock call came before it in this async flow. " +
             "Call it directly on a mock call, such as calc.Add(1, 2).Returns(3)."));
-        last.Adapter.BindResponse(last.Record, last.Spec, response);
+        last.Adapter.BindResponse(last.Record, anyArguments ? last.Spec.ForAnyArguments() : last.Spec, response);
     }
 
     /// <summary>Clears the flow's pending state, so the next mock operation starts from nothing, and returns <paramref name="exception"/> to throw.</summary>
@@ -84,15 +156,25 @@ public static class MockSyntax
         return exception;
     }
 
-    private static T CheckNext<T>(T mock, int min, int max)
+    private static T CheckNext<T>(T mock, int min, int max, bool anyArguments = false)
         where T : class
     {
-        MockContext.SetPendingCheck(AdapterOf(mock), min, max);
+        MockContext.SetPendingCheck(AdapterOf(mock), min, max, anyArguments);
         return mock;
     }
 
     private static MockAdapter AdapterOf(object mock) =>
         mock is IMock generated ? generated.Adapter : throw Misuse(MockAdapter.NotAMock(mock));
+}
+
+/// <summary>
+/// The response of a <c>ThrowsAsync</c> setup. The adapter returns a task of the member's own return
+/// type, faulted with <see cref="Exception"/>, so a setup made through a non-generic <see cref="Task"/>
+/// receiver also fits a <see cref="Task{TResult}"/> member.
+/// </summary>
+internal sealed class AsyncFault(Exception exception)
+{
+    public Exception Exception { get; } = exception;
 }
 
 /// <summary>A call selected with <see cref="MockSyntax.When{T}"/>.</summary>

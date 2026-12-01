@@ -59,8 +59,17 @@ internal static class MockDiagnostics
 
     public static readonly DiagnosticDescriptor SetupWithoutMockCall = new(
         id: "VGM0005",
-        title: "Setup is not on a mock call",
+        title: "Setup or check is not on a mock call",
         messageFormat: "'{0}' is not a call to a mock member, so {1} would apply to whichever mock call came before it",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGM0005.md");
+
+    public static readonly DiagnosticDescriptor CheckWithoutMockCall = new(
+        id: "VGM0005",
+        title: "Setup or check is not on a mock call",
+        messageFormat: "'{0}' is not followed directly by a call to a mock member, so {1} would check whichever call the mock receives next",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,

@@ -3,7 +3,7 @@ using VerificationGlue.Mocks;
 namespace Hardening.Specs.Mocks;
 
 #pragma warning disable VGM0002 // The cases abandon matchers on purpose.
-#pragma warning disable VGM0005 // The cases call Returns with no mock call on purpose.
+#pragma warning disable VGM0005 // The cases call Returns with no mock call, and leave checks with no mock call after them, on purpose.
 
 /// <summary>
 /// The misuse set of docs/design/hardening.md, step 3: deliberate misuse that the generated

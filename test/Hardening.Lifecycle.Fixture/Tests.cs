@@ -151,7 +151,9 @@ public sealed partial class StaleState
         _ = Arg.Any<int>();
         _ = Arg.Any<int>();
 #pragma warning restore VGM0002
+#pragma warning disable VGM0005 // The check is left pending on purpose.
         shared.Received();
+#pragma warning restore VGM0005
         throw new InvalidOperationException("A left pending state.");
     }
 

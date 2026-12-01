@@ -64,6 +64,8 @@ Throws<ArgumentOutOfRangeException>(() => { _ = calc.ComputeAsync(-1); });
 <sup><a href='/samples/MocksGuide/AsyncMembers.cs#L52-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-async-faulted' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+`calc.ComputeAsync(0).ThrowsAsync(new TimeoutException())` returns the same faulted task as the first line. It works on `Task`, `Task<T>`, `ValueTask` and `ValueTask<T>` members.
+
 ## Await inside a setup
 
 The link between a mock call and its `Returns` is kept in an `AsyncLocal`, so it survives an `await` in the argument:
