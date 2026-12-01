@@ -93,7 +93,7 @@ public sealed partial class ShopApiEntry;
 <sup><a href='/samples/TestsAspNetCore/ShopApiEntry.cs#L1-L8' title='Snippet source file'>snippet source</a> | <a href='#snippet-name-the-app' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The generator in the package makes `ShopApiEntry` implement `IWebAppEntry`. The generated code calls the app's entry point with no reflection. [Generated entry types](generated/web-app-entry.md) shows it. If the generator cannot find the entry point, it reports [VGA0001](../diagnostics/VGA0001.md). A class that is not partial, is generic or is nested gets [VGA0002](../diagnostics/VGA0002.md).
+The generator in the package makes `ShopApiEntry` implement `IWebAppEntry`. On .NET 10 the generated code calls the app's entry point with no reflection. On .NET 8 it finds the entry point by constant names, which Native AOT keeps. [Generated entry types](generated/web-app-entry.md) shows both. If the generator cannot find the entry point, it reports [VGA0001](../diagnostics/VGA0001.md). A class that is not partial, is generic or is nested gets [VGA0002](../diagnostics/VGA0002.md).
 
 ## Write a test
 

@@ -19,10 +19,13 @@
 #   5. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as
 #      errors and runs its tests from the published binary. The JIT build then runs them;
-#   6. VerificationGlue, VerificationGlue.Mocks, VerificationGlue.Tests and VerificationGlue.Tests.DependencyInjection
-#      have net10.0 and net8.0 assets, and the four samples above build with warnings as errors and run on
-#      net8.0 with C# 12;
-#   7. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007.
+#   6. samples/AppTestsAot, a test project that references VerificationGlue.Tests.AspNetCore and the app
+#      in samples/AppTestsAot/Shop, publishes under Native AOT with warnings as errors and runs its app
+#      tests on TestServer and Kestrel from the published binary. The JIT build then runs them;
+#   7. all five packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
+#      TestHost of each framework, and the five samples above build with warnings as errors and run on
+#      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
+#   8. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007.
 # Extra arguments are passed to dotnet pack, for example -p:VersionSuffix=ci.42 or --no-build.
 # NATIVE_AOT=false skips each Native AOT publish and run, for a platform where the supported matrix in
 # docs/design/hardening.md has no Native AOT. The JIT builds still run.
@@ -69,6 +72,7 @@ for framework in net10.0 net8.0; do
   expect_entry VerificationGlue.Mocks "lib/$framework/VerificationGlue.Mocks.dll"
   expect_entry VerificationGlue.Tests "lib/$framework/VerificationGlue.Tests.dll"
   expect_entry VerificationGlue.Tests.DependencyInjection "lib/$framework/VerificationGlue.Tests.DependencyInjection.dll"
+  expect_entry VerificationGlue.Tests.AspNetCore "lib/$framework/VerificationGlue.Tests.AspNetCore.dll"
 done
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.Generator.dll"
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.CodeFixes.dll"
@@ -83,7 +87,6 @@ expect_entry VerificationGlue.Tests "build/VerificationGlue.Tests.props"
 expect_entry VerificationGlue.Tests "build/VerificationGlue.Tests.targets"
 expect_entry VerificationGlue.Tests "README.md"
 expect_entry VerificationGlue.Tests "llms.txt"
-expect_entry VerificationGlue.Tests.AspNetCore "lib/net10.0/VerificationGlue.Tests.AspNetCore.dll"
 expect_entry VerificationGlue.Tests.AspNetCore "analyzers/dotnet/cs/VerificationGlue.Tests.AspNetCore.Generator.dll"
 expect_entry VerificationGlue.Tests.AspNetCore "README.md"
 expect_entry VerificationGlue.Tests.AspNetCore "llms.txt"
@@ -118,7 +121,8 @@ expect_dependency VerificationGlue.Tests.AspNetCore VerificationGlue.Tests "\[$v
 unzip -p "$feed/VerificationGlue.Tests.AspNetCore.$version.nupkg" VerificationGlue.Tests.AspNetCore.nuspec \
   | grep '<frameworkReference name="Microsoft.AspNetCore.App"' > /dev/null \
   || fail "VerificationGlue.Tests.AspNetCore has no framework reference to Microsoft.AspNetCore.App"
-expect_dependency VerificationGlue.Tests.AspNetCore Microsoft.AspNetCore.TestHost '[^"]*'
+expect_dependency VerificationGlue.Tests.AspNetCore Microsoft.AspNetCore.TestHost '10\.0\.0'
+expect_dependency VerificationGlue.Tests.AspNetCore Microsoft.AspNetCore.TestHost '8\.0\.0'
 expect_dependency VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests "\[$version\]"
 expect_dependency VerificationGlue.Tests.DependencyInjection Microsoft.Extensions.DependencyInjection '[^"]*'
 for package in $packages; do
@@ -134,7 +138,7 @@ write_sample() {
   local dir="$1"
   local name="${2:-PackageConsumer}"
   mkdir -p "$dir"
-  cp "$root/samples/$name/"* "$dir/"
+  cp -R "$root/samples/$name/." "$dir/"
   cp "$root/global.json" "$dir/"
   cat > "$dir/NuGet.config" <<CONFIG
 <?xml version="1.0" encoding="utf-8"?>
@@ -272,6 +276,34 @@ fi
 dotnet build "$modules/ModulesConsumer.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$modules/bin/Release/net10.0/ModulesConsumer" || fail "the ModulesConsumer tests failed on the JIT"
 
+# Publishes samples/AppTestsAot in $1 under Native AOT and runs its tests, then builds it for $2 and runs them on the JIT.
+app_tests() {
+  local dir="$1" framework="$2"
+  if [ "$native_aot" = true ]; then
+    # On net8.0 the test project gets the netstandard2.0 asset of Microsoft.Testing.Platform, whose code
+    # raises IL3000 and IL2104 under Native AOT. Those two stay warnings, and every warning of the
+    # publish must come from that assembly.
+    local allowed=()
+    if [ "$framework" = net8.0 ]; then allowed=(-warnnotaserror:IL3000,IL2104); fi
+    dotnet publish "$dir/Tests/AppTestsAot.csproj" -c Release -warnaserror ${allowed[@]+"${allowed[@]}"} \
+      -p:VerificationGlueVersion="$version" -o "$dir/publish" 2>&1 | tee "$dir/publish.log"
+    if grep -E "warning IL[0-9]+" "$dir/publish.log" | grep -v "Microsoft.Testing.Platform" > /dev/null; then
+      fail "the Native AOT publish of AppTestsAot for $framework has a warning outside Microsoft.Testing.Platform"
+    fi
+    [ -x "$dir/publish/AppTestsAot" ] || [ -f "$dir/publish/AppTestsAot.exe" ] \
+      || fail "the Native AOT publish of AppTestsAot for $framework produced no executable"
+    "$dir/publish/AppTestsAot" || fail "the app tests failed under Native AOT on $framework"
+    "$dir/publish/AppTestsAot" --list-tests | grep -q "found 4 test(s)" \
+      || fail "the Native AOT binary of AppTestsAot for $framework did not list 4 tests"
+  fi
+  dotnet build "$dir/Tests/AppTestsAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
+  "$dir/Tests/bin/Release/$framework/AppTestsAot" || fail "the app tests failed on the JIT on $framework"
+}
+
+echo "== App tests"
+write_sample "$work/app-tests-aot" AppTestsAot
+app_tests "$work/app-tests-aot" net10.0
+
 echo "== net8.0"
 # Each sample gets its own copy, so the net8.0 restore does not replace the net10.0 one above.
 # Without the repository's Directory.Build.props a net8.0 build compiles with C# 12, the default for .NET 8.
@@ -286,6 +318,14 @@ for name in PackageConsumer VerifyAot MocksAot ModulesConsumer; do
   [ -f "$net8/bin/Release/net8.0/$name.dll" ] || fail "the net8.0 build of $name produced no $name.dll"
   "$net8/bin/Release/net8.0/$name" || fail "$name failed on .NET 8"
 done
+net8="$work/net8/AppTestsAot"
+write_sample "$net8" AppTestsAot
+for project in "$net8/Tests/AppTestsAot.csproj" "$net8/Shop/AotShop.csproj"; do
+  sed -i.bak 's|<TargetFramework>net10.0</TargetFramework>|<TargetFramework>net8.0</TargetFramework>|' "$project"
+  rm "$project.bak"
+  grep -q '<TargetFramework>net8.0</TargetFramework>' "$project" || fail "the net8.0 copy of $project does not target net8.0"
+done
+app_tests "$net8" net8.0
 
 echo "== Mismatched VerificationGlue version"
 # A separate artifacts path keeps this build from overwriting src/VerificationGlue/bin.

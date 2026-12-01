@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <!-- The app that test/VerificationGlue.Tests.AspNetCore.Fixture starts for each test. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>$(VerificationGlueTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>FixtureShop</AssemblyName>
     <RootNamespace>FixtureShop</RootNamespace>

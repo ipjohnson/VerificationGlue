@@ -62,9 +62,13 @@ public sealed class EntryGenerator : IIncrementalGenerator
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToArray()));
 
-        context.RegisterSourceOutput(entries.Combine(apps).Combine(referenced), static (output, input) =>
+        // The lookup runs on each edit, but its result only changes with the target framework.
+        var hasUnsafeAccessorType = context.CompilationProvider
+            .Select(static (compilation, _) => compilation.GetTypeByMetadataName(EntryEmitter.UnsafeAccessorTypeAttribute) is not null);
+
+        context.RegisterSourceOutput(entries.Combine(apps).Combine(referenced).Combine(hasUnsafeAccessorType), static (output, input) =>
         {
-            var ((entry, found), referencedAssemblies) = input;
+            var (((entry, found), referencedAssemblies), unsafeAccessorType) = input;
             if (entry.Problem is not null)
             {
                 output.ReportDiagnostic(Diagnostic.Create(Diagnostics.InvalidEntryClass, entry.ClassLocation.ToLocation(), entry.Name, entry.Problem));
@@ -82,7 +86,7 @@ public sealed class EntryGenerator : IIncrementalGenerator
                 return;
             }
 
-            output.AddSource(EntryEmitter.HintName(entry), EntryEmitter.Emit(entry, app.EntryPoint));
+            output.AddSource(EntryEmitter.HintName(entry), EntryEmitter.Emit(entry, app.EntryPoint, unsafeAccessorType));
         });
     }
 

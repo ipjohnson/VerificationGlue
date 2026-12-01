@@ -17,6 +17,10 @@ internal static class Fixture
     private const string Executable = "VerificationGlue.Tests.AspNetCore.Fixture";
     private static readonly string s_configuration = typeof(Fixture).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
         .Single(attribute => attribute.Key == "VerificationGlue.Configuration").Value!;
+
+    /// <summary>The framework of these specs. The fixture and its apps are built for it.</summary>
+    private static readonly string s_targetFramework = typeof(Fixture).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+        .Single(attribute => attribute.Key == "VerificationGlue.TargetFramework").Value!;
     private static readonly Lazy<string> s_output = new(Build, LazyThreadSafetyMode.ExecutionAndPublication);
     private static readonly Lazy<FixtureRun> s_run = new(() => Run(s_output.Value), LazyThreadSafetyMode.ExecutionAndPublication);
     private static readonly Lazy<FixtureRun> s_serialRun = new(RunWithoutDynamicCode, LazyThreadSafetyMode.ExecutionAndPublication);
@@ -36,7 +40,7 @@ internal static class Fixture
         var project = Path.Combine(FindRoot(), "test", "VerificationGlue.Tests.AspNetCore.Fixture");
         var build = Process("dotnet", project, ["build", "-c", s_configuration]);
         Assert.True(build.ExitCode == 0, "dotnet build of the fixture failed:\n" + build.Output);
-        return Path.Combine(project, "bin", s_configuration, "net10.0");
+        return Path.Combine(project, "bin", s_configuration, s_targetFramework);
     }
 
     /// <summary>
@@ -129,6 +133,7 @@ internal static class Fixture
         }
 
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
+        start.Environment["VerificationGlueTargetFramework"] = s_targetFramework;
         if (log is not null)
         {
             start.Environment["VG_ASPNET_FIXTURE_LOG"] = log;

@@ -6,7 +6,7 @@
     app serves GET /now from the IClock of AppClock, so a test can check that its mock reached the app.
   -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>$(VerificationGlueTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
