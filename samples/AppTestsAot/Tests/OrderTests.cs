@@ -1,0 +1,56 @@
+using System.Net.Http.Json;
+using AotShop;
+using VerificationGlue.Mocks;
+using VerificationGlue.Tests;
+using VerificationGlue.Tests.AspNetCore;
+using static VerificationGlue.VerifySyntax;
+
+namespace AppTestsAot;
+
+[WebAppEntry("AotShop")]
+public sealed partial class AotShopEntry;
+
+[WebApp<AotShopEntry>]
+public partial class OrderTests
+{
+    [VerifyTest]
+    public async Task Post_stamps_the_order_with_the_clock(HttpClient client, [Mock] IClock clock)
+    {
+        clock.Now.Returns(new DateTime(2026, 11, 17));
+
+        var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2), ShopJson.Default.CreateOrder);
+        var order = await response.Content.ReadFromJsonAsync(ShopJson.Default.Order);
+
+        Verify(response.IsSuccessStatusCode);
+        Verify(order!.Created == new DateTime(2026, 11, 17));
+    }
+
+    [VerifyTest]
+    public async Task Post_saves_the_order_in_the_store(HttpClient client, IOrderStore store)
+    {
+        await client.PostAsJsonAsync("/orders", new CreateOrder(3), ShopJson.Default.CreateOrder);
+
+        Verify(store.Orders is [{ Id: 1, Quantity: 3 }]);
+    }
+
+    [VerifyTest]
+    public async Task Each_test_gets_its_own_app(HttpClient client)
+    {
+        var orders = await client.GetFromJsonAsync("/orders", ShopJson.Default.OrderArray);
+
+        Verify(orders is { Length: 0 });
+    }
+
+    [VerifyTest]
+    [Kestrel]
+    public async Task Post_on_a_real_port_stamps_the_order_with_the_clock(HttpClient client, [Mock] IClock clock)
+    {
+        clock.Now.Returns(new DateTime(2026, 11, 18));
+
+        var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2), ShopJson.Default.CreateOrder);
+        var order = await response.Content.ReadFromJsonAsync(ShopJson.Default.Order);
+
+        Verify(client.BaseAddress!.Host == "127.0.0.1");
+        Verify(order!.Created == new DateTime(2026, 11, 18));
+    }
+}

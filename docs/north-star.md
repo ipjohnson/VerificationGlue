@@ -77,7 +77,7 @@ The props that `VerificationGlue` and `VerificationGlue.Mocks` need ship in `bui
 
 ## Decisions taken
 
-- Target net10.0 and net8.0. On net8.0 the test framework uses the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` targets net10.0 only.
+- Target net10.0 and net8.0. On net8.0 the test framework uses the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` depends on the TestHost of the app's framework, 10.0.0 on net10.0 and 8.0.0 on net8.0.
 - `VerificationGlue.Tests` builds against the MTP 3 previews from Phase 1. 1.0.0 of `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` ships only after MTP 3 is stable. Until then `VerificationGlue` and `VerificationGlue.Mocks` release as 0.x.
 - Tier 3 stays opt-in until breakpoint binding and stepping pass in every advertised IDE and a separately user-approved total added cold-build budget passes at 100,000 calls. Report the matched generator-off baseline ratio too. Missing budget approval is not a pass; documented Hot Reload limitations alone do not block the gate.
 - Phase 0 evidence pins the .NET 10 SDK, MTP 3, IDE and IDE-plugin versions and covers discovery, UID-filtered runs, navigation/debugging and warning-free Native AOT execution. Record the combined results and supported limitations in `docs/research/ide-report.md` before making release promises; the MTP 2.5.3 spike is historical evidence only.

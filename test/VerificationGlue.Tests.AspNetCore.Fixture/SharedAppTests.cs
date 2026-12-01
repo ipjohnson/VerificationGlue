@@ -102,7 +102,7 @@ public partial class OtherSharedAssemblyTests
 public static class AppLog
 {
     private static readonly string? s_path = Environment.GetEnvironmentVariable("VG_ASPNET_FIXTURE_LOG");
-    private static readonly Lock s_lock = new();
+    private static readonly object s_lock = new();
     private static readonly ConditionalWeakTable<object, StrongBox<int>> s_ids = new();
     private static int s_next;
 

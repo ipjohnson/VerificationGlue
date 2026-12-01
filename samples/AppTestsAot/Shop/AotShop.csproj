@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    The app that samples/AppTestsAot/Tests tests. It is written for Native AOT: a slim builder, minimal APIs
+    and JSON from a source-generated context. PublishAot turns on the request delegate generator and the
+    Native AOT analyzers.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+</Project>

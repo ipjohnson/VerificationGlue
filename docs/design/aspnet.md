@@ -10,7 +10,7 @@ Status: design. Parent: `docs/north-star.md`. Research: `docs/research/aspnet-re
 - A test can also take `IHost` and any service the app registers.
 - What the app logs while it serves the test goes to that test's output.
 - Attributes on the test, its class or its assembly set configuration values, the environment name, and whether the app listens on a real port.
-- The test project publishes with Native AOT, and the app starts with no reflection.
+- The test project publishes with Native AOT on net10.0 and net8.0. On .NET 10 the app starts with no reflection.
 
 ```csharp
 using static VerificationGlue.VerifySyntax;
@@ -108,6 +108,7 @@ The result of #37, in the "Entry point shapes" section of the report, is that a 
 - Each shape starts on the JIT and under Native AOT, and the test's `[Mock]` reaches the app.
 - The generator switches the compilation to `MetadataImportOptions.All` and looks for a static method named `Main`, `<Main>` or `<Main>$` with an entry point signature. A reference assembly keeps only the PE entry point, which is `<Main>` for an async shape and `<Main>$` or `Main` otherwise.
 - The generated accessor names the app's type as a string through `UnsafeAccessorType`, such as `"Program, InternalApp"`. An internal `Program` and a static class need no `InternalsVisibleTo`.
+- .NET 8 has no `UnsafeAccessorType`. For a compilation without it, the generator writes a `Type.GetType` and `GetMethod` lookup with constant names and calls a delegate to the method. The trimmer keeps a method it can name from constants, so `samples/AppTestsAot` publishes on net8.0 under Native AOT with no warning from the entry type. The only warnings are IL3000 and IL2104 from the `netstandard2.0` build of Microsoft.Testing.Platform **(verified)**.
 - In the IDE and in the build the generator can see different methods for an async shape. Both methods exist in the app at run time, so either accessor works.
 
 A hand-written entry type is rejected. It fails with CS0122 on an internal `Program` without `InternalsVisibleTo`, it cannot name a static class as an accessor's parameter type, and an analyzer that checked it would read the same private method the generator reads.
@@ -295,7 +296,7 @@ Needs: Phase 0, and `tests.md` Phase 2, which holds containers, overrides and VG
 - [x] `WebAppBootstrap<TEntry>` on TestServer with test scope, the watcher off, the logger provider, and the parameters above. `test/VerificationGlue.Tests.AspNetCore.Specs`.
 - [x] The serial host build under Native AOT, and a test that starts many apps at once. The specs take the serial path on the JIT by switching `RuntimeFeature.IsDynamicCodeSupported` off in the fixture's runtimeconfig.json.
 - [x] The failures of an app that throws or returns before it builds a host, with the exit code in the message.
-- [ ] A Native AOT test project in CI that runs app tests with no warnings.
+- [x] A Native AOT test project in CI that runs app tests with no warnings. `samples/AppTestsAot` in `eng/pack-and-consume.sh`, on net10.0, and on net8.0 with the warnings of Microsoft.Testing.Platform's `netstandard2.0` build.
 - [ ] Pages: README, `docs/guide/getting-started-aspnetcore.md`, the guide "Run app tests under Native AOT", `docs/diagnostics/VGA0001.md` and `VGA0002.md`, the generated-code page, and the package's `llms.txt`.
 
 ### Phase 2: configuration and shared apps
@@ -319,4 +320,4 @@ Needs: Phase 1.
 - The Native AOT fault in `UseStartup` is in ASP.NET Core. If it is fixed, the serial build can be removed. It should be reported to the ASP.NET Core repository with the `ConcurrentBuild` project.
 - The spike's app has three services. An app with EF Core, hosted services or a slow start was not measured, so an app per test may be slower for such apps. A class-scoped app is the answer when it is.
 - An app that reads configuration before `Build()` and does not pass `args` to its builder does not see a test's `[AppSetting]` values in that code.
-- The package follows ASP.NET Core 10. A new ASP.NET Core major may need a new major of the package, which the shared version number then forces on all four packages.
+- The package follows ASP.NET Core 10 and 8, with the TestHost of each. A new ASP.NET Core major may need a new major of the package, which the shared version number then forces on all four packages.
