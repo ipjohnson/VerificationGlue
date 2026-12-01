@@ -129,3 +129,22 @@ It proved, with 10 checks that pass on the JIT and under Native AOT:
 - A span return value can come from an array that the setup holds.
 - A generic method with `allows ref struct` takes a span as its type argument and returns it by value. `Arg.Any<T>()` returns `ref T`, which needs a place to store a `T`, so a span needs a method like this one.
 - A Native AOT publish has no warnings and is 1.1 MB.
+
+## `telemetry/`
+
+The spike behind attributing telemetry to tests. `Program.cs` runs 200 tests, 32 at a time, against one app on TestServer. Each test sets an `AsyncLocal` test id, starts a root span tagged `test.id`, and sends 3 requests at once. The app makes spans and measurements in its middleware, its endpoint, after an `await`, in `Task.Run`, in `ThreadPool.UnsafeQueueUserWorkItem` and in a `BackgroundService`. It tags each one with the test that sent the request, read from a header, so every attribution is checked against the truth. An `ActivityListener` and a `MeterListener` attribute what they see in two ways. `async-local` reads the test id on the thread that starts the span or records the measurement. `trace-id` finds the test whose root span has the same trace id as the span, or as `Activity.Current` when the measurement is recorded.
+
+The spike runs eight modes. They turn on or off `TestServerOptions.PreserveExecutionContext`, a client handler that writes a `traceparent` header, and starting the host with `ExecutionContext.SuppressFlow`. Run `dotnet run -c Release` for the results, and pass a number to change the test count. The program exits with 1 when any span or measurement has a different outcome from the one recorded here.
+
+It proved, in 5 runs of 200 tests and 1 of 1,000 on the JIT:
+
+- With `PreserveExecutionContext = true`, both ways attribute every request span and measurement to the right test. That covers the hosting span `Microsoft.AspNetCore.Hosting.HttpRequestIn`, the app's own spans before and after an `await` and in `Task.Run`, the app's `shop.orders` counter and the hosting `http.server.request.duration` histogram. No span or measurement went to the wrong test.
+- With `PreserveExecutionContext = true`, the hosting span joins the trace of the test's root span with no `traceparent` header.
+- `http.server.request.duration` is recorded while the hosting span is still `Activity.Current`, so `trace-id` works for it.
+- TestServer does not flow the execution context by default. With `PreserveExecutionContext = false`, `async-local` attributes nothing inside the app, and the hosting span starts a new trace.
+- With `PreserveExecutionContext = false`, a client handler that writes a `traceparent` header from `Activity.Current` makes `trace-id` attribute every request span and measurement. `async-local` still attributes nothing inside the app.
+
+Attribution fails in two places:
+
+- Work that does not carry the execution context cannot be attributed by either way. Every span started from `ThreadPool.UnsafeQueueUserWorkItem` was missed in every mode.
+- A host started inside a test captures that test's execution context. Its `BackgroundService` spans and measurements went to the wrong test in every mode that started the host this way, by both ways. Starting the host inside `ExecutionContext.SuppressFlow` leaves them with no test.
