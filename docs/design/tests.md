@@ -348,7 +348,7 @@ Every interface is public and versioned with the package. A breaking change to a
 ## Versioning
 
 - Each MTP major gets a VerificationGlue major. The previous major stays on a `release/N.x` branch that receives fixes.
-- MTP 3 drops the net8 and net9 assets. `VerificationGlue.Tests` and `VerificationGlue.Tests.DependencyInjection` target net10.0 and net8.0, and on net8.0 they use the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` targets net10.0 only.
+- MTP 3 drops the net8 and net9 assets. `VerificationGlue.Tests` and `VerificationGlue.Tests.DependencyInjection` target net10.0 and net8.0, and on net8.0 they use the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` targets both too, with TestHost 10.0.0 on net10.0 and 8.0.0 on net8.0.
 - `VerificationGlue.Tests` builds against the MTP 3 previews from Phase 1. Its first public release is 1.0.0, and 1.0.0 of all three packages ships only after MTP 3 is stable. Until then `VerificationGlue.Tests` ships previews only.
 - `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` share one version number, because the test generator depends on the `WillRewrite` contract and on `Mock.Of<T>()`.
 - One version number alone does not stop a restore from pairing different versions. `VerificationGlue.Tests` therefore depends on exact versions of the other two, and VGT0007 reports a referenced `VerificationGlue` of a different version.
