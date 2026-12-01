@@ -79,6 +79,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `TestContext.Current.CancellationToken` in a test | a `CancellationToken` parameter |
 | `TestContext.Current` in a helper or service | `TestContext.Current`, which is null outside a test |
 | `ITestOutputHelper` in the constructor | an `ITestOutput` parameter |
+| tests of one class run one at a time | `[assembly: RunClassTestsOneAtATime]` |
 | `[Collection]` | `[Resource]` or `[ScheduleGroup]` |
 | `[Collection]` with `DisableParallelization = true` | `[ScheduleGroup(name, MaxParallel = 1, Exclusive = true)]` |
 | `[Trait]` | `[Trait]` |
@@ -288,9 +289,43 @@ public partial class ReceiptLogTests
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L187-L205' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-context-current' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+## Keep xunit's schedule
+
+xunit runs different classes in parallel and the tests of one class one at a time. `VerificationGlue.Tests` runs every test in parallel, up to the processor count, so the tests of one class can run at the same time. These tests share a cart, so they pass on xunit only because xunit runs them one at a time:
+
+<!-- snippet: migrate-from-xunit-class-schedule-before -->
+<a id='snippet-migrate-from-xunit-class-schedule-before'></a>
+```cs
+public class CartTests
+{
+    [Fact]
+    public async Task Adds_a_pen() => Assert.Equal(1, await Cart.UseAsync());
+
+    [Fact]
+    public async Task Adds_ink() => Assert.Equal(1, await Cart.UseAsync());
+
+    [Fact]
+    public async Task Empties_the_cart() => Assert.Equal(1, await Cart.UseAsync());
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/ClassScheduleTests.cs#L6-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-class-schedule-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Add this line to one file of the project to keep xunit's schedule:
+
+<!-- snippet: migrate-from-xunit-class-schedule-after -->
+<a id='snippet-migrate-from-xunit-class-schedule-after'></a>
+```cs
+[assembly: RunClassTestsOneAtATime]
+```
+<sup><a href='/samples/MigrateFromXunit/After/ClassScheduleTests.cs#L5-L7' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-class-schedule-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+With it, the tests of one class run one at a time, and different classes run in parallel. A test whose method or class has its own `[ScheduleGroup]` follows that group's `MaxParallel` instead. `[Resource]` keys still apply beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-the-tests-of-a-class-one-at-a-time) describes the option.
+
 ## Tests that must not overlap
 
-xunit runs the tests of one class one at a time, and runs the classes of one collection one at a time. `VerificationGlue.Tests` runs every test in parallel, up to the processor count, so the tests of one class can run at the same time.
+xunit runs the classes of one collection one at a time.
 
 Give tests that share state the same `[Resource]` key. Two tests that hold the same key never run at the same time:
 

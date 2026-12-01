@@ -10,6 +10,7 @@ internal static class KnownTypes
     public const string ScheduleGroupAttribute = "VerificationGlue.Tests.ScheduleGroupAttribute";
     public const string ResourceAttribute = "VerificationGlue.Tests.ResourceAttribute";
     public const string RunAfterAttribute = "VerificationGlue.Tests.RunAfterAttribute";
+    public const string RunClassTestsOneAtATimeAttribute = "VerificationGlue.Tests.RunClassTestsOneAtATimeAttribute";
     public const string TraitAttribute = "VerificationGlue.Tests.TraitAttribute";
     public const string ExplicitAttribute = "VerificationGlue.Tests.ExplicitAttribute";
     public const string ISupportsChildOverrides = "VerificationGlue.Tests.ISupportsChildOverrides";

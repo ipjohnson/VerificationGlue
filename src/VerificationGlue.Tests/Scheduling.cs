@@ -43,6 +43,20 @@ public sealed class ResourceAttribute(string key) : Attribute
 }
 
 /// <summary>
+/// Runs the tests of one class one at a time, and the tests of different classes in parallel, as xunit does
+/// by default. The generator gives each test the resource key <c>class:</c> followed by the full name of
+/// its class. A test whose method or class names a <see cref="ScheduleGroupAttribute"/> gets no key, so
+/// that group's <see cref="ScheduleGroupAttribute.MaxParallel"/> applies. <see cref="ResourceAttribute"/>
+/// keys still apply beside the class key.
+/// </summary>
+[AttributeUsage(AttributeTargets.Assembly)]
+public sealed class RunClassTestsOneAtATimeAttribute : Attribute
+{
+    /// <summary>The start of the resource key that the attribute gives each test.</summary>
+    public const string KeyPrefix = "class:";
+}
+
+/// <summary>
 /// The schedule group of this class's tests starts after every test of <see cref="Group"/> has finished.
 /// A cycle of these is build error VGT0003. A group that is not exclusive cannot run after an exclusive
 /// group, because the exclusive group waits for it, so that is VGT0003 too.

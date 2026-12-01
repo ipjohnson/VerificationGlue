@@ -684,25 +684,34 @@ internal static class TestDiscovery
     /// <summary>
     /// The schedule group of <paramref name="method"/> from the narrowest <c>[ScheduleGroup]</c>: the
     /// method's, the class's, then the assembly's, with its <c>MaxParallel</c> and <c>Exclusive</c>. The <c>[RunAfter]</c> groups come from the class, and
-    /// the <c>[Resource]</c> keys from the class and the method, widest first.
+    /// the <c>[Resource]</c> keys from the class and the method, widest first. With
+    /// <c>[assembly: RunClassTestsOneAtATime]</c>, a test whose method and class name no group also holds
+    /// the key of its class, before the others.
     /// </summary>
     public static ScheduleModel Schedule(IMethodSymbol method, Compilation compilation)
     {
         var type = method.ContainingType;
-        var group = FindLast(method.GetAttributes(), KnownTypes.ScheduleGroupAttribute)
-            ?? FindLast(type.GetAttributes(), KnownTypes.ScheduleGroupAttribute)
-            ?? FindLast(compilation.Assembly.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
+        var narrow = FindLast(method.GetAttributes(), KnownTypes.ScheduleGroupAttribute)
+            ?? FindLast(type.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
+        var group = narrow ?? FindLast(compilation.Assembly.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
         var name = group is null ? null : StringArgument(group);
         var maxParallel = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "MaxParallel").Value.Value is int limit ? limit : 0;
         var exclusive = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "Exclusive").Value.Value is true;
+        var byClass = narrow is null && compilation.Assembly.GetAttributes()
+            .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RunClassTestsOneAtATimeAttribute);
+        var resources = Strings(type.GetAttributes().Concat(method.GetAttributes()), KnownTypes.ResourceAttribute);
+        var classKey = ClassKeyPrefix + type.ToDisplayString();
 
         return new ScheduleModel(
             name ?? ScheduleModel.DefaultGroup,
             name is null ? 0 : maxParallel,
             name is not null && exclusive,
             Strings(type.GetAttributes(), KnownTypes.RunAfterAttribute),
-            Strings(type.GetAttributes().Concat(method.GetAttributes()), KnownTypes.ResourceAttribute));
+            byClass ? [classKey, .. resources.Where(key => key != classKey)] : resources);
     }
+
+    /// <summary>The start of the resource key that <c>[assembly: RunClassTestsOneAtATime]</c> gives each test.</summary>
+    private const string ClassKeyPrefix = "class:";
 
     /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first, without repeats.</summary>
     private static TraitModel[] Traits(IMethodSymbol method) =>
