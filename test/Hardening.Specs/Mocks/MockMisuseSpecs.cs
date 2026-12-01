@@ -87,6 +87,18 @@ public class MockMisuseSpecs
     }
 
     [VerifyTest]
+    public void ClearReceivedCalls_on_a_value_that_is_not_a_mock_fails_and_clears_a_queued_matcher()
+    {
+        var service = Mock.Of<IService>();
+
+        Arg.Any<int>();
+        Assert.Throws<ArgumentException>(() => "text".ClearReceivedCalls());
+        service.Get(0, 5).Returns(7);
+
+        Assert.Equal(0, service.Get(9, 5));
+    }
+
+    [VerifyTest]
     public void A_second_Returns_for_one_call_fails_and_the_first_stays()
     {
         var service = Mock.Of<IService>();

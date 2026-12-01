@@ -94,4 +94,34 @@ public static class LastCall
         observe.Try("Received(2).Add(1, 2)", () => calc.Received(2).Add(1, 2));
         observe.Try("Received().Add(1, 2)", () => calc.Received().Add(1, 2));
     }
+
+    [Case("ClearReceivedCalls forgets earlier calls and keeps every setup")]
+    public static void ClearReceivedCalls_keeps_setups(Observations observe)
+    {
+        var calc = Mock.Of<ICalculator>();
+        var resets = 0;
+        calc.Add(1, 2).Returns(3);
+        calc.Divide(1, 0).Throws(new DivideByZeroException());
+        calc.Sum(Arg.Any<int[]>()).Returns(1, 2, 3);
+        calc.When(c => c.Reset()).Do(_ => resets++);
+        calc.Mode = 4;
+        calc.Add(1, 2);
+        calc.Sum(1);
+        calc.Reset();
+
+        calc.ClearReceivedCalls();
+
+        observe.Try("DidNotReceive().Add(1, 2)", () => calc.DidNotReceive().Add(1, 2));
+        observe.Try("DidNotReceive().Reset()", () => calc.DidNotReceive().Reset());
+        observe.Try("Received().Add(1, 2)", () => calc.Received().Add(1, 2));
+        observe.Record("Add(1, 2)", calc.Add(1, 2));
+        observe.TryValue("Divide(1, 0)", () => calc.Divide(1, 0));
+        observe.Record("Sum(1)", calc.Sum(1));
+        calc.Reset();
+        observe.Record("Reset callbacks run", resets);
+        observe.Record("Mode", calc.Mode);
+        observe.Try("Received(1).Add(1, 2)", () => calc.Received(1).Add(1, 2));
+        observe.Try("Received(1).Reset()", () => calc.Received(1).Reset());
+        observe.Try("DidNotReceive().Mode = 4", () => calc.DidNotReceive().Mode = 4);
+    }
 }

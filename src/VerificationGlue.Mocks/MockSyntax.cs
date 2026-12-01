@@ -120,6 +120,13 @@ public static class MockSyntax
     public static T DidNotReceiveWithAnyArgs<T>(this T mock)
         where T : class => CheckNext(mock, 0, 0, anyArguments: true);
 
+    /// <summary>
+    /// Forgets the calls <paramref name="mock"/> received, so <c>Received</c>, <c>DidNotReceive</c>
+    /// and <c>Calls()</c> see only the calls made after this one. Every setup still answers.
+    /// </summary>
+    public static void ClearReceivedCalls<T>(this T mock)
+        where T : class => AdapterOf(mock).ClearReceivedCalls();
+
     /// <summary>Selects the call <paramref name="call"/> makes on <paramref name="mock"/>, for a callback added with <see cref="WhenCall.Do"/>.</summary>
     public static WhenCall When<T>(this T mock, Action<T> call)
         where T : class

@@ -72,6 +72,29 @@ Verify(calc.Calls().Add(Arg<int>.Any(), Arg<int>.Any()) == 2);
 
 When several setups match one call, the last one wins, whatever its style. A later setup with a narrower matcher wins only for the values it matches. After `calc.Add(Arg.Is<int>(x => x > 5), 1).Returns(1)` and then `calc.Setup().Add(Arg<int>.Is(x => x > 10), 1).Returns(2)`, `calc.Add(11, 1)` returns 2 and `calc.Add(7, 1)` still returns 1.
 
+## Clear the received calls
+
+`ClearReceivedCalls()` forgets the calls a mock has received. `Received`, `DidNotReceive` and `Calls()` then see only the calls made after it. Every setup still answers:
+
+<!-- snippet: mocks-clear-received-calls -->
+<a id='snippet-mocks-clear-received-calls'></a>
+```cs
+var calc = Mock.Of<ICalculator>();
+calc.Add(1, 2).Returns(3);
+calc.Add(1, 2);
+
+calc.ClearReceivedCalls();
+
+calc.DidNotReceive().Add(1, 2);
+Verify(calc.Add(1, 2) == 3);
+calc.Received(1).Add(1, 2);
+Verify(calc.Calls().Add(1, 2) == 1);
+```
+<sup><a href='/samples/MocksGuide/SetupStyles.cs#L66-L77' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-clear-received-calls' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The clear keeps `Returns` and `Throws` setups in both styles, the position of a `Returns` sequence, `When(...).Do(...)` callbacks, values assigned to properties and the recursive mocks and empty collections the mock has returned. It affects only the mock it is called on.
+
 ## Side by side
 
 | Task | NSubstitute style | Typed surface |
@@ -84,5 +107,6 @@ When several setups match one call, the last one wins, whatever its style. A lat
 | A value that passes a test | `Arg.Is<int>(x => x > 0)` | `Arg<int>.Is(x => x > 0)` |
 | Check a call count | `calc.Received(2).Add(1, 2)` | `Verify(calc.Calls().Add(1, 2) == 2)` |
 | Check that a call did not happen | `calc.DidNotReceive().Reset()` | `Verify(calc.Calls().Reset() == 0)` |
+| Forget the calls so far | `calc.ClearReceivedCalls()` | `calc.ClearReceivedCalls()` |
 
 C# applies no implicit conversion from an interface type, so an exact match on an interface-typed parameter is `Arg<IClock>.Is(clock)` in the typed surface. [Arguments and matchers](arguments-and-matchers.md#typed-matchers) shows it.

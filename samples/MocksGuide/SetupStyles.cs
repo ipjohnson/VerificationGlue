@@ -59,4 +59,21 @@ public class SetupStyles
         Verify(calc.Calls().Add(Arg<int>.Any(), Arg<int>.Any()) == 2);
         #endregion
     }
+
+    [Fact]
+    public void Clear_the_received_calls()
+    {
+        #region mocks-clear-received-calls
+        var calc = Mock.Of<ICalculator>();
+        calc.Add(1, 2).Returns(3);
+        calc.Add(1, 2);
+
+        calc.ClearReceivedCalls();
+
+        calc.DidNotReceive().Add(1, 2);
+        Verify(calc.Add(1, 2) == 3);
+        calc.Received(1).Add(1, 2);
+        Verify(calc.Calls().Add(1, 2) == 1);
+        #endregion
+    }
 }
