@@ -27,13 +27,16 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private readonly TrxCapability _trx;
     private readonly TestSelection? _selection;
     private readonly IOutputDevice? _outputDevice;
+    /// <summary>The value of <c>--vg-max-parallel</c>, or 0 when it is not set.</summary>
+    private readonly int _maxParallel;
     private IReadOnlyList<TestDescriptor> _tests = [];
 
-    public TestFramework(TrxCapability trx, TestSelection? selection = null, IOutputDevice? outputDevice = null)
+    public TestFramework(TrxCapability trx, TestSelection? selection = null, IOutputDevice? outputDevice = null, int maxParallel = 0)
     {
         _trx = trx;
         _selection = selection;
         _outputDevice = outputDevice;
+        _maxParallel = maxParallel;
     }
 
     /// <summary>
@@ -134,20 +137,22 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// <summary>
     /// Runs <paramref name="selected"/> with the scheduler that <c>[Scheduler&lt;T&gt;]</c> names, or
     /// <see cref="DefaultTestScheduler"/>. A test the scheduler does not run is skipped, and when the
-    /// scheduler throws, each test it did not run fails with its exception.
+    /// scheduler throws, each test it did not run fails with its exception. With <c>--vg-max-parallel</c>,
+    /// a custom scheduler's call to run a test waits while that many tests run.
     /// </summary>
     private async Task RunAsync(ExecuteRequestContext context, SessionUid session, TestDescriptor[] selected)
     {
         var cancellationToken = context.CancellationToken;
         var runner = new TestRunner(selected, cancellationToken);
-        var scheduled = ScheduledTest.From(selected);
+        var scheduled = ScheduledTest.From(selected, _maxParallel);
         var started = new HashSet<TestDescriptor>(ReferenceEqualityComparer.Instance);
+        using var slots = _maxParallel > 0 ? new SemaphoreSlim(_maxParallel) : null;
         Exception? schedulerFailure = null;
         try
         {
             try
             {
-                await CreateScheduler().RunAsync(scheduled, RunOneAsync, cancellationToken);
+                await CreateScheduler(_maxParallel).RunAsync(scheduled, RunOneAsync, cancellationToken);
             }
             catch (Exception failure) when (!cancellationToken.IsCancellationRequested)
             {
@@ -194,6 +199,28 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                 return;
             }
 
+            if (slots is null)
+            {
+                await RunStartedAsync(test);
+                return;
+            }
+
+            await slots.WaitAsync(CancellationToken.None);
+            try
+            {
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    await RunStartedAsync(test);
+                }
+            }
+            finally
+            {
+                slots.Release();
+            }
+        }
+
+        async ValueTask RunStartedAsync(TestDescriptor test)
+        {
             await Publish(context, session, test, InProgressTestNodeStateProperty.CachedInstance, null);
             var start = DateTimeOffset.UtcNow;
             var watch = Stopwatch.StartNew();
@@ -211,8 +238,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         }
     }
 
-    /// <summary>The scheduler of the last <c>[Scheduler&lt;T&gt;]</c> on the assembly, or the default one.</summary>
-    private static ITestScheduler CreateScheduler()
+    /// <summary>
+    /// The scheduler of the last <c>[Scheduler&lt;T&gt;]</c> on the assembly, or the default one, which runs
+    /// at most <paramref name="maxParallel"/> tests at once when it is above 0.
+    /// </summary>
+    private static ITestScheduler CreateScheduler(int maxParallel)
     {
         SchedulerAttribute? chosen = null;
         try
@@ -230,7 +260,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             // The assembly scope reports this failure on every test.
         }
 
-        return chosen?.Create() ?? new DefaultTestScheduler();
+        return chosen?.Create() ?? new DefaultTestScheduler { MaxRunning = maxParallel > 0 ? maxParallel : int.MaxValue };
     }
 
     /// <summary>

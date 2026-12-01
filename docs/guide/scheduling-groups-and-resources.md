@@ -1,6 +1,6 @@
 # Scheduling groups and resources
 
-At the end of this page you can choose how many tests run at once, keep tests that share something from overlapping, make one set of tests wait for another, and run a set of tests with nothing else beside it.
+At the end of this page you can choose how many tests run at once, keep tests that share something from overlapping, make one set of tests wait for another, and run a set of tests with nothing else beside it. You can also run fewer tests at once for one run from the command line.
 
 ## Tests run in parallel by group
 
@@ -151,6 +151,22 @@ The scheduler starts an exclusive group after every selected group that is not e
 
 A group that is not exclusive cannot run after an exclusive group, because the exclusive group waits for it. The build fails with [VGT0003](../diagnostics/VGT0003.md). A run that selects only the exclusive group, or none of it, runs as usual.
 
+## Run fewer tests at once for one run
+
+`--vg-max-parallel <n>` caps how many tests run at once for one run, without a change to any attribute. Use it to chase a test that fails only when other tests run beside it:
+
+```sh
+dotnet test --project tests/Shop.Tests --vg-max-parallel 1
+```
+
+`--vg-max-parallel 1` runs every test one at a time. A larger number runs at most that many tests at once, across every group.
+
+The option lowers each group's limit to `n`, and a group whose `MaxParallel` is already lower keeps its own limit. With `--vg-max-parallel 3`, a group with `MaxParallel = 2` still runs two tests at once, and the `default` group runs three.
+
+Resources, `[RunAfter]` and exclusive groups apply as they do without the option. A test still waits for a resource key that another test holds, a group still waits for the groups it runs after, and an exclusive group still runs alone after the other groups.
+
+A value that is not a whole number of 1 or more, such as `0`, fails the run with exit code 5 before any test runs.
+
 ## Scopes under parallel runs
 
 A class scope is created when the first test of the class starts, in whichever group that test runs. Tests of the same class that start at the same time share it, and it is disposed after the last of them ends. A container with `Scope = ContainerScope.Class` or `Scope = ContainerScope.Assembly` is built once and shared by those tests in the same way, so it must be safe to use from several tests at once. [Test lifecycle](test-lifecycle.md) shows the order of the steps.
@@ -161,7 +177,7 @@ Output that a class or assembly scope writes goes to the test whose code is runn
 
 `[assembly: Scheduler<T>]` replaces these rules with an `ITestScheduler` of your own, for example to split the tests between machines. [Extending VerificationGlue.Tests](extending.md#schedulers) shows one.
 
-`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources, `[RunAfter]` and exclusive groups against `test/VerificationGlue.Tests.Fixture`.
+`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources, `[RunAfter]`, exclusive groups and `--vg-max-parallel` against `test/VerificationGlue.Tests.Fixture`.
 
 ## Next
 
