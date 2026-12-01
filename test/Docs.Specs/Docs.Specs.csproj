@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <AssemblyMetadata Include="VerificationGlue.Configuration" Value="$(Configuration)" />
+    <AssemblyMetadata Include="VerificationGlue.TargetFramework" Value="$(TargetFramework)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" />

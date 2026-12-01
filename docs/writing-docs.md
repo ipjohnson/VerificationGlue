@@ -23,7 +23,7 @@ dotnet mdsnippets
 
 [MarkdownSnippets](https://github.com/SimonCropp/MarkdownSnippets) replaces the text between the two comments with the current code and a link to its source. Commit the result. CI runs the tool again and fails when the snippet name does not resolve or when the committed page differs from the expanded one. [`docs/diagnostics/VGT0007.md`](diagnostics/VGT0007.md) shows an expanded snippet.
 
-The sample must build in CI. Add a new sample project to `VerificationGlue.slnx`, or to `eng/pack-and-consume.sh` when it must consume the packed packages.
+The sample must build in CI. Add a new sample project to `VerificationGlue.slnx`, or to `eng/pack-and-consume.sh` when it must consume the packed packages. A sample whose tests fail on purpose stays out of the solution, because `dotnet test` runs every project in it. A spec builds and runs it instead, as `test/Docs.Specs/FrameworkReportSpecs.cs` does for `samples/VerifyFailureReports`.
 
 ## Each diagnostic has a page
 

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+    <VerificationGlueRewrite>true</VerificationGlueRewrite>
+    <!-- Assert.Scope is experimental in MSTest 4.5. -->
+    <NoWarn>$(NoWarn);MSTESTEXP</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+    <ProjectReference Include="../../Shop/Shop.csproj" />
+  </ItemGroup>
+</Project>
