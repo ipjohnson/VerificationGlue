@@ -246,3 +246,5 @@ These NSubstitute features have no counterpart in the first release:
 ## Behaviour that differs
 
 [Known differences from NSubstitute](nsubstitute-differences.md) lists every case in the comparison suite where the two libraries behave differently, and why.
+
+An ordinary array argument matches an array with equal elements, where NSubstitute requires the same array object. A moved test can get a different value from a setup with no error. [Array arguments after a move from NSubstitute](nsubstitute-array-arguments.md) shows where that happens and how to ask for either comparison.

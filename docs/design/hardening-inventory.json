@@ -844,12 +844,14 @@
     },
     {
       "id": "MOCK-017",
-      "contract": "An array argument, params or not, matches an array with equal elements.",
+      "contract": "An array argument, params or not, matches an array with equal elements, in a setup and in a check.",
       "source": "docs/guide/arguments-and-matchers.md#any-and-is",
       "support": "supported",
       "evidence": [
         "test/NSubstituteComparison/Cases/Matching.cs#Matching.Params_argument",
-        "test/NSubstituteComparison/Cases/Matching.cs#Matching.Array_argument"
+        "test/NSubstituteComparison/Cases/Matching.cs#Matching.Array_argument",
+        "test/NSubstituteComparison/Cases/Matching.cs#Matching.Array_setup_over_any",
+        "test/NSubstituteComparison/Cases/Matching.cs#Matching.Received_array_argument"
       ]
     },
     {
@@ -1295,6 +1297,19 @@
         "test/VerificationGlue.Mocks.Generator.Specs/Shapes/Collections.cs",
         "samples/MocksAot/Program.cs"
       ]
+    },
+    {
+      "id": "MOCK-056",
+      "contract": "A ReferenceEquals predicate matches only the same array and a SequenceEqual predicate matches an array with equal elements, as in NSubstitute. Arg.Is(value) compares an array by reference and Arg<T>.Is(value) compares it by elements.",
+      "source": "docs/guide/nsubstitute-array-arguments.md#ask-for-each-comparison",
+      "support": "supported",
+      "evidence": [
+        "test/NSubstituteComparison/Cases/Matching.cs#Matching.Array_by_reference",
+        "test/NSubstituteComparison/Cases/Matching.cs#Matching.Array_by_elements",
+        "test/NSubstituteComparison/Cases/Matching.cs#Matching.Is_array_value",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs#TypedSurface.An_array_value_matches_by_elements_and_Arg_Is_matches_by_reference"
+      ],
+      "followUp": "Decide one array comparison for Arg.Is(value) and Arg<T>.Is(value), which disagree. docs/guide/nsubstitute-array-arguments.md#follow-up names it. No issue is filed yet."
     },
     {
       "id": "SHAPE-001",

@@ -220,4 +220,22 @@ public partial class TypedSurface
     {
         Verify(calc.Calls().Add(1, 2) == 1);
     }
+
+    [VerifyTest]
+    public void An_array_value_matches_by_elements_and_Arg_Is_matches_by_reference()
+    {
+        #region mocks-array-typed-arg-is-value
+        var typed = Mock.Of<ICalculator>();
+        var classic = Mock.Of<ICalculator>();
+        var values = new[] { 1, 2 };
+        var answer = new[] { 9 };
+
+        typed.Setup().Echo(Arg<int[]>.Is(values)).Returns(answer);
+        classic.Echo(Arg.Is(values)).Returns(answer);
+
+        Assert.Same(answer, typed.Echo(new[] { 1, 2 }));
+        Assert.Same(answer, classic.Echo(values));
+        Assert.NotSame(answer, classic.Echo(new[] { 1, 2 }));
+        #endregion
+    }
 }
