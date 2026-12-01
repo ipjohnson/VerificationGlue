@@ -9,7 +9,7 @@ namespace Fixture;
 public static class Log
 {
     private static readonly string? s_path = Environment.GetEnvironmentVariable("VG_FIXTURE_LOG");
-    private static readonly Lock s_lock = new();
+    private static readonly object s_lock = new();
 
     public static string[] Lines
     {

@@ -14,7 +14,7 @@ namespace VerificationGlue.Generated
     file static class Interceptors
     {
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKlABAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnlABAABPcmRlclRlc3RzLmNz")]
         public static global::VerificationGlue.VerifyResult Verify_16_9(bool condition, ref global::VerificationGlue.VerifyMessageHandler message, string? expression = null)
         {
             if (!condition)
@@ -24,31 +24,31 @@ namespace VerificationGlue.Generated
             return default;
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKqIBAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnqIBAABPcmRlclRlc3RzLmNz")]
         public static T Throws_18_21<T>(global::System.Action action, string? expression = null) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.Throws<T>(action, expression, "expected new Cart().Checkout() to throw InvalidOperationException", "OrderTests.cs", 18);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKjQCAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnjQCAABPcmRlclRlc3RzLmNz")]
         public static T ThrowsExactly_21_21<T>(global::System.Action action, string? expression = null) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.ThrowsExactly<T>(action, expression, "expected new Cart().Checkout() to throw exactly InvalidOperationException", "OrderTests.cs", 21);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKtUCAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVntUCAABPcmRlclRlc3RzLmNz")]
         public static global::System.Threading.Tasks.Task<T> ThrowsAsync_24_29<T>(global::System.Func<global::System.Threading.Tasks.Task> action, string? expression = null) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.ThrowsAsync<T>(action, expression, "expected new Client().GetAsync(\"/orders/7\") to throw TimeoutException", "OrderTests.cs", 24);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKiEEAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVniEEAABPcmRlclRlc3RzLmNz")]
         public static T Throws_35_23<T>(global::System.Action action, string? expression = null) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.Throws<T>(action, expression, "expected Verify(order.Total == 30) to throw VerifyException", "OrderTests.cs", 35);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKj8EAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnj8EAABPcmRlclRlc3RzLmNz")]
         public static global::VerificationGlue.VerifyResult Verify_35_53(bool condition, string? message = null, string? expression = null)
         {
             if (!condition)
@@ -58,13 +58,13 @@ namespace VerificationGlue.Generated
             return default;
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKtsFAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVntsFAABPcmRlclRlc3RzLmNz")]
         public static T Throws_51_23<T>(global::System.Action action, string? expression = null) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.Throws<T>(action, expression, "expected Verify(() => order.Total == 30) to throw VerifyException", "OrderTests.cs", 51);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKsYHAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnsYHAABPcmRlclRlc3RzLmNz")]
         public static global::VerificationGlue.VerifyResult Verify_69_9(bool condition, string? message = null, string? expression = null)
         {
             if (!condition)
@@ -74,22 +74,22 @@ namespace VerificationGlue.Generated
             return default;
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKosIAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnqkIAABPcmRlclRlc3RzLmNz")]
         public static global::VerificationGlue.VerifyResult Verify_73_9(bool condition, string? message = null, string? expression = null)
         {
             if (!condition)
             {
-                throw global::VerificationGlue.VerifyFailure.Static(expression, "expected span.Length to equal 1", "OrderTests.cs", 73, message);
+                throw global::VerificationGlue.VerifyFailure.Static(expression, "first can not be null", "OrderTests.cs", 73, message);
             }
             return default;
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKiYJAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_77_9(bool condition, string? message = null, string? expression = null)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnuEJAABPcmRlclRlc3RzLmNz")]
+        public static global::VerificationGlue.VerifyResult Verify_84_9(bool condition, string? message = null, string? expression = null)
         {
             if (!condition)
             {
-                throw global::VerificationGlue.VerifyFailure.Static(expression, "first can not be null", "OrderTests.cs", 77, message);
+                throw global::VerificationGlue.VerifyFailure.Static(expression, "expected span.Length to equal 1", "OrderTests.cs", 84, message);
             }
             return default;
         }
@@ -115,7 +115,7 @@ namespace VerificationGlue.Generated
 {
     file static class LambdaInterceptors
     {
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKicBAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnicBAABPcmRlclRlc3RzLmNz")]
         public static void VerifyLambda_15_9(global::System.Func<bool> condition, string? expression = null)
         {
             if (!global::VerifyInXunit.VerifyLambdas0.Verify_15_9(condition.Target, "OrderTests.cs"))
@@ -124,7 +124,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKuIBAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnuIBAABPcmRlclRlc3RzLmNz")]
         public static void VerifyLambda_19_9(global::System.Func<bool> condition, string? expression = null)
         {
             if (!global::VerifyInXunit.VerifyLambdas0.Verify_19_9(condition.Target, "OrderTests.cs"))
@@ -133,7 +133,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKnsCAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnnsCAABPcmRlclRlc3RzLmNz")]
         public static void VerifyLambda_22_9(global::System.Func<bool> condition, string? expression = null)
         {
             if (!global::VerifyInXunit.VerifyLambdas0.Verify_22_9(condition.Target, "OrderTests.cs"))
@@ -142,7 +142,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKh4DAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnh4DAABPcmRlclRlc3RzLmNz")]
         public static void VerifyLambda_25_9(global::System.Func<bool> condition, string? expression = null)
         {
             if (!global::VerifyInXunit.VerifyLambdas0.Verify_25_9(condition.Target, "OrderTests.cs"))
@@ -151,7 +151,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKlsEAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnlsEAABPcmRlclRlc3RzLmNz")]
         public static void VerifyLambda_37_9(global::System.Func<bool> condition, string? expression = null)
         {
             if (!global::VerifyInXunit.VerifyLambdas0.Verify_37_9(condition.Target, "OrderTests.cs"))
@@ -160,7 +160,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKvkFAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnvkFAABPcmRlclRlc3RzLmNz")]
         public static void VerifyLambda_51_53(global::System.Func<bool> condition, string? expression = null)
         {
             if (!global::VerifyInXunit.VerifyLambdas0.Verify_51_53(condition.Target, "OrderTests.cs"))
@@ -169,7 +169,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKhsGAABPcmRlclRlc3RzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnhsGAABPcmRlclRlc3RzLmNz")]
         public static void VerifyLambda_53_9(global::System.Func<bool> condition, string? expression = null)
         {
             if (!global::VerifyInXunit.VerifyLambdas0.Verify_53_9(condition.Target, "OrderTests.cs"))
@@ -178,12 +178,12 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "cs5Q5M9TBUg1DJp+v66VKkkJAABPcmRlclRlc3RzLmNz")]
-        public static void VerifyLambda_78_9(global::System.Func<bool> condition, string? expression = null)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "P60f1qp/TwdYxa56Z1WVnswIAABPcmRlclRlc3RzLmNz")]
+        public static void VerifyLambda_74_9(global::System.Func<bool> condition, string? expression = null)
         {
-            if (!global::VerifyInXunit.VerifyLambdas0.Verify_78_9(condition.Target, "OrderTests.cs"))
+            if (!global::VerifyInXunit.VerifyLambdas0.Verify_74_9(condition.Target, "OrderTests.cs"))
             {
-                global::VerificationGlue.VerifyFailure.Verify(condition, "first.Total == 40", "expected first.Total to equal 40", "OrderTests.cs", 78);
+                global::VerificationGlue.VerifyFailure.Verify(condition, "first.Total == 40", "expected first.Total to equal 40", "OrderTests.cs", 74);
             }
         }
 
@@ -417,14 +417,14 @@ namespace VerifyInXunit
 #line default
         }
 
-        private static readonly global::VerificationGlue.CapturedVariable __vg_78_9_0 = new("first");
+        private static readonly global::VerificationGlue.CapturedVariable __vg_74_9_0 = new("first");
         [global::System.Diagnostics.CodeAnalysis.DynamicDependency(global::System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.All, typeof(global::VerifyInXunit.OrderTests))]
-        public static bool Verify_78_9(object? __target, string __path)
+        public static bool Verify_74_9(object? __target, string __path)
         {
             global::Shop.Order? first;
             try
             {
-                first = __vg_78_9_0.Read<global::Shop.Order?>(__target);
+                first = __vg_74_9_0.Read<global::Shop.Order?>(__target);
             }
             catch (global::System.Exception)
             {
@@ -434,11 +434,11 @@ namespace VerifyInXunit
 #line hidden
             global::Shop.Order __vg_0 = default!;
             int __vg_1 = default!;
-#line 78 "/repo/Project/OrderTests.cs"
+#line 74 "/repo/Project/OrderTests.cs"
             if (!((__vg_1 = (__vg_0 = first).Total) == 40))
 #line hidden
             {
-                throw global::VerificationGlue.VerifyFailure.Start("first.Total == 40", __path, 78)
+                throw global::VerificationGlue.VerifyFailure.Start("first.Total == 40", __path, 74)
                     .Value("first.Total", __vg_1)
                     .Value("first", __vg_0).Build();
             }

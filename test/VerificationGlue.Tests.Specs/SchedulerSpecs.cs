@@ -25,7 +25,7 @@ public class SchedulerSpecs
         var project = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsScheduling", "TestsScheduling.csproj");
         var build = Fixture.Dotnet(Fixture.RepositoryRoot, "build", project, "-c", Fixture.Configuration);
         Assert.True(build.ExitCode == 0, build.Output);
-        return Path.Combine(Fixture.RepositoryRoot, "samples", "TestsScheduling", "bin", Fixture.Configuration, "net10.0");
+        return Path.Combine(Fixture.RepositoryRoot, "samples", "TestsScheduling", "bin", Fixture.Configuration, Fixture.TargetFramework);
     });
 
     [Fact]

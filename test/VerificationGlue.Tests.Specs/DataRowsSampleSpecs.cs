@@ -13,7 +13,7 @@ public class DataRowsSampleSpecs
         var build = Fixture.Dotnet(Fixture.RepositoryRoot, "build", project, "-c", Fixture.Configuration);
         Assert.True(build.ExitCode == 0, build.Output);
 
-        var output = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsDataRows", "bin", Fixture.Configuration, "net10.0");
+        var output = Path.Combine(Fixture.RepositoryRoot, "samples", "TestsDataRows", "bin", Fixture.Configuration, Fixture.TargetFramework);
         var run = Fixture.Dotnet(output, Path.Combine(output, "TestsDataRows.dll"), "--list-tests");
 
         Assert.True(run.ExitCode == 0, run.Output);

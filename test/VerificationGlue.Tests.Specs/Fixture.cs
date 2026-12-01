@@ -18,6 +18,10 @@ internal static class Fixture
     public static string Configuration { get; } =
         typeof(Fixture).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == "VerificationGlue.Configuration").Value!;
 
+    /// <summary>The framework of these specs. The fixture and the samples they run are built for it.</summary>
+    public static string TargetFramework { get; } =
+        typeof(Fixture).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == "VerificationGlue.TargetFramework").Value!;
+
     public static string ProjectPath => Path.Combine(RepositoryRoot, "test", "VerificationGlue.Tests.Fixture", "VerificationGlue.Tests.Fixture.csproj");
 
     /// <summary>The directory that holds the built fixture.</summary>
@@ -66,7 +70,7 @@ internal static class Fixture
     {
         var build = Process("dotnet", RepositoryRoot, new Dictionary<string, string>(), "build", ProjectPath, "-c", Configuration);
         Assert.True(build.ExitCode == 0, "dotnet build of the fixture failed:\n" + build.Output);
-        return Path.Combine(RepositoryRoot, "test", "VerificationGlue.Tests.Fixture", "bin", Configuration, "net10.0");
+        return Path.Combine(RepositoryRoot, "test", "VerificationGlue.Tests.Fixture", "bin", Configuration, TargetFramework);
     }
 
     private static ProcessResult Process(string fileName, string directory, IReadOnlyDictionary<string, string> environment, params string[] arguments)
@@ -90,6 +94,7 @@ internal static class Fixture
 
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
         start.Environment["NO_COLOR"] = "1";
+        start.Environment["VerificationGlueTargetFramework"] = TargetFramework;
         foreach (var (name, value) in environment)
         {
             start.Environment[name] = value;

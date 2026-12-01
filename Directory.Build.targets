@@ -5,9 +5,6 @@
     A ProjectReference with PackAsAnalyzer="true" names a generator project. Its assembly goes into
     analyzers/dotnet/cs of this package, so the runtime and the generator always ship at one version.
   -->
-  <PropertyGroup>
-    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddGeneratorsToPackage</TargetsForTfmSpecificContentInPackage>
-  </PropertyGroup>
 
   <PropertyGroup Condition="'$(IsPackable)' == 'true'">
     <PackageIcon>icon.png</PackageIcon>
@@ -94,14 +91,15 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="AddGeneratorsToPackage">
+  <!-- It runs once for the package rather than once for each of its frameworks. -->
+  <Target Name="AddGeneratorsToPackage" BeforeTargets="_GetPackageFiles" Condition="'$(IsPackable)' == 'true'">
     <MSBuild Projects="@(ProjectReference->WithMetadataValue('PackAsAnalyzer', 'true'))"
              Targets="GetTargetPath"
              RemoveProperties="TargetFramework;RuntimeIdentifier">
       <Output TaskParameter="TargetOutputs" ItemName="_GeneratorAssembly" />
     </MSBuild>
     <ItemGroup>
-      <TfmSpecificPackageFile Include="@(_GeneratorAssembly)" PackagePath="analyzers/dotnet/cs" />
+      <None Include="@(_GeneratorAssembly)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     </ItemGroup>
   </Target>
 

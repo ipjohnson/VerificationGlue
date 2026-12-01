@@ -15,5 +15,10 @@
     <Copyright>Copyright (c) 2026 Ian Johnson</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+    <!--
+      The framework of the samples and the .Specs projects. The packages target net10.0 and net8.0, and
+      the .NET 8 job of ci.yml sets this to net8.0 to run the specs and samples on .NET 8.
+    -->
+    <VerificationGlueTargetFramework Condition="'$(VerificationGlueTargetFramework)' == ''">net10.0</VerificationGlueTargetFramework>
   </PropertyGroup>
 </Project>
