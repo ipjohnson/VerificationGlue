@@ -31,6 +31,11 @@ public interface ICalculator
     ValueTask FlushAsync();
 }
 
+public interface INotifier
+{
+    void Notify(int id);
+}
+
 public interface ICatalog
 {
     int[] Ids { get; }

@@ -66,6 +66,23 @@ calc.DidNotReceive().Add(3, 3);
 Fails<ReceivedCallsException>(() => calc.Received().Add(7, 7), "Received on a call that was not made");
 Fails<ReceivedCallsException>(() => calc.DidNotReceive().Reset(), "DidNotReceive on a call that was made");
 
+var saved = Mock.Of<ICalculator>();
+var notified = Mock.Of<ICalculator>();
+saved.Add(7, 1);
+notified.Reset();
+Received.InOrder(() =>
+{
+    saved.Add(7, 1);
+    notified.Reset();
+});
+Fails<ReceivedCallsException>(
+    () => Received.InOrder(() =>
+    {
+        notified.Reset();
+        saved.Add(7, 1);
+    }),
+    "Received.InOrder on calls received in another order");
+
 var typed = Mock.Of<ICalculator>();
 typed.Setup().Add(1, Arg<int>.Any()).Returns(3);
 typed.Setup().ComputeAsync(Arg<int>.Is(v => v > 0)).Returns(8);

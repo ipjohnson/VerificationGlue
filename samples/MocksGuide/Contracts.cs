@@ -47,3 +47,26 @@ public interface IClock
 {
     DateTime Now { get; }
 }
+
+public sealed record Order(int Id);
+
+public interface IOrders
+{
+    void Save(Order order);
+
+    Order? Find(int id);
+}
+
+public interface INotifier
+{
+    void Notify(int orderId);
+}
+
+public sealed class OrderService(IOrders orders, INotifier notifier)
+{
+    public void Place(Order order)
+    {
+        orders.Save(order);
+        notifier.Notify(order.Id);
+    }
+}

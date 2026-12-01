@@ -117,6 +117,26 @@ public interface ICatalog
     ref int[] Slot();
 }
 
+public sealed record Order(int Id);
+
+/// <summary>Where an order is persisted, for the <c>Received.InOrder</c> cases.</summary>
+public interface IOrders
+{
+    void Save(Order order);
+
+    Order? Find(int id);
+
+    int Count { get; }
+}
+
+/// <summary>Who hears about an order once it is persisted.</summary>
+public interface INotifier
+{
+    void Notify(int orderId);
+
+    Task NotifyAsync(int orderId);
+}
+
 /// <summary>An open generic interface whose collection members use its type parameters.</summary>
 public interface IRepository<TKey, TValue>
 {

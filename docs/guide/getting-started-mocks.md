@@ -352,6 +352,7 @@ The generator writes a mock for each type named in a `[Mock]` parameter, in `Moc
 - [Arguments and matchers](arguments-and-matchers.md)
 - [Mock async members](mock-async-members.md)
 - [Recursive mocks](recursive-mocks.md)
+- [Check the order of calls across mocks](check-the-order-of-calls.md)
 - [Mock a type from a generic helper](mock-a-type-from-a-generic-helper.md)
 - [Migrate from NSubstitute](migrate-from-nsubstitute.md) and [Known differences from NSubstitute](nsubstitute-differences.md)
 - [Generated mocks](generated/mocks.md)

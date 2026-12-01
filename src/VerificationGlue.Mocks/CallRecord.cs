@@ -10,6 +10,12 @@ namespace VerificationGlue.Mocks;
 /// <param name="Arguments">The arguments, with a setter's value last.</param>
 public sealed record CallRecord(int MemberId, string MemberName, IReadOnlyList<Type> TypeArguments, IReadOnlyList<object?> Arguments)
 {
+    /// <summary>
+    /// The position of this call among the calls every mock in the process recorded. A mock takes it
+    /// while it holds its lock to record the call, so <c>Received.InOrder</c> can order calls across mocks.
+    /// </summary>
+    internal long Sequence { get; init; }
+
     /// <inheritdoc />
     public override string ToString()
     {

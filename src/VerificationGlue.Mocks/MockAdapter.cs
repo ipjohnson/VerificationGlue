@@ -23,7 +23,9 @@ namespace VerificationGlue.Mocks;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public sealed class MockAdapter
 {
-    private const int ListedCallLimit = 20;
+    internal const int ListedCallLimit = 20;
+
+    private static long s_sequence;
 
     private readonly object _gate = new();
     private readonly List<CallRecord> _calls = [];
@@ -355,11 +357,29 @@ public sealed class MockAdapter
             return false;
         }
 
-        var record = new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, (object?[])arguments.Clone());
+        if (MockContext.InOrder is { } inOrder)
+        {
+            if (!IsGetter(name))
+            {
+                inOrder.Add(this, spec);
+                return false;
+            }
+
+            // A property read in the block, such as an argument of an expected call, is answered and
+            // is not an expected call. Its recursive mock is the one the code under test received.
+            recorded = true;
+            return Respond(new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, arguments), arguments, typeArguments, out result);
+        }
+
+        CallRecord record;
         Func<CallInfo, object?>? response = null;
         List<Action<CallInfo>>? callbacks = null;
         lock (_gate)
         {
+            record = new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, (object?[])arguments.Clone())
+            {
+                Sequence = Interlocked.Increment(ref s_sequence),
+            };
             _calls.Add(record);
 
             foreach (var (callbackSpec, callback) in _callbacks)
@@ -370,14 +390,7 @@ public sealed class MockAdapter
                 }
             }
 
-            for (var i = _responses.Count - 1; i >= 0; i--)
-            {
-                if (_responses[i].Spec.Matches(record))
-                {
-                    response = _responses[i].Response;
-                    break;
-                }
-            }
+            response = LastResponse(record);
         }
 
         recorded = true;
@@ -404,6 +417,36 @@ public sealed class MockAdapter
 
         result = response(info);
         return true;
+    }
+
+    /// <summary>True for a property or indexer getter, which <c>Received.InOrder</c> leaves out, as NSubstitute does.</summary>
+    internal static bool IsGetter(string memberName) => memberName.StartsWith("get_", StringComparison.Ordinal);
+
+    /// <summary>Answers <paramref name="call"/> from the setups without recording it or running callbacks.</summary>
+    private bool Respond(CallRecord call, object?[] arguments, Type[]? typeArguments, out object? result)
+    {
+        Func<CallInfo, object?>? response;
+        lock (_gate)
+        {
+            response = LastResponse(call);
+        }
+
+        result = response?.Invoke(new CallInfo(arguments, typeArguments));
+        return response is not null;
+    }
+
+    /// <summary>The response of the last setup that matches <paramref name="call"/>, or null. The caller holds <see cref="_gate"/>.</summary>
+    private Func<CallInfo, object?>? LastResponse(CallRecord call)
+    {
+        for (var i = _responses.Count - 1; i >= 0; i--)
+        {
+            if (_responses[i].Spec.Matches(call))
+            {
+                return _responses[i].Response;
+            }
+        }
+
+        return null;
     }
 
     private void Check(CallSpec spec, int min, int max)

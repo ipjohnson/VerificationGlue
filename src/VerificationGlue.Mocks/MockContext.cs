@@ -84,6 +84,22 @@ internal static class MockContext
         return captured;
     }
 
+    /// <summary>
+    /// Makes each mock call in this flow, and in the child tasks it starts, an expected call of
+    /// <c>Received.InOrder</c> until <see cref="EndInOrder"/>. Returns the list those calls go to.
+    /// </summary>
+    public static InOrderCalls BeginInOrder()
+    {
+        var calls = new InOrderCalls();
+        s_state.Value = Current with { InOrder = calls };
+        return calls;
+    }
+
+    public static void EndInOrder() => s_state.Value = Current with { InOrder = null };
+
+    /// <summary>The expected calls of the <c>Received.InOrder</c> block this flow is in, or null.</summary>
+    public static InOrderCalls? InOrder => Current.InOrder;
+
     /// <summary>Drops the queued matchers, the last call, the pending check or capture and the pending raise of this flow, after a misuse failure.</summary>
     public static void Clear() => s_state.Value = null;
 
@@ -111,8 +127,8 @@ internal static class MockContext
 
     internal sealed record Pending(MockAdapter Adapter, PendingKind Kind, int Min, int Max, bool AnyArguments);
 
-    private sealed record State(IArgMatcher[] Matchers, LastCall? Last, Pending? Pending, CallSpec? Captured, object?[]? Raise)
+    private sealed record State(IArgMatcher[] Matchers, LastCall? Last, Pending? Pending, CallSpec? Captured, object?[]? Raise, InOrderCalls? InOrder)
     {
-        public static readonly State Empty = new([], null, null, null, null);
+        public static readonly State Empty = new([], null, null, null, null, null);
     }
 }
