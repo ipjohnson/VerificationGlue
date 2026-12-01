@@ -10,6 +10,8 @@ Rider 2026.2.0.2 passes discovery, run, navigation, breakpoint binding and stepp
 
 Tier 3 stays opt-in. Two advertised IDEs have no debugging result, and the cold-build budget has no user approval yet. Missing approval is not a pass.
 
+On 2026-12-01 the real framework passed the same host checks on `samples/TestsGettingStarted`, with tier 3 off and on. The owner decided not to run the Visual Studio and VS Code checks, so both stay unchecked and the guide applies their fallbacks. The details are in [Product results](#product-results).
+
 Each claim below is marked **(verified)** when a run on the pinned stack showed it, or **(inference)** when it comes from reading code or documentation.
 
 ## Pinned stack
@@ -177,10 +179,33 @@ With tier 3 on, `PdbCheck` shows that every visible sequence point of `Total_add
 
 The generator writes line-only `#line 41` directives, not the `#line (line, column) - (line, column)` spans the spike used. The `if` of the `Verify` on line 41 therefore keeps the columns of the generated text, 41:9-41:57, on a line that is 33 columns long. A debugger highlights line 41 from column 9 to its end **(inference)**. The line is right, so stepping and breakpoints are not affected.
 
+### IDEs
+
+The owner decided on 2026-12-01 not to run `spikes/ide/product-checks.md` in either IDE. Visual Studio needs a Windows machine, and the spike machine runs macOS. VS Code 1.144.0 is installed on the spike machine, but the checks are steps in its user interface that need a person. Each cell is therefore not run, in both passes, tier 3 off and tier 3 on.
+
+| ID | Check | Visual Studio, not installed | VS Code 1.144.0, C# Dev Kit and C# not installed |
+|---|---|---|---|
+| P1 | Discovery: both tests appear | not run | not run |
+| P2 | Run all: both pass | not run | not run |
+| P3 | Run one test from the tree, which filters by UID: only that test runs | not run | not run |
+| P4 | Navigation: opening a test goes to its method | not run | not run |
+| P5 | Debugging: a breakpoint on line 38 binds and is hit | not run | not run |
+| P6 | Debugging: Step Over visits lines 39, 41 and 42 | not run | not run |
+| P7 | Debugging: Step Into on the `Verify` line | not run | not run |
+| P8 | Debugging: a breakpoint in the async test is hit | not run | not run |
+| P9 | Debugging: the call stack shows `CartTests.cs` line 38 | not run | not run |
+| P10 | Debugging: no step opens a generated file | not run | not run |
+| P11 | A failing `Verify` shows its message | not run | not run |
+| P12 | The failure's stack frame opens line 41 | not run | not run |
+
+The host rows above are what both IDEs depend on. Visual Studio and C# Dev Kit send the same server-mode requests that `server_probe.py` sends, and they read the same location properties **(inference)**. That makes discovery, run by UID and navigation likely to work. It is not a pass. The guide lists both IDEs as unchecked and applies the fallbacks in [Fallbacks](#fallbacks).
+
 ## Limitations
 
 - Line numbers are part of every `#line` span, so an edit above a method changes its copy. `verification-glue.md` already accounts for this in the cold-build benchmark **(inference)**.
 - The capture locals `__v0` and `__v1` show in the locals window while their `Verify` line is current **(verified from the PDB scopes)**. Debuggers hide compiler-generated names such as `<>s__1`, which C# source cannot declare **(inference)**.
+- Visual Studio Test Explorer and the VS Code Testing view are not checked on the real framework. The guide supports `dotnet test`, `dotnet run` and the test executable in both, and tells users to leave `VerificationGlueRewrite` unset to debug there. Running `spikes/ide/product-checks.md` in each IDE lifts this limit.
+- The generator's line-only `#line` directives give the `if` of a `Verify` the columns of the generated text **(verified from the PDB)**. A debugger highlights the original line from the `Verify` to the end of the line **(inference)**.
 - The spike's copies are hand-written. The tier 3 generator in Phase 2 must produce the same sequence points, and its tests should compare `PdbCheck` output.
 
 ## How to reproduce
