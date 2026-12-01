@@ -265,6 +265,7 @@ A provider or the container that throws while it resolves a parameter fails the 
 - Runtime row identities are completed at discovery. A row whose values are all primitives, strings or enums takes its identity from those values. Any other row uses `TestRow.Key`, a stable unique source key. The index is the last resort, and it is not stable across processes. An index identity is allowed only when the source explicitly guarantees deterministic replay of the same data at the same indices across discovery, execution and fresh-process retries; an unkeyed source without that contract fails discovery. A tuple-returning source whose values are not all primitives, strings or enums must make this replay guarantee or supply keyed rows through `ITestDataSource`.
 - A duplicate compile-time UID is build error VGT0001. Duplicate runtime keys fail discovery with the source and key identified; they must never silently overwrite a test.
 - The display name comes from `ITestNameFormatter`. The default is `Totals(qty: 2, price: 10)`.
+- [test-data.md](test-data.md) extends these rules to class rows, inherited tests, generic tests, combined values and rows with metadata.
 
 ## Data rows
 
