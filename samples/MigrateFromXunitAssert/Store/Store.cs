@@ -15,6 +15,12 @@ public class Order(int id, int total, IReadOnlyList<int> lines, string shipping)
     public string? Coupon { get; init; }
 
     public double Tax => Total * 0.1;
+
+    public decimal Discount => Total * 0.05m;
+
+    public DateTime PlacedAt { get; init; }
+
+    public DateTimeOffset PaidAt { get; init; }
 }
 
 public sealed class PaidOrder(int id, int total, IReadOnlyList<int> lines, string shipping) : Order(id, total, lines, shipping);

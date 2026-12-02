@@ -316,9 +316,11 @@ internal static class Explanations
     }
 
     /// <summary>
-    /// <c>Math.Abs(a - b) &lt;= t</c> or <c>Math.Abs(a - b) &lt; t</c>, with either side of the
-    /// comparison first, for <c>double</c>, <c>float</c> and <c>decimal</c>. When one of <c>a</c>
-    /// and <c>b</c> is a constant, the line names the other first.
+    /// <c>Math.Abs(a - b) &lt;= t</c> or <c>Math.Abs(a - b) &lt; t</c> for <c>double</c>,
+    /// <c>float</c> and <c>decimal</c>, and <c>(a - b).Duration() &lt;= t</c> or <c>&lt; t</c> for
+    /// <c>DateTime</c>, <c>DateTimeOffset</c> and <c>TimeSpan</c>, with either side of the
+    /// comparison first. When one of <c>a</c> and <c>b</c> is a constant, the line names the other
+    /// first.
     /// </summary>
     private static string? Tolerance(ExpressionSyntax condition, RewrittenCondition rewritten, SemanticModel model, Func<SyntaxNode, string> render, CancellationToken token)
     {
@@ -334,22 +336,15 @@ internal static class Explanations
             _ => (null!, null!),
         };
         if (abs is null ||
-            Unwrap(abs) is not InvocationExpressionSyntax { ArgumentList.Arguments.Count: 1 } call ||
-            model.GetSymbolInfo(call, token).Symbol is not IMethodSymbol
-            {
-                Name: "Abs",
-                ContainingType: { Name: "Math", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } },
-            } method ||
-            !IsTolerant(method.Parameters[0].Type) ||
-            Unwrap(call.ArgumentList.Arguments[0].Expression) is not BinaryExpressionSyntax subtraction ||
-            !subtraction.IsKind(SyntaxKind.SubtractExpression) ||
-            model.GetTypeInfo(call, token).ConvertedType is not { } compared || !IsTolerant(compared) ||
+            Unwrap(abs) is not InvocationExpressionSyntax call ||
+            Difference(call, model, token) is not var (subtraction, operand) ||
+            model.GetTypeInfo(call, token).ConvertedType is not { } compared ||
             !SymbolEqualityComparer.Default.Equals(compared, model.GetTypeInfo(tolerance, token).ConvertedType))
         {
             return null;
         }
 
-        var type = method.Parameters[0].Type.ToDisplayString(TypeFormat);
+        var type = operand.ToDisplayString(TypeFormat);
         var first = Unwrap(subtraction.Left);
         var second = Unwrap(subtraction.Right);
         if (IsConstant(first, model, token) && !IsConstant(second, model, token))
@@ -382,8 +377,39 @@ internal static class Explanations
     private static bool IsConstant(ExpressionSyntax expression, SemanticModel model, CancellationToken token) =>
         model.GetConstantValue(expression, token).HasValue;
 
-    private static bool IsTolerant(ITypeSymbol type) =>
-        type.SpecialType is SpecialType.System_Double or SpecialType.System_Single or SpecialType.System_Decimal;
+    /// <summary>
+    /// The subtraction inside <c>Math.Abs(a - b)</c> on a number, or inside <c>(a - b).Duration()</c>
+    /// on two dates or two time spans, with the type both sides were converted to.
+    /// </summary>
+    private static (BinaryExpressionSyntax Subtraction, ITypeSymbol Operand)? Difference(InvocationExpressionSyntax call, SemanticModel model, CancellationToken token)
+    {
+        switch (model.GetSymbolInfo(call, token).Symbol)
+        {
+            case IMethodSymbol { Name: "Abs", Parameters.Length: 1 } method
+                when IsSystem(method.ContainingType, "Math") &&
+                     method.Parameters[0].Type.SpecialType is SpecialType.System_Double or SpecialType.System_Single or SpecialType.System_Decimal &&
+                     call.ArgumentList.Arguments.Count == 1 &&
+                     Unwrap(call.ArgumentList.Arguments[0].Expression) is BinaryExpressionSyntax subtraction &&
+                     subtraction.IsKind(SyntaxKind.SubtractExpression):
+                return (subtraction, method.Parameters[0].Type);
+            case IMethodSymbol { Name: "Duration", Parameters.Length: 0, IsStatic: false } method
+                when IsSystem(method.ContainingType, "TimeSpan") &&
+                     call.Expression is MemberAccessExpressionSyntax { Expression: var receiver } &&
+                     Unwrap(receiver) is BinaryExpressionSyntax subtraction &&
+                     subtraction.IsKind(SyntaxKind.SubtractExpression) &&
+                     model.GetSymbolInfo(subtraction, token).Symbol is IMethodSymbol { Parameters.Length: 2 } operation &&
+                     operation.Parameters[0].Type is var operand &&
+                     SymbolEqualityComparer.Default.Equals(operand, operation.Parameters[1].Type) &&
+                     (IsSystem(operand, "DateTime") || IsSystem(operand, "DateTimeOffset") || IsSystem(operand, "TimeSpan")):
+                return (subtraction, operand);
+            default:
+                return null;
+        }
+    }
+
+    private static bool IsSystem(ITypeSymbol type, string name) =>
+        type is INamedTypeSymbol { Name: var actual, Arity: 0, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } &&
+        actual == name;
 
     private static ExpressionSyntax Unwrap(ExpressionSyntax expression)
     {

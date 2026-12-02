@@ -22,7 +22,7 @@
 - xunit, NUnit and MSTest report a failed `Verify` or `Check` as a failed test. TUnit reports it as an error, because it counts only exception types whose name contains `Assert` as assertion failures.
 - Mark a method that wraps checks with `[VerifyHelper]`. A failure inside it then names each line that called it, after the `at` line: `called from OrderTests.cs:12`. It works for a private helper, a helper called from another helper, an async helper and a call in a lambda. Call it directly, not as a delegate: `items.ForEach(CheckItem)` adds no line, and VG0012 reports it. Write `items.ForEach(item => CheckItem(item))`.
 - Do not change state inside a condition. `Verify(i++ == 0)` is reported by VG0003.
-- Do not compare `double` or `float` with `==`. Compare the difference with a tolerance. VG0004 reports it.
+- Do not compare `double` or `float` with `==`. Write `Math.Abs(actual - expected) <= tolerance`. VG0004 reports it, and its code fix writes that form. Compare a `DateTime`, `DateTimeOffset` or `TimeSpan` within a tolerance with `(actual - expected).Duration() <= tolerance`. A failure of either form states the difference and the tolerance.
 - Tier 3 also gives values for `Verify(condition)`: set `<VerificationGlueRewrite>true</VerificationGlueRewrite>` in the project, put the checks in a method marked `[Verify]` in a `partial` type, and call that method directly. An xunit or NUnit test method itself runs through reflection and gets no tier 3 values.
 - `.Because("...")` after `Verify(...)` works only in a method that tier 3 rewrites. Anywhere else it is build error VG0001. Use the interpolated message there.
 - Each diagnostic ID links to a page under `docs/diagnostics/` with the fix.

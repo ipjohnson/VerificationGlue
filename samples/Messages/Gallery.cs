@@ -34,6 +34,7 @@ public static class Gallery
         ("tier3-because", Tier3Messages.Because),
         ("tier3-pattern", Tier3Messages.Pattern),
         ("tier3-tolerance", ToleranceMessages.Tolerance),
+        ("tier3-tolerance-date", ToleranceMessages.DateTolerance),
         ("tier3-string-lines", StringMessages.Lines),
         ("tier3-string-index", StringMessages.SingleLine),
         ("tier3-sequence-equal", CollectionMessages.Sequence),

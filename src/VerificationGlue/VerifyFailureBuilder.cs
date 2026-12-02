@@ -142,19 +142,24 @@ public sealed class VerifyFailureBuilder
     }
 
     /// <summary>
-    /// Adds the line for a condition of the form <c>Math.Abs(left - right) &lt;= tolerance</c>: how far
-    /// apart the values were and what the tolerance was, or which value was NaN.
+    /// Adds the line for a condition of the form <c>Math.Abs(left - right) &lt;= tolerance</c> or
+    /// <c>(left - right).Duration() &lt;= tolerance</c>: how far apart the values were and what the
+    /// tolerance was, or which value was NaN.
     /// </summary>
-    /// <typeparam name="T">The type <c>Math.Abs</c> took: <c>double</c>, <c>float</c> or <c>decimal</c>.</typeparam>
+    /// <typeparam name="T">
+    /// The type the subtraction took: <c>double</c>, <c>float</c>, <c>decimal</c>, <c>DateTime</c>,
+    /// <c>DateTimeOffset</c> or <c>TimeSpan</c>.
+    /// </typeparam>
+    /// <typeparam name="TDifference">The type of the difference: <typeparamref name="T"/> for a number, <c>TimeSpan</c> otherwise.</typeparam>
     /// <typeparam name="TTolerance">The static type of the tolerance.</typeparam>
     /// <param name="left">The source text of the side the line names first.</param>
     /// <param name="leftValue">The value of that side.</param>
     /// <param name="right">The source text of the other side.</param>
     /// <param name="rightValue">The value of the other side.</param>
-    /// <param name="difference">The value <c>Math.Abs</c> returned.</param>
+    /// <param name="difference">The value <c>Math.Abs</c> or <c>Duration</c> returned.</param>
     /// <param name="tolerance">The value of the tolerance.</param>
     /// <returns>This builder.</returns>
-    public VerifyFailureBuilder Tolerance<T, TTolerance>(string left, T leftValue, string right, T rightValue, T difference, TTolerance tolerance)
+    public VerifyFailureBuilder Tolerance<T, TDifference, TTolerance>(string left, T leftValue, string right, T rightValue, TDifference difference, TTolerance tolerance)
     {
         var within = Format(tolerance);
         Explain((IsNaN(leftValue), IsNaN(rightValue)) switch

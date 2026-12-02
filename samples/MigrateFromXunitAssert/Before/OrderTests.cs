@@ -5,7 +5,14 @@ namespace MigrateFromXunitAssert.Before;
 
 public class OrderTests
 {
-    private readonly Order _order = new(7, 40, [10, 30], "express") { IsPaid = true };
+    private static readonly DateTime Placed = new(2026, 12, 1, 9, 0, 0);
+
+    private readonly Order _order = new(7, 40, [10, 30], "express")
+    {
+        IsPaid = true,
+        PlacedAt = Placed.AddMilliseconds(400),
+        PaidAt = new DateTimeOffset(Placed.AddMinutes(1), TimeSpan.Zero),
+    };
 
     [Fact]
     public void Equality()
@@ -113,6 +120,21 @@ public class OrderTests
     {
         #region xunit-assert-precision-before
         Assert.Equal(4.0, _order.Tax, 6);
+        Assert.Equal(4.0, _order.Tax, 6, MidpointRounding.AwayFromZero);
+        Assert.Equal(2m, _order.Discount, 2);
+        #endregion
+
+        #region xunit-assert-tolerance-before
+        Assert.Equal(4.0, _order.Tax, 0.01);
+        #endregion
+    }
+
+    [Fact]
+    public void Dates()
+    {
+        #region xunit-assert-dates-before
+        Assert.Equal(Placed, _order.PlacedAt, TimeSpan.FromSeconds(1));
+        Assert.Equal(new DateTimeOffset(Placed, TimeSpan.Zero), _order.PaidAt, TimeSpan.FromMinutes(5));
         #endregion
     }
 

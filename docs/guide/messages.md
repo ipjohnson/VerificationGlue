@@ -427,7 +427,7 @@ Verify failed: order is { Total: > 50, Shipping: "express" }
 
 ### Tolerances
 
-A condition of the form `Math.Abs(a - b) <= t` or `Math.Abs(a - b) < t` adds a line that says how far apart the values were and what the tolerance was. The line also says when either value is NaN. It works for `double`, `float` and `decimal`, and for the comparison written either way round.
+A condition of the form `Math.Abs(a - b) <= t` or `Math.Abs(a - b) < t` adds a line that says how far apart the values were and what the tolerance was. The line also says when either value is NaN. It works for `double`, `float` and `decimal`, and for the comparison written either way round. [VG0004](../diagnostics/VG0004.md) has a code fix that writes `a == b` on `double` or `float` values in this form.
 
 <!-- snippet: message-tier3-tolerance -->
 <a id='snippet-message-tier3-tolerance'></a>
@@ -438,7 +438,7 @@ public static void VerifyLeft(Box box)
     Verify(Math.Abs(box.X - 120.5) <= 0.01);
 }
 ```
-<sup><a href='/samples/Messages/ToleranceMessages.cs#L13-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-tolerance' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/ToleranceMessages.cs#L27-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-tolerance' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier3-tolerance -->
@@ -449,7 +449,35 @@ Verify failed: Math.Abs(box.X - 120.5) <= 0.01
   box.X - 120.5           → 0.0625
   box.X                   → 120.5625
   box                     → Box { X = 120.5625, Y = 40 }
-  at ToleranceMessages.cs:17
+  at ToleranceMessages.cs:31
+```
+<!-- endMessage -->
+
+For `DateTime`, `DateTimeOffset` and `TimeSpan` values, write the condition as `(a - b).Duration() <= t` or `(a - b).Duration() < t`. `Duration` gives the difference without its sign, so the order of `a` and `b` does not matter. The line gives the difference and the tolerance as `TimeSpan` values:
+
+<!-- snippet: message-tier3-tolerance-date -->
+<a id='snippet-message-tier3-tolerance-date'></a>
+```cs
+[Verify]
+public static void VerifyOnTime(Delivery delivery)
+{
+    Verify((delivery.ArrivedAt - delivery.PromisedAt).Duration() <= TimeSpan.FromMinutes(5));
+}
+```
+<sup><a href='/samples/Messages/ToleranceMessages.cs#L35-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-tolerance-date' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: tier3-tolerance-date -->
+```text
+Verify failed: (delivery.ArrivedAt - delivery.PromisedAt).Duration() <= TimeSpan.FromMinutes(5)
+  delivery.ArrivedAt differs from delivery.PromisedAt by 00:12:30, tolerance 00:05:00
+  (delivery.ArrivedAt - delivery.PromisedAt).Duration() → 00:12:30
+  delivery.ArrivedAt - delivery.PromisedAt              → 00:12:30
+  delivery.ArrivedAt                                    → 12/01/2026 09:12:30
+  delivery                                              → delivery 12
+  delivery.PromisedAt                                   → 12/01/2026 09:00:00
+  TimeSpan.FromMinutes(5)                               → 00:05:00
+  at ToleranceMessages.cs:39
 ```
 <!-- endMessage -->
 
