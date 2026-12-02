@@ -26,7 +26,7 @@ public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap, IReadsTes
     /// </summary>
     /// <param name="context">The scope, its attributes, the overrides and the settings.</param>
     public static async ValueTask<ITestContainer> BuildAsync(TestContainerContext context) =>
-        await StartAsync(context.Uid, context.Attributes, context.Settings, context.Overrides, context.Output, context.CancellationToken, shared: context.Scope.Kind != TestScopeKind.Test);
+        await StartAsync(context.Uid, context.Attributes, context.Overrides, context.Output, context.CancellationToken, shared: context.Scope.Kind != TestScopeKind.Test, settings: context.Settings);
 
     /// <summary>
     /// Starts the app with the configuration that <paramref name="attributes"/> and then <paramref name="settings"/>
@@ -35,14 +35,14 @@ public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap, IReadsTes
     internal static async Task<WebAppContainer> StartAsync(
         string uid,
         IReadOnlyList<Attribute> attributes,
-        IReadOnlyList<KeyValuePair<string, string?>> settings,
         IReadOnlyList<TestOverride> overrides,
         ITestOutput output,
         CancellationToken cancellationToken,
-        bool shared = false)
+        bool shared = false,
+        IReadOnlyList<KeyValuePair<string, string?>>? settings = null)
     {
         var clock = Stopwatch.StartNew();
-        var configuration = AppConfiguration.Read(attributes, settings);
+        var configuration = AppConfiguration.Read(attributes, settings ?? []);
         var capture = new HostCapture(overrides, configuration.Settings, configuration.Kestrel, shared, output);
         var args = configuration.Arguments(TEntry.ApplicationName);
 
