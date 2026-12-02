@@ -17,3 +17,4 @@ VG0009 | VerificationGlue | Warning | LambdaAnalyzer, reported as Info unless Ve
 VG0010 | VerificationGlue | Error | EquivalenceAnalyzer
 VG0011 | VerificationGlue | Warning | EquivalenceAnalyzer
 VG0012 | VerificationGlue | Warning | HelperAnalyzer
+VG0013 | VerificationGlue | Warning | TierAnalyzer, reported only when VerificationGlueTierSeverity is info, warning or error

@@ -7,5 +7,7 @@
     <CompilerVisibleProperty Include="VerificationGlueRewrite" />
     <!-- Set VerificationGlueLambdaSeverity to none, info, warning or error to set the severity of VG0009. -->
     <CompilerVisibleProperty Include="VerificationGlueLambdaSeverity" />
+    <!-- Set VerificationGlueTierSeverity to info, warning or error to report each Verify or Check call that does not list values (VG0013). The default is none. -->
+    <CompilerVisibleProperty Include="VerificationGlueTierSeverity" />
   </ItemGroup>
 </Project>
