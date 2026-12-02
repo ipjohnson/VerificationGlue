@@ -19,7 +19,8 @@
 #   4. samples/MocksAot, which references VerificationGlue.Mocks and Microsoft.Extensions.Logging.Abstractions,
 #      publishes under Native AOT with warnings as errors and runs. It checks each part of the NSubstitute-style
 #      setup and the typed surface, a check of an ILogger<T> with Arg.AnyType, and class mocks with
-#      their constructor arguments, base calls, calls from the base constructor and MockOptions.NoBase.
+#      their constructor arguments, base calls, calls from the base constructor, MockOptions.NoBase and
+#      the typed setup of protected members.
 #      The JIT build then runs the same checks;
 #   5. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as

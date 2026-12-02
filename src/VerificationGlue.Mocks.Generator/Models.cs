@@ -113,11 +113,11 @@ internal sealed record MockMemberModel(
 /// <param name="GetterAccess">The getter's accessibility when it differs from <paramref name="Access"/>, or null.</param>
 /// <param name="SetterAccess">The setter's accessibility when it differs from <paramref name="Access"/>, or null.</param>
 /// <param name="IsRequired">True for a <c>required</c> property, whose override must be <c>required</c> too.</param>
-internal sealed record OverrideModel(string Access, bool HasBase, string? GetterAccess, string? SetterAccess, bool IsRequired)
-{
-    /// <summary>True when a test can call the member, so the typed surface has it.</summary>
-    public bool IsCallable => Access is "public" or "internal" or "protected internal";
-}
+/// <param name="CanBeNamed">
+/// True when the test assembly can name each type in the member's signature, so the typed surface has
+/// the member. A protected member that takes or returns a protected nested type is left out.
+/// </param>
+internal sealed record OverrideModel(string Access, bool HasBase, string? GetterAccess, string? SetterAccess, bool IsRequired, bool CanBeNamed);
 
 /// <summary>A constructor of the mocked class that the class mock repeats and calls.</summary>
 /// <param name="Parameters">The parameters, which the mock's constructor passes to the base constructor.</param>

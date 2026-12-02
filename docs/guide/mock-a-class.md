@@ -1,6 +1,6 @@
 # Mock a class
 
-After reading this page you can mock a class with virtual members, pass its constructor arguments, replace a member with a setup, and turn the calls to the base members off. You also know what the mock does while the class's constructor runs.
+After reading this page you can mock a class with virtual members, pass its constructor arguments, replace a member with a setup, set up a protected member, and turn the calls to the base members off. You also know what the mock does while the class's constructor runs.
 
 ## Create a class mock
 
@@ -18,7 +18,7 @@ public class TaxTable(decimal rate)
     public decimal Gross(decimal amount) => amount + TaxOn(amount);
 }
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L7-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-target' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L8-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-target' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Pass the constructor arguments after the type. The mock calls the constructor that takes them:
@@ -31,7 +31,7 @@ var taxes = Mock.Of<TaxTable>(0.2m);
 Verify(taxes.TaxOn(100m) == 20m);
 Verify(taxes.Gross(100m) == 120m);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L58-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-base' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L59-L64' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-base' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The mock overrides each abstract and virtual member. A member that no setup answers calls the base member, so `TaxOn` returns 20. `Gross` is not virtual, so the class's own code runs, and its call to `TaxOn` reaches the mock.
@@ -52,7 +52,7 @@ Verify(taxes.Gross(100m) == 105m);
 Verify(taxes.Gross(50m) == 60m);
 Verify(taxes.Calls().TaxOn(Arg<decimal>.Any()) == 2);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L69-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-setup' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L70-L77' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-setup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A setup replaces the base call for the arguments it matches. Other arguments still reach the base member, so `Gross(50m)` is 60. `Received()` and `Calls()` count every call, whether a setup or the base member answered it.
@@ -62,6 +62,33 @@ A setup in the NSubstitute style, such as `taxes.TaxOn(100m).Returns(5m)`, calls
 Use `Setup()` or an `Arg` matcher too when the base member calls another member the mock overrides, as `Gross` would if it were virtual. The NSubstitute-style setup binds to the last call the mock received, which is then the inner call. Neither member returns the value you set up.
 
 A setup or a `Received()` check on a member the mock does not override is error [VGM0006](../diagnostics/VGM0006.md).
+
+## Set up a protected member
+
+A test cannot call a protected member, so it cannot set one up in the NSubstitute style or check it with `Received()`. `Setup()` and `Calls()` have each protected member the mock overrides, because they reach the member through the mock and do not call it. `HttpMessageHandler` has the protected abstract member `SendAsync`, which `HttpClient` calls:
+
+<!-- snippet: mocks-class-protected -->
+<a id='snippet-mocks-class-protected'></a>
+```cs
+var handler = Mock.Of<HttpMessageHandler>();
+handler.Setup()
+    .SendAsync(Arg<HttpRequestMessage>.Is(request => request.RequestUri!.AbsolutePath == "/orders"), Arg<CancellationToken>.Any())
+    .Returns(new HttpResponseMessage(HttpStatusCode.Created));
+using var client = new HttpClient(handler);
+
+var response = await client.PostAsync("https://shop.test/orders", null, TestContext.Current.CancellationToken);
+
+Verify(response.StatusCode == HttpStatusCode.Created);
+Verify(handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()) == 1);
+```
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L83-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-protected' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The setup answers each request to `/orders`. A request that no setup answers gets the auto-value of `Task<HttpResponseMessage>`, a task whose result is null, and `HttpClient` throws `InvalidOperationException`. `Calls()` counts the calls either way.
+
+A protected virtual member with no setup calls the base member, as a public one does. `MockOptions.NoBase` turns that call off.
+
+`Setup()` and `Calls()` leave out a protected member whose parameter or return type is a protected nested type, because the test cannot name that type. The mock still overrides the member.
 
 ## What happens during construction
 
@@ -93,7 +120,7 @@ public abstract class Report
     public virtual string Describe(string title) => title + " (" + Rows() + " rows)";
 }
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L18-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract-target' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L19-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract-target' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-class-abstract -->
@@ -105,7 +132,7 @@ Verify(report.Heading == "Sales (0 rows)");
 report.Rows().Returns(3);
 Verify(report.Describe("Sales") == "Sales (3 rows)");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L82-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L100-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The base constructor's call to `Describe` reaches the mock in step 3. The mock records that call, and `Received()` and `Calls()` count it. No setup can answer it yet, so `Describe` calls the base member. `Rows` is abstract and has no base member, so it returns the auto-value an interface mock returns, 0 here. After `Mock.Of<T>()` returns, the setup on `Rows` answers the next call to `Describe`.
@@ -132,7 +159,7 @@ public class Account
     public virtual string Greeting() => "Hello, " + Owner;
 }
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L34-L51' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-throwing-target' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L35-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-throwing-target' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-class-constructor-throws -->
@@ -143,7 +170,7 @@ var error = ThrowsExactly<ArgumentException>(() => Mock.Of<Account>(MockOptions.
 Verify(error.ParamName == "owner");
 Verify(Mock.Of<Account>("Ana").Greeting() == "Hello, Ana");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L117-L122' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-throws' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L135-L140' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-throws' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The first call passes [`MockOptions.NoBase`](#turn-the-base-calls-off). The options passed to `Mock.Of<T>()` belong to the mock it creates. A failed `Mock.Of<T>()` drops them, so the next mock gets only its own options and `Greeting` calls the base member.
@@ -161,7 +188,7 @@ Verify(taxes.TaxOn(100m) == 0m);
 Verify(taxes.Gross(100m) == 100m);
 Verify(taxes.Rate == 0.2m);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L94-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-no-base' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L112-L118' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-no-base' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 With `NoBase`, each member the mock overrides answers as an interface mock does, with a setup or an auto-value. The constructor still runs, so `Rate` is set. `NoBase` applies to the calls the base constructor makes too:
@@ -174,14 +201,14 @@ var report = Mock.Of<Report>(MockOptions.NoBase, "Sales");
 Verify(report.Heading == "");
 report.Received(1).Describe("Sales");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L106-L111' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-calls' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L124-L129' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-calls' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## What a class mock overrides
 
 | Member | What the mock does |
 |---|---|
-| A public, internal or protected member that is abstract, virtual or a non-sealed override | Overrides it. A test cannot set up or check a protected member, because it cannot call one, so `Setup()` and `Calls()` leave it out. |
+| A public, internal or protected member that is abstract, virtual or a non-sealed override | Overrides it. A test sets up and counts a protected member with `Setup()` and `Calls()`, as [Set up a protected member](#set-up-a-protected-member) shows. |
 | A member that is not virtual, or a `sealed override` | Nothing. The class's code runs. |
 | `ToString`, `Equals`, `GetHashCode` and the other members of `object` | Nothing. The class's code runs. |
 | An internal virtual member of an assembly that grants the test project no `InternalsVisibleTo` | Nothing. The class's code runs. |
