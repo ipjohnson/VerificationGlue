@@ -96,6 +96,19 @@ public class EquivalenceSpecs
 
         public sealed record Stock(Dictionary<string, int> Levels, HashSet<string> Tags);
 
+        public sealed record Product(int Id, string Name);
+
+        public sealed record OrderLine(int Id, string Sku, int Quantity, Product? Product = null);
+
+        public sealed class Order
+        {
+            public int Id { get; set; }
+            public List<OrderLine> Lines { get; set; } = [];
+            public OrderLine[] Returns { get; set; } = [];
+            public IReadOnlyList<OrderLine> Shipped { get; set; } = [];
+            public Point?[] Marks { get; set; } = [];
+        }
+
         public sealed class Depot
         {
             public Dictionary<string, Address> Sites { get; set; } = new();
@@ -169,6 +182,57 @@ public class EquivalenceSpecs
 
             [Verify]
             public static void InCopyWithOptions() => VerifyEquivalent(Invoice("London"), Invoice("Paris", Status.Paid), o => o.Ignore(x => x.Customer!.Address.City));
+
+            private static Order Lines(params OrderLine[] lines) => new() { Lines = [.. lines] };
+
+            public static void IgnoreEachList() => VerifyEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 3)), o => o.IgnoreEach(x => x.Lines, line => line.Id));
+            public static void IgnoreEachListPass() => VerifyEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 1)), o => o.IgnoreEach(x => x.Lines, line => line.Id));
+            public static void WithoutIgnoreEach() => VerifyEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 1)));
+            public static void IgnoreEachArray() => VerifyEquivalent(new Order { Returns = [new(1, "A", 2)] }, new Order { Returns = [new(10, "B", 2)] }, o => o.IgnoreEach(x => x.Returns, line => line.Id));
+            public static void IgnoreEachSiblings() => VerifyEquivalent(
+                new Order { Lines = [new(1, "A", 2)], Returns = [new(1, "A", 2)], Shipped = [new(1, "A", 2)] },
+                new Order { Lines = [new(10, "A", 2)], Returns = [new(10, "A", 2)], Shipped = [new(10, "A", 2)] },
+                o => o.IgnoreEach(x => x.Lines, line => line.Id));
+
+            public static void IgnoreEachSharedLines()
+            {
+                var actual = new OrderLine(1, "A", 2);
+                var expected = new OrderLine(10, "A", 2);
+                VerifyEquivalent(new Order { Lines = [actual], Shipped = [actual] }, new Order { Lines = [expected], Shipped = [expected] }, o => o.IgnoreEach(x => x.Lines, line => line.Id));
+            }
+
+            public static void IgnoreEachSharedLinesLast()
+            {
+                var actual = new OrderLine(1, "A", 2);
+                var expected = new OrderLine(10, "A", 2);
+                VerifyEquivalent(new Order { Lines = [actual], Shipped = [actual] }, new Order { Lines = [expected], Shipped = [expected] }, o => o.IgnoreEach(x => x.Shipped, line => line.Id));
+            }
+
+            public static void IgnoreEachUnorderedPass() => VerifyEquivalent(
+                Lines(new(1, "A", 2), new(2, "B", 1), new(3, "B", 1)),
+                Lines(new(20, "B", 1), new(10, "A", 2), new(30, "B", 1)),
+                o => o.Unordered(x => x.Lines).IgnoreEach(x => x.Lines, line => line.Id));
+
+            public static void IgnoreEachUnorderedDuplicates() => VerifyEquivalent(
+                Lines(new(1, "A", 2), new(2, "A", 2), new(3, "B", 1)),
+                Lines(new(4, "A", 2), new(5, "B", 1), new(6, "B", 1)),
+                o => o.IgnoreEach(x => x.Lines, line => line.Id).Unordered(x => x.Lines));
+
+            public static void IgnoreEachRoot() => VerifyEquivalent(new List<OrderLine> { new(1, "A", 2) }, new List<OrderLine> { new(2, "A", 3) }, o => o.IgnoreEach(x => x, line => line.Id));
+            public static void IgnoreEachNested() => VerifyEquivalent(
+                Lines(new OrderLine(1, "A", 2, new Product(1, "Pen"))),
+                Lines(new OrderLine(1, "A", 2, new Product(2, "Ink"))),
+                o => o.IgnoreEach(x => x.Lines, line => line.Product!.Id));
+
+            public static void IgnoreEachNullableItems() => VerifyEquivalent(
+                new Order { Marks = [new Point { X = 1, Y = 1 }, null] },
+                new Order { Marks = [new Point { X = 2, Y = 2 }, null] },
+                o => o.IgnoreEach(x => x.Marks, mark => mark?.X));
+
+            public static void CheckIgnoreEach() => CheckEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 3)), o => o.IgnoreEach(x => x.Lines, line => line.Id));
+
+            [Verify]
+            public static void InCopyIgnoreEach() => VerifyEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 3)), o => o.IgnoreEach(x => x.Lines, line => line.Id));
 
             private static Route Route(string street) => new("R1", [new Address("London", "High St"), new Address("Paris", street)]);
 
@@ -467,6 +531,100 @@ public class EquivalenceSpecs
     }
 
     [VerifyTest]
+    public void IgnoreEach_skips_the_member_on_each_item_of_a_list_and_compares_the_rest()
+    {
+        Assert.Equal(
+            Lines(
+                "VerifyEquivalent failed: Lines(new(1, \"A\", 2), new(2, \"B\", 1)) is not equivalent to Lines(new(10, \"A\", 2), new(20, \"B\", 3))",
+                "  Lines[1].Quantity: expected 3, found 1",
+                $"  at Tests/Equivalence.cs:{LineOf("IgnoreEachList()")}"),
+            Fail("IgnoreEachList").Message);
+        Run("IgnoreEachListPass");
+        Assert.Equal(
+            "  Lines[0].Id: expected 10, found 1\n  Lines[1].Id: expected 20, found 2",
+            string.Join("\n", Fail("WithoutIgnoreEach").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void IgnoreEach_applies_to_an_array_the_value_itself_a_member_chain_and_nullable_struct_items()
+    {
+        Assert.Equal("  Returns[0].Sku: expected \"B\", found \"A\"", string.Join("\n", Fail("IgnoreEachArray").Message.Split('\n')[1..^1]));
+        Assert.Equal("  [0].Quantity: expected 3, found 2", string.Join("\n", Fail("IgnoreEachRoot").Message.Split('\n')[1..^1]));
+        Assert.Equal("  Lines[0].Product.Name: expected \"Ink\", found \"Pen\"", string.Join("\n", Fail("IgnoreEachNested").Message.Split('\n')[1..^1]));
+        Assert.Equal("  Marks[0].Y: expected 2, found 1", string.Join("\n", Fail("IgnoreEachNullableItems").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void IgnoreEach_leaves_sibling_collections_of_the_same_item_type_comparing_the_member()
+    {
+        Assert.Equal(
+            "  Returns[0].Id: expected 10, found 1\n  Shipped[0].Id: expected 10, found 1",
+            string.Join("\n", Fail("IgnoreEachSiblings").Message.Split('\n')[1..^1]));
+
+        // The same pair of lines in both lists still compares Id in the list without the option.
+        Assert.Equal("  Shipped[0].Id: expected 10, found 1", string.Join("\n", Fail("IgnoreEachSharedLines").Message.Split('\n')[1..^1]));
+        Assert.Equal("  Lines[0].Id: expected 10, found 1", string.Join("\n", Fail("IgnoreEachSharedLinesLast").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void IgnoreEach_with_Unordered_matches_items_without_the_member_and_counts_duplicates()
+    {
+        Run("IgnoreEachUnorderedPass");
+        Assert.Equal(
+            "  Lines: missing OrderLine { Id = 6, Sku = B, Quantity = 1, Product =  }\n  Lines: extra OrderLine { Id = 2, Sku = A, Quantity = 2, Product =  }",
+            string.Join("\n", Fail("IgnoreEachUnorderedDuplicates").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void CheckEquivalent_and_a_tier_3_copy_apply_IgnoreEach()
+    {
+        var scope = VerifyScope.Begin();
+        Run("CheckIgnoreEach");
+
+        var failure = Assert.Throws<VerifyException>(scope.Dispose);
+
+        Assert.Equal(
+            Lines(
+                "1 check failed",
+                "",
+                "CheckEquivalent failed: Lines(new(1, \"A\", 2), new(2, \"B\", 1)) is not equivalent to Lines(new(10, \"A\", 2), new(20, \"B\", 3))",
+                "  Lines[1].Quantity: expected 3, found 1",
+                $"  at Tests/Equivalence.cs:{LineOf("CheckIgnoreEach()")}"),
+            failure.Message);
+
+        var thrown = Assert.Throws<TargetInvocationException>(() => Assembly.Value.GetType("Sample.Cases")!.GetMethod("InCopyIgnoreEach__Verified")!.Invoke(null, null));
+        Assert.Equal("  Lines[1].Quantity: expected 3, found 1", string.Join("\n", thrown.InnerException!.Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void VG0010_reports_an_IgnoreEach_selector_at_the_lambda_that_is_wrong()
+    {
+        var diagnostics = Analyze(
+            "VerifyEquivalent(order, order, o => o.IgnoreEach(x => x.Lines.Where(l => l.Id > 0), l => l.Id));",
+            "VerifyEquivalent(order, order, o => o.IgnoreEach(x => x.Lines, l => l).IgnoreEach(x => x.Lines, l => l.Sku.Trim()).IgnoreEach(x => x.Lines, l => l.Sku.Length));",
+            "VerifyEquivalent(order, order, o => o.IgnoreEach(x => x.Lines, l => l.Hidden).IgnoreEach(x => x.Tags, t => t.Length));",
+            "VerifyEquivalent(stock, stock, o => o.IgnoreEach(x => x.Levels, e => e.Value).IgnoreEach(x => x.Tags, t => t.Length));",
+            "VerifyEquivalent(order, order, o => o.Ignore(x => x.Lines[0].Id).Ignore(x => x.Lines.Select(l => l.Id)));");
+
+        Assert.Equal(
+            [
+                "VG0010: The VerifyEquivalent option 'x => x.Lines.Where(l => l.Id > 0)' is not applied, because it is not a chain of member accesses on the lambda's parameter, such as 'x => x.Lines'",
+                "VG0010: The VerifyEquivalent option 'l => l' is not applied, because IgnoreEach needs a member of each item, and the lambda names the item itself",
+                "VG0010: The VerifyEquivalent option 'l => l.Sku.Trim()' is not applied, because it is not a chain of member accesses on the lambda's parameter, such as 'x => x.Lines'",
+                "VG0010: The VerifyEquivalent option 'l => l.Sku.Length' is not applied, because the comparer compares 'Lines[*].Sku' with Equals, so it does not read 'Length'",
+                "VG0010: The VerifyEquivalent option 'l => l.Hidden' is not applied, because 'Hidden' is not a public field or property that the comparer reads",
+                "VG0010: The VerifyEquivalent option 't => t.Length' is not applied, because the comparer compares 'Tags[*]' with Equals, so it does not read 'Length'",
+                "VG0010: The VerifyEquivalent option 'x => x.Levels' is not applied, because 'Levels' is not an array or a list that the comparer walks",
+                "VG0010: The VerifyEquivalent option 'x => x.Tags' is not applied, because 'Tags' is not an array or a list that the comparer walks",
+                "VG0010: The VerifyEquivalent option 'x => x.Lines[0].Id' is not applied, because it is not a chain of member accesses on the lambda's parameter, such as 'x => x.Lines'. To skip a member on each item, use IgnoreEach(x => x.Lines, item => item.Id)",
+                "VG0010: The VerifyEquivalent option 'x => x.Lines.Select(l => l.Id)' is not applied, because it is not a chain of member accesses on the lambda's parameter, such as 'x => x.Lines'. To skip a member on each item, use IgnoreEach(x => x.Lines, item => item.Id)",
+            ],
+            diagnostics.Select(diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"));
+        Assert.All(diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity));
+        Assert.Equal("l => l.Sku.Length", diagnostics[3].Location.SourceTree!.GetText().ToString(diagnostics[3].Location.SourceSpan));
+    }
+
+    [VerifyTest]
     public void An_option_that_VG0010_reports_is_left_out_and_the_others_apply()
     {
         Assert.Equal("  Customer.Address.City: expected \"Paris\", found \"London\"", string.Join("\n", Fail("UnappliedOption").Message.Split('\n')[1..^1]));
@@ -507,7 +665,7 @@ public class EquivalenceSpecs
                 "VG0010: The VerifyEquivalent option 'x => x.Customer!.Name.Length' is not applied, because the comparer compares 'Customer.Name' with Equals, so it does not read 'Length'",
                 "VG0010: The VerifyEquivalent option 'x => x' is not applied, because Ignore needs a member, and the lambda names the value itself",
                 "VG0010: The VerifyEquivalent option 'x => x.Customer!.Name' is not applied, because 'Customer.Name' is not an array or a list that the comparer walks",
-                "VG0010: The VerifyEquivalent option 'options' is not applied, because it is not a lambda that calls Unordered and Ignore on its parameter",
+                "VG0010: The VerifyEquivalent option 'options' is not applied, because it is not a lambda that calls Unordered, Ignore and IgnoreEach on its parameter",
                 "VG0010: The VerifyEquivalent option 'x => x.Hidden' is not applied, because 'Hidden' is not a public field or property that the comparer reads",
                 "VG0010: The VerifyEquivalent option 'x => x.Levels.Count' is not applied, because the comparer compares the items of 'Levels', so it does not read 'Count'",
                 "VG0010: The VerifyEquivalent option 'x => x.Tags' is not applied, because 'Tags' is not an array or a list that the comparer walks",
@@ -674,8 +832,10 @@ public class EquivalenceSpecs
         Assert.Contains("differences.Equal(path, \"City\", actual.City, expected.City);", comparers);
         Assert.Contains("Compare_Address_", comparers);
         Assert.Equal(
-            Regex.Count(comparers, @"if \(differences\.Settled\(path, actual, expected\)\)"),
+            Regex.Count(comparers, @"if \(differences\.Settled\(path, actual, expected(, ""\w+"")?\)\)"),
             Regex.Count(comparers, @"differences\.Leave\(\);"));
+        Assert.Matches(@"public static void Compare_(InvoiceOptions_\w+)\(global::Sample\.Invoice actual, global::Sample\.Invoice expected, [^\n]*\n\s*\{\n\s*if \(differences\.Settled\(path, actual, expected, ""\1""\)\)", comparers);
+        Assert.Matches(@"if \(differences\.Settled\(path, actual, expected, ""OrderLineListOptions_\w+""\)\)", comparers);
         Assert.Contains("Compare_AddressList_", comparers);
         Assert.Contains("(global::System.Collections.Generic.IReadOnlyList<global::Sample.Address> actual, ", comparers);
         Assert.Contains("differences.ItemCount(path, actual.Length, expected.Length);", comparers);
@@ -706,6 +866,20 @@ public class EquivalenceSpecs
             public sealed record Customer(string Name);
             public sealed record Invoice(int Id, Customer? Customer);
             public sealed record Stock(Dictionary<string, int> Levels, HashSet<string> Tags);
+            public sealed class OrderLine
+            {
+                public int Id { get; set; }
+                public string Sku { get; set; } = "";
+                internal int Hidden { get; set; }
+            }
+
+            public sealed class Order
+            {
+                public Customer? Customer { get; set; }
+                public List<OrderLine> Lines { get; set; } = [];
+                public List<string> Tags { get; set; } = [];
+            }
+
             public sealed class Batch
             {
                 public int[] Counts { get; set; } = [];
@@ -735,7 +909,7 @@ public class EquivalenceSpecs
 
             static class Tests
             {
-                static void M(Batch batch, Invoice invoice, Stock stock, Session session, Func<EquivalenceOptions<Invoice>, EquivalenceOptions<Invoice>> options)
+                static void M(Batch batch, Invoice invoice, Stock stock, Session session, Order order, Func<EquivalenceOptions<Invoice>, EquivalenceOptions<Invoice>> options)
                 {
                     {{string.Join("\n            ", statements)}}
                 }

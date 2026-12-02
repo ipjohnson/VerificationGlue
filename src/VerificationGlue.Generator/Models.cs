@@ -69,7 +69,11 @@ internal sealed record EquivalenceModel(string ParameterType, string? Root, Equa
 /// <param name="IsReference">True for a class or a record class, which can be null.</param>
 /// <param name="Items">The items of an array, a list or a set, or null for a type whose members are compared.</param>
 /// <param name="Entries">The entries of a dictionary, or null for a type that is not one.</param>
-internal sealed record ComparedType(string Key, string Name, bool IsReference, EquatableArray<ComparedMember> Members, ComparedItems? Items = null, ComparedEntries? Entries = null);
+/// <param name="HasOptions">
+/// True when options of the call change what it compares. A pair of references that another
+/// comparer of the same call compared before then compares again.
+/// </param>
+internal sealed record ComparedType(string Key, string Name, bool IsReference, EquatableArray<ComparedMember> Members, ComparedItems? Items = null, ComparedEntries? Entries = null, bool HasOptions = false);
 
 /// <summary>
 /// The items of an array or a list, which the comparer compares in order, or without order when an
