@@ -117,4 +117,15 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VG0012.md");
+
+    public static readonly DiagnosticDescriptor NoValues = new(
+        id: "VG0013",
+        title: "A Verify or Check call does not list the value of each part on failure",
+        messageFormat: "'{0}' does not list the value of each part on failure. {1}.",
+        category: Category,
+        // TierAnalyzer reports nothing unless VerificationGlueTierSeverity is set, and then with that severity.
+        // A command-line build skips an analyzer whose descriptors are all Info, which would drop warning and error too.
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VG0013.md");
 }

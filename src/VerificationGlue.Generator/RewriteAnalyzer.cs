@@ -50,11 +50,7 @@ public sealed class RewriteAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        var fileType = declaration.SyntaxTree.GetRoot(context.CancellationToken)
-            .DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
-            .OfType<BaseTypeDeclarationSyntax>()
-            .FirstOrDefault(declared => declared.Modifiers.Any(SyntaxKind.FileKeyword));
-        if (fileType is not null)
+        if (VerifyRewriteRules.FileType(declaration.SyntaxTree) is { } fileType)
         {
             context.ReportDiagnostic(Diagnostic.Create(Diagnostics.FileTypeInFile, declaration.Identifier.GetLocation(), method.Name, fileType.Identifier.ValueText));
         }

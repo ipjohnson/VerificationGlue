@@ -106,7 +106,7 @@ internal static class VerifyRewriteRules
             {
                 found = true;
             }
-            else if (attribute.AttributeClass?.GetAttributes().Any(marker => IsRuntimeType(marker.AttributeClass, "VerifyRewriteAttribute")) == true)
+            else if (IsRunnerAttribute(attribute.AttributeClass))
             {
                 found = true;
                 runnerCallsCopy = true;
@@ -116,11 +116,18 @@ internal static class VerifyRewriteRules
         return found;
     }
 
+    /// <summary>Whether the attribute is marked <c>[VerifyRewrite]</c>, so a runner calls the copy of a method that has it.</summary>
+    public static bool IsRunnerAttribute(INamedTypeSymbol? attribute) =>
+        attribute?.GetAttributes().Any(marker => IsRuntimeType(marker.AttributeClass, "VerifyRewriteAttribute")) == true;
+
     /// <summary>Whether the file declares a <c>file</c> type, which a copy in another file cannot see.</summary>
-    public static bool DeclaresFileType(SyntaxTree tree) =>
+    public static bool DeclaresFileType(SyntaxTree tree) => FileType(tree) is not null;
+
+    /// <summary>The first <c>file</c> type the file declares, or null.</summary>
+    public static BaseTypeDeclarationSyntax? FileType(SyntaxTree tree) =>
         tree.GetRoot().DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax or TypeDeclarationSyntax)
             .OfType<BaseTypeDeclarationSyntax>()
-            .Any(declared => declared.Modifiers.Any(SyntaxKind.FileKeyword));
+            .FirstOrDefault(declared => declared.Modifiers.Any(SyntaxKind.FileKeyword));
 
     private static bool HasSyntaxErrors(SyntaxNode node) =>
         node.ContainsDiagnostics && node.GetDiagnostics().Any(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);

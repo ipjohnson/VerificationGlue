@@ -411,3 +411,7 @@ It reports a `VerifyEquivalent` option that the comparer cannot apply, and a typ
 It reports a call of a `[VerifyHelper]` method whose line a failure cannot name:
 
 - [VG0012](../diagnostics/VG0012.md): a helper passed as a delegate, or a call that generated code cannot reach.
+
+It can report every check whose failure will not list values. This is off unless the project sets `VerificationGlueTierSeverity`:
+
+- [VG0013](../diagnostics/VG0013.md): a `Verify` or `Check` call whose failure will not list the value of each part, with the reason. Set `VerificationGlueTierSeverity` to `warning` and `TreatWarningsAsErrors` to `true` to make sure every check gets values.

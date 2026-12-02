@@ -67,6 +67,7 @@ internal sealed class LambdaBuilder
         var argument = VerifyCalls.Argument(call, VerifyCalls.ConditionParameter);
         var body = VerifyCalls.LambdaBody(argument);
         var expression = body?.ToString() ?? argument?.ToString() ?? "";
+        var members = Check(call, kind, model, site, token, out var extensions, out _);
 
         var root = (CompilationUnitSyntax)call.SyntaxTree.GetRoot(token);
         var namespaceUsings = new List<string>();
@@ -77,24 +78,48 @@ internal sealed class LambdaBuilder
             namespaceUsings.AddRange(CopyBuilder.Usings(declaration.Externs, declaration.Usings));
         }
 
-        string? members = null;
-        var extensions = Array.Empty<string>();
-        if (body is not null && argument is ParenthesizedLambdaExpressionSyntax lambda &&
-            VerifyCalls.Argument(call, VerifyCalls.ExpressionParameter, 2) is null)
+        return new LambdaModel(expression, ns, CopyBuilder.Usings(root.Externs, root.Usings), new EquatableArray<string>(namespaceUsings.ToArray()), members, new EquatableArray<string>(extensions));
+    }
+
+    /// <summary>
+    /// Why the call keeps its tier 2 form instead of a check that lists values, or null when
+    /// <see cref="Build"/> writes the check. The reason completes a sentence that starts with "because".
+    /// </summary>
+    public static string? WhyNoCheck(InvocationExpressionSyntax call, CallKind kind, SemanticModel model, CancellationToken token)
+    {
+        Check(call, kind, model, "0", token, out _, out var reason);
+        return reason;
+    }
+
+    private static string? Check(InvocationExpressionSyntax call, CallKind kind, SemanticModel model, string site, CancellationToken token, out string[] extensions, out string? reason)
+    {
+        extensions = Array.Empty<string>();
+        var argument = VerifyCalls.Argument(call, VerifyCalls.ConditionParameter);
+        if (VerifyCalls.Argument(call, VerifyCalls.ExpressionParameter, 2) is not null)
         {
-            try
-            {
-                var builder = new LambdaBuilder(model, lambda, body, site, token);
-                members = builder.Members(kind, call);
-                extensions = builder._extensions.ToArray();
-            }
-            catch (UnsupportedException)
-            {
-                members = null;
-            }
+            reason = "the call passes its own expression argument";
+            return null;
         }
 
-        return new LambdaModel(expression, ns, CopyBuilder.Usings(root.Externs, root.Usings), new EquatableArray<string>(namespaceUsings.ToArray()), members, new EquatableArray<string>(extensions));
+        if (VerifyCalls.LambdaBody(argument) is not { } body || argument is not ParenthesizedLambdaExpressionSyntax lambda)
+        {
+            reason = "its argument is not a lambda with no parameters and an expression body";
+            return null;
+        }
+
+        try
+        {
+            var builder = new LambdaBuilder(model, lambda, body, site, token);
+            var members = builder.Members(kind, call);
+            extensions = builder._extensions.ToArray();
+            reason = null;
+            return members;
+        }
+        catch (UnsupportedException unsupported)
+        {
+            reason = unsupported.Message;
+            return null;
+        }
     }
 
     /// <summary>The name of the check method of a call site.</summary>
@@ -104,21 +129,28 @@ internal sealed class LambdaBuilder
     {
         if (_lambda.Modifiers.Any(SyntaxKind.AsyncKeyword))
         {
-            throw new UnsupportedException();
+            throw new UnsupportedException("the lambda is async");
         }
 
         // The check runs a copy of the body, which no interceptor reaches, so a helper call would lose its line.
-        if (_body.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>().Any(invocation =>
-                _model.GetSymbolInfo(invocation, _token).Symbol is IMethodSymbol target && VerifyHelpers.IsHelper(target)))
+        foreach (var invocation in _body.DescendantNodesAndSelf().OfType<InvocationExpressionSyntax>())
         {
-            throw new UnsupportedException();
+            if (_model.GetSymbolInfo(invocation, _token).Symbol is IMethodSymbol target && VerifyHelpers.IsHelper(target))
+            {
+                throw new UnsupportedException($"the body calls the [VerifyHelper] method '{target.Name}'");
+            }
         }
 
         // The copy assigns the captured values to its own locals, so a write would not reach the variable.
         var flow = _model.AnalyzeDataFlow(_body);
-        if (flow is not { Succeeded: true } || flow.WrittenInside.Any(IsCaptured))
+        if (flow is not { Succeeded: true })
         {
-            throw new UnsupportedException();
+            throw new UnsupportedException("the data flow of the body cannot be analyzed");
+        }
+
+        if (flow.WrittenInside.FirstOrDefault(IsCaptured) is { } written)
+        {
+            throw new UnsupportedException($"the body writes to the captured variable '{written.Name}'");
         }
 
         CollectEdits();
@@ -231,9 +263,9 @@ internal sealed class LambdaBuilder
                     _edits.Add(new Edit(node.Span, () => "__this"));
                     break;
                 case BaseExpressionSyntax:
-                    throw new UnsupportedException();
+                    throw new UnsupportedException("the body uses 'base'");
                 case ObjectCreationExpressionSyntax or ImplicitObjectCreationExpressionSyntax when _model.GetSymbolInfo(node, _token).Symbol is { } constructor && !Accessible(constructor):
-                    throw new UnsupportedException();
+                    throw new UnsupportedException($"the body calls a constructor of '{constructor.ContainingType.Name}' that the check cannot reach");
                 case SimpleNameSyntax name:
                     Name(name);
                     break;
@@ -241,7 +273,7 @@ internal sealed class LambdaBuilder
 
             if (node is ExpressionSyntax expression && _model.GetTypeInfo(expression, _token).Type is { } type && !Nameable(type) && !IsAnonymous(type))
             {
-                throw new UnsupportedException();
+                throw new UnsupportedException(CannotName(type));
             }
         }
 
@@ -284,7 +316,7 @@ internal sealed class LambdaBuilder
         {
             if (!Accessible(symbol))
             {
-                throw new UnsupportedException();
+                throw new UnsupportedException(CannotReach(symbol));
             }
 
             return;
@@ -295,7 +327,7 @@ internal sealed class LambdaBuilder
         {
             if (!Accessible(symbol))
             {
-                throw new UnsupportedException();
+                throw new UnsupportedException(CannotReach(symbol));
             }
 
             return;
@@ -311,11 +343,11 @@ internal sealed class LambdaBuilder
 
                 return;
             case IMethodSymbol { MethodKind: MethodKind.LocalFunction }:
-                throw new UnsupportedException();
+                throw new UnsupportedException($"the body calls the local function '{symbol.Name}'");
             case INamedTypeSymbol type:
                 if (!Nameable(type))
                 {
-                    throw new UnsupportedException();
+                    throw new UnsupportedException(CannotName(type));
                 }
 
                 if (receiver is null && name.Parent is not QualifiedNameSyntax)
@@ -375,7 +407,7 @@ internal sealed class LambdaBuilder
 
         if (invocation is not null && invocation.ArgumentList.Arguments.Any(argument => argument.NameColon is not null))
         {
-            throw new UnsupportedException();
+            throw new UnsupportedException($"the body passes named arguments to '{member.Name}', which the check cannot reach directly");
         }
 
         var accessor = Accessor(member, invocation is not null);
@@ -393,8 +425,7 @@ internal sealed class LambdaBuilder
 
         if (member is IMethodSymbol)
         {
-            // A method group of a member the check cannot reach.
-            throw new UnsupportedException();
+            throw new UnsupportedException($"the body uses the method group '{member.Name}', which the check cannot reach");
         }
 
         ExpressionSyntax whole = (ExpressionSyntax?)access ?? name;
@@ -419,7 +450,7 @@ internal sealed class LambdaBuilder
         var owner = member.ContainingType;
         if (owner.IsValueType || owner.IsGenericType || !Nameable(owner))
         {
-            throw new UnsupportedException();
+            throw new UnsupportedException(CannotReach(member));
         }
 
         var name = "__vg_" + _site + "_access" + _accessorNames.Count.ToString(CultureInfo.InvariantCulture);
@@ -429,7 +460,7 @@ internal sealed class LambdaBuilder
             // A static class cannot be a parameter type (CS0721), so the parameter names the type by its runtime name.
             if (_model.Compilation.GetTypeByMetadataName("System.Runtime.CompilerServices.UnsafeAccessorTypeAttribute") is null)
             {
-                throw new UnsupportedException();
+                throw new UnsupportedException(CannotReach(member));
             }
 
             var runtimeName = RuntimeName(owner) + ", " + owner.ContainingAssembly.Name;
@@ -455,7 +486,7 @@ internal sealed class LambdaBuilder
                     string.Concat(method.Parameters.Select(parameter => ", " + Name(parameter.Type) + " " + Escape(parameter.Name))) + ");\n";
                 break;
             default:
-                throw new UnsupportedException();
+                throw new UnsupportedException(CannotReach(member));
         }
 
         _accessorNames[member] = name;
@@ -474,7 +505,7 @@ internal sealed class LambdaBuilder
         if (owner.IsValueType || owner.IsGenericType || !Nameable(owner) || method.IsGenericMethod || method.ReturnsVoid ||
             method.RefKind != RefKind.None || method.Parameters.Any(parameter => parameter.RefKind != RefKind.None || parameter.IsParams || parameter.IsOptional))
         {
-            throw new UnsupportedException();
+            throw new UnsupportedException(CannotReach(method));
         }
 
         var returns = Name(method.ReturnType);
@@ -548,7 +579,12 @@ internal sealed class LambdaBuilder
         _ => type.TypeKind != TypeKind.Dynamic,
     };
 
-    private string Name(ITypeSymbol? type) => Nameable(type) ? type!.ToDisplayString(TypeFormat) : throw new UnsupportedException();
+    private string Name(ITypeSymbol? type) => Nameable(type) ? type!.ToDisplayString(TypeFormat) : throw new UnsupportedException(CannotName(type));
+
+    private static string CannotName(ITypeSymbol? type) =>
+        $"the check cannot name the type '{type?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? "unknown"}'";
+
+    private static string CannotReach(ISymbol member) => $"the check cannot reach the member '{member.Name}'";
 
     private string Constant(ITypeSymbol type, object? value)
     {
@@ -622,7 +658,8 @@ internal sealed class LambdaBuilder
         public bool Rendering { get; set; }
     }
 
-    private sealed class UnsupportedException : Exception
+    /// <summary>The body uses something the check cannot express. The message completes a sentence that starts with "because".</summary>
+    private sealed class UnsupportedException(string reason) : Exception(reason)
     {
     }
 }

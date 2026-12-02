@@ -1,6 +1,6 @@
 # How tiers work and how to get values
 
-This guide explains which message a failed check gives and why. After reading it you can get captured values for a method, tell why a method still gives a message without them, and turn tier 3 off.
+This guide explains which message a failed check gives and why. After reading it you can get captured values for a method, tell why a method still gives a message without them, make the build fail when a check gets none, and turn tier 3 off.
 
 ## The three tiers
 
@@ -104,6 +104,23 @@ Some parts cannot be stored in a local without changing what the code does. The 
 - the members a property pattern tests.
 
 A part on the side of `&&`, `||`, `?:` or `??` that did not run shows `<not evaluated>`.
+
+## Make sure every check gets values
+
+Analyzer [VG0013](../diagnostics/VG0013.md) reports each `Verify` and `Check` call whose failure will not list the value of each part, with the reason. It is off by default. Turn it on as a warning and treat warnings as errors:
+
+```xml
+<PropertyGroup>
+  <VerificationGlueTierSeverity>warning</VerificationGlueTierSeverity>
+  <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+</PropertyGroup>
+```
+
+The project then builds only when each `Verify(condition)`, `Verify(condition, $"...")`, `Check(condition)`, `Verify(() => ...)` and `Check(() => ...)` call lists values or carries a suppression. `VerificationGlueTierSeverity` also takes `info` and `error`. Its default, `none`, reports nothing.
+
+A call passes when tier 3 rewrites it in a method whose copy runs, or when it is a lambda call whose generated check reads the values. For any other call, VG0013 names the reason, such as a test method that the framework runs, a method without `[Verify]`, a call inside a lambda, or `VerificationGlueRewrite` set to `false`. Where `Verify(() => condition)` would work, VG0013 offers the code fix that writes it, and [VG0009](../diagnostics/VG0009.md) does not report the same call.
+
+Some calls cannot get values in any form. In a test method that the framework runs, a condition that awaits, reads a `Span<T>`, or narrows a value to not null for later lines cannot become a lambda. VG0013 reports these calls too. Suppress it for each one with `#pragma warning disable VG0013`, and say why in a comment. [VG0013](../diagnostics/VG0013.md#when-to-suppress-it) shows an example.
 
 ## Turn tier 3 off
 
