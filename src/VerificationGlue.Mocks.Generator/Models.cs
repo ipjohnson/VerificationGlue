@@ -72,14 +72,18 @@ internal sealed record ParameterModel(
     bool IsScoped);
 
 /// <summary>
-/// One interface member. <see cref="Unsupported"/> holds the reason when the member compiles but
-/// throws, which the generator reports as VGM0003. <see cref="SurfaceKey"/> is equal for two
-/// members whose typed setup members would have the same C# signature, such as <c>M(string)</c> and
-/// <c>M(out string?)</c>, so the surface keeps only the first. <see cref="MockReturn"/> is the
-/// return type when a recursive mock could stand for it, and <see cref="ReturnsMock"/> is true when
-/// the generated member returns one. <see cref="AutoValue"/> is set when an unconfigured call returns
-/// an empty array or collection instead of <c>default</c>.
+/// One interface member, or one member a class mock overrides. <see cref="Unsupported"/> holds the
+/// reason when the member compiles but throws, which the generator reports as VGM0003.
+/// <see cref="SurfaceKey"/> is equal for two members whose typed setup members would have the same C#
+/// signature, such as <c>M(string)</c> and <c>M(out string?)</c>, so the surface keeps only the first.
+/// <see cref="MockReturn"/> is the return type when a recursive mock could stand for it, and
+/// <see cref="ReturnsMock"/> is true when the generated member returns one. <see cref="AutoValue"/> is
+/// set when an unconfigured call returns an empty array or collection instead of <c>default</c>.
 /// </summary>
+/// <remarks>
+/// For a class mock, <see cref="Interface"/> is the class that declares the member, and
+/// <see cref="Override"/> holds what the override needs. It is null for an interface member.
+/// </remarks>
 internal sealed record MockMemberModel(
     MemberKind Kind,
     int Id,
@@ -100,7 +104,25 @@ internal sealed record MockMemberModel(
     string SurfaceKey,
     MockReturnModel? MockReturn = null,
     bool ReturnsMock = false,
-    AutoValueModel? AutoValue = null);
+    AutoValueModel? AutoValue = null,
+    OverrideModel? Override = null);
+
+/// <summary>What the override of a class member needs.</summary>
+/// <param name="Access">The accessibility the override repeats, such as <c>public</c> or <c>protected internal</c>.</param>
+/// <param name="HasBase">False for an abstract member, which has no base member to call.</param>
+/// <param name="GetterAccess">The getter's accessibility when it differs from <paramref name="Access"/>, or null.</param>
+/// <param name="SetterAccess">The setter's accessibility when it differs from <paramref name="Access"/>, or null.</param>
+/// <param name="IsRequired">True for a <c>required</c> property, whose override must be <c>required</c> too.</param>
+internal sealed record OverrideModel(string Access, bool HasBase, string? GetterAccess, string? SetterAccess, bool IsRequired)
+{
+    /// <summary>True when a test can call the member, so the typed surface has it.</summary>
+    public bool IsCallable => Access is "public" or "internal" or "protected internal";
+}
+
+/// <summary>A constructor of the mocked class that the class mock repeats and calls.</summary>
+/// <param name="Parameters">The parameters, which the mock's constructor passes to the base constructor.</param>
+/// <param name="Signature">The constructor as written in a message, such as <c>OrderService(IClock clock)</c>.</param>
+internal sealed record ConstructorModel(EquatableArray<ParameterModel> Parameters, string Signature);
 
 /// <summary>
 /// An interface return type outside the <c>System</c> namespaces that a recursive mock can stand
@@ -127,6 +149,9 @@ internal sealed record DiagnosticModel(string Id, EquatableArray<string> Argumen
 /// obsolete, because C# reports no use of an obsolete type inside an obsolete one, and
 /// <c>[Obsolete(error: true)]</c> cannot be suppressed any other way.
 /// </param>
+/// <param name="Constructors">The constructors a class mock repeats. Empty for an interface.</param>
+/// <param name="IsClass">True when the mocked type is a class, so the mock derives from it and overrides its members.</param>
+/// <param name="SetsRequiredMembers">True when the class has <c>required</c> members, so each mock constructor is marked <c>[SetsRequiredMembers]</c>.</param>
 internal sealed record MockModel(
     string TypeName,
     string MockName,
@@ -135,7 +160,10 @@ internal sealed record MockModel(
     EquatableArray<string> ExternAliases,
     EquatableArray<MockMemberModel> Members,
     EquatableArray<DiagnosticModel> Diagnostics,
-    bool IsObsolete = false)
+    bool IsObsolete = false,
+    EquatableArray<ConstructorModel> Constructors = default,
+    bool IsClass = false,
+    bool SetsRequiredMembers = false)
 {
     public bool IsRefused
     {

@@ -324,5 +324,6 @@ The generator writes a mock for each `[Mock]` parameter's type. Add `[assembly: 
 
 - [Getting started with mocks](../../docs/guide/getting-started-mocks.md)
 - [Choose a setup style](../../docs/guide/choose-a-setup-style.md)
+- [Mock a class](../../docs/guide/mock-a-class.md)
 - [Migrate from NSubstitute](../../docs/guide/migrate-from-nsubstitute.md)
 - [Known differences from NSubstitute](../../docs/guide/nsubstitute-differences.md)

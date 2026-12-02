@@ -1,3 +1,5 @@
+using MockSweep;
+
 namespace VerificationGlue.Mocks.Generator.Specs;
 
 public class ShapeSpecs
@@ -35,6 +37,75 @@ public class ShapeSpecs
         var local = outcomes["Vendor.Ledger<Shapes.ExternAliasNested.Local>.IEntry"];
         Assert.False(local.Refused);
         Assert.Empty(local.Diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_class_that_cannot_be_mocked_is_refused_with_its_own_reason()
+    {
+        var outcomes = ShapeCase.Load("ClassRefusals.cs").Compile().Outcomes.ToDictionary(o => o.TypeName);
+
+        const string NoConstructor = "it has no constructor that a class in this assembly can call with arguments from Mock.Of<T>()";
+        Assert.Equal("it is a record, and only a record can derive from a record", Reason(outcomes, "Shapes.ClassRefusals.Record"));
+        Assert.Equal(NoConstructor, Reason(outcomes, "Shapes.ClassRefusals.PrivateConstructor"));
+        Assert.Equal(NoConstructor, Reason(outcomes, "Shapes.ClassRefusals.RefConstructor"));
+        Assert.Equal(NoConstructor, Reason(outcomes, "Stranger.InternalConstructorOnly"));
+        Assert.Equal("it is a delegate. Only interfaces and classes can be mocked", Reason(outcomes, "Shapes.ClassRefusals.Handler"));
+        Assert.Equal("only interfaces and classes can be mocked", Reason(outcomes, "System.DayOfWeek"));
+        Assert.Equal("'Hidden' is abstract and cannot be overridden from this assembly", Reason(outcomes, "Stranger.HiddenAbstract"));
+
+        var hiddenVirtual = outcomes["Stranger.HiddenVirtual"];
+        Assert.Empty(hiddenVirtual.Diagnostics);
+        Assert.Contains("public override int Visible()", hiddenVirtual.Source);
+        Assert.Contains("protected override int Shared()", hiddenVirtual.Source);
+        Assert.DoesNotContain("Hidden()", hiddenVirtual.Source);
+        Assert.DoesNotContain("set_Mixed", hiddenVirtual.Source);
+        Assert.DoesNotContain("(int seed)", hiddenVirtual.Source);
+    }
+
+    [VerifyTest]
+    public void A_class_mock_overrides_each_member_it_can_and_keeps_the_members_of_object()
+    {
+        var outcomes = ShapeCase.Load("Classes.cs").Compile().Outcomes.ToDictionary(o => o.TypeName);
+
+        var everything = outcomes["Shapes.Classes.Everything"].Source!;
+        Assert.Contains("protected override int ProtectedAbstract(int value)", everything);
+        Assert.Contains("protected internal override int ProtectedInternal()", everything);
+        Assert.Contains("private protected override int PrivateProtected()", everything);
+        Assert.Contains("internal override int Internal()", everything);
+        Assert.Contains("protected set", everything);
+        Assert.DoesNotContain("set_PrivateSetter", everything);
+        Assert.DoesNotContain("ToString", everything);
+        Assert.DoesNotContain("Equals", everything);
+        Assert.DoesNotContain("GetHashCode", everything);
+        Assert.DoesNotContain("NotVirtual", everything);
+        Assert.DoesNotContain("Static", everything);
+        Assert.DoesNotContain("(ref int counter)", everything);
+        Assert.Contains("public Shapes_Classes_Everything_Mock(in global::System.DateTime when, ref readonly int count)", everything);
+        Assert.Equal(
+            "'Shapes.Classes.Everything.Parse' cannot be mocked: parameter 'text' is the ref struct 'System.ReadOnlySpan<char>'. The generated member throws NotSupportedException.",
+            Assert.Single(outcomes["Shapes.Classes.Everything"].Diagnostics).Message);
+
+        var middle = outcomes["Shapes.Classes.Middle"].Source!;
+        Assert.Contains("public override int Overridden()", middle);
+        Assert.Contains("public override int Generic<T>(T value)", middle);
+        Assert.Single(middle.Split("public override int Hidden()").Skip(1));
+        Assert.DoesNotContain("SealedLater", middle);
+        Assert.DoesNotContain("NameHidden", middle);
+
+        var withRequired = outcomes["Shapes.Classes.WithRequired"].Source!;
+        Assert.Contains("SetsRequiredMembers", withRequired);
+        Assert.Contains("public override required int Size", withRequired);
+
+        Assert.DoesNotContain("(int value)", outcomes["Shapes.Classes.ObsoleteConstructor"].Source);
+        Assert.DoesNotContain("Token token", outcomes["Shapes.Classes.WithProtectedTypes"].Source);
+    }
+
+    private static string Reason(Dictionary<string, MockOutcome> outcomes, string typeName)
+    {
+        var message = Assert.Single(outcomes[typeName].Diagnostics, d => d.Id == "VGM0001").Message;
+        var prefix = $"'{typeName}' cannot be mocked: ";
+        Assert.StartsWith(prefix, message);
+        return message[prefix.Length..];
     }
 
     [VerifyTest]

@@ -58,7 +58,15 @@ internal static class MockEmitter
 
         var adapter = type.AddField(KnownTypes.MockAdapter, "_adapter");
         adapter.Modifiers = ComponentModifier.Private | ComponentModifier.Readonly;
-        adapter.InitializeValue = new CodeOutputComponent("new " + Render(KnownTypes.MockAdapter) + "(" + Literal(model.MockName) + ")") { Indented = false };
+        adapter.InitializeValue = new CodeOutputComponent(
+            model.IsClass
+                ? Render(KnownTypes.MockAdapter) + ".ForClass(" + Literal(model.MockName) + ")"
+                : "new " + Render(KnownTypes.MockAdapter) + "(" + Literal(model.MockName) + ")") { Indented = false };
+
+        if (model.IsClass)
+        {
+            AddConstructors(type, model);
+        }
 
         var adapterProperty = new PropertyDefinition(KnownTypes.MockAdapter, Explicit(KnownTypes.IMock, "Adapter"))
         {
@@ -76,6 +84,9 @@ internal static class MockEmitter
                 case MemberKind.Method:
                     EmitMethod(type, member);
                     break;
+                case MemberKind.Property or MemberKind.Indexer when member.Override is { } details:
+                    EmitPropertyOverride(type, member, details);
+                    break;
                 case MemberKind.Property:
                 case MemberKind.Indexer:
                     EmitProperty(type, member);
@@ -85,6 +96,74 @@ internal static class MockEmitter
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Adds a constructor for each constructor of the mocked class, and the <c>Construct</c> method the
+    /// registry calls. <c>Construct</c> picks the one constructor whose parameters fit the arguments,
+    /// and holds the options while it runs, so the adapter, a field initializer, takes them before
+    /// the base constructor runs.
+    /// </summary>
+    private static void AddConstructors(ClassDefinition type, MockModel model)
+    {
+        foreach (var constructor in model.Constructors)
+        {
+            var definition = type.AddConstructor(constructor.Parameters.Count == 0
+                ? null
+                : SyntaxHelpers.Base(constructor.Parameters.Select(p => (object)new CodeOutputComponent(Escape(p.Name)) { Indented = false }).ToArray()));
+            definition.Modifiers = ComponentModifier.Public;
+            if (model.SetsRequiredMembers)
+            {
+                definition.AddAttribute(KnownTypes.SetsRequiredMembersAttribute);
+            }
+
+            foreach (var parameter in constructor.Parameters)
+            {
+                AddParameter(definition, parameter);
+            }
+        }
+
+        var classMock = Render(KnownTypes.ClassMock);
+        var construct = type.AddMethod("Construct");
+        construct.Modifiers = ComponentModifier.Internal | ComponentModifier.Static;
+        construct.SetReturnType(model.Type);
+        construct.AddParameter(KnownTypes.MockOptions, "options");
+        construct.AddParameter(KnownTypes.NullableObject.MakeArray(), "arguments");
+        construct.AddCode("var __match = -1;");
+        construct.AddCode("var __matches = 0;");
+        for (var index = 0; index < model.Constructors.Count; index++)
+        {
+            var parameters = model.Constructors[index].Parameters;
+            var test = "arguments.Length == " + parameters.Count + string.Concat(
+                parameters.Select((p, i) => " && " + classMock + ".Fits<" + Render(p.Type) + ">(arguments[" + i + "])"));
+            var fits = construct.If(test);
+            fits.AddCode("__match = " + index + ";");
+            fits.AddCode("__matches++;");
+        }
+
+        var signatures = string.Join(", ", model.Constructors.Select(c => Literal(c.Signature)));
+        construct.If("__matches != 1").AddCode(
+            "throw " + classMock + ".Mismatch(" + Literal(model.TypeName) + ", arguments, __matches, new string[] { " + signatures + " });");
+
+        construct.AddCode(classMock + ".BeginConstruction(options);");
+        var attempt = construct.Try();
+        for (var index = 0; index < model.Constructors.Count; index++)
+        {
+            var parameters = model.Constructors[index].Parameters;
+            var typeArguments = model.TypeParameters.Count == 0 ? "" : "<" + string.Join(", ", model.TypeParameters.Select(p => Escape(p.Name))) + ">";
+            var create = "return new " + model.MockName + typeArguments + "(" +
+                string.Join(", ", parameters.Select((p, i) => classMock + ".Argument<" + Render(p.Type) + ">(arguments[" + i + "])")) + ");";
+            if (index == model.Constructors.Count - 1)
+            {
+                attempt.AddCode(create);
+            }
+            else
+            {
+                attempt.If("__match == " + index).AddCode(create);
+            }
+        }
+
+        attempt.Finally().AddCode(classMock + ".EndConstruction();");
     }
 
     internal static ConstraintDefinition Constrain(ConstraintDefinition constraint, TypeParameterModel parameter)
@@ -127,7 +206,15 @@ internal static class MockEmitter
     private static void EmitMethod(ClassDefinition type, MockMemberModel member)
     {
         var method = type.AddMethod(member.Name);
-        method.InterfaceImplementation = member.Interface;
+        if (member.Override is { } details)
+        {
+            method.Modifiers = Modifiers(details.Access) | ComponentModifier.Override;
+        }
+        else
+        {
+            method.InterfaceImplementation = member.Interface;
+        }
+
         var returnType = member.Type ?? TypeDefinition.Get(typeof(void));
         method.SetReturnType(Prefixed(member, returnType));
 
@@ -159,6 +246,24 @@ internal static class MockEmitter
         var byRef = member.ReturnKind == ReturnKind.Ref ? "ref " : "";
 
         method.AddCode("var __args = " + Arguments(member.Parameters) + ";");
+        if (member.Override is { HasBase: true })
+        {
+            var methodTypeArguments = member.TypeParameters.Count == 0
+                ? ""
+                : "<" + string.Join(", ", member.TypeParameters.Select(p => Escape(p.Name))) + ">";
+            var baseCall = "base." + Escape(member.Name) + methodTypeArguments + "(" + BaseArguments(member.Parameters) + ")";
+            var callBase = method.If(CallBase(member.Id, member.Name, typeArguments, "__args"));
+            if (member.ReturnKind == ReturnKind.Void)
+            {
+                callBase.AddCode(baseCall + ";");
+                callBase.AddCode("return;");
+            }
+            else
+            {
+                callBase.AddCode("return " + byRef + baseCall + ";");
+            }
+        }
+
         if (member.ReturnKind == ReturnKind.Void)
         {
             method.AddCode(call + ";");
@@ -235,15 +340,105 @@ internal static class MockEmitter
         type.AddComponent(property);
     }
 
+    /// <summary>
+    /// Writes the override of a class property or indexer. Each accessor the class lets this assembly
+    /// override calls the base accessor when <c>MockAdapter.CallBase</c> returns true, and otherwise
+    /// answers as an interface mock does.
+    /// </summary>
+    private static void EmitPropertyOverride(ClassDefinition type, MockMemberModel member, OverrideModel details)
+    {
+        var isIndexer = member.Kind == MemberKind.Indexer;
+        var getterName = "get_" + member.Name;
+        var setterName = "set_" + member.Name;
+        var arguments = Arguments(member.Parameters);
+        var target = isIndexer ? "base[" + BaseArguments(member.Parameters) + "]" : "base." + Escape(member.Name);
+        var byRef = member.ReturnKind == ReturnKind.Ref ? "ref " : "";
+
+        var lines = new RawLines();
+        var declaration = details.Access + " override " + (details.IsRequired ? "required " : "") + Render(Prefixed(member, member.Type!)) + " " +
+            (isIndexer ? "this[" + string.Join(", ", member.Parameters.Select(ParameterText)) + "]" : Escape(member.Name));
+        lines.Add(declaration);
+        lines.Add("{");
+        if (member.HasGetter)
+        {
+            lines.Add("    " + Accessor(details.GetterAccess, "get"));
+            lines.Add("    {");
+            if (member.Unsupported != null)
+            {
+                lines.Add("        " + Throw(member) + ";");
+            }
+            else
+            {
+                lines.Add("        var __args = " + arguments + ";");
+                if (details.HasBase)
+                {
+                    lines.Add("        if (" + CallBase(member.Id, getterName, "null", "__args") + ")");
+                    lines.Add("        {");
+                    lines.Add("            return " + byRef + target + ";");
+                    lines.Add("        }");
+                    lines.Add("");
+                }
+
+                lines.Add("        return " + byRef + Call(member, getterName, "null", "__args") + ";");
+            }
+
+            lines.Add("    }");
+        }
+
+        if (member.HasSetter)
+        {
+            lines.Add("    " + Accessor(details.SetterAccess, member.IsInit ? "init" : "set"));
+            lines.Add("    {");
+            if (member.Unsupported != null)
+            {
+                lines.Add("        " + Throw(member) + ";");
+            }
+            else
+            {
+                if (details.HasBase)
+                {
+                    var setterArguments = "new object?[] { " + string.Join(", ", member.Parameters.Select(p => Escape(p.Name)).Concat(new[] { "value" })) + " }";
+                    lines.Add("        if (" + CallBase(member.Id + 1, setterName, "null", setterArguments) + ")");
+                    lines.Add("        {");
+                    lines.Add("            " + target + " = value;");
+                    lines.Add("            return;");
+                    lines.Add("        }");
+                    lines.Add("");
+                }
+
+                lines.Add($"        {Adapter}.SetProperty({(member.HasGetter ? member.Id : -1)}, {member.Id + 1}, {Literal(setterName)}, {arguments}, value);");
+            }
+
+            lines.Add("    }");
+        }
+
+        lines.Add("}");
+        type.AddComponent(lines);
+    }
+
+    private static string Accessor(string? access, string keyword) => access == null ? keyword : access + " " + keyword;
+
     private static void EmitEvent(ClassDefinition type, MockMemberModel member)
     {
         var field = "__event_" + member.Id;
         type.AddField(member.Type!.MakeNullable(), field).Modifiers = ComponentModifier.Private;
 
-        var @event = new EventDefinition(member.Type!, Explicit(member.Interface, member.Name))
+        var @event = member.Override is { } details
+            ? new EventDefinition(member.Type!, Escape(member.Name)) { Modifiers = Modifiers(details.Access) | ComponentModifier.Override }
+            : new EventDefinition(member.Type!, Explicit(member.Interface, member.Name)) { Modifiers = ComponentModifier.NoAccessibility };
+
+        if (member.Override is { HasBase: true })
         {
-            Modifiers = ComponentModifier.NoAccessibility,
-        };
+            var addBase = @event.Add.If(CallBase(member.Id, "add_" + member.Name, "null", "new object?[] { value }"));
+            addBase.AddCode("base." + Escape(member.Name) + " += value;");
+            addBase.AddCode($"this.{field} += value;");
+            addBase.AddCode("return;");
+
+            var removeBase = @event.Remove.If(CallBase(member.Id + 1, "remove_" + member.Name, "null", "new object?[] { value }"));
+            removeBase.AddCode("base." + Escape(member.Name) + " -= value;");
+            removeBase.AddCode($"this.{field} -= value;");
+            removeBase.AddCode("return;");
+        }
 
         var addCall = $"{Adapter}.EventAdd({member.Id}, {Literal("add_" + member.Name)}, value, out var __raise)";
         if (member.CanRaise)
@@ -314,6 +509,22 @@ internal static class MockEmitter
             _ => head + "Call<" + Render(member.Type!) + ">" + tail,
         };
     }
+
+    private static string CallBase(int id, string name, string typeArguments, string arguments) =>
+        $"{Adapter}.CallBase({id}, {Literal(name)}, {typeArguments}, {arguments})";
+
+    /// <summary>The arguments of a call to the base member: each parameter, with <c>ref</c>, <c>out</c> or <c>in</c>.</summary>
+    private static string BaseArguments(EquatableArray<ParameterModel> parameters) =>
+        string.Join(", ", parameters.Select(p => (p.Modifier == ParameterModifier.RefReadOnly ? "in " : ModifierText(p.Modifier)) + Escape(p.Name)));
+
+    private static ComponentModifier Modifiers(string access) => access switch
+    {
+        "public" => ComponentModifier.Public,
+        "protected" => ComponentModifier.Protected,
+        "internal" => ComponentModifier.Internal,
+        "protected internal" => ComponentModifier.ProtectedInternal,
+        _ => ComponentModifier.PrivateProtected,
+    };
 
     private static string AutoValue(AutoValueModel value)
     {

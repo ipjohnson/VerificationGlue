@@ -5,8 +5,12 @@ using CSharpAuthor.Collections;
 
 namespace VerificationGlue.Mocks.Generator;
 
-/// <summary>One generated mock to register: the mocked type, the class, the extern aliases the type needs, and whether a type in it is obsolete.</summary>
-internal sealed record RegistryEntry(ITypeDefinition Type, string MockName, EquatableArray<string> ExternAliases, bool IsObsolete = false);
+/// <summary>
+/// One generated mock to register: the mocked type, the class, the extern aliases the type needs,
+/// whether a type in it is obsolete, and whether it mocks a class, whose factory takes options and
+/// constructor arguments.
+/// </summary>
+internal sealed record RegistryEntry(ITypeDefinition Type, string MockName, EquatableArray<string> ExternAliases, bool IsObsolete = false, bool IsClass = false);
 
 /// <summary>Writes the module initializer that registers every generated mock.</summary>
 internal static class RegistryEmitter
@@ -75,7 +79,17 @@ internal static class RegistryEmitter
         return text.ToString();
     }
 
-    private static void AppendRegistration(StringBuilder text, RegistryEntry entry) =>
+    private static void AppendRegistration(StringBuilder text, RegistryEntry entry)
+    {
         text.Append("            ").Append(MockEmitter.Render(KnownTypes.MockRegistry)).Append(".Register<")
-            .Append(MockEmitter.Render(entry.Type)).Append(">(static () => new ").Append(entry.MockName).Append("());\n");
+            .Append(MockEmitter.Render(entry.Type)).Append(">(");
+        if (entry.IsClass)
+        {
+            text.Append("static (options, arguments) => ").Append(entry.MockName).Append(".Construct(options, arguments));\n");
+        }
+        else
+        {
+            text.Append("static () => new ").Append(entry.MockName).Append("());\n");
+        }
+    }
 }

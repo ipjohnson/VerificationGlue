@@ -41,8 +41,25 @@ public sealed class MockAdapter
         MockName = mockName;
     }
 
+    private MockAdapter(string mockName, bool callsBase)
+    {
+        MockName = mockName;
+        CallsBase = callsBase;
+    }
+
+    /// <summary>
+    /// Creates the adapter of a class mock, with the options of the construction
+    /// <see cref="ClassMock.BeginConstruction"/> started on this thread.
+    /// </summary>
+    /// <param name="mockName">The generated mock class name, used in messages.</param>
+    public static MockAdapter ForClass(string mockName) =>
+        new(mockName, (ClassMock.TakeOptions() & MockOptions.NoBase) == 0);
+
     /// <summary>The generated mock class name.</summary>
     public string MockName { get; }
+
+    /// <summary>True for a class mock that calls the base member of each virtual member no setup answers.</summary>
+    public bool CallsBase { get; }
 
     /// <summary>The calls this mock received, in order. Calls that set up a response or made a check are not included.</summary>
     public IReadOnlyList<CallRecord> ReceivedCalls()
@@ -128,6 +145,34 @@ public sealed class MockAdapter
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The first step of a call to a class mock member that has a base member. Returns true, after
+    /// recording the call and running its callbacks, when the generated member should call the base
+    /// member: <see cref="CallsBase"/> is true, no setup answers the call, and the call is not part of a
+    /// setup with <c>Arg</c> matchers, a <c>Received</c> check, a <c>When</c> capture, a raised event
+    /// or the expected calls of <c>Received.InOrder</c>. Otherwise it changes nothing and returns false,
+    /// and the generated member makes its usual call to the adapter.
+    /// </summary>
+    public bool CallBase(int memberId, string name, Type[]? typeArguments, object?[] arguments)
+    {
+        if (!CallsBase || !MockContext.IsPlainCall(this, name))
+        {
+            return false;
+        }
+
+        var call = new CallRecord(memberId, name, typeArguments ?? Type.EmptyTypes, arguments);
+        lock (_gate)
+        {
+            if (LastResponse(call) is not null)
+            {
+                return false;
+            }
+        }
+
+        Dispatch(memberId, name, typeArguments, arguments, out _);
+        return true;
     }
 
     /// <summary>A call to a member that returns <c>void</c>.</summary>
