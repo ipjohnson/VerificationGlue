@@ -13,6 +13,7 @@ public sealed class TestContext
 
     private readonly TestDescriptor _test;
     private readonly Dictionary<TestParameter, object> _mocks = [];
+    private readonly Dictionary<TestParameter, object> _fakes = [];
     private readonly TestOutput _output;
     private readonly string _resultsDirectory;
     private volatile bool _running = true;
@@ -137,10 +138,16 @@ public sealed class TestContext
     /// <summary>The mocks of the <c>[Mock]</c> parameters. Parameters that share a mock give it once for each.</summary>
     internal IEnumerable<object> Mocks => _mocks.Values;
 
-    internal bool TryGetMock(TestParameter parameter, out object? mock)
+    internal void SetFake(TestParameter parameter, object fake) => _fakes[parameter] = fake;
+
+    /// <summary>The instances the runner created for <c>[Fake&lt;TService&gt;]</c> parameters, each once, in the order it created them.</summary>
+    internal List<object> Fakes { get; } = [];
+
+    /// <summary>The mock or fake the runner created for <paramref name="parameter"/>.</summary>
+    internal bool TryGetOverride(TestParameter parameter, out object? instance)
     {
-        var found = _mocks.TryGetValue(parameter, out var value);
-        mock = value;
+        var found = _mocks.TryGetValue(parameter, out var value) || _fakes.TryGetValue(parameter, out value);
+        instance = value;
         return found;
     }
 

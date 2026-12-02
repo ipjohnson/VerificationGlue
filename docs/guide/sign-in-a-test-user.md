@@ -12,6 +12,7 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IOrderStore, OrderStore>();
 builder.Services.AddControllers();
 builder.Services.AddApiKeyAuthentication();
+builder.Services.AddQuotes();
 
 var app = builder.Build();
 
@@ -27,11 +28,12 @@ app.MapPost("/orders", (CreateOrder request, IClock clock, IOrderStore store, IC
     return Results.Ok(order);
 });
 app.MapGet("/orders", (IOrderStore store) => store.Orders);
+app.MapQuotes();
 app.MapControllers();
 
 app.Run();
 ```
-<sup><a href='/samples/ShopApi/Program.cs#L4-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/ShopApi/Program.cs#L4-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Its refund endpoint requires the role `admin`:

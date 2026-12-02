@@ -98,7 +98,7 @@ public partial class SharedAppSpecs
     }
 
     [VerifyTest]
-    public void A_mock_parameter_under_a_shared_app_fails_the_build_with_VGT0008()
+    public void A_mock_or_fake_parameter_under_a_shared_app_fails_the_build_with_VGT0008()
     {
         var (exitCode, output) = Fixture.SharedMockBuild;
 
@@ -107,6 +107,12 @@ public partial class SharedAppSpecs
             "error VGT0008: The test 'Takes_a_mock_under_a_shared_app' has [Mock] parameters, but its container " +
             "VerificationGlue.Tests.AspNetCore.WebAppBootstrap<SharedMock.FixtureShopEntry> is shared with Scope = Class and " +
             "VerificationGlue.Tests.AspNetCore.WebAppBootstrap<SharedMock.FixtureShopEntry> does not implement ISupportsChildOverrides",
+            output);
+        Assert.Contains(
+            "error VGT0008: The test 'Takes_a_fake_under_a_shared_app' has [Fake<TService>] parameters, but its container " +
+            "VerificationGlue.Tests.AspNetCore.WebAppBootstrap<SharedMock.FixtureShopEntry> is shared with Scope = Class and " +
+            "VerificationGlue.Tests.AspNetCore.WebAppBootstrap<SharedMock.FixtureShopEntry> does not implement ISupportsChildOverrides, " +
+            "so the system under test would not receive the fakes",
             output);
         Assert.All(ErrorIds().Matches(output), error => Assert.Equal("VGT0008", error.Groups[1].Value));
     }

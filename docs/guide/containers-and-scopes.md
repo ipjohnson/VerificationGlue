@@ -59,6 +59,8 @@ public partial class OrderServiceTests
 
 A `[Mock]` parameter that also has `[FromKeyedServices(key)]` registers its mock under that key. The mock generator writes the mock for each `[Mock]` parameter, so the test project needs no `[assembly: GenerateMock]` for it.
 
+`[Fake<TService>]` registers a hand-written fake the same way, such as `[Fake<IClock>] FixedClock clock`. [Control time in a test](control-time-in-a-test.md) shows it.
+
 By default each test builds its own container and disposes it when the test ends.
 
 ## A test that takes nothing from the container
@@ -193,7 +195,7 @@ public sealed class SharedStoreBootstrap : ITestContainerBootstrap, ISupportsChi
 <sup><a href='/samples/TestsContainers/Bootstraps.cs#L65-L102' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shared-store-bootstrap' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A test with `[Mock]` parameters under a shared container whose bootstrap does not implement `ISupportsChildOverrides` fails the build with [VGT0008](../diagnostics/VGT0008.md). The runner checks again before it runs each test, because a [scope listener](extending.md#scope-listeners) can add overrides that the build cannot see. That test fails with a message that starts with `VGT0008:` and does not run.
+A test with `[Mock]` or `[Fake<TService>]` parameters under a shared container whose bootstrap does not implement `ISupportsChildOverrides` fails the build with [VGT0008](../diagnostics/VGT0008.md). The runner checks again before it runs each test, because a [scope listener](extending.md#scope-listeners) can add overrides that the build cannot see. That test fails with a message that starts with `VGT0008:` and does not run.
 
 ## Where the attribute goes
 

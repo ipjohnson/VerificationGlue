@@ -102,7 +102,7 @@ The app starts when the first test that uses it starts, and it stops after the l
 
 ## What a shared app cannot do
 
-A test of a shared app cannot take a `[Mock]` parameter. The app's service provider is built once, and it takes no registrations after that, so the test's mock could not reach the app. The build fails with [VGT0008](../diagnostics/VGT0008.md#under-a-shared-app):
+A test of a shared app cannot take a `[Mock]` or [`[Fake<TService>]`](control-time-in-a-test.md) parameter. The app's service provider is built once, and it takes no registrations after that, so the test's mock or fake could not reach the app. The build fails with [VGT0008](../diagnostics/VGT0008.md#under-a-shared-app):
 
 ```csharp
 [WebApp<ShopApiEntry>(Scope = ContainerScope.Class)]

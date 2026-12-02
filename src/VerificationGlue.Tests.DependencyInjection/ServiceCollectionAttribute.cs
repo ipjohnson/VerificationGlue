@@ -6,11 +6,11 @@ namespace VerificationGlue.Tests.DependencyInjection;
 /// <summary>
 /// Gives these tests a Microsoft.Extensions.DependencyInjection container. The container holds the
 /// services of each <see cref="ServiceCollectionAttribute{T}"/> on the assembly, the class and the method,
-/// and a test's <c>[Mock]</c> parameters replace the matching registrations. When the test project
+/// and a test's <c>[Mock]</c> and <c>[Fake&lt;TService&gt;]</c> parameters replace the matching registrations. When the test project
 /// references DependencyModules, it also holds the services of each module attribute on them.
 /// With <c>Scope = ContainerScope.Class</c> or <c>ContainerScope.Assembly</c>, one container serves the tests
 /// of the class or the assembly. Each test gets its own service scope, and a test cannot take a
-/// <c>[Mock]</c> parameter (VGT0008).
+/// <c>[Mock]</c> or <c>[Fake&lt;TService&gt;]</c> parameter (VGT0008).
 /// </summary>
 public sealed class ServiceCollectionAttribute : ContainerAttribute<ServiceCollectionBootstrap>;
 

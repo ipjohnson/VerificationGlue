@@ -17,7 +17,7 @@
 - A `[Mock] IClock clock` parameter replaces the `IClock` registration for that test. With `[FromKeyedServices("key")]` it replaces the registration under that key. The mocks are registered after every source.
 - `[ServiceCollection<ShopServices>(Scope = ContainerScope.Class)]` builds one container for the tests of the class, from the attributes of the class and the assembly. `Scope = ContainerScope.Assembly` builds one from the attributes of the assembly. Each test gets its own service scope.
 - Do not put a `[ServiceCollection]` attribute with `Scope = ContainerScope.Class` on a method, or with `Scope = ContainerScope.Assembly` on a class or a method. The build fails with VGD0002.
-- A test of a shared container cannot take a `[Mock]` parameter. The build fails with VGT0008. Use the default scope for tests with mocks.
+- A test of a shared container cannot take a `[Mock]` or `[Fake<TService>]` parameter. The build fails with VGT0008. Use the default scope for tests with mocks and fakes.
 - `ServiceProviderContainer` is the `ITestContainer` over a service provider. A hand-written `[Container<T>]` bootstrap can return it, and `ServiceProviderContainer.AddOverrides` registers the test's overrides.
 
 ## Docs

@@ -206,6 +206,20 @@ internal sealed class TestRunner
             }
         }
 
+        // The container holds each fake as an override and does not dispose it.
+        for (var i = (context?.Fakes.Count ?? 0) - 1; i >= 0; i--)
+        {
+            var fake = context!.Fakes[i];
+            try
+            {
+                await TestTimeLimit.CleanupAsync(timeLimit, run!, $"Disposing the {fake.GetType().Name} of a [Fake<TService>] parameter", () => TestRuntime.DisposeAsync(fake));
+            }
+            catch (Exception failure)
+            {
+                failures.Add(failure);
+            }
+        }
+
         try
         {
             checks.Dispose();
@@ -291,7 +305,7 @@ internal sealed class TestRunner
             }
 
             await NotifyCreatedAsync(scope);
-            AddMocks(context);
+            AddOverrides(context);
             scope.CloseOverrides();
             token.ThrowIfCancellationRequested();
             var container = await BuildContainerAsync(context, classScope, run.Limit);
@@ -556,28 +570,49 @@ internal sealed class TestRunner
     }
 
     /// <summary>
-    /// Creates a mock for each <c>[Mock]</c> parameter and registers it as an override. Parameters of
-    /// the same type and key share one mock, so the constructor, the method and the container agree.
+    /// Creates a mock for each <c>[Mock]</c> parameter and a fake for each <c>[Fake&lt;TService&gt;]</c>
+    /// parameter, and registers each as an override. Parameters of the same service type and key share one
+    /// instance, so the constructor, the method and the container agree.
     /// </summary>
-    private static void AddMocks(TestContext context)
+    private static void AddOverrides(TestContext context)
     {
-        var created = new Dictionary<(Type, object?), object>();
+        var created = new Dictionary<(Type, object?), (TestParameter First, object Instance)>();
         foreach (var parameter in context.ConstructorParameters.Concat(context.Parameters))
         {
-            if (parameter.CreateMock is null)
+            var service = parameter.IsMock ? parameter.Type : parameter.FakeService;
+            if (service is null)
             {
                 continue;
             }
 
-            var key = (parameter.Type, parameter.ServiceKey);
-            if (!created.TryGetValue(key, out var mock))
+            var key = (service, parameter.ServiceKey);
+            if (created.TryGetValue(key, out var entry))
             {
-                mock = parameter.CreateMock();
-                created.Add(key, mock);
-                context.Scope.AddOverride(parameter.Type, mock, parameter.ServiceKey);
+                if (entry.First.IsMock != parameter.IsMock || !parameter.Type.IsInstanceOfType(entry.Instance))
+                {
+                    throw TestRuntime.OverrideConflict(parameter, entry.First, service);
+                }
+            }
+            else
+            {
+                entry = (parameter, parameter.IsMock ? parameter.CreateMock!() : TestRuntime.CreateFake(parameter));
+                created.Add(key, entry);
+                if (parameter.IsFake)
+                {
+                    context.Fakes.Add(entry.Instance);
+                }
+
+                context.Scope.AddOverride(service, entry.Instance, parameter.ServiceKey);
             }
 
-            context.SetMock(parameter, mock);
+            if (parameter.IsMock)
+            {
+                context.SetMock(parameter, entry.Instance);
+            }
+            else
+            {
+                context.SetFake(parameter, entry.Instance);
+            }
         }
     }
 

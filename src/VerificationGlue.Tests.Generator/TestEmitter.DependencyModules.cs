@@ -233,7 +233,7 @@ internal static partial class TestEmitter
             "They run here, after the startup attributes, which is where DependencyModules.xUnit runs them."));
         var each = provide.ForEach("parameter", Ex.Id("parameters"));
         each.If(Ex.OrElse(
-                Ex.OrElse(Parameter.Dot("IsConstructorParameter"), Parameter.Dot("IsMock")),
+                Ex.OrElse(Ex.OrElse(Parameter.Dot("IsConstructorParameter"), Parameter.Dot("IsMock")), Parameter.Dot("IsFake")),
                 Ex.Not(Ex.Id("HasValueProvider").Invoke(Parameter))))
             .Continue();
         each.If(Ex.Is(

@@ -16,6 +16,7 @@ builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IOrderStore, OrderStore>();
 builder.Services.AddControllers();
 builder.Services.AddApiKeyAuthentication();
+builder.Services.AddQuotes();
 
 var app = builder.Build();
 
@@ -31,11 +32,12 @@ app.MapPost("/orders", (CreateOrder request, IClock clock, IOrderStore store, IC
     return Results.Ok(order);
 });
 app.MapGet("/orders", (IOrderStore store) => store.Orders);
+app.MapQuotes();
 app.MapControllers();
 
 app.Run();
 ```
-<sup><a href='/samples/ShopApi/Program.cs#L4-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/ShopApi/Program.cs#L4-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: shop-api-controller -->
@@ -76,7 +78,7 @@ Then reference the app's project:
   <ProjectReference Include="../ShopApi/ShopApi.csproj" />
 </ItemGroup>
 ```
-<sup><a href='/samples/TestsAspNetCore/TestsAspNetCore.csproj#L20-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-reference-the-app' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsAspNetCore/TestsAspNetCore.csproj#L25-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-reference-the-app' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Name the app
@@ -202,6 +204,7 @@ The app's log at level `Information` and above goes to the test's output, after 
 - [Test an app on a real port](test-an-app-on-a-real-port.md)
 - [Share an app across a class](share-an-app-across-a-class.md)
 - [Sign in a test user](sign-in-a-test-user.md)
+- [Control time in a test](control-time-in-a-test.md)
 - [Generated entry types](generated/web-app-entry.md)
 - [Migrate from WebApplicationFactory](migrate-from-webapplicationfactory.md)
 - [Containers and scopes](containers-and-scopes.md)

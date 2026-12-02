@@ -4,6 +4,7 @@ namespace VerificationGlue.Tests.Generator;
 
 internal static class KnownTypes
 {
+    public const string TestsNamespace = "VerificationGlue.Tests";
     public const string VerifyTestAttribute = "VerificationGlue.Tests.VerifyTestAttribute";
     public const string GeneratedNamespace = "VerificationGlue.Tests.Generated";
     public const string ContainerAttribute = "VerificationGlue.Tests.ContainerAttribute";
