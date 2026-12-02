@@ -286,19 +286,49 @@ internal static class Explanations
         return model.GetTypeInfo(part, token).Type is { } type && model.Compilation.ClassifyConversion(type, sequence) is { IsImplicit: true, IsUserDefined: false };
     }
 
-    /// <summary><c>a == b</c> on two strings, with the string equality operator.</summary>
+    /// <summary>
+    /// <c>a == b</c> on two strings, with the string equality operator, and <c>string.Equals(a, b)</c>
+    /// or <c>a.Equals(b)</c> with or without a <c>StringComparison</c>.
+    /// </summary>
     private static string? StringEquality(ExpressionSyntax condition, RewrittenCondition rewritten, SemanticModel model, CancellationToken token)
     {
-        if (Unwrap(condition) is not BinaryExpressionSyntax equality ||
-            !equality.IsKind(SyntaxKind.EqualsExpression) ||
-            model.GetSymbolInfo(equality, token).Symbol is not IMethodSymbol { ContainingType.SpecialType: SpecialType.System_String } ||
-            ReadString(Unwrap(equality.Left), rewritten, model, token) is not { } left ||
-            ReadString(Unwrap(equality.Right), rewritten, model, token) is not { } right)
+        condition = Unwrap(condition);
+        if (condition is BinaryExpressionSyntax equality)
+        {
+            return equality.IsKind(SyntaxKind.EqualsExpression) &&
+                   model.GetSymbolInfo(equality, token).Symbol is IMethodSymbol { ContainingType.SpecialType: SpecialType.System_String } &&
+                   ReadString(Unwrap(equality.Left), rewritten, model, token) is { } left &&
+                   ReadString(Unwrap(equality.Right), rewritten, model, token) is { } right
+                ? $"StringDifference({left}, {right})"
+                : null;
+        }
+
+        if (condition is not InvocationExpressionSyntax invocation ||
+            model.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol { Name: "Equals", ContainingType.SpecialType: SpecialType.System_String } method ||
+            Operands(invocation, method) is not { Others.Count: 1 or 2 } operands ||
+            method.Parameters.Length != operands.Others.Count + (method.IsStatic ? 1 : 0) ||
+            method.Parameters.Take(method.IsStatic ? 2 : 1).Any(parameter => parameter.Type.SpecialType != SpecialType.System_String) ||
+            ReadString(Unwrap(operands.Source), rewritten, model, token) is not { } first ||
+            ReadString(Unwrap(operands.Others[0]), rewritten, model, token) is not { } second)
         {
             return null;
         }
 
-        return $"StringDifference({left}, {right})";
+        if (operands.Others.Count == 1)
+        {
+            return $"StringDifference({first}, {second})";
+        }
+
+        if (!IsSystem(method.Parameters[method.Parameters.Length - 1].Type, "StringComparison"))
+        {
+            return null;
+        }
+
+        var argument = Unwrap(operands.Others[1]);
+        var comparison = model.GetConstantValue(argument, token) is { HasValue: true, Value: int value }
+            ? value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : Captured(argument, rewritten);
+        return comparison is null ? null : $"StringDifference({first}, {second}, (global::System.StringComparison)({comparison}))";
     }
 
     /// <summary>

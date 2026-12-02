@@ -115,20 +115,37 @@ public sealed class VerifyFailureBuilder
     /// <param name="left">The value of the left operand.</param>
     /// <param name="right">The value of the right operand.</param>
     /// <returns>This builder.</returns>
-    public VerifyFailureBuilder StringDifference(string? left, string? right)
+    public VerifyFailureBuilder StringDifference(string? left, string? right) => StringDifference(left, right, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Adds the lines for a failed <c>string.Equals(left, right, comparison)</c>, as
+    /// <see cref="StringDifference(string?, string?)"/> does for <c>left == right</c>. Lines and
+    /// characters match by <paramref name="comparison"/>, so with <see cref="StringComparison.OrdinalIgnoreCase"/>
+    /// the first difference is the first one that is not only in case.
+    /// </summary>
+    /// <param name="left">The value of the first string.</param>
+    /// <param name="right">The value of the second string.</param>
+    /// <param name="comparison">The comparison the condition used.</param>
+    /// <returns>This builder.</returns>
+    public VerifyFailureBuilder StringDifference(string? left, string? right, StringComparison comparison)
     {
-        if (left is null || right is null || string.Equals(left, right, StringComparison.Ordinal))
+        if (left is null || right is null || string.Equals(left, right, comparison))
         {
             return this;
         }
 
         if (left.IndexOf('\n') >= 0 || right.IndexOf('\n') >= 0)
         {
-            _difference = LineDifference(left, right);
+            _difference = LineDifference(left, right, comparison);
         }
         else if (Math.Max(left.Length, right.Length) > DifferenceStringLength)
         {
-            var index = FirstDifference(left, right);
+            var index = FirstDifference(left, right, comparison);
+            if (index == left.Length && index == right.Length)
+            {
+                return this;
+            }
+
             var start = WindowStart(index, Math.Max(left.Length, right.Length));
             _difference = new List<string>
             {
@@ -455,19 +472,26 @@ public sealed class VerifyFailureBuilder
 
     /// <summary>
     /// The lines for two strings that differ and of which at least one has more than one line. Lines
-    /// split at <c>\n</c>, so a <c>\r</c> before it stays in the line and shows as <c>\r</c>.
+    /// split at <c>\n</c>, so a <c>\r</c> before it stays in the line and shows as <c>\r</c>. Null
+    /// when every line matches by <paramref name="comparison"/>.
     /// </summary>
-    private static List<string> LineDifference(string left, string right)
+    private static List<string>? LineDifference(string left, string right, StringComparison comparison)
     {
         var leftLines = left.Split('\n');
         var rightLines = right.Split('\n');
+        bool Same(int index) => string.Equals(leftLines[index], rightLines[index], comparison);
         var line = 0;
-        while (line < leftLines.Length && line < rightLines.Length && leftLines[line] == rightLines[line])
+        while (line < leftLines.Length && line < rightLines.Length && Same(line))
         {
             line++;
         }
 
-        var column = line < leftLines.Length && line < rightLines.Length ? FirstDifference(leftLines[line], rightLines[line]) : 0;
+        if (line == leftLines.Length && line == rightLines.Length)
+        {
+            return null;
+        }
+
+        var column = line < leftLines.Length && line < rightLines.Length ? FirstDifference(leftLines[line], rightLines[line], comparison) : 0;
         var first = Math.Max(0, line - DifferenceContext);
         var last = Math.Min(Math.Max(leftLines.Length, rightLines.Length) - 1, line + DifferenceContext);
         var longest = 0;
@@ -493,7 +517,7 @@ public sealed class VerifyFailureBuilder
         {
             var inLeft = index < leftLines.Length;
             var inRight = index < rightLines.Length;
-            if (index < line || (index > line && inLeft && inRight && leftLines[index] == rightLines[index]))
+            if (index < line || (index > line && inLeft && inRight && Same(index)))
             {
                 lines.Add(Row(' ', index, leftLines[index]));
                 continue;
@@ -513,11 +537,15 @@ public sealed class VerifyFailureBuilder
         return lines;
     }
 
-    /// <summary>The first index at which the strings differ, or the length of the shorter one.</summary>
-    private static int FirstDifference(string left, string right)
+    /// <summary>
+    /// The first index at which the characters differ by <paramref name="comparison"/>, or the
+    /// length of the shorter string.
+    /// </summary>
+    private static int FirstDifference(string left, string right, StringComparison comparison)
     {
         var index = 0;
-        while (index < left.Length && index < right.Length && left[index] == right[index])
+        while (index < left.Length && index < right.Length &&
+               (left[index] == right[index] || (comparison != StringComparison.Ordinal && string.Compare(left, index, right, index, 1, comparison) == 0)))
         {
             index++;
         }
