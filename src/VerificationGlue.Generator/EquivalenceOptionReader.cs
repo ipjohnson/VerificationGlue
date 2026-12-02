@@ -11,9 +11,10 @@ internal enum OptionKind
 {
     Unordered,
     Ignore,
+    Tolerance,
 }
 
-/// <summary>One <c>Unordered</c>, <c>Ignore</c> or <c>IgnoreEach</c> option of a <c>VerifyEquivalent</c> call.</summary>
+/// <summary>One <c>Unordered</c>, <c>Ignore</c>, <c>IgnoreEach</c> or <c>Tolerance</c> option of a <c>VerifyEquivalent</c> call.</summary>
 /// <param name="Kind">The kind. <c>IgnoreEach</c> is an <see cref="OptionKind.Ignore"/> whose path holds <see cref="EachItem"/>.</param>
 /// <param name="Path">
 /// The member names from the compared value down to the member, empty for the value itself.
@@ -21,7 +22,9 @@ internal enum OptionKind
 /// </param>
 /// <param name="Syntax">The lambda that names the member, or for <c>IgnoreEach</c> the array or list.</param>
 /// <param name="ItemSyntax">For <c>IgnoreEach</c>, the lambda that names the member of each item; otherwise null.</param>
-internal sealed record EquivalenceOption(OptionKind Kind, string[] Path, SyntaxNode Syntax, SyntaxNode? ItemSyntax = null)
+/// <param name="Method">For <c>Tolerance</c>, the overload that the call binds to; otherwise null.</param>
+/// <param name="ToleranceIndex">For <c>Tolerance</c>, its position among the <c>Tolerance</c> calls of the lambda.</param>
+internal sealed record EquivalenceOption(OptionKind Kind, string[] Path, SyntaxNode Syntax, SyntaxNode? ItemSyntax = null, IMethodSymbol? Method = null, int ToleranceIndex = -1)
 {
     public const string EachItem = "[*]";
 
@@ -43,12 +46,13 @@ internal sealed record OptionProblem(SyntaxNode Syntax, string Reason);
 
 /// <summary>
 /// Reads the options of a <c>VerifyEquivalent</c> call from its source: a lambda such as
-/// <c>o =&gt; o.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id).IgnoreEach(x =&gt; x.Lines, line =&gt; line.Id)</c>,
-/// whose member lambdas are chains of member accesses on their parameter.
+/// <c>o =&gt; o.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id).IgnoreEach(x =&gt; x.Lines, line =&gt; line.Id).Tolerance(x =&gt; x.Total, 0.01m)</c>,
+/// whose member lambdas are chains of member accesses on their parameter. The value of a tolerance is
+/// read at run time, so only its position is read here.
 /// </summary>
 internal static class EquivalenceOptionReader
 {
-    private const string NotOptions = "it is not a lambda that calls Unordered, Ignore and IgnoreEach on its parameter";
+    private const string NotOptions = "it is not a lambda that calls Unordered, Ignore, IgnoreEach and Tolerance on its parameter";
     private const string NotChain = "it is not a chain of member accesses on the lambda's parameter, such as 'x => x.Lines'";
 
     public static List<EquivalenceOption> Read(ExpressionSyntax? argument, SemanticModel model, List<OptionProblem> problems)
@@ -65,17 +69,18 @@ internal static class EquivalenceOptionReader
             return options;
         }
 
-        var calls = new List<(string Name, SeparatedSyntaxList<ArgumentSyntax> Arguments)>();
+        var calls = new List<(string Name, SeparatedSyntaxList<ArgumentSyntax> Arguments, IMethodSymbol Method)>();
         var current = Unwrap(lambda.Body);
         while (current is InvocationExpressionSyntax
                {
                    Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: var name } access,
                    ArgumentList.Arguments: var arguments,
                } call &&
-               (name is "Unordered" or "Ignore" ? arguments.Count == 1 : name == "IgnoreEach" && arguments.Count == 2) &&
-               IsOption(model.GetSymbolInfo(call).Symbol))
+               (name is "Unordered" or "Ignore" ? arguments.Count == 1 : name is "IgnoreEach" or "Tolerance" && arguments.Count == 2) &&
+               model.GetSymbolInfo(call).Symbol is IMethodSymbol method &&
+               IsOption(method))
         {
-            calls.Add((name, arguments));
+            calls.Add((name, arguments, method));
             current = Unwrap(access.Expression);
         }
 
@@ -85,14 +90,27 @@ internal static class EquivalenceOptionReader
             return options;
         }
 
+        var tolerances = 0;
         for (var index = calls.Count - 1; index >= 0; index--)
         {
-            var (name, arguments) = calls[index];
+            var (name, arguments, method) = calls[index];
             var member = arguments[0].Expression;
             var path = Path(member);
             if (path is null)
             {
                 problems.Add(new OptionProblem(member, name == "Ignore" && EachHint(member) is { } hint ? NotChain + ". " + hint : NotChain));
+            }
+
+            // Each Tolerance call adds its value at run time, so a call with a problem still takes a position.
+            if (name == "Tolerance")
+            {
+                if (path is not null)
+                {
+                    options.Add(new EquivalenceOption(OptionKind.Tolerance, path.ToArray(), member, Method: method, ToleranceIndex: tolerances));
+                }
+
+                tolerances++;
+                continue;
             }
 
             if (name != "IgnoreEach")
@@ -167,8 +185,8 @@ internal static class EquivalenceOptionReader
         }
     }
 
-    private static bool IsOption(ISymbol? symbol) =>
-        symbol is IMethodSymbol { ContainingType: { Name: "EquivalenceOptions", ContainingType: null, ContainingNamespace: { Name: "VerificationGlue", ContainingNamespace.IsGlobalNamespace: true } } };
+    private static bool IsOption(IMethodSymbol method) =>
+        method is { ContainingType: { Name: "EquivalenceOptions", ContainingType: null, ContainingNamespace: { Name: "VerificationGlue", ContainingNamespace.IsGlobalNamespace: true } } };
 
     /// <summary>The parameter name and the expression body of a lambda with one parameter, or null.</summary>
     private static (string Parameter, ExpressionSyntax Body)? Lambda(ExpressionSyntax expression) => Unwrap(expression) switch

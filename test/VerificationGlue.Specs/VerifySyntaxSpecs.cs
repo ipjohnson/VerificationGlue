@@ -672,6 +672,23 @@ public class VerifySyntaxSpecs
             failure.Message);
     }
 
+    [VerifyTest]
+    public void VerifyEquivalent_of_two_types_without_the_generator_compares_with_Equals_and_does_not_run_the_options()
+    {
+        var actual = new Point(1, 2);
+
+        var failure = Assert.Throws<VerifyException>(() => VerifyEquivalent(actual, new { X = 1, Y = 2 }, options => throw new InvalidOperationException("ran")));
+        var scope = VerifyScope.Begin();
+        CheckEquivalent(actual, new { X = 1, Y = 2 });
+
+        Assert.Equal(
+            "VerifyEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n" +
+            "  expected { X = 1, Y = 2 }, found Point { X = 1, Y = 2 }\n" +
+            "  compared with Equals, because the VerificationGlue generator did not run",
+            failure.Message);
+        Assert.StartsWith("1 check failed\n\nCheckEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n", Assert.Throws<VerifyException>(scope.Dispose).Message);
+    }
+
     private sealed record Point(int X, int Y);
 
     private sealed class Noisy : IFormattable

@@ -257,7 +257,7 @@ public static class VerifySyntax
     /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
     /// <paramref name="expected"/>, with the comparison changed by <paramref name="options"/>, such as
     /// <c>options =&gt; options.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id)</c>. The generator reads
-    /// the options from the call and never runs the lambda. Without the generator, the options have
+    /// the options from the call and never runs the member lambdas. Without the generator, the options have
     /// no effect and the two compare with <see cref="EqualityComparer{T}.Default"/>.
     /// </summary>
     /// <remarks>It throws inside a <see cref="VerifyScope"/> too, like <c>Verify</c>. <c>CheckEquivalent</c> records the failure in the scope instead.</remarks>
@@ -298,7 +298,7 @@ public static class VerifySyntax
     /// not equivalent to <paramref name="expected"/>, with the comparison changed by
     /// <paramref name="options"/>, and returns so the caller continues. With no open scope it throws
     /// a <see cref="VerifyException"/>. The generator reads the options from the call and never runs
-    /// the lambda.
+    /// the member lambdas.
     /// </summary>
     /// <typeparam name="T">The type of the two values.</typeparam>
     /// <param name="actual">The value the code produced.</param>
@@ -313,6 +313,97 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null) =>
         VerifyFailure.EquivalentWithoutGenerator("CheckEquivalent", actual, expected, actualExpression, expectedExpression);
+
+    // The two-type overloads take their values as in parameters. When both values convert to one
+    // type equally well, a by-value parameter beats an in parameter, so the call binds to the
+    // overload with one type. Without the in modifier, C# 12 reports such a call as ambiguous.
+
+    /// <summary>
+    /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
+    /// <paramref name="expected"/>, a value of another type, such as an anonymous object. With the
+    /// generator running, each public field and property of <paramref name="expected"/> compares with
+    /// the member of the same name in <paramref name="actual"/>, and the message lists the path of each
+    /// member that differs or that <paramref name="actual"/> lacks. Members that only
+    /// <paramref name="actual"/> has are not compared. Without the generator, the two compare with
+    /// <see cref="object.Equals(object, object)"/>.
+    /// </summary>
+    /// <remarks>A call whose two values convert to one type binds to <c>VerifyEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
+    /// <typeparam name="TExpected">The type of the expected value.</typeparam>
+    /// <param name="actual">The value the code produced.</param>
+    /// <param name="expected">The value whose members it should have.</param>
+    /// <param name="actualExpression">The source text of <paramref name="actual"/>. The compiler fills it in.</param>
+    /// <param name="expectedExpression">The source text of <paramref name="expected"/>. The compiler fills it in.</param>
+    public static void VerifyEquivalent<TActual, TExpected>(
+        in TActual actual,
+        in TExpected expected,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null) =>
+        VerifyFailure.EquivalentWithoutGenerator<object?>("VerifyEquivalent", actual, expected, actualExpression, expectedExpression);
+
+    /// <summary>
+    /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
+    /// <paramref name="expected"/>, a value of another type, with the comparison changed by
+    /// <paramref name="options"/>. The option lambdas name members of <paramref name="expected"/>.
+    /// The generator reads the options from the call and never runs the member lambdas.
+    /// </summary>
+    /// <remarks>A call whose two values convert to one type binds to <c>VerifyEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
+    /// <typeparam name="TExpected">The type of the expected value.</typeparam>
+    /// <param name="actual">The value the code produced.</param>
+    /// <param name="expected">The value whose members it should have.</param>
+    /// <param name="options">A lambda that calls the methods of <see cref="EquivalenceOptions{T}"/> on its parameter.</param>
+    /// <param name="actualExpression">The source text of <paramref name="actual"/>. The compiler fills it in.</param>
+    /// <param name="expectedExpression">The source text of <paramref name="expected"/>. The compiler fills it in.</param>
+    public static void VerifyEquivalent<TActual, TExpected>(
+        in TActual actual,
+        in TExpected expected,
+        Func<EquivalenceOptions<TExpected>, EquivalenceOptions<TExpected>> options,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null) =>
+        VerifyFailure.EquivalentWithoutGenerator<object?>("VerifyEquivalent", actual, expected, actualExpression, expectedExpression);
+
+    /// <summary>
+    /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="actual"/> is
+    /// not equivalent to <paramref name="expected"/>, a value of another type, and returns so the
+    /// caller continues. With no open scope it throws a <see cref="VerifyException"/>. The two compare
+    /// as in <c>VerifyEquivalent&lt;TActual, TExpected&gt;</c>.
+    /// </summary>
+    /// <remarks>A call whose two values convert to one type binds to <c>CheckEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
+    /// <typeparam name="TExpected">The type of the expected value.</typeparam>
+    /// <param name="actual">The value the code produced.</param>
+    /// <param name="expected">The value whose members it should have.</param>
+    /// <param name="actualExpression">The source text of <paramref name="actual"/>. The compiler fills it in.</param>
+    /// <param name="expectedExpression">The source text of <paramref name="expected"/>. The compiler fills it in.</param>
+    public static void CheckEquivalent<TActual, TExpected>(
+        in TActual actual,
+        in TExpected expected,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null) =>
+        VerifyFailure.EquivalentWithoutGenerator<object?>("CheckEquivalent", actual, expected, actualExpression, expectedExpression);
+
+    /// <summary>
+    /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="actual"/> is
+    /// not equivalent to <paramref name="expected"/>, a value of another type, with the comparison
+    /// changed by <paramref name="options"/>, and returns so the caller continues. With no open scope
+    /// it throws a <see cref="VerifyException"/>.
+    /// </summary>
+    /// <remarks>A call whose two values convert to one type binds to <c>CheckEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
+    /// <typeparam name="TExpected">The type of the expected value.</typeparam>
+    /// <param name="actual">The value the code produced.</param>
+    /// <param name="expected">The value whose members it should have.</param>
+    /// <param name="options">A lambda that calls the methods of <see cref="EquivalenceOptions{T}"/> on its parameter.</param>
+    /// <param name="actualExpression">The source text of <paramref name="actual"/>. The compiler fills it in.</param>
+    /// <param name="expectedExpression">The source text of <paramref name="expected"/>. The compiler fills it in.</param>
+    public static void CheckEquivalent<TActual, TExpected>(
+        in TActual actual,
+        in TExpected expected,
+        Func<EquivalenceOptions<TExpected>, EquivalenceOptions<TExpected>> options,
+        [CallerArgumentExpression(nameof(actual))] string? actualExpression = null,
+        [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null) =>
+        VerifyFailure.EquivalentWithoutGenerator<object?>("CheckEquivalent", actual, expected, actualExpression, expectedExpression);
 
     /// <summary>
     /// Throws a <see cref="VerifyException"/> with <paramref name="message"/> and the file and line of

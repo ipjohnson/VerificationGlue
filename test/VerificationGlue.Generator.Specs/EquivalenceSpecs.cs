@@ -117,8 +117,79 @@ public class EquivalenceSpecs
             public ISet<Point> Corners { get; set; } = new HashSet<Point>();
         }
 
+        public sealed record LineDto(string Sku, int Quantity, decimal Price);
+
+        public sealed record LineView(string Sku, int Quantity);
+
+        public sealed class TotalsDto
+        {
+            public decimal Net { get; set; }
+            public decimal Tax { get; set; }
+        }
+
+        public sealed class OrderDto
+        {
+            public int Id { get; set; }
+            public string Customer { get; set; } = "Ada";
+            public decimal Total { get; set; }
+            public double Weight { get; set; }
+            public DateTime PlacedAt { get; set; }
+            public DateTimeOffset? ShippedAt { get; set; }
+            public TotalsDto Totals { get; set; } = new();
+            public List<LineDto> Lines { get; set; } = [];
+            public Dictionary<string, int> Stock { get; set; } = new();
+            public HashSet<string> Tags { get; set; } = [];
+            public string Internal { get; set; } = "kept";
+        }
+
         public static partial class Cases
         {
+            private static readonly DateTime Placed = new(2026, 11, 17, 9, 30, 0);
+
+            private static OrderDto Dto() => new()
+            {
+                Id = 7,
+                Total = 30.004m,
+                Weight = 2.5,
+                PlacedAt = Placed,
+                Totals = new TotalsDto { Net = 25m, Tax = 5.004m },
+                Lines = [new("A-1", 2, 10m), new("B-2", 1, 10m)],
+                Stock = new() { ["A-1"] = 3 },
+                Tags = ["gift"],
+            };
+
+            public static void CrossAnonymous() => VerifyEquivalent(Dto(), new { Id = 8, Customer = "Bo", Lines = new[] { new { Sku = "A-1", Quantity = 2 }, new { Sku = "B-2", Quantity = 3 } } });
+            public static void CrossAnonymousPass() => VerifyEquivalent(Dto(), new { Id = 7, Customer = "Ada", Lines = new[] { new { Sku = "A-1", Quantity = 2 }, new { Sku = "B-2", Quantity = 1 } } });
+            public static void CrossAnonymousList() => VerifyEquivalent(Dto(), new { Lines = System.Linq.Enumerable.ToList(new[] { new { Sku = "A-1" }, new { Sku = "B-2" } }) });
+            public static void CrossNested() => VerifyEquivalent(Dto(), new { Totals = new { Net = 26m }, Stock = new Dictionary<string, long> { ["A-1"] = 4 }, Tags = new SortedSet<string> { "gift", "wrap" } });
+            public static void CrossMissing() => VerifyEquivalent(Dto(), new { Id = 7, Email = "ada@example.com" });
+            public static void CrossIgnoreMissing() => VerifyEquivalent(Dto(), new { Id = 7, Email = "ada@example.com" }, o => o.Ignore(x => x.Email));
+            public static void CrossConverted() => VerifyEquivalent(Dto(), new { Id = 7L, Weight = 3 });
+            public static void CrossNull() => VerifyEquivalent((OrderDto?)null, new { Id = 7 });
+            public static void CrossStruct() => VerifyEquivalent(new Point { X = 1, Y = 2 }, new { X = 3, Y = 2 });
+            public static void CrossRecords() => VerifyEquivalent(new List<LineDto> { new("A-1", 2, 10m), new("B-2", 1, 10m) }, new[] { new LineView("A-1", 2), new LineView("B-2", 4), new LineView("C-3", 1) });
+            public static void CrossUnordered() => VerifyEquivalent(Dto(), new { Lines = new[] { new { Sku = "B-2" }, new { Sku = "C-3" } } }, o => o.Unordered(x => x.Lines));
+            public static void CrossUnorderedPass() => VerifyEquivalent(Dto(), new { Lines = new[] { new { Sku = "B-2" }, new { Sku = "A-1" } } }, o => o.Unordered(x => x.Lines));
+            public static void CrossIgnoreEach() => VerifyEquivalent(Dto(), new { Lines = new[] { new LineView("A-1", 5), new LineView("B-2", 6) } }, o => o.IgnoreEach(x => x.Lines, line => line.Quantity));
+            public static void ConvertedList() => VerifyEquivalent(new List<Address> { London }, (IReadOnlyList<Address>)new[] { Paris });
+
+            public static void ToleranceCross() => VerifyEquivalent(Dto(), new { Total = 30m, Weight = 2.0 }, o => o.Tolerance(x => x.Total, 0.01m).Tolerance(x => x.Weight, 0.25));
+            public static void ToleranceCrossPass() => VerifyEquivalent(Dto(), new { Total = 30m, Weight = 2.4 }, o => o.Tolerance(x => x.Total, 0.01m).Tolerance(x => x.Weight, 0.25));
+            public static void ToleranceSameType() => VerifyEquivalent(Dto(), new OrderDto { Id = 7, Total = 30m, Weight = 2.5, PlacedAt = Placed.AddSeconds(2), Totals = new TotalsDto { Net = 25m, Tax = 5m } }, o => o.Ignore(x => x.Lines).Ignore(x => x.Stock).Ignore(x => x.Tags).Tolerance(x => x.Total, 0.01m).Tolerance(x => x.PlacedAt, TimeSpan.FromSeconds(1)).Tolerance(x => x.Totals.Tax, 0.01m));
+            public static void ToleranceNested() => VerifyEquivalent(Dto(), new { Totals = new { Net = 25m, Tax = 5m } }, o => o.Tolerance(x => x.Totals.Tax, 0.001m));
+            public static void ToleranceDates() => VerifyEquivalent(Dto(), new { PlacedAt = Placed.AddMilliseconds(400), ShippedAt = (DateTimeOffset?)new DateTimeOffset(Placed, TimeSpan.Zero) }, o => o.Tolerance(x => x.PlacedAt, TimeSpan.FromSeconds(1)).Tolerance(x => x.ShippedAt, TimeSpan.FromSeconds(1)));
+            public static void ToleranceDatesOutside() => VerifyEquivalent(Dto(), new { PlacedAt = Placed.AddSeconds(3) }, o => o.Tolerance(x => x.PlacedAt, TimeSpan.FromSeconds(1)));
+
+            public static void ToleranceFromLocal(decimal within) => VerifyEquivalent(Dto(), new { Total = 30m }, o => o.Tolerance(x => x.Total, within));
+
+            public static void CheckCross() => CheckEquivalent(Dto(), new { Id = 8, Total = 31m }, o => o.Tolerance(x => x.Total, 0.5m));
+
+            [Verify]
+            public static void InCopyCross() => VerifyEquivalent(Dto(), new { Id = 8, Total = 31m }, o => o.Tolerance(x => x.Total, 0.5m));
+
+            [Verify]
+            public static void InCopyToleranceSameType() => VerifyEquivalent(Dto(), new OrderDto { Id = 7, Total = 31m, Weight = 2.5, PlacedAt = Placed }, o => o.Ignore(x => x.Totals).Ignore(x => x.Lines).Ignore(x => x.Stock).Ignore(x => x.Tags).Tolerance(x => x.Total, 0.5m));
+
             private static Invoice Invoice(string city, Status status = Status.Open) => new(7, new Customer("Ada", new Address(city, "High St")), status);
 
             public static void NestedRecords() => VerifyEquivalent(Invoice("London"), Invoice("Paris", Status.Paid));
@@ -665,7 +736,7 @@ public class EquivalenceSpecs
                 "VG0010: The VerifyEquivalent option 'x => x.Customer!.Name.Length' is not applied, because the comparer compares 'Customer.Name' with Equals, so it does not read 'Length'",
                 "VG0010: The VerifyEquivalent option 'x => x' is not applied, because Ignore needs a member, and the lambda names the value itself",
                 "VG0010: The VerifyEquivalent option 'x => x.Customer!.Name' is not applied, because 'Customer.Name' is not an array or a list that the comparer walks",
-                "VG0010: The VerifyEquivalent option 'options' is not applied, because it is not a lambda that calls Unordered, Ignore and IgnoreEach on its parameter",
+                "VG0010: The VerifyEquivalent option 'options' is not applied, because it is not a lambda that calls Unordered, Ignore, IgnoreEach and Tolerance on its parameter",
                 "VG0010: The VerifyEquivalent option 'x => x.Hidden' is not applied, because 'Hidden' is not a public field or property that the comparer reads",
                 "VG0010: The VerifyEquivalent option 'x => x.Levels.Count' is not applied, because the comparer compares the items of 'Levels', so it does not read 'Count'",
                 "VG0010: The VerifyEquivalent option 'x => x.Tags' is not applied, because 'Tags' is not an array or a list that the comparer walks",
@@ -728,7 +799,8 @@ public class EquivalenceSpecs
             "void Generic<T>(T actual, T expected) => VerifyEquivalent(actual, expected);",
             "void Items<T>(List<T> actual, List<T> expected) => VerifyEquivalent(actual, expected);",
             "VerifyEquivalent(new Opaque(), new Opaque());",
-            "VerifyEquivalent(invoice, invoice);");
+            "VerifyEquivalent(invoice, invoice);",
+            "void Pair<TActual, TExpected>(TActual actual, TExpected expected) => VerifyEquivalent(actual, expected);");
 
         Assert.Equal(
             [
@@ -737,6 +809,8 @@ public class EquivalenceSpecs
                 "VG0011: VerifyEquivalent compares 'Tests.Secret' by reference, because the generated code cannot name it",
                 "VG0011: VerifyEquivalent compares 'T' with Equals, because it is an open generic type, which the generator cannot walk",
                 "VG0011: VerifyEquivalent compares 'List<T>' with Equals, because it is an open generic type, which the generator cannot walk",
+                "VG0011: VerifyEquivalent compares 'TActual' with Equals, because it is an open generic type, which the generator cannot walk",
+                "VG0011: VerifyEquivalent compares 'TExpected' with Equals, because it is an open generic type, which the generator cannot walk",
             ],
             diagnostics.Select(diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"));
         Assert.All(diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
@@ -920,6 +994,161 @@ public class EquivalenceSpecs
                 }
             }
             """);
+
+    [VerifyTest]
+    public void A_DTO_compared_with_an_anonymous_object_lists_each_difference_by_its_path()
+    {
+        Assert.Equal(
+            Lines(
+                "VerifyEquivalent failed: Dto() is not equivalent to new { Id = 8, Customer = \"Bo\", Lines = new[] { new { Sku = \"A-1\", Quantity = 2 }, new { Sku = \"B-2\", Quantity = 3 } } }",
+                "  Id: expected 8, found 7",
+                "  Customer: expected \"Bo\", found \"Ada\"",
+                "  Lines[1].Quantity: expected 3, found 1",
+                $"  at Tests/Equivalence.cs:{LineOf("CrossAnonymous()")}"),
+            Fail("CrossAnonymous").Message);
+        Run("CrossAnonymousPass");
+        Run("CrossAnonymousList");
+    }
+
+    [VerifyTest]
+    public void Nested_objects_dictionaries_and_sets_of_two_types_compare_in_pairs()
+    {
+        Assert.Equal(
+            Lines(
+                "  Totals.Net: expected 26, found 25",
+                "  Stock[\"A-1\"]: expected 4, found 3",
+                "  Tags: missing \"wrap\""),
+            string.Join("\n", Fail("CrossNested").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void A_member_that_only_the_expected_value_has_is_a_difference_unless_Ignore_names_it()
+    {
+        Assert.Equal("  Email: expected \"ada@example.com\", found no member", string.Join("\n", Fail("CrossMissing").Message.Split('\n')[1..^1]));
+        Run("CrossIgnoreMissing");
+    }
+
+    [VerifyTest]
+    public void Values_of_two_types_where_one_converts_to_the_other_compare_as_that_type()
+    {
+        Assert.Equal("  Weight: expected 3, found 2.5", string.Join("\n", Fail("CrossConverted").Message.Split('\n')[1..^1]));
+        Assert.Equal(
+            "  [0].City: expected \"Paris\", found \"London\"\n  [0].Street: expected \"Quai\", found \"High St\"",
+            string.Join("\n", Fail("ConvertedList").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void A_null_value_a_struct_and_lists_of_two_item_types_compare_against_another_type()
+    {
+        Assert.Equal("  expected { Id = 7 }, found null", string.Join("\n", Fail("CrossNull").Message.Split('\n')[1..^1]));
+        Assert.Equal("  X: expected 3, found 1", string.Join("\n", Fail("CrossStruct").Message.Split('\n')[1..^1]));
+        Assert.Equal("  expected 3 items, found 2 items\n  [1].Quantity: expected 4, found 1", string.Join("\n", Fail("CrossRecords").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void Unordered_and_IgnoreEach_apply_to_a_list_of_another_item_type()
+    {
+        Assert.Equal(
+            "  Lines: missing { Sku = C-3 }\n  Lines: extra LineDto { Sku = A-1, Quantity = 2, Price = 10 }",
+            string.Join("\n", Fail("CrossUnordered").Message.Split('\n')[1..^1]));
+        Run("CrossUnorderedPass");
+        Run("CrossIgnoreEach");
+    }
+
+    [VerifyTest]
+    public void A_tolerance_lets_a_number_differ_by_up_to_its_value()
+    {
+        Assert.Equal("  Weight: expected 2 within 0.25, found 2.5", string.Join("\n", Fail("ToleranceCross").Message.Split('\n')[1..^1]));
+        Run("ToleranceCrossPass");
+        Assert.Equal("  Totals.Tax: expected 5 within 0.001, found 5.004", string.Join("\n", Fail("ToleranceNested").Message.Split('\n')[1..^1]));
+
+        var fromLocal = Assembly.Value.GetType("Sample.Cases")!.GetMethod("ToleranceFromLocal")!;
+        fromLocal.Invoke(null, [0.01m]);
+        var thrown = Assert.Throws<TargetInvocationException>(() => fromLocal.Invoke(null, [0.001m]));
+        Assert.Equal("  Total: expected 30 within 0.001, found 30.004", string.Join("\n", thrown.InnerException!.Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void A_tolerance_lets_a_date_differ_by_up_to_a_TimeSpan()
+    {
+        Assert.Equal(
+            "  PlacedAt: expected 11/17/2026 09:30:02 within 00:00:01, found 11/17/2026 09:30:00",
+            string.Join("\n", Fail("ToleranceSameType").Message.Split('\n')[1..^1]));
+        Assert.Equal("  ShippedAt: expected 11/17/2026 09:30:00 +00:00, found null", string.Join("\n", Fail("ToleranceDates").Message.Split('\n')[1..^1]));
+        Assert.Equal(
+            "  PlacedAt: expected 11/17/2026 09:30:03 within 00:00:01, found 11/17/2026 09:30:00",
+            string.Join("\n", Fail("ToleranceDatesOutside").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void CheckEquivalent_and_a_tier_3_copy_compare_two_types_with_a_tolerance()
+    {
+        var scope = VerifyScope.Begin();
+        Run("CheckCross");
+        var failure = Assert.Throws<VerifyException>(scope.Dispose);
+        Assert.Equal(
+            Lines(
+                "1 check failed",
+                "",
+                "CheckEquivalent failed: Dto() is not equivalent to new { Id = 8, Total = 31m }",
+                "  Id: expected 8, found 7",
+                "  Total: expected 31 within 0.5, found 30.004",
+                $"  at Tests/Equivalence.cs:{LineOf("CheckCross()")}"),
+            failure.Message);
+
+        Assert.Equal(
+            Lines(
+                "VerifyEquivalent failed: Dto() is not equivalent to new { Id = 8, Total = 31m }",
+                "  Id: expected 8, found 7",
+                "  Total: expected 31 within 0.5, found 30.004",
+                $"  at Tests/Equivalence.cs:{LineOf("InCopyCross()")}"),
+            Fail("InCopyCross__Verified").Message);
+        Assert.Equal("  Total: expected 31 within 0.5, found 30.004", string.Join("\n", Fail("InCopyToleranceSameType__Verified").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void VG0010_reports_a_Tolerance_that_names_no_number_or_date_and_a_member_the_actual_type_lacks()
+    {
+        var diagnostics = Analyze(
+            "VerifyEquivalent(invoice, invoice, o => o.Tolerance(x => x.Customer!.Name, \"a\").Tolerance(x => x, invoice));",
+            "VerifyEquivalent(invoice, new { Id = 1, Weight = 2.0 }, o => o.Tolerance(x => x.Weight, 0.5).Tolerance(x => x.Id, 1));",
+            "VerifyEquivalent(order, order, o => o.Tolerance(x => x.Lines.Count, 1));",
+            "VerifyEquivalent(invoice, new { Extra = new { A = 1 } }, o => o.Ignore(x => x.Extra.A));");
+
+        Assert.Equal(
+            [
+                "VG0010: The VerifyEquivalent option 'x => x.Customer!.Name' is not applied, because 'Customer.Name' has type string, and Tolerance needs a number, a TimeSpan, a DateTime or a DateTimeOffset",
+                "VG0010: The VerifyEquivalent option 'x => x' is not applied, because Tolerance needs a member, and the lambda names the value itself",
+                "VG0010: The VerifyEquivalent option 'x => x.Weight' is not applied, because the actual value has no member 'Weight'",
+                "VG0010: The VerifyEquivalent option 'x => x.Lines.Count' is not applied, because the comparer compares the items of 'Lines', so it does not read 'Count'",
+                "VG0010: The VerifyEquivalent option 'x => x.Extra.A' is not applied, because the actual value has no member 'Extra'",
+            ],
+            diagnostics.Select(diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"));
+    }
+
+    [VerifyTest]
+    public void The_comparer_of_two_types_casts_an_anonymous_type_to_an_example_of_it()
+    {
+        var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
+
+        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal)).ToString();
+        var comparers = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(EquivalenceEmitter.HintName, StringComparison.Ordinal)).ToString();
+        Assert.Contains("<TActual, TExpected>(in TActual actual, in TExpected expected, string? actualExpression = null, string? expectedExpression = null)", interceptors);
+        Assert.Contains("((global::Sample.OrderDto)(object)actual, expected)", interceptors);
+        Assert.Contains("(in global::System.Collections.Generic.List<global::Sample.LineDto> actual, in global::Sample.LineView[] expected, ", interceptors);
+        Assert.Contains("var expected = As(expectedValue, static () => new { Id = default(int), Customer = default(string), Lines = new[] { new { Sku = default(string), Quantity = default(int) } } });", comparers);
+        Assert.Contains("private static T As<T>(object value, global::System.Func<T> example) => (T)value;", comparers);
+        Assert.Matches(@"public static global::System\.Collections\.Generic\.List<T> Of_List_\w+<T>\(T _0\) => default;", comparers);
+        Assert.Contains("differences.NoMember(path, \"Email\", expected.Email);", comparers);
+        Assert.Contains("differences.Near(path, \"Total\", (decimal)actual.Total, (decimal)expected.Total, (decimal)differences.Tolerance<decimal>(0));", comparers);
+        Assert.Contains("differences.Near(path, \"ShippedAt\", (global::System.DateTimeOffset?)actual.ShippedAt, (global::System.DateTimeOffset?)expected.ShippedAt, (global::System.TimeSpan)differences.Tolerance<global::System.TimeSpan>(1));", comparers);
+        Assert.Contains("differences.Equal<double>(path, \"Weight\", actual.Weight, expected.Weight);", comparers);
+        Assert.Contains("differences.SamePair(actual[other], expected[index], Compare_", comparers);
+        Assert.Contains("var differences = global::VerificationGlue.EquivalenceDifferences.Of(options);", comparers);
+        Assert.Matches(@"public static global::VerificationGlue\.EquivalenceDifferences Differences_\w+_Options<TOptions>\(global::Sample\.OrderDto actual, TOptions expected, ", comparers);
+        Assert.DoesNotContain("Reflection", comparers);
+        Assert.DoesNotContain("GetType", comparers);
+    }
 
     private static void Run(string method) => Assembly.Value.GetType("Sample.Cases")!.GetMethod(method)!.Invoke(null, null);
 

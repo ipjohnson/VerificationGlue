@@ -591,6 +591,7 @@ internal sealed class CopyBuilder
                     kind,
                     Render(actual.Span),
                     Render(expected.Span),
+                    options is null ? null : Render(options.Span),
                     actualExpression is null ? Literal(actual.ToString()) : Render(actualExpression.Span),
                     expectedExpression is null ? Literal(expected.ToString()) : Render(expectedExpression.Span),
                     PathPlaceholder(mapped.HasMappedPath ? mapped.Path : call.SyntaxTree.FilePath),

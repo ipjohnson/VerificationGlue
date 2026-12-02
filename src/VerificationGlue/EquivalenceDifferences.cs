@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -20,6 +21,7 @@ public sealed class EquivalenceDifferences
     private readonly List<Frame> _frames = new();
     private readonly EquivalenceDifferences? _outer;
     private readonly int _depth;
+    private readonly List<object?>? _tolerances;
     private HashSet<Pair>? _seen;
 
     /// <summary>Creates an empty list of differences.</summary>
@@ -31,6 +33,21 @@ public sealed class EquivalenceDifferences
     {
         _outer = outer;
         _depth = outer._depth + outer._frames.Count;
+    }
+
+    private EquivalenceDifferences(List<object?> tolerances) => _tolerances = tolerances;
+
+    /// <summary>
+    /// Creates an empty list of differences for a call whose options set a tolerance. It runs
+    /// <paramref name="options"/> once to read the value of each tolerance.
+    /// </summary>
+    /// <typeparam name="T">The type of the expected value.</typeparam>
+    /// <param name="options">The options argument of the call.</param>
+    public static EquivalenceDifferences Of<T>(Func<EquivalenceOptions<T>, EquivalenceOptions<T>> options)
+    {
+        var recorded = new EquivalenceOptions<T>();
+        options(recorded);
+        return new EquivalenceDifferences(recorded.Tolerances);
     }
 
     /// <summary>The number of differences found.</summary>
@@ -78,6 +95,160 @@ public sealed class EquivalenceDifferences
         if (!EqualityComparer<T>.Default.Equals(actual, expected))
         {
             Add(Path(path, member), actual, expected);
+        }
+    }
+
+    /// <summary>Records a difference when the expected value has a member that the actual value lacks.</summary>
+    /// <typeparam name="T">The type of the member.</typeparam>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    public void NoMember<T>(string path, string member, T expected) =>
+        Add(Path(path, member), "expected " + VerifyFailureBuilder.Format(expected) + ", found no member");
+
+    /// <summary>The value of the tolerance at <paramref name="index"/>, in the order the options lambda set them.</summary>
+    /// <typeparam name="T">The type of the tolerance.</typeparam>
+    /// <param name="index">The position of the <c>Tolerance</c> call among the calls in the options lambda.</param>
+    public T Tolerance<T>(int index)
+    {
+        var owner = this;
+        while (owner._outer is not null)
+        {
+            owner = owner._outer;
+        }
+
+        return owner._tolerances?[index] is T value ? value : throw new InvalidOperationException("A tolerance of a VerifyEquivalent option is null.");
+    }
+
+    /// <summary>Records a difference when two numbers differ by more than <paramref name="tolerance"/>.</summary>
+    /// <typeparam name="T">The number type.</typeparam>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near<T>(string path, string member, T actual, T expected, T tolerance)
+        where T : struct, INumber<T>
+    {
+        if (!EqualityComparer<T>.Default.Equals(actual, expected) && !Within(actual, expected, tolerance))
+        {
+            AddNear(Path(path, member), actual, expected, tolerance);
+        }
+    }
+
+    /// <summary>Records a difference when one number is null, or when two numbers differ by more than <paramref name="tolerance"/>.</summary>
+    /// <typeparam name="T">The number type.</typeparam>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near<T>(string path, string member, T? actual, T? expected, T tolerance)
+        where T : struct, INumber<T>
+    {
+        if (actual is { } actualValue && expected is { } expectedValue)
+        {
+            Near(path, member, actualValue, expectedValue, tolerance);
+        }
+        else
+        {
+            Equal(path, member, actual, expected);
+        }
+    }
+
+    /// <summary>Records a difference when two durations differ by more than <paramref name="tolerance"/>.</summary>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near(string path, string member, TimeSpan actual, TimeSpan expected, TimeSpan tolerance)
+    {
+        if (!Within(actual.Ticks, expected.Ticks, tolerance.Ticks))
+        {
+            AddNear(Path(path, member), actual, expected, tolerance);
+        }
+    }
+
+    /// <summary>Records a difference when one duration is null, or when two durations differ by more than <paramref name="tolerance"/>.</summary>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near(string path, string member, TimeSpan? actual, TimeSpan? expected, TimeSpan tolerance)
+    {
+        if (actual is { } actualValue && expected is { } expectedValue)
+        {
+            Near(path, member, actualValue, expectedValue, tolerance);
+        }
+        else
+        {
+            Equal(path, member, actual, expected);
+        }
+    }
+
+    /// <summary>Records a difference when two dates differ by more than <paramref name="tolerance"/>. It ignores <see cref="DateTime.Kind"/>.</summary>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near(string path, string member, DateTime actual, DateTime expected, TimeSpan tolerance)
+    {
+        if (!Within(actual.Ticks, expected.Ticks, tolerance.Ticks))
+        {
+            AddNear(Path(path, member), actual, expected, tolerance);
+        }
+    }
+
+    /// <summary>Records a difference when one date is null, or when two dates differ by more than <paramref name="tolerance"/>.</summary>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near(string path, string member, DateTime? actual, DateTime? expected, TimeSpan tolerance)
+    {
+        if (actual is { } actualValue && expected is { } expectedValue)
+        {
+            Near(path, member, actualValue, expectedValue, tolerance);
+        }
+        else
+        {
+            Equal(path, member, actual, expected);
+        }
+    }
+
+    /// <summary>Records a difference when two instants differ by more than <paramref name="tolerance"/>.</summary>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near(string path, string member, DateTimeOffset actual, DateTimeOffset expected, TimeSpan tolerance)
+    {
+        if (!Within(actual.UtcTicks, expected.UtcTicks, tolerance.Ticks))
+        {
+            AddNear(Path(path, member), actual, expected, tolerance);
+        }
+    }
+
+    /// <summary>Records a difference when one instant is null, or when two instants differ by more than <paramref name="tolerance"/>.</summary>
+    /// <param name="path">The path of the value that holds the member.</param>
+    /// <param name="member">The name of the member.</param>
+    /// <param name="actual">The value of the member in the actual value.</param>
+    /// <param name="expected">The value of the member in the expected value.</param>
+    /// <param name="tolerance">The largest difference that counts as equal.</param>
+    public void Near(string path, string member, DateTimeOffset? actual, DateTimeOffset? expected, TimeSpan tolerance)
+    {
+        if (actual is { } actualValue && expected is { } expectedValue)
+        {
+            Near(path, member, actualValue, expectedValue, tolerance);
+        }
+        else
+        {
+            Equal(path, member, actual, expected);
         }
     }
 
@@ -159,6 +330,19 @@ public sealed class EquivalenceDifferences
         return trial.Count == 0;
     }
 
+    /// <summary>Whether <paramref name="compare"/> finds no difference between two items of different types of an unordered array or list, or of a set.</summary>
+    /// <typeparam name="TActual">The item type of the actual value.</typeparam>
+    /// <typeparam name="TExpected">The item type of the expected value.</typeparam>
+    /// <param name="actual">An item of the actual value.</param>
+    /// <param name="expected">An item of the expected value.</param>
+    /// <param name="compare">The generated comparer of the two item types.</param>
+    public bool SamePair<TActual, TExpected>(TActual actual, TExpected expected, Action<TActual, TExpected, string, EquivalenceDifferences> compare)
+    {
+        var trial = new EquivalenceDifferences(this);
+        compare(actual, expected, "", trial);
+        return trial.Count == 0;
+    }
+
     /// <summary>Whether two nullable items of an unordered array or list, or of a set, are both null, or <paramref name="compare"/> finds no difference between their values.</summary>
     /// <typeparam name="T">The value type of the items.</typeparam>
     /// <param name="actual">An item of the actual value.</param>
@@ -220,6 +404,24 @@ public sealed class EquivalenceDifferences
         else
         {
             Count++;
+        }
+    }
+
+    private void AddNear<T, TTolerance>(string path, T actual, T expected, TTolerance tolerance) =>
+        Add(path, "expected " + VerifyFailureBuilder.Format(expected) + " within " + VerifyFailureBuilder.Format(tolerance) + ", found " + VerifyFailureBuilder.Format(actual));
+
+    /// <summary>Whether two numbers differ by no more than the tolerance. A difference that overflows the type is outside it.</summary>
+    private static bool Within<T>(T actual, T expected, T tolerance)
+        where T : INumber<T>
+    {
+        try
+        {
+            var difference = actual > expected ? actual - expected : expected - actual;
+            return difference >= T.Zero && difference <= tolerance;
+        }
+        catch (OverflowException)
+        {
+            return false;
         }
     }
 
