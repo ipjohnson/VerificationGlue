@@ -21,6 +21,8 @@ public class Order(int id, int total, IReadOnlyList<int> lines, string shipping)
     public DateTime PlacedAt { get; init; }
 
     public DateTimeOffset PaidAt { get; init; }
+
+    public string Receipt => $"Order {Id}\r\nShipping:  {Shipping}";
 }
 
 public sealed class PaidOrder(int id, int total, IReadOnlyList<int> lines, string shipping) : Order(id, total, lines, shipping);

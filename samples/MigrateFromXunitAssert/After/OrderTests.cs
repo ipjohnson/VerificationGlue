@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Store;
 using VerificationGlue;
 using Xunit;
@@ -103,6 +104,17 @@ public class OrderTests
         #region xunit-assert-strings-after
         Verify(_order.Shipping.StartsWith("exp"));
         Verify(_order.Shipping.Contains("press"));
+        #endregion
+    }
+
+    [Fact]
+    public void StringsIgnoringDifferences()
+    {
+        #region xunit-assert-strings-ignore-after
+        Verify(string.Equals(_order.Receipt, "order 7\r\nshipping:  EXPRESS", StringComparison.OrdinalIgnoreCase));
+        Verify(_order.Receipt.ReplaceLineEndings("\n") == "Order 7\nShipping:  express");
+        Verify(Regex.Replace(_order.Receipt, "[ \t]+", " ") == "Order 7\r\nShipping: express");
+        Verify(Regex.Replace(_order.Receipt, "[ \t]+", "") == "Order7\r\nShipping:express");
         #endregion
     }
 

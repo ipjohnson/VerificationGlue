@@ -95,6 +95,17 @@ public class OrderTests
     }
 
     [Fact]
+    public void StringsIgnoringDifferences()
+    {
+        #region xunit-assert-strings-ignore-before
+        Assert.Equal("order 7\r\nshipping:  EXPRESS", _order.Receipt, ignoreCase: true);
+        Assert.Equal("Order 7\nShipping:  express", _order.Receipt, ignoreLineEndingDifferences: true);
+        Assert.Equal("Order 7\r\nShipping: express", _order.Receipt, ignoreWhiteSpaceDifferences: true);
+        Assert.Equal("Order 7\r\nShipping:express", _order.Receipt, ignoreAllWhiteSpace: true);
+        #endregion
+    }
+
+    [Fact]
     public void Types()
     {
         Order order = new PaidOrder(8, 10, [10], "standard");

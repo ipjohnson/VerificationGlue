@@ -6,7 +6,7 @@ namespace VerificationGlue.Generator.Specs;
 /// <summary>
 /// A failed <c>Verify(() =&gt; ...)</c> or <c>Check(() =&gt; ...)</c> of a recognised shape gives the
 /// same message as the same condition at tier 3: <c>SequenceEqual</c>, <c>SetEquals</c>, <c>==</c>
-/// on two strings and a tolerance check on numbers or dates.
+/// and <c>string.Equals</c> on two strings, and a tolerance check on numbers or dates.
 /// </summary>
 public partial class LambdaShapeSpecs
 {
@@ -90,6 +90,28 @@ public partial class LambdaShapeSpecs
             }
 
             [Verify]
+            public static void IgnoreCaseTier3(string actual, string expected) => Verify(string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase));
+
+            public static void IgnoreCaseLambda(string actual, string expected) => Verify(() => string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase));
+
+            [Verify]
+            public static void IgnoreCaseTier3Check(string actual, string expected)
+            {
+                using (VerifyScope.Begin())
+                {
+                    Check(string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            public static void IgnoreCaseLambdaCheck(string actual, string expected)
+            {
+                using (VerifyScope.Begin())
+                {
+                    Check(() => string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase));
+                }
+            }
+
+            [Verify]
             public static void ToleranceTier3(double actual, double expected) => Verify(Math.Abs(actual - expected) <= 0.01);
 
             public static void ToleranceLambda(double actual, double expected) => Verify(() => Math.Abs(actual - expected) <= 0.01);
@@ -142,6 +164,7 @@ public partial class LambdaShapeSpecs
         ("Sequence", "first difference at index 1: a has \"y\", b has \"q\""),
         ("Set", "tags is missing 1 item that expected has: \"beta\""),
         ("String", "first difference at line 2, column 3"),
+        ("IgnoreCase", "first difference at line 2, column 3"),
         ("Tolerance", "actual differs from expected by 0.25, tolerance 0.01"),
         ("DateTolerance", "actual differs from expected by 00:00:02.5000000, tolerance 00:00:01"),
     ];
@@ -165,6 +188,7 @@ public partial class LambdaShapeSpecs
         "Sequence" => [new[] { "x", "y", "z" }, new[] { "x", "q", "z" }],
         "Set" => [new HashSet<string> { "alpha", "gamma" }, new[] { "alpha", "beta" }],
         "String" => ["id: 4\norder-17", "id: 4\norbit-17"],
+        "IgnoreCase" => ["ID: 4\nORDER-17", "id: 4\norbit-17"],
         "DateTolerance" => [new DateTime(2026, 12, 1, 9, 0, 0), new DateTime(2026, 12, 1, 9, 0, 2, 500)],
         _ => [1.5, 1.25],
     };

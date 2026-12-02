@@ -483,7 +483,7 @@ Verify failed: (delivery.ArrivedAt - delivery.PromisedAt).Duration() <= TimeSpan
 
 ### Strings
 
-A condition of the form `a == b` on two strings adds lines after the values that show where the strings first differ. Lines from `a` start with `-` and lines from `b` start with `+`. Once these lines are shown, each string value is cut to 40 characters.
+A condition of the form `a == b` on two strings adds lines after the values that show where the strings first differ. So do `string.Equals(a, b)` and `a.Equals(b)`, with or without a `StringComparison`. Lines from `a` start with `-` and lines from `b` start with `+`. Once these lines are shown, each string value is cut to 40 characters.
 
 When either string has more than one line, the message gives the line and column of the first difference and two lines on each side of it. Lines split at `\n`, so a `\r` stays in its line and shows as `\r`. A side with no line at that point shows `<end of text>`.
 
@@ -496,7 +496,7 @@ public static void VerifySvg(string written, string expected)
     Verify(written == expected);
 }
 ```
-<sup><a href='/samples/Messages/StringMessages.cs#L15-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-string-lines' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/StringMessages.cs#L46-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-string-lines' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier3-string-lines -->
@@ -511,7 +511,7 @@ Verify failed: written == expected
   + 6       <rect width="82">
     7     </g>
     8   </svg>
-  at StringMessages.cs:19
+  at StringMessages.cs:50
 ```
 <!-- endMessage -->
 
@@ -526,7 +526,7 @@ public static void VerifyTitle(string title, string expected)
     Verify(title == expected);
 }
 ```
-<sup><a href='/samples/Messages/StringMessages.cs#L23-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-string-index' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/StringMessages.cs#L54-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-string-index' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier3-string-index -->
@@ -537,7 +537,93 @@ Verify failed: title == expected
   first difference at index 34
   - "Order 7 for Ada Lovelace, shipped standard on 2026-11-18"
   + "Order 7 for Ada Lovelace, shipped express on 2026-11-18"
-  at StringMessages.cs:27
+  at StringMessages.cs:58
+```
+<!-- endMessage -->
+
+A `StringComparison` that ignores case, such as `OrdinalIgnoreCase`, also applies to the lines. The first difference is the first one that is not only in case, and a line that differs only in case shows as the same on both sides.
+
+<!-- snippet: message-tier3-string-case -->
+<a id='snippet-message-tier3-string-case'></a>
+```cs
+[Verify]
+public static void VerifyHeaders(string headers, string expected)
+{
+    Verify(string.Equals(headers, expected, StringComparison.OrdinalIgnoreCase));
+}
+```
+<sup><a href='/samples/Messages/StringMessages.cs#L22-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-string-case' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: tier3-string-case -->
+```text
+Verify failed: string.Equals(headers, expected, StringComparison.OrdinalIgnoreCase)
+  headers  → "Order-Id: 7\nShipping: EXPRESS"
+  expected → "order-id: 7\nshipping: standard"
+  first difference at line 2, column 11
+    1   Order-Id: 7
+  - 2   Shipping: EXPRESS
+  + 2   shipping: standard
+  at StringMessages.cs:26
+```
+<!-- endMessage -->
+
+To ignore line endings, compare the strings after `ReplaceLineEndings("\n")`. It turns `\r\n`, `\r` and `\n` into `\n`. The values list each string before and after the replacement, and the lines show where the replaced strings differ:
+
+<!-- snippet: message-tier3-string-line-endings -->
+<a id='snippet-message-tier3-string-line-endings'></a>
+```cs
+[Verify]
+public static void VerifyCsv(string written, string expected)
+{
+    Verify(written.ReplaceLineEndings("\n") == expected.ReplaceLineEndings("\n"));
+}
+```
+<sup><a href='/samples/Messages/StringMessages.cs#L30-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-string-line-endings' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: tier3-string-line-endings -->
+```text
+Verify failed: written.ReplaceLineEndings("\n") == expected.ReplaceLineEndings("\n")
+  written.ReplaceLineEndings("\n")  → "id,total\n7,40\n8,35"
+  written                           → "id,total\r\n7,40\r\n8,35"
+  expected.ReplaceLineEndings("\n") → "id,total\n7,40\n8,30"
+  expected                          → "id,total\n7,40\n8,30"
+  first difference at line 3, column 4
+    1   id,total
+    2   7,40
+  - 3   8,35
+  + 3   8,30
+  at StringMessages.cs:34
+```
+<!-- endMessage -->
+
+To ignore differences in spaces and tabs, compare the strings after `Regex.Replace(text, "[ \t]+", " ")`. It turns each run of spaces and tabs into one space. Replace them with `""` to ignore spaces and tabs altogether. The lines show where the replaced strings differ:
+
+<!-- snippet: message-tier3-string-white-space -->
+<a id='snippet-message-tier3-string-white-space'></a>
+```cs
+[Verify]
+public static void VerifyReceipt(string printed, string expected)
+{
+    Verify(Regex.Replace(printed, "[ \t]+", " ") == Regex.Replace(expected, "[ \t]+", " "));
+}
+```
+<sup><a href='/samples/Messages/StringMessages.cs#L38-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-string-white-space' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: tier3-string-white-space -->
+```text
+Verify failed: Regex.Replace(printed, "[ \t]+", " ") == Regex.Replace(expected, "[ \t]+", " ")
+  Regex.Replace(printed, "[ \t]+", " ")  → "Total: 40\nShipping: express"
+  printed                                → "Total:   40\nShipping:\texpress"
+  Regex.Replace(expected, "[ \t]+", " ") → "Total: 40\nShipping: standard"
+  expected                               → "Total: 40\nShipping: standard"
+  first difference at line 2, column 11
+    1   Total: 40
+  - 2   Shipping: express
+  + 2   Shipping: standard
+  at StringMessages.cs:42
 ```
 <!-- endMessage -->
 
@@ -760,7 +846,7 @@ Verify failed: totals.Count() == 0
 
 ### Recognised shapes
 
-A failed `SequenceEqual`, `SetEquals`, `==` on two strings or `Math.Abs(a - b) <= t` adds the same lines it adds at tier 3, as [Collections](#collections), [Strings](#strings) and [Tolerances](#tolerances) show. So do `Count`, `Any`, `Contains` and `All`. `Check(() => ...)` adds the same lines.
+A failed `SequenceEqual`, `SetEquals`, `==` or `string.Equals` on two strings, or `Math.Abs(a - b) <= t` adds the same lines it adds at tier 3, as [Collections](#collections), [Strings](#strings) and [Tolerances](#tolerances) show. So do `Count`, `Any`, `Contains` and `All`. `Check(() => ...)` adds the same lines.
 
 <!-- snippet: message-lambda-sequence -->
 <a id='snippet-message-lambda-sequence'></a>
