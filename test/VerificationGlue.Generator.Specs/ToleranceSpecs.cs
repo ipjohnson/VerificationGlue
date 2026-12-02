@@ -3,8 +3,9 @@ using System.Reflection;
 namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
-/// Tier 3: a failed <c>Math.Abs(a - b) &lt;= t</c> or <c>&lt; t</c> adds a line that says how far
-/// apart the values were and what the tolerance was.
+/// Tier 3: a failed <c>Math.Abs(a - b) &lt;= t</c> or <c>&lt; t</c>, or the same with
+/// <c>(a - b).Duration()</c> on dates and time spans, adds a line that says how far apart the values
+/// were and what the tolerance was.
 /// </summary>
 public class ToleranceSpecs
 {
@@ -57,6 +58,24 @@ public class ToleranceSpecs
 
             [Verify]
             public static void NotATolerance(double actual) => Verify(Math.Abs(actual - 1) >= 2);
+
+            [Verify]
+            public static void Dates(DateTime actual, DateTime expected) => Verify((actual - expected).Duration() <= TimeSpan.FromSeconds(1));
+
+            [Verify]
+            public static void Offsets(DateTimeOffset actual, DateTimeOffset expected, TimeSpan tolerance) => Verify(tolerance > (actual - expected).Duration());
+
+            [Verify]
+            public static void MixedDates(DateTime actual, DateTimeOffset expected) => Verify((actual - expected).Duration() < TimeSpan.FromMinutes(1));
+
+            [Verify]
+            public static void TimeSpans(TimeSpan elapsed) => Verify((elapsed - TimeSpan.FromSeconds(2)).Duration() <= TimeSpan.FromMilliseconds(100));
+
+            [Verify]
+            public static void DurationOnly(TimeSpan elapsed) => Verify(elapsed.Duration() <= TimeSpan.FromSeconds(1));
+
+            [Verify]
+            public static void DateFromSpan(DateTime actual, TimeSpan offset) => Verify((actual - offset).TimeOfDay.Duration() <= TimeSpan.FromHours(1));
         }
         """;
 
@@ -142,6 +161,59 @@ public class ToleranceSpecs
     public void NaN_against_a_constant_is_called_out()
     {
         Assert.Contains("\n  actual is NaN, so it is not within tolerance 0.01 of 120.5\n", Fail("AtMost", double.NaN).Message);
+    }
+
+    [VerifyTest]
+    public void A_failed_date_tolerance_check_says_how_far_apart_the_dates_were()
+    {
+        var failure = Fail("Dates", new DateTime(2026, 12, 1, 9, 0, 2, 500), new DateTime(2026, 12, 1, 9, 0, 0));
+
+        Assert.Equal(
+            Lines(
+                "Verify failed: (actual - expected).Duration() <= TimeSpan.FromSeconds(1)",
+                "  actual differs from expected by 00:00:02.5000000, tolerance 00:00:01",
+                "  (actual - expected).Duration() → 00:00:02.5000000",
+                "  actual - expected              → 00:00:02.5000000",
+                "  actual                         → 12/01/2026 09:00:02",
+                "  expected                       → 12/01/2026 09:00:00",
+                "  TimeSpan.FromSeconds(1)        → 00:00:01",
+                $"  at Tests/Tolerance.cs:{LineOf("Dates")}"),
+            failure.Message);
+    }
+
+    [VerifyTest]
+    public void DateTimeOffsets_give_the_line_with_the_tolerance_first()
+    {
+        var expected = new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero);
+
+        Assert.Contains(
+            "\n  actual differs from expected by 00:00:05, tolerance 00:00:01\n",
+            Fail("Offsets", expected.AddSeconds(-5), expected, TimeSpan.FromSeconds(1)).Message);
+    }
+
+    [VerifyTest]
+    public void A_DateTime_against_a_DateTimeOffset_gives_the_line()
+    {
+        var actual = new DateTime(2026, 12, 1, 9, 2, 0, DateTimeKind.Utc);
+
+        Assert.Contains(
+            "\n  actual differs from expected by 00:02:00, tolerance 00:01:00\n",
+            Fail("MixedDates", actual, new DateTimeOffset(2026, 12, 1, 9, 0, 0, TimeSpan.Zero)).Message);
+    }
+
+    [VerifyTest]
+    public void TimeSpans_give_the_line()
+    {
+        Assert.Contains(
+            "\n  elapsed differs from TimeSpan.FromSeconds(2) by 00:00:00.2500000, tolerance 00:00:00.1000000\n",
+            Fail("TimeSpans", TimeSpan.FromMilliseconds(1750)).Message);
+    }
+
+    [VerifyTest]
+    public void Duration_of_something_other_than_a_subtraction_of_two_dates_adds_no_line()
+    {
+        Assert.DoesNotContain(" differs from ", Fail("DurationOnly", TimeSpan.FromSeconds(-2)).Message);
+        Assert.DoesNotContain(" differs from ", Fail("DateFromSpan", new DateTime(2026, 12, 1, 12, 0, 0), TimeSpan.Zero).Message);
     }
 
     [VerifyTest]

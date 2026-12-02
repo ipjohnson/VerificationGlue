@@ -210,10 +210,13 @@
     },
     {
       "id": "VERIFY-012",
-      "contract": "VG0004 warns about an exact == or != comparison of float or double values.",
+      "contract": "VG0004 warns about an exact == or != comparison of float or double values, with a code fix that compares the difference with a tolerance.",
       "source": "docs/diagnostics/VG0004.md",
       "support": "supported",
-      "evidence": ["test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0004_reports_an_exact_floating_point_comparison"]
+      "evidence": [
+        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0004_reports_an_exact_floating_point_comparison",
+        "test/VerificationGlue.Generator.Specs/ToleranceCodeFixSpecs.cs#ToleranceCodeFixSpecs.The_fix_for_VG0004_compares_the_difference_with_a_tolerance"
+      ]
     },
     {
       "id": "VERIFY-013",

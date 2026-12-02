@@ -7,7 +7,14 @@ namespace MigrateFromXunitAssert.After;
 
 public class OrderTests
 {
-    private readonly Order _order = new(7, 40, [10, 30], "express") { IsPaid = true };
+    private static readonly DateTime Placed = new(2026, 12, 1, 9, 0, 0);
+
+    private readonly Order _order = new(7, 40, [10, 30], "express")
+    {
+        IsPaid = true,
+        PlacedAt = Placed.AddMilliseconds(400),
+        PaidAt = new DateTimeOffset(Placed.AddMinutes(1), TimeSpan.Zero),
+    };
 
     [Fact]
     public void Equality()
@@ -124,7 +131,21 @@ public class OrderTests
     public void Floating_point()
     {
         #region xunit-assert-precision-after
-        Verify(Math.Abs(_order.Tax - 4.0) < 0.000001);
+        Verify(Math.Abs(_order.Tax - 4.0) <= 0.0000005);
+        Verify(Math.Abs(_order.Discount - 2m) <= 0.005m);
+        #endregion
+
+        #region xunit-assert-tolerance-after
+        Verify(Math.Abs(_order.Tax - 4.0) <= 0.01);
+        #endregion
+    }
+
+    [Fact]
+    public void Dates()
+    {
+        #region xunit-assert-dates-after
+        Verify((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1));
+        Verify((_order.PaidAt - new DateTimeOffset(Placed, TimeSpan.Zero)).Duration() <= TimeSpan.FromMinutes(5));
         #endregion
     }
 
