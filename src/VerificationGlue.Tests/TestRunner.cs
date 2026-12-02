@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Runtime.ExceptionServices;
@@ -24,15 +25,18 @@ internal sealed class TestRunner
     private readonly List<Lazy<Task<TestScope>>> _openClasses = [];
     private readonly ForwardingOutput _sharedOutput = new();
     private readonly string _resultsDirectory;
+    private readonly LeftRunningTasks _leftRunning;
     private Lazy<Task<TestScope>>? _assembly;
 
     /// <param name="selected">The tests of the run.</param>
     /// <param name="resultsDirectory">The directory that <see cref="TestContext.AddFile"/> copies files under.</param>
+    /// <param name="leftRunning">Takes the code of a timed-out test that did not stop.</param>
     /// <param name="cancellationToken">Cancelled when the run is cancelled.</param>
-    public TestRunner(IEnumerable<TestDescriptor> selected, string resultsDirectory, CancellationToken cancellationToken)
+    public TestRunner(IEnumerable<TestDescriptor> selected, string resultsDirectory, LeftRunningTasks leftRunning, CancellationToken cancellationToken)
     {
         _cancellationToken = cancellationToken;
         _resultsDirectory = resultsDirectory;
+        _leftRunning = leftRunning;
         foreach (var test in selected)
         {
             _remaining[test.TestClass] = _remaining.GetValueOrDefault(test.TestClass) + 1;
@@ -73,46 +77,34 @@ internal sealed class TestRunner
 
         var failures = new List<Exception>();
         var checks = VerifyScope.Begin();
-        TestScope? scope = null;
-        TestContext? context = null;
-        ITestContainer? container = null;
+        TimedRun? run = null;
         try
         {
             var classScope = await ClassScopeAsync(test);
-            scope = new TestScope(
-                TestScopeKind.Test,
-                test.Uid,
-                classScope,
-                [.. TestRegistry.CreateAssemblyAttributes(), .. test.CreateClassAttributes(), .. test.CreateMethodAttributes()],
-                output,
-                _cancellationToken);
-            context = new TestContext(test, scope, output, _resultsDirectory, _cancellationToken);
-            context.Enter();
-            if (test.SkipConditions.Count > 0 && await AskAsync(test, SkipConditionLevel.Context, context) is { } reason)
+            var limit = StartLimit(test, output);
+            run = new TimedRun(test, output, limit, _leftRunning);
+            if (limit is null)
             {
-                throw new SkipException(reason);
+                await SetUpAndRunAsync(run, classScope);
             }
-
-            await NotifyCreatedAsync(scope);
-            AddMocks(context);
-            scope.CloseOverrides();
-            _cancellationToken.ThrowIfCancellationRequested();
-            container = await BuildContainerAsync(context, classScope);
-            context.Container = container;
-            if (test.SkipConditions.Count > 0 && await AskAsync(test, SkipConditionLevel.Services, context) is { } servicesReason)
+            else
             {
-                throw new SkipException(servicesReason);
+                var timed = Task.Run(() => SetUpAndRunAsync(run, classScope));
+                await WaitForTimedAsync(run, limit, timed, failures);
             }
-
-            await RunMiddlewareAsync(context, failures);
         }
         catch (Exception failure)
         {
-            if (!failures.Contains(failure))
-            {
-                failures.Add(failure);
-            }
+            failures.Add(failure);
         }
+
+        var timeLimit = run?.Limit;
+        timeLimit?.Stop();
+        failures.InsertRange(0, run?.Close() ?? []);
+        var scope = run?.Scope;
+        var context = run?.Context;
+        var container = run?.Container;
+        context?.Enter();
 
         // A test that already failed may have stopped before the calls its setups wait for.
         if (failures.Count == 0 && context is not null)
@@ -129,12 +121,19 @@ internal sealed class TestRunner
 
         if (scope is not null)
         {
-            await NotifyDisposingAsync(scope, failures);
+            await NotifyDisposingAsync(scope, failures, timeLimit, run!);
         }
 
         if (container is not null)
         {
-            await DisposeAsync(container, failures);
+            try
+            {
+                await TestTimeLimit.CleanupAsync(timeLimit, run!, "Disposing the test container", container.DisposeAsync);
+            }
+            catch (Exception failure)
+            {
+                failures.Add(failure);
+            }
         }
 
         try
@@ -147,6 +146,18 @@ internal sealed class TestRunner
         }
 
         context?.End();
+        if (timeLimit is { IsReached: true })
+        {
+            var timeout = timeLimit.Failure(stillRunning: false);
+            failures.RemoveAll(failure => failure == timeout || timeLimit.IsCancellation(failure));
+            failures.Insert(0, timeout);
+        }
+
+        if (run is { IsStillRunning: false })
+        {
+            timeLimit?.Dispose();
+        }
+
         var skip = failures.OfType<SkipException>().FirstOrDefault();
         failures.RemoveAll(failure => failure is SkipException);
         return Ended(failures, failures.Count == 0 ? skip?.Reason : null);
@@ -156,6 +167,119 @@ internal sealed class TestRunner
             output.End();
             return new TestOutcome(testFailures, output, skipReason);
         }
+    }
+
+    /// <summary>
+    /// Starts the clock of the test's <c>[TimeLimit]</c>, or returns null when it has none. No limit applies
+    /// while a debugger is attached, and the test's output says so.
+    /// </summary>
+    private TestTimeLimit? StartLimit(TestDescriptor test, TestOutput output)
+    {
+        if (test.TimeLimit <= 0)
+        {
+            return null;
+        }
+
+        if (Debugger.IsAttached)
+        {
+            output.WriteLine($"The time limit of {test.TimeLimit} ms was not applied because a debugger is attached.");
+            return null;
+        }
+
+        return new TestTimeLimit(TimeSpan.FromMilliseconds(test.TimeLimit), test.TimeLimitSource, _cancellationToken);
+    }
+
+    /// <summary>
+    /// The timed part of a test: its scope, skip conditions, listeners, mocks, container, middleware and body.
+    /// It records each failure in <paramref name="run"/> and never throws.
+    /// </summary>
+    private async Task SetUpAndRunAsync(TimedRun run, TestScope classScope)
+    {
+        try
+        {
+            var descriptor = run.Test;
+            var token = run.Limit?.Token ?? _cancellationToken;
+            var scope = new TestScope(
+                TestScopeKind.Test,
+                descriptor.Uid,
+                classScope,
+                [.. TestRegistry.CreateAssemblyAttributes(), .. descriptor.CreateClassAttributes(), .. descriptor.CreateMethodAttributes()],
+                run.Output,
+                token);
+            run.Scope = scope;
+            var context = new TestContext(descriptor, scope, run.Output, _resultsDirectory, token) { TimeLimit = run.Limit?.Limit };
+            run.Context = context;
+            context.Enter();
+            if (descriptor.SkipConditions.Count > 0 && await AskAsync(descriptor, SkipConditionLevel.Context, context) is { } reason)
+            {
+                throw new SkipException(reason);
+            }
+
+            await NotifyCreatedAsync(scope);
+            AddMocks(context);
+            scope.CloseOverrides();
+            token.ThrowIfCancellationRequested();
+            var container = await BuildContainerAsync(context, classScope, run.Limit);
+            if (container is not null && !run.Accept(container))
+            {
+                // The runner went on to cleanup while the container was built, so this code disposes it.
+                await container.DisposeAsync();
+                return;
+            }
+
+            context.Container = container;
+            if (descriptor.SkipConditions.Count > 0 && await AskAsync(descriptor, SkipConditionLevel.Services, context) is { } servicesReason)
+            {
+                throw new SkipException(servicesReason);
+            }
+
+            await RunMiddlewareAsync(context, run);
+        }
+        catch (Exception failure)
+        {
+            if (!run.Contains(failure))
+            {
+                run.Add(failure);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Waits for the timed part of a test with a limit. When the limit passes, it waits up to
+    /// <see cref="TestTimeLimit.Grace"/> for setup to stop, or for the innermost <c>next</c> to stop
+    /// waiting for the body, and then up to <see cref="TestTimeLimit.CleanupLimit"/> for the middleware to
+    /// leave. Code that has not stopped by then is left running.
+    /// </summary>
+    private static async Task WaitForTimedAsync(TimedRun run, TestTimeLimit limit, Task timed, List<Exception> failures)
+    {
+        if (await Task.WhenAny(timed, limit.Reached) == timed)
+        {
+            return;
+        }
+
+        if (!run.BodyStarted)
+        {
+            if (await Task.WhenAny(timed, Task.Delay(TestTimeLimit.Grace)) == timed)
+            {
+                return;
+            }
+
+            if (!run.BodyStarted)
+            {
+                run.LeaveRunning(timed);
+                limit.Failure(stillRunning: true);
+                return;
+            }
+        }
+
+        if (await Task.WhenAny(timed, run.BodyEnded) == timed ||
+            await Task.WhenAny(timed, Task.Delay(limit.CleanupLimit)) == timed)
+        {
+            return;
+        }
+
+        run.LeaveRunning(timed);
+        failures.Add(new TestCleanupTimeoutException("Middleware leaving", limit.CleanupLimit));
     }
 
     /// <summary>Disposes the test's class scope when <paramref name="test"/> was its last selected test.</summary>
@@ -305,13 +429,22 @@ internal sealed class TestRunner
         }
     }
 
-    private static async ValueTask NotifyDisposingAsync(TestScope scope, List<Exception> failures)
+    /// <summary>Calls each listener's <see cref="ITestScopeListener.OnDisposingAsync"/>, the newest first. After a timeout each call is timed.</summary>
+    private static async ValueTask NotifyDisposingAsync(TestScope scope, List<Exception> failures, TestTimeLimit? limit = null, TimedRun? run = null)
     {
         for (var i = scope.Listeners.Count - 1; i >= 0; i--)
         {
+            var listener = scope.Listeners[i];
             try
             {
-                await scope.Listeners[i].OnDisposingAsync(scope);
+                if (run is null)
+                {
+                    await listener.OnDisposingAsync(scope);
+                }
+                else
+                {
+                    await TestTimeLimit.CleanupAsync(limit, run, $"OnDisposingAsync of {listener.GetType().Name}", () => listener.OnDisposingAsync(scope));
+                }
             }
             catch (Exception failure)
             {
@@ -378,7 +511,7 @@ internal sealed class TestRunner
     /// <see cref="ContainerAttribute"/> gives the scope and the key of a shared container. A binding
     /// without one builds a test-scoped container. A test that takes nothing from its container builds none.
     /// </summary>
-    private async ValueTask<ITestContainer?> BuildContainerAsync(TestContext context, TestScope classScope)
+    private async ValueTask<ITestContainer?> BuildContainerAsync(TestContext context, TestScope classScope, TestTimeLimit? limit)
     {
         if (context.Test.TakesNoContainer)
         {
@@ -408,7 +541,7 @@ internal sealed class TestRunner
         TestParameter[] parameters = [.. context.ConstructorParameters, .. context.Parameters];
         if (attribute is null || attribute.Scope == ContainerScope.Test)
         {
-            return await binding.Build(new TestContainerContext(scope, context, parameters, scope.Overrides, null, scope.Output, _cancellationToken));
+            return await binding.Build(new TestContainerContext(scope, context, parameters, scope.Overrides, null, scope.Output, context.CancellationToken));
         }
 
         if (scope.Overrides.Count > 0 && !binding.SupportsChildOverrides)
@@ -420,8 +553,19 @@ internal sealed class TestRunner
         }
 
         var owner = attribute.Scope == ContainerScope.Class ? classScope : classScope.Parent!;
-        var parent = await SharedContainerAsync(owner, attribute.Bootstrap, binding);
-        return await parent.CreateChildAsync(new TestContainerContext(scope, context, parameters, scope.Overrides, parent, scope.Output, _cancellationToken));
+        // Every test of the class or assembly shares the container, so the first to need it does not pay for it alone.
+        ITestContainer parent;
+        limit?.Pause();
+        try
+        {
+            parent = await SharedContainerAsync(owner, attribute.Bootstrap, binding);
+        }
+        finally
+        {
+            limit?.Resume();
+        }
+
+        return await parent.CreateChildAsync(new TestContainerContext(scope, context, parameters, scope.Overrides, parent, scope.Output, context.CancellationToken));
     }
 
     private async ValueTask<ITestContainer> SharedContainerAsync(TestScope scope, Type bootstrap, TestContainerBinding binding)
@@ -455,7 +599,7 @@ internal sealed class TestRunner
     /// Runs the middleware and the test under the culture of the narrowest <see cref="CultureAttribute"/>,
     /// and restores the culture of the test's flow afterwards.
     /// </summary>
-    private static async ValueTask RunMiddlewareAsync(TestContext context, List<Exception> failures)
+    private static async ValueTask RunMiddlewareAsync(TestContext context, TimedRun run)
     {
         var middleware = new List<ITestMiddleware>();
         CultureAttribute? culture = null;
@@ -471,7 +615,7 @@ internal sealed class TestRunner
             }
         }
 
-        Func<ValueTask> next = () => InvokeAsync(context, failures);
+        Func<ValueTask> next = () => InvokeAsync(context, run);
         for (var i = middleware.Count - 1; i >= 0; i--)
         {
             var current = middleware[i];
@@ -505,15 +649,86 @@ internal sealed class TestRunner
     /// <summary>
     /// Creates the class, awaits its <see cref="IAsyncInitializer"/>, runs the test and disposes an instance the runner created, then each
     /// parameter the runner constructed, the last first. Records each
-    /// failure, then throws the first so middleware sees it.
+    /// failure, then throws the first so middleware sees it. With a time limit, the body runs on the thread
+    /// pool. At the limit this waits up to <see cref="TestTimeLimit.Grace"/> for it, then throws the
+    /// <see cref="TestTimeLimitException"/> after the disposals.
     /// </summary>
-    private static async ValueTask InvokeAsync(TestContext context, List<Exception> failures)
+    private static async ValueTask InvokeAsync(TestContext context, TimedRun run)
     {
         var test = context.Test;
+        var limit = run.Limit;
         object? instance = null;
         var owned = false;
         Exception? first = null;
+        run.BodyStarted = true;
         try
+        {
+            if (limit is null)
+            {
+                await BodyAsync();
+            }
+            else if (!limit.IsReached)
+            {
+                var body = Task.Run(BodyAsync);
+                var stillRunning = await Task.WhenAny(body, limit.Reached) != body &&
+                    await Task.WhenAny(body, Task.Delay(TestTimeLimit.Grace)) != body;
+                limit.Stop();
+                if (stillRunning)
+                {
+                    run.LeaveRunning(body);
+                    limit.Failure(stillRunning: true);
+                }
+                else
+                {
+                    await body;
+                }
+            }
+        }
+        catch (Exception failure)
+        {
+            run.Add(failure);
+            first = failure;
+        }
+
+        if (limit is { IsReached: true })
+        {
+            first = limit.Failure(stillRunning: false);
+        }
+
+        if (owned)
+        {
+            try
+            {
+                await TestTimeLimit.CleanupAsync(limit, run, "Disposing the test class instance", () => TestRuntime.DisposeAsync(instance!));
+            }
+            catch (Exception failure)
+            {
+                run.Add(failure);
+                first ??= failure;
+            }
+        }
+
+        for (var i = context.Constructed.Count - 1; i >= 0; i--)
+        {
+            var constructed = context.Constructed[i];
+            try
+            {
+                await TestTimeLimit.CleanupAsync(limit, run, $"Disposing the {constructed.GetType().Name} the runner constructed", () => TestRuntime.DisposeAsync(constructed));
+            }
+            catch (Exception failure)
+            {
+                run.Add(failure);
+                first ??= failure;
+            }
+        }
+
+        run.EndBody();
+        if (first is not null)
+        {
+            ExceptionDispatchInfo.Throw(first);
+        }
+
+        async Task BodyAsync()
         {
             if (test.CreateInstance is not null)
             {
@@ -531,42 +746,6 @@ internal sealed class TestRunner
             }
 
             await test.Invoke(context, instance);
-        }
-        catch (Exception failure)
-        {
-            failures.Add(failure);
-            first = failure;
-        }
-
-        if (owned)
-        {
-            try
-            {
-                await TestRuntime.DisposeAsync(instance!);
-            }
-            catch (Exception failure)
-            {
-                failures.Add(failure);
-                first ??= failure;
-            }
-        }
-
-        for (var i = context.Constructed.Count - 1; i >= 0; i--)
-        {
-            try
-            {
-                await TestRuntime.DisposeAsync(context.Constructed[i]);
-            }
-            catch (Exception failure)
-            {
-                failures.Add(failure);
-                first ??= failure;
-            }
-        }
-
-        if (first is not null)
-        {
-            ExceptionDispatchInfo.Throw(first);
         }
     }
 

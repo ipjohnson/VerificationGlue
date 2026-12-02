@@ -41,7 +41,7 @@ internal static class Registrations
         var descriptors = Expand(assembly);
         var selected = Array.CreateInstance(descriptorType, descriptors.Length);
         Array.Copy(descriptors, selected, descriptors.Length);
-        var runner = Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), CancellationToken.None])!;
+        var runner = CreateRunner(assembly, selected);
         return descriptors.ToDictionary(
             descriptor => (string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!,
             descriptor => (Func<Task<(IReadOnlyList<Exception>, string?)>>)(async () =>
@@ -53,6 +53,14 @@ internal static class Registrations
                     (IReadOnlyList<Exception>)outcome.GetType().GetProperty("Failures")!.GetValue(outcome)!,
                     (string?)outcome.GetType().GetProperty("SkipReason")!.GetValue(outcome));
             }));
+    }
+
+    /// <summary>A <c>TestRunner</c> of <paramref name="assembly"/> for <paramref name="selected"/>.</summary>
+    public static object CreateRunner(System.Reflection.Assembly assembly, Array selected)
+    {
+        var runnerType = assembly.GetType("VerificationGlue.Tests.TestRunner", throwOnError: true)!;
+        var leftRunning = Activator.CreateInstance(assembly.GetType("VerificationGlue.Tests.LeftRunningTasks", throwOnError: true)!)!;
+        return Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), leftRunning, CancellationToken.None])!;
     }
 
     private static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Tests(System.Reflection.Assembly assembly) =>
@@ -70,7 +78,7 @@ internal static class Registrations
         var descriptors = Expand(assembly);
         var selected = Array.CreateInstance(descriptorType, descriptors.Length);
         Array.Copy(descriptors, selected, descriptors.Length);
-        var runner = Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), CancellationToken.None])!;
+        var runner = CreateRunner(assembly, selected);
 
         var tests = new Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>>();
         foreach (var descriptor in descriptors)
@@ -111,6 +119,19 @@ internal static class Registrations
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (bool)descriptorType.GetProperty("IsExplicit")!.GetValue(descriptor)!))
+            .ToArray();
+    }
+
+    /// <summary>The ID of each emitted test with its <c>TimeLimit</c> and <c>TimeLimitSource</c>, in registration order.</summary>
+    public static (string Uid, int TimeLimit, string Source)[] TimeLimits(string source)
+    {
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
+        var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
+        return Expand(assembly)
+            .Select(descriptor => (
+                (string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!,
+                (int)descriptorType.GetProperty("TimeLimit")!.GetValue(descriptor)!,
+                (string)descriptorType.GetProperty("TimeLimitSource")!.GetValue(descriptor)!))
             .ToArray();
     }
 

@@ -13,6 +13,7 @@ internal static class KnownTypes
     public const string RunClassTestsOneAtATimeAttribute = "VerificationGlue.Tests.RunClassTestsOneAtATimeAttribute";
     public const string TraitAttribute = "VerificationGlue.Tests.TraitAttribute";
     public const string ExplicitAttribute = "VerificationGlue.Tests.ExplicitAttribute";
+    public const string TimeLimitAttribute = "VerificationGlue.Tests.TimeLimitAttribute";
     public const string ISupportsChildOverrides = "VerificationGlue.Tests.ISupportsChildOverrides";
     public const string ITestContainerBootstrap = "VerificationGlue.Tests.ITestContainerBootstrap";
     public const string RowAttribute = "VerificationGlue.Tests.RowAttribute";

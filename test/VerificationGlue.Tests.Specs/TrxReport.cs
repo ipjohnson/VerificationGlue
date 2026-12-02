@@ -5,6 +5,8 @@ namespace VerificationGlue.Tests.Specs;
 /// <summary>Runs every fixture test with <c>--report-trx</c> and reads the results by test name.</summary>
 internal static class TrxReport
 {
+    private static readonly XNamespace Trx = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
+
     public static Dictionary<string, TrxResult> Run() => Run(new Dictionary<string, string>(), 2);
 
     /// <summary>Runs every fixture test with <paramref name="environment"/> and checks the exit code.</summary>
@@ -15,28 +17,55 @@ internal static class TrxReport
         {
             var result = Fixture.Run(environment, "--report-trx", "--report-trx-filename", "fixture.trx", "--results-directory", directory.FullName);
             Assert.True(result.ExitCode == exitCode, result.Output);
-
-            XNamespace trx = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
-            var document = XDocument.Load(Path.Combine(directory.FullName, "fixture.trx"));
-            var classes = document.Descendants(trx + "UnitTest").ToDictionary(
-                test => test.Attribute("id")!.Value,
-                test => test.Element(trx + "TestMethod")!.Attribute("className")!.Value);
-
-            return document.Descendants(trx + "UnitTestResult").ToDictionary(
-                test => test.Attribute("testName")!.Value,
-                test => new TrxResult(
-                    test.Attribute("outcome")!.Value,
-                    classes[test.Attribute("testId")!.Value],
-                    test.Descendants(trx + "Message").FirstOrDefault()?.Value ?? "",
-                    test.Descendants(trx + "StackTrace").FirstOrDefault()?.Value ?? "",
-                    test.Descendants(trx + "StdOut").FirstOrDefault()?.Value.Replace("\r\n", "\n") ?? "",
-                    TimeSpan.Parse(test.Attribute("duration")!.Value, System.Globalization.CultureInfo.InvariantCulture)));
+            return Results(XDocument.Load(Path.Combine(directory.FullName, "fixture.trx")));
         }
         finally
         {
             directory.Delete(recursive: true);
         }
     }
+
+    /// <summary>
+    /// Runs the fixture with <paramref name="arguments"/>, <c>--report-trx</c> and <c>VG_FIXTURE_LOG</c>, and
+    /// returns the process result, the lines the fixture logged, the results by test name and the TRX counters.
+    /// </summary>
+    public static TrxRun RunLogged(params string[] arguments)
+    {
+        var directory = Directory.CreateTempSubdirectory("vg-trx-");
+        try
+        {
+            var (result, log) = Fixture.RunLogged(
+                new Dictionary<string, string>(),
+                [.. arguments, "--report-trx", "--report-trx-filename", "fixture.trx", "--results-directory", directory.FullName]);
+            var document = XDocument.Load(Path.Combine(directory.FullName, "fixture.trx"));
+            var counters = document.Descendants(Trx + "Counters").Single().Attributes()
+                .ToDictionary(attribute => attribute.Name.LocalName, attribute => int.Parse(attribute.Value, System.Globalization.CultureInfo.InvariantCulture));
+            return new TrxRun(result, log, Results(document), counters);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    private static Dictionary<string, TrxResult> Results(XDocument document)
+    {
+        var classes = document.Descendants(Trx + "UnitTest").ToDictionary(
+            test => test.Attribute("id")!.Value,
+            test => test.Element(Trx + "TestMethod")!.Attribute("className")!.Value);
+
+        return document.Descendants(Trx + "UnitTestResult").ToDictionary(
+            test => test.Attribute("testName")!.Value,
+            test => new TrxResult(
+                test.Attribute("outcome")!.Value,
+                classes[test.Attribute("testId")!.Value],
+                test.Descendants(Trx + "Message").FirstOrDefault()?.Value ?? "",
+                test.Descendants(Trx + "StackTrace").FirstOrDefault()?.Value ?? "",
+                test.Descendants(Trx + "StdOut").FirstOrDefault()?.Value.Replace("\r\n", "\n") ?? "",
+                TimeSpan.Parse(test.Attribute("duration")!.Value, System.Globalization.CultureInfo.InvariantCulture)));
+    }
 }
 
 internal sealed record TrxResult(string Outcome, string ClassName, string Message, string StackTrace, string Output, TimeSpan Duration);
+
+internal sealed record TrxRun(ProcessResult Result, string[] Log, Dictionary<string, TrxResult> Results, Dictionary<string, int> Counters);

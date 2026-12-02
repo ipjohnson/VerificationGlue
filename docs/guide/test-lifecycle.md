@@ -243,6 +243,84 @@ In the TRX file, standard output is in `Output/StdOut` and standard error is in 
 
 `test/VerificationGlue.Tests.Specs/OutputSpecs.cs` checks these rules against `test/VerificationGlue.Tests.Fixture/OutputTests.cs`.
 
+## Time limits
+
+`[TimeLimit(milliseconds)]` fails a test that runs past its limit, and the run goes on with the next test. It goes on a method, a class or the assembly. The narrowest wins, so a method's limit beats its class's, and the class's beats the assembly's. `[TimeLimit(0)]` means no limit, so it turns off a wider limit for one test or class.
+
+<!-- snippet: tests-time-limit-on-the-assembly -->
+<a id='snippet-tests-time-limit-on-the-assembly'></a>
+```cs
+[assembly: TimeLimit(30_000)]
+```
+<sup><a href='/samples/TestsTimeLimits/PaymentTests.cs#L4-L6' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-time-limit-on-the-assembly' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: tests-time-limit -->
+<a id='snippet-tests-time-limit'></a>
+```cs
+public partial class PaymentTests
+{
+    [VerifyTest]
+    [TimeLimit(2_000)]
+    public async Task Authorises(CancellationToken cancellationToken)
+    {
+        var client = new PaymentClient();
+        Verify(await client.AuthoriseAsync(100m, cancellationToken));
+    }
+
+    [VerifyTest]
+    [TimeLimit(0)]
+    public void Runs_without_a_limit(TestContext context) => Verify(context.TimeLimit is null);
+}
+```
+<sup><a href='/samples/TestsTimeLimits/PaymentTests.cs#L19-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-time-limit' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The limit covers the test's scope, its `Context` skip conditions, `OnCreatedAsync`, its mocks and overrides, its container, the middleware entering, the test class and the test body. It does not cover the class and assembly scopes. The clock stops while the test waits for a class or assembly container, because every test of that class or assembly shares it. The clock stops when the body returns or throws, so cleanup is not timed when the test ends before its limit.
+
+At the limit the runner:
+
+1. cancels the test's token
+2. waits up to 2 seconds for the test's code to return or throw
+3. records a `TestTimeLimitException` as the test's first failure
+4. runs every cleanup step
+
+The test's token is cancelled at its limit and when the run is cancelled. `TestContext.CancellationToken`, a `CancellationToken` parameter, the test scope's `TestScope.CancellationToken` and the `TestContainerContext.CancellationToken` of the test's container all receive it. A class or assembly scope keeps the run's token. `TestContext.TimeLimit` gives the limit as a `TimeSpan`, or null when none applies. A negative limit is build error [VGT0014](../diagnostics/VGT0014.md).
+
+The failure's message names the limit and where it came from:
+
+```text
+The test ran past its time limit of 2000 ms, set by [TimeLimit] on TestsTimeLimits.PaymentTests.Authorises.
+```
+
+A limit on the class names the class, and a limit on the assembly names the assembly. Other failures follow the timeout in the order they happened, as in [A test with more than one failure](#a-test-with-more-than-one-failure). A `Check` that failed before the limit is still reported. The runner drops an `OperationCanceledException` that the test's code throws on the test's token after the limit, because the timeout already says why the test ended. A skip after the limit is dropped too, because a failure beats a skip.
+
+The innermost `next` of [middleware](extending.md) throws the `TestTimeLimitException` at the limit, after the runner disposes the test class instance. Middleware sees the failure pass through as it sees any failure. Then every cleanup step runs in its usual order: the middleware leaves, each test scope listener's `OnDisposingAsync` runs, the test's container is disposed, and the test's `Check` failures are added. After a timeout, the runner waits for each cleanup step for the larger of the test's limit and 2 seconds. A step that has not finished by then is left running and fails the test with a message that names it, and the next step runs:
+
+```text
+TestCleanupTimeoutException: Disposing the test class instance did not finish within 2000 ms after the test's time limit, so it is still running. The runner went on with the next cleanup step.
+```
+
+### Code that ignores the token
+
+.NET cannot stop a thread, so the runner does not try. A test with a limit runs on a thread pool task, and the runner waits for that task or the limit, whichever comes first. A synchronous body that blocks therefore does not block the run. When the test's code has not stopped 2 seconds after the limit, the runner leaves it running, runs the cleanup steps, and goes on. The message says so:
+
+```text
+The test ran past its time limit of 300 ms, set by [TimeLimit] on Shop.ImportTests.Imports_the_file.
+
+Its code did not stop within 2 s of the limit, so it is still running. It can change state that later tests use. Pass TestContext.CancellationToken to the code it waits on, or run the test in a process of its own.
+```
+
+When that code throws later, the runner writes the exception to the console under the test's ID, because the test's result is already published. The test run summary does not count it. When the run ends, the runner lists the tests whose code is still running. Their code ends with the process. A `Check` that the code makes after the test ended throws its `VerifyException` into that code, and its output is not in the test's result.
+
+### The result
+
+A timed-out test is published as timed out. The terminal shows it as `failed (canceled)`. The TRX report gives it the outcome `Failed`, and counts it in the `timeout` attribute of `Counters`, not in `failed` or `executed`. A CI job that reads `executed` from the TRX file must add `timeout`.
+
+While a debugger is attached, the runner applies no limit, so a test stopped at a breakpoint does not fail. The test's output says `The time limit of 2000 ms was not applied because a debugger is attached.`
+
+`test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs` checks these rules against `test/VerificationGlue.Tests.Fixture/TimeLimitTests.cs`.
+
 ## Retries
 
 Each attempt of the [MTP Retry extension](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-retry) runs in a new process. A retried test gets new static state, new scopes and a new container, and each attempt disposes its own.

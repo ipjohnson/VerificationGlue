@@ -70,6 +70,7 @@ internal sealed record RowModel(string Uid, EquatableArray<string> Arguments);
 /// finds the method by reflection, written only for a container that needs a <c>MethodInfo</c>.
 /// <see cref="Skips"/> are its <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes in the order the runner asks them.
 /// <see cref="IsExplicit"/> is true when <c>[Explicit]</c> is on the method or its class.
+/// <see cref="TimeLimit"/> is the narrowest <c>[TimeLimit]</c>, or null when none applies.
 /// </summary>
 internal sealed record TestMethodModel(
     string Name,
@@ -95,7 +96,8 @@ internal sealed record TestMethodModel(
     string? MethodLookup,
     EquatableArray<string> ExternAliases,
     EquatableArray<SkipUseModel> Skips,
-    bool IsExplicit)
+    bool IsExplicit,
+    TimeLimitModel? TimeLimit)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
     public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes;
@@ -118,6 +120,12 @@ internal enum ContainerKind
     Bootstrap,
     Modules,
 }
+
+/// <summary>
+/// The narrowest <c>[TimeLimit]</c> of a test, in milliseconds, and where it is: the method's full name, the
+/// class's full name, or "the assembly" and its name.
+/// </summary>
+internal sealed record TimeLimitModel(int Milliseconds, string Source);
 
 /// <summary>One <c>[Trait]</c> of a test's class or method.</summary>
 internal sealed record TraitModel(string Name, string Value);

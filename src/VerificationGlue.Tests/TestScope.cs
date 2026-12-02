@@ -55,7 +55,10 @@ public sealed class TestScope
     /// </summary>
     public ITestOutput Output { get; }
 
-    /// <summary>Cancelled when the run is cancelled.</summary>
+    /// <summary>
+    /// Cancelled when the run is cancelled. A test scope's token is also cancelled when the test runs past
+    /// its time limit.
+    /// </summary>
     public CancellationToken CancellationToken { get; }
 
     /// <summary>The overrides of a test scope, in the order they were added.</summary>
