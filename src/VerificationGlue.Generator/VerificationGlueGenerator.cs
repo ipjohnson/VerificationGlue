@@ -11,7 +11,7 @@ namespace VerificationGlue.Generator;
 /// <summary>
 /// Tier 2: one interceptor per call to a <c>VerifySyntax</c> method, such as <c>Verify</c>,
 /// <c>Check</c>, <c>Throws</c> or <c>Single</c>, reporting the file, the line and a message for the shape of the call, all
-/// fixed at compile time. Tier 3, when the <c>VerificationGlueRewrite</c> property is true: a
+/// fixed at compile time. Tier 3, unless the <c>VerificationGlueRewrite</c> property is false: a
 /// <c>__Verified</c> copy of each eligible method that reports captured values, and interceptors
 /// that send direct calls of those methods to their copies. At either tier: an interceptor for each
 /// direct call of a <c>[VerifyHelper]</c> method that adds the call's line to failures inside it.

@@ -92,7 +92,7 @@ public sealed class HasOutput : ISkipCondition
     public bool Skip(TestContext context) => context.Output is not null;
 }
 
-// The project sets VerificationGlueRewrite, so the runner calls each test's __Verified copy, and a
+// Tier 3 is on by default, so the runner calls each test's __Verified copy, and a
 // direct call to a [Verify] method runs its copy. The message lists the values the copy captured.
 public partial class AotTier3Tests
 {

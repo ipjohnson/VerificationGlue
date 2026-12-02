@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    A test with a [Mock] parameter under an app that a class shares. Its build fails with VGT0008, and
+    Tests with a [Mock] or a [Fake<TService>] parameter under an app that a class shares. Its build fails with VGT0008, and
     test/VerificationGlue.Tests.AspNetCore.Specs builds it after the fixture with dotnet build -no-dependencies.
     It is not in the solution.
   -->

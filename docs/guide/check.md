@@ -82,7 +82,7 @@ public static void CheckOrder(Order order)
 <sup><a href='/samples/Messages/CheckMessages.cs#L31-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-tier3' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The [tiers guide](tiers.md) explains how to turn tier 3 on.
+The [tiers guide](tiers.md) explains when a method gets tier 3.
 
 ## When the test throws
 

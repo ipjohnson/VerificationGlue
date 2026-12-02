@@ -17,6 +17,11 @@
     <ProjectReference Include="../../src/VerificationGlue.Tests.AspNetCore.Generator/VerificationGlue.Tests.AspNetCore.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- FakeTimeProvider, for the tests in docs/guide/control-time-in-a-test.md. -->
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
   <!-- begin-snippet: reference-the-app -->
   <ItemGroup>
     <ProjectReference Include="../ShopApi/ShopApi.csproj" />

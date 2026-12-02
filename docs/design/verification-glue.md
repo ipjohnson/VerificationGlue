@@ -12,7 +12,7 @@ Status: design. Parent: `docs/north-star.md`. Research: `docs/research/design-re
 
 ### Host and call-site capabilities
 
-Tier 3 remains opt-in until the phase 0 gates pass. The value-rich message below requires an eligible method in a `partial` containing-type chain and enabled rewriting; installing the package alone does not guarantee values.
+Tier 3 is on by default, by the owner's decision of 2026-12-02, which overrides the phase 0 gates. The value-rich message below requires an eligible method in a `partial` containing-type chain and a project that does not set `VerificationGlueRewrite` to `false`. Installing the package alone does not guarantee values, because the method must still be eligible and its copy must run.
 
 | Host or call site | Message capability |
 |---|---|
@@ -66,7 +66,7 @@ Verify(await repo.CountAsync() == 3);                    // await works inside V
 
 ## Three tiers
 
-The package gives the best message each call site allows. Tier 3 is opt-in until the debugging and performance gates below pass; tiers 1 and 2 do not require that opt-in.
+The package gives the best message each call site allows. Tier 3 is on by default. The owner decided this on 2026-12-02, before the debugging and performance gates below passed. `VerificationGlueRewrite` set to `false` turns tier 3 off, and tiers 1 and 2 do not depend on it.
 
 | Tier | Applies to | Message | Mechanism |
 |---|---|---|---|
@@ -99,7 +99,7 @@ The package's `buildTransitive/VerificationGlue.props` adds `VerificationGlue.Ge
 
 ### Tier 3: rewritten methods
 
-The MSBuild property `VerificationGlueRewrite` set to `true` enables tier 3. When tier 3 is enabled, for each qualifying method in a `partial` type chain, the generator emits `{Name}__Verified` in the same type with the same signature. Its body is the original body with each `Verify` or `Check` statement replaced. Every other statement is copied as text, with the call changes below, and with `#line` directives that map it to the original file. Interceptors redirect direct calls of the original method to the copy. The test runner in `VerificationGlue.Tests` calls the copy directly.
+Tier 3 is enabled unless the MSBuild property `VerificationGlueRewrite` is `false`, compared without case and surrounding spaces. A missing or empty value enables it. `VerifyRewriteRules.IsEnabled` makes this decision for every generator. When tier 3 is enabled, for each qualifying method in a `partial` type chain, the generator emits `{Name}__Verified` in the same type with the same signature. Its body is the original body with each `Verify` or `Check` statement replaced. Every other statement is copied as text, with the call changes below, and with `#line` directives that map it to the original file. Interceptors redirect direct calls of the original method to the copy. The test runner in `VerificationGlue.Tests` calls the copy directly.
 
 Interceptors cannot reach a call inside generated code, because `InterceptsLocation` needs a location in a source file of the compilation the generators receive. The rewriter therefore handles calls in copied text itself. A direct call to a method for which `WillRewrite` is true becomes a call to its `{Name}__Verified` copy. A `Verify` or `Check` call that the rewriter cannot rewrite, such as one inside a lambda or a local function, is emitted inline in its tier 2 form. Each copy carries a generated marker attribute with the contract version, and a call into another assembly is redirected only to a copy that carries that marker.
 
@@ -229,7 +229,7 @@ The phase 0 cold-build benchmark adds 53.9 s at 100,000 calls for tier 2 alone a
 
 The benchmark is `test/ColdBuild`. It writes 10,000 `[VerifyTest]` methods with 10 `Verify` calls and one `VerifyEquivalent` call each into three assemblies. Each test class also has one `[Verify]` helper that every test in it calls, which gives tier 3 a call to redirect. The helper has one `Verify` and one `VerifyEquivalent` call. That makes 112,004 calls, 11,002 of them `VerifyEquivalent`, and added seconds are scaled to 100,000. Each configuration is a cold rebuild of all three assemblies with build servers off, run three times in rotating order. The table gives the median of the summed build times.
 
-Since Phase 2 the benchmark times the product generator, `src/VerificationGlue.Generator`, with `VerificationGlueRewrite` switching tier 3. The benchmark sources declare a `[VerifyRewrite]` attribute named `VerifyTest` in place of the one from `VerificationGlue.Tests`.
+Since Phase 2 the benchmark times the product generator, `src/VerificationGlue.Generator`, with `VerificationGlueRewrite` switching tier 3. The tier 2 build sets it to `false`, and the tier 3 build leaves it unset, as a project that sets nothing does. The benchmark sources declare a `[VerifyRewrite]` attribute named `VerifyTest` in place of the one from `VerificationGlue.Tests`.
 
 Phase 0 timed a stand-in generator, `test/ColdBuild.Generator`, which Phase 2 removed. Its first run, on macOS 27.0.1 Arm64 with 11 logical processors and .NET SDK 10.0.403, on 2026-11-17:
 
@@ -296,12 +296,12 @@ The criteria in this list are fixed before the spikes run. A result does not cha
 - [x] Cold-build benchmark: 10,000 tests with 10 calls each across three assemblies, measured for tier 2 alone and for tier 3 including the redirect pipeline, with an incremental generator built on CSharpAuthor.
 - [x] Keep tier 3 opt-in unless every advertised IDE passes breakpoint binding and stepping and the separately user-approved total added cold-build budget passes at 100,000 calls; report the matched-baseline ratio too. Missing budget approval is not a pass. Record the evidence and resulting default explicitly.
 
-Result: tier 3 stays opt-in. Two gates fail.
+Result: two gates fail, so tier 3 first stayed opt-in.
 
 - No total added cold-build budget for the default has user approval. Phase 2 has an approved budget for the CI job, which does not decide the default. The measured cost is 42.7 s at 100,000 calls with a ratio of 7.08 for tier 3, and 53.9 s with a ratio of 8.67 for tier 2 alone. See [Performance](#performance).
-- Rider passes breakpoint binding and stepping. Visual Studio and VS Code have no debugging result, as recorded in `docs/research/ide-report.md`.
+- Rider passes breakpoint binding and stepping. Visual Studio and VS Code have no debugging result, as recorded in `docs/research/ide-report.md`. The owner chose not to run those checks.
 
-Tier 3 can become the default only after the user approves a budget that the CI job `cold-build` meets, and Visual Studio and VS Code pass the debugging checks.
+Owner's decision, 2026-12-02: tier 3 is on by default. The decision overrides both gates above. In Visual Studio and VS Code, the documented fallback stays: build with `-p:VerificationGlueRewrite=false` to debug a `[Verify]` method there.
 
 ### Phase 1: messages from source text and shape
 

@@ -41,7 +41,7 @@ Behind:
 
 - Every check is an example a person wrote. Nothing searches for a failing input.
 - Nothing measures whether a suite would notice a wrong change. Mutation testing is a guide for an outside tool.
-- A cold build with tier 2 messages takes 8.67 times as long as the same build with the generator off. The other frameworks pay far less at build time.
+- A cold build with tier 3, the default, takes 7.08 times as long as the same build with the generator off. With tier 2 alone it takes 8.67 times as long. The other frameworks pay far less at build time.
 - No published comparison, no stable release, C# only, and IDE results for Rider only.
 
 ## Goal 1: checks that search for failures
@@ -83,13 +83,13 @@ Each part below is one thing a user can do. The order is the proposed order of d
 5. **A case becomes a row.** A code fix turns a stored case into a `[Row]` on the test. The found failure is then an ordinary regression test that a reader sees in the source.
 6. **Health checks.** A test whose generator rejects most values, or runs too slowly to search, fails with a message that says so. A property that never ran a real case must not pass.
 7. **Command tests.** The user lists the commands of a stateful service, with a precondition and an expected result for each. The runner searches for a failing sequence and reduces it. The failure prints the sequence as C# that compiles.
-8. **A world the test controls.** A test takes its clock and its random numbers as parameters, and the code under test receives the same instances from the test's container. Timers fire in a defined order when the test moves the clock. In an app test the app gets them too. With the outbound HTTP control of the App tests plan, an app test then owns time, randomness and the network edge.
+8. **A world the test controls.** `[Fake<TimeProvider>]` already gives a test a `FakeTimeProvider` that its container and its app share (`docs/guide/control-time-in-a-test.md`). Two things remain. A random source reaches the test and the code under test by the same route. The build finds code under test that reads `DateTime.UtcNow` or calls `Task.Delay` without the `TimeProvider`, which the fake does not reach. With the outbound HTTP control of the App tests plan, an app test then owns time, randomness and the network edge.
 9. **A second engine.** The same test runs under coverage guidance for a time budget, outside the normal run. A failure it finds becomes a stored case.
 10. **Schedules.** A test of concurrent code runs under many task orders, and a failure prints a schedule that replays. This part is research first. The honest limit is known: a source generator rewrites the test project, not the code under test. Coyote rewrites binaries to do this.
 
 ### What we have that helps
 
-- The per-test container already hands one instance to the test and to the code under test. A clock and a random source are two more services in it.
+- The per-test container already hands one instance to the test and to the code under test. `[Fake<TService>]` does this for a clock today, and a random source is one more service.
 - The mock generator already writes an implementation of a type at build time and refuses a shape it cannot handle with a diagnostic. Input generation needs the same model.
 - `test/Hardening.Specs` already has seeds, replay commands and reduction for expressions and for mock call sequences. It is our own first user.
 - Test identity is ours, so a stored case can be a test with an ID.
@@ -241,6 +241,6 @@ The plans that are open today do not change. Steps 1 to 3 touch the files those 
 1. **Ship 1.0.0 on MTP 2.5, and 2.0.0 on MTP 3?** Recommended: yes, if the product builds and passes on MTP 2.5.3. The other choices are to wait for MTP 3, or to give `VerificationGlue` and `VerificationGlue.Mocks` their own version and release them alone.
 2. **Build the search engine or adopt one?** Recommended: decide after the spike of step 4, with the surface ours in either case.
 3. **Where do searching checks ship?** Recommended: a new package, so `VerificationGlue` keeps no dependency and a project that does not use them pays nothing.
-4. **What is the build-time budget for the public comparison?** The cold-build budget for the tier 3 default still has no approval. The comparison needs a stated target for fresh clone to first result against the other frameworks. Recommended: set it after step 2 gives matched numbers.
+4. **What is the build-time budget for the public comparison?** Tier 3 is on by default by the owner's decision of 2026-12-02, and no cold-build budget for that default has approval. The comparison needs a stated target for fresh clone to first result against the other frameworks. Recommended: set it after step 2 gives matched numbers.
 5. **Which projects go in the sweeps?** Recommended: start with 20 open-source test projects picked by use of xunit `Assert` and NSubstitute, pinned by commit, and grow the list when the classification file is stable.
 6. **Does the comparison page name the other frameworks' numbers under our name?** Recommended: yes, with the harness public and a standing offer to their authors to correct their suite.

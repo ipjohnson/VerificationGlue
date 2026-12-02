@@ -13,13 +13,13 @@ Each test runs these steps in order:
 ```mermaid
 flowchart TD
     subgraph setup[Setup]
-        A["Assembly and class scopes"] --> T["Test scope and OnCreatedAsync"] --> M["Mocks and overrides"] --> B["Test container"]
+        A["Assembly and class scopes"] --> T["Test scope and OnCreatedAsync"] --> M["Mocks, fakes and overrides"] --> B["Test container"]
     end
     subgraph body[Run]
         W["Middleware enters"] --> R["Class created"] --> I["InitializeAsync awaited"] --> Q["Parameters resolved"] --> X["Test runs"]
     end
     subgraph teardown[Cleanup]
-        D["Runner-owned instance disposed"] --> E["Middleware leaves"] --> L["OnDisposingAsync"] --> C["Test container disposed"] --> P["Check failures, result"]
+        D["Runner-owned instance disposed"] --> E["Middleware leaves"] --> L["OnDisposingAsync"] --> C["Test container disposed"] --> F["Fakes disposed"] --> P["Check failures, result"]
     end
     setup --> body --> teardown
 ```
@@ -131,6 +131,7 @@ Each instance has one owner, and only that owner disposes it:
 - A container disposes the instances it creates.
 - The runner disposes a test class instance it created. A test class that the container returns belongs to the container.
 - An override, such as a `[Mock]` parameter's mock, belongs to whoever added it. The container returns it and does not dispose it.
+- The runner creates the fake of a `[Fake<TService>]` parameter, so it disposes the fake after the test container is disposed. [Control time in a test](control-time-in-a-test.md) shows the attribute.
 
 Cleanup always runs every step. When one step fails, the next step still runs.
 

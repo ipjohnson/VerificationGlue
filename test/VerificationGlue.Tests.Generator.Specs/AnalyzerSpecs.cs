@@ -556,16 +556,107 @@ public class AnalyzerSpecs
     [Row("[Container<ChildBootstrap>(Scope = ContainerScope.Class)]", "public void M([Mock] IClock clock) { }")]
     [Row("[Container<PlainBootstrap>(Scope = ContainerScope.Assembly)]", "public void M(IClock clock) { }")]
     [Row("[Container<PlainBootstrap>(Scope = ContainerScope.Class)]", "public static void M() { } public OrderTests([Mock] IClock clock) { }")]
+    [Row("[Container<PlainBootstrap>]", "public void M([Fake<IClock>] FixedClock clock) { }")]
+    [Row("[Container<ChildBootstrap>(Scope = ContainerScope.Class)]", "public void M([Fake<IClock>] FixedClock clock) { }")]
     public async Task A_container_that_returns_the_mocks_reports_nothing(string type, string members)
     {
         var diagnostics = await Analyze($$"""
             {{Usings}}
             {{Bootstraps}}
+            {{FixedClock}}
             {{type}}
             public partial class OrderTests
             {
                 [VerifyTest]
                 {{members}}
+            }
+            """);
+
+        Assert.Empty(diagnostics);
+    }
+
+    private const string FixedClock = """
+        public sealed class FixedClock : IClock
+        {
+            public DateTime Now { get; set; }
+        }
+
+        """;
+
+    [VerifyTest]
+    [Row("Class", "public void M([Fake<IClock>] FixedClock clock) { }", "[Fake<TService>]", "fakes")]
+    [Row("Assembly", "public void M() { } public OrderTests([Fake<IClock>] FixedClock clock) { }", "[Fake<TService>]", "fakes")]
+    [Row("Class", "public void M([Mock] IFormatProvider provider, [Fake<IClock>] FixedClock clock) { }", "[Mock] and [Fake<TService>]", "mocks and fakes")]
+    public async Task A_fake_under_a_shared_container_without_child_overrides_reports_VGT0008(string scope, string members, string parameters, string instances)
+    {
+        var diagnostics = await Analyze($$"""
+            {{Usings}}
+            {{Bootstraps}}
+            {{FixedClock}}
+            [Container<PlainBootstrap>(Scope = ContainerScope.{{scope}})]
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                {{members}}
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0008", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(
+            $"The test 'M' has {parameters} parameters, but its container PlainBootstrap is shared with Scope = {scope} and PlainBootstrap does not implement ISupportsChildOverrides, so the system under test would not receive the {instances}",
+            diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    [Row("[Fake<IClock>] IClock clock", "IClock is not a concrete class. The runner creates the fake with new(), so the parameter's type is the fake's class. Use [Mock] for an interface or an abstract class")]
+    [Row("[Fake<IClock>] AbstractClock clock", "AbstractClock is not a concrete class. The runner creates the fake with new(), so the parameter's type is the fake's class. Use [Mock] for an interface or an abstract class")]
+    [Row("[Fake<IClock>] NeedsTime clock", "NeedsTime has no accessible constructor that takes no arguments")]
+    [Row("[Fake<IClock>] HiddenClock clock", "HiddenClock has no accessible constructor that takes no arguments")]
+    [Row("[Fake<IClock>] RequiredClock clock", "RequiredClock has a required member that its constructor does not set")]
+    [Row("[Fake<IClock>] Unrelated clock", "Unrelated does not derive from or implement IClock, so the container could not return it for IClock")]
+    [Row("[Fake<IClock>][Mock] FixedClock clock", "the parameter also has [Mock]. Keep [Mock] for a generated mock, or [Fake<T>] for a class of your own")]
+    public async Task A_fake_the_runner_cannot_create_reports_VGT0016(string parameter, string reason)
+    {
+        var diagnostics = await Analyze($$"""
+            {{Usings}}
+            {{Bootstraps}}
+            {{FixedClock}}
+            public abstract class AbstractClock : IClock { public DateTime Now => default; }
+            public sealed class NeedsTime(DateTime now) : IClock { public DateTime Now => now; }
+            public sealed class HiddenClock : IClock { private HiddenClock() { } public DateTime Now => default; }
+            public sealed class RequiredClock : IClock { public required DateTime Now { get; init; } }
+            public sealed class Unrelated;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                public void M({{parameter}}) { }
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0016", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal($"The runner cannot create the [Fake<IClock>] parameter 'clock' of 'OrderTests.M({parameter.Split(' ')[^2]})', because {reason}", diagnostic.GetMessage());
+        Assert.StartsWith("Fake<IClock>", diagnostic.Location.SourceTree!.ToString()[diagnostic.Location.SourceSpan.Start..]);
+    }
+
+    [VerifyTest]
+    [Row("public sealed class DefaultedClock(int offset = 0) : IClock { public DateTime Now => default; }", "DefaultedClock")]
+    [Row("public class BaseClock : IClock { public DateTime Now => default; } public sealed class DerivedClock : BaseClock;", "DerivedClock")]
+    public async Task A_fake_with_a_constructor_that_takes_no_arguments_reports_nothing(string declaration, string type)
+    {
+        var diagnostics = await Analyze($$"""
+            {{Usings}}
+            {{Bootstraps}}
+            {{declaration}}
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                public void M([Fake<IClock>] {{type}} clock) { }
             }
             """);
 

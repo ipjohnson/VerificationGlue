@@ -1,11 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Checks that fail on purpose, one per message shape and tier. test/Docs.Specs runs them and
-    compares each message with the pages in docs/guide that show it.
+    compares each message with the pages in docs/guide that show it. Tier 3 is on by default.
   -->
-  <!-- begin-snippet: enable-tier-3 -->
-  <PropertyGroup>
-    <VerificationGlueRewrite>true</VerificationGlueRewrite>
-  </PropertyGroup>
-  <!-- end-snippet -->
 </Project>

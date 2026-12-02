@@ -13,7 +13,7 @@ This report compares VerificationGlue with test tooling on .NET and on other pla
 - TUnit is the only test tool found, on any platform, that publishes build time beside run time. No tool found runs its comparison on every change.
 - Microsoft.Testing.Platform 3 has no release date. All four other .NET frameworks ship on MTP 2.
 - A container built for each test, an app started for each test, and mocks as test parameters are rare on every platform.
-- Our cold-build cost is the largest measured weakness. The build with tier 2 messages takes 8.67 times as long as the same build with the generator off.
+- Our cold-build cost is the largest measured weakness. The build with tier 3, the default, takes 7.08 times as long as the same build with the generator off. With tier 2 alone it takes 8.67 times as long.
 
 ## How to read this
 
@@ -308,14 +308,14 @@ Sources: [swift-syntax prebuilts](https://forums.swift.org/t/preview-swift-synta
 | Stored failing inputs, replayed first | Hypothesis, Go, proptest | None built into a framework | None |
 | Model tests of stateful code | Hypothesis, PropEr | CsCheck, FsCheck experimental | A reference model for mocks in `test/Hardening.Specs`, not shipped |
 | Fuzzing in the test command | Go | SharpFuzz, apart from the test command | None |
-| Fake time given to the test | Go `testing/synctest` | `FakeTimeProvider`, wired by hand | None |
+| Fake time given to the test | Go `testing/synctest` | `FakeTimeProvider`, wired by hand | `[Fake<TimeProvider>] FakeTimeProvider` as a test parameter that the app shares. It does not reach code that reads `DateTime.UtcNow` (`docs/guide/control-time-in-a-test.md`). |
 | Schedule exploration | loom, Lincheck, shuttle | Coyote | None |
 | Mutants on the changed lines of a pull request | Google, Arcmutate | Stryker.NET `since` | A guide and a CI job for Stryker on one sample |
 | Test selection | Bazel, Go, Vitest | An experimental MTP extension | None |
 | Flaky as an outcome, with history | cargo-nextest, Datadog | MTP report extensions | `[Retry]`, with no history |
 | Watch mode | Vitest, Jest | `dotnet watch test` **(not confirmed)** | Hot Reload limits are recorded in `docs/research/ide-report.md` |
 | Output for coding agents | Vitest, Bun, Playwright | None found | `llms.txt` |
-| Cold build | Go | xunit v3, NUnit and MSTest build 10,000 tests in about half a second in the independent benchmark | 8.67 times the build with the generator off at tier 2 |
+| Cold build | Go | xunit v3, NUnit and MSTest build 10,000 tests in about half a second in the independent benchmark | 7.08 times the build with the generator off at tier 3, the default, and 8.67 times at tier 2 alone |
 | A published comparison with build time | TUnit | TUnit | None |
 | A stable release | All | All four on MTP 2 | 0.8.0-dev, previews on the MTP 3 preview |
 | Languages | Not applicable | TUnit runs F# and VB in reflection mode | C# only |

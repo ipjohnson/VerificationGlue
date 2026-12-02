@@ -50,8 +50,8 @@ On Windows, install the .NET SDK 10.0.403 first. `global.json` here does not rol
 
 Run P1 to P12 twice.
 
-1. **Pass A, tier 3 off.** Leave `TestsGettingStarted.csproj` as it is. The runner calls the methods you see.
-2. **Pass B, tier 3 on.** Add `<PropertyGroup><VerificationGlueRewrite>true</VerificationGlueRewrite></PropertyGroup>` to `TestsGettingStarted.csproj`, rebuild, and refresh the test tree. The runner now calls the generated `__Verified` copies. Undo the edit when you are done.
+1. **Pass A, tier 3 off.** Add `<PropertyGroup><VerificationGlueRewrite>false</VerificationGlueRewrite></PropertyGroup>` to `TestsGettingStarted.csproj`, rebuild, and refresh the test tree. The runner calls the methods you see. Undo the edit when you are done.
+2. **Pass B, tier 3 on.** Leave `TestsGettingStarted.csproj` as it is. Tier 3 is on by default, so the runner calls the generated `__Verified` copies.
 
 ## VS Code
 
