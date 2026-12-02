@@ -181,7 +181,7 @@ public static class TestRuntime
         {
             if (attribute is ITestParameterProvider provider)
             {
-                tried.Add(provider.GetType().Name + " on the parameter");
+                tried.Add(ShortName(provider.GetType()) + " on the parameter");
                 if (TryProvide(provider, context, parameter, tried[^1], out var value))
                 {
                     return value;
@@ -194,7 +194,7 @@ public static class TestRuntime
         {
             if (attributes[i] is ITestParameterProvider provider)
             {
-                tried.Add(provider.GetType().Name);
+                tried.Add(ShortName(provider.GetType()));
                 if (TryProvide(provider, context, parameter, tried[^1], out var value))
                 {
                     return value;
@@ -280,7 +280,7 @@ public static class TestRuntime
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(parameter);
-        var overrides = context.Scope.Overrides;
+        var overrides = context.Scope.OverridesFromWidest();
         for (var i = overrides.Count - 1; i >= 0; i--)
         {
             if (overrides[i].ServiceType == type && Equals(overrides[i].Key, serviceKey))
@@ -422,6 +422,19 @@ public static class TestRuntime
         $"{(parameter.IsConstructorParameter ? "Constructor" : "Test")} parameter '{parameter.Name}' of type {parameter.TypeName}";
 
     /// <summary>Disposes an instance that the runner created.</summary>
+    /// <summary><paramref name="type"/> without its namespace, such as <c>FixtureAttribute&lt;SqlServer&gt;</c>.</summary>
+    private static string ShortName(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            return type.Name;
+        }
+
+        var name = type.Name;
+        var tick = name.IndexOf('`', StringComparison.Ordinal);
+        return (tick < 0 ? name : name.Substring(0, tick)) + "<" + string.Join(",", Array.ConvertAll(type.GetGenericArguments(), ShortName)) + ">";
+    }
+
     internal static ValueTask DisposeAsync(object instance)
     {
         if (instance is IAsyncDisposable asyncDisposable)

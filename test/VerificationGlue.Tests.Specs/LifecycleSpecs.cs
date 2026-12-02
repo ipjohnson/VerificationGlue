@@ -188,12 +188,13 @@ public class LifecycleSpecs
     public void Cancellation_during_setup_disposes_what_setup_acquired()
     {
         var (result, log) = Fixture.RunLogged(
-            new Dictionary<string, string> { ["VG_FIXTURE_HANG"] = "1" },
+            new Dictionary<string, string> { ["VG_FIXTURE_HANG"] = "1", ["VG_FIXTURE_FIXTURES"] = "1" },
             "--filter-uid", CancelledTest, "--timeout", "2s");
 
         Assert.True(result.ExitCode == 3, result.Output);
         Assert.Equal(
             [
+                "assembly server started",
                 "Class scope created: Fixture.CancelledSetupTests",
                 "Test scope created: " + CancelledTest,
                 "container built: Fixture.CancelledSetupTests",
@@ -201,6 +202,7 @@ public class LifecycleSpecs
                 "Test scope disposing: " + CancelledTest,
                 "Class scope disposing: Fixture.CancelledSetupTests",
                 "container disposed: Fixture.CancelledSetupTests",
+                "assembly server disposed",
             ],
             log);
     }

@@ -8,6 +8,7 @@ builder.Services.AddSingleton<IOrderStore, OrderStore>();
 builder.Services.AddControllers();
 builder.Services.AddApiKeyAuthentication();
 builder.Services.AddQuotes();
+builder.Services.AddPrices();
 
 var app = builder.Build();
 
@@ -24,6 +25,7 @@ app.MapPost("/orders", (CreateOrder request, IClock clock, IOrderStore store, IC
 });
 app.MapGet("/orders", (IOrderStore store) => store.Orders);
 app.MapQuotes();
+app.MapPrices();
 app.MapControllers();
 
 app.Run();

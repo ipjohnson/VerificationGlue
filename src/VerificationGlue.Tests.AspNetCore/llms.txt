@@ -32,6 +32,7 @@
 - [Configure the app for a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/configure-the-app-for-a-test.md): `[AppSetting]`, `[AppEnvironment]` and `[WatchAppConfiguration]`.
 - [Test an app on a real port](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-an-app-on-a-real-port.md): `[Kestrel]`.
 - [Share an app across a class](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/share-an-app-across-a-class.md): `Scope = ContainerScope.Class` and `ContainerScope.Assembly`, and what a shared app cannot do.
+- [Share a fixture across tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/share-a-fixture-across-tests.md): start a service once with `[Fixture<T>]` and hand its address to the app of each test with `TestScope.AddSetting`, which replaces an `[AppSetting]` of the same key.
 - [Sign in a test user](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/sign-in-a-test-user.md): `[AppUser]`.
 - [Generated entry types](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/web-app-entry.md): the code the generator writes for each entry point shape.
 - [Control time in a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/control-time-in-a-test.md): `[Fake<TimeProvider>] FakeTimeProvider` in an app, and what a fake clock does not reach.

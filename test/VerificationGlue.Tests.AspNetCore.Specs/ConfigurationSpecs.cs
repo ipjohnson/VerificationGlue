@@ -52,6 +52,14 @@ public class ConfigurationSpecs
         AssertPassed("Watches_its_configuration_files");
     }
 
+    [VerifyTest]
+    public void A_fixture_setting_reaches_the_app_of_each_test_and_a_shared_app_and_replaces_an_AppSetting()
+    {
+        AssertPassed("The_app_reads_the_connection_string_of_the_fixture");
+        AssertPassed("A_fixture_setting_replaces_an_AppSetting_of_the_same_key");
+        AssertPassed("The_shared_app_reads_the_connection_string_of_the_class_fixture");
+    }
+
     private static void AssertPassed(string test)
     {
         var result = Fixture.Results[test];
