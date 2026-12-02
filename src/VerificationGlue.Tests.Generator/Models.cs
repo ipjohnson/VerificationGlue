@@ -71,6 +71,7 @@ internal sealed record RowModel(string Uid, EquatableArray<string> Arguments);
 /// <see cref="Skips"/> are its <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes in the order the runner asks them.
 /// <see cref="IsExplicit"/> is true when <c>[Explicit]</c> is on the method or its class.
 /// <see cref="TimeLimit"/> is the narrowest <c>[TimeLimit]</c>, or null when none applies.
+/// <see cref="Attempts"/> is the narrowest <c>[Retry]</c> or <c>[Repeat]</c>, or null when none gives more than one attempt.
 /// </summary>
 internal sealed record TestMethodModel(
     string Name,
@@ -97,7 +98,8 @@ internal sealed record TestMethodModel(
     EquatableArray<string> ExternAliases,
     EquatableArray<SkipUseModel> Skips,
     bool IsExplicit,
-    TimeLimitModel? TimeLimit)
+    TimeLimitModel? TimeLimit,
+    AttemptsModel? Attempts)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
     public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes;
@@ -126,6 +128,12 @@ internal enum ContainerKind
 /// class's full name, or "the assembly" and its name.
 /// </summary>
 internal sealed record TimeLimitModel(int Milliseconds, string Source);
+
+/// <summary>
+/// The narrowest <c>[Retry]</c> or <c>[Repeat]</c> of a test. <see cref="Retry"/> and <see cref="RetryDelay"/>
+/// come from a <c>[Retry]</c>, and <see cref="Repeat"/> from a <c>[Repeat]</c>. The other count is 0.
+/// </summary>
+internal sealed record AttemptsModel(int Retry, int RetryDelay, int Repeat);
 
 /// <summary>One <c>[Trait]</c> of a test's class or method.</summary>
 internal sealed record TraitModel(string Name, string Value);

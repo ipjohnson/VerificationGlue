@@ -19,7 +19,8 @@ namespace VerificationGlue.Tests.Generator;
 /// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
 /// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), VerificationGlue
 /// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012), and skip condition types
-/// that do not fit the shape the generated code calls (VGT0013), and negative <c>[TimeLimit]</c> values (VGT0014).
+/// that do not fit the shape the generated code calls (VGT0013), negative <c>[TimeLimit]</c> values (VGT0014), and
+/// <c>[Retry]</c> and <c>[Repeat]</c> attributes that are not valid (VGT0015).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
@@ -27,7 +28,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
             Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock,
-            Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit];
+            Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit, Diagnostics.InvalidAttempts];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -138,10 +139,13 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 Check(method.ContainingType.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(method.ContainingType, compilation));
                 ReportNegativeTimeLimits(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, reported, symbol);
                 ReportNegativeTimeLimits(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), reported, symbol);
+                ReportInvalidAttempts(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, reported, symbol);
+                ReportInvalidAttempts(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), reported, symbol);
                 if (Interlocked.Exchange(ref assemblyChecked, 1) == 0)
                 {
                     Check(compilation.Assembly.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(compilation));
                     ReportNegativeTimeLimits(compilation.Assembly.GetAttributes(), "the assembly " + compilation.AssemblyName, reported, symbol);
+                    ReportInvalidAttempts(compilation.Assembly.GetAttributes(), "the assembly " + compilation.AssemblyName, reported, symbol);
                 }
             }, SymbolKind.Method);
 
@@ -181,6 +185,36 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             {
                 symbol.ReportDiagnostic(Diagnostic.Create(
                     Diagnostics.NegativeTimeLimit, syntax.GetSyntax(symbol.CancellationToken).GetLocation(), target, attribute.ConstructorArguments[0].Value));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reports each <c>[Retry]</c> with a negative count or <c>Delay</c>, each <c>[Repeat]</c> below 1, and the
+    /// second of a <c>[Retry]</c> and a <c>[Repeat]</c> on the same target, once each (VGT0015).
+    /// </summary>
+    private static void ReportInvalidAttempts(
+        IEnumerable<AttributeData> attributes,
+        string target,
+        ConcurrentDictionary<SyntaxReference, byte> reported,
+        SymbolAnalysisContext symbol)
+    {
+        var first = true;
+        foreach (var attribute in TestDiscovery.AttemptAttributes(attributes))
+        {
+            var isRetry = attribute.AttributeClass!.ToDisplayString() == KnownTypes.RetryAttribute;
+            var count = TestDiscovery.AttemptCount(attribute);
+            var delay = isRetry ? TestDiscovery.RetryDelay(attribute) : 0;
+            var message =
+                isRetry && count < 0 ? $"The [Retry] on {target} is {count}. A retry count is 0 or more."
+                : !isRetry && count < 1 ? $"The [Repeat] on {target} is {count}. A repeat count is 1 or more."
+                : delay < 0 ? $"The Delay of the [Retry] on {target} is {delay} ms. A delay is 0 or more milliseconds."
+                : !first ? $"{target} has both [Retry] and [Repeat]. Keep one of them, because the runner reads one attempt setting for each method, class and assembly."
+                : null;
+            first = false;
+            if (message is not null && attribute.ApplicationSyntaxReference is { } syntax && reported.TryAdd(syntax, 0))
+            {
+                symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.InvalidAttempts, syntax.GetSyntax(symbol.CancellationToken).GetLocation(), message));
             }
         }
     }

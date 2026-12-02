@@ -61,6 +61,15 @@ public sealed class TestContext
     public TimeSpan? TimeLimit { get; internal init; }
 
     /// <summary>
+    /// The number of this attempt, from 1. Each attempt that <see cref="RetryAttribute"/> or
+    /// <see cref="RepeatAttribute"/> starts gets a new <see cref="TestContext"/>.
+    /// </summary>
+    public int Attempt { get; internal init; } = 1;
+
+    /// <summary>The most attempts the test can have: 1 without <see cref="RetryAttribute"/> or <see cref="RepeatAttribute"/>.</summary>
+    public int MaxAttempts { get; internal init; } = 1;
+
+    /// <summary>
     /// The attributes of the assembly, the class and the method, in that order, except attributes
     /// from <c>System</c> namespaces. They are created inside the test, so a constructor that throws
     /// fails only this test.

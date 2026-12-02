@@ -164,7 +164,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     {
         using var console = TestConsole.Capture();
         var cancellationToken = context.CancellationToken;
-        var runner = new TestRunner(selected, _resultsDirectory, _leftRunning, cancellationToken);
+        var runner = new TestRunner(selected, _resultsDirectory, _leftRunning, cancellationToken)
+        {
+            AttemptSuperseded = (test, outcome) => new ValueTask(PublishOutcome(context, session, test, outcome)),
+        };
         var scheduled = ScheduledTest.From(selected, _maxParallel);
         var started = new HashSet<TestDescriptor>(ReferenceEqualityComparer.Instance);
         using var slots = _maxParallel > 0 ? new SemaphoreSlim(_maxParallel) : null;
@@ -243,14 +246,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         async ValueTask RunStartedAsync(TestDescriptor test)
         {
             await Publish(context, session, test, InProgressTestNodeStateProperty.CachedInstance, null);
-            var start = DateTimeOffset.UtcNow;
-            var watch = Stopwatch.StartNew();
             var outcome = await runner.RunAsync(test);
-            var timing = new TimingProperty(new TimingInfo(start, start + watch.Elapsed, watch.Elapsed));
-            var (state, failure) = outcome.SkipReason is { } reason
-                ? (new SkippedTestNodeStateProperty(reason), null)
-                : State(outcome.Failures);
-            await Publish(context, session, test, state, failure, timing, outcome.Output);
+            await PublishOutcome(context, session, test, outcome);
             await DisplayIfCancelledAsync(context, test.Uid, outcome.Failures);
             if (await runner.CompleteAsync(test) is { } classFailure)
             {
@@ -307,6 +304,20 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             : (new ErrorTestNodeStateProperty(failure, failure.Message), failure);
     }
 
+    /// <summary>
+    /// Publishes the result of a test or of one of its attempts, with its state, timing and output. An
+    /// attempt carries a <see cref="RetryAttemptProperty"/>, superseded when another attempt follows it.
+    /// </summary>
+    private Task PublishOutcome(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestOutcome outcome)
+    {
+        var timing = new TimingProperty(new TimingInfo(outcome.Start, outcome.Start + outcome.Duration, outcome.Duration));
+        var (state, failure) = outcome.SkipReason is { } reason
+            ? (new SkippedTestNodeStateProperty(reason), null)
+            : State(outcome.Failures);
+        var attempt = outcome.Attempt > 0 ? new RetryAttemptProperty(outcome.Attempt, outcome.IsSuperseded) : null;
+        return Publish(context, session, test, state, failure, timing, outcome.Output, attempt);
+    }
+
     /// <summary>Publishes a failed node for a class or assembly scope whose disposal failed.</summary>
     private async Task PublishScope(ExecuteRequestContext context, SessionUid session, ScopeFailure scopeFailure)
     {
@@ -350,7 +361,15 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         await _outputDevice.DisplayAsync(this, new ErrorMessageOutputDeviceData(text.ToString()), CancellationToken.None);
     }
 
-    private Task Publish(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestNodeStateProperty state, Exception? failure, TimingProperty? timing = null, TestOutput? testOutput = null)
+    private Task Publish(
+        ExecuteRequestContext context,
+        SessionUid session,
+        TestDescriptor test,
+        TestNodeStateProperty state,
+        Exception? failure,
+        TimingProperty? timing = null,
+        TestOutput? testOutput = null,
+        RetryAttemptProperty? attempt = null)
     {
         var output = testOutput?.Text;
         var error = testOutput?.Error;
@@ -375,6 +394,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         if (timing is not null)
         {
             properties.Add(timing);
+        }
+
+        if (attempt is not null)
+        {
+            properties.Add(attempt);
         }
 
         if (!string.IsNullOrEmpty(output))

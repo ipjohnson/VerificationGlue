@@ -1,6 +1,6 @@
 # CI setup with TRX and retries
 
-At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process, and selects tests by name, trait or schedule group with `--vg-filter`. You can also tell a skipped test from a passed one in the TRX report. You can also select tests with `--filter` and the VSTest filter syntax that xunit, NUnit and MSTest projects take.
+At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process or in the same one, and selects tests by name, trait or schedule group with `--vg-filter`. You can also tell a skipped test from a passed one in the TRX report. You can also select tests with `--filter` and the VSTest filter syntax that xunit, NUnit and MSTest projects take.
 
 ## Add the extensions
 
@@ -82,6 +82,30 @@ public partial class CurrencyTests
 When the GBP row fails, the retry runs `TestsCi.CurrencyTests.Converts(System.String)#row(System.String:"GBP")` and not the EUR row. Adding, removing or moving rows between attempts does not change which row the retry runs.
 
 A row from `[RowSource]` or an `ITestDataSource` is read again in the retry's process. Its ID comes from its key, its values or its position, as [Test IDs of runtime rows](data-rows.md#test-ids-of-runtime-rows) describes. When the source fails in the retry's process, the test fails with the reason and no row runs, as [A source that fails](data-rows.md#a-source-that-fails) describes.
+
+## Retry one test in process
+
+`[Retry(count)]` on a test, a class or the assembly runs a failed test again in the same process, and `[Repeat(count)]` runs a test a set number of times. [Retry or repeat a test in process](test-lifecycle.md#retry-or-repeat-a-test-in-process) shows both and says what each attempt gets.
+
+The attribute and the Retry extension work at different levels:
+
+| | `[Retry]` | `--retry-failed-tests` |
+| --- | --- | --- |
+| Runs again | One test, in the same process | Every test whose last attempt failed, in a new process |
+| Keeps | The class and assembly scopes, their containers and static state | Nothing. Each process starts empty |
+| Costs | One more run of the test | A new process, and the assembly and class setup of each failed test |
+
+Use `[Retry]` for a test known to be flaky, such as one that calls a sandbox service. The other tests do not run again, and the test does not pay for a new process.
+
+Use the Retry extension for a whole run, for a crash or a hang that ends the process, and for flakiness that comes from static or shared state. `[Retry]` keeps that state between attempts, so it cannot clear it.
+
+Use `[Repeat]` on a branch to find out whether a test is flaky. With the extension on, a test that fails one of its repeats runs again in a new process, with all its repeats.
+
+The two compose. The extension reads only the last in-process attempt of each test, so a test that passes on an in-process retry does not run again in a new process. A test that fails each in-process attempt runs again in a new process, and that process runs each of its attempts again. So `[Retry(2)]` with `--retry-failed-tests 1` can run a test up to six times. The job passes when a test's last attempt in its last process passes.
+
+The TRX report has one result for each test. The result is the last attempt, and its `Output/StdOut` starts with a line such as `Passed on attempt 2 of 3.`, followed by the earlier attempts' failures and each attempt's output. The earlier attempts are not counted in the `Counters` element. The terminal prints each failed attempt with `(try n)` and lists a test that failed and then passed under `Flaky tests`.
+
+A test that runs past its [time limit](test-lifecycle.md#time-limits) has the outcome `Failed` in the TRX report. The report counts it in the `timeout` attribute of `Counters`, not in `failed` or `executed`. A job that reads `executed` must add `timeout`.
 
 ## Select tests with --vg-filter
 

@@ -67,6 +67,9 @@ public sealed class TestDescriptor
     /// <param name="isExplicit">True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</param>
     /// <param name="timeLimit">The milliseconds of the narrowest <c>[TimeLimit]</c>, or 0 for no limit.</param>
     /// <param name="timeLimitSource">Where that <c>[TimeLimit]</c> is, as the timeout's message names it.</param>
+    /// <param name="retry">The count of the narrowest <c>[Retry]</c>, or 0 when a <c>[Repeat]</c> or neither applies.</param>
+    /// <param name="retryDelay">The <c>Delay</c> of that <c>[Retry]</c> in milliseconds.</param>
+    /// <param name="repeat">The count of the narrowest <c>[Repeat]</c>, or 0 when a <c>[Retry]</c> or neither applies.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -97,8 +100,14 @@ public sealed class TestDescriptor
         TestSkipCondition[]? skipConditions = null,
         bool isExplicit = false,
         int timeLimit = 0,
-        string? timeLimitSource = null)
+        string? timeLimitSource = null,
+        int retry = 0,
+        int retryDelay = 0,
+        int repeat = 0)
     {
+        Retry = retry;
+        RetryDelay = retryDelay;
+        Repeat = repeat;
         TimeLimit = timeLimit;
         TimeLimitSource = timeLimitSource ?? "";
         _method = method;
@@ -215,6 +224,21 @@ public sealed class TestDescriptor
     /// <summary>Where the narrowest <c>[TimeLimit]</c> is: the method, the class or the assembly.</summary>
     public string TimeLimitSource { get; }
 
+    /// <summary>The count of the narrowest <c>[Retry]</c>: how many more times a failed test runs.</summary>
+    public int Retry { get; }
+
+    /// <summary>The milliseconds that the narrowest <c>[Retry]</c> waits between attempts.</summary>
+    public int RetryDelay { get; }
+
+    /// <summary>The count of the narrowest <c>[Repeat]</c>: how many times the test runs, or 0 when none applies.</summary>
+    public int Repeat { get; }
+
+    /// <summary>The most attempts the test can have. A test without <c>[Retry]</c> or <c>[Repeat]</c> has 1.</summary>
+    internal int MaxAttempts => Repeat > 0 ? Repeat : Retry + 1;
+
+    /// <summary>True when a <c>[Retry]</c> or <c>[Repeat]</c> gives the test more than one attempt.</summary>
+    internal bool HasAttempts => MaxAttempts > 1;
+
     /// <summary>The full name of <see cref="TestClass"/>, with <c>+</c> between nested types.</summary>
     internal string FullTypeName => Namespace.Length == 0 ? TypeName : Namespace + "." + TypeName;
 
@@ -247,7 +271,7 @@ public sealed class TestDescriptor
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions], IsExplicit,
-            TimeLimit, TimeLimitSource)
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat)
         {
             SourceFailure = failure,
         };

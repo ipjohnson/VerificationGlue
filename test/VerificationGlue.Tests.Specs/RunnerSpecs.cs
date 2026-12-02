@@ -147,6 +147,16 @@ public class RunnerSpecs
         "Fails_at_its_limit_and_cleans_up",
         "Hangs_in_its_cleanup",
         "Times_out_in_its_setup",
+        "Fails_once_then_passes",
+        "Fails_each_attempt",
+        "Skips_after_a_failed_attempt",
+        "Passes_each_repeat",
+        "Fails_on_the_second_repeat",
+        "Times_out_once_then_passes",
+        "Blocks_past_its_limit_once",
+        "Uses_the_class_setting",
+        "Repeats_in_place_of_the_class_setting",
+        "Turns_off_the_class_setting",
     ];
 
     [Fact]
