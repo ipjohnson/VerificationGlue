@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using VerificationGlue.Generators.Testing;
 using Microsoft.CodeAnalysis;
@@ -8,6 +9,10 @@ namespace VerificationGlue.Tests.Generator.Specs;
 /// <summary>Compiles a test source with the generators, loads it, and runs its registered tests through the runner.</summary>
 internal static class Registrations
 {
+    // A collectible context starts to unload when nothing references it, even while code of its assembly
+    // runs. Each loaded assembly keeps its context here until the assembly itself is collected.
+    private static readonly ConditionalWeakTable<System.Reflection.Assembly, AssemblyLoadContext> Contexts = new();
+
     /// <summary>The emitted tests by ID, each as a function that runs it through the runner and returns its failures.</summary>
     public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, bool rewrite, params IIncrementalGenerator[] generators) =>
         Load(source, rewrite, [], generators);
@@ -183,7 +188,9 @@ internal static class Registrations
         var context = new AssemblyLoadContext("Registrations", isCollectible: true);
         context.Resolving += (loading, name) =>
             libraries.FirstOrDefault(library => library.Name == name.Name) is { } library ? loading.LoadFromStream(new MemoryStream(library.Image)) : null;
-        return context.LoadFromStream(stream);
+        var assembly = context.LoadFromStream(stream);
+        Contexts.Add(assembly, context);
+        return assembly;
     }
 }
 
