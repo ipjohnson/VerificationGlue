@@ -19,7 +19,7 @@ internal sealed record NamedArgumentModel(string Name, string Value);
 /// <see cref="ServiceKey"/> and <see cref="DefaultValue"/> are C# expressions, or null when absent.
 /// <see cref="Scope"/> is set when the type names a type the compilation cannot resolve, which
 /// <see cref="Type"/> then holds as written in source. <see cref="Construct"/> is set when the runner
-/// can construct the parameter's class.
+/// can construct the parameter's class. <see cref="Fake"/> is set for a <c>[Fake&lt;TService&gt;]</c> parameter.
 /// </summary>
 internal sealed record ParameterModel(
     string Name,
@@ -30,7 +30,14 @@ internal sealed record ParameterModel(
     string? DefaultValue,
     EquatableArray<AttributeModel> Attributes,
     ScopeModel? Scope = null,
-    ConstructModel? Construct = null);
+    ConstructModel? Construct = null,
+    FakeModel? Fake = null);
+
+/// <summary>
+/// The <c>TService</c> of a <c>[Fake&lt;TService&gt;]</c> parameter, written for <c>typeof</c>, and the VGT0016
+/// message the generated factory throws when the runner cannot create the fake, or null when it can.
+/// </summary>
+internal sealed record FakeModel(string Service, string? Error);
 
 /// <summary>The class to construct for a parameter, written for <c>new</c>, and the parameters of the constructor to call.</summary>
 internal sealed record ConstructModel(string Type, EquatableArray<ParameterModel> Parameters);

@@ -49,6 +49,32 @@ public sealed class OrderStore : IOrderStore
     }
 }
 
+public sealed record Quote(int Id, DateTimeOffset Expires);
+
+/// <summary>The quotes of one app. A quote expires 30 minutes after the app's <see cref="TimeProvider"/> created it.</summary>
+public sealed class QuoteStore
+{
+    private readonly List<Quote> _quotes = [];
+
+    public Quote Add(DateTimeOffset expires)
+    {
+        lock (_quotes)
+        {
+            var quote = new Quote(_quotes.Count + 1, expires);
+            _quotes.Add(quote);
+            return quote;
+        }
+    }
+
+    public Quote? Find(int id)
+    {
+        lock (_quotes)
+        {
+            return _quotes.Find(quote => quote.Id == id);
+        }
+    }
+}
+
 [ApiController]
 [Route("clock")]
 public sealed class ClockController(IClock clock) : ControllerBase

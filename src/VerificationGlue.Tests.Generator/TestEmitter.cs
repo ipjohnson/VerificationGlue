@@ -342,7 +342,15 @@ internal static partial class TestEmitter
                 parameter.DefaultValue is null ? Ex.Null : Code(parameter.DefaultValue),
             };
 
-            if (parameter.Construct is { } construct)
+            if (parameter.Fake is { } fake)
+            {
+                arguments.Add(Ex.Null);
+                arguments.Add(TypeOf(fake.Service));
+                arguments.Add(Lambda(fake.Error is null
+                    ? Ex.RawAt(ExPrecedence.Primary, "new ", parameter.Type, "()")
+                    : Ex.Throw(Ex.Call(KnownTypes.TestRuntime, "FakeNotCreated", Ex.Str(fake.Error)))));
+            }
+            else if (parameter.Construct is { } construct)
             {
                 arguments.Add(Construct(construct));
             }

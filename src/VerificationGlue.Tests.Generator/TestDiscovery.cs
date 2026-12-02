@@ -107,13 +107,76 @@ internal static class TestDiscovery
         parameter.Type is { IsReferenceType: true } and not ITypeParameterSymbol &&
         parameter.GetAttributes().Any(attribute => MockAttributeNames.IsMockAttribute(attribute.AttributeClass?.ToDisplayString()));
 
+    /// <summary>True for <c>VerificationGlue.Tests.FakeAttribute&lt;TService&gt;</c>.</summary>
+    public static bool IsFakeAttribute(INamedTypeSymbol? type) =>
+        type is { IsGenericType: true, MetadataName: "FakeAttribute`1" } &&
+        type.ContainingNamespace?.ToDisplayString() == KnownTypes.TestsNamespace;
+
+    /// <summary>The <c>[Fake&lt;TService&gt;]</c> on the parameter, or null.</summary>
+    public static AttributeData? FakeAttribute(IParameterSymbol parameter) =>
+        parameter.GetAttributes().FirstOrDefault(attribute => IsFakeAttribute(attribute.AttributeClass));
+
+    /// <summary>The <c>TService</c> of the <c>[Fake&lt;TService&gt;]</c> on the parameter, or null.</summary>
+    public static ITypeSymbol? FakeService(IParameterSymbol parameter) =>
+        FakeAttribute(parameter)?.AttributeClass is { TypeArguments.Length: 1 } type ? type.TypeArguments[0] : null;
+
+    /// <summary>True for a parameter marked with <c>[Fake&lt;TService&gt;]</c>.</summary>
+    public static bool IsFake(IParameterSymbol parameter) => FakeAttribute(parameter) is not null;
+
     /// <summary>
-    /// The bootstrap and scope of the class or assembly container of a test that has <c>[Mock]</c>
-    /// parameters, when the bootstrap does not implement <c>ISupportsChildOverrides</c> (VGT0008).
+    /// Why the runner cannot create the fake of a <c>[Fake&lt;TService&gt;]</c> parameter with <c>new T()</c> and
+    /// register it for <paramref name="service"/> (VGT0016), or null when it can.
+    /// </summary>
+    public static string? WhyNotFake(IParameterSymbol parameter, ITypeSymbol service, Compilation compilation)
+    {
+        var type = parameter.Type;
+        var name = type.ToDisplayString();
+        if (parameter.GetAttributes().Any(attribute => MockAttributeNames.IsMockAttribute(attribute.AttributeClass?.ToDisplayString())))
+        {
+            return "the parameter also has [Mock]. Keep [Mock] for a generated mock, or [Fake<T>] for a class of your own";
+        }
+
+        if (IsUnresolved(type) || IsUnresolved(service))
+        {
+            return "the type " + (IsUnresolved(type) ? type : service).ToDisplayString() + " cannot be resolved. Another source generator may produce it, and this generator cannot see that output";
+        }
+
+        if (type is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } named || HasTypeParameter(named))
+        {
+            return $"{name} is not a concrete class. The runner creates the fake with new(), so the parameter's type is the fake's class. Use [Mock] for an interface or an abstract class";
+        }
+
+        var conversion = compilation.ClassifyConversion(type, service);
+        if (!conversion.IsIdentity && !(conversion.IsImplicit && conversion.IsReference))
+        {
+            return $"{name} does not derive from or implement {service.ToDisplayString()}, so the container could not return it for {service.ToDisplayString()}";
+        }
+
+        var constructor = named.InstanceConstructors.FirstOrDefault(candidate =>
+            compilation.IsSymbolAccessibleWithin(candidate, compilation.Assembly) &&
+            candidate.Parameters.All(parameter => parameter.IsOptional || parameter.IsParams));
+        if (constructor is null)
+        {
+            return $"{name} has no accessible constructor that takes no arguments";
+        }
+
+        if (HasRequiredMembers(named) && !constructor.GetAttributes().Any(attribute =>
+                attribute.AttributeClass?.ToDisplayString() == "System.Diagnostics.CodeAnalysis.SetsRequiredMembersAttribute"))
+        {
+            return $"{name} has a required member that its constructor does not set";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The bootstrap and scope of the class or assembly container of a test that has <c>[Mock]</c> or
+    /// <c>[Fake&lt;TService&gt;]</c> parameters, when the bootstrap does not implement <c>ISupportsChildOverrides</c>
+    /// (VGT0008), with what the parameters are and what the system under test would not receive.
     /// Null in every other case, including a <c>Scope</c> that a derived attribute sets in its own
     /// constructor, which only the runner can see.
     /// </summary>
-    public static (string Bootstrap, string Scope)? SharedContainerWithoutChildOverrides(IMethodSymbol method, Compilation compilation)
+    public static (string Bootstrap, string Scope, string Parameters, string Instances)? SharedContainerWithoutChildOverrides(IMethodSymbol method, Compilation compilation)
     {
         var parameters = method.Parameters.AsEnumerable();
         if (Constructor(method, compilation) is { } constructor)
@@ -121,7 +184,9 @@ internal static class TestDiscovery
             parameters = constructor.Parameters.Concat(parameters);
         }
 
-        if (!parameters.Any(IsMock))
+        var mocks = parameters.Any(IsMock);
+        var fakes = parameters.Any(IsFake);
+        if (!mocks && !fakes)
         {
             return null;
         }
@@ -142,7 +207,9 @@ internal static class TestDiscovery
         };
 
         return scope is not null && !bootstrap.AllInterfaces.Any(type => type.ToDisplayString() == KnownTypes.ISupportsChildOverrides)
-            ? (bootstrap.ToDisplayString(), scope)
+            ? (bootstrap.ToDisplayString(), scope,
+                mocks && fakes ? "[Mock] and [Fake<TService>]" : mocks ? "[Mock]" : "[Fake<TService>]",
+                mocks && fakes ? "mocks and fakes" : mocks ? "mocks" : "fakes")
             : null;
     }
 
@@ -313,7 +380,7 @@ internal static class TestDiscovery
         var rowWidth = RowWidth(method);
         for (var i = 0; i < method.Parameters.Length; i++)
         {
-            if (IsMock(method.Parameters[i]) || (i >= rowWidth && !IsBuiltIn(method.Parameters[i])))
+            if (IsMock(method.Parameters[i]) || IsFake(method.Parameters[i]) || (i >= rowWidth && !IsBuiltIn(method.Parameters[i])))
             {
                 return false;
             }
@@ -828,16 +895,22 @@ internal static class TestDiscovery
             : null;
 
         var defaultValue = AttributeMaterializer.WriteDefault(parameter, names);
+        var fake = FakeService(parameter) is { } service
+            ? new FakeModel(names.Write(service), WhyNotFake(parameter, service, compilation) is { } why
+                ? $"VGT0016: The runner cannot create the [Fake<{service.Name}>] parameter '{parameter.Name}', because {why}."
+                : null)
+            : null;
         return new ParameterModel(
             parameter.Name,
             names.Write(parameter.Type),
             TypeName(parameter.Type),
-            IsMock(parameter),
+            IsMock(parameter) && fake is null,
             serviceKey,
             defaultValue,
             AttributeMaterializer.Materialize(parameter.GetAttributes(), compilation),
             IsUnresolved(parameter.Type) ? Scope(parameter) : null,
-            serviceKey is null && defaultValue is null && !IsMock(parameter) && !IsBuiltIn(parameter) ? Construct(parameter.Type, compilation, names) : null);
+            serviceKey is null && defaultValue is null && !IsMock(parameter) && fake is null && !IsBuiltIn(parameter) ? Construct(parameter.Type, compilation, names) : null,
+            fake);
     }
 
     /// <summary>
