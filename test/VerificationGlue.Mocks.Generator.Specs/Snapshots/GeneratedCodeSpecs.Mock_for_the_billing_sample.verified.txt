@@ -62,6 +62,7 @@ namespace VerificationGlue.Mocks
 {
     internal static class Billing_IPriceList_MockExtensions
     {
+
         public static global::VerificationGlue.Mocks.Generated.Billing_IPriceList_Setup Setup(this global::Billing.IPriceList mock)
             => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
 
