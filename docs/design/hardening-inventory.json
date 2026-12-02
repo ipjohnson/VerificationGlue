@@ -677,7 +677,6 @@
       "source": "docs/guide/tiers.md#the-three-tiers",
       "support": "supported",
       "evidence": [
-        "test/Shared.Generator.Specs/VerifyRewriteRulesSpecs.cs#VerifyRewriteRulesSpecs.Tier_3_is_on_unless_VerificationGlueRewrite_is_false",
         "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.Without_the_property_an_eligible_method_gets_a_copy_and_a_failure_lists_values",
         "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Without_the_property_each_registration_calls_the_copy_as_with_true",
         "test/Docs.Specs/TierSettingSpecs.cs#TierSettingSpecs.A_project_that_sets_nothing_gets_a_copy_that_lists_values"
