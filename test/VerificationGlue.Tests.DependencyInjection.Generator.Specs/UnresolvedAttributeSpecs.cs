@@ -227,7 +227,7 @@ public class UnresolvedAttributeSpecs
         var descriptor = Assert.Single(descriptors);
         var selected = Array.CreateInstance(descriptorType, 1);
         selected.SetValue(descriptor, 0);
-        var runner = Activator.CreateInstance(runnerType, [selected, CancellationToken.None])!;
+        var runner = Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), CancellationToken.None])!;
 
         var task = (Task)runnerType.GetMethod("RunAsync")!.Invoke(runner, [descriptor])!;
         await task;

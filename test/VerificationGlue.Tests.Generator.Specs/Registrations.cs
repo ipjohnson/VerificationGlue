@@ -41,7 +41,7 @@ internal static class Registrations
         var descriptors = Expand(assembly);
         var selected = Array.CreateInstance(descriptorType, descriptors.Length);
         Array.Copy(descriptors, selected, descriptors.Length);
-        var runner = Activator.CreateInstance(runnerType, [selected, CancellationToken.None])!;
+        var runner = Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), CancellationToken.None])!;
         return descriptors.ToDictionary(
             descriptor => (string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!,
             descriptor => (Func<Task<(IReadOnlyList<Exception>, string?)>>)(async () =>
@@ -70,7 +70,7 @@ internal static class Registrations
         var descriptors = Expand(assembly);
         var selected = Array.CreateInstance(descriptorType, descriptors.Length);
         Array.Copy(descriptors, selected, descriptors.Length);
-        var runner = Activator.CreateInstance(runnerType, [selected, CancellationToken.None])!;
+        var runner = Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), CancellationToken.None])!;
 
         var tests = new Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>>();
         foreach (var descriptor in descriptors)
@@ -80,9 +80,10 @@ internal static class Registrations
                 var task = (Task)runAsync.Invoke(runner, [descriptor])!;
                 await task;
                 var outcome = task.GetType().GetProperty("Result")!.GetValue(task)!;
+                var output = outcome.GetType().GetProperty("Output")!.GetValue(outcome)!;
                 return (
                     (IReadOnlyList<Exception>)outcome.GetType().GetProperty("Failures")!.GetValue(outcome)!,
-                    (string)outcome.GetType().GetProperty("Output")!.GetValue(outcome)!);
+                    (string)output.GetType().GetProperty("Text")!.GetValue(output)!);
             });
         }
 
