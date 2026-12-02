@@ -2,7 +2,7 @@
   <!--
     Built by eng/pack-and-consume.sh against the packed packages in a local feed. It publishes with
     Native AOT and warnings as errors, then runs. Program.cs uses each part of the NSubstitute-style
-    setup and exits with 1 when one of them misbehaves.
+    setup and class mocks, and exits with 1 when one of them misbehaves.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

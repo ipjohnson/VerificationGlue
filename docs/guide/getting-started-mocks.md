@@ -446,7 +446,7 @@ A hook for another framework runs the check with `UnusedSetups.Check(testMethod,
 
 ## Native AOT
 
-`samples/MocksAot` uses each part of the NSubstitute-style setup in a console program. `eng/pack-and-consume.sh` publishes it with Native AOT and warnings as errors against the packed package, and runs it.
+`samples/MocksAot` uses each part of the NSubstitute-style setup and the class mocks of [Mock a class](mock-a-class.md) in a console program. `eng/pack-and-consume.sh` publishes it with Native AOT and warnings as errors against the packed package, and runs it. It then builds the same program for the JIT and runs it again.
 
 ## Next
 

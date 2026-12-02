@@ -1,6 +1,6 @@
 # Mock a class
 
-After reading this page you can mock a class with virtual members, pass its constructor arguments, replace a member with a setup, and turn the calls to the base members off.
+After reading this page you can mock a class with virtual members, pass its constructor arguments, replace a member with a setup, and turn the calls to the base members off. You also know what the mock does while the class's constructor runs.
 
 ## Create a class mock
 
@@ -31,7 +31,7 @@ var taxes = Mock.Of<TaxTable>(0.2m);
 Verify(taxes.TaxOn(100m) == 20m);
 Verify(taxes.Gross(100m) == 120m);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L39-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-base' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L58-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-base' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The mock overrides each abstract and virtual member. A member that no setup answers calls the base member, so `TaxOn` returns 20. `Gross` is not virtual, so the class's own code runs, and its call to `TaxOn` reaches the mock.
@@ -52,16 +52,27 @@ Verify(taxes.Gross(100m) == 105m);
 Verify(taxes.Gross(50m) == 60m);
 Verify(taxes.Calls().TaxOn(Arg<decimal>.Any()) == 2);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L50-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-setup' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L69-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-setup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A setup replaces the base call for the arguments it matches. Other arguments still reach the base member, so `Gross(50m)` is 60. `Received()` and `Calls()` count every call, whether a setup or the base member answered it.
 
 A setup in the NSubstitute style, such as `taxes.TaxOn(100m).Returns(5m)`, calls the member to learn what to set up. On a class mock that call runs the base member once, unless one of its arguments is an `Arg` matcher. The typed `Setup()` never calls the member, so use it when the base member has side effects.
 
+Use `Setup()` or an `Arg` matcher too when the base member calls another member the mock overrides, as `Gross` would if it were virtual. The NSubstitute-style setup binds to the last call the mock received, which is then the inner call. Neither member returns the value you set up.
+
 A setup or a `Received()` check on a member the mock does not override is error [VGM0006](../diagnostics/VGM0006.md).
 
-## Abstract members and calls from the constructor
+## What happens during construction
+
+`Mock.Of<T>(arguments)` creates a class mock in four steps:
+
+1. It picks the constructor that takes the arguments. When no constructor takes them, or more than one does, it throws `ArgumentException`, and the message lists the constructors. No constructor runs.
+2. The mock creates the state that records its calls and holds its setups, and gives that state the `MockOptions`. A field initializer of the mock does this. The field initializers of a derived class run before the base constructor, so the state exists when the base constructor starts.
+3. The base constructor runs. Each call it makes to a member the mock overrides reaches the mock.
+4. `Mock.Of<T>()` returns the mock. From here on the test can add setups.
+
+The generator writes each step as plain C#, with no reflection, so a class mock behaves the same on the JIT and under Native AOT.
 
 This class has an abstract member, and its constructor calls a virtual member:
 
@@ -94,10 +105,48 @@ Verify(report.Heading == "Sales (0 rows)");
 report.Rows().Returns(3);
 Verify(report.Describe("Sales") == "Sales (3 rows)");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L63-L69' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L82-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-An abstract member has no base member, so it returns the auto-value an interface mock returns, 0 here. The base constructor's call to `Describe` reaches the mock before `Mock.Of<T>()` returns. The mock records that call, but no setup can answer it yet, so `Describe` calls the base member.
+The base constructor's call to `Describe` reaches the mock in step 3. The mock records that call, and `Received()` and `Calls()` count it. No setup can answer it yet, so `Describe` calls the base member. `Rows` is abstract and has no base member, so it returns the auto-value an interface mock returns, 0 here. After `Mock.Of<T>()` returns, the setup on `Rows` answers the next call to `Describe`.
+
+When the base constructor throws, `Mock.Of<T>()` throws the same exception. The mock calls the constructor directly, so the exception is not wrapped in a `TargetInvocationException`. This class refuses an empty owner:
+
+<!-- snippet: mocks-class-throwing-target -->
+<a id='snippet-mocks-class-throwing-target'></a>
+```cs
+public class Account
+{
+    public Account(string owner)
+    {
+        if (owner.Length == 0)
+        {
+            throw new ArgumentException("An account needs an owner.", nameof(owner));
+        }
+
+        Owner = owner;
+    }
+
+    public string Owner { get; }
+
+    public virtual string Greeting() => "Hello, " + Owner;
+}
+```
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L34-L51' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-throwing-target' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: mocks-class-constructor-throws -->
+<a id='snippet-mocks-class-constructor-throws'></a>
+```cs
+var error = ThrowsExactly<ArgumentException>(() => Mock.Of<Account>(MockOptions.NoBase, ""));
+
+Verify(error.ParamName == "owner");
+Verify(Mock.Of<Account>("Ana").Greeting() == "Hello, Ana");
+```
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L117-L122' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-throws' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The first call passes [`MockOptions.NoBase`](#turn-the-base-calls-off). The options passed to `Mock.Of<T>()` belong to the mock it creates. A failed `Mock.Of<T>()` drops them, so the next mock gets only its own options and `Greeting` calls the base member.
 
 ## Turn the base calls off
 
@@ -112,7 +161,7 @@ Verify(taxes.TaxOn(100m) == 0m);
 Verify(taxes.Gross(100m) == 100m);
 Verify(taxes.Rate == 0.2m);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L75-L81' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-no-base' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L94-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-no-base' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 With `NoBase`, each member the mock overrides answers as an interface mock does, with a setup or an auto-value. The constructor still runs, so `Rate` is set. `NoBase` applies to the calls the base constructor makes too:
@@ -125,7 +174,7 @@ var report = Mock.Of<Report>(MockOptions.NoBase, "Sales");
 Verify(report.Heading == "");
 report.Received(1).Describe("Sales");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L87-L92' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-calls' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L106-L111' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-calls' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## What a class mock overrides
