@@ -192,7 +192,7 @@ Verify(IsSorted(prices));
 | ID | Severity | Reports |
 |---|---|---|
 | VG0001 | Error | `.WithMessage` or `.Because` outside a method that tier 3 rewrites |
-| VG0002 | Warning | `Verify` on a constant, such as `Verify(true)` |
+| VG0002 | Warning | `Verify` on a condition that has only literals, such as `Verify(true)`. A condition that reads a `const`, an enum member, `nameof` or `sizeof` is not reported. |
 | VG0003 | Warning | A side effect in the condition, such as `i++` or an assignment |
 | VG0004 | Warning | `==` on `float` or `double`. The fix uses `Approx`. |
 | VG0005 | Info | A `[Verify]` method in a type that is not `partial`, with a code fix that adds `partial` up the chain |

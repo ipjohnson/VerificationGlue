@@ -199,11 +199,12 @@
     },
     {
       "id": "VERIFY-011",
-      "contract": "VG0002 warns about a constant condition, and VG0003 about a condition with a side effect. Plain conditions report nothing.",
+      "contract": "VG0002 warns about a condition that has only literals, and VG0003 about a condition with a side effect. Plain conditions and constant conditions that read a named constant report nothing.",
       "source": "docs/guide/getting-started-verify.md#build-warnings",
       "support": "supported",
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0002_reports_a_constant_condition",
+        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0002_reports_a_condition_of_literals",
+        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.A_constant_condition_that_reads_a_named_constant_reports_nothing",
         "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0003_reports_a_side_effect",
         "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.Plain_conditions_report_nothing"
       ]

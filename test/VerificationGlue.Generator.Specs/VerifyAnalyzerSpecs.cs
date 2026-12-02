@@ -12,8 +12,9 @@ public class VerifyAnalyzerSpecs
     [VerifyTest]
     [Row("Verify(true);", "true", "true")]
     [Row("Verify(false, $\"never {1}\");", "false", "false")]
-    [Row("const int Limit = 3; Verify(Limit > 2);", "Limit > 2", "true")]
-    public void VG0002_reports_a_constant_condition(string body, string condition, string value)
+    [Row("Verify(1 + 1 == 2);", "1 + 1 == 2", "true")]
+    [Row("Verify(\"a\" == \"b\");", "\"a\" == \"b\"", "false")]
+    public void VG0002_reports_a_condition_of_literals(string body, string condition, string value)
     {
         var diagnostic = Assert.Single(Analyze(body));
 
@@ -57,6 +58,18 @@ public class VerifyAnalyzerSpecs
     [Row("double total = 0.1 + 0.2; Verify(System.Math.Abs(total - 0.3) < 0.000001);")]
     [Row("var attempts = 0; attempts++; Verify(attempts == 1);")]
     public void Plain_conditions_report_nothing(string body)
+    {
+        Assert.Empty(Analyze(body));
+    }
+
+    [VerifyTest]
+    [Row("const int Limit = 3; Verify(Limit > 2);")]
+    [Row("const string Name = \"total\"; Verify(Name == \"total\", $\"name {1}\");")]
+    [Row("Verify(int.MaxValue > 0);")]
+    [Row("Verify((int)System.DayOfWeek.Monday == 1);")]
+    [Row("Verify(nameof(System.DateTime.Now) == \"Now\");")]
+    [Row("Verify(sizeof(long) == 8);")]
+    public void A_constant_condition_that_reads_a_named_constant_reports_nothing(string body)
     {
         Assert.Empty(Analyze(body));
     }
