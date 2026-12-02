@@ -676,7 +676,8 @@ internal static class TestDiscovery
             names.Aliases,
             SkipConditionReader.Read(method, compilation).Select(result => result.Use).ToArray(),
             method.GetAttributes().Concat(method.ContainingType.GetAttributes())
-                .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.ExplicitAttribute));
+                .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.ExplicitAttribute),
+            TimeLimit(method, compilation));
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }
@@ -709,6 +710,31 @@ internal static class TestDiscovery
             Strings(type.GetAttributes(), KnownTypes.RunAfterAttribute),
             byClass ? [classKey, .. resources.Where(key => key != classKey)] : resources);
     }
+
+    /// <summary>
+    /// The narrowest <c>[TimeLimit]</c> of <paramref name="method"/>: the method's, the class's, then the
+    /// assembly's. Null when none applies, when the narrowest is 0, or when it is negative, which VGT0014 reports.
+    /// </summary>
+    public static TimeLimitModel? TimeLimit(IMethodSymbol method, Compilation compilation)
+    {
+        var type = method.ContainingType;
+        var (attribute, source) =
+            FindLast(method.GetAttributes(), KnownTypes.TimeLimitAttribute) is { } onMethod ? (onMethod, type.ToDisplayString() + "." + method.Name)
+            : FindLast(type.GetAttributes(), KnownTypes.TimeLimitAttribute) is { } onClass ? (onClass, type.ToDisplayString())
+            : (FindLast(compilation.Assembly.GetAttributes(), KnownTypes.TimeLimitAttribute), "the assembly " + compilation.AssemblyName);
+        return attribute is not null && Milliseconds(attribute) is > 0 and var milliseconds
+            ? new TimeLimitModel(milliseconds, source)
+            : null;
+    }
+
+    private static int? Milliseconds(AttributeData attribute) =>
+        attribute.ConstructorArguments.Length == 1 && attribute.ConstructorArguments[0].Value is int milliseconds ? milliseconds : null;
+
+    /// <summary>The <c>[TimeLimit]</c> attributes whose value is negative, on a method, a class or the assembly.</summary>
+    public static IEnumerable<AttributeData> NegativeTimeLimits(IEnumerable<AttributeData> attributes) =>
+        attributes.Where(attribute =>
+            attribute.AttributeClass?.ToDisplayString() == KnownTypes.TimeLimitAttribute &&
+            Milliseconds(attribute) < 0);
 
     /// <summary>The start of the resource key that <c>[assembly: RunClassTestsOneAtATime]</c> gives each test.</summary>
     private const string ClassKeyPrefix = "class:";

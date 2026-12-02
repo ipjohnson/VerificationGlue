@@ -118,6 +118,15 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0013.md");
 
+    public static readonly DiagnosticDescriptor NegativeTimeLimit = new(
+        id: "VGT0014",
+        title: "A time limit is negative",
+        messageFormat: "The [TimeLimit] on {0} is {1} ms. A time limit is 0 for no limit or a positive number of milliseconds.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0014.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

@@ -301,6 +301,8 @@ Each attempt has the full limit. A timed-out attempt is a failed attempt, so `[R
 
 ## Delivery
 
+`[TimeLimit]` is built: the attribute, the descriptor fields, VGT0014 for a negative limit, the linked token, the paused clock, the 2-second wait, the timed cleanup, the tasks left running, `TimeoutTestNodeStateProperty`, `TestContext.TimeLimit`, no limit under a debugger, the lifecycle specs for a time limit and the [lifecycle guide](../guide/test-lifecycle.md#time-limits) section. `--vg-time-limit`, `[Retry]`, `[Repeat]`, the hardening cases and the CI guide section are not built yet.
+
 - [ ] `TimeLimitAttribute`, `RetryAttribute` and `RepeatAttribute`, the descriptor fields the generator writes, and the analyzer with its diagnostic page.
 - [ ] The linked token, the clock that stops while the test waits for a shared scope, the thread pool task for a test with a limit, the 2-second wait at the limit, the timed cleanup after a timeout, and the tasks left running.
 - [ ] `TimeoutTestNodeStateProperty` for a timed-out test, and `RetryAttemptProperty` on each attempt.

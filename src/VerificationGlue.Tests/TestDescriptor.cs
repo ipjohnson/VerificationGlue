@@ -65,6 +65,8 @@ public sealed class TestDescriptor
     /// the runner asks them: the cheapest first.
     /// </param>
     /// <param name="isExplicit">True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</param>
+    /// <param name="timeLimit">The milliseconds of the narrowest <c>[TimeLimit]</c>, or 0 for no limit.</param>
+    /// <param name="timeLimitSource">Where that <c>[TimeLimit]</c> is, as the timeout's message names it.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -93,8 +95,12 @@ public sealed class TestDescriptor
         bool takesNoContainer = false,
         bool exclusive = false,
         TestSkipCondition[]? skipConditions = null,
-        bool isExplicit = false)
+        bool isExplicit = false,
+        int timeLimit = 0,
+        string? timeLimitSource = null)
     {
+        TimeLimit = timeLimit;
+        TimeLimitSource = timeLimitSource ?? "";
         _method = method;
         IsExplicit = isExplicit;
         SkipConditions = skipConditions ?? [];
@@ -203,6 +209,12 @@ public sealed class TestDescriptor
     /// <summary>True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</summary>
     public bool IsExplicit { get; }
 
+    /// <summary>The milliseconds of the narrowest <c>[TimeLimit]</c>, or 0 for no limit.</summary>
+    public int TimeLimit { get; }
+
+    /// <summary>Where the narrowest <c>[TimeLimit]</c> is: the method, the class or the assembly.</summary>
+    public string TimeLimitSource { get; }
+
     /// <summary>The full name of <see cref="TestClass"/>, with <c>+</c> between nested types.</summary>
     internal string FullTypeName => Namespace.Length == 0 ? TypeName : Namespace + "." + TypeName;
 
@@ -234,7 +246,8 @@ public sealed class TestDescriptor
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
-            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions], IsExplicit)
+            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions], IsExplicit,
+            TimeLimit, TimeLimitSource)
         {
             SourceFailure = failure,
         };

@@ -19,7 +19,7 @@ namespace VerificationGlue.Tests.Generator;
 /// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
 /// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), VerificationGlue
 /// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012), and skip condition types
-/// that do not fit the shape the generated code calls (VGT0013).
+/// that do not fit the shape the generated code calls (VGT0013), and negative <c>[TimeLimit]</c> values (VGT0014).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
@@ -27,7 +27,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
             Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock,
-            Diagnostics.SkipConditionMismatch];
+            Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -136,9 +136,12 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 }
 
                 Check(method.ContainingType.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(method.ContainingType, compilation));
+                ReportNegativeTimeLimits(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, reported, symbol);
+                ReportNegativeTimeLimits(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), reported, symbol);
                 if (Interlocked.Exchange(ref assemblyChecked, 1) == 0)
                 {
                     Check(compilation.Assembly.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(compilation));
+                    ReportNegativeTimeLimits(compilation.Assembly.GetAttributes(), "the assembly " + compilation.AssemblyName, reported, symbol);
                 }
             }, SymbolKind.Method);
 
@@ -163,6 +166,23 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 ReportCycles(waits.Keys, groups, end.ReportDiagnostic);
             });
         });
+    }
+
+    /// <summary>Reports each negative <c>[TimeLimit]</c> in <paramref name="attributes"/> once (VGT0014).</summary>
+    private static void ReportNegativeTimeLimits(
+        IEnumerable<AttributeData> attributes,
+        string target,
+        ConcurrentDictionary<SyntaxReference, byte> reported,
+        SymbolAnalysisContext symbol)
+    {
+        foreach (var attribute in TestDiscovery.NegativeTimeLimits(attributes))
+        {
+            if (attribute.ApplicationSyntaxReference is { } syntax && reported.TryAdd(syntax, 0))
+            {
+                symbol.ReportDiagnostic(Diagnostic.Create(
+                    Diagnostics.NegativeTimeLimit, syntax.GetSyntax(symbol.CancellationToken).GetLocation(), target, attribute.ConstructorArguments[0].Value));
+            }
+        }
     }
 
     /// <summary>

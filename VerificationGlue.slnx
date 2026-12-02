@@ -56,6 +56,7 @@
     <Project Path="samples/TestsScheduling/TestsScheduling.csproj" />
     <Project Path="samples/TestsSkipping/TestsSkipping.csproj" />
     <Project Path="samples/TestsSkippingConditions/TestsSkippingConditions.csproj" />
+    <Project Path="samples/TestsTimeLimits/TestsTimeLimits.csproj" />
     <Project Path="samples/VerifyInMSTest/VerifyInMSTest.csproj" />
     <Project Path="samples/VerifyInNUnit/VerifyInNUnit.csproj" />
     <Project Path="samples/VerifyInTUnit/VerifyInTUnit.csproj" />

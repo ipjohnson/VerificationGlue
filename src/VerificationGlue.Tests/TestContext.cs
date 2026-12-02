@@ -51,8 +51,14 @@ public sealed class TestContext
     /// <summary>True from the start of the test until it ends, after its scope and container are disposed.</summary>
     public bool IsRunning => _running;
 
-    /// <summary>Cancelled when the run is cancelled. A <see cref="System.Threading.CancellationToken"/> test parameter receives it.</summary>
+    /// <summary>
+    /// Cancelled when the run is cancelled, or when the test runs past its <see cref="TimeLimit"/>. A
+    /// <see cref="System.Threading.CancellationToken"/> test parameter receives it.
+    /// </summary>
     public CancellationToken CancellationToken { get; }
+
+    /// <summary>The test's time limit from the narrowest <see cref="TimeLimitAttribute"/>, or null when none applies.</summary>
+    public TimeSpan? TimeLimit { get; internal init; }
 
     /// <summary>
     /// The attributes of the assembly, the class and the method, in that order, except attributes

@@ -32,6 +32,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private readonly int _maxParallel;
     /// <summary>The value of <c>--results-directory</c>, or MTP's default.</summary>
     private readonly string _resultsDirectory;
+    private readonly LeftRunningTasks _leftRunning = new();
     private IReadOnlyList<TestDescriptor> _tests = [];
 
     public TestFramework(TrxCapability trx, string resultsDirectory, TestSelection? selection = null, IOutputDevice? outputDevice = null, int maxParallel = 0)
@@ -41,6 +42,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         _selection = selection;
         _outputDevice = outputDevice;
         _maxParallel = maxParallel;
+        _leftRunning.OnFailure = (uid, failure) => _ = DisplayAsync(
+            $"{uid} failed after its result was published, in code that ran past its time limit. The test run summary does not count this failure.\n  " +
+            $"{failure.GetType().Name}: {failure.Message}\n{failure.StackTrace}");
     }
 
     /// <summary>
@@ -102,8 +106,19 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         return new CreateTestSessionResult { IsSuccess = true };
     }
 
-    public Task<CloseTestSessionResult> CloseTestSessionAsync(CloseTestSessionContext context) =>
-        Task.FromResult(new CloseTestSessionResult { IsSuccess = true });
+    /// <summary>Names the tests whose code ran past their time limit and has not stopped. It ends with the process.</summary>
+    public async Task<CloseTestSessionResult> CloseTestSessionAsync(CloseTestSessionContext context)
+    {
+        if (_leftRunning.StillRunning() is { Count: > 0 } running)
+        {
+            await DisplayAsync("The code of these tests ran past their time limit and is still running. It ends with the process:\n  " + string.Join("\n  ", running));
+        }
+
+        return new CloseTestSessionResult { IsSuccess = true };
+    }
+
+    private Task DisplayAsync(string text) =>
+        _outputDevice?.DisplayAsync(this, new WarningMessageOutputDeviceData(text), CancellationToken.None) ?? Task.CompletedTask;
 
     public async Task ExecuteRequestAsync(ExecuteRequestContext context)
     {
@@ -149,7 +164,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     {
         using var console = TestConsole.Capture();
         var cancellationToken = context.CancellationToken;
-        var runner = new TestRunner(selected, _resultsDirectory, cancellationToken);
+        var runner = new TestRunner(selected, _resultsDirectory, _leftRunning, cancellationToken);
         var scheduled = ScheduledTest.From(selected, _maxParallel);
         var started = new HashSet<TestDescriptor>(ReferenceEqualityComparer.Instance);
         using var slots = _maxParallel > 0 ? new SemaphoreSlim(_maxParallel) : null;
@@ -270,8 +285,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     }
 
     /// <summary>
-    /// Passed with no failures. Otherwise failed when the first failure is a <see cref="VerifyException"/>
-    /// and an error for any other exception. More than one failure is reported as one, with every message.
+    /// Passed with no failures. Otherwise timed out when the first failure is a <see cref="TestTimeLimitException"/>,
+    /// failed when it is a <see cref="VerifyException"/> and an error for any other exception. More than one
+    /// failure is reported as one, with every message.
     /// </summary>
     private static (TestNodeStateProperty State, Exception? Failure) State(IReadOnlyList<Exception> failures)
     {
@@ -281,6 +297,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         }
 
         var failure = failures.Count == 1 ? failures[0] : new TestFailuresException(failures);
+        if (failures[0] is TestTimeLimitException timeout)
+        {
+            return (new TimeoutTestNodeStateProperty(failure, failure.Message) { Timeout = timeout.Limit }, failure);
+        }
+
         return failures[0] is VerifyException
             ? (new FailedTestNodeStateProperty(failure, failure.Message), failure)
             : (new ErrorTestNodeStateProperty(failure, failure.Message), failure);

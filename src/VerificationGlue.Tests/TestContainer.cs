@@ -125,6 +125,9 @@ public sealed class TestContainerContext
     /// <summary>The output of the test that the container is built for.</summary>
     public ITestOutput Output { get; }
 
-    /// <summary>Cancelled when the run is cancelled.</summary>
+    /// <summary>
+    /// Cancelled when the run is cancelled. The context of a test's own container, or of its child of a
+    /// shared container, has the test's token, which is also cancelled at the test's time limit.
+    /// </summary>
     public CancellationToken CancellationToken { get; }
 }

@@ -227,7 +227,8 @@ public class UnresolvedAttributeSpecs
         var descriptor = Assert.Single(descriptors);
         var selected = Array.CreateInstance(descriptorType, 1);
         selected.SetValue(descriptor, 0);
-        var runner = Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), CancellationToken.None])!;
+        var leftRunning = Activator.CreateInstance(assembly.GetType("VerificationGlue.Tests.LeftRunningTasks", throwOnError: true)!)!;
+        var runner = Activator.CreateInstance(runnerType, [selected, Path.GetTempPath(), leftRunning, CancellationToken.None])!;
 
         var task = (Task)runnerType.GetMethod("RunAsync")!.Invoke(runner, [descriptor])!;
         await task;

@@ -133,7 +133,21 @@ public class RunnerSpecs
     ];
 
     /// <summary>The fixture's explicit tests. Discovery lists them, and a run with no filter leaves them out.</summary>
-    internal static readonly string[] Explicit = ["Seeds_the_database", "Rebuilds_the_index"];
+    internal static readonly string[] Explicit =
+    [
+        "Seeds_the_database",
+        "Rebuilds_the_index",
+        "Is_cancelled_at_its_limit",
+        "Blocks_past_its_limit",
+        "Never_stops",
+        "Finishes_within_its_limit",
+        "Runs_after_the_others_time_out",
+        "Uses_the_class_limit",
+        "Turns_off_the_class_limit",
+        "Fails_at_its_limit_and_cleans_up",
+        "Hangs_in_its_cleanup",
+        "Times_out_in_its_setup",
+    ];
 
     [Fact]
     public void Discovers_every_test()

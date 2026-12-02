@@ -269,6 +269,12 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("isExplicit", Ex.True));
         }
 
+        if (method.TimeLimit is { } limit)
+        {
+            arguments.Add(Ex.Named("timeLimit", Ex.Int(limit.Milliseconds)));
+            arguments.Add(Ex.Named("timeLimitSource", Ex.Str(limit.Source)));
+        }
+
         return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));
     }
 
