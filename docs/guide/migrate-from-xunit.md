@@ -721,7 +721,7 @@ The `xunit.v3.assert` package holds `Assert` without the xunit runner. Reference
 ```props
 <PackageReference Include="xunit.v3.assert" />
 ```
-<sup><a href='/test/Directory.Build.props#L59-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-keep-assert' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/Directory.Build.props#L65-L67' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-keep-assert' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Assert` is in the `Xunit` namespace, so keep `using Xunit;`. A failed `Assert` fails the test as it did on xunit. To move the checks to `Verify` later, follow [Migrate from xunit Assert](migrate-from-xunit-assert.md).

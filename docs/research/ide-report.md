@@ -8,7 +8,7 @@ The test host side passes on MTP 2.5.3 and on the MTP 3 preview. The same genera
 
 Rider 2026.2.0.2 passes discovery, run, navigation, breakpoint binding and stepping on the copies. It needs Testing Platform support turned on and a reference to `Microsoft.Testing.Platform.MSBuild`. Visual Studio was not run, because the spike machine runs macOS. VS Code was not run, because C# Dev Kit is not installed on the spike machine and the user ended the IDE checks after Rider. The details are in [IDE results](#ide-results).
 
-Tier 3 stays opt-in. Two advertised IDEs have no debugging result, and the cold-build budget has no user approval yet. Missing approval is not a pass.
+Tier 3 is on by default. The owner decided this on 2026-12-02. The decision overrides the Phase 0 gates, which kept tier 3 opt-in while Visual Studio and VS Code had no debugging result and the cold-build budget had no approval. Neither gate has passed since. To debug a `[Verify]` method in Visual Studio or VS Code, build with `-p:VerificationGlueRewrite=false`, which turns tier 3 off.
 
 On 2026-12-01 the real framework passed the same host checks on `samples/TestsGettingStarted`, with tier 3 off and on. The owner decided not to run the Visual Studio and VS Code checks, so both stay unchecked and the guide applies their fallbacks. The details are in [Product results](#product-results).
 
@@ -31,15 +31,15 @@ The IDE rows record the version that ran each check. A result taken on another v
 
 ## Fallbacks
 
-These were written before any IDE check ran. They say what the docs promise for an IDE when a check fails there. The IDE setup in `docs/guide/getting-started-tests.md`, which `tests.md` Phase 1 adds, repeats the fallback for every IDE that fails.
+These were written before any IDE check ran. They say what the docs promise for an IDE when a check fails there. The IDE setup in `docs/guide/getting-started-tests.md`, which `tests.md` Phase 1 adds, repeats the fallback for every IDE that fails. Each row first also kept tier 3 opt-in. The owner's decision of 2026-12-02 made tier 3 on by default, so the debugging fallback is now the property alone.
 
 | IDE | Discovery or run fails | Navigation fails | Breakpoints or stepping in a `__Verified` copy fail |
 |---|---|---|---|
-| Visual Studio | The docs support that version through `dotnet test` and the test executable only. Test Explorer is listed as unsupported for it. | The docs say that Test Explorer cannot open the test source in that version. Discovery and run stay supported. | The setup page names Visual Studio. It documents the MSBuild property that switches tier 3 as the way to debug there. Tier 3 stays opt-in. |
-| Rider | The docs support that version through `dotnet test`, the test executable, and a run configuration that starts the test executable. The unit test window is listed as unsupported. | The docs say that the unit test window cannot open the test source in that version. | The setup page names Rider and documents the same property. Tier 3 stays opt-in. |
-| VS Code with C# Dev Kit | The docs support `dotnet test` in the terminal and a `launch.json` that starts the test executable. The Testing view is listed as unsupported. | The docs say that the Testing view cannot open the test source in that version. | The setup page names VS Code and documents the same property. Tier 3 stays opt-in. |
+| Visual Studio | The docs support that version through `dotnet test` and the test executable only. Test Explorer is listed as unsupported for it. | The docs say that Test Explorer cannot open the test source in that version. Discovery and run stay supported. | The setup page names Visual Studio. It documents building with `-p:VerificationGlueRewrite=false` as the way to debug there. |
+| Rider | The docs support that version through `dotnet test`, the test executable, and a run configuration that starts the test executable. The unit test window is listed as unsupported. | The docs say that the unit test window cannot open the test source in that version. | The setup page names Rider and documents the same property. |
+| VS Code with C# Dev Kit | The docs support `dotnet test` in the terminal and a `launch.json` that starts the test executable. The Testing view is listed as unsupported. | The docs say that the Testing view cannot open the test source in that version. | The setup page names VS Code and documents the same property. |
 
-The property that switches tier 3 is `VerificationGlueRewrite`, from `verification-glue.md` Phase 2. The setup page that `tests.md` Phase 1 adds documents that name.
+The property that switches tier 3 is `VerificationGlueRewrite`, from `verification-glue.md` Phase 2. Tier 3 is on unless it is `false`. The setup page that `tests.md` Phase 1 adds documents that name.
 
 Hot Reload has its own section in the results. A Hot Reload failure is documented as a limitation and does not block the default.
 
@@ -165,7 +165,7 @@ Date: 2026-12-01. These checks run the real `VerificationGlue.Tests` framework a
 
 ### Host
 
-Each row ran with `VerificationGlueRewrite` unset and again with it set to `true` **(verified)**.
+Each row ran with tier 3 off and again with tier 3 on **(verified)**. On 2026-12-01 tier 3 was off by default, so the off run left `VerificationGlueRewrite` unset and the on run set it to `true`.
 
 | Check | Tier 3 off | Tier 3 on |
 |---|---|---|
@@ -204,7 +204,7 @@ The host rows above are what both IDEs depend on. Visual Studio and C# Dev Kit s
 
 - Line numbers are part of every `#line` span, so an edit above a method changes its copy. `verification-glue.md` already accounts for this in the cold-build benchmark **(inference)**.
 - The capture locals `__v0` and `__v1` show in the locals window while their `Verify` line is current **(verified from the PDB scopes)**. Debuggers hide compiler-generated names such as `<>s__1`, which C# source cannot declare **(inference)**.
-- Visual Studio Test Explorer and the VS Code Testing view are not checked on the real framework. The guide supports `dotnet test`, `dotnet run` and the test executable in both, and tells users to leave `VerificationGlueRewrite` unset to debug there. Running `spikes/ide/product-checks.md` in each IDE lifts this limit.
+- Visual Studio Test Explorer and the VS Code Testing view are not checked on the real framework. The guide supports `dotnet test`, `dotnet run` and the test executable in both, and tells users to build with `-p:VerificationGlueRewrite=false` to debug there. Running `spikes/ide/product-checks.md` in each IDE lifts this limit.
 - The generator's line-only `#line` directives give the `if` of a `Verify` the columns of the generated text **(verified from the PDB)**. A debugger highlights the original line from the `Verify` to the end of the line **(inference)**.
 - The spike's copies are hand-written. The tier 3 generator in Phase 2 must produce the same sequence points, and its tests should compare `PdbCheck` output.
 

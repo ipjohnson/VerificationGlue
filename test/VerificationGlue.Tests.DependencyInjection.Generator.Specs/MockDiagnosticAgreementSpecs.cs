@@ -140,7 +140,8 @@ public class MockDiagnosticAgreementSpecs
 
         var driver = CSharpGeneratorDriver.Create(
                 [.. DependencyModulesGenerators.Value, new TestGenerator().AsSourceGenerator(), new MockGenerator().AsSourceGenerator()],
-                parseOptions: GeneratorHarness.ParseOptions)
+                parseOptions: GeneratorHarness.ParseOptions,
+                optionsProvider: GeneratorHarness.TierTwo)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, CancellationToken.None);
 
         var analyzers = output

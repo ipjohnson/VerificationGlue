@@ -253,17 +253,17 @@ public class LambdaAnalyzerSpecs
     {
         public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(rewrite, severity);
 
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Values(false, null);
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Values(null, null);
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Values(false, null);
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Values(null, null);
 
-        private sealed class Values(bool rewrite, string? severity) : AnalyzerConfigOptions
+        private sealed class Values(bool? rewrite, string? severity) : AnalyzerConfigOptions
         {
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
                 value = key switch
                 {
-                    "build_property.VerificationGlueRewrite" when rewrite => "true",
+                    "build_property.VerificationGlueRewrite" when rewrite is { } on => on ? "true" : "false",
                     LambdaAnalyzer.SeverityProperty => severity,
                     _ => null,
                 };
