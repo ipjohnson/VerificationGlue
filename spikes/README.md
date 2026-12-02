@@ -46,6 +46,16 @@ It proved:
 
 The IDE results are recorded in the report.
 
+## `mtp2/`
+
+The MTP 2.5.3 build check from `docs/research/mtp-2-report.md`. Unlike the other spikes, it is a patch to the repository and not a project of its own. `mtp2.patch` moves the product to MTP 2.5.3 from nuget.org, `MtpProbe` is a test project with one test per result kind, and `compare.sh` and `ci-steps.sh` run the checks. `mtp2/README.md` says how to apply the patch and repeat them.
+
+It proved:
+
+- The product builds on MTP 2.5.3 with no source change and no new warning.
+- Every test step of CI passes on MTP 2.5.3 on macOS arm64.
+- The user-visible behaviour the report compares is the same on both versions, apart from the differences it lists.
+
 ## `mocks/`
 
 The mock spike from `docs/research/mocking-report.md`. `src/Glue.Mocks` is the 633-line runtime and `src/Glue.Mocks.Generator` is the 887-line generator.
