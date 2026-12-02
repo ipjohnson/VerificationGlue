@@ -31,6 +31,25 @@ public abstract class Report
 }
 #endregion
 
+#region mocks-class-throwing-target
+public class Account
+{
+    public Account(string owner)
+    {
+        if (owner.Length == 0)
+        {
+            throw new ArgumentException("An account needs an owner.", nameof(owner));
+        }
+
+        Owner = owner;
+    }
+
+    public string Owner { get; }
+
+    public virtual string Greeting() => "Hello, " + Owner;
+}
+#endregion
+
 public class ClassMocks
 {
     [Fact]
@@ -89,6 +108,17 @@ public class ClassMocks
 
         Verify(report.Heading == "");
         report.Received(1).Describe("Sales");
+        #endregion
+    }
+
+    [Fact]
+    public void An_exception_from_the_base_constructor_is_not_wrapped()
+    {
+        #region mocks-class-constructor-throws
+        var error = ThrowsExactly<ArgumentException>(() => Mock.Of<Account>(MockOptions.NoBase, ""));
+
+        Verify(error.ParamName == "owner");
+        Verify(Mock.Of<Account>("Ana").Greeting() == "Hello, Ana");
         #endregion
     }
 }

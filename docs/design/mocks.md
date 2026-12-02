@@ -480,7 +480,7 @@ When done, users can mock classes and use the remaining NSubstitute features.
 
 Needs: Phase 1, and the issue mining from Phase 2 for the `ref struct` decision. Nothing from the other packages.
 
-- [x] Classes with virtual members, calling the base by default, and VGM0006. Constructor arguments and VGM0008 came with them. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/ClassMocks.cs`, and the shapes in `test/VerificationGlue.Mocks.Generator.Specs/Shapes/Classes.cs` and `ClassRefusals.cs`.
+- [x] Classes with virtual members, calling the base by default, and VGM0006. Constructor arguments and VGM0008 came with them. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/ClassMocks.cs`, and the shapes in `test/VerificationGlue.Mocks.Generator.Specs/Shapes/Classes.cs` and `ClassRefusals.cs`. `samples/MocksAot` runs class mocks under Native AOT and on the JIT in `eng/pack-and-consume.sh`.
 - [x] `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs` and `ThrowsAsync`.
 - [x] `Received.InOrder`, as [Order of calls across mocks](#order-of-calls-across-mocks) describes. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs`, the comparison cases in `test/NSubstituteComparison/Cases/CallOrder.cs`, and the guide is [Check the order of calls across mocks](../guide/check-the-order-of-calls.md).
 - [ ] The `ref struct` decision below.

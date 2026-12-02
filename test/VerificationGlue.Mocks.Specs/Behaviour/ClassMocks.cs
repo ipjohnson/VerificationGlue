@@ -89,6 +89,21 @@ public abstract class Shape
     public virtual string Describe() => Name + " with area " + Area();
 }
 
+/// <summary>A class whose constructor throws after it made a virtual call.</summary>
+public class Guarded
+{
+    public Guarded(bool fail)
+    {
+        Check();
+        if (fail)
+        {
+            throw new InvalidOperationException("The constructor failed.");
+        }
+    }
+
+    public virtual string Check() => "base";
+}
+
 public class ClassMocks
 {
     [VerifyTest]
@@ -193,6 +208,29 @@ public class ClassMocks
         Assert.Equal(1, prices.BasePriceCalls);
         Assert.Empty(((IMock)prices).Adapter.ReceivedCalls());
         Assert.Equal(5m, prices.Price("a"));
+        Assert.Equal(1, prices.BasePriceCalls);
+    }
+
+    [VerifyTest]
+    public async Task A_plain_setup_on_a_member_whose_base_member_calls_another_binds_to_the_inner_call()
+    {
+        var prices = Mock.Of<PriceList>("USD", 2m);
+
+        prices.PriceAsync("ab").Returns(9m);
+
+        Assert.Equal(0m, prices.Price("ab"));
+        Assert.Equal(0m, await prices.PriceAsync("ab"));
+    }
+
+    [VerifyTest]
+    public async Task A_typed_setup_on_a_member_whose_base_member_calls_another_binds_to_that_member()
+    {
+        var prices = Mock.Of<PriceList>("USD", 2m);
+
+        prices.Setup().PriceAsync("ab").Returns(9m);
+
+        Assert.Equal(9m, await prices.PriceAsync("ab"));
+        Assert.Equal(4m, prices.Price("ab"));
         Assert.Equal(1, prices.BasePriceCalls);
     }
 
@@ -306,6 +344,16 @@ public class ClassMocks
         Assert.Equal("", square.Description);
         square.Received(1).Describe();
         square.DidNotReceive().Area();
+    }
+
+    [VerifyTest]
+    public void An_exception_from_the_base_constructor_is_not_wrapped_and_drops_the_options()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() => Mock.Of<Guarded>(MockOptions.NoBase, true));
+        var next = Mock.Of<Guarded>(false);
+
+        Assert.Equal("The constructor failed.", error.Message);
+        Assert.Equal("base", next.Check());
     }
 
     [VerifyTest]

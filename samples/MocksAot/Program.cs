@@ -138,6 +138,47 @@ clock.Now.Returns(new DateTime(2026, 11, 17));
 Check(clock.Now == new DateTime(2026, 11, 17), "Mock.Of<T>() in a generic helper with [assembly: GenerateMock]");
 Check(MockRegistry.Create(typeof(ICalculator)) is ICalculator, "MockRegistry.Create(Type)");
 
+var taxes = Mock.Of<TaxTable>(0.2m);
+Check(taxes.TaxOn(100m) == 20m && taxes.Gross(100m) == 120m, "A class mock calls the base member when no setup answers");
+Check(await taxes.TaxOnAsync(10m) == 2m, "A class mock returns the base task when no setup answers");
+taxes.Setup().TaxOn(100m).Returns(5m);
+taxes.TaxOn(10m).Returns(1m);
+taxes.Setup().TaxOnAsync(1m).Returns(9m);
+Check(taxes.Gross(100m) == 105m && taxes.Gross(10m) == 11m && taxes.Gross(50m) == 60m, "A setup replaces the base member for the arguments it matches");
+Check(await taxes.TaxOnAsync(1m) == 9m, "Returns on a Task<decimal> member of a class mock");
+Check(taxes.Calls().TaxOn(100m) == 3, "Calls() counts the calls on the setup path and the base path");
+taxes.Received(1).TaxOn(50m);
+Check(taxes.Echo(4) == 4 && taxes.Echo("a") == "a", "A generic virtual member calls the base member");
+
+var report = Mock.Of<Report>("Sales");
+Check(report.Heading == "Sales (0 rows)", "A call from the base constructor reaches the mock, and an abstract member returns an auto-value");
+report.Received(1).Describe("Sales");
+report.Rows().Returns(3);
+Check(report.Describe("Sales") == "Sales (3 rows)", "A setup on an abstract member");
+
+var quiet = Mock.Of<Report>(MockOptions.NoBase, "Sales");
+Check(quiet.Heading == "", "NoBase applies to the calls the base constructor makes");
+quiet.Received(1).Describe("Sales");
+quiet.DidNotReceive().Rows();
+var noBaseTaxes = Mock.Of<TaxTable>(MockOptions.NoBase, 0.2m);
+Check(noBaseTaxes.TaxOn(100m) == 0m && noBaseTaxes.Rate == 0.2m, "NoBase answers with an auto-value and the constructor still runs");
+
+Exception? thrown = null;
+try
+{
+    Mock.Of<Account>(MockOptions.NoBase, "");
+}
+catch (Exception error)
+{
+    thrown = error;
+}
+
+Check(thrown is ArgumentException { ParamName: "owner" }, "An exception from the base constructor is not wrapped");
+Check(Mock.Of<Account>("Ana").Greeting() == "Hello, Ana", "A failed Mock.Of<T>() drops its options");
+object?[] wrongArguments = [5];
+Fails<ArgumentException>(() => Mock.Of<TaxTable>(wrongArguments), "Arguments that no constructor takes");
+Check(MockRegistry.Create(typeof(Account)) is Account { Owner: "nobody" }, "MockRegistry.Create(Type) uses the parameterless constructor of a class");
+
 foreach (var failure in failures)
 {
     Console.Error.WriteLine("MocksAot failed: " + failure);
@@ -192,4 +233,53 @@ public interface ICatalog
 public interface IClock
 {
     DateTime Now { get; }
+}
+
+public class TaxTable(decimal rate)
+{
+    public decimal Rate { get; } = rate;
+
+    public virtual decimal TaxOn(decimal amount) => amount * Rate;
+
+    public virtual Task<decimal> TaxOnAsync(decimal amount) => Task.FromResult(TaxOn(amount));
+
+    public virtual T Echo<T>(T value) => value;
+
+    public decimal Gross(decimal amount) => amount + TaxOn(amount);
+}
+
+public abstract class Report
+{
+    protected Report(string title)
+    {
+        Heading = Describe(title);
+    }
+
+    public string Heading { get; }
+
+    public abstract int Rows();
+
+    public virtual string Describe(string title) => title + " (" + Rows() + " rows)";
+}
+
+public class Account
+{
+    public Account(string owner)
+    {
+        if (owner.Length == 0)
+        {
+            throw new ArgumentException("An account needs an owner.", nameof(owner));
+        }
+
+        Owner = owner;
+    }
+
+    protected Account()
+        : this("nobody")
+    {
+    }
+
+    public string Owner { get; }
+
+    public virtual string Greeting() => "Hello, " + Owner;
 }
