@@ -102,7 +102,7 @@ A guide page lists these cases with what a test can do instead: use a per-test a
 | `AddValue(string name, string value)` | A named value of this test, such as `allocated.bytes` = `48120`. A second value with the same name replaces the first. |
 | `AddFile(string path, string? description = null)` | Copies the file under the results directory now and attaches the copy to the result. |
 
-The file is copied when `AddFile` is called, because the test's cleanup may delete the original. ipjohnson/VerificationGlue#269 builds `AddFile` with console capture. This design adds `AddValue` and the run file.
+The file is copied when `AddFile` is called, because the test's cleanup may delete the original. ipjohnson/VerificationGlue#269 built `AddFile` with console capture. It copies to `files/<test ID>/` under the results directory. This design adds `AddValue` and the run file.
 
 Both throw `InvalidOperationException` once the test has ended. Each attempt of a retried test has its own values and files, as each attempt has its own output in [time-limits-and-attempts.md](time-limits-and-attempts.md#results-and-trx).
 
@@ -115,7 +115,7 @@ Both throw `InvalidOperationException` once the test has ended. Each attempt of 
 
 ### How a file reaches a report
 
-The runner publishes each file as a `FileArtifactProperty` on the test's result. The TRX extension reads `FileArtifactProperty`. ipjohnson/VerificationGlue#269 checks that a TRX report lists the file.
+The runner publishes each file as a `FileArtifactProperty` on the test's result. The TRX extension reads `FileArtifactProperty`, copies the file into its own folder and lists it under `ResultFiles`. `OutputSpecs` checks that a TRX report lists the file.
 
 ### Phases
 
@@ -183,7 +183,7 @@ The order is the base, then the trace and the phases, then the metrics and the l
 
 - The bytes a test allocates in all. It needs the flow counter of ipjohnson/VerificationGlue#245 and adds `allocated.bytes` as a value, so the run file lists the tests that allocate most.
 - The SQL commands a test runs. It needs a spike of `DiagnosticListener` for `Microsoft.Data.SqlClient` and Entity Framework Core.
-- Console output for each test. ipjohnson/VerificationGlue#269 covers it with `AddFile`.
+- Console output for each test. ipjohnson/VerificationGlue#269 built it without an observer: the runner routes `Console.Out` and `Console.Error` to the running test.
 
 ## Not in this design
 

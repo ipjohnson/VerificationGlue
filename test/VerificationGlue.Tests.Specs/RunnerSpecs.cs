@@ -77,6 +77,11 @@ public class RunnerSpecs
         "Skips_one_literal_row(qty: 3)",
         "Skips_one_source_row(region: \"us\")",
         "Skips_one_source_row(region: \"ap\")",
+        "Writes_to_the_console_first",
+        "Writes_to_the_console_second",
+        "Writes_from_a_flow_without_the_test",
+        "Attaches_a_file",
+        "Adds_a_file_after_it_ended",
     ];
 
     internal static readonly string[] Skipped =
@@ -124,6 +129,7 @@ public class RunnerSpecs
         "Instance_fails_to_dispose_after_the_skip",
         .. SkipWhenSpecs.Failing,
         .. UnusedSetupSpecs.Failing,
+        "Adds_a_file_that_does_not_exist",
     ];
 
     /// <summary>The fixture's explicit tests. Discovery lists them, and a run with no filter leaves them out.</summary>

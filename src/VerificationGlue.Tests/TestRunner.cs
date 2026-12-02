@@ -23,23 +23,33 @@ internal sealed class TestRunner
     private readonly Dictionary<Type, Lazy<Task<TestScope>>> _classes = [];
     private readonly List<Lazy<Task<TestScope>>> _openClasses = [];
     private readonly ForwardingOutput _sharedOutput = new();
+    private readonly string _resultsDirectory;
     private Lazy<Task<TestScope>>? _assembly;
 
-    public TestRunner(IEnumerable<TestDescriptor> selected, CancellationToken cancellationToken)
+    /// <param name="selected">The tests of the run.</param>
+    /// <param name="resultsDirectory">The directory that <see cref="TestContext.AddFile"/> copies files under.</param>
+    /// <param name="cancellationToken">Cancelled when the run is cancelled.</param>
+    public TestRunner(IEnumerable<TestDescriptor> selected, string resultsDirectory, CancellationToken cancellationToken)
     {
         _cancellationToken = cancellationToken;
+        _resultsDirectory = resultsDirectory;
         foreach (var test in selected)
         {
             _remaining[test.TestClass] = _remaining.GetValueOrDefault(test.TestClass) + 1;
         }
     }
 
-    /// <summary>Runs one test and returns every failure in the order it happened, with the test's output.</summary>
+    /// <summary>
+    /// Runs one test and returns every failure in the order it happened, with the test's output. What the
+    /// test's flow writes to the console from here on goes to that output.
+    /// </summary>
     public async Task<TestOutcome> RunAsync(TestDescriptor test)
     {
+        var output = new TestOutput();
+        output.Enter();
         if (test.SourceFailure is { } sourceFailure)
         {
-            return new TestOutcome([sourceFailure], "");
+            return Ended([sourceFailure]);
         }
 
         if (test.SkipConditions.Count > 0)
@@ -48,21 +58,19 @@ internal sealed class TestRunner
             {
                 if (await AskAsync(test, SkipConditionLevel.None, null) is { } reason)
                 {
-                    return new TestOutcome([], "", reason);
+                    return Ended([], reason);
                 }
             }
             catch (SkipException skipped)
             {
-                return new TestOutcome([], "", skipped.Reason);
+                return Ended([], skipped.Reason);
             }
             catch (Exception failure)
             {
-                return new TestOutcome([failure], "");
+                return Ended([failure]);
             }
         }
 
-        var output = new TestOutput();
-        _sharedOutput.Target = output;
         var failures = new List<Exception>();
         var checks = VerifyScope.Begin();
         TestScope? scope = null;
@@ -78,7 +86,7 @@ internal sealed class TestRunner
                 [.. TestRegistry.CreateAssemblyAttributes(), .. test.CreateClassAttributes(), .. test.CreateMethodAttributes()],
                 output,
                 _cancellationToken);
-            context = new TestContext(test, scope, _cancellationToken);
+            context = new TestContext(test, scope, output, _resultsDirectory, _cancellationToken);
             context.Enter();
             if (test.SkipConditions.Count > 0 && await AskAsync(test, SkipConditionLevel.Context, context) is { } reason)
             {
@@ -139,10 +147,15 @@ internal sealed class TestRunner
         }
 
         context?.End();
-        _sharedOutput.Target = null;
         var skip = failures.OfType<SkipException>().FirstOrDefault();
         failures.RemoveAll(failure => failure is SkipException);
-        return new TestOutcome(failures, output.ToString(), failures.Count == 0 ? skip?.Reason : null);
+        return Ended(failures, failures.Count == 0 ? skip?.Reason : null);
+
+        TestOutcome Ended(IReadOnlyList<Exception> testFailures, string? skipReason = null)
+        {
+            output.End();
+            return new TestOutcome(testFailures, output, skipReason);
+        }
     }
 
     /// <summary>Disposes the test's class scope when <paramref name="test"/> was its last selected test.</summary>
@@ -569,51 +582,21 @@ internal sealed class TestRunner
     /// <summary>The output of a class or assembly scope, which goes to the test whose code writes to it.</summary>
     private sealed class ForwardingOutput : ITestOutput
     {
-        private readonly AsyncLocal<TestOutput?> _target = new();
-
-        public TestOutput? Target
-        {
-            get => _target.Value;
-            set => _target.Value = value;
-        }
-
-        public void WriteLine(string message) => Target?.WriteLine(message);
+        public void WriteLine(string message) => TestOutput.Current?.WriteLine(message);
     }
 }
 
 /// <summary>
-/// The failures of one test, in the order they happened, and its output. <see cref="SkipReason"/> is
-/// set when the test skipped and nothing failed.
+/// The failures of one test, in the order they happened, and its output and files. <see cref="SkipReason"/>
+/// is set when the test skipped and nothing failed.
 /// </summary>
-internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, string Output, string? SkipReason = null);
+internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput Output, string? SkipReason = null);
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>
 internal sealed record ScopeFailure(TestScope Scope, IReadOnlyList<Exception> Failures);
 
 /// <summary>A test failed because its class or assembly scope failed.</summary>
 internal sealed class TestScopeException(string message, Exception inner) : Exception(message, inner);
-
-/// <summary>Collects a test's output.</summary>
-internal sealed class TestOutput : ITestOutput
-{
-    private readonly StringBuilder _text = new();
-
-    public void WriteLine(string message)
-    {
-        lock (_text)
-        {
-            _text.Append(message).Append('\n');
-        }
-    }
-
-    public override string ToString()
-    {
-        lock (_text)
-        {
-            return _text.ToString();
-        }
-    }
-}
 
 /// <summary>
 /// More than one failure of one test. The message starts with the first failure and lists the rest in

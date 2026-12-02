@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Microsoft.Testing.Platform.Builder;
+using Microsoft.Testing.Platform.Configurations;
 using Microsoft.Testing.Platform.Services;
 
 namespace VerificationGlue.Tests;
@@ -34,6 +35,7 @@ public static class TestApplicationBuilderExtensions
             _ => new TestFrameworkCapabilities(trx),
             (_, services) => new TestFramework(
                 trx,
+                services.GetConfiguration().GetTestResultDirectory(),
                 TestFramework.ReadSelection(services.GetCommandLineOptions()),
                 services.GetOutputDevice(),
                 MaxParallelOption.Read(services.GetCommandLineOptions())));

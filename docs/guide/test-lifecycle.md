@@ -1,6 +1,6 @@
 # Test lifecycle
 
-At the end of this page you know when the runner creates and disposes each scope, container and test class, when it awaits a test class's async setup, how it reports a test that fails more than once, and how it reports a test that skips.
+At the end of this page you know when the runner creates and disposes each scope, container and test class, when it awaits a test class's async setup, how it reports a test that fails more than once, how it reports a test that skips, and where a test's console output and files go.
 
 ## Scopes
 
@@ -224,6 +224,24 @@ A skipped test is not retried. [CI setup with TRX and retries](ci-setup-with-trx
     InvalidOperationException: The connection is already closed.
      at Shop.Database.Dispose() in Database.cs:line 17
   ```
+
+## Console output and files
+
+A test's result holds what the test writes through `ITestOutput`, `Console.Out` and `Console.Error`. The runner sets `Console.Out` and `Console.Error` to its own writers while the run lasts, and restores the previous writers after the run. Each write goes to the test whose code made it, so two tests that run at the same time each get only their own lines. Standard output and `ITestOutput` lines share one text, in the order they were written. Standard error is kept apart.
+
+A write belongs to a test when it runs on the test's async flow. That flow starts before the test's skip conditions and covers the test's scope, the middleware, the test class, the test body, cleanup, and work the test starts with `await`, `Task.Run` or a thread pool item. The first test of a class or of the run also creates the class or assembly scope and builds its shared containers, so what those write goes to that test. A write goes to the console instead when it comes from:
+
+- work that does not carry the test's execution context, such as work started under `ExecutionContext.SuppressFlow()`
+- the disposal of a class or assembly scope, which runs after its last test has ended
+- work the test started that writes after the test has ended
+
+In the TRX file, standard output is in `Output/StdOut` and standard error is in `Output/StdErr`.
+
+`TestContext.AddFile(path, description)` attaches a file to the test's result, such as a screenshot or a log. It copies the file at once to `files/<test ID>/` under the results directory, so the test's cleanup may delete the original. A character of the test ID that is not an ASCII letter, a digit, `.`, `-` or `_` becomes `_` in the folder name. When the folder already has a file of that name, the copy gets `_1`, `_2` and so on before its extension. The runner publishes each copy with the result. The console's run summary lists it, and the TRX report copies it again into its own folder and lists it under the result's `ResultFiles`.
+
+`AddFile` throws `FileNotFoundException` when the file does not exist, which fails the test unless it catches the exception. It throws `InvalidOperationException` after the test has ended. A test takes `TestContext` as a parameter to call it. Code without the parameter uses `TestContext.Current?.AddFile(path)`.
+
+`test/VerificationGlue.Tests.Specs/OutputSpecs.cs` checks these rules against `test/VerificationGlue.Tests.Fixture/OutputTests.cs`.
 
 ## Retries
 

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -29,11 +30,14 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private readonly IOutputDevice? _outputDevice;
     /// <summary>The value of <c>--vg-max-parallel</c>, or 0 when it is not set.</summary>
     private readonly int _maxParallel;
+    /// <summary>The value of <c>--results-directory</c>, or MTP's default.</summary>
+    private readonly string _resultsDirectory;
     private IReadOnlyList<TestDescriptor> _tests = [];
 
-    public TestFramework(TrxCapability trx, TestSelection? selection = null, IOutputDevice? outputDevice = null, int maxParallel = 0)
+    public TestFramework(TrxCapability trx, string resultsDirectory, TestSelection? selection = null, IOutputDevice? outputDevice = null, int maxParallel = 0)
     {
         _trx = trx;
+        _resultsDirectory = resultsDirectory;
         _selection = selection;
         _outputDevice = outputDevice;
         _maxParallel = maxParallel;
@@ -138,12 +142,14 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// Runs <paramref name="selected"/> with the scheduler that <c>[Scheduler&lt;T&gt;]</c> names, or
     /// <see cref="DefaultTestScheduler"/>. A test the scheduler does not run is skipped, and when the
     /// scheduler throws, each test it did not run fails with its exception. With <c>--vg-max-parallel</c>,
-    /// a custom scheduler's call to run a test waits while that many tests run.
+    /// a custom scheduler's call to run a test waits while that many tests run. While it runs, a console
+    /// write from a test's flow goes to that test's result.
     /// </summary>
     private async Task RunAsync(ExecuteRequestContext context, SessionUid session, TestDescriptor[] selected)
     {
+        using var console = TestConsole.Capture();
         var cancellationToken = context.CancellationToken;
-        var runner = new TestRunner(selected, cancellationToken);
+        var runner = new TestRunner(selected, _resultsDirectory, cancellationToken);
         var scheduled = ScheduledTest.From(selected, _maxParallel);
         var started = new HashSet<TestDescriptor>(ReferenceEqualityComparer.Instance);
         using var slots = _maxParallel > 0 ? new SemaphoreSlim(_maxParallel) : null;
@@ -323,8 +329,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         await _outputDevice.DisplayAsync(this, new ErrorMessageOutputDeviceData(text.ToString()), CancellationToken.None);
     }
 
-    private Task Publish(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestNodeStateProperty state, Exception? failure, TimingProperty? timing = null, string? output = null)
+    private Task Publish(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestNodeStateProperty state, Exception? failure, TimingProperty? timing = null, TestOutput? testOutput = null)
     {
+        var output = testOutput?.Text;
+        var error = testOutput?.Error;
         var position = new LinePosition(test.Line, -1);
         var properties = new PropertyBag(
             state,
@@ -353,6 +361,16 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             properties.Add(new StandardOutputProperty(output));
         }
 
+        if (!string.IsNullOrEmpty(error))
+        {
+            properties.Add(new StandardErrorProperty(error));
+        }
+
+        foreach (var file in testOutput?.Files ?? [])
+        {
+            properties.Add(new FileArtifactProperty(new FileInfo(file.Path), Path.GetFileName(file.Path), file.Description));
+        }
+
         if (_trx.IsEnabled)
         {
             properties.Add(new TrxFullyQualifiedTypeNameProperty(test.FullTypeName));
@@ -365,9 +383,20 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                 properties.Add(new TrxExceptionProperty(reason, null));
             }
 
+            var messages = new List<TrxMessage>();
             if (!string.IsNullOrEmpty(output))
             {
-                properties.Add(new TrxMessagesProperty([new StandardOutputTrxMessage(output)]));
+                messages.Add(new StandardOutputTrxMessage(output));
+            }
+
+            if (!string.IsNullOrEmpty(error))
+            {
+                messages.Add(new StandardErrorTrxMessage(error));
+            }
+
+            if (messages.Count > 0)
+            {
+                properties.Add(new TrxMessagesProperty([.. messages]));
             }
         }
 

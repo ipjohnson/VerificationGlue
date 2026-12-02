@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Reflection;
 using System.Threading;
 
@@ -12,12 +13,16 @@ public sealed class TestContext
 
     private readonly TestDescriptor _test;
     private readonly Dictionary<TestParameter, object> _mocks = [];
+    private readonly TestOutput _output;
+    private readonly string _resultsDirectory;
     private volatile bool _running = true;
 
-    internal TestContext(TestDescriptor test, TestScope scope, CancellationToken cancellationToken)
+    internal TestContext(TestDescriptor test, TestScope scope, TestOutput output, string resultsDirectory, CancellationToken cancellationToken)
     {
         _test = test;
         Scope = scope;
+        _output = output;
+        _resultsDirectory = resultsDirectory;
         CancellationToken = cancellationToken;
     }
 
@@ -76,6 +81,26 @@ public sealed class TestContext
 
     /// <summary>The parameters of the test method, in order.</summary>
     public IReadOnlyList<TestParameter> Parameters => _test.Parameters;
+
+    /// <summary>
+    /// Copies the file under the results directory, to <c>files/&lt;test ID&gt;/</c>, and attaches the copy to the
+    /// test's result. The TRX report lists it as a result file. The copy is made now, so the test's cleanup
+    /// may delete the original.
+    /// </summary>
+    /// <param name="path">The file to attach.</param>
+    /// <param name="description">What the file holds, for a report that shows it.</param>
+    /// <exception cref="InvalidOperationException">The test has ended.</exception>
+    /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+    public void AddFile(string path, string? description = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        if (!_running)
+        {
+            throw new InvalidOperationException($"AddFile cannot attach {path} to {DisplayName}, because the test has ended.");
+        }
+
+        _output.Add(new TestFile(TestFiles.Copy(_resultsDirectory, Uid, path), description));
+    }
 
     internal TestDescriptor Test => _test;
 
