@@ -8,8 +8,6 @@ VerificationGlue is a set of four .NET packages for writing tests that build wit
 - Take an `HttpClient` as a test parameter and test an ASP.NET Core app that starts for that test with the test's mocks in it.
 - Install one package per need, in any combination, and upgrade without the breaking changes that come with each new major version of a test framework.
 
-The [next star](next-star.md) proposes what follows this page.
-
 Value capture requires an eligible method in a `partial` containing-type chain. Tier 3 is on by default, by the owner's decision of 2026-12-02. A project turns it off with `VerificationGlueRewrite` set to `false`.
 
 | Host or call site | Capability with the generator enabled |
