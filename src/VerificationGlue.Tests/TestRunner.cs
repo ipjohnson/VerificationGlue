@@ -215,6 +215,8 @@ internal sealed class TestRunner
             failures.Add(failure);
         }
 
+        // A flow that waits for IsRunning to turn false must find the output already closed.
+        output.End();
         context?.End();
         if (timeLimit is { IsReached: true })
         {
@@ -230,7 +232,6 @@ internal sealed class TestRunner
 
         var skip = failures.OfType<SkipException>().FirstOrDefault();
         failures.RemoveAll(failure => failure is SkipException);
-        output.End();
         return new TestOutcome(failures, output, failures.Count == 0 ? skip?.Reason : null)
         {
             Start = start,
