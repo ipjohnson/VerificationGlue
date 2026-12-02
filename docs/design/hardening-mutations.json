@@ -37,7 +37,7 @@
       "kind": "Skip a cleanup stage",
       "change": "The runner does not dispose a test's own container.",
       "file": "src/VerificationGlue.Tests/TestRunner.cs",
-      "find": "        if (container is not null)\n        {\n            await DisposeAsync(container, failures);\n        }\n\n",
+      "find": "        if (container is not null)\n        {\n            try\n            {\n                await TestTimeLimit.CleanupAsync(timeLimit, run!, \"Disposing the test container\", container.DisposeAsync);\n            }\n            catch (Exception failure)\n            {\n                failures.Add(failure);\n            }\n        }\n\n",
       "replace": ""
     },
     {
