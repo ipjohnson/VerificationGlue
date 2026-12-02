@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -11,21 +13,44 @@ internal enum OptionKind
     Ignore,
 }
 
-/// <summary>One <c>Unordered</c> or <c>Ignore</c> option of a <c>VerifyEquivalent</c> call.</summary>
-/// <param name="Path">The member names from the compared value down to the member, empty for the value itself.</param>
-/// <param name="Syntax">The lambda that names the member.</param>
-internal sealed record EquivalenceOption(OptionKind Kind, string[] Path, SyntaxNode Syntax);
+/// <summary>One <c>Unordered</c>, <c>Ignore</c> or <c>IgnoreEach</c> option of a <c>VerifyEquivalent</c> call.</summary>
+/// <param name="Kind">The kind. <c>IgnoreEach</c> is an <see cref="OptionKind.Ignore"/> whose path holds <see cref="EachItem"/>.</param>
+/// <param name="Path">
+/// The member names from the compared value down to the member, empty for the value itself.
+/// <see cref="EachItem"/> stands for each item of the array or list before it.
+/// </param>
+/// <param name="Syntax">The lambda that names the member, or for <c>IgnoreEach</c> the array or list.</param>
+/// <param name="ItemSyntax">For <c>IgnoreEach</c>, the lambda that names the member of each item; otherwise null.</param>
+internal sealed record EquivalenceOption(OptionKind Kind, string[] Path, SyntaxNode Syntax, SyntaxNode? ItemSyntax = null)
+{
+    public const string EachItem = "[*]";
+
+    /// <summary>The first <paramref name="count"/> names of a path as text, such as <c>Lines[*].Id</c>.</summary>
+    public static string Display(IEnumerable<string> path, int count)
+    {
+        var text = new StringBuilder();
+        foreach (var name in path.Take(count))
+        {
+            text.Append(name == EachItem || text.Length == 0 ? "" : ".").Append(name);
+        }
+
+        return text.ToString();
+    }
+}
 
 /// <summary>An option that the comparer does not apply, and the reason that VG0010 gives.</summary>
 internal sealed record OptionProblem(SyntaxNode Syntax, string Reason);
 
 /// <summary>
 /// Reads the options of a <c>VerifyEquivalent</c> call from its source: a lambda such as
-/// <c>o =&gt; o.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id)</c>, whose member lambdas are chains of
-/// member accesses on their parameter.
+/// <c>o =&gt; o.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id).IgnoreEach(x =&gt; x.Lines, line =&gt; line.Id)</c>,
+/// whose member lambdas are chains of member accesses on their parameter.
 /// </summary>
 internal static class EquivalenceOptionReader
 {
+    private const string NotOptions = "it is not a lambda that calls Unordered, Ignore and IgnoreEach on its parameter";
+    private const string NotChain = "it is not a chain of member accesses on the lambda's parameter, such as 'x => x.Lines'";
+
     public static List<EquivalenceOption> Read(ExpressionSyntax? argument, SemanticModel model, List<OptionProblem> problems)
     {
         var options = new List<EquivalenceOption>();
@@ -36,43 +61,110 @@ internal static class EquivalenceOptionReader
 
         if (Lambda(argument) is not { } lambda)
         {
-            problems.Add(new OptionProblem(argument, "it is not a lambda that calls Unordered and Ignore on its parameter"));
+            problems.Add(new OptionProblem(argument, NotOptions));
             return options;
         }
 
-        var calls = new List<(OptionKind Kind, ExpressionSyntax Member)>();
+        var calls = new List<(string Name, SeparatedSyntaxList<ArgumentSyntax> Arguments)>();
         var current = Unwrap(lambda.Body);
         while (current is InvocationExpressionSyntax
                {
-                   Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: var name and ("Unordered" or "Ignore") } access,
-                   ArgumentList.Arguments.Count: 1,
+                   Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: var name } access,
+                   ArgumentList.Arguments: var arguments,
                } call &&
+               (name is "Unordered" or "Ignore" ? arguments.Count == 1 : name == "IgnoreEach" && arguments.Count == 2) &&
                IsOption(model.GetSymbolInfo(call).Symbol))
         {
-            calls.Add((name == "Unordered" ? OptionKind.Unordered : OptionKind.Ignore, call.ArgumentList.Arguments[0].Expression));
+            calls.Add((name, arguments));
             current = Unwrap(access.Expression);
         }
 
         if (current is not IdentifierNameSyntax identifier || identifier.Identifier.ValueText != lambda.Parameter)
         {
-            problems.Add(new OptionProblem(argument, "it is not a lambda that calls Unordered and Ignore on its parameter"));
+            problems.Add(new OptionProblem(argument, NotOptions));
             return options;
         }
 
         for (var index = calls.Count - 1; index >= 0; index--)
         {
-            var (kind, member) = calls[index];
-            if (Lambda(member) is { } memberLambda && Names(memberLambda.Body, memberLambda.Parameter) is { } path)
+            var (name, arguments) = calls[index];
+            var member = arguments[0].Expression;
+            var path = Path(member);
+            if (path is null)
             {
-                options.Add(new EquivalenceOption(kind, path.ToArray(), member));
+                problems.Add(new OptionProblem(member, name == "Ignore" && EachHint(member) is { } hint ? NotChain + ". " + hint : NotChain));
             }
-            else
+
+            if (name != "IgnoreEach")
             {
-                problems.Add(new OptionProblem(member, "it is not a chain of member accesses on the lambda's parameter, such as 'x => x.Lines'"));
+                if (path is not null)
+                {
+                    options.Add(new EquivalenceOption(name == "Unordered" ? OptionKind.Unordered : OptionKind.Ignore, path.ToArray(), member));
+                }
+
+                continue;
+            }
+
+            var item = arguments[1].Expression;
+            var itemPath = Path(item);
+            if (itemPath is null)
+            {
+                problems.Add(new OptionProblem(item, NotChain));
+            }
+            else if (itemPath.Count == 0)
+            {
+                problems.Add(new OptionProblem(item, "IgnoreEach needs a member of each item, and the lambda names the item itself"));
+            }
+            else if (path is not null)
+            {
+                path.Add(EquivalenceOption.EachItem);
+                path.AddRange(itemPath);
+                options.Add(new EquivalenceOption(OptionKind.Ignore, path.ToArray(), member, item));
             }
         }
 
         return options;
+    }
+
+    /// <summary>The member names of a lambda that is a chain of member accesses on its parameter, or null.</summary>
+    private static List<string>? Path(ExpressionSyntax member) =>
+        Lambda(member) is { } memberLambda ? Names(memberLambda.Body, memberLambda.Parameter) : null;
+
+    /// <summary>
+    /// The <c>IgnoreEach</c> call to use instead of an <c>Ignore</c> lambda that reads a member of an
+    /// item, such as <c>x =&gt; x.Lines[0].Id</c> or <c>x =&gt; x.Lines.Select(line =&gt; line.Id)</c>, or null.
+    /// </summary>
+    private static string? EachHint(ExpressionSyntax member)
+    {
+        if (Lambda(member) is not { } lambda || Split(lambda.Body, lambda.Parameter) is not { Member.Count: > 0 } split)
+        {
+            return null;
+        }
+
+        var collection = string.Join(".", split.Collection.Prepend(lambda.Parameter));
+        return $"To skip a member on each item, use IgnoreEach({lambda.Parameter} => {collection}, item => item.{string.Join(".", split.Member)})";
+    }
+
+    /// <summary>The names before and after an index or a <c>Select</c> in a chain on the parameter, or null.</summary>
+    private static (List<string> Collection, List<string> Member)? Split(ExpressionSyntax expression, string parameter)
+    {
+        switch (Unwrap(expression))
+        {
+            case ElementAccessExpressionSyntax element:
+                return Names(element.Expression, parameter) is { } items ? (items, new List<string>()) : null;
+            case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Select" } select, ArgumentList.Arguments.Count: 1 } call:
+                return Names(select.Expression, parameter) is { } selected && Path(call.ArgumentList.Arguments[0].Expression) is { } names ? (selected, names) : null;
+            case MemberAccessExpressionSyntax { RawKind: (int)SyntaxKind.SimpleMemberAccessExpression, Name: IdentifierNameSyntax name } access:
+                if (Split(access.Expression, parameter) is not { } split)
+                {
+                    return null;
+                }
+
+                split.Member.Add(name.Identifier.ValueText);
+                return split;
+            default:
+                return null;
+        }
     }
 
     private static bool IsOption(ISymbol? symbol) =>

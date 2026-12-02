@@ -1001,7 +1001,7 @@ using (VerifyScope.Begin())
     Check(parsed.Lines.Count == 2);
 }
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L74-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-equivalent' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L83-L93' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-equivalent' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: check-equivalent -->
@@ -1010,11 +1010,11 @@ using (VerifyScope.Begin())
 
 CheckEquivalent failed: parsed is not equivalent to expected
   Lines[0].Quantity: expected 2, found 1
-  at EquivalentMessages.cs:80
+  at EquivalentMessages.cs:89
 
 Check failed: parsed.Lines.Count == 2
   expected parsed.Lines.Count to equal 2
-  at EquivalentMessages.cs:82
+  at EquivalentMessages.cs:91
 ```
 <!-- endMessage -->
 

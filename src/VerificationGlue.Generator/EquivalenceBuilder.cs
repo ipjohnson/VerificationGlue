@@ -15,9 +15,10 @@ namespace VerificationGlue.Generator;
 /// <c>Equals</c>: primitives, strings, enums, a type that implements <c>IEquatable&lt;T&gt;</c> and
 /// is not a record, any other collection, an interface, a type in a
 /// <c>System</c> or <c>Microsoft</c> namespace, a type with no member to walk, and a type the
-/// generated code cannot name. An <c>Ignore</c> option leaves a member out, and an <c>Unordered</c>
+/// generated code cannot name. An <c>Ignore</c> option leaves a member out, an <c>IgnoreEach</c>
+/// option leaves a member of each item of an array or a list out, and an <c>Unordered</c>
 /// option compares the items of an array or a list without order. A type below an option gets its
-/// own comparer, keyed by the options that reach it, so calls without the option keep the shared one.
+/// own comparer, keyed by the options that reach it, so calls and paths without the option keep the shared one.
 /// <see cref="Unwalked"/> lists the types that fall back to an <c>Equals</c> they do not declare,
 /// and the types that contain a type parameter.
 /// </summary>
@@ -82,9 +83,9 @@ internal sealed class EquivalenceBuilder
         var applied = new List<EquivalenceOption>();
         foreach (var option in EquivalenceOptionReader.Read(options, model, problems))
         {
-            if (Resolve(root, option) is { } reason)
+            if (Resolve(root, option) is { } problem)
             {
-                problems.Add(new OptionProblem(option.Syntax, reason));
+                problems.Add(new OptionProblem(problem.InItem ? option.ItemSyntax! : option.Syntax, problem.Reason));
             }
             else
             {
@@ -95,32 +96,54 @@ internal sealed class EquivalenceBuilder
         return applied;
     }
 
-    /// <summary>Null when the comparer of <paramref name="root"/> reads the member that the option names, or the reason it does not.</summary>
-    private string? Resolve(ITypeSymbol root, EquivalenceOption option)
+    /// <summary>
+    /// Null when the comparer of <paramref name="root"/> reads the member that the option names, or
+    /// the reason it does not, and whether the reason is about the member lambda of <c>IgnoreEach</c>.
+    /// </summary>
+    private (string Reason, bool InItem)? Resolve(ITypeSymbol root, EquivalenceOption option)
     {
         if (option.Kind == OptionKind.Ignore && option.Path.Length == 0)
         {
-            return "Ignore needs a member, and the lambda names the value itself";
+            return ("Ignore needs a member, and the lambda names the value itself", false);
         }
 
+        var each = System.Array.IndexOf(option.Path, EquivalenceOption.EachItem);
         var type = root;
         for (var depth = 0; depth < option.Path.Length; depth++)
         {
-            var holder = depth == 0 ? "the value" : "'" + string.Join(".", option.Path.Take(depth)) + "'";
+            var holder = depth == 0 ? "the value" : "'" + EquivalenceOption.Display(option.Path, depth) + "'";
+            var name = option.Path[depth];
+            var inItem = each >= 0 && depth > each;
+            if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+            {
+                type = nullable.TypeArguments[0];
+            }
+
+            if (name == EquivalenceOption.EachItem)
+            {
+                if (Sequence(type) is not { } items)
+                {
+                    return ($"{holder} is not an array or a list that the comparer walks", false);
+                }
+
+                type = items.Item;
+                continue;
+            }
+
             if (Sequence(type) is not null || Dictionary(type) is not null || Set(type) is not null)
             {
-                return $"the comparer compares the items of {holder}, so it does not read '{option.Path[depth]}'";
+                return ($"the comparer compares the items of {holder}, so it does not read '{name}'", inItem);
             }
 
             if (type is not INamedTypeSymbol named || !Walks(named))
             {
-                return $"the comparer compares {holder} with Equals, so it does not read '{option.Path[depth]}'";
+                return ($"the comparer compares {holder} with Equals, so it does not read '{name}'", inItem);
             }
 
-            var found = Members(named).Where(member => member.Symbol.Name == option.Path[depth]).Select(member => member.Type).FirstOrDefault();
+            var found = Members(named).Where(member => member.Symbol.Name == name).Select(member => member.Type).FirstOrDefault();
             if (found is null)
             {
-                return $"'{option.Path[depth]}' is not a public field or property that the comparer reads";
+                return ($"'{name}' is not a public field or property that the comparer reads", inItem);
             }
 
             type = found;
@@ -128,8 +151,8 @@ internal sealed class EquivalenceBuilder
 
         if (option.Kind == OptionKind.Unordered && Sequence(type) is null)
         {
-            var name = option.Path.Length == 0 ? "the value" : "'" + string.Join(".", option.Path) + "'";
-            return $"{name} is not an array or a list that the comparer walks";
+            var name = option.Path.Length == 0 ? "the value" : "'" + EquivalenceOption.Display(option.Path, option.Path.Length) + "'";
+            return ($"{name} is not an array or a list that the comparer walks", false);
         }
 
         return null;
@@ -144,7 +167,11 @@ internal sealed class EquivalenceBuilder
         if (Sequence(type) is { } sequence)
         {
             var unordered = options.Any(option => option.Kind == OptionKind.Unordered && option.Path.Length == 0);
-            return VisitItems(sequence.Parameter, sequence.Item, sequence.Count, unordered);
+            var itemOptions = options
+                .Where(option => option.Path.Length > 0 && option.Path[0] == EquivalenceOption.EachItem)
+                .Select(option => new PathOption(option.Kind, option.Path.Skip(1).ToArray()))
+                .ToList();
+            return VisitItems(sequence.Parameter, sequence.Item, sequence.Count, unordered, itemOptions);
         }
 
         if (Dictionary(type) is { } dictionary)
@@ -154,7 +181,7 @@ internal sealed class EquivalenceBuilder
 
         if (Set(type) is { } set)
         {
-            return VisitItems(set, set.TypeArguments[0], "Count", unordered: true, isSet: true);
+            return VisitItems(set, set.TypeArguments[0], "Count", unordered: true, [], isSet: true);
         }
 
         if (type is not INamedTypeSymbol named || !Walks(named))
@@ -172,7 +199,7 @@ internal sealed class EquivalenceBuilder
         }
 
         var below = options.Where(option => option.Path.Length > 0).ToList();
-        var signature = string.Join("|", below.Select(option => (option.Kind == OptionKind.Ignore ? "I:" : "U:") + string.Join(".", option.Path)).Distinct().OrderBy(text => text, System.StringComparer.Ordinal));
+        var signature = Signature(below);
         var name = named.ToDisplayString(KeyFormat);
         var key = signature.Length == 0 ? Key(named.Name, name) : Key(named.Name + "Options", name + "|" + signature);
         if (_indexes.ContainsKey(key))
@@ -214,9 +241,13 @@ internal sealed class EquivalenceBuilder
             return null;
         }
 
-        _types[index] = new ComparedType(key, name, named.IsReferenceType, new EquatableArray<ComparedMember>(members.ToArray()));
+        _types[index] = new ComparedType(key, name, named.IsReferenceType, new EquatableArray<ComparedMember>(members.ToArray()), HasOptions: signature.Length > 0);
         return key;
     }
+
+    /// <summary>The options as text for a comparer key, the same for the same options in any order.</summary>
+    private static string Signature(IEnumerable<PathOption> options) =>
+        string.Join("|", options.Select(option => (option.Kind == OptionKind.Ignore ? "I:" : "U:") + string.Join(".", option.Path)).Distinct().OrderBy(text => text, System.StringComparer.Ordinal));
 
     /// <summary>The public instance fields and properties that the comparer reads, its base types' included, each name once.</summary>
     private static IEnumerable<(ISymbol Symbol, ITypeSymbol Type)> Members(INamedTypeSymbol type)
@@ -245,13 +276,15 @@ internal sealed class EquivalenceBuilder
     /// <summary>
     /// The key of the comparer that compares the items of an array or a list, in order unless
     /// <paramref name="unordered"/> is true, or of a set, which <paramref name="isSet"/> marks.
+    /// <paramref name="itemOptions"/> are the options whose paths start at the item type.
     /// </summary>
-    private string VisitItems(ITypeSymbol parameter, ITypeSymbol item, string count, bool unordered, bool isSet = false)
+    private string VisitItems(ITypeSymbol parameter, ITypeSymbol item, string count, bool unordered, IReadOnlyList<PathOption> itemOptions, bool isSet = false)
     {
         var name = parameter.ToDisplayString(KeyFormat);
-        var key = Key(
-            (item.Name.Length == 0 ? "Item" : item.Name) + (isSet ? "Set" : (parameter is IArrayTypeSymbol ? "Array" : "List") + (unordered ? "Unordered" : "")),
-            unordered && !isSet ? name + "|unordered" : name);
+        var simpleName = (item.Name.Length == 0 ? "Item" : item.Name) + (isSet ? "Set" : (parameter is IArrayTypeSymbol ? "Array" : "List") + (unordered ? "Unordered" : ""));
+        var fullName = unordered && !isSet ? name + "|unordered" : name;
+        var signature = Signature(itemOptions);
+        var key = signature.Length == 0 ? Key(simpleName, fullName) : Key(simpleName + "Options", fullName + "|" + signature);
         if (_indexes.ContainsKey(key))
         {
             return key;
@@ -261,8 +294,14 @@ internal sealed class EquivalenceBuilder
         _indexes.Add(key, index);
         _types.Add(null);
 
-        var (itemKey, isNullable) = Compared(item, []);
-        _types[index] = new ComparedType(key, name, true, new EquatableArray<ComparedMember>([]), new ComparedItems(count, itemKey, isNullable, unordered, isSet));
+        var (itemKey, isNullable) = Compared(item, itemOptions);
+        _types[index] = new ComparedType(
+            key,
+            name,
+            true,
+            new EquatableArray<ComparedMember>([]),
+            new ComparedItems(count, itemKey, isNullable, unordered, isSet),
+            HasOptions: signature.Length > 0);
         return key;
     }
 
