@@ -20,7 +20,7 @@ Each descriptor holds:
 
 ## Example
 
-For `CartTests` in `samples/TestsGettingStarted/CartTests.cs`, with `VerificationGlueRewrite` set to `true`, the generator writes this file:
+For `CartTests` in `samples/TestsGettingStarted/CartTests.cs`, with tier 3 on, the generator writes this file:
 
 <!-- snippet: GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt -->
 <a id='snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt'></a>
@@ -86,7 +86,7 @@ namespace VerificationGlue.Tests.Generated
 <sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt#L1-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Both tests are eligible for tier 3, so each registration calls the `__Verified` copy, such as `Total_adds_the_line_prices__Verified()`. [Generated tier 3 copies](rewritten-methods.md) shows what a copy holds. Without `VerificationGlueRewrite`, or for a test that is not eligible, the registration calls the method itself.
+Both tests are eligible for tier 3, so each registration calls the `__Verified` copy, such as `Total_adds_the_line_prices__Verified()`. [Generated tier 3 copies](rewritten-methods.md) shows what a copy holds. With `VerificationGlueRewrite` set to `false`, or for a test that is not eligible, the registration calls the method itself.
 
 The registrations decide this without seeing the copies, which another generator writes. Both generators compile `WillRewrite` from `src/Shared.Generator/VerifyRewriteRules.cs`, so they make the same decision.
 

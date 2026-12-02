@@ -110,4 +110,28 @@ internal static class GeneratorHarness
 
         throw new InvalidOperationException($"No VerificationGlue.slnx above {AppContext.BaseDirectory}.");
     }
+
+    /// <summary>
+    /// Options that set <c>VerificationGlueRewrite</c> to false. The specs run the test generator
+    /// without the VerificationGlue generator, so no <c>__Verified</c> copy exists for a test to call.
+    /// </summary>
+    public static AnalyzerConfigOptionsProvider TierTwo { get; } = new TierTwoOptions();
+
+    private sealed class TierTwoOptions : AnalyzerConfigOptionsProvider
+    {
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(global: true);
+
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Values(global: false);
+
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Values(global: false);
+
+        private sealed class Values(bool global) : AnalyzerConfigOptions
+        {
+            public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)
+            {
+                value = global && key == "build_property.VerificationGlueRewrite" ? "false" : null;
+                return value is not null;
+            }
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # How tiers work and how to get values
 
-This guide explains which message a failed check gives and why. After reading it you can turn on captured values for a method, and tell why a method still gives a message without them.
+This guide explains which message a failed check gives and why. After reading it you can get captured values for a method, tell why a method still gives a message without them, and turn tier 3 off.
 
 ## The three tiers
 
@@ -12,7 +12,7 @@ Each call gets the best message its call site allows. The [messages page](messag
 | 2 | Every call when the generator runs | A message for the shape of the condition, with the file and line |
 | 3 | A `[Verify]` method that tier 3 rewrites, when its copy runs | The value of each part of the condition, with the file and line |
 
-Tiers 1 and 2 need nothing beyond the package. Tier 3 is off until the project turns it on.
+Each tier needs nothing beyond the package. Tier 3 is on unless the project sets `VerificationGlueRewrite` to `false`.
 
 ## Get values in any method with a lambda
 
@@ -25,7 +25,7 @@ Check(() => order.Total == 40);
 
 The generator writes a check for each call. The check reads the variables the lambda captured from the delegate, then runs the lambda's body once with each part kept in a local, as a tier 3 copy does. The message lists the same values as tier 3. The [messages page](messages.md#a-lambda-values-in-any-method) shows it.
 
-This works in any method, including a test body in xunit, NUnit, MSTest and TUnit, which tier 3 cannot reach. It needs no `[Verify]`, no `partial` and no `VerificationGlueRewrite`. Under Native AOT the check keeps the captured fields itself, so the project needs no trimming settings.
+This works in any method, including a test body in xunit, NUnit, MSTest and TUnit, which tier 3 cannot reach. It needs no `[Verify]` and no `partial`, and it works with `VerificationGlueRewrite` set to `false`. Under Native AOT the check keeps the captured fields itself, so the project needs no trimming settings.
 
 The lambda form has these limits:
 
@@ -35,21 +35,9 @@ The lambda form has these limits:
 - `Verify(() => order != null)` does not tell the compiler that `order` is not null afterwards. Use `NotNull(order)` for that.
 - The lambda itself runs only when the check cannot read its closure. Otherwise the check runs a copy of the body, which `#line` maps to the line of the call.
 
-## Turn on tier 3
+## Get values with tier 3
 
-Set `VerificationGlueRewrite` in the test project:
-
-<!-- snippet: enable-tier-3 -->
-<a id='snippet-enable-tier-3'></a>
-```csproj
-<PropertyGroup>
-  <VerificationGlueRewrite>true</VerificationGlueRewrite>
-</PropertyGroup>
-```
-<sup><a href='/samples/Messages/Messages.csproj#L6-L10' title='Snippet source file'>snippet source</a> | <a href='#snippet-enable-tier-3' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Then mark each method whose checks should report values with `[Verify]`, and make every type that contains it `partial`:
+Tier 3 is on by default. Mark each method whose checks should report values with `[Verify]`, and make every type that contains it `partial`:
 
 <!-- snippet: message-tier3-values -->
 <a id='snippet-message-tier3-values'></a>
@@ -117,9 +105,25 @@ Some parts cannot be stored in a local without changing what the code does. The 
 
 A part on the side of `&&`, `||`, `?:` or `??` that did not run shows `<not evaluated>`.
 
+## Turn tier 3 off
+
+Set `VerificationGlueRewrite` to `false` in the project:
+
+<!-- snippet: turn-off-tier-3 -->
+<a id='snippet-turn-off-tier-3'></a>
+```csproj
+<PropertyGroup>
+  <VerificationGlueRewrite>false</VerificationGlueRewrite>
+</PropertyGroup>
+```
+<sup><a href='/samples/RewriteOff/RewriteOff.csproj#L6-L10' title='Snippet source file'>snippet source</a> | <a href='#snippet-turn-off-tier-3' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The generator then writes no `__Verified` copy, and every check gives its tier 2 message. `samples/RewriteOff` sets the property, and `test/Docs.Specs/TierSettingSpecs.cs` checks that its `[Verify]` method gets no copy and a tier 2 message.
+
 ## Turn tier 3 off for one IDE
 
-Breakpoints bind in your source and hit the copy in Rider. Visual Studio and VS Code have not passed the debugging checks yet, as [`docs/research/ide-report.md`](../research/ide-report.md) records. To debug a `[Verify]` method there, build with tier 3 off:
+Breakpoints bind in your source and hit the copy in Rider. Visual Studio and VS Code have not been checked, as [`docs/research/ide-report.md`](../research/ide-report.md) records. To debug a `[Verify]` method there, build with tier 3 off:
 
 ```sh
 dotnet build -p:VerificationGlueRewrite=false

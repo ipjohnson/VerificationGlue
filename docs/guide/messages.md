@@ -311,7 +311,7 @@ Without the generator, `VerifyEquivalent` compares the two values with `Equals`.
 
 ## Tier 3: captured values
 
-A `[Verify]` method in a `partial` type gets a tier 3 copy when the project sets `VerificationGlueRewrite`. The message lists the value of each part of the condition, as it was when the condition ran. Nothing is evaluated again to build the message, except the lambda of a failed `All`, as [Collections](#collections) says.
+A `[Verify]` method in a `partial` type gets a tier 3 copy unless the project sets `VerificationGlueRewrite` to `false`. The message lists the value of each part of the condition, as it was when the condition ran. Nothing is evaluated again to build the message, except the lambda of a failed `All`, as [Collections](#collections) says.
 
 ### Values
 
@@ -772,7 +772,7 @@ Items print the way values do, and a list of items stops after 10 with `…`. Ea
 
 ## A lambda: values in any method
 
-`Verify(() => ...)` and `Check(() => ...)` take the condition as a lambda. The generator writes a check for each call that reads the variables the lambda captured and runs the lambda's body once, keeping the value of each part. It works in any method, including a test body in xunit, NUnit, MSTest or TUnit. The method needs no `[Verify]`, its type needs no `partial`, and the project does not need `VerificationGlueRewrite`.
+`Verify(() => ...)` and `Check(() => ...)` take the condition as a lambda. The generator writes a check for each call that reads the variables the lambda captured and runs the lambda's body once, keeping the value of each part. It works in any method, including a test body in xunit, NUnit, MSTest or TUnit. The method needs no `[Verify]`, its type needs no `partial`, and it works with `VerificationGlueRewrite` set to `false`.
 
 A string after the lambda, such as `Verify(() => order.Total == 40, "the discount was not applied")`, is a message. The failure shows it on a line after the values.
 

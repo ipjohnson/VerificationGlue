@@ -23,9 +23,12 @@ internal static class VerifyRewriteRules
 
     private const string Runtime = "VerificationGlue";
 
-    /// <summary>Whether the project turned tier 3 on with the <c>VerificationGlueRewrite</c> MSBuild property.</summary>
+    /// <summary>
+    /// Whether tier 3 is on. It is on unless the project sets the <c>VerificationGlueRewrite</c>
+    /// MSBuild property to <c>false</c>. A missing or empty value means on.
+    /// </summary>
     public static bool IsEnabled(AnalyzerConfigOptions globalOptions) =>
-        globalOptions.TryGetValue(RewriteProperty, out var value) && string.Equals(value?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+        !globalOptions.TryGetValue(RewriteProperty, out var value) || !string.Equals(value?.Trim(), "false", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether tier 3 writes a copy of <paramref name="method"/> when rewriting is enabled. For a

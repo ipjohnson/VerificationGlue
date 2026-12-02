@@ -641,10 +641,14 @@
     },
     {
       "id": "REWRITE-018",
-      "contract": "With VerificationGlueRewrite off, no copy or redirect is written.",
-      "source": "docs/guide/tiers.md#turn-on-tier-3",
+      "contract": "With VerificationGlueRewrite set to false, no copy or redirect is written.",
+      "source": "docs/guide/tiers.md#turn-tier-3-off",
       "support": "supported",
-      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.With_rewriting_off_no_copy_or_redirect_is_written"]
+      "evidence": [
+        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.With_rewriting_off_no_copy_or_redirect_is_written",
+        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_the_tier_2_message",
+        "test/Docs.Specs/TierSettingSpecs.cs#TierSettingSpecs.A_project_that_sets_false_gets_no_copy_and_the_tier_2_message"
+      ]
     },
     {
       "id": "REWRITE-019",
@@ -665,6 +669,18 @@
         "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Each_registration_calls_the_copy_only_when_WillRewrite_is_true",
         "test/VerificationGlue.Tests.Specs/RunnerSpecs.cs#RunnerSpecs.Calls_the_rewritten_copy_when_WillRewrite_is_true",
         "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_method_the_runner_calls_through_its_copy_gets_no_interceptor"
+      ]
+    },
+    {
+      "id": "REWRITE-021",
+      "contract": "Tier 3 is on unless VerificationGlueRewrite is false, so a project that sets nothing gets a copy of each eligible method and values from a failed Verify.",
+      "source": "docs/guide/tiers.md#the-three-tiers",
+      "support": "supported",
+      "evidence": [
+        "test/Shared.Generator.Specs/VerifyRewriteRulesSpecs.cs#VerifyRewriteRulesSpecs.Tier_3_is_on_unless_VerificationGlueRewrite_is_false",
+        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.Without_the_property_an_eligible_method_gets_a_copy_and_a_failure_lists_values",
+        "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Without_the_property_each_registration_calls_the_copy_as_with_true",
+        "test/Docs.Specs/TierSettingSpecs.cs#TierSettingSpecs.A_project_that_sets_nothing_gets_a_copy_that_lists_values"
       ]
     },
     {

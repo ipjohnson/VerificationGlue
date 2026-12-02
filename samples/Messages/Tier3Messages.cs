@@ -4,9 +4,9 @@ using static VerificationGlue.VerifySyntax;
 namespace Messages;
 
 /// <summary>
-/// Tier 3: <c>[Verify]</c> methods in a <c>partial</c> class, in a project that sets
-/// <c>VerificationGlueRewrite</c>. A direct call runs the method's <c>__Verified</c> copy, whose
-/// message lists the captured values.
+/// Tier 3: <c>[Verify]</c> methods in a <c>partial</c> class, in a project that does not set
+/// <c>VerificationGlueRewrite</c> to false. A direct call runs the method's <c>__Verified</c> copy,
+/// whose message lists the captured values.
 /// </summary>
 public static partial class Tier3Messages
 {

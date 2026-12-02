@@ -13,10 +13,10 @@ namespace Hardening.Specs;
 
 public enum GeneratorMode
 {
-    /// <summary>The generator runs with <c>VerificationGlueRewrite</c> on, as the cases expect.</summary>
+    /// <summary>The generator runs with <c>VerificationGlueRewrite</c> set to true, as the cases expect.</summary>
     Rewrite,
 
-    /// <summary>The generator runs with tier 3 off.</summary>
+    /// <summary>The generator runs with <c>VerificationGlueRewrite</c> set to false, so tier 3 is off.</summary>
     NoRewrite,
 
     /// <summary>The generator does not run.</summary>
@@ -125,7 +125,7 @@ public static class CaseCompiler
                 value = key switch
                 {
                     VerificationGlueGenerator.ProjectDirectoryProperty when global => "/repo/Project/",
-                    "build_property.VerificationGlueRewrite" when rewrite => "true",
+                    "build_property.VerificationGlueRewrite" when global => rewrite ? "true" : "false",
                     _ => null,
                 };
                 return value is not null;

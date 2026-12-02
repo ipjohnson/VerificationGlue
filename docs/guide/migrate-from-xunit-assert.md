@@ -561,4 +561,4 @@ Fail: no shipping option named pickup
 
 ## Get captured values
 
-An xunit test method runs through reflection, so its checks give tier 2 messages. To see the value of each part of a condition, move the checks into a `[Verify]` method in a `partial` class, turn tier 3 on, and call the method from the test. The [tiers guide](tiers.md) explains how.
+An xunit test method runs through reflection, so its checks give tier 2 messages. To see the value of each part of a condition, move the checks into a `[Verify]` method in a `partial` class and call the method from the test. The [tiers guide](tiers.md) explains why.

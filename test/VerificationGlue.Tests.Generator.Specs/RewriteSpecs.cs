@@ -5,7 +5,8 @@ namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
 /// The registrations call each test's <c>__Verified</c> copy exactly when tier 3 is enabled and the
-/// shared <c>WillRewrite</c> is true, and every call binds, in either generator order.
+/// shared <c>WillRewrite</c> is true, and every call binds, in either generator order. Tier 3 is
+/// enabled unless <c>VerificationGlueRewrite</c> is false.
 /// </summary>
 public class RewriteSpecs
 {
@@ -61,8 +62,19 @@ public class RewriteSpecs
     [RowSource(nameof(Combinations))]
     public async Task Each_registration_calls_the_copy_only_when_WillRewrite_is_true(bool rewrite, bool reverseOrder)
     {
-        var registry = Load(rewrite, reverseOrder);
+        await Check(Load(rewrite, reverseOrder), rewrite);
+    }
 
+    [VerifyTest]
+    [Row(false)]
+    [Row(true)]
+    public async Task Without_the_property_each_registration_calls_the_copy_as_with_true(bool reverseOrder)
+    {
+        await Check(Load(rewrite: null, reverseOrder), rewrite: true);
+    }
+
+    private static async Task Check(Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> registry, bool rewrite)
+    {
         var expected = new Dictionary<string, (bool Copy, string Message)>
         {
             ["Shop.OrderTests.Instance()"] = rewrite
@@ -89,7 +101,7 @@ public class RewriteSpecs
         }
     }
 
-    private static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(bool rewrite, bool reverseOrder)
+    private static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(bool? rewrite, bool reverseOrder)
     {
         IIncrementalGenerator[] generators = [new VerificationGlueGenerator(), new TestGenerator()];
         return Registrations.Load(Tests, rewrite, reverseOrder ? [.. generators.Reverse()] : generators);
