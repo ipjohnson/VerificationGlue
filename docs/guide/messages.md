@@ -906,7 +906,7 @@ Check failed: parsed.Lines.Count == 2
 
 ## Allocations
 
-`Allocated(() => ...)` returns the bytes that sync code allocates on the calling thread. It calls the code once to warm up, then measures it three times and returns the smallest run. Other threads that allocate at the same time do not change the result. Code that awaits can resume on another thread, so `Allocated` does not measure it.
+`Allocated(() => ...)` returns the bytes that sync code allocates on the calling thread. It calls the code once to warm up, then measures it three times and returns the smallest run. Other threads that allocate at the same time do not change the result. Code that awaits can resume on another thread, so `Allocated` does not measure it. `AllocatedAsync` measures that code. [Measure allocations](measure-allocations.md) shows both and their limits.
 
 ### The bytes in the message
 

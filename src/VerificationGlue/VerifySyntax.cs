@@ -389,6 +389,54 @@ public static class VerifySyntax
         return least;
     }
 
-    /// <summary>The number of measured runs of <see cref="Allocated(Action)"/>, after its warm-up call.</summary>
+    /// <summary>The number of measured runs of <see cref="Allocated(Action)"/> and <see cref="AllocatedAsync(Func{Task})"/>, after the warm-up call.</summary>
     public const int AllocatedRuns = 3;
+
+    /// <summary>
+    /// Returns the bytes that the async flow of <paramref name="body"/> allocates, on every thread it
+    /// runs on. Compare the result in a check: <c>Verify(await AllocatedAsync(() =&gt; client.SendAsync(request)) == 0);</c>
+    /// </summary>
+    /// <remarks>
+    /// It calls <paramref name="body"/> once to warm up and then measures it <see cref="AllocatedRuns"/>
+    /// times, one run after the other. It returns the smallest of those runs. It counts what a thread
+    /// allocates while that thread runs with the execution context of <paramref name="body"/>: the
+    /// synchronous part, each continuation after an await, and work such as <c>Task.Run</c> that
+    /// carries the execution context. Other flows that run at the same time, including other calls of
+    /// <c>AllocatedAsync</c>, do not change the result. The count misses work that does not carry the
+    /// execution context, such as <c>ThreadPool.UnsafeQueueUserWorkItem</c> or a callback inside
+    /// <c>ExecutionContext.SuppressFlow</c>. It includes the bytes the runtime allocates to suspend
+    /// an async method, so code that awaits a task that is not yet complete counts more than
+    /// the same code when the task is complete.
+    /// </remarks>
+    /// <param name="body">The async code to measure. It runs <see cref="AllocatedRuns"/> + 1 times.</param>
+    /// <returns>The bytes allocated by the run that allocated least.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// The execution context does not flow where <c>AllocatedAsync</c> is called, or work that
+    /// <paramref name="body"/> started still runs in its flow <see cref="AllocatedAsyncWaitSeconds"/>
+    /// seconds after the body's task completed.
+    /// </exception>
+    public static async Task<long> AllocatedAsync(Func<Task> body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        var limit = TimeSpan.FromSeconds(AllocatedAsyncWaitSeconds);
+        await AllocationFlow.MeasureAsync(body, limit).ConfigureAwait(false);
+        var least = long.MaxValue;
+        for (var run = 0; run < AllocatedRuns; run++)
+        {
+            var bytes = await AllocationFlow.MeasureAsync(body, limit).ConfigureAwait(false);
+            if (bytes < least)
+            {
+                least = bytes;
+            }
+        }
+
+        return least;
+    }
+
+    /// <summary>
+    /// How long <see cref="AllocatedAsync(Func{Task})"/> waits, after the body's task completes, for
+    /// each thread to leave the body's flow before it fails.
+    /// </summary>
+    public const int AllocatedAsyncWaitSeconds = 5;
 }
