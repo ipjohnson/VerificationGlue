@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace VerificationGlue.Generator;
 
-/// <summary>Reports a <c>Verify</c> condition that is constant, changes state, or compares floating-point values exactly.</summary>
+/// <summary>Reports a <c>Verify</c> condition that has only literals, changes state, or compares floating-point values exactly.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class VerifyAnalyzer : DiagnosticAnalyzer
 {
@@ -46,8 +46,12 @@ public sealed class VerifyAnalyzer : DiagnosticAnalyzer
 
         if (condition.ConstantValue is { HasValue: true, Value: bool constant })
         {
-            context.ReportDiagnostic(Diagnostic.Create(
-                Diagnostics.ConstantCondition, condition.Syntax.GetLocation(), condition.Syntax.ToString(), constant ? "true" : "false"));
+            if (!ReadsNamedConstant(condition))
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    Diagnostics.ConstantCondition, condition.Syntax.GetLocation(), condition.Syntax.ToString(), constant ? "true" : "false"));
+            }
+
             return;
         }
 
@@ -69,6 +73,23 @@ public sealed class VerifyAnalyzer : DiagnosticAnalyzer
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a constant condition reads a <c>const</c>, an enum member, <c>nameof</c> or <c>sizeof</c>.
+    /// An edit to that declaration can change the result, so the call checks something.
+    /// </summary>
+    private static bool ReadsNamedConstant(IOperation condition)
+    {
+        foreach (var operation in Evaluated(condition))
+        {
+            if (operation is IFieldReferenceOperation or ILocalReferenceOperation or INameOfOperation or ISizeOfOperation)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The operation and its descendants, without the bodies of lambdas and local functions, which run elsewhere.</summary>

@@ -19,7 +19,7 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor ConstantCondition = new(
         id: "VG0002",
-        title: "Verify condition is a constant",
+        title: "Verify condition has only literals",
         messageFormat: "The condition '{0}' is always {1}, so this Verify call checks nothing",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Warning,

@@ -387,7 +387,7 @@ Assert.Equal("Verify failed: count == 3", failure.Message);
 
 The package reports conditions that cannot check what they seem to check:
 
-- [VG0002](../diagnostics/VG0002.md): the condition is a constant.
+- [VG0002](../diagnostics/VG0002.md): the condition has only literals, such as `Verify(true)`. A condition that reads a `const` is not reported.
 - [VG0003](../diagnostics/VG0003.md): the condition changes state.
 - [VG0004](../diagnostics/VG0004.md): the condition compares `float` or `double` values with `==` or `!=`.
 
