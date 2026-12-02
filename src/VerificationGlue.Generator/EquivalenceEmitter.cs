@@ -22,17 +22,50 @@ internal static class EquivalenceEmitter
     /// The call that replaces a <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> call. It passes the
     /// differences that the generated entry for its type finds, or that <c>EqualsDifferences</c>
     /// finds when its type has no comparer, to <c>Equivalent</c> or <c>CheckEquivalent</c>.
+    /// <paramref name="options"/> is the options argument, which the entry runs when an option sets a
+    /// tolerance. With <paramref name="fromTypeParameters"/>, the values have the type parameters of a
+    /// generic interceptor, so each one that the entry takes by its name is cast to it.
     /// </summary>
-    public static string Call(EquivalenceModel model, CallKind kind, string actual, string expected, string actualExpression, string expectedExpression, string path, string line) =>
-        $"{Runtime}.{(kind == CallKind.CheckEquivalent ? "CheckEquivalent" : "Equivalent")}(" +
-        (model.Root is { } root ? $"{Class}.Differences_{root}" : $"{Runtime}.EqualsDifferences") +
-        $"({actual}, {expected}), {actualExpression}, {expectedExpression}, {path}, {line})";
+    public static string Call(
+        EquivalenceModel model,
+        CallKind kind,
+        string actual,
+        string expected,
+        string? options,
+        string actualExpression,
+        string expectedExpression,
+        string path,
+        string line,
+        bool fromTypeParameters = false)
+    {
+        string differences;
+        if (model.Root is not { } root)
+        {
+            differences = $"{Runtime}.EqualsDifferences{(model.Arity == 2 ? "<" + (model.Generic ? "object" : model.EqualsType) + ">" : "")}({actual}, {expected})";
+        }
+        else
+        {
+            var type = model.Types.First(compared => compared.Key == root);
+            var actualArgument = fromTypeParameters && type.ActualExample is null ? $"({type.Name})(object){actual}" : actual;
+            var expectedArgument = fromTypeParameters && type.ExpectedExample is null ? $"({type.ExpectedName ?? type.Name})(object){expected}" : expected;
+            differences = $"{Class}.{Entry(model, root)}({actualArgument}, {expectedArgument}{(model.Tolerances ? ", " + options : "")})";
+        }
+
+        return $"{Runtime}.{(kind == CallKind.CheckEquivalent ? "CheckEquivalent" : "Equivalent")}({differences}, {actualExpression}, {expectedExpression}, {path}, {line})";
+    }
+
+    /// <summary>The name of the method that starts the comparison of a call.</summary>
+    private static string Entry(EquivalenceModel model, string root) =>
+        !model.Tolerances ? "Differences_" + root
+        : model.EntryOptionsType is { } options ? "Differences_" + EquivalenceBuilder.Key(root, options)
+        : "Differences_" + root + "_Options";
 
     /// <summary>The comparers of every model, each type once, or null when no model walks a type.</summary>
     public static string? Emit(IEnumerable<EquivalenceModel> models)
     {
         var types = new SortedDictionary<string, ComparedType>(System.StringComparer.Ordinal);
-        var roots = new SortedDictionary<string, string>(System.StringComparer.Ordinal);
+        var entries = new SortedDictionary<string, string>(System.StringComparer.Ordinal);
+        var helpers = new SortedSet<string>(System.StringComparer.Ordinal);
         foreach (var model in models)
         {
             if (model.Root is not { } root)
@@ -45,7 +78,16 @@ internal static class EquivalenceEmitter
                 types[type.Key] = type;
             }
 
-            roots[root] = types[root].Name;
+            foreach (var helper in model.Helpers)
+            {
+                helpers.Add(helper);
+            }
+
+            var name = Entry(model, root);
+            if (!entries.ContainsKey(name))
+            {
+                entries[name] = EntryText(model, types[root], name);
+            }
         }
 
         if (types.Count == 0)
@@ -59,20 +101,33 @@ internal static class EquivalenceEmitter
             .Append("    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]\n")
             .Append("    internal static class Equivalence\n    {\n");
 
-        foreach (var root in roots)
+        foreach (var entry in entries.Values)
         {
-            text.Append("        public static ").Append(Differences).Append(" Differences_").Append(root.Key).Append('(').Append(root.Value).Append(" actual, ").Append(root.Value)
-                .Append(" expected)\n        {\n")
-                .Append("            var differences = new ").Append(Differences).Append("();\n")
-                .Append("            Compare_").Append(root.Key).Append("(actual, expected, \"\", differences);\n")
-                .Append("            return differences;\n")
-                .Append("        }\n\n");
+            text.Append(entry);
         }
 
         foreach (var type in types.Values)
         {
-            text.Append("        public static void Compare_").Append(type.Key).Append('(').Append(type.Name).Append(" actual, ").Append(type.Name)
-                .Append(" expected, string path, ").Append(Differences).Append(" differences)\n        {\n");
+            var actualParameter = type.ActualExample is null ? "actual" : "actualValue";
+            var expectedParameter = type.ExpectedExample is null ? "expected" : "expectedValue";
+            text.Append("        public static void Compare_").Append(type.Key).Append('(').Append(type.Name).Append(' ').Append(actualParameter).Append(", ")
+                .Append(type.ExpectedName ?? type.Name).Append(' ').Append(expectedParameter)
+                .Append(", string path, ").Append(Differences).Append(" differences)\n        {\n");
+            if (type.ActualExample is { } actualExample)
+            {
+                text.Append("            var actual = As(actualValue, static () => ").Append(actualExample).Append(");\n");
+            }
+
+            if (type.ExpectedExample is { } expectedExample)
+            {
+                text.Append("            var expected = As(expectedValue, static () => ").Append(expectedExample).Append(");\n");
+            }
+
+            if (type.ActualExample is not null || type.ExpectedExample is not null)
+            {
+                text.Append('\n');
+            }
+
             if (type.IsReference)
             {
                 text.Append("            if (differences.Settled(path, actual, expected")
@@ -85,25 +140,14 @@ internal static class EquivalenceEmitter
                 Items(text, items);
             }
 
-            if (type.Entries is { } entries)
+            if (type.Entries is { } compared)
             {
-                Entries(text, entries);
+                Entries(text, compared);
             }
 
             for (var index = 0; index < type.Members.Count; index++)
             {
-                var member = type.Members[index];
-                var name = CopyBuilder.Literal(member.Name);
-                Value(
-                    text,
-                    "            ",
-                    member.Type,
-                    member.Nullable,
-                    "actual." + member.Access,
-                    "expected." + member.Access,
-                    $"{Differences}.Path(path, {name})",
-                    "path, " + name,
-                    index.ToString(CultureInfo.InvariantCulture));
+                Member(text, type.Members[index], index);
             }
 
             if (type.IsReference)
@@ -114,13 +158,84 @@ internal static class EquivalenceEmitter
             text.Append("        }\n\n");
         }
 
+        if (types.Values.Any(type => type.ActualExample is not null || type.ExpectedExample is not null))
+        {
+            text.Append("        private static T As<T>(object value, global::System.Func<T> example) => (T)value;\n\n");
+        }
+
+        foreach (var helper in helpers)
+        {
+            text.Append("        ").Append(helper).Append("\n\n");
+        }
+
         text.Length -= 1;
         return text.Append("    }\n}\n").ToString();
     }
 
+    /// <summary>
+    /// The method that starts the comparison of a call: it creates the differences, from the options
+    /// when one sets a tolerance, and compares the two values at the root path.
+    /// </summary>
+    private static string EntryText(EquivalenceModel model, ComparedType root, string name)
+    {
+        var text = new StringBuilder("        public static ").Append(Differences).Append(' ').Append(name);
+        var expectedType = root.ExpectedName ?? root.Name;
+        if (!model.Tolerances)
+        {
+            text.Append('(').Append(root.Name).Append(" actual, ").Append(expectedType).Append(" expected)\n");
+        }
+        else if (model.EntryOptionsType is { } options)
+        {
+            text.Append('(').Append(root.Name).Append(" actual, ").Append(expectedType).Append(" expected, ").Append(options).Append(" options)\n");
+        }
+        else
+        {
+            text.Append("<TOptions>(").Append(root.Name).Append(" actual, TOptions expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<TOptions>, global::VerificationGlue.EquivalenceOptions<TOptions>> options)\n");
+        }
+
+        return text.Append("        {\n")
+            .Append("            var differences = ").Append(model.Tolerances ? Differences + ".Of(options)" : "new " + Differences + "()").Append(";\n")
+            .Append("            Compare_").Append(root.Key).Append("(actual, expected, \"\", differences);\n")
+            .Append("            return differences;\n")
+            .Append("        }\n\n")
+            .ToString();
+    }
+
+    private static void Member(StringBuilder text, ComparedMember member, int index)
+    {
+        var name = CopyBuilder.Literal(member.Name);
+        if (member.Missing)
+        {
+            text.Append("            differences.NoMember(path, ").Append(name).Append(", expected.").Append(member.Access).Append(");\n");
+            return;
+        }
+
+        if (member.Tolerance is { } tolerance)
+        {
+            text.Append("            differences.Near(path, ").Append(name)
+                .Append(", (").Append(tolerance.CompareType).Append(")actual.").Append(member.Access)
+                .Append(", (").Append(tolerance.CompareType).Append(")expected.").Append(member.Access)
+                .Append(", (").Append(tolerance.ParameterType).Append(")differences.Tolerance<").Append(tolerance.ReadType).Append(">(")
+                .Append(tolerance.Index.ToString(CultureInfo.InvariantCulture)).Append("));\n");
+            return;
+        }
+
+        Value(
+            text,
+            "            ",
+            member.Type,
+            member.Nullable,
+            "actual." + member.Access,
+            "expected." + member.Access,
+            $"{Differences}.Path(path, {name})",
+            "path, " + name,
+            index.ToString(CultureInfo.InvariantCulture),
+            member.EqualType);
+    }
+
     private static void Items(StringBuilder text, ComparedItems items)
     {
-        if (items.Set && items.Type is null)
+        if (items.Set && items.Type is null && items.EqualType is null)
         {
             SetItems(text);
             return;
@@ -130,22 +245,23 @@ internal static class EquivalenceEmitter
         {
             text.Append("            var actualItems = global::System.Linq.Enumerable.ToArray(actual);\n")
                 .Append("            var expectedItems = global::System.Linq.Enumerable.ToArray(expected);\n");
-            UnorderedItems(text, items, "actualItems", "expectedItems", "Length");
+            UnorderedItems(text, items, "actualItems", "expectedItems", "Length", "Length");
             return;
         }
 
+        var expectedCount = items.ExpectedCount ?? items.Count;
         if (items.Unordered)
         {
-            UnorderedItems(text, items, "actual", "expected", items.Count);
+            UnorderedItems(text, items, "actual", "expected", items.Count, expectedCount);
             return;
         }
 
-        text.Append("            differences.ItemCount(path, actual.").Append(items.Count).Append(", expected.").Append(items.Count).Append(");\n")
-            .Append("            var count = actual.").Append(items.Count).Append(" < expected.").Append(items.Count)
-            .Append(" ? actual.").Append(items.Count).Append(" : expected.").Append(items.Count).Append(";\n")
+        text.Append("            differences.ItemCount(path, actual.").Append(items.Count).Append(", expected.").Append(expectedCount).Append(");\n")
+            .Append("            var count = actual.").Append(items.Count).Append(" < expected.").Append(expectedCount)
+            .Append(" ? actual.").Append(items.Count).Append(" : expected.").Append(expectedCount).Append(";\n")
             .Append("            for (var index = 0; index < count; index++)\n            {\n");
         var path = $"{Differences}.Item(path, index)";
-        Value(text, "                ", items.Type, items.Nullable, "actual[index]", "expected[index]", path, path + ", \"\"", "Item");
+        Value(text, "                ", items.Type, items.Nullable, "actual[index]", "expected[index]", path, path + ", \"\"", "Item", items.EqualType);
         text.Append("            }\n");
     }
 
@@ -153,22 +269,24 @@ internal static class EquivalenceEmitter
     /// Matches each expected item with the first unmatched actual item that is the same, then lists
     /// each expected item left as missing and each actual item left as extra.
     /// </summary>
-    private static void UnorderedItems(StringBuilder text, ComparedItems items, string actual, string expected, string count)
+    private static void UnorderedItems(StringBuilder text, ComparedItems items, string actual, string expected, string actualCount, string expectedCount)
     {
         var same = items.Type is null
-            ? $"differences.Same({actual}[other], {expected}[index])"
-            : $"differences.{(items.Nullable ? "SameNullable" : "Same")}({actual}[other], {expected}[index], Compare_{items.Type})";
-        text.Append("            var matched = new bool[").Append(actual).Append('.').Append(count).Append("];\n")
-            .Append("            for (var index = 0; index < ").Append(expected).Append('.').Append(count).Append("; index++)\n            {\n")
+            ? $"differences.Same{TypeArgument(items.EqualType)}({actual}[other], {expected}[index])"
+            : items.ItemPair
+                ? $"differences.SamePair({actual}[other], {expected}[index], Compare_{items.Type})"
+                : $"differences.{(items.Nullable ? "SameNullable" : "Same")}{TypeArgument(items.SameType)}({actual}[other], {expected}[index], Compare_{items.Type})";
+        text.Append("            var matched = new bool[").Append(actual).Append('.').Append(actualCount).Append("];\n")
+            .Append("            for (var index = 0; index < ").Append(expected).Append('.').Append(expectedCount).Append("; index++)\n            {\n")
             .Append("                var found = false;\n")
-            .Append("                for (var other = 0; other < ").Append(actual).Append('.').Append(count).Append(" && !found; other++)\n                {\n")
+            .Append("                for (var other = 0; other < ").Append(actual).Append('.').Append(actualCount).Append(" && !found; other++)\n                {\n")
             .Append("                    if (!matched[other] && ").Append(same).Append(")\n                    {\n")
             .Append("                        matched[other] = found = true;\n")
             .Append("                    }\n                }\n\n")
             .Append("                if (!found)\n                {\n")
             .Append("                    differences.Missing(path, ").Append(expected).Append("[index]);\n")
             .Append("                }\n            }\n\n")
-            .Append("            for (var index = 0; index < ").Append(actual).Append('.').Append(count).Append("; index++)\n            {\n")
+            .Append("            for (var index = 0; index < ").Append(actual).Append('.').Append(actualCount).Append("; index++)\n            {\n")
             .Append("                if (!matched[index])\n                {\n")
             .Append("                    differences.Extra(path, ").Append(actual).Append("[index]);\n")
             .Append("                }\n            }\n");
@@ -195,7 +313,7 @@ internal static class EquivalenceEmitter
         var path = $"{Differences}.Entry(path, entry.Key)";
         text.Append("            foreach (var entry in expected)\n            {\n")
             .Append("                if (actual.TryGetValue(entry.Key, out var actualValue))\n                {\n");
-        Value(text, "                    ", entries.Type, entries.Nullable, "actualValue", "entry.Value", path, path + ", \"\"", "Entry");
+        Value(text, "                    ", entries.Type, entries.Nullable, "actualValue", "entry.Value", path, path + ", \"\"", "Entry", entries.EqualType);
         text.Append("                }\n                else\n                {\n")
             .Append("                    differences.MissingEntry(path, entry.Key, entry.Value);\n")
             .Append("                }\n            }\n\n")
@@ -207,13 +325,15 @@ internal static class EquivalenceEmitter
 
     /// <summary>
     /// Compares one member or item: with the comparer of its type, or with <c>Equals</c> when it has
-    /// none. <paramref name="equalArguments"/> are the path and member arguments of <c>Equal</c>.
+    /// none. <paramref name="equalArguments"/> are the path and member arguments of <c>Equal</c>, and
+    /// <paramref name="equalType"/> its type argument when the two values have different types.
     /// </summary>
-    private static void Value(StringBuilder text, string indent, string? type, bool nullable, string actual, string expected, string path, string equalArguments, string suffix)
+    private static void Value(StringBuilder text, string indent, string? type, bool nullable, string actual, string expected, string path, string equalArguments, string suffix, string? equalType)
     {
+        var equal = "differences.Equal" + TypeArgument(equalType) + "(";
         if (type is null)
         {
-            text.Append(indent).Append("differences.Equal(").Append(equalArguments).Append(", ").Append(actual).Append(", ").Append(expected).Append(");\n");
+            text.Append(indent).Append(equal).Append(equalArguments).Append(", ").Append(actual).Append(", ").Append(expected).Append(");\n");
         }
         else if (nullable)
         {
@@ -224,7 +344,7 @@ internal static class EquivalenceEmitter
                 .Append(indent).Append("}\n")
                 .Append(indent).Append("else\n")
                 .Append(indent).Append("{\n")
-                .Append(indent).Append("    differences.Equal(").Append(equalArguments).Append(", ").Append(actual).Append(", ").Append(expected).Append(");\n")
+                .Append(indent).Append("    ").Append(equal).Append(equalArguments).Append(", ").Append(actual).Append(", ").Append(expected).Append(");\n")
                 .Append(indent).Append("}\n");
         }
         else
@@ -233,6 +353,8 @@ internal static class EquivalenceEmitter
                 .Append(", ").Append(path).Append(", differences);\n");
         }
     }
+
+    private static string TypeArgument(string? type) => type is null ? "" : "<" + type + ">";
 
     /// <summary>The interceptors of the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> calls of one file, or an empty string when it has none.</summary>
     public static string Interceptors(FileCalls file)
@@ -248,12 +370,13 @@ internal static class EquivalenceEmitter
         foreach (var call in calls)
         {
             var model = call.Equivalence!;
-            var type = model.Root is null ? "T" : model.ParameterType;
+            var passing = model.Arity == 2 ? "in " : "";
             text.Append(first ? "" : "\n")
                 .Append("        [global::System.Runtime.CompilerServices.InterceptsLocation(")
                 .Append(call.LocationVersion.ToString(CultureInfo.InvariantCulture)).Append(", ").Append(CopyBuilder.Literal(call.LocationData)).Append(")]\n")
                 .Append("        public static void ").Append(call.Kind.ToString()).Append('_').Append(call.Line.ToString(CultureInfo.InvariantCulture)).Append('_').Append(call.Column.ToString(CultureInfo.InvariantCulture))
-                .Append(model.Root is null ? "<T>(" : "(").Append(type).Append(" actual, ").Append(type)
+                .Append(model.Generic ? (model.Arity == 1 ? "<T>" : "<TActual, TExpected>") : "")
+                .Append('(').Append(passing).Append(model.ActualType).Append(" actual, ").Append(passing).Append(model.ExpectedType)
                 .Append(" expected, ").Append(model.OptionsType is null ? "" : model.OptionsType + " options, ")
                 .Append("string? actualExpression = null, string? expectedExpression = null)\n        {\n            ")
                 .Append(Call(
@@ -261,10 +384,12 @@ internal static class EquivalenceEmitter
                     call.Kind,
                     "actual",
                     "expected",
+                    "options",
                     "actualExpression",
                     "expectedExpression",
                     CopyBuilder.Literal(InterceptorEmitter.DisplayPath(call.MappedPath, file.ProjectDirectory)),
-                    call.MappedLine.ToString(CultureInfo.InvariantCulture)))
+                    call.MappedLine.ToString(CultureInfo.InvariantCulture),
+                    model.Generic))
                 .Append(";\n        }\n");
             first = false;
         }

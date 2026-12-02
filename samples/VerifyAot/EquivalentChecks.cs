@@ -63,6 +63,52 @@ public static class EquivalentChecks
     }
 }
 
+public static class OtherTypeChecks
+{
+    // The same values as docs/guide/verify-equivalent.md, so the messages match the page. The comparer
+    // casts each anonymous object to an example of its type, so it needs no reflection.
+    public static void Run()
+    {
+        var order = new OrderDto(7, "Ada", 30.004m, new DateTime(2026, 11, 17, 9, 30, 0), [new InvoiceLine("A-1", 2), new InvoiceLine("B-2", 1)]);
+        var expected = new { Id = 7, Customer = "Bo", Lines = new[] { new { Sku = "A-1", Quantity = 2 }, new { Sku = "B-2", Quantity = 3 } }, Email = "ada@example.com" };
+        var failure = Throws<VerifyException>(() => VerifyEquivalent(order, expected));
+        Verify(failure.Message == """
+            VerifyEquivalent failed: order is not equivalent to expected
+              Customer: expected "Bo", found "Ada"
+              Lines[1].Quantity: expected 3, found 1
+              Email: expected "ada@example.com", found no member
+              at EquivalentChecks.cs:74
+            """);
+
+        var late = new { Total = 30m, PlacedAt = new DateTime(2026, 11, 17, 9, 30, 5) };
+        var outside = Throws<VerifyException>(() => VerifyEquivalent(order, late, options => options.Tolerance(x => x.Total, 0.01m).Tolerance(x => x.PlacedAt, TimeSpan.FromSeconds(1))));
+        Verify(outside.Message == """
+            VerifyEquivalent failed: order is not equivalent to late
+              PlacedAt: expected 11/17/2026 09:30:05 within 00:00:01, found 11/17/2026 09:30:00
+              at EquivalentChecks.cs:84
+            """);
+
+        VerifyEquivalent(order, new { Id = 7, Total = 30m, Lines = new[] { new { Sku = "B-2" }, new { Sku = "A-1" } } }, options => options.Tolerance(x => x.Total, 0.01m).Unordered(x => x.Lines));
+
+        var copy = Throws<VerifyException>(() => InCopy(order));
+        Verify(copy.Message == """
+            VerifyEquivalent failed: order is not equivalent to new { Customer = "Bo", Total = 31m }
+              Customer: expected "Bo", found "Ada"
+              Total: expected 31 within 0.5, found 30.004
+              at EquivalentChecks.cs:106
+            """);
+    }
+
+    // Tier 3: the rewritten copy calls the same comparer and reads the tolerance from the options.
+    [Verify]
+    public static void InCopy(OrderDto order)
+    {
+        VerifyEquivalent(order, new { Customer = "Bo", Total = 31m }, options => options.Tolerance(x => x.Total, 0.5m));
+    }
+}
+
+public sealed record OrderDto(int Id, string Customer, decimal Total, DateTime PlacedAt, List<InvoiceLine> Lines);
+
 public sealed record OrderLine(int Id, string Sku, int Quantity);
 
 public sealed record PurchaseOrder(int Id, List<OrderLine> Lines, List<OrderLine> Returns);

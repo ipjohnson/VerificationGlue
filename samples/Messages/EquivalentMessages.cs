@@ -78,6 +78,24 @@ public static class EquivalentMessages
         #endregion
     }
 
+    public static void OtherType()
+    {
+        #region verify-equivalent-other-type
+        var order = new OrderDto(7, "Ada", 30.004m, new DateTime(2026, 11, 17, 9, 30, 0), [new InvoiceLine("A-1", 2), new InvoiceLine("B-2", 1)]);
+        var expected = new { Id = 7, Customer = "Bo", Lines = new[] { new { Sku = "A-1", Quantity = 2 }, new { Sku = "B-2", Quantity = 3 } }, Email = "ada@example.com" };
+        VerifyEquivalent(order, expected);
+        #endregion
+    }
+
+    public static void Tolerance()
+    {
+        #region verify-equivalent-tolerance
+        var order = new OrderDto(7, "Ada", 30.004m, new DateTime(2026, 11, 17, 9, 30, 0), [new InvoiceLine("A-1", 2)]);
+        var expected = new { Total = 30m, PlacedAt = new DateTime(2026, 11, 17, 9, 30, 5) };
+        VerifyEquivalent(order, expected, options => options.Tolerance(x => x.Total, 0.01m).Tolerance(x => x.PlacedAt, TimeSpan.FromSeconds(1)));
+        #endregion
+    }
+
     public static void CheckInScope()
     {
         #region check-equivalent
@@ -104,6 +122,8 @@ public sealed record Stock(Dictionary<string, int> Levels, HashSet<string> Tags)
 public sealed record OrderLine(int Id, string Sku, int Quantity);
 
 public sealed record PurchaseOrder(int Id, List<OrderLine> Lines, List<OrderLine> Returns);
+
+public sealed record OrderDto(int Id, string Customer, decimal Total, DateTime PlacedAt, List<InvoiceLine> Lines);
 #endregion
 
 public enum ShipmentStatus
