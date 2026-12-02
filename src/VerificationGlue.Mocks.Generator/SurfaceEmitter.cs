@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
+using CSharpAuthor;
+using CSharpAuthor.Expressions;
 
 namespace VerificationGlue.Mocks.Generator;
 
@@ -17,121 +18,145 @@ namespace VerificationGlue.Mocks.Generator;
 /// </remarks>
 internal static class SurfaceEmitter
 {
-    private const string Runtime = "global::VerificationGlue.Mocks.";
-    private const string Adapter = "this.__adapter";
+    private const string ExtensionsNamespace = "VerificationGlue.Mocks";
     private const string MockSuffix = "_Mock";
 
-    public static string SetupName(MockModel model) => BaseName(model) + "_Setup";
+    private static readonly Ex Adapter = Ex.This.Dot("__adapter");
+    private static readonly Ex NoArguments = Ex.CallGeneric(KnownTypes.Array, "Empty", new[] { KnownTypes.NullableObject });
+    private static readonly Ex AdapterOfMock = Ex.NewTargetTyped(Ex.Call(KnownTypes.MockAdapter, "Of", Ex.Id("mock")));
 
-    public static string CallsName(MockModel model) => BaseName(model) + "_Calls";
-
-    public static string Emit(MockModel model)
+    /// <summary>Adds the namespace of the two surface classes and the namespace of the extension methods to <paramref name="file"/>.</summary>
+    public static void AddTo(CSharpFileDefinition file, MockModel model)
     {
         var members = SurfaceMembers(model);
-        var typeParameters = model.TypeParameters.Count == 0 ? "" : "<" + string.Join(", ", model.TypeParameters.Select(p => p.Name)) + ">";
-        var constraints = model.TypeParameters.Select(Constraint).Where(text => text.Length > 0).ToList();
-        var obsolete = model.IsObsolete ? "    [global::System.Obsolete]\n" : "";
+        var generated = new NamespaceDefinition(MockEmitter.GeneratedNamespace);
+        var setup = AddClass(generated, BaseName(model) + "_Setup", model, members, setup: true);
+        var calls = AddClass(generated, BaseName(model) + "_Calls", model, members, setup: false);
+        file.AddComponent(generated);
 
-        var text = new StringBuilder();
-        text.Append("namespace ").Append(MockEmitter.GeneratedNamespace).Append("\n{\n");
-        WriteClass(text, SetupName(model), typeParameters, constraints, obsolete, members, setup: true);
-        text.Append('\n');
-        WriteClass(text, CallsName(model), typeParameters, constraints, obsolete, members, setup: false);
-        text.Append("}\n\n");
-
-        var generated = "global::" + MockEmitter.GeneratedNamespace + ".";
-        var mocked = MockEmitter.Render(model.Type);
-        var where = string.Concat(constraints.Select(constraint => "\n            " + constraint));
-        text.Append("namespace VerificationGlue.Mocks\n{\n");
-        text.Append(obsolete);
-        text.Append("    internal static class ").Append(BaseName(model)).Append("_MockExtensions\n    {\n");
-        text.Append("        public static ").Append(generated).Append(SetupName(model)).Append(typeParameters)
-            .Append(" Setup").Append(typeParameters).Append("(this ").Append(mocked).Append(" mock)").Append(where)
-            .Append("\n            => new(").Append(Runtime).Append("MockAdapter.Of(mock));\n\n");
-        text.Append("        public static ").Append(generated).Append(CallsName(model)).Append(typeParameters)
-            .Append(" Calls").Append(typeParameters).Append("(this ").Append(mocked).Append(" mock)").Append(where)
-            .Append("\n            => new(").Append(Runtime).Append("MockAdapter.Of(mock));\n");
-        text.Append("    }\n}\n");
-        return text.ToString();
-    }
-
-    private static void WriteClass(
-        StringBuilder text,
-        string name,
-        string typeParameters,
-        List<string> constraints,
-        string obsolete,
-        List<MockMemberModel> members,
-        bool setup)
-    {
-        text.Append(obsolete);
-        text.Append("    internal sealed class ").Append(name).Append(typeParameters).Append('\n');
-        foreach (var constraint in constraints)
+        var extensions = new NamespaceDefinition(ExtensionsNamespace);
+        var type = extensions.AddClass(BaseName(model) + "_MockExtensions");
+        type.Modifiers = ComponentModifier.Internal | ComponentModifier.Static;
+        if (model.IsObsolete)
         {
-            text.Append("        ").Append(constraint).Append('\n');
+            type.AddAttribute(typeof(System.ObsoleteAttribute));
         }
 
-        text.Append("    {\n");
-        text.Append("        private readonly ").Append(Runtime).Append("MockAdapter __adapter;\n\n");
-        text.Append("        internal ").Append(name).Append('(').Append(Runtime).Append("MockAdapter adapter)\n");
-        text.Append("        {\n            ").Append(Adapter).Append(" = adapter;\n        }\n");
+        AddExtension(type, "Setup", setup, model);
+        AddExtension(type, "Calls", calls, model);
+        file.AddComponent(extensions);
+    }
+
+    /// <summary>Adds a surface class and returns the type that names it, closed over the mock's type parameters.</summary>
+    private static ITypeDefinition AddClass(NamespaceDefinition ns, string name, MockModel model, List<MockMemberModel> members, bool setup)
+    {
+        var type = ns.AddClass(name);
+        type.Modifiers = ComponentModifier.Internal | ComponentModifier.Sealed;
+        if (model.IsObsolete)
+        {
+            type.AddAttribute(typeof(System.ObsoleteAttribute));
+        }
+
+        foreach (var parameter in model.TypeParameters)
+        {
+            type.AddGenericParameter(parameter.Name);
+        }
+
+        type.WhereStatement = Constraints(model);
+
+        var adapter = type.AddField(KnownTypes.MockAdapter, "__adapter");
+        adapter.Modifiers = ComponentModifier.Private | ComponentModifier.Readonly;
+
+        var constructor = type.AddConstructor();
+        constructor.Modifiers = ComponentModifier.Internal;
+        constructor.AddParameter(KnownTypes.MockAdapter, "adapter");
+        constructor.AddIndentedStatement(Ex.Assign(Adapter, Ex.Id("adapter")));
 
         foreach (var member in members)
         {
-            text.Append('\n');
-            WriteMember(text, member, setup);
+            type.AddComponent(Member(member, setup));
         }
 
-        text.Append("    }\n");
+        return model.TypeParameters.Count == 0
+            ? TypeDefinition.Get(MockEmitter.GeneratedNamespace, name)
+            : new GenericTypeDefinition(
+                TypeDefinitionEnum.ClassDefinition,
+                MockEmitter.GeneratedNamespace,
+                name,
+                model.TypeParameters.Select(parameter => (ITypeDefinition)new TypeParameterDefinition(parameter.Name)).ToArray());
     }
 
-    private static void WriteMember(StringBuilder text, MockMemberModel member, bool setup)
+    private static ExpressionBodiedMember Member(MockMemberModel member, bool setup)
     {
-        var result = member.ReturnKind == ReturnKind.Void
-            ? (setup ? Runtime + "MockSetup" : Runtime + "CallCount")
-            : (setup ? Runtime + "MockSetup<" + MockEmitter.Render(member.Type!) + ">" : Runtime + "CallCount");
-        var parameters = string.Join(", ", member.Parameters.Select(p => Runtime + "Arg<" + MockEmitter.Render(p.Type) + "> " + MockEmitter.Escape(p.Name)));
-        var arguments = member.Parameters.Count == 0
-            ? "global::System.Array.Empty<object?>()"
-            : "new object?[] { " + string.Join(", ", member.Parameters.Select(p => MockEmitter.Escape(p.Name))) + " }";
         var typeArguments = member.TypeParameters.Count == 0
-            ? "null"
-            : "new global::System.Type[] { " + string.Join(", ", member.TypeParameters.Select(p => "typeof(" + MockEmitter.Escape(p.Name) + ")")) + " }";
+            ? Ex.Null
+            : Ex.NewArray(KnownTypes.Type, member.TypeParameters.Select(p => Ex.TypeOf(new TypeParameterDefinition(MockEmitter.Escape(p.Name)))).ToArray());
+        var arguments = member.Parameters.Count == 0
+            ? NoArguments
+            : Ex.NewArray(KnownTypes.NullableObject, member.Parameters.Select(p => Ex.Id(MockEmitter.Escape(p.Name))).ToArray());
+        var memberName = Ex.Str(member.Kind == MemberKind.Method ? member.Name : "get_" + member.Name);
+        var callArguments = new[] { Ex.Int(member.Id), memberName, typeArguments, arguments };
 
-        var memberName = member.Kind == MemberKind.Method ? member.Name : "get_" + member.Name;
-        var call = Adapter + "." + (!setup ? "CountCalls" : member.ReturnKind == ReturnKind.Void ? "SetupVoidCall" : "SetupCall<" + MockEmitter.Render(member.Type!) + ">") +
-                   "(" + member.Id + ", " + MockEmitter.Literal(memberName) + ", " + typeArguments + ", " + arguments + ")";
-
-        text.Append("        public ").Append(result).Append(' ');
-        switch (member.Kind)
+        Ex call;
+        ITypeDefinition result;
+        if (!setup)
         {
-            case MemberKind.Method:
-                text.Append(MockEmitter.Escape(member.Name));
-                if (member.TypeParameters.Count > 0)
-                {
-                    text.Append('<').Append(string.Join(", ", member.TypeParameters.Select(p => MockEmitter.Escape(p.Name)))).Append('>');
-                }
-
-                text.Append('(').Append(parameters).Append(')');
-                foreach (var parameter in member.TypeParameters)
-                {
-                    if (parameter.Primary is "class" or "struct")
-                    {
-                        text.Append("\n            where ").Append(MockEmitter.Escape(parameter.Name)).Append(" : ").Append(parameter.Primary);
-                    }
-                }
-
-                break;
-            case MemberKind.Indexer:
-                text.Append("this[").Append(parameters).Append(']');
-                break;
-            default:
-                text.Append(MockEmitter.Escape(member.Name));
-                break;
+            call = Adapter.Call("CountCalls", callArguments);
+            result = KnownTypes.CallCount;
+        }
+        else if (member.ReturnKind == ReturnKind.Void)
+        {
+            call = Adapter.Call("SetupVoidCall", callArguments);
+            result = KnownTypes.MockSetup;
+        }
+        else
+        {
+            call = Adapter.CallGeneric("SetupCall", new[] { member.Type! }, callArguments);
+            result = KnownTypes.MockSetupOf(member.Type!);
         }
 
-        text.Append("\n            => ").Append(call).Append(";\n");
+        var definition = new ExpressionBodiedMember(member.Kind, MockEmitter.Escape(member.Name), call);
+        definition.SetReturnType(result);
+        foreach (var parameter in member.TypeParameters)
+        {
+            definition.AddGenericParameter(new TypeParameterDefinition(MockEmitter.Escape(parameter.Name)));
+        }
+
+        foreach (var parameter in member.Parameters)
+        {
+            definition.AddParameter(KnownTypes.ArgOf(parameter.Type), MockEmitter.Escape(parameter.Name));
+        }
+
+        definition.WhereStatement = new ConstraintLines(member.TypeParameters
+            .Where(parameter => parameter.Primary is "class" or "struct")
+            .Select(parameter => parameter.Primary == "class"
+                ? new ConstraintDefinition(MockEmitter.Escape(parameter.Name)).Class()
+                : new ConstraintDefinition(MockEmitter.Escape(parameter.Name)).Struct())
+            .ToList());
+        return definition;
     }
+
+    private static void AddExtension(ClassDefinition type, string name, ITypeDefinition surface, MockModel model)
+    {
+        var method = new ExpressionBodiedMember(MemberKind.Method, name, AdapterOfMock)
+        {
+            Modifiers = ComponentModifier.Public | ComponentModifier.Static,
+        };
+        method.SetReturnType(surface);
+        foreach (var parameter in model.TypeParameters)
+        {
+            method.AddGenericParameter(new TypeParameterDefinition(parameter.Name));
+        }
+
+        method.AddParameter(model.Type, "mock").This = true;
+        method.WhereStatement = Constraints(model);
+        type.AddComponent(method);
+    }
+
+    private static ConstraintLines Constraints(MockModel model) =>
+        new(model.TypeParameters
+            .Select(parameter => MockEmitter.Constrain(new ConstraintDefinition(MockEmitter.Escape(parameter.Name)), parameter))
+            .ToList());
 
     /// <summary>The members the surface writes, in model order, without those whose C# signature an earlier member already has.</summary>
     private static List<MockMemberModel> SurfaceMembers(MockModel model)
@@ -163,23 +188,6 @@ internal static class SurfaceEmitter
         }
 
         return result;
-    }
-
-    private static string Constraint(TypeParameterModel parameter)
-    {
-        var parts = new List<string>();
-        if (parameter.Primary != null)
-        {
-            parts.Add(parameter.Primary);
-        }
-
-        parts.AddRange(parameter.Types.Select(MockEmitter.Render));
-        if (parameter.HasConstructor)
-        {
-            parts.Add("new()");
-        }
-
-        return parts.Count == 0 ? "" : "where " + MockEmitter.Escape(parameter.Name) + " : " + string.Join(", ", parts);
     }
 
     private static string BaseName(MockModel model) =>

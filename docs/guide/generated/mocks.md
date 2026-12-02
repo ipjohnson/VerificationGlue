@@ -73,6 +73,7 @@ namespace VerificationGlue.Mocks
 {
     internal static class Billing_IPriceList_MockExtensions
     {
+
         public static global::VerificationGlue.Mocks.Generated.Billing_IPriceList_Setup Setup(this global::Billing.IPriceList mock)
             => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
 
@@ -81,7 +82,7 @@ namespace VerificationGlue.Mocks
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt#L1-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt#L1-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## The mock class

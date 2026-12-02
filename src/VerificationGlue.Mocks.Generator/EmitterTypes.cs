@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Text;
 using CSharpAuthor;
+using CSharpAuthor.Expressions;
 
 namespace VerificationGlue.Mocks.Generator;
 
@@ -65,6 +66,109 @@ internal sealed class PrefixedTypeDefinition : ITypeDefinition
         var builder = new StringBuilder();
         WriteTypeName(builder, TypeOutputMode.Global);
         return builder.ToString();
+    }
+}
+
+/// <summary>
+/// <c>where</c> clauses, each on a line of its own, one indent in from the declaration. Set as the
+/// <c>WhereStatement</c> of a class or method, because <c>ClassDefinition</c> and
+/// <c>MethodDefinition</c> write their constraints on the declaration line.
+/// </summary>
+internal sealed class ConstraintLines : IOutputComponent
+{
+    private readonly List<ConstraintDefinition> _constraints;
+
+    public ConstraintLines(List<ConstraintDefinition> constraints)
+    {
+        _constraints = constraints;
+    }
+
+    public void AddUsingNamespace(string ns)
+    {
+    }
+
+    public void WriteOutput(IOutputContext outputContext)
+    {
+        foreach (var constraint in _constraints)
+        {
+            if (constraint.IsEmpty)
+            {
+                continue;
+            }
+
+            outputContext.WriteLine();
+            outputContext.WriteIndent(outputContext.SingleIndent);
+            constraint.WriteOutput(outputContext);
+        }
+    }
+}
+
+/// <summary>
+/// A method, property or indexer whose expression body starts on the line after the signature,
+/// after its <c>WhereStatement</c>. <c>MethodDefinition</c> writes an expression body on the
+/// signature line. A property is a method here because <c>ClassDefinition</c> writes every property
+/// before every method, and the typed surface keeps the order of the mocked members.
+/// </summary>
+internal sealed class ExpressionBodiedMember : MethodDefinition
+{
+    private readonly MemberKind _kind;
+    private readonly Ex _body;
+
+    /// <param name="kind">Method, property or indexer. An indexer ignores <paramref name="name"/>.</param>
+    /// <param name="name">The member name, escaped if it is a keyword.</param>
+    /// <param name="body">The expression after <c>=&gt;</c>.</param>
+    public ExpressionBodiedMember(MemberKind kind, string name, Ex body)
+        : base(name)
+    {
+        _kind = kind;
+        _body = body;
+    }
+
+    protected override void WriteMethodSignature(IOutputContext outputContext)
+    {
+        if (_kind == MemberKind.Method)
+        {
+            base.WriteMethodSignature(outputContext);
+            return;
+        }
+
+        WriteAccessModifier(outputContext);
+        WriteReturnType(outputContext);
+        outputContext.WriteSpace();
+        if (_kind == MemberKind.Indexer)
+        {
+            outputContext.Write("this[");
+            for (var index = 0; index < ParameterList.Count; index++)
+            {
+                if (index > 0)
+                {
+                    outputContext.Write(", ");
+                }
+
+                ParameterList[index].WriteWithSignature(outputContext);
+            }
+
+            outputContext.Write("]");
+        }
+        else
+        {
+            outputContext.Write(Name);
+        }
+
+        WriteEndOfMethodSignature(outputContext);
+    }
+
+    protected override void WriteEndOfMethodSignature(IOutputContext outputContext) =>
+        WhereStatement?.WriteOutput(outputContext);
+
+    protected override void WriteMethodBody(IOutputContext outputContext)
+    {
+        outputContext.WriteLine();
+        outputContext.WriteIndent(outputContext.SingleIndent);
+        outputContext.Write("=> ");
+        _body.WriteOutput(outputContext);
+        outputContext.Write(";");
+        outputContext.WriteLine();
     }
 }
 
