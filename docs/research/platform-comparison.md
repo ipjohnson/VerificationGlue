@@ -13,7 +13,7 @@ This report compares VerificationGlue with test tooling on .NET and on other pla
 - TUnit is the only test tool found, on any platform, that publishes build time beside run time. No tool found runs its comparison on every change.
 - Microsoft.Testing.Platform 3 has no release date. All four other .NET frameworks ship on MTP 2.
 - A container built for each test, an app started for each test, and mocks as test parameters are rare on every platform.
-- Our cold-build cost is the largest measured weakness. The build with tier 3, the default, takes 7.08 times as long as the same build with the generator off. With tier 2 alone it takes 8.67 times as long.
+- Our cold-build cost is the largest measured weakness. The build with tier 3, the default, takes 7.08 times as long as the same build with the generator off on the development Mac, and 3.49 times as long on the CI runner. [What generating code for each Verify call costs](verify-build-cost.md) has the breakdown.
 
 ## How to read this
 
@@ -315,7 +315,7 @@ Sources: [swift-syntax prebuilts](https://forums.swift.org/t/preview-swift-synta
 | Flaky as an outcome, with history | cargo-nextest, Datadog | MTP report extensions | `[Retry]`, with no history |
 | Watch mode | Vitest, Jest | `dotnet watch test` **(not confirmed)** | Hot Reload limits are recorded in `docs/research/ide-report.md` |
 | Output for coding agents | Vitest, Bun, Playwright | None found | `llms.txt` |
-| Cold build | Go | xunit v3, NUnit and MSTest build 10,000 tests in about half a second in the independent benchmark | 7.08 times the build with the generator off at tier 3, the default, and 8.67 times at tier 2 alone |
+| Cold build | Go | xunit v3, NUnit and MSTest build 10,000 tests in about half a second in the independent benchmark | 7.08 times the build with the generator off at tier 3 on the development Mac, and 3.49 times on the CI runner |
 | A published comparison with build time | TUnit | TUnit | None |
 | A stable release | All | All four on MTP 2 | 0.8.0-dev, previews on the MTP 3 preview |
 | Languages | Not applicable | TUnit runs F# and VB in reflection mode | C# only |
