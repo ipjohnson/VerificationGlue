@@ -281,6 +281,9 @@ Verify(collected.Message == """
 // IgnoreEach skips a member of each item of one list, and Unordered still counts duplicates. EquivalentChecks.cs has the checks.
 EquivalentChecks.IgnoreEachLine();
 
+// A DTO against anonymous objects, with a tolerance for one member, at tier 2 and tier 3. EquivalentChecks.cs has the checks.
+OtherTypeChecks.Run();
+
 // A failure inside a [VerifyHelper] method names each line that called it. HelperChecks.cs has the checks.
 await HelperChecks.Run();
 
