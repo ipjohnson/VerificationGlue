@@ -298,6 +298,8 @@ public partial class FixedClockTests
 <sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L44-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-keep-fake-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+When the test sets the fake's state itself, it can take the fake as a parameter instead, and needs no attribute class. Give the fake a constructor that takes no arguments, and mark the parameter `[Fake<IClock>]`. [Control time in a test](control-time-in-a-test.md) shows it, with `FakeTimeProvider` for an app that takes `TimeProvider`.
+
 `OnCreatedAsync` for a test scope runs before the app starts, which is when the scope takes overrides. [Scope listeners](extending.md#scope-listeners) describes when each method runs.
 
 ## Set a configuration value

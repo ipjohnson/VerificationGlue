@@ -84,6 +84,13 @@ public class WebAppSpecs
     }
 
     [VerifyTest]
+    public void An_endpoint_acts_on_the_time_of_a_fake_TimeProvider_that_the_test_advances()
+    {
+        AssertPassed("A_quote_expires_when_the_fake_clock_passes_30_minutes");
+        Assert.Equal("Passed", Fixture.SerialResults["A_quote_expires_when_the_fake_clock_passes_30_minutes"].Outcome);
+    }
+
+    [VerifyTest]
     public void A_test_takes_a_service_of_the_app()
     {
         AssertPassed("Takes_a_service_of_the_app");
@@ -176,8 +183,8 @@ public class WebAppSpecs
     [VerifyTest]
     public void The_other_tests_run_after_an_app_fails_to_start()
     {
-        Assert.Equal(63, Fixture.Results.Count);
-        Assert.Equal(58, Fixture.Results.Values.Count(result => result.Outcome == "Passed"));
+        Assert.Equal(64, Fixture.Results.Count);
+        Assert.Equal(59, Fixture.Results.Values.Count(result => result.Outcome == "Passed"));
     }
 
     private static void AssertPassed(string test)

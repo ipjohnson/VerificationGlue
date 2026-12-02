@@ -9,7 +9,6 @@
 
   <PropertyGroup>
     <UseVerificationGlueMocks>true</UseVerificationGlueMocks>
-    <VerificationGlueRewrite>true</VerificationGlueRewrite>
   </PropertyGroup>
 
   <ItemGroup>

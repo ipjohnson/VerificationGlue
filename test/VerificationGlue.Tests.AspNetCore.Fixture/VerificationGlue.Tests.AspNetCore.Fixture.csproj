@@ -34,6 +34,7 @@
     <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/NoArgsApp/NoArgsApp.csproj" />
     <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/AuthApp/AuthApp.csproj" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
 
   <Import Project="../../src/VerificationGlue.Mocks/buildTransitive/VerificationGlue.Mocks.targets" />

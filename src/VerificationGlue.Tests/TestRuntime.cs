@@ -159,7 +159,7 @@ public static class TestRuntime
         new($"The runner cannot create {type}. A test class needs a public constructor without ref, out or in parameters, or the test method must be static.");
 
     /// <summary>
-    /// Supplies a parameter from, in order: the data row, the <c>[Mock]</c> factory or a provider
+    /// Supplies a parameter from, in order: the data row, the <c>[Mock]</c> or <c>[Fake&lt;TService&gt;]</c> instance or a provider
     /// attribute on the parameter, provider attributes of the method, the class and the assembly, the
     /// container, the built-in values, the generated constructor of the parameter's class, and the default value.
     /// </summary>
@@ -172,9 +172,9 @@ public static class TestRuntime
         }
 
         var tried = new List<string>();
-        if (context.TryGetMock(parameter, out var mock))
+        if (context.TryGetOverride(parameter, out var instance))
         {
-            return mock;
+            return instance;
         }
 
         foreach (var attribute in parameter.Attributes)
@@ -257,7 +257,7 @@ public static class TestRuntime
 
     /// <summary>
     /// The value of a constructor parameter of the class that the runner constructs for <paramref name="parameter"/>,
-    /// from, in order: the test's overrides, which hold its <c>[Mock]</c> parameters, the container, the
+    /// from, in order: the test's overrides, which hold its <c>[Mock]</c> and <c>[Fake&lt;TService&gt;]</c> parameters, the container, the
     /// built-in values, and the default value. The generated factory of the class calls it.
     /// </summary>
     /// <param name="context">The running test.</param>
@@ -369,6 +369,32 @@ public static class TestRuntime
         context.Constructed.Add(instance);
         return instance;
     }
+
+    /// <summary>Creates the fake of a <c>[Fake&lt;TService&gt;]</c> parameter. A constructor that throws fails the test with a message that names the parameter.</summary>
+    internal static object CreateFake(TestParameter parameter)
+    {
+        try
+        {
+            return parameter.CreateFake!();
+        }
+        catch (Exception failure) when (failure is not SkipException and not TestParameterException)
+        {
+            throw SourceThrew(parameter, "the constructor of " + parameter.TypeName, failure);
+        }
+    }
+
+    /// <summary>The failure for a <c>[Fake&lt;TService&gt;]</c> parameter whose fake the runner cannot create (VGT0016). Generated code throws it.</summary>
+    /// <param name="message">The VGT0016 message.</param>
+    public static InvalidOperationException FakeNotCreated(string message) => new TestParameterException(message);
+
+    /// <summary>
+    /// The failure for a <c>[Mock]</c> or <c>[Fake&lt;TService&gt;]</c> parameter whose service type and key
+    /// an earlier parameter of another kind or class already registered.
+    /// </summary>
+    internal static InvalidOperationException OverrideConflict(TestParameter parameter, TestParameter first, Type service) =>
+        new($"{Describe(parameter)} has no value, because the parameter '{first.Name}' of type {first.TypeName} already registers its " +
+            $"{(first.IsMock ? "mock" : "fake")} for {service.FullName}{(parameter.ServiceKey is null ? "" : " under the key " + parameter.ServiceKey)}. " +
+            $"Parameters share an instance only when each is a [Mock] of the same type or each is a [Fake<{service.Name}>] of the same class.");
 
     /// <summary>A parameter of a class the runner constructs has no value, so the class has none.</summary>
     private sealed class TestParameterException(string message, Exception? inner = null) : InvalidOperationException(message, inner);

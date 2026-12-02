@@ -274,7 +274,7 @@ public class WillRewriteContractSpecs
                 value = key switch
                 {
                     "build_property.ProjectDir" => "/repo/Contract/",
-                    "build_property.VerificationGlueRewrite" when rewrite => "true",
+                    "build_property.VerificationGlueRewrite" => rewrite ? "true" : "false",
                     _ => null,
                 };
                 return value is not null;
