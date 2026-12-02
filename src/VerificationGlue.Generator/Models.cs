@@ -73,6 +73,10 @@ internal sealed record CallModel(
 /// The type of the <c>options</c> parameter with the expected type filled in, when the generated code
 /// can name the expected type; otherwise null, and the entry that reads the tolerances is generic.
 /// </param>
+/// <param name="EqualsType">
+/// For a call with two types and no comparer, the type argument of <c>EqualsDifferences</c>: the type
+/// that both values convert to, such as <c>long</c> for an <c>int</c> and a <c>long</c>, or <c>object</c>.
+/// </param>
 internal sealed record EquivalenceModel(
     int Arity,
     string ActualType,
@@ -83,7 +87,8 @@ internal sealed record EquivalenceModel(
     EquatableArray<string> Helpers,
     string? OptionsType = null,
     bool Tolerances = false,
-    string? EntryOptionsType = null);
+    string? EntryOptionsType = null,
+    string EqualsType = "object");
 
 /// <summary>A type, or a pair of an actual and an expected type, whose members, items or entries the generated comparer compares one by one.</summary>
 /// <param name="Key">The name of its compare method, which is unique per type.</param>

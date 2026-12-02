@@ -314,9 +314,11 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null) =>
         VerifyFailure.EquivalentWithoutGenerator("CheckEquivalent", actual, expected, actualExpression, expectedExpression);
 
-    // The two-type overloads take their values as in parameters. When both values convert to one
-    // type equally well, a by-value parameter beats an in parameter, so the call binds to the
-    // overload with one type. Without the in modifier, C# 12 reports such a call as ambiguous.
+    // The two-type overloads take their values as in parameters. When both values have the same
+    // type, both overloads take them with an identity conversion, and a by-value parameter beats an
+    // in parameter, so the call binds to the overload with one type. Without the in modifier, C# 12
+    // reports such a call as ambiguous. A call whose values have different types binds here, even
+    // when one converts to the other, because the identity conversion to TActual is better.
 
     /// <summary>
     /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
@@ -327,7 +329,13 @@ public static class VerifySyntax
     /// <paramref name="actual"/> has are not compared. Without the generator, the two compare with
     /// <see cref="object.Equals(object, object)"/>.
     /// </summary>
-    /// <remarks>A call whose two values convert to one type binds to <c>VerifyEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <remarks>
+    /// A call whose two values have the same type binds to <c>VerifyEquivalent&lt;T&gt;</c>. A call whose
+    /// values have different types binds here, also when one converts to the other, such as a derived
+    /// record and its base record, or an <c>int</c> and a <c>long</c>. The generator then compares
+    /// them as the type they convert to. Without the generator, they compare with
+    /// <see cref="object.Equals(object, object)"/>, so an <c>int</c> and a <c>long</c> with the same value are not equal.
+    /// </remarks>
     /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
     /// <typeparam name="TExpected">The type of the expected value.</typeparam>
     /// <param name="actual">The value the code produced.</param>
@@ -347,7 +355,11 @@ public static class VerifySyntax
     /// <paramref name="options"/>. The option lambdas name members of <paramref name="expected"/>.
     /// The generator reads the options from the call and never runs the member lambdas.
     /// </summary>
-    /// <remarks>A call whose two values convert to one type binds to <c>VerifyEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <remarks>
+    /// A call whose two values have the same type binds to <c>VerifyEquivalent&lt;T&gt;</c>. A call whose
+    /// values have different types binds here, also when one converts to the other, as the overload
+    /// without options describes.
+    /// </remarks>
     /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
     /// <typeparam name="TExpected">The type of the expected value.</typeparam>
     /// <param name="actual">The value the code produced.</param>
@@ -369,7 +381,11 @@ public static class VerifySyntax
     /// caller continues. With no open scope it throws a <see cref="VerifyException"/>. The two compare
     /// as in <c>VerifyEquivalent&lt;TActual, TExpected&gt;</c>.
     /// </summary>
-    /// <remarks>A call whose two values convert to one type binds to <c>CheckEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <remarks>
+    /// A call whose two values have the same type binds to <c>CheckEquivalent&lt;T&gt;</c>. A call whose
+    /// values have different types binds here, also when one converts to the other, as
+    /// <c>VerifyEquivalent&lt;TActual, TExpected&gt;</c> describes.
+    /// </remarks>
     /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
     /// <typeparam name="TExpected">The type of the expected value.</typeparam>
     /// <param name="actual">The value the code produced.</param>
@@ -389,7 +405,11 @@ public static class VerifySyntax
     /// changed by <paramref name="options"/>, and returns so the caller continues. With no open scope
     /// it throws a <see cref="VerifyException"/>.
     /// </summary>
-    /// <remarks>A call whose two values convert to one type binds to <c>CheckEquivalent&lt;T&gt;</c> instead.</remarks>
+    /// <remarks>
+    /// A call whose two values have the same type binds to <c>CheckEquivalent&lt;T&gt;</c>. A call whose
+    /// values have different types binds here, also when one converts to the other, as
+    /// <c>VerifyEquivalent&lt;TActual, TExpected&gt;</c> describes.
+    /// </remarks>
     /// <typeparam name="TActual">The type of the value the code produced.</typeparam>
     /// <typeparam name="TExpected">The type of the expected value.</typeparam>
     /// <param name="actual">The value the code produced.</param>

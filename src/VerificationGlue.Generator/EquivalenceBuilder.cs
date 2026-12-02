@@ -69,7 +69,12 @@ internal sealed class EquivalenceBuilder
         var (actual, expected) = Compared(method);
         var applied = model is null ? new List<PathOption>() : builder.Applied(actual, expected, options, model, new List<OptionProblem>());
         var root = builder.Root(method, applied);
-        var generic = root is null || !builder.Nameable(actual) || !builder.Nameable(expected);
+        var (shape, common) = builder.ShapeOf(actual, expected);
+        var nameable = builder.Nameable(actual) && builder.Nameable(expected);
+
+        // A call with two types and no comparer keeps the types it can name, so EqualsDifferences
+        // compares the values as the type they convert to.
+        var generic = !nameable || (root is null && method.TypeArguments.Length == 1);
         var shown = generic ? method.OriginalDefinition : method;
         string? optionsType = null;
         string? entryOptionsType = null;
@@ -92,7 +97,8 @@ internal sealed class EquivalenceBuilder
             new EquatableArray<string>(builder._helpers.Values.ToArray()),
             optionsType,
             root is not null && applied.Any(option => option.Kind == OptionKind.Tolerance),
-            entryOptionsType);
+            entryOptionsType,
+            nameable && shape is Shape.Same or Shape.Converted ? common.ToDisplayString(KeyFormat) : "object");
     }
 
     /// <summary>The options of a <c>VerifyEquivalent</c> call that the comparer does not apply, each with the reason.</summary>

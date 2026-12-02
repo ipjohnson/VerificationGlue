@@ -171,6 +171,7 @@ public class EquivalenceSpecs
             public static void CrossUnordered() => VerifyEquivalent(Dto(), new { Lines = new[] { new { Sku = "B-2" }, new { Sku = "C-3" } } }, o => o.Unordered(x => x.Lines));
             public static void CrossUnorderedPass() => VerifyEquivalent(Dto(), new { Lines = new[] { new { Sku = "B-2" }, new { Sku = "A-1" } } }, o => o.Unordered(x => x.Lines));
             public static void CrossIgnoreEach() => VerifyEquivalent(Dto(), new { Lines = new[] { new LineView("A-1", 5), new LineView("B-2", 6) } }, o => o.IgnoreEach(x => x.Lines, line => line.Quantity));
+            public static void ConvertedNumbers() => VerifyEquivalent(1, 1L);
             public static void ConvertedList() => VerifyEquivalent(new List<Address> { London }, (IReadOnlyList<Address>)new[] { Paris });
 
             public static void ToleranceCross() => VerifyEquivalent(Dto(), new { Total = 30m, Weight = 2.0 }, o => o.Tolerance(x => x.Total, 0.01m).Tolerance(x => x.Weight, 0.25));
@@ -1032,6 +1033,7 @@ public class EquivalenceSpecs
     public void Values_of_two_types_where_one_converts_to_the_other_compare_as_that_type()
     {
         Assert.Equal("  Weight: expected 3, found 2.5", string.Join("\n", Fail("CrossConverted").Message.Split('\n')[1..^1]));
+        Run("ConvertedNumbers");
         Assert.Equal(
             "  [0].City: expected \"Paris\", found \"London\"\n  [0].Street: expected \"Quai\", found \"High St\"",
             string.Join("\n", Fail("ConvertedList").Message.Split('\n')[1..^1]));
@@ -1136,6 +1138,8 @@ public class EquivalenceSpecs
         Assert.Contains("<TActual, TExpected>(in TActual actual, in TExpected expected, string? actualExpression = null, string? expectedExpression = null)", interceptors);
         Assert.Contains("((global::Sample.OrderDto)(object)actual, expected)", interceptors);
         Assert.Contains("(in global::System.Collections.Generic.List<global::Sample.LineDto> actual, in global::Sample.LineView[] expected, ", interceptors);
+        Assert.Contains("(in int actual, in long expected, string? actualExpression = null, string? expectedExpression = null)", interceptors);
+        Assert.Contains("global::VerificationGlue.VerifyFailure.EqualsDifferences<long>(actual, expected)", interceptors);
         Assert.Contains("var expected = As(expectedValue, static () => new { Id = default(int), Customer = default(string), Lines = new[] { new { Sku = default(string), Quantity = default(int) } } });", comparers);
         Assert.Contains("private static T As<T>(object value, global::System.Func<T> example) => (T)value;", comparers);
         Assert.Matches(@"public static global::System\.Collections\.Generic\.List<T> Of_List_\w+<T>\(T _0\) => default;", comparers);

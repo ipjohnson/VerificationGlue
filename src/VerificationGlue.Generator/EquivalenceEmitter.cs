@@ -41,7 +41,7 @@ internal static class EquivalenceEmitter
         string differences;
         if (model.Root is not { } root)
         {
-            differences = $"{Runtime}.EqualsDifferences{(model.Arity == 2 ? "<object>" : "")}({actual}, {expected})";
+            differences = $"{Runtime}.EqualsDifferences{(model.Arity == 2 ? "<" + (model.Generic ? "object" : model.EqualsType) + ">" : "")}({actual}, {expected})";
         }
         else
         {

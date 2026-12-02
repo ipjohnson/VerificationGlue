@@ -689,6 +689,19 @@ public class VerifySyntaxSpecs
         Assert.StartsWith("1 check failed\n\nCheckEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n", Assert.Throws<VerifyException>(scope.Dispose).Message);
     }
 
+    [VerifyTest]
+    public void VerifyEquivalent_of_two_types_that_convert_without_the_generator_compares_with_object_Equals()
+    {
+        var failure = Assert.Throws<VerifyException>(() => VerifyEquivalent(1, 1L));
+
+        Assert.Equal(
+            "VerifyEquivalent failed: 1 is not equivalent to 1L\n" +
+            "  expected 1, found 1\n" +
+            "  compared with Equals, because the VerificationGlue generator did not run",
+            failure.Message);
+        VerifyEquivalent(1L, 1L);
+    }
+
     private sealed record Point(int X, int Y);
 
     private sealed class Noisy : IFormattable
