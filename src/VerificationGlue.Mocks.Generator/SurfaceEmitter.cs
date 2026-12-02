@@ -12,7 +12,8 @@ namespace VerificationGlue.Mocks.Generator;
 /// <c>VerificationGlue.Mocks</c> namespace, which a test imports for <c>Mock.Of</c>.
 /// </summary>
 /// <remarks>
-/// A member is left out when it throws (VGM0003), has a pointer, has no getter, or is an event.
+/// A member is left out when it throws (VGM0003), has a pointer, has no getter, is an event, or is
+/// a protected member of a class mock, which a test cannot call.
 /// A member is also left out when an earlier one already has its C# signature, such as a member
 /// inherited from two interfaces, or <c>M(int)</c> and <c>M(out int)</c>.
 /// </remarks>
@@ -167,7 +168,9 @@ internal static class SurfaceEmitter
         foreach (var member in model.Members)
         {
             if (member.Kind == MemberKind.Event || member.Unsupported != null || member.IsUnsafe ||
-                (member.Kind != MemberKind.Method && !member.HasGetter))
+                (member.Kind != MemberKind.Method && !member.HasGetter) ||
+                member.Override is { IsCallable: false } ||
+                member.Override?.GetterAccess is "protected" or "private protected")
             {
                 continue;
             }

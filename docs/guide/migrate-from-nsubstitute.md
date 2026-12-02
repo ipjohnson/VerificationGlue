@@ -49,7 +49,7 @@ var receipts = Mock.Of<IReceipts>();
 <sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L14-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-create-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Mock.Of<T>()` takes an interface. Class mocks come in a later phase, and the generator reports [VGM0001](../diagnostics/VGM0001.md) for a class today. Inside a generic helper, name the type in `[assembly: GenerateMock(typeof(T))]`. [Mock a type from a generic helper](mock-a-type-from-a-generic-helper.md) shows how.
+`Mock.Of<T>()` also takes a class. `Substitute.ForPartsOf<T>(arguments)` becomes `Mock.Of<T>(arguments)`, which calls the base member of each virtual member no setup answers. `Substitute.For<T>(arguments)` for a class becomes `Mock.Of<T>(MockOptions.NoBase, arguments)`, which calls no base member. [Mock a class](mock-a-class.md) shows both. Inside a generic helper, name the type in `[assembly: GenerateMock(typeof(T))]`. [Mock a type from a generic helper](mock-a-type-from-a-generic-helper.md) shows how.
 
 ## Returns and matchers
 

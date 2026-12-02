@@ -75,6 +75,42 @@ internal static class MockDiagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGM0005.md");
 
+    public static readonly DiagnosticDescriptor SetupOnNonVirtual = new(
+        id: "VGM0006",
+        title: "Setup or check on a member a class mock cannot override",
+        messageFormat: "A class mock does not override '{0}', because it is not virtual or abstract, is sealed, or belongs to object, so {1} would apply to whichever mock call came before it",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGM0006.md");
+
+    public static readonly DiagnosticDescriptor CheckOnNonVirtual = new(
+        id: "VGM0006",
+        title: "Setup or check on a member a class mock cannot override",
+        messageFormat: "A class mock does not override '{0}', because it is not virtual or abstract, is sealed, or belongs to object, so {1} would check whichever call the mock receives next",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGM0006.md");
+
+    public static readonly DiagnosticDescriptor NoConstructorFits = new(
+        id: "VGM0008",
+        title: "Constructor arguments that no constructor takes",
+        messageFormat: "No constructor of '{0}' takes the arguments ({1}). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {2}.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGM0008.md");
+
+    public static readonly DiagnosticDescriptor ArgumentsForInterface = new(
+        id: "VGM0008",
+        title: "Constructor arguments that no constructor takes",
+        messageFormat: "'{0}' is an interface, so its mock has no constructor and takes no constructor arguments",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGM0008.md");
+
     public static readonly DiagnosticDescriptor BeyondRecursionDepth = new(
         id: "VGM0007",
         title: "Return type is beyond the recursion depth",

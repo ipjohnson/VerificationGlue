@@ -26,7 +26,7 @@ The package adds a source generator and needs no other setup. Its `buildTransiti
 
 ## Create a mock and set it up
 
-`Mock.Of<T>()` returns a mock of the interface `T`. The generator writes the mock class when it sees the call, so there is nothing to register. Set up a member by calling it and then `Returns`, and check a call with `Received`:
+`Mock.Of<T>()` returns a mock of the interface `T`. It also mocks a class, as [Mock a class](mock-a-class.md) shows. The generator writes the mock class when it sees the call, so there is nothing to register. Set up a member by calling it and then `Returns`, and check a call with `Received`:
 
 <!-- snippet: mocks-in-xunit -->
 <a id='snippet-mocks-in-xunit'></a>
@@ -455,6 +455,7 @@ A hook for another framework runs the check with `UnusedSetups.Check(testMethod,
 - [Mock async members](mock-async-members.md)
 - [Recursive mocks](recursive-mocks.md)
 - [Check the order of calls across mocks](check-the-order-of-calls.md)
+- [Mock a class](mock-a-class.md)
 - [Mock a type from a generic helper](mock-a-type-from-a-generic-helper.md)
 - [Migrate from NSubstitute](migrate-from-nsubstitute.md) and [Known differences from NSubstitute](nsubstitute-differences.md)
 - [Generated mocks](generated/mocks.md)

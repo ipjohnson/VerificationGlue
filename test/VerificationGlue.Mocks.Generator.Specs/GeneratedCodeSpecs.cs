@@ -6,8 +6,8 @@ using MockSweep;
 namespace VerificationGlue.Mocks.Generator.Specs;
 
 /// <summary>
-/// Snapshots of the generated mock for <c>IPriceList</c> in <c>samples/Billing</c>, and of the
-/// <c>Arg</c> interceptors of a test file that uses it.
+/// Snapshots of the generated mocks for <c>IPriceList</c> and the class <c>TaxTable</c> in
+/// <c>samples/Billing</c>, and of the <c>Arg</c> interceptors of a test file that uses them.
 /// <c>docs/guide/generated/mocks.md</c> shows the mock and registry snapshots.
 /// </summary>
 public class GeneratedCodeSpecs
@@ -37,6 +37,10 @@ public class GeneratedCodeSpecs
         Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Mock_for_the_billing_sample), Source("Billing_IPriceList_Mock.g.cs"));
 
     [VerifyTest]
+    public void Class_mock_for_the_billing_sample() =>
+        Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Class_mock_for_the_billing_sample), Source("Billing_TaxTable_Mock.g.cs"));
+
+    [VerifyTest]
     public void Registry_for_the_billing_sample() =>
         Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Registry_for_the_billing_sample), Source(RegistryEmitter.HintName));
 
@@ -56,7 +60,16 @@ public class GeneratedCodeSpecs
             [
                 CSharpSyntaxTree.ParseText(File.ReadAllText(billing), parseOptions, "Billing.cs"),
                 CSharpSyntaxTree.ParseText("global using System; global using System.Linq; global using System.Threading.Tasks;", parseOptions, "ImplicitUsings.cs"),
-                CSharpSyntaxTree.ParseText("static class Uses { static object Price() => VerificationGlue.Mocks.Mock.Of<Billing.IPriceList>(); }", parseOptions, "Uses.cs"),
+                CSharpSyntaxTree.ParseText(
+                    """
+                    static class Uses
+                    {
+                        static object Price() => VerificationGlue.Mocks.Mock.Of<Billing.IPriceList>();
+                        static object Tax() => VerificationGlue.Mocks.Mock.Of<Billing.TaxTable>(0.2m);
+                    }
+                    """,
+                    parseOptions,
+                    "Uses.cs"),
                 CSharpSyntaxTree.ParseText(PriceTests, parseOptions, "PriceTests.cs"),
             ],
             ShapeCase.FrameworkReferences.Append(MockCompiler.RuntimeReference),

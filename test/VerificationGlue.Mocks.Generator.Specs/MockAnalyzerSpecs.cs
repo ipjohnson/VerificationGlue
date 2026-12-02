@@ -72,6 +72,7 @@ public class MockAnalyzerSpecs
         var diagnostics = Analyze(cancellationToken, """
             [assembly: GenerateMock(typeof(Point))]
             [assembly: GenerateMock(typeof(IRepository<>))]
+            [assembly: GenerateMock(typeof(Statics))]
 
             public class Tests
             {
@@ -80,20 +81,116 @@ public class MockAnalyzerSpecs
 
                 public void Run()
                 {
-                    Mock.Of<Tests>();
+                    Mock.Of<Sealed>();
                 }
             }
 
             public class Impl : IFactory<Impl> { public static Impl Create() => new(); }
+            public sealed class Sealed { }
+            public static class Statics { }
             """);
 
         Assert.Equal(
             [
                 "VGM0001 line 1 'GenerateMock(typeof(Point))': 'Point' cannot be mocked: it is a struct",
                 "VGM0001 line 2 'GenerateMock(typeof(IRepository<>))': 'IRepository<>' cannot be mocked: it is an open generic type. Name a closed type, such as typeof(IRepository<Order>)",
-                "VGM0001 line 6 'Mock': 'Point' cannot be mocked: it is a struct",
-                "VGM0001 line 7 'Mock': 'IFactory<Impl>' cannot be mocked: 'Create' is a static abstract member",
-                "VGM0001 line 11 'Mock.Of<Tests>()': 'Tests' cannot be mocked: class mocks are not supported yet",
+                "VGM0001 line 3 'GenerateMock(typeof(Statics))': 'Statics' cannot be mocked: it is a static class",
+                "VGM0001 line 7 'Mock': 'Point' cannot be mocked: it is a struct",
+                "VGM0001 line 8 'Mock': 'IFactory<Impl>' cannot be mocked: 'Create' is a static abstract member",
+                "VGM0001 line 12 'Mock.Of<Sealed>()': 'Sealed' cannot be mocked: it is a sealed class, so the mock cannot derive from it",
+            ],
+            diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_setup_or_check_on_a_member_a_class_mock_does_not_override_reports_VGM0006(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Service
+            {
+                public virtual int Virtual(int x) => x;
+                public int NonVirtual(int x) => x;
+                public int Length => 0;
+                public virtual int Count => 0;
+                public override string ToString() => "";
+            }
+
+            public class Tests
+            {
+                public void Run(Service service)
+                {
+                    service.Virtual(1).Returns(2);
+                    service.Count.Returns(3);
+                    service.NonVirtual(1).Returns(2);
+                    service.Length.Returns(3);
+                    service.Received().Virtual(1);
+                    service.Received().NonVirtual(1);
+                    _ = service.DidNotReceive().Length;
+                    service.Received().ToString();
+                    "abc".Length.Returns(3);
+                }
+            }
+            """);
+
+        Assert.Equal(
+            [
+                "VGM0006 line 16 'service.NonVirtual(1)': A class mock does not override 'Service.NonVirtual(int)', because it is not virtual or abstract, is sealed, or belongs to object, so Returns would apply to whichever mock call came before it",
+                "VGM0006 line 17 'service.Length': A class mock does not override 'Service.Length', because it is not virtual or abstract, is sealed, or belongs to object, so Returns would apply to whichever mock call came before it",
+                "VGM0006 line 19 'service.Received()': A class mock does not override 'Service.NonVirtual(int)', because it is not virtual or abstract, is sealed, or belongs to object, so Received would check whichever call the mock receives next",
+                "VGM0006 line 20 'service.DidNotReceive()': A class mock does not override 'Service.Length', because it is not virtual or abstract, is sealed, or belongs to object, so DidNotReceive would check whichever call the mock receives next",
+                "VGM0006 line 21 'service.Received()': A class mock does not override 'Service.ToString()', because it is not virtual or abstract, is sealed, or belongs to object, so Received would check whichever call the mock receives next",
+                "VGM0005 line 22 '\"abc\".Length': '\"abc\".Length' is not a call to a mock member, so Returns would apply to whichever mock call came before it",
+            ],
+            diagnostics);
+    }
+
+    [VerifyTest]
+    public void Constructor_arguments_that_no_constructor_takes_report_VGM0008(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Priced
+            {
+                public Priced(string currency, decimal markup) { }
+                public Priced(long seed) { }
+                public virtual int Price() => 0;
+            }
+
+            public abstract class Named
+            {
+                protected Named(string name) { }
+            }
+
+            public class Tests
+            {
+                [Mock] public Named? Field;
+
+                public void Run(object boxed)
+                {
+                    Mock.Of<Priced>("USD", 2m);
+                    Mock.Of<Priced>(5L);
+                    Mock.Of<Priced>(boxed);
+                    Mock.Of<Priced>(null, 2m);
+                    Mock.Of<Priced>(MockOptions.NoBase, "USD", 2m);
+                    Mock.Of<Named>("square");
+                    Mock.Of<ICalculator>(MockOptions.NoBase);
+                    object?[] arguments = [1];
+                    Mock.Of<Priced>(arguments);
+                    Mock.Of<Priced>(5);
+                    Mock.Of<Priced>(MockOptions.NoBase);
+                    Mock.Of<Priced>();
+                    Mock.Of<ICalculator>(1);
+                }
+            }
+            """);
+
+        const string Constructors = "Priced(string currency, decimal markup); Priced(long seed)";
+        Assert.Equal(
+            [
+                "VGM0008 line 15 'Mock': No constructor of 'Named' takes the arguments (). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: Named(string name).",
+                $"VGM0008 line 28 'Mock.Of<Priced>(5)': No constructor of 'Priced' takes the arguments (int). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {Constructors}.",
+                $"VGM0008 line 29 'Mock.Of<Priced>(MockOptions.NoBase)': No constructor of 'Priced' takes the arguments (). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {Constructors}.",
+                $"VGM0008 line 30 'Mock.Of<Priced>()': No constructor of 'Priced' takes the arguments (). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {Constructors}.",
+                "VGM0008 line 31 'Mock.Of<ICalculator>(1)': 'ICalculator' is an interface, so its mock has no constructor and takes no constructor arguments",
             ],
             diagnostics);
     }

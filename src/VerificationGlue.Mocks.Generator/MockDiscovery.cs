@@ -53,9 +53,9 @@ internal static class MockDiscovery
             null => null,
         };
 
-    /// <summary>A syntax check for <c>Mock.Of&lt;T&gt;()</c>, written with or without the class name.</summary>
+    /// <summary>A syntax check for <c>Mock.Of&lt;T&gt;(...)</c>, written with or without the class name.</summary>
     public static bool IsMockOfSyntax(SyntaxNode node) =>
-        node is InvocationExpressionSyntax { ArgumentList.Arguments.Count: 0 } invocation &&
+        node is InvocationExpressionSyntax invocation &&
         invocation.Expression switch
         {
             MemberAccessExpressionSyntax { Name: GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: 1 } } => true,
@@ -73,8 +73,9 @@ internal static class MockDiscovery
             _ => false,
         };
 
+    /// <summary>True for <c>Mock.Of&lt;T&gt;()</c> and its overloads that take options and constructor arguments.</summary>
     public static bool IsMockOf(IMethodSymbol method) =>
-        method is { Name: "Of", TypeArguments.Length: 1, Parameters.Length: 0 } && IsRuntimeType(method.ContainingType, "Mock");
+        method is { Name: "Of", TypeArguments.Length: 1 } && IsRuntimeType(method.ContainingType, "Mock");
 
     public static ArgKind? ArgKindOf(IMethodSymbol method)
     {
@@ -108,9 +109,46 @@ internal static class MockDiscovery
             IsRuntimeType(definition.ContainingType, "MockSyntax");
     }
 
-    /// <summary>A member a generated mock implements and records: an instance member of an interface.</summary>
-    public static bool IsMockableMember(ISymbol? member) =>
-        member is { IsStatic: false, ContainingType.TypeKind: TypeKind.Interface } && (member.IsAbstract || member.IsVirtual);
+    /// <summary>
+    /// A member a generated mock implements and records: an abstract or virtual instance member of an
+    /// interface, or an instance member of a class that a class mock overrides.
+    /// </summary>
+    public static bool IsMockableMember(ISymbol? member) => member switch
+    {
+        { IsStatic: false, ContainingType.TypeKind: TypeKind.Interface } => member.IsAbstract || member.IsVirtual,
+        { IsStatic: false, ContainingType.TypeKind: TypeKind.Class } => IsOverridable(member),
+        _ => false,
+    };
+
+    /// <summary>
+    /// True for an instance member of a class that a class mock overrides: abstract, virtual or a
+    /// non-sealed override, and not a member of <see cref="object"/> or an override of one.
+    /// </summary>
+    public static bool IsOverridable(ISymbol member) =>
+        member is { IsStatic: false, IsSealed: false, ContainingType: { TypeKind: TypeKind.Class, IsSealed: false } } &&
+        (member.IsAbstract || member.IsVirtual || member.IsOverride) &&
+        !OverridesObject(member);
+
+    /// <summary>
+    /// True for an instance member of a class that a class mock cannot override, such as a non-virtual
+    /// method, called on a class that could be mocked. VGM0006 reports a setup or check on one.
+    /// </summary>
+    public static bool IsNonVirtualClassMember(ISymbol? member, ITypeSymbol? receiver) =>
+        member is { IsStatic: false, ContainingType.TypeKind: TypeKind.Class } &&
+        receiver is { TypeKind: TypeKind.Class, IsSealed: false, IsStatic: false } &&
+        !IsOverridable(member);
+
+    /// <summary>True when <paramref name="member"/> is a member of <see cref="object"/>, or overrides one, such as <c>ToString</c>.</summary>
+    public static bool OverridesObject(ISymbol member)
+    {
+        var root = member as IMethodSymbol;
+        while (root?.OverriddenMethod is { } overridden)
+        {
+            root = overridden;
+        }
+
+        return root is { ContainingType.SpecialType: SpecialType.System_Object };
+    }
 
     /// <summary>
     /// The type to mock, when it is a named type with no type parameters in it. A type parameter is

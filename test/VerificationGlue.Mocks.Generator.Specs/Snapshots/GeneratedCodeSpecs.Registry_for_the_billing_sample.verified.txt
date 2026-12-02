@@ -9,6 +9,7 @@ namespace VerificationGlue.Mocks.Generated
         internal static void Register()
         {
             global::VerificationGlue.Mocks.MockRegistry.Register<global::Billing.IPriceList>(static () => new Billing_IPriceList_Mock());
+            global::VerificationGlue.Mocks.MockRegistry.Register<global::Billing.TaxTable>(static (options, arguments) => Billing_TaxTable_Mock.Construct(options, arguments));
         }
     }
 }

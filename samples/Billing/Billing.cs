@@ -12,6 +12,13 @@ public interface IReceipts
     void Send(string customer, int total);
 }
 
+public class TaxTable(decimal rate)
+{
+    public decimal Rate { get; } = rate;
+
+    public virtual int TaxOn(int amount) => (int)(amount * Rate);
+}
+
 public sealed class Quote(IPriceList prices)
 {
     public int Total(params string[] skus) => skus.Sum(prices.PriceOf);

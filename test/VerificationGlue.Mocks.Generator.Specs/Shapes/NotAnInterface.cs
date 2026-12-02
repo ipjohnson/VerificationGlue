@@ -1,6 +1,6 @@
 // case: mocks-shape-0015
 // layer: shape
-// origin: mocks.md, sealed types, structs and classes before class mocks are error VGM0001
+// origin: mocks.md, sealed classes and structs are error VGM0001, and a class with a virtual member is mocked
 // expect: VGM0001
 
 namespace Shapes.NotAnInterface;

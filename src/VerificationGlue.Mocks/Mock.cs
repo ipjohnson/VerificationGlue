@@ -17,15 +17,53 @@ public static class Mock
         MockFactory<T>.Create is { } create
             ? create()
             : throw new InvalidOperationException(MockRegistry.Missing(typeof(T)));
+
+    /// <summary>
+    /// Creates a mock of the class <typeparamref name="T"/> through the constructor that takes
+    /// <paramref name="constructorArguments"/>. Each argument must be an instance of its parameter's
+    /// type, or null for a parameter that takes null.
+    /// </summary>
+    /// <exception cref="ArgumentException">No constructor, or more than one, takes the arguments, or <typeparamref name="T"/> is an interface and arguments were passed.</exception>
+    public static T Of<T>(params object?[] constructorArguments)
+        where T : class =>
+        Of<T>(MockOptions.None, constructorArguments);
+
+    /// <summary>
+    /// Creates a mock of <typeparamref name="T"/> with <paramref name="options"/>, through the
+    /// constructor that takes <paramref name="constructorArguments"/> when <typeparamref name="T"/> is a class.
+    /// </summary>
+    /// <exception cref="ArgumentException">No constructor, or more than one, takes the arguments, or <typeparamref name="T"/> is an interface and arguments were passed.</exception>
+    public static T Of<T>(MockOptions options, params object?[] constructorArguments)
+        where T : class =>
+        MockFactory<T>.Construct is { } construct
+            ? construct(options, constructorArguments ?? [null])
+            : throw new InvalidOperationException(MockRegistry.Missing(typeof(T)));
 }
 
-/// <summary>The generated factory for mocks of <typeparamref name="T"/>, set by <see cref="MockRegistry.Register{T}"/>.</summary>
+/// <summary>Changes how one mock answers.</summary>
+[Flags]
+public enum MockOptions
+{
+    /// <summary>A class mock calls the base member of each virtual member that no setup answers.</summary>
+    None = 0,
+
+    /// <summary>
+    /// A class mock never calls a base member, including during its base constructor. A member no setup
+    /// answers returns the auto-value an interface mock returns. An interface mock is the same either way.
+    /// </summary>
+    NoBase = 1,
+}
+
+/// <summary>The generated factory for mocks of <typeparamref name="T"/>, set by <see cref="MockRegistry"/>.</summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class MockFactory<T>
     where T : class
 {
     /// <summary>Creates a mock, or is null when no mock of <typeparamref name="T"/> was generated.</summary>
     public static Func<T>? Create { get; internal set; }
+
+    /// <summary>Creates a mock with options and constructor arguments, or is null when no mock of <typeparamref name="T"/> was generated.</summary>
+    public static Func<MockOptions, object?[], T>? Construct { get; internal set; }
 }
 
 /// <summary>
@@ -42,6 +80,25 @@ public static class MockRegistry
         where T : class
     {
         MockFactory<T>.Create = factory;
+        MockFactory<T>.Construct = (_, arguments) => arguments.Length == 0
+            ? factory()
+            : throw new ArgumentException(
+                $"{typeof(T)} is an interface, so its mock takes no constructor arguments, but {arguments.Length} were passed.",
+                "constructorArguments");
+        s_factories[typeof(T)] = factory;
+    }
+
+    /// <summary>
+    /// Registers the factory of a generated class mock, which picks the constructor that takes the
+    /// arguments. A mock created without arguments uses the parameterless constructor. Generated code calls this.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void Register<T>(Func<MockOptions, object?[], T> construct)
+        where T : class
+    {
+        Func<T> factory = () => construct(MockOptions.None, []);
+        MockFactory<T>.Create = factory;
+        MockFactory<T>.Construct = construct;
         s_factories[typeof(T)] = factory;
     }
 

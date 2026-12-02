@@ -12,9 +12,10 @@ using VerificationGlue.Shared;
 namespace VerificationGlue.Mocks.Generator;
 
 /// <summary>
-/// Reports VGM0001 to VGM0005 and VGM0007 at the code that causes them: the place that names a type
-/// to mock, a misplaced <c>Arg</c> matcher, a setup on a value that no mock call returned, or a
-/// check that no mock call follows.
+/// Reports VGM0001 to VGM0008 at the code that causes them: the place that names a type to mock, a
+/// misplaced <c>Arg</c> matcher, a setup on a value that no mock call returned, a check that no mock
+/// call follows, a setup or check on a member a class mock does not override, or constructor
+/// arguments that no constructor takes.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class MockAnalyzer : DiagnosticAnalyzer
@@ -31,6 +32,10 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
         MockDiagnostics.TypeNotDiscovered,
         MockDiagnostics.SetupWithoutMockCall,
         MockDiagnostics.CheckWithoutMockCall,
+        MockDiagnostics.SetupOnNonVirtual,
+        MockDiagnostics.CheckOnNonVirtual,
+        MockDiagnostics.NoConstructorFits,
+        MockDiagnostics.ArgumentsForInterface,
         MockDiagnostics.BeyondRecursionDepth);
 
     public override void Initialize(AnalysisContext context)
@@ -67,6 +72,10 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
             else
             {
                 state.Discover(type, invocation.Syntax.GetLocation(), context.ReportDiagnostic);
+                if (ConstructorArguments(invocation) is { } arguments)
+                {
+                    CheckConstructorArguments(type, arguments, invocation.Syntax.GetLocation(), state.Compilation, context.ReportDiagnostic);
+                }
             }
         }
         else if (method.IsGenericMethod && !method.IsDefinition && method.OriginalDefinition.Locations.Any(location => location.IsInSource))
@@ -89,21 +98,144 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
 
         if (MockDiscovery.IsSetup(method) && invocation.Arguments.FirstOrDefault()?.Value is { } receiver && !IsMockCall(Unwrap(receiver)))
         {
+            var nonVirtual = NonVirtualMember(Unwrap(receiver));
             context.ReportDiagnostic(Diagnostic.Create(
-                MockDiagnostics.SetupWithoutMockCall,
+                nonVirtual != null ? MockDiagnostics.SetupOnNonVirtual : MockDiagnostics.SetupWithoutMockCall,
                 receiver.Syntax.GetLocation(),
-                receiver.Syntax.ToString(),
+                nonVirtual?.ToDisplayString(MessageFormat) ?? receiver.Syntax.ToString(),
                 (method.ReducedFrom ?? method).Name));
         }
 
         if (MockDiscovery.IsCheck(method) && !IsMockMemberOf(Outermost(invocation)))
         {
+            var nonVirtual = Outermost(invocation) is var check && check.Parent is { } parent && InstanceOf(parent) == check
+                ? NonVirtualMember(parent)
+                : null;
             context.ReportDiagnostic(Diagnostic.Create(
-                MockDiagnostics.CheckWithoutMockCall,
+                nonVirtual != null ? MockDiagnostics.CheckOnNonVirtual : MockDiagnostics.CheckWithoutMockCall,
                 invocation.Syntax.GetLocation(),
-                invocation.Syntax.ToString(),
+                nonVirtual?.ToDisplayString(MessageFormat) ?? invocation.Syntax.ToString(),
                 (method.ReducedFrom ?? method).Name));
         }
+    }
+
+    /// <summary>The member <paramref name="operation"/> calls or reads, when it is a member of a class that a class mock cannot override.</summary>
+    private static ISymbol? NonVirtualMember(IOperation operation)
+    {
+        var (member, instance) = operation switch
+        {
+            IInvocationOperation invocation => ((ISymbol?)invocation.TargetMethod, invocation.Instance),
+            IPropertyReferenceOperation property => (property.Property, property.Instance),
+            IEventReferenceOperation @event => (@event.Event, @event.Instance),
+            _ => (null, null),
+        };
+
+        return MockDiscovery.IsNonVirtualClassMember(member, instance?.Type) ? member : null;
+    }
+
+    private static IOperation? InstanceOf(IOperation operation) => operation switch
+    {
+        IInvocationOperation invocation => invocation.Instance,
+        IPropertyReferenceOperation property => property.Instance,
+        IEventReferenceOperation @event => @event.Instance,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The constructor arguments of a <c>Mock.Of&lt;T&gt;()</c> call, each without its conversion to
+    /// <see cref="object"/>, or null when the call passes an array the analyzer cannot see into.
+    /// </summary>
+    private static List<IOperation>? ConstructorArguments(IInvocationOperation invocation)
+    {
+        if (invocation.Arguments.Length == 0)
+        {
+            return [];
+        }
+
+        if (invocation.Arguments[invocation.Arguments.Length - 1] is not { ArgumentKind: ArgumentKind.ParamArray, Value: IArrayCreationOperation creation })
+        {
+            return null;
+        }
+
+        if (creation.Initializer is { } initializer)
+        {
+            return initializer.ElementValues.Select(Unwrap).ToList();
+        }
+
+        return creation.DimensionSizes.Length == 1 && creation.DimensionSizes[0].ConstantValue is { HasValue: true, Value: 0 } ? [] : null;
+    }
+
+    /// <summary>
+    /// Reports VGM0008 when no constructor the class mock repeats could take <paramref name="arguments"/>,
+    /// or when arguments are passed for an interface. A refused class gets VGM0001 instead.
+    /// </summary>
+    private static void CheckConstructorArguments(ITypeSymbol type, List<IOperation> arguments, Location location, Compilation compilation, System.Action<Diagnostic> report)
+    {
+        if (MockDiscovery.Closed(type) is not { } named)
+        {
+            return;
+        }
+
+        var name = named.ToDisplayString(MessageFormat);
+        if (named.TypeKind == TypeKind.Interface)
+        {
+            if (arguments.Count > 0)
+            {
+                report(Diagnostic.Create(MockDiagnostics.ArgumentsForInterface, location, name));
+            }
+
+            return;
+        }
+
+        if (named.TypeKind != TypeKind.Class || compilation is not CSharpCompilation csharp)
+        {
+            return;
+        }
+
+        var constructors = MockModelBuilder.CallableConstructors(named, compilation).ToList();
+        if (constructors.Count == 0 ||
+            constructors.Any(constructor =>
+                constructor.Parameters.Length == arguments.Count &&
+                constructor.Parameters.Select((parameter, i) => MayFit(arguments[i], parameter.Type, csharp)).All(fits => fits)))
+        {
+            return;
+        }
+
+        report(Diagnostic.Create(
+            MockDiagnostics.NoConstructorFits,
+            location,
+            name,
+            string.Join(", ", arguments.Select(argument => argument.Type?.ToDisplayString(MessageFormat) ?? "null")),
+            string.Join("; ", constructors.Select(constructor =>
+                named.Name + "(" + string.Join(", ", constructor.Parameters.Select(p => p.Type.ToDisplayString(MessageFormat) + " " + p.Name)) + ")"))));
+    }
+
+    /// <summary>
+    /// True when a value of the argument's static type could be an instance of <paramref name="parameter"/>
+    /// when the code runs: the types are the same, or a reference, boxing or unboxing conversion joins
+    /// them. A numeric conversion, such as from <c>int</c> to <c>long</c>, does not, because the
+    /// argument arrives boxed.
+    /// </summary>
+    private static bool MayFit(IOperation argument, ITypeSymbol parameter, CSharpCompilation compilation)
+    {
+        if (parameter is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+        {
+            return argument.Type is null || MayFit(argument, nullable.TypeArguments[0], compilation);
+        }
+
+        if (argument.Type is not { } source)
+        {
+            return argument.ConstantValue is not { HasValue: true, Value: null } || !parameter.IsValueType;
+        }
+
+        if (source.TypeKind is TypeKind.Error or TypeKind.Dynamic or TypeKind.TypeParameter ||
+            parameter.TypeKind is TypeKind.Error or TypeKind.TypeParameter)
+        {
+            return true;
+        }
+
+        var conversion = compilation.ClassifyConversion(source, parameter);
+        return conversion.IsIdentity || conversion.IsReference || conversion.IsBoxing || conversion.IsUnboxing;
     }
 
     private static void AnalyzeAttribute(SyntaxNodeAnalysisContext context, CompilationState state)
@@ -142,6 +274,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
         if (MockDiscovery.TypeOfTarget(symbol) is { } targetType && !MockDiscovery.ContainsTypeParameter(targetType))
         {
             state.Discover(targetType, attribute.GetLocation(), context.ReportDiagnostic);
+            CheckConstructorArguments(targetType, [], attribute.GetLocation(), state.Compilation, context.ReportDiagnostic);
         }
     }
 
@@ -220,6 +353,8 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
         /// <summary>The <c>VerificationGlueMockAttribute</c> names, which mark a mock like <c>[Mock]</c>.</summary>
         public CSharpAuthor.Collections.EquatableArray<string> HostAttributes { get; } = hostAttributes;
 
+        public Compilation Compilation { get; } = compilation;
+
         private readonly ConcurrentDictionary<ITypeSymbol, MockModel> _models = new(SymbolEqualityComparer.Default);
 
         private readonly ConcurrentBag<(string MockName, Location Location)> _sites = new();
@@ -236,7 +371,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
                 return;
             }
 
-            var model = _models.GetOrAdd(closed, key => MockModelBuilder.Build((INamedTypeSymbol)key, compilation));
+            var model = _models.GetOrAdd(closed, key => MockModelBuilder.Build((INamedTypeSymbol)key, Compilation));
             _sites.Add((model.MockName, location));
             foreach (var diagnostic in model.Diagnostics)
             {
@@ -255,7 +390,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
                 return;
             }
 
-            var walk = RecursiveMocks.Walk(_models.Values, depth, compilation);
+            var walk = RecursiveMocks.Walk(_models.Values, depth, Compilation);
             var sites = _sites.ToLookup(site => site.MockName, site => site.Location);
             foreach (var (node, member) in walk.BeyondDepth())
             {

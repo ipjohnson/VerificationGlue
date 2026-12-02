@@ -104,6 +104,20 @@ internal static class MockContext
     /// <summary>The expected calls of the <c>Received.InOrder</c> block this flow is in, or null.</summary>
     public static InOrderCalls? InOrder => Current.InOrder;
 
+    /// <summary>
+    /// True when the next call on <paramref name="adapter"/> in this flow is one the code makes: no
+    /// matchers wait, no check or capture on the adapter waits, no raise waits, and the flow is outside
+    /// a <c>Received.InOrder</c> block or the call reads a property.
+    /// </summary>
+    public static bool IsPlainCall(MockAdapter adapter, string memberName)
+    {
+        var current = Current;
+        return current.Matchers.Length == 0 &&
+            current.Raise is null &&
+            (current.Pending is null || !ReferenceEquals(current.Pending.Adapter, adapter)) &&
+            (current.InOrder is null || MockAdapter.IsGetter(memberName));
+    }
+
     /// <summary>Drops the queued matchers, the last call, the pending check or capture and the pending raise of this flow, after a misuse failure.</summary>
     public static void Clear() => s_state.Value = null;
 

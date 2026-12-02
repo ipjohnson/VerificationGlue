@@ -17,7 +17,7 @@ The spike behind this design passed 28 of 28 checks in a Native AOT publish of 1
 
 `VerificationGlue.Mocks` is one package with no dependencies. It contains:
 
-- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockRegistry`, `MockFactory<T>`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received`, `DidNotReceive` and `ClearReceivedCalls` extensions, `Received.InOrder`, `[Mock]`, and the unused setup check: `UnusedSetups.Check`, `[AllowUnusedSetups]` and `AllowUnused()`.
+- `lib/net10.0` and `lib/net8.0`: the runtime. `MockAdapter`, `IMock`, `Mock`, `MockOptions`, `MockRegistry`, `MockFactory<T>`, `ClassMock`, `Arg`, `Raise`, the `Returns`, `Throws`, `When`, `Received`, `DidNotReceive` and `ClearReceivedCalls` extensions, `Received.InOrder`, `[Mock]`, and the unused setup check: `UnusedSetups.Check`, `[AllowUnusedSetups]` and `AllowUnused()`.
 - `analyzers/dotnet/cs`: the generator and analyzers.
 - `buildTransitive/VerificationGlue.Mocks.props`: adds `VerificationGlue.Mocks.Generated` to `InterceptorsNamespaces`. Without it, `Arg` interceptors fail with CS9137. Props in `build/` do not reach a project that gets this package through `VerificationGlue.Tests`, so this file is in `buildTransitive/`.
 
@@ -238,6 +238,13 @@ These rules settle contract decision `CD-03` of the [hardening exercise](hardeni
 
 A class mock calls the base member for every virtual member that has not been set up. A setup replaces the base call for matching arguments. `Received()` and `Calls()` count calls whichever path ran. An abstract member has no base and returns an auto-value. `Mock.Of<T>(MockOptions.NoBase)` turns the base calls off for one mock.
 
+- `Mock.Of<T>(params object?[] constructorArguments)` and `Mock.Of<T>(MockOptions options, params object?[] constructorArguments)` create a class mock through the constructor that takes the arguments. The mock repeats each constructor it can call, and its static `Construct` picks the one whose parameters fit with `ClassMock.Fits<T>`: an instance of the type, or null for a type that takes null. No match, or more than one, throws `ArgumentException` that lists the constructors. VGM0008 reports at build time arguments that no constructor could take.
+- `MockRegistry.Register<T>(Func<MockOptions, object?[], T>)` registers `Construct`. `MockFactory<T>.Create`, which `[Mock]` and recursive mocks use, calls it with no arguments.
+- The adapter is a field initializer, `MockAdapter.ForClass`, so it exists before the base constructor makes virtual calls. `Construct` holds the options in a thread-static field while it calls `new`, and `ForClass` takes them, so `NoBase` applies during the base constructor too.
+- Each override of a member with a base calls `MockAdapter.CallBase` first. It returns true, after recording the call and running its callbacks, when the mock calls base members, no setup answers the call, and the call is not part of a setup with `Arg` matchers, a check, a `When` capture, a raised event or a `Received.InOrder` block. The override then calls the base member. Otherwise the override makes the same adapter call an interface member makes.
+- An NSubstitute-style setup with plain arguments, such as `taxes.TaxOn(100m).Returns(5m)`, runs the base member once, because the setup statement calls the member. NSubstitute's `ForPartsOf` does the same. The typed `Setup()` does not call the member.
+- The mock overrides each abstract, virtual or non-sealed override member that the test project can override, including protected ones, which the typed surface leaves out. It leaves out members of `object` and their overrides, so a mock keeps its own equality and text. An abstract member the project cannot override, a record, and a class with no callable constructor are VGM0001.
+
 ### Supported shapes
 
 | Shape | First release |
@@ -249,7 +256,7 @@ A class mock calls the base member for every virtual member that has not been se
 | Properties, indexers and events | Yes |
 | Default interface members | Yes. The default body does not run. |
 | Recursive mocks | Yes, to the configured depth |
-| Classes with public virtual members | Later, calling the base by default. The spike showed class mocks work with a parameterless constructor. |
+| Classes with virtual or abstract members | Yes, in Phase 3, calling the base by default, with constructor arguments. See [Class mocks](#class-mocks). |
 | Static abstract members, sealed types, structs | No. Error VGM0001. |
 | `ref struct` parameters | No in the first release. Warning VGM0003 and the member throws. See the open question. |
 | Pointer members | No. Warning VGM0003 and the member throws. A project without `AllowUnsafeBlocks` gets error VGM0001 for the type. |
@@ -382,13 +389,14 @@ Each case file starts with a header:
 
 | ID | Severity | Reports |
 |---|---|---|
-| VGM0001 | Error | A type that cannot be mocked: sealed, struct, with static abstract members, with an abstract member the project cannot see, with pointer members in a project without `AllowUnsafeBlocks`, or naming a type nested in a generic type whose type arguments come from an extern-aliased assembly |
+| VGM0001 | Error | A type that cannot be mocked: sealed or static, a struct, a record, a class with no constructor the project can call, with static abstract members, with an abstract member the project cannot see or override, with pointer members in a project without `AllowUnsafeBlocks`, or naming a type nested in a generic type whose type arguments come from an extern-aliased assembly |
 | VGM0002 | Warning or Error | As a warning, an `Arg` matcher outside a mock call, or stored in a local. As an error, an NSubstitute-style `Arg` call passed to a `Setup()` or `Calls()` parameter |
 | VGM0003 | Warning | A member that cannot be mocked, such as one with a `ref struct` or pointer parameter |
 | VGM0004 | Warning | `Mock.Of<T>()` for a `T` that is not discovered anywhere |
 | VGM0005 | Error | `Returns`, `ReturnsForAnyArgs`, `Throws` or `ThrowsAsync` on an expression that is not a mock call, such as `"abc".Length.Returns(3)`, and a `Received` or `DidNotReceive` check, with or without `WithAnyArgs`, that no mock call follows directly |
-| VGM0006 | Error | Setup on a non-virtual member of a class mock |
+| VGM0006 | Error | A setup or check on a member a class mock does not override: not virtual or abstract, sealed, or a member of `object`, on a class that is not sealed |
 | VGM0007 | Info | A return type beyond the recursion depth, so that member returns `default` |
+| VGM0008 | Error | Constructor arguments that no constructor of a class mock could take, `Mock.Of<T>()` or `[Mock]` on a class with no parameterless constructor, and arguments for an interface |
 
 VGM0005 catches the one hazard NSubstitute's design cannot catch at run time. After a mock call, `"abc".Length.Returns(3)` rebinds the earlier call without an error. The spike reproduced it.
 
@@ -472,11 +480,13 @@ When done, users can mock classes and use the remaining NSubstitute features.
 
 Needs: Phase 1, and the issue mining from Phase 2 for the `ref struct` decision. Nothing from the other packages.
 
-- [ ] Classes with virtual members, calling the base by default, and VGM0006.
+- [x] Classes with virtual members, calling the base by default, and VGM0006. Constructor arguments and VGM0008 came with them. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/ClassMocks.cs`, and the shapes in `test/VerificationGlue.Mocks.Generator.Specs/Shapes/Classes.cs` and `ClassRefusals.cs`.
 - [x] `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs` and `ThrowsAsync`.
 - [x] `Received.InOrder`, as [Order of calls across mocks](#order-of-calls-across-mocks) describes. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs`, the comparison cases in `test/NSubstituteComparison/Cases/CallOrder.cs`, and the guide is [Check the order of calls across mocks](../guide/check-the-order-of-calls.md).
 - [ ] The `ref struct` decision below.
-- [ ] Pages: the guide "Mock a class", the migration guide from Moq, `docs/diagnostics/VGM0006.md`, and the class mock part of the generated-code page.
+- [x] Pages: the guide [Mock a class](../guide/mock-a-class.md), `docs/diagnostics/VGM0006.md`, `docs/diagnostics/VGM0008.md`, and the class mock part of the generated-code page.
+- [ ] Pages: the migration guide from Moq.
+- [ ] Class-typed return types get recursive class mocks.
 
 ## Risks and open questions
 

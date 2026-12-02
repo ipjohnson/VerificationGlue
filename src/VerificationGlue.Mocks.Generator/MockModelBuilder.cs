@@ -27,6 +27,9 @@ internal sealed class MockModelBuilder
     private bool _needsUnsafe;
     private bool _obsolete;
 
+    /// <summary>The override details of the class member being added, which <see cref="Add"/> puts on its model.</summary>
+    private OverrideModel? _override;
+
     private MockModelBuilder(Compilation compilation)
     {
         _compilation = compilation;
@@ -57,8 +60,14 @@ internal sealed class MockModelBuilder
         var typeDefinition = _types.Convert(type);
         var mockName = MockName(type);
 
+        var isClass = type.TypeKind == TypeKind.Class;
         var refusal = Refusal(type, isOpen);
-        if (refusal == null)
+        var constructors = new List<ConstructorModel>();
+        if (refusal == null && isClass)
+        {
+            refusal = AddClassMembers(type) ?? AddConstructors(type, constructors);
+        }
+        else if (refusal == null)
         {
             foreach (var contract in new[] { type }.Concat(type.AllInterfaces))
             {
@@ -99,6 +108,11 @@ internal sealed class MockModelBuilder
             Track(contract);
         }
 
+        for (var baseType = type.BaseType; isClass && baseType != null; baseType = baseType.BaseType)
+        {
+            Track(baseType);
+        }
+
         return new MockModel(
             _typeName,
             mockName,
@@ -107,7 +121,185 @@ internal sealed class MockModelBuilder
             _types.UsedAliases.ToArray(),
             _members.ToArray(),
             _diagnostics.ToArray(),
-            _obsolete);
+            _obsolete,
+            constructors.ToArray(),
+            isClass,
+            isClass && HasRequiredMembers(type));
+    }
+
+    /// <summary>
+    /// Adds the members a class mock overrides: each instance member of the class and its base classes
+    /// that is abstract, virtual or a non-sealed override, that this assembly can override, and that a
+    /// more derived class does not override or hide. Members that override a member of <see cref="object"/>
+    /// keep their behaviour, so a mock stays usable as a dictionary key and in messages. Returns the
+    /// reason the class cannot be mocked, or null.
+    /// </summary>
+    private string? AddClassMembers(INamedTypeSymbol type)
+    {
+        var hiddenSignatures = new HashSet<string>();
+        var hiddenNames = new HashSet<string>();
+        var hiddenNonMethods = new HashSet<string>();
+        for (var current = type; current is { SpecialType: not SpecialType.System_Object }; current = current.BaseType)
+        {
+            var contract = _types.Convert(current);
+            var members = current.GetMembers();
+            foreach (var member in members)
+            {
+                if (member.IsStatic ||
+                    member.IsImplicitlyDeclared ||
+                    (!member.IsAbstract && !member.IsVirtual && !member.IsOverride) ||
+                    member.IsSealed ||
+                    member is not (IMethodSymbol { MethodKind: MethodKind.Ordinary } or IPropertySymbol or IEventSymbol) ||
+                    hiddenNames.Contains(member.Name) ||
+                    (member is not IMethodSymbol && hiddenNonMethods.Contains(member.Name)) ||
+                    hiddenSignatures.Contains(Signature(member)) ||
+                    MockDiscovery.OverridesObject(member))
+                {
+                    continue;
+                }
+
+                if (Access(member) is not { } access || (member is not IPropertySymbol { IsIndexer: true } && !member.CanBeReferencedByName))
+                {
+                    if (member.IsAbstract)
+                    {
+                        return $"'{member.Name}' is abstract and cannot be overridden from this assembly";
+                    }
+
+                    continue;
+                }
+
+                _override = new OverrideModel(
+                    access,
+                    !member.IsAbstract,
+                    member is IPropertySymbol { GetMethod: { } getter } ? AccessorAccess(getter, access) : null,
+                    member is IPropertySymbol { SetMethod: { } setter } ? AccessorAccess(setter, access) : null,
+                    member is IPropertySymbol { IsRequired: true });
+                var refusal = member switch
+                {
+                    IMethodSymbol method => AddMethod(contract, method),
+                    IPropertySymbol property => AddProperty(contract, property),
+                    IEventSymbol @event => AddEvent(contract, @event),
+                    _ => null,
+                };
+                _override = null;
+
+                if (refusal != null)
+                {
+                    return refusal;
+                }
+            }
+
+            foreach (var member in members)
+            {
+                switch (member)
+                {
+                    case IMethodSymbol { MethodKind: MethodKind.Ordinary }:
+                        hiddenSignatures.Add(Signature(member));
+                        hiddenNonMethods.Add(member.Name);
+                        break;
+                    case IPropertySymbol { IsIndexer: true }:
+                        hiddenSignatures.Add(Signature(member));
+                        break;
+                    case IPropertySymbol or IEventSymbol or IFieldSymbol or INamedTypeSymbol:
+                        hiddenNames.Add(member.Name);
+                        break;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Adds each constructor the mock can call: one this assembly can see, whose parameters can be
+    /// passed from an argument array, and that is not obsolete as an error. Returns the reason the
+    /// class cannot be mocked when there is none.
+    /// </summary>
+    private string? AddConstructors(INamedTypeSymbol type, List<ConstructorModel> constructors)
+    {
+        foreach (var constructor in CallableConstructors(type, _compilation))
+        {
+            foreach (var parameter in constructor.Parameters)
+            {
+                Track(parameter.Type);
+            }
+
+            constructors.Add(new ConstructorModel(
+                Parameters(constructor.Parameters, new HashSet<string>()),
+                type.Name + "(" + string.Join(", ", constructor.Parameters.Select(p => p.Type.ToDisplayString(MessageFormat) + " " + p.Name)) + ")"));
+        }
+
+        return constructors.Count == 0
+            ? "it has no constructor that a class in this assembly can call with arguments from Mock.Of<T>()"
+            : null;
+    }
+
+    /// <summary>
+    /// The constructors of <paramref name="type"/> a class mock repeats: those a derived class in
+    /// <paramref name="compilation"/> can call, that are not obsolete as an error, and whose parameters
+    /// take a value from an argument array. The analyzer checks <c>Mock.Of&lt;T&gt;()</c> arguments against them.
+    /// </summary>
+    public static IEnumerable<IMethodSymbol> CallableConstructors(INamedTypeSymbol type, Compilation compilation) =>
+        type.InstanceConstructors.Where(constructor =>
+            Access(constructor, compilation) != null &&
+            !constructor.IsVararg &&
+            !IsObsoleteError(constructor) &&
+            !constructor.Parameters.Any(p =>
+                p.RefKind is RefKind.Ref or RefKind.Out || IsRefLike(p.Type) || HasPointer(p.Type) || ContainsError(p.Type) ||
+                !compilation.IsSymbolAccessibleWithin(p.Type, compilation.Assembly)));
+
+    /// <summary>The accessibility an override of <paramref name="member"/> repeats, or null when this assembly cannot override it.</summary>
+    private string? Access(ISymbol member) => Access(member, _compilation);
+
+    private static string? Access(ISymbol member, Compilation compilation)
+    {
+        var sameAssembly = SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, compilation.Assembly);
+        var seesInternals = sameAssembly || member.ContainingAssembly.GivesAccessTo(compilation.Assembly);
+        return member.DeclaredAccessibility switch
+        {
+            Accessibility.Public => "public",
+            Accessibility.Protected => "protected",
+            Accessibility.ProtectedOrInternal => seesInternals ? "protected internal" : "protected",
+            Accessibility.Internal when seesInternals => "internal",
+            Accessibility.ProtectedAndInternal when seesInternals => "private protected",
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The accessibility of a property accessor when it differs from the property's, or null.
+    /// <c>private</c> stands for an accessor this assembly cannot override, which the override leaves out.
+    /// </summary>
+    private string? AccessorAccess(IMethodSymbol accessor, string propertyAccess) =>
+        accessor.DeclaredAccessibility == Accessibility.Private || Access(accessor) is not { } access ? "private" :
+        access != propertyAccess ? access : null;
+
+
+    /// <summary>The key two members share when one overrides or hides the other by signature.</summary>
+    private static string Signature(ISymbol member) => member switch
+    {
+        IMethodSymbol method => "M:" + method.Name + "`" + method.Arity + "(" + ParameterKeys(method.Parameters) + ")",
+        IPropertySymbol { IsIndexer: true } indexer => "I:" + ParameterKeys(indexer.Parameters),
+        _ => member.Kind + ":" + member.Name,
+    };
+
+    private static bool IsObsoleteError(ISymbol symbol) =>
+        symbol.GetAttributes().Any(attribute =>
+            attribute.AttributeClass is { Name: "ObsoleteAttribute", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } &&
+            attribute.ConstructorArguments.Length == 2 &&
+            attribute.ConstructorArguments[1].Value is true);
+
+    private static bool HasRequiredMembers(INamedTypeSymbol type)
+    {
+        for (var current = type; current != null; current = current.BaseType)
+        {
+            if (current.GetMembers().Any(member => member is IPropertySymbol { IsRequired: true } or IFieldSymbol { IsRequired: true }))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Notes whether a type in the mock's signatures is obsolete.</summary>
@@ -147,15 +339,20 @@ internal sealed class MockModelBuilder
             return "the type could not be found";
         }
 
-        if (type.TypeKind != TypeKind.Interface)
+        var classRefusal = type.TypeKind switch
         {
-            return type.TypeKind switch
-            {
-                TypeKind.Struct => "it is a struct",
-                TypeKind.Class when type.IsSealed || type.IsStatic => "it is a sealed or static class",
-                TypeKind.Class => "class mocks are not supported yet",
-                _ => "only interfaces can be mocked",
-            };
+            TypeKind.Interface => null,
+            TypeKind.Struct => "it is a struct",
+            TypeKind.Class when type.IsStatic => "it is a static class",
+            TypeKind.Class when type.IsSealed => "it is a sealed class, so the mock cannot derive from it",
+            TypeKind.Class when type.IsRecord => "it is a record, and only a record can derive from a record",
+            TypeKind.Class => null,
+            TypeKind.Delegate => "it is a delegate. Only interfaces and classes can be mocked",
+            _ => "only interfaces and classes can be mocked",
+        };
+        if (classRefusal != null)
+        {
+            return classRefusal;
         }
 
         if (!_compilation.IsSymbolAccessibleWithin(type, _compilation.Assembly))
@@ -353,6 +550,16 @@ internal sealed class MockModelBuilder
 
     private void Add(MockMemberModel member)
     {
+        if (_override is { } details)
+        {
+            member = member with
+            {
+                Override = details,
+                HasGetter = member.HasGetter && details.GetterAccess != "private",
+                HasSetter = member.HasSetter && details.SetterAccess != "private",
+            };
+        }
+
         _needsUnsafe |= member.IsUnsafe;
         _members.Add(member);
         if (member.Unsupported != null)
