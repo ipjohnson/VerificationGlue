@@ -275,6 +275,19 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("timeLimitSource", Ex.Str(limit.Source)));
         }
 
+        if (method.Attempts is { Repeat: > 0 } repeat)
+        {
+            arguments.Add(Ex.Named("repeat", Ex.Int(repeat.Repeat)));
+        }
+        else if (method.Attempts is { } retry)
+        {
+            arguments.Add(Ex.Named("retry", Ex.Int(retry.Retry)));
+            if (retry.RetryDelay > 0)
+            {
+                arguments.Add(Ex.Named("retryDelay", Ex.Int(retry.RetryDelay)));
+            }
+        }
+
         return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));
     }
 

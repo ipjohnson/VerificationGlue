@@ -321,9 +321,68 @@ While a debugger is attached, the runner applies no limit, so a test stopped at 
 
 `test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs` checks these rules against `test/VerificationGlue.Tests.Fixture/TimeLimitTests.cs`.
 
-## Retries
+## Retry or repeat a test in process
 
-Each attempt of the [MTP Retry extension](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-retry) runs in a new process. A retried test gets new static state, new scopes and a new container, and each attempt disposes its own.
+`[Retry(count)]` runs a failed test again in the same process, up to `count` more times. The test passes when an attempt passes. `[Repeat(count)]` runs a test `count` times in all, and stops at the first failed attempt, so you can find out whether a test is flaky. Each goes on a method, a class or the assembly. The two count as one setting, and the narrowest wins, so `[Repeat(20)]` on a method beats `[Retry(2)]` on its class. `[Retry(0)]` and `[Repeat(1)]` turn off a wider setting.
+
+<!-- snippet: tests-retry-and-repeat -->
+<a id='snippet-tests-retry-and-repeat'></a>
+```cs
+public partial class RateTests
+{
+    [VerifyTest]
+    [Retry(2)]
+    public async Task Reads_the_sandbox_rate() => Verify(await SandboxRates.RateAsync("GBP") > 0m);
+
+    [VerifyTest]
+    [Repeat(20)]
+    public void Orders_lines_by_number()
+    {
+        var basket = new Basket();
+        Verify(basket.Lines.SequenceEqual(basket.Lines.OrderBy(line => line.Number)));
+    }
+}
+```
+<sup><a href='/samples/TestsTimeLimits/RateTests.cs#L25-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-retry-and-repeat' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Reads_the_sandbox_rate` runs up to three times. `Orders_lines_by_number` runs 20 times. `[Retry]` takes `Delay`, the milliseconds to wait after one attempt's cleanup and before the next attempt, such as `[Retry(2, Delay = 500)]`. A negative count or delay, a `[Repeat]` below 1, and `[Retry]` with `[Repeat]` on one target are build error [VGT0015](../diagnostics/VGT0015.md).
+
+Each attempt gets a new test scope, a new `TestContext`, new mocks and overrides, a new test container or child container, new middleware, a new test class instance, the full time limit and its own output. A `Check` failure belongs to the attempt that made it. `TestContext.Attempt` gives the attempt's number from 1, and `TestContext.MaxAttempts` the most attempts the test can have. Every attempt shares the class and assembly scopes, their containers and static state. Every cleanup step of one attempt runs before the next attempt starts, and the class scope is disposed once, after the last attempt.
+
+The runner asks the skip conditions that take nothing, and `[Skip]`, once before the first attempt. It asks the others in each attempt. No other attempt starts after:
+
+- a skip. The test is reported as skipped when no earlier attempt failed, and as failed with the earlier failure when one did.
+- a timeout whose code did not stop, because that code can still change state the next attempt uses.
+- a cancelled run.
+- a failure while the class or assembly scope is created, or while its container is built.
+
+A timed-out attempt whose code stopped is a failed attempt, so `[Retry]` runs the test again.
+
+The runner publishes each attempt under the test's ID. Every attempt but the last is marked as superseded, so the TRX report, the exit code and the MTP Retry extension see one result per test. The terminal prints each failed attempt with `(try n)`, counts the tests that ran more than once as retried, and lists a test that failed and then passed as flaky. The last attempt is the test's result. Its output starts with one line that says how the attempts went, then each earlier attempt's failures, then each attempt's output:
+
+```text
+Passed on attempt 2 of 3.
+
+Attempt 1 failed:
+VerifyException: Verify failed: await SandboxRates.RateAsync("GBP") > 0m
+  expected await SandboxRates.RateAsync("GBP") to be greater than 0m
+  at RateTests.cs:30
+
+Output of attempt 1:
+...
+
+Output of attempt 2:
+...
+```
+
+A test that failed each attempt starts with `Failed on each of 3 attempts.` and fails with the last attempt's failure. A repeated test that failed starts with `Failed on attempt 4 of 20. Attempts 1 to 3 passed.` A repeated test that passed starts with `Passed each of 20 attempts.`
+
+`test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs` checks these rules against `test/VerificationGlue.Tests.Fixture/AttemptTests.cs`.
+
+## Retries in a new process
+
+Each attempt of the [MTP Retry extension](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-retry) runs in a new process. A retried test gets new static state, new scopes and a new container, and each attempt disposes its own. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#retry-one-test-in-process) says when to use it and when `[Retry]`.
 
 `test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs` checks each rule on this page against `test/VerificationGlue.Tests.Fixture`.
 
