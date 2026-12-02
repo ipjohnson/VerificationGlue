@@ -4,6 +4,8 @@ BuildWindow.Enter();
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IClock, SystemClock>();
 builder.Services.AddSingleton<IOrderStore, OrderStore>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<QuoteStore>();
 builder.Services.AddScoped<Basket>();
 builder.Services.AddControllers();
 
@@ -17,6 +19,11 @@ app.MapPost("/orders", (CreateOrder request, IClock clock, IOrderStore store, IL
     return order;
 });
 app.MapGet("/orders", (IOrderStore store) => store.Orders);
+app.MapPost("/quotes", (QuoteStore quotes, TimeProvider time) => quotes.Add(time.GetUtcNow().AddMinutes(30)));
+app.MapPost("/quotes/{id:int}/accept", (int id, QuoteStore quotes, TimeProvider time) =>
+    quotes.Find(id) is not { } quote ? Results.NotFound()
+    : time.GetUtcNow() > quote.Expires ? Results.StatusCode(StatusCodes.Status410Gone)
+    : Results.Ok(quote));
 app.MapControllers();
 
 app.Run();

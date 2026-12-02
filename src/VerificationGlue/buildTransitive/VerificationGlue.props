@@ -3,7 +3,7 @@
     <InterceptorsNamespaces>$(InterceptorsNamespaces);VerificationGlue.Generated</InterceptorsNamespaces>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Set VerificationGlueRewrite to true to turn on tier 3: copies of eligible [Verify] methods that report captured values. -->
+    <!-- Tier 3 is on by default: copies of eligible [Verify] methods that report captured values. Set VerificationGlueRewrite to false to turn it off. -->
     <CompilerVisibleProperty Include="VerificationGlueRewrite" />
     <!-- Set VerificationGlueLambdaSeverity to none, info, warning or error to set the severity of VG0009. -->
     <CompilerVisibleProperty Include="VerificationGlueLambdaSeverity" />

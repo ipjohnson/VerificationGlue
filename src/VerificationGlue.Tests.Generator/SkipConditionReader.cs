@@ -276,6 +276,11 @@ internal static class SkipConditionReader
             return described + " with [Mock]. A skip condition does not take a mock. Take the service from the container instead";
         }
 
+        if (TestDiscovery.IsFake(parameter))
+        {
+            return described + " with [Fake<TService>]. A skip condition does not take a fake. Take the service from the container instead";
+        }
+
         if (BuiltIn(parameter) is { } value)
         {
             model = SkipParameterModel.BuiltIn(value);

@@ -58,7 +58,7 @@ public class ModuleSpecs
         var compilation = GeneratorHarness.Compilation(
             GeneratorHarness.Usings + source,
             "public sealed class Services { public static void Configure(IServiceCollection services) { } }");
-        var driver = CSharpGeneratorDriver.Create([new TestGenerator().AsSourceGenerator(), new ConfigureGenerator().AsSourceGenerator()], parseOptions: GeneratorHarness.ParseOptions)
+        var driver = CSharpGeneratorDriver.Create([new TestGenerator().AsSourceGenerator(), new ConfigureGenerator().AsSourceGenerator()], parseOptions: GeneratorHarness.ParseOptions, optionsProvider: GeneratorHarness.TierTwo)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, CancellationToken.None);
 
         var generated = driver.GetRunResult().GeneratedTrees;

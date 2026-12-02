@@ -35,7 +35,7 @@ public partial class OrderTests
 }
 ```
 
-The example uses a `partial` class so it is eligible for tier 3. Rewriting remains opt-in until the phase 0 gates in `verification-glue.md` pass; eligibility alone does not enable it. The [host and call-site capability matrix](verification-glue.md#host-and-call-site-capabilities) covers reflected tests, helpers and unsupported or disabled rewriting. Every advertised IDE must pass breakpoint binding and stepping, and the user must approve a total added cold-build budget at 100,000 calls that the benchmark then meets; the matched-baseline ratio is reported too. Missing budget approval is not a pass. Hot Reload limitations may be documented without blocking this gate.
+The example uses a `partial` class so it is eligible for tier 3. Rewriting is on by default, by the owner's decision of 2026-12-02, which overrides the phase 0 gates in `verification-glue.md`. A project turns it off with `VerificationGlueRewrite` set to `false`. The [host and call-site capability matrix](verification-glue.md#host-and-call-site-capabilities) covers reflected tests, helpers and unsupported or disabled rewriting. Visual Studio and VS Code have no debugging result, so the guide tells users to build with `-p:VerificationGlueRewrite=false` to debug there.
 
 ## Package
 
@@ -382,7 +382,7 @@ Needs: the runner spike committed under `spikes/`, which is the first action of 
 - [ ] Run the adapter on pinned .NET 10 SDK, MTP 3, IDE and IDE-plugin versions; record discovery, UID-filtered execution, navigation and debugging per IDE in `docs/research/ide-report.md`, alongside the assertion debugging spike.
 - [ ] Publish and execute the same stack under Native AOT with no trim or AOT warnings.
 - [ ] Record supported limitations and fallback behavior in that report before making release promises; MTP 2.5.3 results are historical comparison only.
-- [ ] Keep tier 3 opt-in until every advertised IDE passes breakpoint binding and stepping and the separately user-approved total added cold-build budget passes at 100,000 calls, with the matched-baseline ratio reported; missing approval is not a pass and Hot Reload limitations alone do not block the gate.
+- [x] Decide the tier 3 default. The gate kept tier 3 opt-in until every advertised IDE passed breakpoint binding and stepping and a user-approved cold-build budget passed at 100,000 calls. On 2026-12-02 the owner made tier 3 on by default without those results, with `-p:VerificationGlueRewrite=false` as the debugging fallback in Visual Studio and VS Code.
 
 ### Phase 1: run tests
 

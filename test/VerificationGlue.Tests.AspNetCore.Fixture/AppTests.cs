@@ -1,9 +1,11 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Runtime.CompilerServices;
 using FixtureShop;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
@@ -56,6 +58,22 @@ public partial class AppTests
         var now = await client.GetFromJsonAsync<DateTime>("/clock");
 
         Verify(now == new DateTime(2030, 1, 2));
+    }
+
+    [VerifyTest]
+    public async Task A_quote_expires_when_the_fake_clock_passes_30_minutes(HttpClient client, [Fake<TimeProvider>] FakeTimeProvider time, IHost host)
+    {
+        var quote = await (await client.PostAsync("/quotes", null)).Content.ReadFromJsonAsync<Quote>();
+
+        time.Advance(TimeSpan.FromMinutes(29));
+        var fresh = await client.PostAsync($"/quotes/{quote!.Id}/accept", null);
+        time.Advance(TimeSpan.FromMinutes(2));
+        var expired = await client.PostAsync($"/quotes/{quote.Id}/accept", null);
+
+        Verify(quote.Expires == time.Start.AddMinutes(30));
+        Verify(fresh.StatusCode == HttpStatusCode.OK);
+        Verify(expired.StatusCode == HttpStatusCode.Gone);
+        Verify(ReferenceEquals(host.Services.GetRequiredService<TimeProvider>(), time));
     }
 
     [VerifyTest]

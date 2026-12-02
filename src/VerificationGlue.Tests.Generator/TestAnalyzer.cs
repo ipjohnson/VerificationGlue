@@ -15,12 +15,14 @@ namespace VerificationGlue.Tests.Generator;
 /// Reports the <c>[VerifyTest]</c> methods the runner cannot call (VGT0004), the attributes the
 /// registration leaves out (VGT0006), test IDs that two tests share (VGT0001), <c>[Row]</c> values
 /// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups,
-/// including a group that runs after an exclusive group (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c> parameters under a shared container that cannot take
+/// including a group that runs after an exclusive group (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c>
+/// or <c>[Fake&lt;TService&gt;]</c> parameters under a shared container that cannot take
 /// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
 /// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), VerificationGlue
 /// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012), and skip condition types
 /// that do not fit the shape the generated code calls (VGT0013), negative <c>[TimeLimit]</c> values (VGT0014), and
-/// <c>[Retry]</c> and <c>[Repeat]</c> attributes that are not valid (VGT0015).
+/// <c>[Retry]</c> and <c>[Repeat]</c> attributes that are not valid (VGT0015), and <c>[Fake&lt;TService&gt;]</c> parameters whose
+/// fake the runner cannot create (VGT0016).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
@@ -28,7 +30,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
             Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock,
-            Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit, Diagnostics.InvalidAttempts];
+            Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit, Diagnostics.InvalidAttempts, Diagnostics.FakeNotCreated];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -104,7 +106,8 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
 
                 if (TestDiscovery.SharedContainerWithoutChildOverrides(method, compilation) is { } shared)
                 {
-                    symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.SharedContainerWithoutChildOverrides, location, method.Name, shared.Bootstrap, shared.Scope));
+                    symbol.ReportDiagnostic(Diagnostic.Create(
+                        Diagnostics.SharedContainerWithoutChildOverrides, location, method.Name, shared.Bootstrap, shared.Scope, shared.Parameters, shared.Instances));
                 }
 
                 if (TestDiscovery.Container(method, compilation) is { Problem: { } problem, Reason: { } why })
@@ -126,6 +129,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 foreach (var parameter in method.Parameters)
                 {
                     Check(parameter.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken);
+                    ReportFake(parameter, compilation, reported, symbol);
                 }
 
                 if (TestDiscovery.Constructor(method, compilation) is { } constructor)
@@ -133,6 +137,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     foreach (var parameter in constructor.Parameters)
                     {
                         Check(parameter.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken);
+                        ReportFake(parameter, compilation, reported, symbol);
                     }
                 }
 
@@ -170,6 +175,20 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 ReportCycles(waits.Keys, groups, end.ReportDiagnostic);
             });
         });
+    }
+
+    /// <summary>Reports a <c>[Fake&lt;TService&gt;]</c> on <paramref name="parameter"/> whose fake the runner cannot create, once (VGT0016).</summary>
+    private static void ReportFake(IParameterSymbol parameter, Compilation compilation, ConcurrentDictionary<SyntaxReference, byte> reported, SymbolAnalysisContext symbol)
+    {
+        if (TestDiscovery.FakeAttribute(parameter) is { ApplicationSyntaxReference: { } syntax } &&
+            TestDiscovery.FakeService(parameter) is { } service &&
+            TestDiscovery.WhyNotFake(parameter, service, compilation) is { } why &&
+            reported.TryAdd(syntax, 0))
+        {
+            symbol.ReportDiagnostic(Diagnostic.Create(
+                Diagnostics.FakeNotCreated, syntax.GetSyntax(symbol.CancellationToken).GetLocation(),
+                service.Name, parameter.Name, parameter.ContainingSymbol.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat), why));
+        }
     }
 
     /// <summary>Reports each negative <c>[TimeLimit]</c> in <paramref name="attributes"/> once (VGT0014).</summary>

@@ -66,8 +66,8 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor SharedContainerWithoutChildOverrides = new(
         id: "VGT0008",
-        title: "A test with [Mock] parameters uses a shared container that cannot take overrides",
-        messageFormat: "The test '{0}' has [Mock] parameters, but its container {1} is shared with Scope = {2} and {1} does not implement ISupportsChildOverrides, so the system under test would not receive the mocks",
+        title: "A test with [Mock] or [Fake<TService>] parameters uses a shared container that cannot take overrides",
+        messageFormat: "The test '{0}' has {3} parameters, but its container {1} is shared with Scope = {2} and {1} does not implement ISupportsChildOverrides, so the system under test would not receive the {4}",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
@@ -135,6 +135,15 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0015.md");
+
+    public static readonly DiagnosticDescriptor FakeNotCreated = new(
+        id: "VGT0016",
+        title: "The runner cannot create the fake of a [Fake<TService>] parameter",
+        messageFormat: "The runner cannot create the [Fake<{0}>] parameter '{1}' of '{2}', because {3}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0016.md");
 
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",

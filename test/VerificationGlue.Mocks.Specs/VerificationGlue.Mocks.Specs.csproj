@@ -20,7 +20,10 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
-  <!-- VerificationGlue with tier 3, so the specs check what Verify(calc.Calls()...) reports. -->
+  <!--
+    VerificationGlue with tier 3, so the specs check what Verify(calc.Calls()...) reports. The
+    property is true here because test/Directory.Build.props sets it to false for .Specs projects.
+  -->
   <Import Project="../../src/VerificationGlue/buildTransitive/VerificationGlue.props" />
   <PropertyGroup>
     <VerificationGlueRewrite>true</VerificationGlueRewrite>

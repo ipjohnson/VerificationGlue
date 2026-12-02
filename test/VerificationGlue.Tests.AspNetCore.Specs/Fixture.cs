@@ -32,7 +32,7 @@ internal static class Fixture
 
     public static IReadOnlyList<string> Log => s_run.Value.Log;
 
-    /// <summary>The build of test/VerificationGlue.Tests.AspNetCore.SharedMock, which has a [Mock] under a shared app.</summary>
+    /// <summary>The build of test/VerificationGlue.Tests.AspNetCore.SharedMock, which has a [Mock] and a [Fake&lt;TService&gt;] under a shared app.</summary>
     public static (int ExitCode, string Output) SharedMockBuild => s_sharedMockBuild.Value;
 
     private static string Build()

@@ -137,7 +137,7 @@ public static class Program
             <Nullable>enable</Nullable>
             <LangVersion>latest</LangVersion>
             <InterceptorsNamespaces>$(InterceptorsNamespaces);VerificationGlue.Generated</InterceptorsNamespaces>
-            <VerificationGlueRewrite Condition="'$(ColdBuildTier)' == 'Tier3'">true</VerificationGlueRewrite>
+            <VerificationGlueRewrite Condition="'$(ColdBuildTier)' != 'Tier3'">false</VerificationGlueRewrite>
           </PropertyGroup>
           <ItemGroup>
             <Reference Include="VerificationGlue" HintPath="../lib/VerificationGlue.dll" />

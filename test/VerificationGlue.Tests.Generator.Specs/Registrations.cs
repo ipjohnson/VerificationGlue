@@ -13,12 +13,15 @@ internal static class Registrations
     // runs. Each loaded assembly keeps its context here until the assembly itself is collected.
     private static readonly ConditionalWeakTable<System.Reflection.Assembly, AssemblyLoadContext> Contexts = new();
 
-    /// <summary>The emitted tests by ID, each as a function that runs it through the runner and returns its failures.</summary>
-    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, bool rewrite, params IIncrementalGenerator[] generators) =>
+    /// <summary>
+    /// The emitted tests by ID, each as a function that runs it through the runner and returns its
+    /// failures. <c>VerificationGlueRewrite</c> is <paramref name="rewrite"/>, or not set when it is null.
+    /// </summary>
+    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, bool? rewrite, params IIncrementalGenerator[] generators) =>
         Load(source, rewrite, [], generators);
 
     /// <summary>The same, for a source that references <paramref name="libraries"/>.</summary>
-    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, bool rewrite, IReadOnlyList<Library> libraries, params IIncrementalGenerator[] generators) =>
+    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, bool? rewrite, IReadOnlyList<Library> libraries, params IIncrementalGenerator[] generators) =>
         Tests(Compile([("/repo/Tests/OrderTests.cs", source)], rewrite, generators, libraries, []));
 
     /// <summary>The same, for several source files that also reference <paramref name="references"/>.</summary>
@@ -170,7 +173,7 @@ internal static class Registrations
 
     private static System.Reflection.Assembly Compile(
         IEnumerable<(string Path, string Text)> sources,
-        bool rewrite,
+        bool? rewrite,
         IIncrementalGenerator[] generators,
         IReadOnlyList<Library> libraries,
         IReadOnlyList<MetadataReference> references)
