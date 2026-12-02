@@ -91,7 +91,20 @@ public sealed class EquivalenceDifferences
     /// <param name="path">The path of the two values.</param>
     /// <param name="actual">The actual value.</param>
     /// <param name="expected">The expected value.</param>
-    public bool Settled(string path, object? actual, object? expected)
+    public bool Settled(string path, object? actual, object? expected) => Settled(path, actual, expected, comparer: null);
+
+    /// <summary>
+    /// Whether the comparison of two references at <paramref name="path"/> ends without reading their
+    /// members, as <see cref="Settled(string, object?, object?)"/> says, except that a pair compared
+    /// before ends only when <paramref name="comparer"/> compared it. The comparer of a type whose
+    /// members an option changes passes its own name, so a pair that it skips a member of still
+    /// compares in full at a path without the option.
+    /// </summary>
+    /// <param name="path">The path of the two values.</param>
+    /// <param name="actual">The actual value.</param>
+    /// <param name="expected">The expected value.</param>
+    /// <param name="comparer">The name of the generated comparer.</param>
+    public bool Settled(string path, object? actual, object? expected, string? comparer)
     {
         if (ReferenceEquals(actual, expected))
         {
@@ -116,7 +129,7 @@ public sealed class EquivalenceDifferences
             return true;
         }
 
-        if (!(_seen ??= new HashSet<Pair>()).Add(new Pair(actual, expected)))
+        if (!(_seen ??= new HashSet<Pair>()).Add(new Pair(actual, expected, comparer)))
         {
             return true;
         }
@@ -125,7 +138,7 @@ public sealed class EquivalenceDifferences
         return false;
     }
 
-    /// <summary>Ends the comparison of the two references that the last call of <see cref="Settled"/> that returned false started.</summary>
+    /// <summary>Ends the comparison of the two references that the last call of <c>Settled</c> that returned false started.</summary>
     public void Leave() => _frames.RemoveAt(_frames.Count - 1);
 
     /// <summary>Whether two items of an unordered array or list are equal by <see cref="EqualityComparer{T}.Default"/>.</summary>
@@ -272,17 +285,20 @@ public sealed class EquivalenceDifferences
     {
         private readonly object _actual;
         private readonly object _expected;
+        private readonly string? _comparer;
 
-        public Pair(object actual, object expected)
+        public Pair(object actual, object expected, string? comparer)
         {
             _actual = actual;
             _expected = expected;
+            _comparer = comparer;
         }
 
-        public bool Equals(Pair other) => ReferenceEquals(_actual, other._actual) && ReferenceEquals(_expected, other._expected);
+        public bool Equals(Pair other) =>
+            ReferenceEquals(_actual, other._actual) && ReferenceEquals(_expected, other._expected) && string.Equals(_comparer, other._comparer, StringComparison.Ordinal);
 
         public override bool Equals(object? obj) => obj is Pair other && Equals(other);
 
-        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(_actual), RuntimeHelpers.GetHashCode(_expected));
+        public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(_actual), RuntimeHelpers.GetHashCode(_expected), _comparer);
     }
 }

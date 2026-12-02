@@ -69,6 +69,15 @@ public static class EquivalentMessages
         #endregion
     }
 
+    public static void IgnoreEach()
+    {
+        #region verify-equivalent-ignore-each
+        var parsed = new PurchaseOrder(7, [new OrderLine(101, "A-1", 2), new OrderLine(102, "B-2", 1)], [new OrderLine(103, "C-3", 1)]);
+        var expected = new PurchaseOrder(7, [new OrderLine(1, "A-1", 2), new OrderLine(2, "B-2", 3)], [new OrderLine(3, "C-3", 1)]);
+        VerifyEquivalent(parsed, expected, options => options.IgnoreEach(x => x.Lines, line => line.Id));
+        #endregion
+    }
+
     public static void CheckInScope()
     {
         #region check-equivalent
@@ -91,6 +100,10 @@ public sealed record InvoiceLine(string Sku, int Quantity);
 public sealed record Invoice(int Id, List<InvoiceLine> Lines, string[] Tags);
 
 public sealed record Stock(Dictionary<string, int> Levels, HashSet<string> Tags);
+
+public sealed record OrderLine(int Id, string Sku, int Quantity);
+
+public sealed record PurchaseOrder(int Id, List<OrderLine> Lines, List<OrderLine> Returns);
 #endregion
 
 public enum ShipmentStatus

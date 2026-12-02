@@ -44,11 +44,21 @@ internal sealed class TestRunner
     }
 
     /// <summary>
+    /// Called with each attempt of a test that another attempt follows, after the attempt's cleanup and
+    /// before the next attempt starts.
+    /// </summary>
+    public Func<TestDescriptor, TestOutcome, ValueTask>? AttemptSuperseded { get; init; }
+
+    /// <summary>
     /// Runs one test and returns every failure in the order it happened, with the test's output. What the
-    /// test's flow writes to the console from here on goes to that output.
+    /// test's flow writes to the console from here on goes to that output. A test with <c>[Retry]</c> or
+    /// <c>[Repeat]</c> runs each attempt through its own test scope, gives each superseded attempt to
+    /// <see cref="AttemptSuperseded"/>, and returns the last attempt with the output of every attempt.
     /// </summary>
     public async Task<TestOutcome> RunAsync(TestDescriptor test)
     {
+        var start = DateTimeOffset.UtcNow;
+        var watch = Stopwatch.StartNew();
         var output = new TestOutput();
         output.Enter();
         if (test.SourceFailure is { } sourceFailure)
@@ -75,6 +85,66 @@ internal sealed class TestRunner
             }
         }
 
+        if (!test.HasAttempts)
+        {
+            return await RunAttemptAsync(test, output, 1, start, watch);
+        }
+
+        var attempts = new List<TestOutcome>();
+        for (var attempt = 1; ; attempt++)
+        {
+            if (attempt > 1)
+            {
+                start = DateTimeOffset.UtcNow;
+                watch.Restart();
+                output = new TestOutput();
+                output.Enter();
+            }
+
+            var outcome = await RunAttemptAsync(test, output, attempt, start, watch);
+            var another = TestAttempts.StartsAnother(test, outcome, attempt, _cancellationToken);
+            attempts.Add(outcome with { Attempt = attempt, IsSuperseded = another });
+            if (!another)
+            {
+                return TestAttempts.Result(test, attempts);
+            }
+
+            if (AttemptSuperseded is { } superseded)
+            {
+                await superseded(test, attempts[^1]);
+            }
+
+            if (test.RetryDelay > 0)
+            {
+                try
+                {
+                    await Task.Delay(test.RetryDelay, _cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            }
+
+            if (_cancellationToken.IsCancellationRequested)
+            {
+                attempts[^1] = attempts[^1] with { IsSuperseded = false };
+                return TestAttempts.Result(test, attempts);
+            }
+        }
+
+        TestOutcome Ended(IReadOnlyList<Exception> testFailures, string? skipReason = null)
+        {
+            output.End();
+            return new TestOutcome(testFailures, output, skipReason) { Start = start, Duration = watch.Elapsed };
+        }
+    }
+
+    /// <summary>
+    /// Runs one attempt of <paramref name="test"/> through a new test scope, and runs every cleanup step of
+    /// the attempt before it returns.
+    /// </summary>
+    private async Task<TestOutcome> RunAttemptAsync(TestDescriptor test, TestOutput output, int attempt, DateTimeOffset start, Stopwatch watch)
+    {
         var failures = new List<Exception>();
         var checks = VerifyScope.Begin();
         TimedRun? run = null;
@@ -82,7 +152,7 @@ internal sealed class TestRunner
         {
             var classScope = await ClassScopeAsync(test);
             var limit = StartLimit(test, output);
-            run = new TimedRun(test, output, limit, _leftRunning);
+            run = new TimedRun(test, output, limit, _leftRunning) { Attempt = attempt };
             if (limit is null)
             {
                 await SetUpAndRunAsync(run, classScope);
@@ -160,13 +230,13 @@ internal sealed class TestRunner
 
         var skip = failures.OfType<SkipException>().FirstOrDefault();
         failures.RemoveAll(failure => failure is SkipException);
-        return Ended(failures, failures.Count == 0 ? skip?.Reason : null);
-
-        TestOutcome Ended(IReadOnlyList<Exception> testFailures, string? skipReason = null)
+        output.End();
+        return new TestOutcome(failures, output, failures.Count == 0 ? skip?.Reason : null)
         {
-            output.End();
-            return new TestOutcome(testFailures, output, skipReason);
-        }
+            Start = start,
+            Duration = watch.Elapsed,
+            IsStillRunning = run?.IsStillRunning ?? false,
+        };
     }
 
     /// <summary>
@@ -207,7 +277,12 @@ internal sealed class TestRunner
                 run.Output,
                 token);
             run.Scope = scope;
-            var context = new TestContext(descriptor, scope, run.Output, _resultsDirectory, token) { TimeLimit = run.Limit?.Limit };
+            var context = new TestContext(descriptor, scope, run.Output, _resultsDirectory, token)
+            {
+                TimeLimit = run.Limit?.Limit,
+                Attempt = run.Attempt,
+                MaxAttempts = descriptor.MaxAttempts,
+            };
             run.Context = context;
             context.Enter();
             if (descriptor.SkipConditions.Count > 0 && await AskAsync(descriptor, SkipConditionLevel.Context, context) is { } reason)
@@ -766,10 +841,24 @@ internal sealed class TestRunner
 }
 
 /// <summary>
-/// The failures of one test, in the order they happened, and its output and files. <see cref="SkipReason"/>
-/// is set when the test skipped and nothing failed.
+/// The failures of one test or one attempt, in the order they happened, and its output and files.
+/// <see cref="SkipReason"/> is set when the test skipped and nothing failed.
 /// </summary>
-internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput Output, string? SkipReason = null);
+internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput Output, string? SkipReason = null)
+{
+    public DateTimeOffset Start { get; init; }
+
+    public TimeSpan Duration { get; init; }
+
+    /// <summary>The attempt's number from 1, or 0 for a test without <c>[Retry]</c> or <c>[Repeat]</c>.</summary>
+    public int Attempt { get; init; }
+
+    /// <summary>True when another attempt of the test follows this one.</summary>
+    public bool IsSuperseded { get; init; }
+
+    /// <summary>True when the runner left part of the test's code running after its time limit.</summary>
+    public bool IsStillRunning { get; init; }
+}
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>
 internal sealed record ScopeFailure(TestScope Scope, IReadOnlyList<Exception> Failures);

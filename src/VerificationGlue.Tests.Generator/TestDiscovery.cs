@@ -677,7 +677,8 @@ internal static class TestDiscovery
             SkipConditionReader.Read(method, compilation).Select(result => result.Use).ToArray(),
             method.GetAttributes().Concat(method.ContainingType.GetAttributes())
                 .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.ExplicitAttribute),
-            TimeLimit(method, compilation));
+            TimeLimit(method, compilation),
+            Attempts(method, compilation));
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }
@@ -722,19 +723,57 @@ internal static class TestDiscovery
             FindLast(method.GetAttributes(), KnownTypes.TimeLimitAttribute) is { } onMethod ? (onMethod, type.ToDisplayString() + "." + method.Name)
             : FindLast(type.GetAttributes(), KnownTypes.TimeLimitAttribute) is { } onClass ? (onClass, type.ToDisplayString())
             : (FindLast(compilation.Assembly.GetAttributes(), KnownTypes.TimeLimitAttribute), "the assembly " + compilation.AssemblyName);
-        return attribute is not null && Milliseconds(attribute) is > 0 and var milliseconds
+        return attribute is not null && IntArgument(attribute) is > 0 and var milliseconds
             ? new TimeLimitModel(milliseconds, source)
             : null;
     }
 
-    private static int? Milliseconds(AttributeData attribute) =>
+    /// <summary>
+    /// The narrowest <c>[Retry]</c> or <c>[Repeat]</c> of <paramref name="method"/>: the method's, the class's,
+    /// then the assembly's. The two count as one setting, so a method's <c>[Repeat]</c> beats its class's
+    /// <c>[Retry]</c>. Null when none applies, when the narrowest gives one attempt, or when it is not valid,
+    /// which VGT0015 reports.
+    /// </summary>
+    public static AttemptsModel? Attempts(IMethodSymbol method, Compilation compilation)
+    {
+        var attribute = FindLastAttempt(method.GetAttributes())
+            ?? FindLastAttempt(method.ContainingType.GetAttributes())
+            ?? FindLastAttempt(compilation.Assembly.GetAttributes());
+        if (attribute is null || IntArgument(attribute) is not { } count)
+        {
+            return null;
+        }
+
+        if (attribute.AttributeClass!.ToDisplayString() == KnownTypes.RepeatAttribute)
+        {
+            return count > 1 ? new AttemptsModel(0, 0, count) : null;
+        }
+
+        return count > 0 && RetryDelay(attribute) is >= 0 and var delay ? new AttemptsModel(count, delay, 0) : null;
+    }
+
+    /// <summary>The <c>Delay</c> of a <c>[Retry]</c>, or 0 when it is not set.</summary>
+    public static int RetryDelay(AttributeData attribute) =>
+        attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "Delay").Value.Value is int delay ? delay : 0;
+
+    /// <summary>The <c>[Retry]</c> and <c>[Repeat]</c> attributes in <paramref name="attributes"/>, in order.</summary>
+    public static IEnumerable<AttributeData> AttemptAttributes(IEnumerable<AttributeData> attributes) =>
+        attributes.Where(attribute => attribute.AttributeClass?.ToDisplayString() is KnownTypes.RetryAttribute or KnownTypes.RepeatAttribute);
+
+    /// <summary>The count of a <c>[Retry]</c> or <c>[Repeat]</c>, or null when it has no constant count.</summary>
+    public static int? AttemptCount(AttributeData attribute) => IntArgument(attribute);
+
+    private static AttributeData? FindLastAttempt(IEnumerable<AttributeData> attributes) => AttemptAttributes(attributes).LastOrDefault();
+
+    /// <summary>The single <c>int</c> constructor argument of <paramref name="attribute"/>, or null.</summary>
+    private static int? IntArgument(AttributeData attribute) =>
         attribute.ConstructorArguments.Length == 1 && attribute.ConstructorArguments[0].Value is int milliseconds ? milliseconds : null;
 
     /// <summary>The <c>[TimeLimit]</c> attributes whose value is negative, on a method, a class or the assembly.</summary>
     public static IEnumerable<AttributeData> NegativeTimeLimits(IEnumerable<AttributeData> attributes) =>
         attributes.Where(attribute =>
             attribute.AttributeClass?.ToDisplayString() == KnownTypes.TimeLimitAttribute &&
-            Milliseconds(attribute) < 0);
+            IntArgument(attribute) < 0);
 
     /// <summary>The start of the resource key that <c>[assembly: RunClassTestsOneAtATime]</c> gives each test.</summary>
     private const string ClassKeyPrefix = "class:";

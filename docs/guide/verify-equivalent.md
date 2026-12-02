@@ -1,6 +1,6 @@
 # Compare two values with VerifyEquivalent
 
-At the end of this page you can compare two records or objects with `VerifyEquivalent`, including their arrays, lists, dictionaries and sets, compare a list without order or skip a member, and read the path of each difference in its message. You can also collect the failures of several comparisons in one `VerifyScope` with `CheckEquivalent`.
+At the end of this page you can compare two records or objects with `VerifyEquivalent`, including their arrays, lists, dictionaries and sets, compare a list without order, skip a member or a member of each item of a list, and read the path of each difference in its message. You can also collect the failures of several comparisons in one `VerifyScope` with `CheckEquivalent`.
 
 `VerifyEquivalent(actual, expected)` compares two values member by member. The generator writes a comparer for the type at each call site, with no reflection. The message lists the path of each difference, with the expected and the found value. It lists up to 10 differences and counts the rest.
 
@@ -43,8 +43,12 @@ public sealed record InvoiceLine(string Sku, int Quantity);
 public sealed record Invoice(int Id, List<InvoiceLine> Lines, string[] Tags);
 
 public sealed record Stock(Dictionary<string, int> Levels, HashSet<string> Tags);
+
+public sealed record OrderLine(int Id, string Sku, int Quantity);
+
+public sealed record PurchaseOrder(int Id, List<OrderLine> Lines, List<OrderLine> Returns);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L88-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-types' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L97-L107' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-types' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Arrays and lists
@@ -116,7 +120,34 @@ VerifyEquivalent failed: parsed is not equivalent to expected
 ```
 <!-- endMessage -->
 
-An option applies only to the call that has it. Other calls that compare the same types still compare in order and read every member. A lambda that the generator cannot read, or that names a member the comparer does not read, is build error [VG0010](../diagnostics/VG0010.md). An option cannot name a member of the items of an array, a list, a dictionary or a set yet. A set already compares without order, so `Unordered` names only an array or a list.
+An option applies only to the call that has it. Other calls that compare the same types still compare in order and read every member. A lambda that the generator cannot read, or that names a member the comparer does not read, is build error [VG0010](../diagnostics/VG0010.md). `Ignore` and `Unordered` cannot name a member of the items of an array, a list, a dictionary or a set. `IgnoreEach` skips a member of each item of an array or a list. A set already compares without order, so `Unordered` names only an array or a list.
+
+## Ignore a member of each item
+
+`IgnoreEach` takes two lambdas. The first names an array or a list, and the second names a member of its items, such as `options.IgnoreEach(x => x.Lines, line => line.Id)`. Each item of that array or list then compares every member except that one. Another array or list with the same item type still compares the member, and so does an array or list at another path:
+
+<!-- snippet: verify-equivalent-ignore-each -->
+<a id='snippet-verify-equivalent-ignore-each'></a>
+```cs
+var parsed = new PurchaseOrder(7, [new OrderLine(101, "A-1", 2), new OrderLine(102, "B-2", 1)], [new OrderLine(103, "C-3", 1)]);
+var expected = new PurchaseOrder(7, [new OrderLine(1, "A-1", 2), new OrderLine(2, "B-2", 3)], [new OrderLine(3, "C-3", 1)]);
+VerifyEquivalent(parsed, expected, options => options.IgnoreEach(x => x.Lines, line => line.Id));
+```
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L74-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-ignore-each' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Lines` skips `Id` on each line and still compares `Quantity`. `Returns` holds the same item type and still compares `Id`:
+
+<!-- message: equivalent-ignore-each -->
+```text
+VerifyEquivalent failed: parsed is not equivalent to expected
+  Lines[1].Quantity: expected 3, found 1
+  Returns[0].Id: expected 3, found 103
+  at EquivalentMessages.cs:77
+```
+<!-- endMessage -->
+
+The second lambda can name a chain of members, such as `line => line.Product.Id`. With `Unordered` on the same array or list, each expected item matches an actual item that is equivalent to it without the member, each item once, so duplicates still count. When one pair of items appears in both lists, the list without the option still compares the member for that pair.
 
 ## Dictionaries and sets
 
@@ -180,7 +211,7 @@ using (VerifyScope.Begin())
     Check(parsed.Lines.Count == 2);
 }
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L74-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-equivalent' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L83-L93' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-equivalent' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The scope lists the failure of the first call and of the `Check`. The second call finds no difference, so it records nothing. The [messages page](messages.md#checkequivalent) shows the output from a real run.
@@ -193,4 +224,4 @@ Without the generator, `VerifyEquivalent` and `CheckEquivalent` compare the two 
 
 ## Under Native AOT
 
-The comparer is generated code, so `VerifyEquivalent` and `CheckEquivalent` run under Native AOT and give the same message as on the JIT. `samples/VerifyAot` checks a `VerifyEquivalent` failure and a `CheckEquivalent` failure in a scope under Native AOT and on the JIT. [Run tests under Native AOT](run-tests-under-native-aot.md) shows how to publish a test project.
+The comparer is generated code, so `VerifyEquivalent` and `CheckEquivalent` run under Native AOT and give the same message as on the JIT. `samples/VerifyAot` checks a `VerifyEquivalent` failure and a `CheckEquivalent` failure in a scope under Native AOT and on the JIT, with and without `IgnoreEach`. [Run tests under Native AOT](run-tests-under-native-aot.md) shows how to publish a test project.

@@ -340,6 +340,182 @@ public class LifecycleSpecs
             ],
             log);
     }
+
+    private const string FailsOnceTest = "Fixture.AttemptTests.Fails_once_then_passes(Fixture.OrderService,VerificationGlue.Tests.TestContext)";
+    private const string FailsEachAttemptTest = "Fixture.AttemptTests.Fails_each_attempt(VerificationGlue.Tests.TestContext)";
+
+    /// <summary>The explicit tests of the fixture with [Retry] or [Repeat], run one at a time in one process.</summary>
+    private static readonly Lazy<TrxRun> Attempts = new(() => TrxReport.RunLogged(
+        "--vg-max-parallel", "1",
+        "--filter-uid",
+        FailsOnceTest,
+        FailsEachAttemptTest,
+        "Fixture.AttemptTests.Skips_after_a_failed_attempt(VerificationGlue.Tests.TestContext)",
+        "Fixture.AttemptTests.Passes_each_repeat(VerificationGlue.Tests.TestContext)",
+        "Fixture.AttemptTests.Fails_on_the_second_repeat(VerificationGlue.Tests.TestContext)",
+        "Fixture.AttemptTests.Times_out_once_then_passes(VerificationGlue.Tests.TestContext,System.Threading.CancellationToken)",
+        "Fixture.AttemptTests.Blocks_past_its_limit_once(VerificationGlue.Tests.TestContext)",
+        "Fixture.ClassAttemptTests.Uses_the_class_setting(VerificationGlue.Tests.TestContext)",
+        "Fixture.ClassAttemptTests.Repeats_in_place_of_the_class_setting(VerificationGlue.Tests.TestContext)",
+        "Fixture.ClassAttemptTests.Turns_off_the_class_setting(VerificationGlue.Tests.TestContext)"));
+
+    [Fact]
+    public void A_test_that_fails_once_and_then_passes_is_reported_as_passed_with_its_attempts_in_the_output()
+    {
+        var run = Attempts.Value;
+
+        var result = run.Results["Fails_once_then_passes"];
+        Assert.Equal("Passed", result.Outcome);
+        Assert.StartsWith(
+            "Passed on attempt 2 of 3.\n\nAttempt 1 failed:\nVerifyException: 1 check failed\n\nCheck failed: attempts > 1\n  attempts → 1\n",
+            result.Output);
+        LifecycleLog.AssertInOrder(
+            result.Output.Split('\n'),
+            "Output of attempt 1:",
+            "building the Test container",
+            "console of attempt 1",
+            "",
+            "Output of attempt 2:",
+            "building the Test container",
+            "console of attempt 2");
+        Assert.Contains("Fails_once_then_passes failed -> passed (2 attempts)", run.Result.Output);
+    }
+
+    [Fact]
+    public void Each_attempt_builds_and_disposes_its_own_scope_and_container_and_the_class_scope_is_disposed_once()
+    {
+        var run = Attempts.Value;
+
+        LifecycleLog.AssertInOrder(
+            run.Log,
+            "Class scope created: Fixture.AttemptTests",
+            "Test scope created: " + FailsOnceTest,
+            "container built: " + FailsOnceTest,
+            "Fails_once_then_passes attempt 1 of 3",
+            "Test scope disposing: " + FailsOnceTest,
+            "container disposed: " + FailsOnceTest,
+            "Test scope created: " + FailsOnceTest,
+            "container built: " + FailsOnceTest,
+            "Fails_once_then_passes attempt 2 of 3",
+            "Test scope disposing: " + FailsOnceTest,
+            "container disposed: " + FailsOnceTest,
+            "Class scope disposing: Fixture.AttemptTests");
+        Assert.Equal(2, run.Log.Count(line => line == "container built: " + FailsOnceTest));
+        Assert.Equal(2, run.Log.Count(line => line == "container disposed: " + FailsOnceTest));
+        Assert.Single(run.Log, line => line == "Class scope created: Fixture.AttemptTests");
+        Assert.Single(run.Log, line => line == "Class scope disposing: Fixture.AttemptTests");
+    }
+
+    [Fact]
+    public void The_trx_file_has_one_result_per_test_and_counts_only_the_last_attempt()
+    {
+        var run = Attempts.Value;
+
+        Assert.True(run.Result.ExitCode == 2, run.Result.Output);
+        Assert.Equal(10, run.Results.Count);
+        Assert.Equal(10, run.Counters["total"]);
+        Assert.Equal(5, run.Counters["passed"]);
+        Assert.Equal(4, run.Counters["failed"]);
+        Assert.Equal(1, run.Counters["timeout"]);
+    }
+
+    [Fact]
+    public void A_test_that_fails_each_attempt_reports_the_last_failure_and_lists_the_earlier_ones()
+    {
+        var run = Attempts.Value;
+
+        var result = run.Results["Fails_each_attempt"];
+        Assert.Equal("Failed", result.Outcome);
+        Assert.Equal("Attempt 2 failed.", result.Message);
+        Assert.StartsWith("Failed on each of 2 attempts.\n\nAttempt 1 failed:\nInvalidOperationException: Attempt 1 failed.\n", result.Output);
+        Assert.Equal(["Fails_each_attempt attempt 1 of 2", "Fails_each_attempt attempt 2 of 2"], run.Log.Where(line => line.StartsWith("Fails_each_attempt", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_skip_after_a_failed_attempt_ends_the_attempts_and_the_test_fails()
+    {
+        var result = Attempts.Value.Results["Skips_after_a_failed_attempt"];
+
+        Assert.Equal("Failed", result.Outcome);
+        Assert.Equal("The first attempt failed.", result.Message);
+        Assert.StartsWith("Failed on attempt 1 of 3. Attempt 2 skipped, so no other attempt started.\n", result.Output);
+    }
+
+    [Fact]
+    public void Repeat_runs_each_attempt_and_stops_at_the_first_failure()
+    {
+        var run = Attempts.Value;
+
+        Assert.Equal("Passed", run.Results["Passes_each_repeat"].Outcome);
+        Assert.StartsWith("Passed each of 3 attempts.\n", run.Results["Passes_each_repeat"].Output);
+        Assert.Equal(["repeat 1 of 3", "repeat 2 of 3", "repeat 3 of 3"], run.Log.Where(line => line.StartsWith("repeat ", StringComparison.Ordinal)));
+
+        var failed = run.Results["Fails_on_the_second_repeat"];
+        Assert.Equal("Failed", failed.Outcome);
+        Assert.StartsWith("Failed on attempt 2 of 5. Attempt 1 passed.\n", failed.Output);
+        Assert.Equal(
+            ["Fails_on_the_second_repeat attempt 1", "Fails_on_the_second_repeat attempt 2"],
+            run.Log.Where(line => line.StartsWith("Fails_on_the_second_repeat", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void A_timed_out_attempt_is_retried_unless_its_code_is_still_running()
+    {
+        var run = Attempts.Value;
+
+        var retried = run.Results["Times_out_once_then_passes"];
+        Assert.Equal("Passed", retried.Outcome);
+        Assert.StartsWith(
+            "Passed on attempt 2 of 2.\n\nAttempt 1 failed:\nTestTimeLimitException: The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.AttemptTests.Times_out_once_then_passes.\n",
+            retried.Output);
+        Assert.Contains("timed out once then passed", run.Log);
+
+        var blocked = run.Results["Blocks_past_its_limit_once"];
+        Assert.Equal("Failed", blocked.Outcome);
+        Assert.StartsWith("Failed on attempt 1 of 3. No other attempt started, because its code is still running.\n", blocked.Output);
+        Assert.Single(run.Log, line => line.StartsWith("Blocks_past_its_limit_once attempt", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_retry_on_a_class_applies_to_each_test_and_a_method_setting_replaces_it()
+    {
+        var run = Attempts.Value;
+
+        Assert.Equal("Passed", run.Results["Uses_the_class_setting"].Outcome);
+        Assert.StartsWith("Passed on attempt 2 of 2.\n", run.Results["Uses_the_class_setting"].Output);
+        LifecycleLog.AssertInOrder(run.Log, "class setting attempt 1 of 2", "class setting attempt 2 of 2");
+
+        Assert.Equal("Passed", run.Results["Repeats_in_place_of_the_class_setting"].Outcome);
+        LifecycleLog.AssertInOrder(run.Log, "method setting attempt 1 of 2", "method setting attempt 2 of 2");
+
+        var turnedOff = run.Results["Turns_off_the_class_setting"];
+        Assert.Equal("Failed", turnedOff.Outcome);
+        Assert.Equal("", turnedOff.Output);
+        Assert.Single(run.Log, line => line.StartsWith("no attempts", StringComparison.Ordinal));
+        Assert.Contains("no attempts 1 of 1", run.Log);
+    }
+
+    [Fact]
+    public void A_test_that_passes_on_an_in_process_attempt_is_not_run_again_by_the_retry_extension()
+    {
+        var (result, log) = Fixture.RunLogged(
+            new Dictionary<string, string>(),
+            "--filter-uid", FailsOnceTest, FailsEachAttemptTest, "--retry-failed-tests", "1");
+
+        Assert.True(result.ExitCode == 2, result.Output);
+        Assert.Contains("Retry summary: Failed! after 2/2 attempts", result.Output);
+        Assert.Equal(
+            ["Fails_once_then_passes attempt 1 of 3", "Fails_once_then_passes attempt 2 of 3"],
+            log.Where(line => line.StartsWith("Fails_once_then_passes", StringComparison.Ordinal)));
+        Assert.Equal(
+            [
+                "Fails_each_attempt attempt 1 of 2",
+                "Fails_each_attempt attempt 2 of 2",
+                "Fails_each_attempt attempt 1 of 2",
+                "Fails_each_attempt attempt 2 of 2",
+            ],
+            log.Where(line => line.StartsWith("Fails_each_attempt", StringComparison.Ordinal)));
+    }
 }
 
 internal static class LifecycleLog

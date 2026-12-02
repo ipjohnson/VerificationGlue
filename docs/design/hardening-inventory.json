@@ -1753,7 +1753,7 @@
     {
       "id": "LIFE-014",
       "contract": "Each retry attempt runs in a new process with fresh static state, scopes and container, and disposes its own.",
-      "source": "docs/guide/test-lifecycle.md#retries",
+      "source": "docs/guide/test-lifecycle.md#retries-in-a-new-process",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs#LifecycleSpecs.Each_retry_attempt_gets_fresh_state_and_its_own_cleanup"]
     },

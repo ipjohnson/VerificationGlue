@@ -172,6 +172,9 @@ internal sealed class TimedRun(TestDescriptor test, TestOutput output, TestTimeL
 
     public TestTimeLimit? Limit => limit;
 
+    /// <summary>The number of the attempt this run is, from 1.</summary>
+    public int Attempt { get; init; } = 1;
+
     public TestScope? Scope { get; set; }
 
     public TestContext? Context { get; set; }

@@ -75,7 +75,9 @@ internal static class EquivalenceEmitter
                 .Append(" expected, string path, ").Append(Differences).Append(" differences)\n        {\n");
             if (type.IsReference)
             {
-                text.Append("            if (differences.Settled(path, actual, expected))\n            {\n                return;\n            }\n\n");
+                text.Append("            if (differences.Settled(path, actual, expected")
+                    .Append(type.HasOptions ? ", " + CopyBuilder.Literal(type.Key) : "")
+                    .Append("))\n            {\n                return;\n            }\n\n");
             }
 
             if (type.Items is { } items)

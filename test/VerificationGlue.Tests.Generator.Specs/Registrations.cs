@@ -135,6 +135,20 @@ internal static class Registrations
             .ToArray();
     }
 
+    /// <summary>The ID of each emitted test with its <c>Retry</c>, <c>RetryDelay</c> and <c>Repeat</c>, in registration order.</summary>
+    public static (string Uid, int Retry, int RetryDelay, int Repeat)[] Attempts(string source)
+    {
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
+        var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
+        return Expand(assembly)
+            .Select(descriptor => (
+                (string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!,
+                (int)descriptorType.GetProperty("Retry")!.GetValue(descriptor)!,
+                (int)descriptorType.GetProperty("RetryDelay")!.GetValue(descriptor)!,
+                (int)descriptorType.GetProperty("Repeat")!.GetValue(descriptor)!))
+            .ToArray();
+    }
+
     /// <summary>
     /// The registered tests after discovery has replaced each test with data sources by its rows, or by
     /// the failed node of its sources, in registration order.

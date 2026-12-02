@@ -29,6 +29,7 @@ public static class Gallery
         ("equivalent-dictionary", EquivalentMessages.Dictionary),
         ("equivalent-set", EquivalentMessages.Set),
         ("equivalent-options", EquivalentMessages.Options),
+        ("equivalent-ignore-each", EquivalentMessages.IgnoreEach),
         ("tier3-values", Tier3Messages.Values),
         ("tier3-skipped", Tier3Messages.Skipped),
         ("tier3-because", Tier3Messages.Because),
