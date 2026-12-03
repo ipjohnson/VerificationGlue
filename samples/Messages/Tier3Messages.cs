@@ -18,6 +18,10 @@ public static partial class Tier3Messages
 
     public static void Pattern() => VerifyShape(new Order(7, 30, "standard"));
 
+    public static void Collection() => VerifyNoProblems(["flowchart/a: box differs", "pie/b: missing label"]);
+
+    public static void Lazy() => VerifyNoTotals(new[] { 30, 45 }.Select(total => total * 2));
+
     #region message-tier3-values
     [Verify]
     public static void VerifyShipping(Order order)
@@ -47,6 +51,22 @@ public static partial class Tier3Messages
     public static void VerifyShape(Order order)
     {
         Verify(order is { Total: > 50, Shipping: "express" });
+    }
+    #endregion
+
+    #region message-tier3-collection
+    [Verify]
+    public static void VerifyNoProblems(List<string> problems)
+    {
+        Verify(problems.Count == 0);
+    }
+    #endregion
+
+    #region message-tier3-lazy
+    [Verify]
+    public static void VerifyNoTotals(IEnumerable<int> totals)
+    {
+        Verify(totals.Count() == 0);
     }
     #endregion
 

@@ -360,7 +360,7 @@ The runner asks the skip conditions that take nothing, and `[Skip]`, once before
 
 A timed-out attempt whose code stopped is a failed attempt, so `[Retry]` runs the test again.
 
-The runner publishes each attempt under the test's ID. Every attempt but the last is marked as superseded, so the TRX report, the exit code and the MTP Retry extension see one result per test. The terminal prints each failed attempt with `(try n)`, counts the tests that ran more than once as retried, and lists a test that failed and then passed as flaky. The last attempt is the test's result. Its output starts with one line that says how the attempts went, then each earlier attempt's failures, then each attempt's output:
+The runner publishes each attempt under the test's ID. Every attempt but the last is marked as superseded, so the TRX report, the exit code and the MTP Retry extension see one result per test. The terminal prints each failed attempt with `(try n)`, counts the tests that ran more than once as retried, and lists a test that failed and then passed as flaky. That is the output of the test project run with `dotnet run`. `dotnet test` in .NET SDK 10.0.403 prints a summary of its own: it prints the failed attempt as `failed`, counts it under `failed` and says `Test run summary: Failed!`, and it still exits with 0 when the last attempt passed. ipjohnson/VerificationGlue#362 tracks this. The last attempt is the test's result. Its output starts with one line that says how the attempts went, then each earlier attempt's failures, then each attempt's output:
 
 ```text
 Passed on attempt 2 of 3.

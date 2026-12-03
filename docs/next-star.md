@@ -93,16 +93,18 @@ public class OrderTests
 ```
 
 ```text
-FAILED  OrderTests.A_refund_restores_the_total
-  check     order.Total.Should().Be(30)           OrderTests.cs:11
+FAILED  Shop.OrderTests.A_refund_restores_the_total
+  check     order.Total.Should().Be(30)
+  at        tests/Shop.Tests/OrderTests.cs:11
   actual    order.Total = 40
   expected  30
-  tracked   order = { "Id": 7, "Total": 40, "Lines": 2 }      tracked at line 9
+  tracked   order (line 9) = { "Id": 7, "Total": 40, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] }
   class     _cart = { "Items": 2, "Discount": 0.1 }
-  params    orders = OrderService (under test)    src/Shop/OrderService.cs:12
-  mocks     IClock.Now  1 call, returned 2026-11-17
-  rerun     dotnet test --filter-uid <id>
-  hint      add Track(...) for a local you want to see here
+  params    orders = OrderService (under test)    project src/Shop
+            clock = mock of IClock
+  mocks     clock  IClock.Now  1 call
+              1  returned "2026-11-17T09:00:00Z"
+  rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "<id>"
 ```
 
 ### The parts
@@ -179,12 +181,13 @@ public class OrderTests
 
 ```text
 FAILED  OrderTests.A_total_is_never_negative
-  check     order.Total.Should().BeGreaterThanOrEqualTo(0)    OrderTests.cs:6
+  check     order.Total.Should().BeGreaterThanOrEqualTo(0)
+  at        tests/Shop.Tests/OrderTests.cs:6
   actual    order.Total = -5
   params    order = { "Lines": [ { "Quantity": 1, "Price": -5 } ] }
   found     on case 212, reduced in 37 steps
   saved     OrderTests.A_total_is_never_negative/3f9a
-  rerun     dotnet test --filter-uid <id of the saved case>
+  rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "<id of the saved case>"
 ```
 
 The generated input is a test parameter, so the failure record of Goal 1 shows it with no extra work.

@@ -83,6 +83,7 @@ internal sealed record ParameterModel(
 /// <remarks>
 /// For a class mock, <see cref="Interface"/> is the class that declares the member, and
 /// <see cref="Override"/> holds what the override needs. It is null for an interface member.
+/// For a delegate mock, <see cref="Interface"/> is the delegate type.
 /// </remarks>
 internal sealed record MockMemberModel(
     MemberKind Kind,
@@ -152,6 +153,10 @@ internal sealed record DiagnosticModel(string Id, EquatableArray<string> Argumen
 /// <param name="Constructors">The constructors a class mock repeats. Empty for an interface.</param>
 /// <param name="IsClass">True when the mocked type is a class, so the mock derives from it and overrides its members.</param>
 /// <param name="SetsRequiredMembers">True when the class has <c>required</c> members, so each mock constructor is marked <c>[SetsRequiredMembers]</c>.</param>
+/// <param name="IsDelegate">
+/// True when the mocked type is a delegate. The mock class has a public <c>Invoke</c> method, the one
+/// member, and a static <c>Create</c> method that returns a delegate bound to it.
+/// </param>
 internal sealed record MockModel(
     string TypeName,
     string MockName,
@@ -163,7 +168,8 @@ internal sealed record MockModel(
     bool IsObsolete = false,
     EquatableArray<ConstructorModel> Constructors = default,
     bool IsClass = false,
-    bool SetsRequiredMembers = false)
+    bool SetsRequiredMembers = false,
+    bool IsDelegate = false)
 {
     public bool IsRefused
     {

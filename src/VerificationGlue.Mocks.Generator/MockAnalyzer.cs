@@ -167,7 +167,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
 
     /// <summary>
     /// Reports VGM0008 when no constructor the class mock repeats could take <paramref name="arguments"/>,
-    /// or when arguments are passed for an interface. A refused class gets VGM0001 instead.
+    /// or when arguments are passed for an interface or a delegate. A refused class gets VGM0001 instead.
     /// </summary>
     private static void CheckConstructorArguments(ITypeSymbol type, List<IOperation> arguments, Location location, Compilation compilation, System.Action<Diagnostic> report)
     {
@@ -177,11 +177,12 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
         }
 
         var name = named.ToDisplayString(MessageFormat);
-        if (named.TypeKind == TypeKind.Interface)
+        if (named.TypeKind is TypeKind.Interface or TypeKind.Delegate)
         {
             if (arguments.Count > 0)
             {
-                report(Diagnostic.Create(MockDiagnostics.ArgumentsForInterface, location, name));
+                report(Diagnostic.Create(
+                    MockDiagnostics.ArgumentsForInterface, location, name, named.TypeKind == TypeKind.Delegate ? "a delegate" : "an interface"));
             }
 
             return;

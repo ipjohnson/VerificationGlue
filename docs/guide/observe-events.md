@@ -53,7 +53,7 @@ public sealed class Cart : INotifyPropertyChanged
     public override string ToString() => "Cart";
 }
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L159-L203' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-publisher' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L165-L209' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-publisher' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Check that an event was not raised
@@ -84,7 +84,7 @@ using var added = MonitorEvent<AddedItem>(h => cart.ItemAdded += h, h => cart.It
 cart.Add("A-1", 2);
 
 var item = added.RaisedOnce();
-Verify(() => item.Sku == "A-1" && item.Quantity == 2);
+Verify(item.Sku == "A-1" && item.Quantity == 2);
 ```
 <sup><a href='/samples/VerifyAot/EventChecks.cs#L34-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-raised-once' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -104,8 +104,8 @@ cart.Add("B-2", 1);
 cart.Add("A-1", 3);
 
 var items = added.Raised(3);
-Verify(() => items.Select(item => item.Sku).SequenceEqual(new[] { "A-1", "B-2", "A-1" }));
-Verify(() => items[2].Quantity == 3);
+Verify(items.Select(item => item.Sku).SequenceEqual(new[] { "A-1", "B-2", "A-1" }));
+Verify(items[2].Quantity == 3);
 ```
 <sup><a href='/samples/VerifyAot/EventChecks.cs#L49-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-repeated' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -124,7 +124,7 @@ cart.Add("A-1", 2);
 cart.Add("B-2", 5);
 
 var bulk = added.RaisedOnce(item => item.Quantity > 4);
-Verify(() => bulk.Sku == "B-2");
+Verify(bulk.Sku == "B-2");
 ```
 <sup><a href='/samples/VerifyAot/EventChecks.cs#L65-L74' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-payload' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -142,7 +142,7 @@ using var changed = MonitorEvent(h => cart.PropertyChanged += h, h => cart.Prope
 cart.Add("A-1", 2);
 
 var names = changed.Args.Select(args => args.PropertyName);
-Verify(() => names.SequenceEqual(new[] { "Count", "Units" }));
+Verify(names.SequenceEqual(new[] { "Count", "Units" }));
 ```
 <sup><a href='/samples/VerifyAot/EventChecks.cs#L79-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-property-changed' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -161,7 +161,7 @@ cart.Add("A-1", 2);
 cart.Add("B-2", 1);
 
 var counts = units.Raised(2);
-Verify(() => counts[0] == 2 && counts[1] == 3);
+Verify(counts[0] == 2 && counts[1] == 3);
 ```
 <sup><a href='/samples/VerifyAot/EventChecks.cs#L92-L101' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-other-delegate' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -187,8 +187,8 @@ Throws<VerifyException>(() =>
 });
 cart.Add("B-2", 1);
 
-Verify(() => kept!.Count == 1);
-Verify(() => !cart.HasItemAddedHandlers);
+Verify(kept!.Count == 1);
+Verify(!cart.HasItemAddedHandlers);
 ```
 <sup><a href='/samples/VerifyAot/EventChecks.cs#L106-L121' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-dispose' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -207,7 +207,7 @@ shop.Place(new Order(7, 30, "standard"));
 shop.Place(new Order(8, 45, "express"));
 var order = placed.RaisedOnce(o => o.Total > 50);
 ```
-<sup><a href='/samples/Messages/EventMessages.cs#L32-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised-once-match' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EventMessages.cs#L33-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised-once-match' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: event-raised-once-match -->
@@ -216,10 +216,10 @@ RaisedOnce failed: shop.OrderPlaced, o => o.Total > 50
   expected 1 matching raise, but found 0 of 2 raises
     [0] order 7 from Shop
     [1] order 8 from Shop
-  at EventMessages.cs:36
+  at EventMessages.cs:37
 ```
 <!-- endMessage -->
 
-The arguments show with their `ToString`. A record lists its members, and a class without its own `ToString` shows its type name. A failure lists the first 10 raises. These checks throw inside a `VerifyScope` too, as `Single` does. A lambda that reads a monitor, such as `Verify(() => placed.Count == 1)`, lists it as the event and its raises. The [messages page](messages.md#events) shows each failure.
+The arguments show with their `ToString`. A record lists its members, and a class without its own `ToString` shows its type name. A failure lists the first 10 raises. These checks throw inside a `VerifyScope` too, as `Single` does. A check in a `[Verify]` method that tier 3 rewrites lists a monitor it reads as the event and its raises. The [messages page](messages.md#events) shows each failure.
 
 The events are recorded on any thread. A raise is recorded once the publisher calls the handler, so code that raises an event later, such as after an `await` the test does not wait for, needs the test to wait first.

@@ -53,7 +53,11 @@ internal static class MockEmitter
             Constrain(type.AddConstraint(parameter.Name), parameter);
         }
 
-        type.AddBaseType(model.Type);
+        if (!model.IsDelegate)
+        {
+            type.AddBaseType(model.Type);
+        }
+
         type.AddBaseType(KnownTypes.IMock);
 
         var adapter = type.AddField(KnownTypes.MockAdapter, "_adapter");
@@ -66,6 +70,11 @@ internal static class MockEmitter
         if (model.IsClass)
         {
             AddConstructors(type, model);
+        }
+
+        if (model.IsDelegate)
+        {
+            AddCreate(type, model);
         }
 
         var adapterProperty = new PropertyDefinition(KnownTypes.MockAdapter, Explicit(KnownTypes.IMock, "Adapter"))
@@ -82,7 +91,7 @@ internal static class MockEmitter
             switch (member.Kind)
             {
                 case MemberKind.Method:
-                    EmitMethod(type, member);
+                    EmitMethod(type, member, model.IsDelegate);
                     break;
                 case MemberKind.Property or MemberKind.Indexer when member.Override is { } details:
                     EmitPropertyOverride(type, member, details);
@@ -166,6 +175,19 @@ internal static class MockEmitter
         attempt.Finally().AddCode(classMock + ".EndConstruction();");
     }
 
+    /// <summary>
+    /// Adds the <c>Create</c> method the registry calls for a delegate mock. The delegate it returns
+    /// has the new mock as its target, which is how <c>MockAdapter.Of</c> finds the adapter.
+    /// </summary>
+    private static void AddCreate(ClassDefinition type, MockModel model)
+    {
+        var typeArguments = model.TypeParameters.Count == 0 ? "" : "<" + string.Join(", ", model.TypeParameters.Select(p => Escape(p.Name))) + ">";
+        var create = type.AddMethod("Create");
+        create.Modifiers = ComponentModifier.Internal | ComponentModifier.Static;
+        create.SetReturnType(model.Members.Any(member => member.IsUnsafe) ? new PrefixedTypeDefinition("unsafe ", model.Type) : model.Type);
+        create.AddCode("return new " + model.MockName + typeArguments + "().Invoke;");
+    }
+
     internal static ConstraintDefinition Constrain(ConstraintDefinition constraint, TypeParameterModel parameter)
     {
         switch (parameter.Primary)
@@ -203,12 +225,16 @@ internal static class MockEmitter
         return constraint;
     }
 
-    private static void EmitMethod(ClassDefinition type, MockMemberModel member)
+    private static void EmitMethod(ClassDefinition type, MockMemberModel member, bool isDelegate)
     {
         var method = type.AddMethod(member.Name);
         if (member.Override is { } details)
         {
             method.Modifiers = Modifiers(details.Access) | ComponentModifier.Override;
+        }
+        else if (isDelegate)
+        {
+            method.Modifiers = ComponentModifier.Public;
         }
         else
         {

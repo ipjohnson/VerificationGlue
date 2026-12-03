@@ -343,8 +343,18 @@ public sealed class MockAdapter
 
     /// <summary>The adapter of a generated mock.</summary>
     /// <exception cref="ArgumentException"><paramref name="mock"/> is not a generated mock.</exception>
-    public static MockAdapter Of(object mock) =>
-        mock is IMock generated ? generated.Adapter : throw NotAMock(mock);
+    public static MockAdapter Of(object mock) => Find(mock) ?? throw NotAMock(mock);
+
+    /// <summary>
+    /// The adapter of a generated mock, or null. A delegate mock is a delegate whose target is the
+    /// generated class, so the adapter is found through <see cref="Delegate.Target"/>.
+    /// </summary>
+    internal static MockAdapter? Find(object? mock) => mock switch
+    {
+        IMock generated => generated.Adapter,
+        Delegate { Target: IMock target } => target.Adapter,
+        _ => null,
+    };
 
     internal static ArgumentException NotAMock(object? mock) =>
         new($"{mock?.GetType().ToString() ?? "null"} is not a generated mock. Create one with Mock.Of<T>().", nameof(mock));

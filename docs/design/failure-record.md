@@ -31,17 +31,20 @@ The console:
 
 ```text
 FAILED  Shop.OrderTests.A_refund_restores_the_total
-  check     order.Total.Should().Be(30)           tests/Shop.Tests/OrderTests.cs:14
+  check     order.Total.Should().Be(30)
+  at        tests/Shop.Tests/OrderTests.cs:14
   actual    order.Total = 27
   expected  30
   because   a refund restores the total
   history   order.Total     30 at line 9, 27 at line 14
             order.Discount  0 at line 9, 0.1 at line 14
-  tracked   order = { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] }   tracked at line 9
+  tracked   order (line 9) = { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] }
   class     _cart = { "Items": 2 }
-  params    orders = OrderService (under test)    Shop
+  params    orders = OrderService (under test)    project src/Shop
             clock = mock of IClock
-  mocks     clock  IClock.Now  2 calls, last returned "2026-11-17T09:00:00Z"
+  mocks     clock  IClock.Now  2 calls
+              1  returned "2026-11-17T09:00:00Z"
+              2  returned "2026-11-17T09:00:00Z"
   rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)"
 ```
 
@@ -64,10 +67,10 @@ The JSON file holds the same sections with the larger limits of [Size limits](#s
   "tracked": [ { "expression": "order", "line": 9, "value": { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] } } ],
   "class": { "_cart": { "Items": 2 } },
   "params": [
-    { "name": "orders", "type": "Shop.OrderService", "underTest": true, "assembly": "Shop" },
+    { "name": "orders", "type": "Shop.OrderService", "underTest": true, "assembly": "Shop", "project": "src/Shop" },
     { "name": "clock", "type": "Shop.IClock", "mock": true }
   ],
-  "mocks": [ { "name": "clock", "type": "Shop.IClock", "members": [ { "member": "Now", "calls": 2, "lastReturned": "2026-11-17T09:00:00Z" } ] } ],
+  "mocks": [ { "name": "clock", "type": "Shop.IClock", "members": [ { "member": "Now", "calls": 2, "received": [ { "returned": "2026-11-17T09:00:00Z" }, { "returned": "2026-11-17T09:00:00Z" } ] } ] } ],
   "rerun": "dotnet run --project tests/Shop.Tests -- --filter-uid \"Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)\"",
   "cut": {}
 }
@@ -80,13 +83,13 @@ A record has these sections in this order. A section with nothing to show is lef
 | # | Console label | What it holds | Where it comes from | JSON |
 |---:|---|---|---|---|
 | 1 | `FAILED` | The test's display name, and `attempt 2 of 3` when the test has more than one attempt | The runner | `test` |
-| 2 | `check` | Each failed check of ours: its text, file and line, then `actual`, `expected`, `because` and `detail` lines. Failures that `Check` or `CheckEquivalent` recorded come in the order they failed, numbered `check 1 of 3`. | The `CheckFailure` of each `VerifyException`, from [fluent-checks.md](fluent-checks.md#the-failure-a-check-throws) | `checks` |
-| 3 | `message` or `error` | An exception that is not one of our checks. `message` is an assertion of another library, recognised by a type that implements an interface named `IAssertionException` or a type name that ends in `AssertionException`. `error` is any other exception. Each shows the type, the message, the inner exceptions' types and messages, and the first frames in the test's own files. | The runner | `exception` |
+| 2 | `check` | Each failed check of ours: its text, then an `at` line with its file and line, then `actual`, `expected`, `because` and `detail` lines. Failures that `Check` or `CheckEquivalent` recorded come in the order they failed, numbered `check 1 of 3`. | The `CheckFailure` of each `VerifyException`, from [fluent-checks.md](fluent-checks.md#the-failure-a-check-throws) | `checks` |
+| 3 | `message` or `error` | An exception that is not one of our checks. `message` is an assertion of another library, recognised by a type that implements an interface named `IAssertionException` or a type name that ends in `AssertionException`. `error` is any other exception. Each shows the type, the message, the inner exceptions' types and messages, and the stack frames that [Frames of an exception](#frames-of-an-exception) keeps. | The runner | `exception` |
 | 4 | `history` | For each `TrackFully` object, each path whose value changed between checks, with its value and the line of each kept snapshot | [`TrackFully`](#track-and-trackfully) | `history` |
-| 5 | `tracked` | Each object that `Track` or `TrackFully` recorded, as it is when the record is built, with the line that tracked it | [`Track`](#track-and-trackfully) | `tracked` |
+| 5 | `tracked` | Each object that `Track` or `TrackFully` recorded, as it is when the record is built. The line that tracked it comes before the value, as in `order (line 9) =`. | [`Track`](#track-and-trackfully) | `tracked` |
 | 6 | `class` | The fields of the test class, then its static fields marked as shared | [The state of the test class](#the-state-of-the-test-class) | `class` |
 | 7 | `params` | The test method's parameters, then the class constructor's parameters | [What the runner already holds](#what-the-runner-already-holds) | `params` |
-| 8 | `mocks` | Each mock parameter: each member it received calls on, the number of calls, and the arguments and return value of the last call | The mock's call record in `VerificationGlue.Mocks` | `mocks` |
+| 8 | `mocks` | Each mock parameter: each member it received calls on, the number of calls, and then each call on a line of its own, with its arguments and what it returned or threw | The mock's call record in `VerificationGlue.Mocks` | `mocks` |
 | 9 | `fakes` | Each service that a `[Fake<T>]` replaced, with its state, such as a `FakeTimeProvider`'s current time | The runner | `fakes` |
 | 10 | `http` | For an app test, each request the test's `HttpClient` sent and its response | `VerificationGlue.Tests.AspNetCore` | `http` |
 | 11 | `log` | The app's log entries that [monitoring.md](monitoring.md#attribution) attributes to the test | `VerificationGlue.Tests.AspNetCore` | `log` |
@@ -100,6 +103,20 @@ The order puts what failed first, then what the test controlled, then what the r
 
 1. A section was cut in the console: `print the full record: dotnet run --project <project> -- --show-failure <uid>`.
 2. The record has no `tracked` and no `class` section: `add Track(...) for a local you want to see here`.
+
+### Where a location goes
+
+No line of the console record has text after a value. A location is either a line of its own, as `at` is for a check, or it comes before the value, as `(line 9)` does for a tracked object. A long value moves to the lines below its label, as [How a value appears in a failure](#how-a-value-appears-in-a-failure) says, and it then takes nothing with it. A reader finds a location at the same place whatever the length of the value.
+
+### Frames of an exception
+
+An `error` often starts in the code under test. A `NullReferenceException` thrown inside `OrderService` is found by the frame in `OrderService`, and not by the line of the test that called it.
+
+- The record keeps each frame in the user's code, from the frame that threw to the test method. The user's code has the edge that rule 1 of the JSON writers uses. Frames of the shared framework, of our packages and of generated registration code are left out, and so are the frames below the test method.
+- An inner exception gets its own frames by the same rule.
+- A frame is written as its method and, when the stack trace has one, its file and line, with the path relative to the record root. Under Native AOT a frame has no file and line, and the section says so once.
+- The `message` section, for an assertion of another library, keeps only the first frame in a file of the test project, because that frame is the check.
+- [Size limits](#size-limits) gives the number of frames, counted from the frame that threw.
 
 ### Stable text
 
@@ -125,6 +142,8 @@ Each limit applies to the console and to the JSON file separately.
 | Tracked objects | 5 | 50 |
 | Fields of the test class | 20 | 200 |
 | Mocks, and members of each mock | 5 and 3 | all and 100 |
+| Calls of one member of a mock | 4 | 100 |
+| Stack frames of one exception | 8 | 50 |
 | Changed paths in `history` | 10 | 100 |
 | HTTP exchanges, and characters of each body | 3 and 200 | 20 and 4,000 |
 | Log entries, the latest ones | 10 | 200 |
@@ -137,6 +156,7 @@ Every cut is stated where it happened, so a reader never mistakes a cut value fo
 - A collection gets a last item `{ "$cut": 14 }` for 14 more items.
 - An object at the depth limit is written as `{ "$cut": "depth", "$type": "Shop.Customer" }`.
 - A section that left out whole entries ends with a line such as `... 3 more tracked objects`. In the JSON file the `cut` object counts them by section, such as `"cut": { "tracked": 3 }`.
+- A member of a mock with more calls than the limit shows its first call, a line such as `... 7 more calls`, and its last call.
 - When the console record reaches 120 lines, the remaining sections are named in one line, such as `cut       mocks, http, log`, and `rerun` and `hint` still follow.
 - A JSON record that reaches its byte limit drops the sections from the end of the order first, and `cut` names them.
 
@@ -147,7 +167,7 @@ The JSON stays valid at every cut.
 - **The test result.** The runner reports the console record as the explanation of the failed test's state, so the terminal, the TRX report and an IDE show it. The exception stays attached to the result for its stack trace.
 - **A JSON file.** The full record is written to `failures/<test ID>.json` under the results directory, with the folder name rule that `TestContext.AddFile` uses for `files/<test ID>/`, and attached to the result as a file. A test with several failed attempts writes an array with one record for each failed attempt, in order.
 - **One failure in full.** `--show-failure <uid>` is an option of the test app. It reads the record of that test from the results directory of the last run, prints it in full as text with the JSON file's limits, and runs no test.
-- **A coding agent.** When the run detects an agent, the console prints only the record of each failed test and one summary line. Nothing is printed for a test that passed, and no progress is printed. The environment variable `VERIFICATIONGLUE_AGENT`, set to `1` or `0`, decides. When it is not set, the run looks for the variables that agents set, such as `CLAUDECODE`. The list is one file in `src/VerificationGlue.Tests`, so a new agent is one line.
+- **A coding agent.** When the run detects an agent, the console prints only the record of each failed test and one summary line. A failed test is one whose last attempt failed, as [Attempts](#attempts) says, and the summary line counts each test once, by its last attempt. Nothing is printed for a test that passed, and no progress is printed. The environment variable `VERIFICATIONGLUE_AGENT`, set to `1` or `0`, decides. When it is not set, the run looks for the variables that agents set, such as `CLAUDECODE`. The list is one file in `src/VerificationGlue.Tests`, so a new agent is one line.
 - **Another runner.** Under xunit, NUnit, MSTest or TUnit, our checks put the `check` section into `VerifyException.Message`. Nothing else of the record exists there.
 
 ## When the record is built
@@ -158,6 +178,17 @@ The JSON stays valid at every cut.
 - When the test body passed and only its cleanup failed, the class state and tracked objects were not read, because reading them on every passing test costs run time. The record says `state not read: the test passed and its cleanup failed`.
 - When building the record throws, the record has one line, `record    not built: <type>: <message>`, and the test fails with its own exception as before. A failure is never lost to the record.
 - Each attempt under `[Retry]` or `[Repeat]` gets its own `TestContext`, so tracked objects and history start empty on each attempt.
+
+### Attempts
+
+A failed attempt that another attempt follows is superseded, as [time-limits-and-attempts.md](time-limits-and-attempts.md) says. It is not the test's result.
+
+- Every failed attempt gets a record in the JSON file, superseded or not.
+- A test whose last attempt failed gets one `FAILED` record on the console, for that attempt, with `attempt 3 of 3` in its first line. The earlier attempts are in the JSON file.
+- A test that failed and then passed gets no `FAILED` record. In the output for a coding agent it gets one line, `FLAKY   <test>  passed on attempt 2 of 3`, and the summary line counts it as flaky and not as failed.
+- In the terminal of Microsoft.Testing.Platform, a superseded attempt prints as `failed (try 1)` with its record, because the runner publishes each attempt. That label says the attempt is not the result.
+
+`dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
 
 ## Track and TrackFully
 
@@ -171,7 +202,7 @@ The JSON stays valid at every cut.
 Rules:
 
 1. With no test running, both throw `InvalidOperationException` with a message that names the call and says no test is running. This follows the recommendation of open decision 5 of the next star, which the owner has not decided. A call on a flow the test started, such as in a task it awaits, sees the test as `TestContext.Current` does.
-2. A reference type is read when the record is built. A value type is copied when it is tracked, so the record shows a struct as it was at the `Track` call. The line `tracked at line 9` says when that was.
+2. A reference type is read when the record is built. A value type is copied when it is tracked, so the record shows a struct as it was at the `Track` call. The `(line 9)` before the value says when that was.
 3. Tracking the same reference again under the same source text keeps one entry with the latest line. A different source text is another entry.
 4. `TrackFully` keeps the first snapshot and the latest 19 for each object. It costs one write of each of its objects for each check, which is why a test asks for it by name.
 5. Our checks report each run through a hook in `VerificationGlue` that the runner sets for each test. With no runner, the hook costs one `AsyncLocal` read per check. Checks of other libraries do not call it, so they take no snapshot. Goal 3 of the next star uses the same hook to mark a test that ran no check.
@@ -215,7 +246,7 @@ These are the rules of the next star, with what each one means for a writer.
 
 | # | Rule | What the writer does |
 |---:|---|---|
-| 1 | Stop at the edge of the user's code. | A primitive, a string, an enum, a `DateTime`, `DateTimeOffset`, `TimeSpan`, `Guid` or `Uri` is written as a JSON value. A collection that implements `ICollection` or `IReadOnlyCollection<T>` is written as an array. A dictionary with string-like keys is written as an object, and one with other keys as an array of key and value pairs. A lazy `IEnumerable<T>` is not enumerated, because enumerating it again can change it, and is written as its type name. Any other framework type is written as `{ "$type": "System.Net.IPAddress", "$text": "10.0.0.1" }`, from its `ToString()`. |
+| 1 | Stop at the edge of the user's code. | A primitive, a string, an enum, a `DateTime`, `DateTimeOffset`, `TimeSpan`, `Guid` or `Uri` is written as a JSON value. A collection that implements `ICollection` or `IReadOnlyCollection<T>` is written as an array. A dictionary with string-like keys is written as an object, and one with other keys as an array of key and value pairs. A lazy `IEnumerable<T>` is not enumerated, because enumerating it again can change it, and is written as its type name. A `Task`, a `Task<T>` or a `ValueTask<T>` is written as its status, and with its result when it ran to completion, because its `ToString()` is the name of a compiler-made type (ipjohnson/VerificationGlue#363). The writer does not wait for it. Any other framework type is written as `{ "$type": "System.Net.IPAddress", "$text": "10.0.0.1" }`, from its `ToString()`. |
 | 2 | Limit depth and size, and say what was cut. | The limits and the cut markers of [Size limits](#size-limits). |
 | 3 | Use the run-time type when a writer for it exists. | The writer looks up `value.GetType()` in `ValueWriters` first, then the declared type. |
 | 4 | A getter that throws writes a marker. An attribute leaves a member out. | A member whose getter throws is written as `{ "$threw": "InvalidOperationException" }`, and the writer goes on with the next member. `[DoNotWrite]` on a member leaves it out, for a property that loads data when it is read. |
@@ -237,7 +268,7 @@ The writer picks the first of these that applies to a value:
 4. Its `ToString()`, when the type overrides it. A record type does. The writer sees an override when `ToString()` returns something other than the type's name, which needs no reflection.
 5. Its type name.
 
-The console writes a value as compact JSON on one line. A value longer than 100 columns is written as indented JSON on the lines below its label.
+The console writes a value as compact JSON on one line. A value longer than 100 columns is written as indented JSON on the lines below its label. Nothing follows a value on its line, as [Where a location goes](#where-a-location-goes) says.
 
 Under another runner, no generated writer exists, because the registration generator is part of `VerificationGlue.Tests`. Our checks there use steps 1, 3, 4 and 5.
 
@@ -260,8 +291,8 @@ Nothing binds to a call site, so a writer added or changed causes no work at eac
 
 ## What the runner already holds
 
-- **Parameters.** Each parameter is written by name with the value writers. A mock is written as `mock of IClock`. A service whose type comes from a project the test project references is marked `(under test)` with the name of its assembly. The package's targets pass the names of project references to the generator. A type declared in the test project itself also gets its file and line. A type from a referenced project gets no file and line, because a compiled reference has no source location the generator can read.
-- **Mocks.** `VerificationGlue.Mocks` already records each call for its call checks. The record reads that list. It shows the members in the order of their first call.
+- **Parameters.** Each parameter is written by name with the value writers. A mock is written as `mock of IClock`. A service whose type comes from a project the test project references is marked `(under test)`, followed by `project` and the path of that project's folder relative to the record root, such as `project src/Shop`. The package's targets pass the name and the path of each project reference to the generator. The JSON file holds both the assembly name and the project path. A type declared in the test project itself also gets its file and line. A type from a referenced project gets no file and line, because a compiled reference has no source location the generator can read.
+- **Mocks.** `VerificationGlue.Mocks` already records each call for its call checks. The record reads that list. It shows the members in the order of their first call, and under each member its calls in the order they were received, each with its arguments by parameter name and what it returned or threw. Two calls with different arguments are two lines, so a reader sees which arguments got which answer.
 - **Fakes.** Each service that `[Fake<T>]` replaced, written with the value writers. `FakeTimeProvider` is written as its current time.
 - **HTTP.** `VerificationGlue.Tests.AspNetCore` records each request the test's `HttpClient` sent: the method, the path and query, the status, the content type and the start of each body.
 - **Log.** The app's log entries at `Information` or above that the attribution of [monitoring.md](monitoring.md#attribution) gives to the test.
@@ -295,14 +326,17 @@ To turn these estimates into measurements, `test/ColdBuild` gets a configuration
 
 The parts land in the steps of the next star's [order of work](../next-star.md#order-of-work).
 
-- **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `class`, `params`, `mocks`, `fakes`, `http`, `log`, `values`, `rerun` and `hint`, with the console limits. Checks get their file and line from caller-info attributes.
-- **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked` and `history` sections.
+- **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `error`, `params`, `mocks`, `fakes`, `http`, `rerun` and `hint`, with the console limits and the rules for attempts. Checks get their file and line from caller-info attributes. `http` is work in `VerificationGlue.Tests.AspNetCore`.
+- **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them.
+- **With [monitoring.md](monitoring.md).** The `log` and `values` sections read the attribution and the named values of that design, which is not built. They land with it.
 - **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent.
 
 Acceptance is the next star's list for Goal 1. For this page in particular:
 
 - A spec runs one failing test for each section and compares the console record and the JSON file with committed text, so a change to the order or the words shows in review.
 - A spec runs the same failing test twice in separate processes and requires the same record both times.
+- A spec runs a test that throws inside a referenced project and requires the frame of that project in the `error` section.
+- A spec runs a test that fails its first attempt and passes its second, and requires no `FAILED` record and one `FLAKY` line in the output for a coding agent.
 - The Native AOT sample prints a record with class state of a `partial` class and of a class that is not `partial`, with tracked objects, and with no trim or AOT warning.
 
 ## Open questions
@@ -310,4 +344,5 @@ Acceptance is the next star's list for Goal 1. For this page in particular:
 - Open decision 5 of the next star: what `Track` does with no test running. This page follows its recommendation.
 - `Track` and `TrackFully` are the next star's placeholder names. The owner has not confirmed them.
 - The names `ValueWriters`, `IValueWriter<T>`, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `--show-failure` and `VERIFICATIONGLUE_AGENT` are proposals of this page.
+- `FLAKY` as the word for a test that failed and then passed. The terminal of Microsoft.Testing.Platform uses "flaky" for the same case.
 - Whether `[Redact]` should also apply by default to members named like a password or a key. A default protects CI logs, and it also hides a value a reader needed.

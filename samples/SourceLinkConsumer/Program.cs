@@ -21,8 +21,8 @@ var sourceLinkKind = new Guid("CC110556-A091-4D38-9FEC-25AB9A351A6A");
 var embeddedSourceKind = new Guid("0E8A571B-6926-466E-B4AD-8AB04611F5FE");
 var sha256 = new Guid("8829D00F-11B8-4213-878B-770E8597AC16");
 
-var verify = typeof(VerifySyntax).GetMethod(nameof(VerifySyntax.Verify), [typeof(Func<bool>), typeof(string), typeof(string)])!;
-Verify(() => verify.DeclaringType == typeof(VerifySyntax));
+var verify = typeof(VerifySyntax).GetMethod(nameof(VerifySyntax.Verify), [typeof(bool), typeof(string), typeof(string)])!;
+Verify(verify.DeclaringType == typeof(VerifySyntax));
 
 // The debugger reads the name and ID of the PDB from the CodeView entry of the loaded assembly.
 var assemblyPath = verify.Module.Assembly.Location;
@@ -86,7 +86,7 @@ if (verifyUrl != sourceUrlPrefix + "src/VerificationGlue/VerifySyntax.cs")
 }
 var verifyLines = File.ReadAllLines(Path.Combine(repositoryRoot, "src/VerificationGlue/VerifySyntax.cs"));
 var stepLine = verifyLines[firstLine.StartLine - 1].Trim();
-if (!stepLine.Contains("condition()", StringComparison.Ordinal))
+if (!stepLine.Contains("if (!condition)", StringComparison.Ordinal))
 {
     return Fail($"the first line of VerifySyntax.Verify in the PDB is line {firstLine.StartLine}, \"{stepLine}\", which is not in its body");
 }

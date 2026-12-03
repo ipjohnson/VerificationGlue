@@ -23,7 +23,7 @@ public static class Mock
     /// <paramref name="constructorArguments"/>. Each argument must be an instance of its parameter's
     /// type, or null for a parameter that takes null.
     /// </summary>
-    /// <exception cref="ArgumentException">No constructor, or more than one, takes the arguments, or <typeparamref name="T"/> is an interface and arguments were passed.</exception>
+    /// <exception cref="ArgumentException">No constructor, or more than one, takes the arguments, or <typeparamref name="T"/> is an interface or a delegate and arguments were passed.</exception>
     public static T Of<T>(params object?[] constructorArguments)
         where T : class =>
         Of<T>(MockOptions.None, constructorArguments);
@@ -32,7 +32,7 @@ public static class Mock
     /// Creates a mock of <typeparamref name="T"/> with <paramref name="options"/>, through the
     /// constructor that takes <paramref name="constructorArguments"/> when <typeparamref name="T"/> is a class.
     /// </summary>
-    /// <exception cref="ArgumentException">No constructor, or more than one, takes the arguments, or <typeparamref name="T"/> is an interface and arguments were passed.</exception>
+    /// <exception cref="ArgumentException">No constructor, or more than one, takes the arguments, or <typeparamref name="T"/> is an interface or a delegate and arguments were passed.</exception>
     public static T Of<T>(MockOptions options, params object?[] constructorArguments)
         where T : class =>
         MockFactory<T>.Construct is { } construct
@@ -83,7 +83,7 @@ public static class MockRegistry
         MockFactory<T>.Construct = (_, arguments) => arguments.Length == 0
             ? factory()
             : throw new ArgumentException(
-                $"{typeof(T)} is an interface, so its mock takes no constructor arguments, but {arguments.Length} were passed.",
+                $"{typeof(T)} is {(typeof(Delegate).IsAssignableFrom(typeof(T)) ? "a delegate" : "an interface")}, so its mock takes no constructor arguments, but {arguments.Length} were passed.",
                 "constructorArguments");
         s_factories[typeof(T)] = factory;
     }

@@ -485,6 +485,247 @@ public class LambdaSpecs
         return Assert.IsType<VerifyException>(thrown.InnerException);
     }
 
+    [VerifyTest]
+    [Row("Verify(() => x == 1)", "VerifyLambda", "condition")]
+    [Row("Verify(() => x == 1, \"the total\")", "VerifyLambda", "condition, message")]
+    [Row("Verify(() => x == 1, Reason)", "VerifyLambda", "condition, message")]
+    [Row("Verify(() => x == 1, reason)", "VerifyLambda", "condition, message")]
+    [Row("Verify(() => x == 1, expression: \"the total\")", "VerifyLambda", "condition, expression")]
+    [Row("Verify(expression: \"the total\", condition: () => x == 1)", "VerifyLambda", "expression, condition")]
+    [Row("Verify(() => x == 1, \"text\", \"the total\")", "VerifyLambda", "condition, message, expression")]
+    [Row("Check(() => x == 1)", "CheckLambda", "condition")]
+    [Row("Check(() => x == 1, \"text\")", "CheckLambda", "condition, message")]
+    [Row("Check(() => x == 1, expression: \"the total\")", "CheckLambda", "condition, expression")]
+    public void Each_lambda_call_shape_binds_its_arguments_to_the_named_parameters(string call, string kind, string parameters) =>
+        OverloadSpecs.AssertBinding(call, kind, parameters);
+
+    // A static class cannot be the type of an [UnsafeAccessor]'s self parameter, so the accessor for its
+    // private static members names it with [UnsafeAccessorType].
+    private const string StaticClassSource = """
+        using System.Linq;
+        using VerificationGlue;
+        using static VerificationGlue.VerifySyntax;
+
+        namespace Sample;
+
+        public sealed record Token(string Text);
+
+        public static class Tests
+        {
+            private static readonly Token[] Tokens = [new("a"), new("b")];
+            private static int Limit => 3;
+            private static int Twice(int value) => value * 2;
+
+            public static void VerifyPasses()
+            {
+                var count = 2;
+                Verify(() => Tokens.Length == count);
+                Verify(() => Limit == 3);
+                Verify(() => Twice(count) == 4);
+                Verify(() => string.Join(",", Tokens.Select(t => $"{t.Text}{Twice(count)}")) == "a4,b4");
+                Verify(() => Nested.Secret == 9);
+            }
+
+            public static void CheckPasses()
+            {
+                var count = 2;
+                Check(() => Tokens.Length == count);
+                Check(() => Limit == 3);
+                Check(() => Twice(count) == 4);
+                Check(() => string.Join(",", Tokens.Select(t => $"{t.Text}{Twice(count)}")) == "a4,b4");
+                Check(() => Nested.Secret == 9);
+            }
+
+            public static void Field() => Verify(() => Tokens.Length == 3); /*Field*/
+
+            public static void Property()
+            {
+                var count = 4;
+                Verify(() => count <= Limit); /*Property*/
+            }
+
+            public static void Method()
+            {
+                var count = 2;
+                Verify(() => Twice(count) == 5); /*Method*/
+            }
+
+            public static void NestedField() => Verify(() => Nested.Secret == 8); /*NestedField*/
+
+            public static void CheckFails()
+            {
+                var count = 2;
+                Check(() => Twice(count) == Limit); /*CheckFails*/
+            }
+
+            public static class Nested
+            {
+                private static int secret = 9;
+
+                public static int Secret => secret;
+            }
+        }
+        """;
+
+    private static readonly Lazy<Assembly> StaticClass = new(() => GeneratorHarness.Load(("/repo/Project/Tests/Statics.cs", StaticClassSource)));
+
+    public static IEnumerable<(string Method, string Expected)> StaticClassMessages =>
+    [
+        ("Field", "Verify failed: Tokens.Length == 3\n  Tokens.Length → 2\n  Tokens        → 2 items\n                    Token { Text = a }\n                    Token { Text = b }"),
+        ("Property", "Verify failed: count <= Limit\n  count → 4\n  Limit → 3"),
+        ("Method", "Verify failed: Twice(count) == 5\n  Twice(count) → 4"),
+        ("NestedField", "Verify failed: Nested.Secret == 8\n  Nested.Secret → 9"),
+    ];
+
+    [VerifyTest]
+    public void A_lambda_that_reads_private_static_members_of_a_static_class_passes() => InvokeStatic(StaticClass.Value, "Sample.Tests", "VerifyPasses");
+
+    [VerifyTest]
+    public void A_check_lambda_that_reads_private_static_members_of_a_static_class_passes() =>
+        InScope(() => InvokeStatic(StaticClass.Value, "Sample.Tests", "CheckPasses"));
+
+    [VerifyTest]
+    [RowSource(nameof(StaticClassMessages))]
+    public void A_failed_lambda_in_a_static_class_lists_the_value_of_each_part(string method, string expected)
+    {
+        var thrown = Assert.Throws<TargetInvocationException>(() => InvokeStatic(StaticClass.Value, "Sample.Tests", method));
+
+        Assert.Equal(expected + $"\n  at Tests/Statics.cs:{MarkedLine(StaticClassSource, method)}", Assert.IsType<VerifyException>(thrown.InnerException).Message);
+    }
+
+    [VerifyTest]
+    public void A_failed_check_lambda_in_a_static_class_lists_the_value_of_each_part()
+    {
+        var failure = Assert.Throws<VerifyException>(() => InScope(() => InvokeStatic(StaticClass.Value, "Sample.Tests", "CheckFails")));
+
+        Assert.Equal(
+            "1 check failed\n\nCheck failed: Twice(count) == Limit\n  Twice(count) → 4\n  Limit        → 3\n" +
+            $"  at Tests/Statics.cs:{MarkedLine(StaticClassSource, "CheckFails")}",
+            failure.Message);
+    }
+
+    // Interpolation holes in a body that the check copies with qualified names, such as
+    // global::GlobalRepro.Esc. The first ':' of such a name would start the hole's format specifier.
+    private const string HolesSource = """
+        using System;
+        using System.Linq;
+        using VerificationGlue;
+        using static VerificationGlue.VerifySyntax;
+
+        namespace GlobalRepro;
+
+        public enum Kind { Word, Arrow }
+
+        public sealed record Token(Kind Kind, string Text);
+
+        public static class Esc
+        {
+            public static string Escape(string s) => s.Replace("\r", "\\r").Replace("\n", "\\n");
+            public static int Count(string s) => s.Length;
+            public static string Marker => "#";
+            public static string Name<T>() => typeof(T).Name;
+        }
+
+        public class Tests
+        {
+            static readonly Token[] Tokens = [new(Kind.Word, "A"), new(Kind.Arrow, "\r\n")];
+            static string Prefix => ">";
+            static string Wrap(string s) => "[" + s + "]";
+
+            public static void EnumHole() => Verify(() => string.Join(",", Tokens.Select(t => $"{t.Kind}")) == "Word,Arrow");
+            public static void MethodHole() => Verify(() => string.Join(",", Tokens.Select(t => $"{Esc.Escape(t.Text)}")) == "A,\\r\\n");
+            public static void Both() => Verify(() => string.Join(",", Tokens.Select(t => $"{t.Kind}:{Esc.Escape(t.Text)}")) == "Word:A,Arrow:\\r\\n");
+
+            public static void VerifyPasses()
+            {
+                var text = "ab";
+                Verify(() => $"{Esc.Escape(text)}" == "ab");
+                Verify(() => $"{Esc.Marker}{text}" == "#ab");
+                Verify(() => $"{Esc.Name<Kind>()}" == "Kind");
+                Verify(() => $"{Esc.Escape(text),4}" == "  ab");
+                Verify(() => $"{Esc.Count(text):D3}" == "002");
+                Verify(() => $"{Prefix}{Wrap(text)}" == ">[ab]");
+            }
+
+            public static void CheckPasses()
+            {
+                var text = "ab";
+                Check(() => $"{Esc.Escape(text)}" == "ab");
+                Check(() => $"{Esc.Marker}{text}" == "#ab");
+                Check(() => $"{Esc.Name<Kind>()}" == "Kind");
+                Check(() => $"{Esc.Escape(text),4}" == "  ab");
+                Check(() => $"{Esc.Count(text):D3}" == "002");
+                Check(() => $"{Prefix}{Wrap(text)}" == ">[ab]");
+            }
+
+            public static void VerifyFails()
+            {
+                var text = "ab";
+                Verify(() => $"{Esc.Escape(text),4}|{Esc.Count(text):D3}|{Esc.Marker}|{Esc.Name<Kind>()}|{Prefix}{Wrap(text)}" == "");
+            }
+
+            public static void CheckFails()
+            {
+                var text = "ab";
+                Check(() => $"{Esc.Escape(text),4}|{Esc.Count(text):D3}|{Esc.Marker}|{Esc.Name<Kind>()}|{Prefix}{Wrap(text)}" == "");
+            }
+        }
+        """;
+
+    private const string HoleCondition = "$\"{Esc.Escape(text),4}|{Esc.Count(text):D3}|{Esc.Marker}|{Esc.Name<Kind>()}|{Prefix}{Wrap(text)}\" == \"\"";
+
+    private static readonly Lazy<Assembly> Holes = new(() => GeneratorHarness.Load(("/repo/Project/Tests/Holes.cs", HolesSource)));
+
+    public static IEnumerable<string> PassingHoles => ["EnumHole", "MethodHole", "Both", "VerifyPasses"];
+
+    [VerifyTest]
+    [RowSource(nameof(PassingHoles))]
+    public void A_lambda_with_a_qualified_name_in_a_hole_passes(string method) => InvokeStatic(Holes.Value, "GlobalRepro.Tests", method);
+
+    [VerifyTest]
+    public void A_check_lambda_with_a_qualified_name_in_a_hole_passes() => InScope(() => InvokeStatic(Holes.Value, "GlobalRepro.Tests", "CheckPasses"));
+
+    [VerifyTest]
+    public void A_failed_lambda_shows_the_text_of_its_holes()
+    {
+        var thrown = Assert.Throws<TargetInvocationException>(() => InvokeStatic(Holes.Value, "GlobalRepro.Tests", "VerifyFails"));
+
+        Assert.Equal(ExpectedHoles("Verify", "VerifyFails"), Assert.IsType<VerifyException>(thrown.InnerException).Message);
+    }
+
+    [VerifyTest]
+    public void A_failed_check_lambda_shows_the_text_of_its_holes()
+    {
+        var failure = Assert.Throws<VerifyException>(() => InScope(() => InvokeStatic(Holes.Value, "GlobalRepro.Tests", "CheckFails")));
+
+        Assert.Equal("1 check failed\n\n" + ExpectedHoles("Check", "CheckFails"), failure.Message);
+    }
+
+    // The text a hand-written $"{"ab",4}|{2:D3}|{"#"}|{"Kind"}|{">"}{"[ab]"}" gives.
+    private static string ExpectedHoles(string kind, string method) =>
+        $"{kind} failed: {HoleCondition}\n" +
+        $"  {HoleCondition[..^6]} → \"{$"{"ab",4}|{2:D3}|{"#"}|{"Kind"}|{">"}{"[ab]"}"}\"\n" +
+        $"  at Tests/Holes.cs:{Array.FindIndex(HolesSource.Split('\n'), line => line.Contains($"void {method}(", StringComparison.Ordinal)) + 4}";
+
+    private static void InvokeStatic(Assembly assembly, string type, string method) =>
+        assembly.GetType(type, throwOnError: true)!.GetMethod(method)!.Invoke(null, null);
+
+    private static void InScope(Action body)
+    {
+        var scope = VerifyScope.Begin();
+        try
+        {
+            body();
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+    }
+
+    private static int MarkedLine(string source, string method) =>
+        Array.FindIndex(source.Split('\n'), line => line.Contains($"/*{method}*/", StringComparison.Ordinal)) + 1;
+
     // VerificationGlue.Tests runs each test inside a VerifyScope, and CheckWithoutScope needs none.
     private static Task OutsideTheRunnersScope(Action body)
     {

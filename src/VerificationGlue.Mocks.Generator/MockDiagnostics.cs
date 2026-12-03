@@ -105,7 +105,7 @@ internal static class MockDiagnostics
     public static readonly DiagnosticDescriptor ArgumentsForInterface = new(
         id: "VGM0008",
         title: "Constructor arguments that no constructor takes",
-        messageFormat: "'{0}' is an interface, so its mock has no constructor and takes no constructor arguments",
+        messageFormat: "'{0}' is {1}, so its mock has no constructor and takes no constructor arguments",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,

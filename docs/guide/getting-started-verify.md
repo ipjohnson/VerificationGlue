@@ -60,17 +60,17 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInXunit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-xunit' title='Start of snippet'>anchor</a></sup>
@@ -88,8 +88,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -105,17 +105,17 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInNUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-nunit' title='Start of snippet'>anchor</a></sup>
@@ -133,8 +133,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -150,17 +150,17 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInMSTest/OrderTests.cs#L11-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-mstest' title='Start of snippet'>anchor</a></sup>
@@ -178,8 +178,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -195,17 +195,17 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInTUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-tunit' title='Start of snippet'>anchor</a></sup>
@@ -223,8 +223,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -251,7 +251,7 @@ public void A_failure_names_the_shape_file_and_line()
 
     var failure = Throws<VerifyException>(() => Verify(order.Total == 30));
 
-    Verify(() => failure.Message == """
+    Verify(failure.Message == """
         Verify failed: order.Total == 30
           expected order.Total to equal 30
           at OrderTests.cs:35

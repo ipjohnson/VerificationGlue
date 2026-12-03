@@ -118,4 +118,4 @@ When the task of `func` completes, `AllocatedAsync` waits for each thread that s
 
 ## The bytes in a failure
 
-A failed check lists the bytes when the call is in a lambda. The [messages page](messages.md#allocations) shows each message.
+A failed check lists the bytes when the call is in a `[Verify]` method that tier 3 rewrites. The [messages page](messages.md#allocations) shows each message.
