@@ -1,0 +1,307 @@
+# The failure record
+
+Status: design, 2026-12-03. Parent: [Goal 1 of the next star](../next-star.md#goal-1-failures-an-agent-can-act-on). Companion: [fluent-checks.md](fluent-checks.md), which defines the checks whose failures start a record. Evidence: [What generating code for each Verify call costs](../research/verify-build-cost.md).
+
+Each failed test in `VerificationGlue.Tests` gets one record. The record holds the failed check with both of its values, the objects the test tracked, the state of the test class, the parameters, what each mock received, and the line that runs the test again. It has fixed sections in a fixed order and stable text, so a coding agent reads it as data. The console shows a short form. A JSON file holds the full one.
+
+No code is generated for a check or for a `Track` call. Generated code is written once for each test class and once for each type whose values the record writes. [Cold-build cost](#cold-build-cost) gives the added seconds of each part.
+
+## What the user gets
+
+```csharp
+public class OrderTests
+{
+    private readonly Cart _cart = new();
+
+    [VerifyTest]
+    public void A_refund_restores_the_total(OrderService orders, [Mock] IClock clock)
+    {
+        var order = orders.Create(_cart);
+        TrackFully(order);
+        order.Total.Should().Be(30);
+
+        orders.ApplyDiscount(order, 0.1m);
+        orders.RefundDiscount(order);
+        order.Total.Should().Be(30, "a refund restores the total");
+    }
+}
+```
+
+The console:
+
+```text
+FAILED  Shop.OrderTests.A_refund_restores_the_total
+  check     order.Total.Should().Be(30)           tests/Shop.Tests/OrderTests.cs:14
+  actual    order.Total = 27
+  expected  30
+  because   a refund restores the total
+  history   order.Total     30 at line 10, 27 at line 14
+            order.Discount  0 at line 10, 0.1 at line 14
+  tracked   order = { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] }   tracked at line 9
+  class     _cart = { "Items": 2 }
+  params    orders = OrderService (under test)    Shop
+            clock = mock of IClock
+  mocks     clock  IClock.Now  2 calls, last returned "2026-11-17T09:00:00Z"
+  rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)"
+```
+
+The JSON file holds the same sections with the larger limits of [Size limits](#size-limits), as properties in the same order:
+
+```json
+{
+  "version": 1,
+  "test": { "uid": "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)", "attempt": 1, "maxAttempts": 1 },
+  "checks": [
+    {
+      "text": "order.Total.Should().Be(30)", "file": "tests/Shop.Tests/OrderTests.cs", "line": 14,
+      "subject": "order.Total", "actual": 27, "expected": 30, "because": "a refund restores the total"
+    }
+  ],
+  "history": [ { "object": "order", "path": "Total", "values": [ { "line": 10, "value": 30 }, { "line": 14, "value": 27 } ] } ],
+  "tracked": [ { "expression": "order", "line": 9, "value": { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] } } ],
+  "class": { "_cart": { "Items": 2 } },
+  "params": [ { "name": "orders", "type": "Shop.OrderService", "underTest": true, "assembly": "Shop" } ],
+  "mocks": [ { "name": "clock", "type": "Shop.IClock", "members": [ { "member": "Now", "calls": 2, "lastReturned": "2026-11-17T09:00:00Z" } ] } ],
+  "rerun": "dotnet run --project tests/Shop.Tests -- --filter-uid \"Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)\"",
+  "cut": {}
+}
+```
+
+## The sections and their order
+
+A record has these sections in this order. A section with nothing to show is left out, and the others keep their order. The console labels are the first word of each line, padded to ten columns. The JSON property names are in the last column.
+
+| # | Console label | What it holds | Where it comes from | JSON |
+|---:|---|---|---|---|
+| 1 | `FAILED` | The test's display name, and `attempt 2 of 3` when the test has more than one attempt | The runner | `test` |
+| 2 | `check` | Each failed check of ours: its text, file and line, then `actual`, `expected`, `because` and `detail` lines. Failures that `Check` or `CheckEquivalent` recorded come in the order they failed, numbered `check 1 of 3`. | The `CheckFailure` of each `VerifyException`, from [fluent-checks.md](fluent-checks.md#the-failure-a-check-throws) | `checks` |
+| 3 | `message` or `error` | An exception that is not one of our checks. `message` is an assertion of another library, recognised by a type that implements an interface named `IAssertionException` or a type name that ends in `AssertionException`. `error` is any other exception. Each shows the type, the message, the inner exceptions' types and messages, and the first frames in the test's own files. | The runner | `exception` |
+| 4 | `history` | For each `TrackFully` object, each path whose value changed between checks, with the value at each check line | [`TrackFully`](#track-and-trackfully) | `history` |
+| 5 | `tracked` | Each object that `Track` or `TrackFully` recorded, as it is when the record is built, with the line that tracked it | [`Track`](#track-and-trackfully) | `tracked` |
+| 6 | `class` | The fields of the test class, then its static fields marked as shared | [The state of the test class](#the-state-of-the-test-class) | `class` |
+| 7 | `params` | The test method's parameters, then the class constructor's parameters | [What the runner already holds](#what-the-runner-already-holds) | `params` |
+| 8 | `mocks` | Each mock parameter: each member it received calls on, the number of calls, and the arguments and return value of the last call | The mock's call record in `VerificationGlue.Mocks` | `mocks` |
+| 9 | `fakes` | Each service that a `[Fake<T>]` replaced, with its state, such as a `FakeTimeProvider`'s current time | The runner | `fakes` |
+| 10 | `http` | For an app test, each request the test's `HttpClient` sent and its response | `VerificationGlue.Tests.AspNetCore` | `http` |
+| 11 | `log` | The app's log entries that [monitoring.md](monitoring.md#attribution) attributes to the test | `VerificationGlue.Tests.AspNetCore` | `log` |
+| 12 | `values` | The named values an observer or the test added to the result, as in [monitoring.md](monitoring.md#values-and-files-on-a-test-result) | The runner | `values` |
+| 13 | `rerun` | The command that runs this test again | The runner | `rerun` |
+| 14 | `hint` | At most one line of advice | The runner | not written |
+
+The order puts what failed first, then what the test controlled, then what the runner supplied, then how to run it again. An agent that reads only the first lines gets the failed check and its values.
+
+`hint` takes the first of these rules that applies:
+
+1. A section was cut in the console: `print the full record: dotnet run --project <project> -- --show-failure <uid>`.
+2. The record has no `tracked` and no `class` section: `add Track(...) for a local you want to see here`.
+
+### Stable text
+
+The same failure gives the same record on every run and every machine.
+
+- The record holds no value the runner makes up: no time of the run, no duration, no thread ID, no address, no hash code, no machine name. A value of the user's own objects is written as it is, so a `DateTime` the test made appears.
+- File paths are relative to the record root. The root is the MSBuild property `VerificationGlueRecordRoot`, which defaults to the nearest directory above the project that holds a `.git` entry. A path outside the root is written in full. A path that a deterministic build mapped to `/_/` is written without that prefix.
+- Members come out in declaration order. A collection whose order depends on hash codes, such as `ConcurrentDictionary<TKey, TValue>` or `ImmutableHashSet<T>`, is written sorted by the written text of its keys or items.
+- Numbers are written with the invariant culture in round-trip form.
+- Stack frames are written without IL or native offsets.
+- `Eventually` reports its time limit and its first and last values, and not the number of attempts, because that number changes from run to run.
+
+## Size limits
+
+Each limit applies to the console and to the JSON file separately.
+
+| Limit | Console | JSON file |
+|---|---:|---:|
+| Characters of one string value | 200 | 4,000 |
+| Items of one collection | 10 | 100 |
+| Depth of one object, counting the tracked or written value as 1 | 3 | 8 |
+| Failed checks | 5 | all |
+| Tracked objects | 5 | 50 |
+| Fields of the test class | 20 | 200 |
+| Mocks, and members of each mock | 5 and 3 | all and 100 |
+| Changed paths in `history` | 10 | 100 |
+| HTTP exchanges, and characters of each body | 3 and 200 | 20 and 4,000 |
+| Log entries, the latest ones | 10 | 200 |
+| Lines of the whole console record | 120 | |
+| Bytes of one record | | 1,048,576 |
+
+Every cut is stated where it happened, so a reader never mistakes a cut value for the whole value.
+
+- A string ends with `... 1,234 more characters`.
+- A collection gets a last item `{ "$cut": 14 }` for 14 more items.
+- An object at the depth limit is written as `{ "$cut": "depth", "$type": "Shop.Customer" }`.
+- A section that left out whole entries ends with a line such as `... 3 more tracked objects`. In the JSON file the `cut` object counts them by section, such as `"cut": { "tracked": 3 }`.
+- When the console record reaches 120 lines, the remaining sections are named in one line, such as `cut       mocks, http, log`, and `rerun` and `hint` still follow.
+- A JSON record that reaches its byte limit drops the sections from the end of the order first, and `cut` names them.
+
+The JSON stays valid at every cut.
+
+## Where the record goes
+
+- **The test result.** The runner reports the console record as the explanation of the failed test's state, so the terminal, the TRX report and an IDE show it. The exception stays attached to the result for its stack trace.
+- **A JSON file.** The full record is written to `failures/<test ID>.json` under the results directory, with the folder name rule that `TestContext.AddFile` uses for `files/<test ID>/`, and attached to the result as a file. A test with several failed attempts writes an array with one record for each failed attempt, in order.
+- **One failure in full.** `--show-failure <uid>` is an option of the test app. It reads the record of that test from the results directory of the last run, prints it in full as text with the JSON file's limits, and runs no test.
+- **A coding agent.** When the run detects an agent, the console prints only the record of each failed test and one summary line. Nothing is printed for a test that passed, and no progress is printed. The environment variable `VERIFICATIONGLUE_AGENT`, set to `1` or `0`, decides. When it is not set, the run looks for the variables that agents set, such as `CLAUDECODE`. The list is one file in `src/VerificationGlue.Tests`, so a new agent is one line.
+- **Another runner.** Under xunit, NUnit, MSTest or TUnit, our checks put the `check` section into `VerifyException.Message`. Nothing else of the record exists there.
+
+## When the record is built
+
+- The runner builds the record when the test method ends with a failure, before it disposes the test class, the test's scope and its container. Tracked objects and the class state are read as the failure left them, after the test's own `finally` blocks ran.
+- Failures that `Check` recorded are collected until the test ends, and the record lists them all.
+- When a test runs past its `TimeLimit`, the runner builds the record when it stops waiting for the test. The test's code may still run on another thread. The header then says `state read while the test still ran`.
+- When the test body passed and only its cleanup failed, the class state and tracked objects were not read, because reading them on every passing test costs run time. The record says `state not read: the test passed and its cleanup failed`.
+- When building the record throws, the record has one line, `record    not built: <type>: <message>`, and the test fails with its own exception as before. A failure is never lost to the record.
+- Each attempt under `[Retry]` or `[Repeat]` gets its own `TestContext`, so tracked objects and history start empty on each attempt.
+
+## Track and TrackFully
+
+`Track` and `TrackFully` are the names the next star uses. They ship in `VerificationGlue.Tests`, because only the runner starts and ends a `TestContext`. The package's targets add a global `using static` for the class that holds them, so a test calls them with no `using`.
+
+| Member | Behaviour |
+|---|---|
+| `T Track<T>(T value, [CallerArgumentExpression(nameof(value))] string? expression = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)` | Adds the value, its source text and its line to the current `TestContext`, and returns the value. When the test passes, the cost is one list entry. When the record is built, it writes the value as it is then. |
+| `T TrackFully<T>(T value, ...)` with the same parameters | Does what `Track` does, and also writes the value at the call and after each of our checks that runs on the test's async flow, whether it passes or fails. A snapshot that equals the one before it is not kept. The record's `history` section shows each path whose value changed, with the value at each check line. |
+
+Rules:
+
+1. With no test running, both throw `InvalidOperationException` with a message that names the call and says no test is running. This follows the recommendation of open decision 5 of the next star, which the owner has not decided. A call on a flow the test started, such as in a task it awaits, sees the test as `TestContext.Current` does.
+2. A reference type is read when the record is built. A value type is copied when it is tracked, so the record shows a struct as it was at the `Track` call. The line `tracked at line 9` says when that was.
+3. Tracking the same reference again under the same source text keeps one entry with the latest line. A different source text is another entry.
+4. `TrackFully` keeps the first snapshot and the latest 19 for each object. It costs one write of each of its objects for each check, which is why a test asks for it by name.
+5. Our checks report each run through a hook in `VerificationGlue` that the runner sets for each test. With no runner, the hook costs one `AsyncLocal` read per check. Checks of other libraries do not call it, so they take no snapshot. Goal 3 of the next star uses the same hook to mark a test that ran no check.
+6. Inside `Eventually`, only the last attempt reports to the hook, so a poll does not fill the history.
+
+## The state of the test class
+
+The registration generator of `VerificationGlue.Tests` already visits each test class. It writes one method for each test class that writes the class's fields as JSON, with no reflection and no annotation.
+
+- A `partial` class gets the method as an explicit implementation of an interface in `VerificationGlue.Tests`.
+- A class that is not `partial` gets a static method in a generated class. It reads each field through an `[UnsafeAccessor(UnsafeAccessorKind.Field)]` method, and each auto-property through an `[UnsafeAccessor(UnsafeAccessorKind.Method)]` call of its getter.
+- The method writes the instance fields and auto-properties that the class and its base classes declare in source, in declaration order. Static fields follow under `"$shared"`.
+- A field that is null or default is left out, by rule 6 of the JSON writers. The section then names the fields it left out in one line, such as `null      _logger, _cache`, because a null field is often the cause of a failure.
+- A field that holds a mock is written as `mock of IClock`, and the `mocks` section shows its calls.
+- A primary constructor parameter that the class captures has no field name a generated method can use. A `partial` class writes it by its parameter name. A class that is not `partial` lists it as `not readable: <name>`.
+- On net8.0, `[UnsafeAccessor]` cannot reach a field of a generic type, so a generic test class that is not `partial` lists its state as not readable there. net10.0 has no such limit.
+- A class with no fields gets no method.
+
+The method is per class and not per call. It works under Native AOT, as the probe in [section 7 of the build-cost report](../research/verify-build-cost.md#private-fields-as-json-without-reflection) showed for both kinds of class.
+
+## Values: the JSON writers
+
+Every value in a record and in a failure message of our checks is written by one path, the value writers. This replaces `[VerifyFormatter]` of [verification-glue.md](verification-glue.md#formatting-values), which the generator bound at each capture site.
+
+### Which types get a writer
+
+The registration generator writes one writer for each of these types, once, however many calls name it:
+
+- the type argument of each `Track` and `TrackFully` call,
+- the type of each field of a test class,
+- the type of each test parameter, except mocks,
+- the types of the members of those types, to the JSON depth limit, stopping at the edge of the user's code.
+
+The user's code is every assembly that is not part of the .NET shared framework. A writer is a static method that writes to a `Utf8JsonWriter`. It only writes. A module initializer registers each writer in `ValueWriters`, a table in `VerificationGlue` keyed by type. No reflection runs, so it works under Native AOT.
+
+Finding the `Track` calls is the one place where the generator looks at each call. It needs the call's type argument and writes nothing for the call. [Cold-build cost](#cold-build-cost) states what that look costs.
+
+### Rules for the writers
+
+These are the rules of the next star, with what each one means for a writer.
+
+| # | Rule | What the writer does |
+|---:|---|---|
+| 1 | Stop at the edge of the user's code. | A primitive, a string, an enum, a `DateTime`, `DateTimeOffset`, `TimeSpan`, `Guid` or `Uri` is written as a JSON value. A collection that implements `ICollection` or `IReadOnlyCollection<T>` is written as an array. A dictionary with string-like keys is written as an object, and one with other keys as an array of key and value pairs. A lazy `IEnumerable<T>` is not enumerated, because enumerating it again can change it, and is written as its type name. Any other framework type is written as `{ "$type": "System.Net.IPAddress", "$text": "10.0.0.1" }`, from its `ToString()`. |
+| 2 | Limit depth and size, and say what was cut. | The limits and the cut markers of [Size limits](#size-limits). |
+| 3 | Use the run-time type when a writer for it exists. | The writer looks up `value.GetType()` in `ValueWriters` first, then the declared type. |
+| 4 | A getter that throws writes a marker. An attribute leaves a member out. | A member whose getter throws is written as `{ "$threw": "InvalidOperationException" }`, and the writer goes on with the next member. `[DoNotWrite]` on a member leaves it out, for a property that loads data when it is read. |
+| 5 | Write a reference for an object already written. | An object written earlier in the same record is written as `{ "$ref": "order.Customer" }`, the path of its first write, so a cycle ends. |
+| 6 | Leave out null or default fields. Mark static fields as shared. | A member that is null or default for its type is left out. In the class state, static fields go under `"$shared"`. |
+| 7 | An attribute redacts a member. | `[Redact]` on a member writes `"<redacted>"` in place of its value. |
+
+A writer writes the public instance fields and the public properties with a getter and no index parameter, in declaration order. The writer of a test class also writes private members, as [The state of the test class](#the-state-of-the-test-class) says.
+
+`[DoNotWrite]` and `[Redact]` are in `VerificationGlue`, which depends on nothing, so a project with the types under test can reference it. For a type the test project does not own, the assembly attributes `[assembly: DoNotWrite<User>(nameof(User.Orders))]` and `[assembly: Redact<User>(nameof(User.Password))]` in the test project do the same.
+
+### How a value appears in a failure
+
+The writer picks the first of these that applies to a value:
+
+1. A writer the user registered for its run-time type.
+2. A generated writer for its run-time type, then for its declared type.
+3. The built-in writing of rule 1 for a primitive, a string, a date, a collection or a framework type.
+4. Its `ToString()`, when the type overrides it. A record type does. The writer sees an override when `ToString()` returns something other than the type's name, which needs no reflection.
+5. Its type name.
+
+The console writes a value as compact JSON on one line. A value longer than 100 columns is written as indented JSON on the lines below its label.
+
+Under another runner, no generated writer exists, because the registration generator is part of `VerificationGlue.Tests`. Our checks there use steps 1, 3, 4 and 5.
+
+### A writer of the user's own
+
+A user changes how a type is written with a class that implements `IValueWriter<T>`:
+
+```csharp
+[ValueWriter]
+public sealed class MoneyWriter : IValueWriter<Money>
+{
+    public void Write(Utf8JsonWriter writer, Money value, ValueWriteContext context) =>
+        writer.WriteStringValue($"{value.Amount} {value.Currency}");
+}
+```
+
+The registration generator finds classes marked `[ValueWriter]` with `ForAttributeWithMetadataName`, one class at a time, and registers each one in `ValueWriters`. A writer then applies to every value of that type, in every check, every tracked object and every field. Under another runner, the user registers it once with `ValueWriters.Add(new MoneyWriter())` in a module initializer. `ValueWriteContext` writes a nested value with the writer that applies to it and keeps the depth, the size limits and the references of rule 5.
+
+Nothing binds to a call site, so a writer added or changed causes no work at each call.
+
+## What the runner already holds
+
+- **Parameters.** Each parameter is written by name with the value writers. A mock is written as `mock of IClock`. A service whose type comes from a project the test project references is marked `(under test)` with the name of its assembly. The package's targets pass the names of project references to the generator. A type declared in the test project itself also gets its file and line. A type from a referenced project gets no file and line, because a compiled reference has no source location the generator can read.
+- **Mocks.** `VerificationGlue.Mocks` already records each call for its call checks. The record reads that list. It shows the members in the order of their first call.
+- **Fakes.** Each service that `[Fake<T>]` replaced, written with the value writers. `FakeTimeProvider` is written as its current time.
+- **HTTP.** `VerificationGlue.Tests.AspNetCore` records each request the test's `HttpClient` sent: the method, the path and query, the status, the content type and the start of each body.
+- **Log.** The app's log entries at `Information` or above that the attribution of [monitoring.md](monitoring.md#attribution) gives to the test.
+- **Rerun.** `dotnet run --project <project> -- --filter-uid "<uid>"`. The generator records the project's path relative to the record root at build time.
+
+## Other assertion libraries
+
+A suite can move to `VerificationGlue.Tests` and keep xunit `Assert`, FluentAssertions or Shouldly. Their failures get every section except `check` and `history`. The `message` section holds the library's own exception message, unchanged. Its line comes from the first stack frame in a file of the test project, so under the JIT with a PDB it has a line. Under Native AOT the stack trace has no line, and the section says so.
+
+## Cold-build cost
+
+The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tests with 37,342 checks, the unit of the [build-cost report](../research/verify-build-cost.md#how-to-read-this). A plain build of that assembly costs about 26 CPU seconds, and tier 3 adds about 125. The benchmark's 10,000 tests are three such assemblies, so the figures for the whole benchmark are about three times these.
+
+| Part | Code generated | Added CPU seconds, one assembly | Measured or estimated |
+|---|---|---:|---|
+| File, line and text of a check from caller-info attributes | None | 0 | Estimated. The generator-off build of the report already compiles every `Verify` call with `[CallerArgumentExpression]`. Two more caller-info parameters add constants to each call. |
+| `Track` calls | None for a call | 0.5 | Estimated. The report measured 6 CPU seconds for 37,008 fluent checks and 3,334 `Track` calls together, about 0.15 ms a call, and the benchmark has 3,334 `Track` calls. |
+| `TrackFully` | None beyond `Track` | 0 | Estimated. It compiles as `Track` does. Its cost is at run time, one write per object per check. |
+| Class state | One method for each test class | 0 on the benchmark, about 0.3 for 334 classes with fields | Estimated. The benchmark's test classes have no fields, so they get no method. Registration's generated code cost about 13 CPU seconds for 16,670 lambdas in the report, about 0.8 ms each, and one method per class is of that size. |
+| Finding the `Track` calls | None | 1.4 at most | Estimated. The report's `ToCall` transform took 62% of 25 generator seconds for 37,342 calls, about 0.4 ms a call with binding, and the benchmark has 3,334 `Track` calls. |
+| JSON writers | One writer for each type | under 0.1 | Estimated. The benchmark tracks one type, `Order`, whose members are an `int`, a `string` and an `IReadOnlyList<int>`. |
+| A writer of the user's own | A registration line for each `[ValueWriter]` class | 0 on the benchmark | Estimated. The benchmark has none. |
+| What the runner already holds | None | 0 | Estimated. The runner reads parameters, mocks and fakes that registration and the mocks already describe. |
+| The record: sections, limits, JSON file, `--show-failure`, agent output | None. It is library code. | 0 | Estimated. |
+
+The record adds about 2 CPU seconds to one assembly, all estimated. The fluent checks themselves are in [fluent-checks.md](fluent-checks.md#cold-build-cost).
+
+To turn these estimates into measurements, `test/ColdBuild` gets a configuration that writes the same tests with fluent checks, one `Track` call per test and one field per test class, built with the registration generator of `VerificationGlue.Tests`. That configuration and its budget come with step 5 of the next star's order of work, and the budget is set as open decision 8 says.
+
+## Delivery
+
+The parts land in the steps of the next star's [order of work](../next-star.md#order-of-work).
+
+- **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `class`, `params`, `mocks`, `fakes`, `http`, `log`, `values`, `rerun` and `hint`, with the console limits. Checks get their file and line from caller-info attributes.
+- **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked` and `history` sections.
+- **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent.
+
+Acceptance is the next star's list for Goal 1. For this page in particular:
+
+- A spec runs one failing test for each section and compares the console record and the JSON file with committed text, so a change to the order or the words shows in review.
+- A spec runs the same failing test twice in separate processes and requires the same record both times.
+- The Native AOT sample prints a record with class state of a `partial` class and of a class that is not `partial`, with tracked objects, and with no trim or AOT warning.
+
+## Open questions
+
+- Open decision 5 of the next star: what `Track` does with no test running. This page follows its recommendation.
+- `Track` and `TrackFully` are the next star's placeholder names. The owner has not confirmed them.
+- The names `ValueWriters`, `IValueWriter<T>`, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `--show-failure` and `VERIFICATIONGLUE_AGENT` are proposals of this page.
+- Whether `[Redact]` should also apply by default to members named like a password or a key. A default protects CI logs, and it also hides a value a reader needed.

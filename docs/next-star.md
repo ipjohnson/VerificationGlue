@@ -1,6 +1,6 @@
 # VerificationGlue next star
 
-Status: proposal, 2026-12-02. Nothing here is decided until the owner decides it. [Open decisions](#open-decisions) lists what needs a decision.
+Status: proposal, 2026-12-02. Nothing here is decided until the owner decides it. [Open decisions](#open-decisions) lists what needs a decision and records what the owner has decided.
 
 The [north star](north-star.md) says what the packages do. This page says what must be true before we call VerificationGlue the most robust testing framework we can build, and how a reader checks that claim. The comparison behind it is in [What other platforms offer](research/platform-comparison.md). The measurements behind its first goal are in [What generating code for each Verify call costs](research/verify-build-cost.md).
 
@@ -70,9 +70,11 @@ So this star stops generating code for each check. Generated code is written for
 
 Most tests are now written and fixed by coding agents. An agent can read code. It cannot read what happened at run time, and every attempt costs it a build and a run. This goal gives it a fast build and a complete record.
 
+Two design pages hold the details. [The failure record](design/failure-record.md) gives the record's sections and their order, the size limits, `Track` and `TrackFully`, the JSON writers and the class state. [Fluent checks](design/fluent-checks.md) gives the first set of calls, how each reports both values, what `Verify(condition)` keeps, `Eventually` and custom checks. Each page states the added cold-build seconds of each part.
+
 ### What the user gets
 
-The sketch uses the names of FluentAssertions, which is open decision 2. `Track` is a placeholder name.
+The sketch uses the names of FluentAssertions, which the owner chose on 2026-12-03 (open decision 2). `Track` is a placeholder name.
 
 ```csharp
 public class OrderTests
@@ -109,7 +111,7 @@ Each part is one thing a user or an agent can do.
 
 1. **File, line and text from the compiler.** A check gets its source text from `[CallerArgumentExpression]`, as today, and its file and line from `[CallerFilePath]` and `[CallerLineNumber]`. No code is generated for a check, and the location is there under Native AOT, where a stack trace has no line.
 2. **Fluent checks that hold both sides.** A check such as `order.Total.Should().Be(30)` has the actual value, the expected value and the source text of each. The failure shows both with no generator. The surface is small and typed, so a comparison of an `int` with a `string` is a build error.
-3. **The plain form stays.** `Verify(condition)` works for any condition that has no fluent method. It shows the text, the file and the line.
+3. **The plain form stays.** `Verify(condition)` works for any condition that has no fluent method. It shows the text, the file and the line. The lambda forms `Verify(() => ...)` and `Check(() => ...)` were removed by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. The code goes with per-call generation in step 7 of the order of work.
 4. **`Track` for a local.** `Track(order)` records the object and its source text in the test's `TestContext`. When the test passes it costs one list entry. When a check fails, the record shows the object as it is at that moment. `Track` ships in `VerificationGlue.Tests`, because only the runner can start and end the context. Open decision 5 holds what it does with no test running.
 5. **`TrackFully` for history.** It takes a snapshot of the object at each check. A failure shows what changed between two checks, by path. It costs run time at every check, so a test asks for it by name.
 6. **The state of the test class, with no annotation.** The registration generator writes one method for each test class that writes its private fields as JSON. A `partial` class gets it as an interface implementation. A class that is not `partial` gets it through `[UnsafeAccessor]`. A value that a test keeps in a field appears in every failure of that test.
@@ -367,12 +369,12 @@ Each step says what a user or a reader can do when it ends.
 
 Wider hardening runs beside every step. A step is done when its entries are in the inventory with evidence.
 
-Goal 1 overlaps the open Verify plan. Its phases for comparisons, for the migration off FluentAssertions and Shouldly, and for new kinds of checks were written for `Verify(condition)` with captured values. They need a review against this page before more of them run. This page changes no plan.
+Goal 1 overlaps the open Verify plan. Its phases for comparisons, for the migration off FluentAssertions and Shouldly, and for new kinds of checks were written for `Verify(condition)` with captured values. They need a review against this page before more of them run. This page changes no plan. The work for `[VerifyFormatter]`, `Eventually` and `VerifyOutcome` in Phase 3 of [verification-glue.md](design/verification-glue.md) was cancelled on 2026-12-03, because it bound to each call site. The design pages of Goal 1 replace it.
 
 ## Open decisions
 
 1. **Ship 1.0.0 on MTP 2.5, and 2.0.0 on MTP 3?** Recommended: yes. The product builds and passes on MTP 2.5.3 with no source change. The other choices are to wait for MTP 3, or to give `VerificationGlue` and `VerificationGlue.Mocks` their own version and release them alone.
-2. **Whose names do the fluent checks take?** Recommended: FluentAssertions' names, `Should().Be(...)`, for the calls that real projects use most. It is the fluent style with the most downloads, 834 million against 147 million for Shouldly on 2026-12-02, and agents already write it. The mocks took NSubstitute's syntax for the same reason. Matching names is one thing and copying code or documentation is another, so someone qualified should check the licence question first. The other choices are Shouldly's names or names of our own.
+2. **Whose names do the fluent checks take?** Decided by the owner on 2026-12-03: FluentAssertions' names, `Should()` and its calls. It is the fluent style with the most downloads, 834 million against 147 million for Shouldly on 2026-12-02, and agents already write it. The mocks took NSubstitute's syntax for the same reason. The checks match names only and copy no FluentAssertions code or documentation, as [Names, not code](design/fluent-checks.md#names-not-code) sets out. On the same day the owner removed `Verify(() => ...)` and `Check(() => ...)`.
 3. **When does per-call generation go?** Recommended: tier 2 moves to caller-info attributes as soon as the record of step 3 exists. Tier 3 returns to opt-in at the same time and is removed in the major version that ships the fluent checks. The other choice is to keep tier 3 as an opt-in feature for good.
 4. **Does `Verify(condition)` ever get automatic values again?** Recommended: not in this star. Two ways exist if users ask. Rewriting the compiled assembly cost 1.5 CPU seconds in a probe and is not source generation. Copies written only for failed tests, on a second build, reuse today's code and lose a failure that does not repeat.
 5. **What does `Track` do with no test running?** Recommended: throw, with a message that says so. A call that does nothing hides a missing value until the failure where it was wanted.
