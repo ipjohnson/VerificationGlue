@@ -20,8 +20,6 @@ public class GeneratedExpressionSpecs
         if (settings.Case is null)
         {
             Assert.Contains(report.Results, result => result.Ran == Tier.Tier3 && result.Classification == Classification.Passed);
-            Assert.Contains(report.Results, result => result.Ran == Tier.Tier3Lambda && result.Classification == Classification.Passed);
-            Assert.Contains(report.Results, result => result.Form == Form.VerifyLambda && result.Classification == Classification.Fallback);
             Assert.Contains(report.Results, result => result.Form == Form.VerifyLocalFunction && result.Classification == Classification.Fallback);
             Assert.Contains(report.Results, result => result.Baseline.Outcome == "failed");
             Assert.Contains(report.Results, result => result.Baseline.Outcome.StartsWith("throws ", StringComparison.Ordinal));
@@ -41,7 +39,6 @@ public class GeneratedExpressionSpecs
 
         var required = results.Where(result => result.Expected.RequiresRewriting).ToList();
         Assert.Contains(required, result => result.Expected.Tier == Tier.Tier3);
-        Assert.Contains(required, result => result.Expected.Tier == Tier.Tier3Lambda);
         Assert.All(required, result =>
         {
             Assert.Equal(Classification.Mismatch, result.Classification);
@@ -71,10 +68,7 @@ public class GeneratedExpressionSpecs
         (Classification, Tier?) Of(string name, Form form) =>
             results.Single(result => result.Case.Name == name && result.Form == form) is var result ? (result.Classification, result.Ran) : default;
 
-        Assert.Equal((Classification.Fallback, Tier.Tier2), Of("Writes", Form.VerifyLambda));
-        Assert.Equal((Classification.Fallback, Tier.Tier2), Of("Writes", Form.CheckLambda));
         Assert.Equal((Classification.Fallback, Tier.Tier2), Of("Reads", Form.VerifyLocalFunction));
-        Assert.Equal((Classification.Passed, Tier.Tier3Lambda), Of("Reads", Form.VerifyLambda));
         Assert.Equal((Classification.Passed, Tier.Tier3), Of("Writes", Form.VerifyRewritten));
         Assert.Equal((Classification.Passed, Tier.Tier2), Of("Reads", Form.VerifyPlain));
     }

@@ -21,7 +21,7 @@ public partial class CheckAndTierTests
             Check(order.Id == 8);
         });
 
-        Verify(() => failure.Message == """
+        Verify(failure.Message == """
             2 checks failed
 
             Check failed: order.Total == 30
@@ -45,7 +45,7 @@ public partial class CheckAndTierTests
         Check(order.Total == 30);
 
         var failure = Throws<VerifyException>(scope.Dispose);
-        Verify(() => failure.Message == """
+        Verify(failure.Message == """
             1 check failed
 
             Check failed: order.Total == 30
@@ -61,7 +61,7 @@ public partial class CheckAndTierTests
 
         var failure = Throws<VerifyException>(() => VerifyTotal(order, 30));
 
-        Verify(() => failure.Message == """
+        Verify(failure.Message == """
             Verify failed: order.Total == expected
               order.Total → 40
               order       → Order { Id = 7, Total = 40 }

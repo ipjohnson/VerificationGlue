@@ -122,30 +122,30 @@ Assert.All(_order.Lines, line => Assert.True(line > 0));
 <!-- snippet: xunit-assert-all-after -->
 <a id='snippet-xunit-assert-all-after'></a>
 ```cs
-Verify(() => _order.Lines.All(line => line > 0));
+Verify(_order.Lines.All(line => line > 0));
 ```
 <sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L63-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Write `All` inside a lambda. A failure then names the index and the value of the first item that fails. With a line of 0 at index 1, the check fails with this message:
+In an xunit test body the check gives the shape of the condition. With a line of 0 at index 1, it fails with this message:
 
 <!-- message: xunit-assert-all -->
+```text
+Verify failed: _order.Lines.All(line => line > 0)
+  expected _order.Lines.All(line => line > 0) to return true
+  at XunitAssertMessages.cs:30
+```
+<!-- endMessage -->
+
+In a `[Verify]` helper that the test calls, a failure also names the index and the value of the first item that fails, as [Get captured values](#get-captured-values) explains:
+
+<!-- message: xunit-assert-all-helper -->
 ```text
 Verify failed: _order.Lines.All(line => line > 0)
   first item that fails at index 1: 0
   _order.Lines → 3 items: 10, 0, 30
   _order       → order 7
-  at XunitAssertMessages.cs:29
-```
-<!-- endMessage -->
-
-Without the lambda, `Verify(_order.Lines.All(line => line > 0))` in an xunit test body gives no index:
-
-<!-- message: xunit-assert-all-plain -->
-```text
-Verify failed: _order.Lines.All(line => line > 0)
-  expected _order.Lines.All(line => line > 0) to return true
-  at XunitAssertMessages.cs:34
+  at XunitAssertMessages.cs:36
 ```
 <!-- endMessage -->
 
@@ -166,12 +166,12 @@ Assert.All(_order.Lines, line =>
 <!-- snippet: xunit-assert-all-checks-after -->
 <a id='snippet-xunit-assert-all-checks-after'></a>
 ```cs
-Verify(() => _order.Lines.All(line => line > 0 && line % 10 == 0));
+Verify(_order.Lines.All(line => line > 0 && line % 10 == 0));
 ```
 <sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L71-L73' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-checks-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Join the checks with `&&` in one `All`. A failure names the index and the value of the first item that fails. It does not say which of the joined checks failed. With a line of 25 at index 1, the check fails with this message:
+Join the checks with `&&` in one `All`. In a `[Verify]` helper, a failure names the index and the value of the first item that fails. It does not say which of the joined checks failed. With a line of 25 at index 1, the helper fails with this message:
 
 <!-- message: xunit-assert-all-checks -->
 ```text
@@ -179,11 +179,11 @@ Verify failed: _order.Lines.All(line => line > 0 && line % 10 == 0)
   first item that fails at index 1: 25
   _order.Lines → 3 items: 10, 25, 30
   _order       → order 7
-  at XunitAssertMessages.cs:39
+  at XunitAssertMessages.cs:42
 ```
 <!-- endMessage -->
 
-A `foreach` with `Check` inside a `VerifyScope` reports every item that fails, and each failure shows the value of the item. It does not show the index, so two items with the same value give the same failure.
+A `foreach` with `Check` inside a `VerifyScope` reports every item that fails. In a `[Verify]` helper, each failure shows the value of the item. It does not show the index, so two items with the same value give the same failure.
 
 <!-- snippet: xunit-assert-all-scope-after -->
 <a id='snippet-xunit-assert-all-scope-after'></a>
@@ -192,15 +192,15 @@ using (VerifyScope.Begin())
 {
     foreach (var line in _order.Lines)
     {
-        Check(() => line > 0);
-        Check(() => line % 10 == 0);
+        Check(line > 0);
+        Check(line % 10 == 0);
     }
 }
 ```
 <sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L79-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-scope-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-With the lines 10, 0 and 25, the scope fails with this message:
+With the lines 10, 0 and 25, the scope in a helper fails with this message:
 
 <!-- message: xunit-assert-all-scope -->
 ```text
@@ -208,12 +208,12 @@ With the lines 10, 0 and 25, the scope fails with this message:
 
 Check failed: line > 0
   line → 0
-  at XunitAssertMessages.cs:48
+  at XunitAssertMessages.cs:52
 
 Check failed: line % 10 == 0
   line % 10 → 5
   line      → 25
-  at XunitAssertMessages.cs:49
+  at XunitAssertMessages.cs:53
 ```
 <!-- endMessage -->
 
@@ -248,7 +248,7 @@ The count check fails first when the count is wrong, so no index is read past th
 ```text
 Verify failed: _order.Lines[1] == 30
   expected _order.Lines[1] to equal 30
-  at XunitAssertMessages.cs:58
+  at XunitAssertMessages.cs:62
 ```
 <!-- endMessage -->
 
@@ -309,7 +309,7 @@ When the expected value is a literal, write it in the replaced form and leave ou
 
 `ReplaceLineEndings` also turns the rarer line separators, such as U+2028, into `\n`. xunit treats more characters than spaces and tabs as horizontal white space, such as the no-break space. The pattern `[\t\p{Zs}]+` matches all of them except U+180E, U+200B and U+FEFF.
 
-At tier 3 and in `Verify(() => ...)`, a failed check of any of these forms shows where the two strings first differ, as [Strings](messages.md#strings) shows. For a replacement, the lines show the replaced strings.
+At tier 3, a failed check of any of these forms shows where the two strings first differ, as [Strings](messages.md#strings) shows. For a replacement, the lines show the replaced strings.
 
 ## Types
 
@@ -423,7 +423,7 @@ The overloads with an `int` precision round both values to that many decimal pla
 
 `Duration` gives the difference without its sign, so the order of the two dates does not matter. The same form works for two `TimeSpan` values.
 
-At tier 3 and in `Verify(() => ...)`, a failed check of either form adds a line that says how far apart the values were and what the tolerance was, as [Tolerances](messages.md#tolerances) shows. Analyzer [VG0004](../diagnostics/VG0004.md) warns about `==` on `double` and `float`, and its code fix writes the comparison in the first form.
+At tier 3, a failed check of either form adds a line that says how far apart the values were and what the tolerance was, as [Tolerances](messages.md#tolerances) shows. Analyzer [VG0004](../diagnostics/VG0004.md) warns about `==` on `double` and `float`, and its code fix writes the comparison in the first form.
 
 ## Messages
 
@@ -555,7 +555,7 @@ throw Fail($"no shipping option named {shipping}");
 <!-- message: xunit-assert-fail -->
 ```text
 Fail: no shipping option named pickup
-  at XunitAssertMessages.cs:71
+  at XunitAssertMessages.cs:75
 ```
 <!-- endMessage -->
 
