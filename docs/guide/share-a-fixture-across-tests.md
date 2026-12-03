@@ -144,6 +144,21 @@ A bootstrap that applies `TestContainerContext.Settings` to the configuration of
 
 An app with `Scope = ContainerScope.Class` or `ContainerScope.Assembly` is built once from the settings and overrides of its scope and the wider ones. A fixture of that scope or a wider one reaches it. A setting that a test scope adds cannot reach it, so the test fails with a message that says so. [Share an app across a class](share-an-app-across-a-class.md) describes shared apps.
 
+## Lease an instance from a pool
+
+A fixture is shared by every test under its scope at the same time. A value that only one test may use at a time, such as one database on a shared server, is a pooled fixture. It implements `IPooledFixture<TSelf>`, which adds `ResetAsync(PoolResetContext context)` to `ITestFixture<TSelf>`.
+
+`[assembly: Pool<ShopDatabase>(Size = 4)]` declares a pool of up to four instances for the test process. A test leases one when it takes a parameter of type `ShopDatabase`. `[Lease<ShopDatabase>(Count = 2)]` on a method or a class leases two, and the test takes them as `IReadOnlyList<ShopDatabase>`. A method's lease replaces its class's lease of the same type.
+
+- The pool starts an instance only when a lease finds no free one. `TestFixtureContext.Slot` is the instance's slot, from 0 to `Size - 1`, and `Scope` is the assembly scope.
+- With one instance, the runner calls its `Configure` on the test scope before the test's container is built, so the app of each test reads the instance that the test holds.
+- After the test, the runner calls `ResetAsync` and puts the instance back. `PoolResetContext.TestFailed` says whether the test failed, and `Replace()` disposes the instance and empties its slot. A reset that throws fails the test that held the instance, and the pool replaces the instance.
+- The pool disposes each instance once, after the last test.
+
+The scheduler starts a test only when its schedule group has room, its `[Resource]` keys are free and each of its pools has enough free instances, and it takes all of them in one step. A waiting test holds nothing, so tests that lease from two pools, or from a pool and a `[Resource]` key, never wait on each other. A lease whose `Count` is above its pool's `Size` is build error [VGT0018](../diagnostics/VGT0018.md), and a lease with no pool is [VGT0017](../diagnostics/VGT0017.md).
+
+When an instance fails to start, the test that needed it and each later test that leases from the pool fail with the failure. When the run is cancelled, the runner puts each instance back without a reset.
+
 ## When a fixture fails
 
 - When `StartAsync` throws, each test under the fixture's scope fails with the exception, and the runner does not start the fixture again.

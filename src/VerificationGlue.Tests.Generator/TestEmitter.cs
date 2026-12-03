@@ -288,6 +288,11 @@ internal static partial class TestEmitter
             }
         }
 
+        if (method.Leases.Count > 0)
+        {
+            arguments.Add(Ex.Named("leases", Ex.NewArray(KnownTypes.TestLease, method.Leases.Select(lease => Ex.New(KnownTypes.TestLease, TypeOf(lease.Type), Ex.Int(lease.Count))).ToArray())));
+        }
+
         return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));
     }
 

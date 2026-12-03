@@ -21,3 +21,5 @@ VGT0013 | VerificationGlue.Tests | Error | TestAnalyzer
 VGT0014 | VerificationGlue.Tests | Error | TestAnalyzer
 VGT0015 | VerificationGlue.Tests | Error | TestAnalyzer
 VGT0016 | VerificationGlue.Tests | Error | TestAnalyzer
+VGT0017 | VerificationGlue.Tests | Error | TestAnalyzer
+VGT0018 | VerificationGlue.Tests | Error | TestAnalyzer

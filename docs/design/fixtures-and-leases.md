@@ -1,6 +1,6 @@
 # Fixtures, pools and leases
 
-Status: the scope values, settings and fixtures are built, as [Share a fixture across tests](../guide/share-a-fixture-across-tests.md) shows. Pools and leases are design. Parent: `docs/design/tests.md`. Issues: ipjohnson/VerificationGlue#44 and ipjohnson/VerificationGlue#244. The gap is recorded under "Fixtures that outlive a test" in `docs/research/aspnet-report.md` and under "Not in the first cut" in `docs/design/aspnet.md`.
+Status: the scope values, settings and fixtures are built, as [Share a fixture across tests](../guide/share-a-fixture-across-tests.md) shows. Pools, leases and the scheduler's single grant are built, with VGT0017 and VGT0018. The sample that runs more tests than its pool holds, each with its own app, is not built yet. Parent: `docs/design/tests.md`. Issues: ipjohnson/VerificationGlue#44 and ipjohnson/VerificationGlue#244. The gap is recorded under "Fixtures that outlive a test" in `docs/research/aspnet-report.md` and under "Not in the first cut" in `docs/design/aspnet.md`.
 
 A scope holds values on its `TestScope` object, and narrower scopes read them through `TestScope.Parent`. A fixture starts once for its scope and adds settings and overrides that every container under the scope reads. A pool starts up to `Size` instances once and leases one to each test that asks. The scheduler grants a test's leases, its `[Resource]` keys and its group slot in one step, and no scope holds a lease, so no set of tests can wait on each other.
 
@@ -182,11 +182,15 @@ public interface IPooledFixture<TSelf> : ITestFixture<TSelf>
     ValueTask ResetAsync(PoolResetContext context);
 }
 
-[AttributeUsage(AttributeTargets.Assembly)]
-public sealed class PoolAttribute<T> : Attribute, ITestParameterProvider
+public abstract class PoolAttribute : Attribute
+{
+    public int Size { get; set; } = 1;
+}
+
+[AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
+public sealed class PoolAttribute<T> : PoolAttribute, ITestParameterProvider
     where T : IPooledFixture<T>
 {
-    public int Size { get; set; }
 }
 
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
@@ -264,11 +268,10 @@ Only running tests hold the head's keys, and they finish. No new test takes the 
 
 Such a test could never start, so it never reaches the scheduler:
 
-- The generator reports VGT0015 when a lease's `Count` is above its pool's `Size`, when `Size` is below 1, or when two `[Pool<T>]` attributes name the same `T`.
-- It reports VGT0014 when `[Lease<T>]` names a `T` with no `[Pool<T>]` in the assembly.
-- At run time, before it calls the scheduler, the runner checks each selected test again, because a hand-written descriptor or a custom scheduler can bypass the generator. It fails each such test with the VGT0015 message and passes the others to the scheduler.
-
-VGT0014 and VGT0015 are the next free IDs when this design was written. Each gets a page under `docs/diagnostics` when it is built.
+- The generator reports VGT0018 when a lease's `Count` is above its pool's `Size` or below 1, when `Size` is below 1, when two `[Pool<T>]` attributes name the same `T`, or when one method or class has two `[Lease<T>]` of the same `T`. C# checks `AllowMultiple` against the generic attribute and not its type argument, so both attributes allow more than one and the generator reports the repeats.
+- It reports VGT0017 when `[Lease<T>]` names a `T` with no `[Pool<T>]` in the assembly.
+- At discovery, the framework checks each test again, because a suppressed diagnostic or a hand-written descriptor can bypass the generator. It fails each such test with the VGT0017 or VGT0018 message and drops its leases, so the scheduler does not wait for it.
+- `DefaultTestScheduler` never starts a test whose need is above a pool's size, and never makes it the head, so such a test from a custom path is reported as not run instead of holding up the run.
 
 ## Cases the design decides
 
@@ -302,7 +305,7 @@ A pool is per process, and its `Size` is per process. Processes share no instanc
 
 - With `--partition` or `--shard-count` from ipjohnson/VerificationGlue#243, each process has its own pool. Four shards on one machine with `Size = 4` start up to sixteen instances.
 - A test that runs in its own process under ipjohnson/VerificationGlue#242 takes no lease in the parent. The child has its own assembly scope, fixtures and pool, and it starts only the instances that its one test leases.
-- Each process makes a random token when it starts. `TestFixtureContext.InstanceName` is that token followed by the slot, so instances of two processes on one shared server get different names.
+- Each process makes a random token when it starts. `TestFixtureContext.InstanceName` is that token followed by a count of the fixtures and instances the process has started, so instances of two processes on one shared server get different names, and so do two pools and a replaced instance in one process.
 
 The design does not cap the total across processes. A cross-process lock, such as a file or a named mutex, stays held when a process crashes, and Microsoft.Testing.Platform gives the children no coordinator to hold a count. A team that must cap the total sets `Size` to the total divided by the number of shards.
 
@@ -323,7 +326,7 @@ Later steps build this design. It changes no file under `src` itself.
 | `TestRunner` | Takes and returns leases, calls `Configure`, checks counts before scheduling. |
 | `TestDescriptor`, `ScheduledTest` | `Leases`, with key, count and size. |
 | `DefaultTestScheduler` | Counted keys, one grant per test, the head reservation. |
-| Generator | Reads `[Pool<T>]`, `[Lease<T>]` and pooled parameters. Writes leases. Reports VGT0014 and VGT0015. |
+| Generator | Reads `[Pool<T>]`, `[Lease<T>]` and pooled parameters. Writes leases. Reports VGT0017 and VGT0018. |
 | `WebAppBootstrap<TEntry>` | Implements `IReadsTestSettings` and merges `Settings` after `[AppSetting]`. |
 
 Specs cover, as ipjohnson/VerificationGlue#244 asks: tests with two pools, and with a pool and a `[Resource]` key, that never deadlock; a test that asks for more than a pool holds; reset between leases and a single disposal; a failed reset; a failed start; cancellation during a lease; and a custom scheduler that ignores leases. A sample runs more tests than its pool has instances, each with its own app that points at its leased instance.

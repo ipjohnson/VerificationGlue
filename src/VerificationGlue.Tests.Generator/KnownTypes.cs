@@ -17,6 +17,8 @@ internal static class KnownTypes
     public const string TimeLimitAttribute = "VerificationGlue.Tests.TimeLimitAttribute";
     public const string RetryAttribute = "VerificationGlue.Tests.RetryAttribute";
     public const string RepeatAttribute = "VerificationGlue.Tests.RepeatAttribute";
+    public const string PoolAttribute = "VerificationGlue.Tests.PoolAttribute<T>";
+    public const string LeaseAttribute = "VerificationGlue.Tests.LeaseAttribute<T>";
     public const string ISupportsChildOverrides = "VerificationGlue.Tests.ISupportsChildOverrides";
     public const string ITestContainerBootstrap = "VerificationGlue.Tests.ITestContainerBootstrap";
     public const string RowAttribute = "VerificationGlue.Tests.RowAttribute";
@@ -55,6 +57,7 @@ internal static class KnownTypes
     public static readonly ITypeDefinition SkipConditionLevel = TypeDefinition.Get(TypeDefinitionEnum.EnumDefinition, "VerificationGlue.Tests", "SkipConditionLevel");
     public static readonly ITypeDefinition TestRegistry = TypeDefinition.Get("VerificationGlue.Tests", "TestRegistry");
     public static readonly ITypeDefinition TestDescriptor = TypeDefinition.Get("VerificationGlue.Tests", "TestDescriptor");
+    public static readonly ITypeDefinition TestLease = TypeDefinition.Get("VerificationGlue.Tests", "TestLease");
     public static readonly ITypeDefinition TestContainerBinding = TypeDefinition.Get("VerificationGlue.Tests", "TestContainerBinding");
     public static readonly ITypeDefinition TestRuntime = TypeDefinition.Get("VerificationGlue.Tests", "TestRuntime");
     public static readonly ITypeDefinition TestDataSources = TypeDefinition.Get("VerificationGlue.Tests", "TestDataSources");
