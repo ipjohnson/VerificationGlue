@@ -199,11 +199,11 @@ Verify(IsSorted(prices));
 | VG0006 | Info | A sub-expression that cannot be captured |
 | VG0007 | Warning | `Check` in a method that returns before any scope can report, such as a `static` constructor |
 | VG0008 | Info | A method that is not rewritten because its file declares a `file` type |
-| VG0009 | Info | `Verify(bool)` or `Check(bool)` in a test method where the lambda form loses nothing, with a code fix. `VerificationGlueLambdaSeverity` sets the severity. |
+| VG0009 | Removed | Reserved. It is not reused for another diagnostic. |
 | VG0010 | Error | A `VerifyEquivalent` option that does not name a member the comparer reads |
 | VG0011 | Warning | A `VerifyEquivalent` type that the comparer cannot walk and compares with `Equals` |
 | VG0012 | Warning | A call of a `[VerifyHelper]` method that does not add its line to failures, such as a method group passed as a delegate |
-| VG0013 | Off | A `Verify` or `Check` call whose failure will not list the value of each part, with the reason, and the lambda code fix where it applies. `VerificationGlueTierSeverity` turns it on and sets the severity. |
+| VG0013 | Off | A `Verify` or `Check` call whose failure will not list the value of each part, with the reason. `VerificationGlueTierSeverity` turns it on and sets the severity. |
 
 ## Pipeline and caching
 

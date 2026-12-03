@@ -65,17 +65,25 @@ public class DiagnosticPageSpecs
     }
 
     [VerifyTest]
-    public void Every_page_has_a_descriptor()
+    public void Every_page_has_a_descriptor_unless_it_says_the_diagnostic_was_removed()
     {
         var ids = Descriptors().Select(descriptor => descriptor.Id).Concat(BuildErrors().Select(error => error.Id)).ToHashSet();
 
-        var orphans = Pages()
-            .Select(Path.GetFileNameWithoutExtension)
-            .Where(id => !ids.Contains(id!))
-            .Select(id => $"docs/diagnostics/{id}.md names no descriptor")
+        var problems = Pages()
+            .Select(page => (Id: Path.GetFileNameWithoutExtension(page)!, Removed: IsRemoved(page)))
+            .Where(page => ids.Contains(page.Id) == page.Removed)
+            .Select(page => page.Removed
+                ? $"docs/diagnostics/{page.Id}.md says the diagnostic was removed, but a descriptor still has its ID"
+                : $"docs/diagnostics/{page.Id}.md names no descriptor")
             .ToList();
 
-        Assert.Empty(orphans);
+        Assert.Empty(problems);
+    }
+
+    [VerifyTest]
+    public void Removed_pages_are_found()
+    {
+        Assert.Contains(Pages(), page => Path.GetFileNameWithoutExtension(page) == "VG0009" && IsRemoved(page));
     }
 
     [VerifyTest]
@@ -111,6 +119,10 @@ public class DiagnosticPageSpecs
     }
 
     private static string PagePath(string id) => Path.Combine(DiagnosticsDirectory, id + ".md");
+
+    /// <summary>Whether the page's title is <c># {id}: Removed</c>, which marks a diagnostic that no descriptor reports any more.</summary>
+    private static bool IsRemoved(string page) =>
+        File.ReadLines(page).FirstOrDefault() == $"# {Path.GetFileNameWithoutExtension(page)}: Removed";
 
     /// <summary>The <c>Error</c> tasks with a VG code in the packages' MSBuild files, such as VGT1001.</summary>
     private static List<(string Id, string HelpLink, string File)> BuildErrors() =>

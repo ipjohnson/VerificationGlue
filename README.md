@@ -6,13 +6,17 @@
 
 Write the C# condition you expect to be true. When it fails, see the values that made it fail.
 
-Call `Verify(() => order.Total == 30)` on an order with a total of 40 and you get:
+Write `Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3)` in a `[Verify]` method, call it with an order that ships standard, and you get:
 
 ```text
-Verify failed: order.Total == 30
-  order.Total → 40
-  order       → Order { Id = 7, Total = 40 }
-  at OrderTests.cs:51
+Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
+  order.Shipping.StartsWith("express") → false
+  order.Shipping                       → "standard"
+  order                                → order 7
+  order.Lines.Count < 3                → <not evaluated>
+  order.Lines.Count                    → <not evaluated>
+  order.Lines                          → <not evaluated>
+  at Tier3Messages.cs:25
 ```
 
 Use Verify in your existing test framework. The failure message also includes source information under Native AOT. [Write your first check](docs/guide/getting-started-verify.md) · [Read a failure message](docs/guide/messages.md)

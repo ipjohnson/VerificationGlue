@@ -14,27 +14,6 @@ Each call gets the best message its call site allows. The [messages page](messag
 
 Each tier needs nothing beyond the package. Tier 3 is on unless the project sets `VerificationGlueRewrite` to `false`.
 
-## Get values in any method with a lambda
-
-Write the condition as a lambda to get the value of each part without tier 3:
-
-```cs
-Verify(() => order.Shipping.StartsWith("express") && order.Lines.Count < 3);
-Check(() => order.Total == 40);
-```
-
-The generator writes a check for each call. The check reads the variables the lambda captured from the delegate, then runs the lambda's body once with each part kept in a local, as a tier 3 copy does. The message lists the same values as tier 3. The [messages page](messages.md#a-lambda-values-in-any-method) shows it.
-
-This works in any method, including a test body in xunit, NUnit, MSTest and TUnit, which tier 3 cannot reach. It needs no `[Verify]` and no `partial`, and it works with `VerificationGlueRewrite` set to `false`. Under Native AOT the check keeps the captured fields itself, so the project needs no trimming settings.
-
-The lambda form has these limits:
-
-- The body must be one expression. A block body gives the tier 2 message.
-- When the body uses something the check cannot reach, the call gives the tier 2 message. This happens for a local function, a private nested type, a variable whose type is a type parameter or an anonymous type, a write to a captured variable, and `base`. Private fields, properties and methods of the type work.
-- `Verify(() => ...)` returns nothing, so `.Because(...)` does not apply. Use an interpolated message with `Verify(condition, $"...")` for a reason.
-- `Verify(() => order != null)` does not tell the compiler that `order` is not null afterwards. Use `NotNull(order)` for that.
-- The lambda itself runs only when the check cannot read its closure. Otherwise the check runs a copy of the body, which `#line` maps to the line of the call.
-
 ## Get values with tier 3
 
 Tier 3 is on by default. Mark each method whose checks should report values with `[Verify]`, and make every type that contains it `partial`:
@@ -93,7 +72,7 @@ The copy runs only when something calls it.
 | A TUnit test method marked `[Verify]` | The original, because TUnit calls it from code that its own generator writes, and the VerificationGlue generator cannot see that code. Its checks give tier 2 messages. |
 | A `[VerifyTest]` method in `VerificationGlue.Tests` | The copy, because the runner calls it directly |
 
-In xunit, NUnit, MSTest and TUnit, write the checks that need values in the test body as `Verify(() => ...)`, or put them in a `[Verify]` helper and call it from the test. A `Verify(condition)` in the test body itself gets tier 2. `CheckAndTierTests.cs` in each of `samples/VerifyInXunit`, `samples/VerifyInNUnit`, `samples/VerifyInMSTest` and `samples/VerifyInTUnit` checks both cases.
+In xunit, NUnit, MSTest and TUnit, put the checks that need values in a `[Verify]` helper and call it from the test. A `Verify(condition)` in the test body itself gets tier 2. `CheckAndTierTests.cs` in each of `samples/VerifyInXunit`, `samples/VerifyInNUnit`, `samples/VerifyInMSTest` and `samples/VerifyInTUnit` checks both cases.
 
 ## Values that are not captured
 
@@ -116,11 +95,11 @@ Analyzer [VG0013](../diagnostics/VG0013.md) reports each `Verify` and `Check` ca
 </PropertyGroup>
 ```
 
-The project then builds only when each `Verify(condition)`, `Verify(condition, $"...")`, `Check(condition)`, `Verify(() => ...)` and `Check(() => ...)` call lists values or carries a suppression. `VerificationGlueTierSeverity` also takes `info` and `error`. Its default, `none`, reports nothing.
+The project then builds only when each `Verify(condition)`, `Verify(condition, $"...")` and `Check(condition)` call lists values or carries a suppression. `VerificationGlueTierSeverity` also takes `info` and `error`. Its default, `none`, reports nothing.
 
-A call passes when tier 3 rewrites it in a method whose copy runs, or when it is a lambda call whose generated check reads the values. For any other call, VG0013 names the reason, such as a test method that the framework runs, a method without `[Verify]`, a call inside a lambda, or `VerificationGlueRewrite` set to `false`. Where `Verify(() => condition)` would work, VG0013 offers the code fix that writes it, and [VG0009](../diagnostics/VG0009.md) does not report the same call.
+A call passes when tier 3 rewrites it in a method whose copy runs. For any other call, VG0013 names the reason, such as a test method that the framework runs, a method without `[Verify]`, a call inside a lambda, or `VerificationGlueRewrite` set to `false`.
 
-Some calls cannot get values in any form. In a test method that the framework runs, a condition that awaits, reads a `Span<T>`, or narrows a value to not null for later lines cannot become a lambda. VG0013 reports these calls too. Suppress it for each one with `#pragma warning disable VG0013`, and say why in a comment. [VG0013](../diagnostics/VG0013.md#when-to-suppress-it) shows an example.
+To keep a check in the test body on purpose, suppress VG0013 for it with `#pragma warning disable VG0013`, and say why in a comment. [VG0013](../diagnostics/VG0013.md#when-to-suppress-it) shows an example.
 
 ## Turn tier 3 off
 
