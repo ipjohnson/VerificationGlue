@@ -24,7 +24,8 @@ Verify(order.Lines.All(line => line.Quantity > 0));                         // n
 Under any test framework, a failed check throws a `VerifyException` whose message is the `check` section of the record:
 
 ```text
-check     order.Total.Should().Be(30)           tests/Shop.Tests/OrderTests.cs:14
+check     order.Total.Should().Be(30)
+at        tests/Shop.Tests/OrderTests.cs:14
 actual    order.Total = 27
 expected  30
 because   a refund restores the total
