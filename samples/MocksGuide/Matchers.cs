@@ -97,6 +97,43 @@ public class Matchers
     }
 
     [Fact]
+    public void Span_arguments()
+    {
+        var tokenizer = Mock.Of<ITokenizer>();
+
+        #region mocks-matchers-span
+        tokenizer.Count("one").Returns(1);
+        tokenizer.Setup().Count(SpanArg<char>.Is(text => text.IndexOf(' ') >= 0)).Returns(2);
+
+        Verify(tokenizer.Count("one") == 1);
+        Verify(tokenizer.Count("one two") == 2);
+        Verify(tokenizer.Count("three") == 0);
+        Verify(tokenizer.Calls().Count(SpanArg<char>.Is("one")) == 1);
+        #endregion
+    }
+
+    [Fact]
+    public void A_response_writes_into_a_span_argument()
+    {
+        var tokenizer = Mock.Of<ITokenizer>();
+
+        #region mocks-matchers-span-write
+        tokenizer.Setup().TryWrite(SpanArg<char>.Any(), Arg<int>.Any()).Returns(call =>
+        {
+            "ok".CopyTo(call.ArgAt<char[]>(0));
+            call[1] = 2;
+            return true;
+        });
+
+        Span<char> buffer = stackalloc char[8];
+        var wrote = tokenizer.TryWrite(buffer, out var written);
+
+        Verify(wrote);
+        Verify(new string(buffer[..written]) == "ok");
+        #endregion
+    }
+
+    [Fact]
     public void Matchers_in_checks()
     {
         var calc = Mock.Of<ICalculator>();

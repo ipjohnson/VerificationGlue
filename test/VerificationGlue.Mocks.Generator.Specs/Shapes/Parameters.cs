@@ -1,7 +1,7 @@
 // case: mocks-shape-0003
 // layer: shape
 // origin: mocks.md, in, ref readonly, params and optional parameters
-// expect: VGM0003
+// expect: pass
 
 using System;
 using System.Collections.Generic;

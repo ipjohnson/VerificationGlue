@@ -328,6 +328,22 @@ public sealed class MockAdapter
     public static IAsyncEnumerable<T> EmptyAsyncEnumerable<T>() => EmptyAsync<T>.Instance;
 
     /// <summary>
+    /// Copies the items of <paramref name="copy"/> into <paramref name="destination"/>. A generated
+    /// member passes a <see cref="Span{T}"/> argument to the adapter as a copy in a new array, which a
+    /// response or callback can write to or replace, and calls this after the call to write the items
+    /// back into the caller's span. Items past the end of the span are dropped.
+    /// </summary>
+    /// <param name="copy">The argument after the call: the array, a replacement array, or null.</param>
+    /// <param name="destination">The caller's span.</param>
+    public static void CopyBack<T>(object? copy, Span<T> destination)
+    {
+        if (copy is T[] items)
+        {
+            items.AsSpan(0, Math.Min(items.Length, destination.Length)).CopyTo(destination);
+        }
+    }
+
+    /// <summary>
     /// A property or indexer setter. The recorded arguments are the index arguments followed by the
     /// value. A recorded set makes the getter return the value for the same index arguments.
     /// </summary>

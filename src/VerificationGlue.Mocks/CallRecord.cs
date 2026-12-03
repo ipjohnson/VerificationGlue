@@ -35,7 +35,23 @@ public sealed record CallRecord(int MemberId, string MemberName, IReadOnlyList<T
     {
         foreach (var value in values)
         {
-            yield return value?.ToString() ?? "null";
+            yield return Text(value);
+        }
+    }
+
+    /// <summary>A value as a message shows it. A one-dimensional array, which is also how a span argument is recorded, shows its items.</summary>
+    internal static string Text(object? value) => value switch
+    {
+        null => "null",
+        Array { Rank: 1 } array => "[" + string.Join(", ", Items(array)) + "]",
+        _ => value.ToString() ?? "",
+    };
+
+    private static IEnumerable<string> Items(Array array)
+    {
+        foreach (var item in array)
+        {
+            yield return Text(item);
         }
     }
 }

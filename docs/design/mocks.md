@@ -87,6 +87,7 @@ internal sealed class Contracts_ICalculator_Mock : ICalculator, IMock
 - The adapter method is chosen from the return type: `Call<T>`, `CallVoid`, `CallTask`, `CallTask<T>`, `CallValueTask<T>`, and `CallMock<T>` for a return type that gets a recursive mock. Auto-values need no reflection as a result.
 - A member that returns a one-dimensional array, a collection type from `System.Collections.Generic` or `IAsyncEnumerable<T>`, directly or in a `Task<T>` or `ValueTask<T>`, passes a factory for its empty value to the `Call<T>`, `CallTask<T>` or `CallValueTask<T>` overload that takes one. The generator writes `Array.Empty<T>()` for an array and the read-only sequence interfaces, a new `List<T>`, `HashSet<T>` or `Dictionary<TKey, TValue>` for the mutable ones, and `MockAdapter.EmptyAsyncEnumerable<T>()` for an async sequence. The adapter keeps the value for the arguments of the call, as it keeps a recursive mock, so an item added to it stays. A by-ref return, a multidimensional array and a collection of a ref struct keep `default`.
 - `ref` and `out` values are written back from the argument array.
+- A `Span<T>` or `ReadOnlySpan<T>` argument goes into the argument array as a copy in a `T[]`. After the call, `MockAdapter.CopyBack` copies the items of a `Span<T>` argument's array back into the caller's span, and a `ref` or `out` span parameter takes the array. A member that returns a span calls `Call<T[]>`, and the array converts to the span. See [Span members](#span-members).
 - Events use a typed delegate field and the generated accessors.
 - Members are implemented explicitly, so name collisions between inherited interfaces do not matter.
 
@@ -181,7 +182,7 @@ Verify(calc.Calls().Reset() == 0);
 How it works:
 
 - `Setup()` and `Calls()` are generated extension methods on the mocked type, for example `ICalculator`, in the `VerificationGlue.Mocks` namespace. They return classes named after the mock class, such as `Contracts_ICalculator_Setup` and `Contracts_ICalculator_Calls`, generated in the mock's file.
-- Each member on those types takes `Arg<T>` for each parameter. `Arg<T>` is a struct with an implicit conversion from `T`, so `1` becomes an exact match and `Arg<int>.Any()` becomes a wildcard. Each matcher arrives as its own argument, so its position is known with no interceptor. C# applies no user-defined conversion from an interface type, so an exact match on an interface-typed parameter is written `Arg<IClock>.Is(clock)`.
+- Each member on those types takes `Arg<T>` for each parameter. `Arg<T>` is a struct with an implicit conversion from `T`, so `1` becomes an exact match and `Arg<int>.Any()` becomes a wildcard. Each matcher arrives as its own argument, so its position is known with no interceptor. C# applies no user-defined conversion from an interface type, so an exact match on an interface-typed parameter is written `Arg<IClock>.Is(clock)`. A `Span<T>` or `ReadOnlySpan<T>` parameter takes `SpanArg<T>` instead, and a member that returns a span gets `MockSetup<T[]>`.
 - The surface has a member for each method, and for each property and indexer with a getter. It leaves out events, members that throw (VGM0003), members with a pointer type, and a member whose C# signature an earlier one already has, such as `M(int)` after `M(out int)`. For a class mock it has the protected members too, because it reaches each member through the adapter and does not call it. It leaves out a member whose signature has a type the test assembly cannot name, such as a protected nested type.
 - `Setup()` members return a typed builder, `MockSetup<int>` for `Add`, with `Returns`, `Throws` and `Does`. A `void` member returns `MockSetup`, with `Throws` and `Does`. The value type is checked at compile time, and `Returns(25)` on a `Task<int>` member wraps the value.
 - `Calls()` members return `CallCount`, the number of matching recorded calls, which compares with `int` through `==`, `!=`, `<`, `<=`, `>` and `>=`, so verification is a plain `Verify`. Its `ToString` lists up to 10 recorded calls to that member, such as `0 (Add received 2 calls: Add(3, 4), Add(5, 6))`, so a failed tier 3 `Verify` shows what the mock did receive. The failure text is checked through `samples/Messages` before the type is frozen in `PublicAPI.Shipped.txt`.
@@ -245,6 +246,24 @@ A class mock calls the base member for every virtual member that has not been se
 - An NSubstitute-style setup with plain arguments, such as `taxes.TaxOn(100m).Returns(5m)`, runs the base member once, because the setup statement calls the member. NSubstitute's `ForPartsOf` does the same. The typed `Setup()` does not call the member.
 - The mock overrides each abstract, virtual or non-sealed override member that the test project can override, including protected ones. A test sets up and counts a protected member through `Setup()` and `Calls()`, because it cannot call one. It leaves out members of `object` and their overrides, so a mock keeps its own equality and text. An abstract member the project cannot override, a record, and a class with no callable constructor are VGM0001.
 
+### Span members
+
+Decision: a `Span<T>` or `ReadOnlySpan<T>` travels through the uniform `MockAdapter.Call` path as a copy in a `T[]`. There is no second, typed path.
+
+A `ref struct` cannot be boxed into the argument array. ipjohnson/VerificationGlue#246 proposed a typed path beside it, with a matcher and a handler delegate per member, as Rocks and Mockolate do. `spikes/mock-span` showed that shape works. A copy gives the same behaviour with no second path through the adapter. `Received`, `When`, `Received.InOrder`, unused-setup checks, class mocks, delegate mocks and mocks of several interfaces work for span members with no change:
+
+- The generated member puts `span.ToArray()` in the argument array. Setups, callbacks and the call record see that array.
+- After the call, `MockAdapter.CopyBack` copies the array's items into a `Span<T>` argument. A response can write to the array or replace it. Items past the end of the caller's span are dropped. A `ref` or `out` span parameter takes the array.
+- A member that returns a span calls `Call<T[]>`. The setup holds the array, so writes to the returned span reach it. An unconfigured member returns an empty span.
+- The typed surface takes `SpanArg<T>`, which matches by items or by a `SpanPredicate<T>`. The spike's `Func<ReadOnlySpan<T>, bool>` does not compile on .NET 8, where `Func` has no `allows ref struct`, so the predicate is a delegate of its own.
+- The NSubstitute style matches a span argument by its items. `Returns`, `ReturnsForAnyArgs` and `Throws` have overloads for a call that returns a span. `Arg.Any<T>()` returns `ref T`, so it has no span form, and a span matcher is in the typed surface only.
+
+The call record holds the same array a response wrote to, so a check of a `Span<T>` argument matches the written items.
+
+Other `ref struct` types stay unsupported with VGM0003, because the mock cannot copy them. A span returned by reference and a method type parameter with `allows ref struct` stay unsupported too.
+
+The shape sweep found 8 `ref struct` members in 7 of 1,452 interfaces in the BCL and the top 100 packages. The 3 span members, in `ISpanFormattable`, `IUtf8SpanFormattable` and `IBufferWriter<T>`, now compile without VGM0003. The other 5 take `Utf8JsonReader` or a protobuf context by `ref`.
+
 ### Supported shapes
 
 | Shape | First release |
@@ -258,7 +277,8 @@ A class mock calls the base member for every virtual member that has not been se
 | Recursive mocks | Yes, to the configured depth |
 | Classes with virtual or abstract members | Yes, in Phase 3, calling the base by default, with constructor arguments. See [Class mocks](#class-mocks). |
 | Static abstract members, sealed types, structs | No. Error VGM0001. |
-| `ref struct` parameters | No in the first release. Warning VGM0003 and the member throws. See the open question. |
+| `Span<T>` and `ReadOnlySpan<T>` parameters, return values, properties and event arguments | Yes, as copies in arrays. See [Span members](#span-members). |
+| Other `ref struct` types, and a span returned by reference | No. Warning VGM0003 and the member throws. |
 | Pointer members | No. Warning VGM0003 and the member throws. A project without `AllowUnsafeBlocks` gets error VGM0001 for the type. |
 | A type nested in a generic type whose type arguments come from an extern-aliased assembly | No. Error VGM0001 for the mocked type, whether it is that type or names it in a member. This settles `CD-10` of the [hardening exercise](hardening.md#contract-decisions). |
 | `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs`, `ThrowsAsync` | Yes |
@@ -393,7 +413,7 @@ Each case file starts with a header:
 |---|---|---|
 | VGM0001 | Error | A type that cannot be mocked: sealed or static, a struct, a record, a class with no constructor the project can call, with static abstract members, with an abstract member the project cannot see or override, with pointer members in a project without `AllowUnsafeBlocks`, or naming a type nested in a generic type whose type arguments come from an extern-aliased assembly |
 | VGM0002 | Warning or Error | As a warning, an `Arg` matcher outside a mock call, or stored in a local. As an error, an NSubstitute-style `Arg` call passed to a `Setup()` or `Calls()` parameter |
-| VGM0003 | Warning | A member that cannot be mocked, such as one with a `ref struct` or pointer parameter |
+| VGM0003 | Warning | A member that cannot be mocked, such as one with a pointer parameter or a `ref struct` parameter other than a span |
 | VGM0004 | Warning | `Mock.Of<T>()` for a `T` that is not discovered anywhere |
 | VGM0005 | Error | `Returns`, `ReturnsForAnyArgs`, `Throws` or `ThrowsAsync` on an expression that is not a mock call, such as `"abc".Length.Returns(3)`, and a `Received` or `DidNotReceive` check, with or without `WithAnyArgs`, that no mock call follows directly |
 | VGM0006 | Error | A setup or check on a member a class mock does not override: not virtual or abstract, sealed, or a member of `object`, on a class that is not sealed |
@@ -485,7 +505,7 @@ Needs: Phase 1, and the issue mining from Phase 2 for the `ref struct` decision.
 - [x] Classes with virtual members, calling the base by default, and VGM0006. Constructor arguments and VGM0008 came with them. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/ClassMocks.cs`, and the shapes in `test/VerificationGlue.Mocks.Generator.Specs/Shapes/Classes.cs` and `ClassRefusals.cs`. `samples/MocksAot` runs class mocks under Native AOT and on the JIT in `eng/pack-and-consume.sh`.
 - [x] `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs` and `ThrowsAsync`.
 - [x] `Received.InOrder`, as [Order of calls across mocks](#order-of-calls-across-mocks) describes. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/InOrder.cs`, the comparison cases in `test/NSubstituteComparison/Cases/CallOrder.cs`, and the guide is [Check the order of calls across mocks](../guide/check-the-order-of-calls.md).
-- [ ] The `ref struct` decision below.
+- [x] The `ref struct` decision. [Span members](#span-members) records it. The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/Spans.cs`, the shapes in `test/VerificationGlue.Mocks.Generator.Specs/Shapes/RefStruct.cs`, and the guide is [Span arguments](../guide/arguments-and-matchers.md#span-arguments). `samples/MocksAot` runs the span members of `ISpanFormattable`, `IUtf8SpanFormattable` and `IBufferWriter<T>` under Native AOT.
 - [x] Pages: the guide [Mock a class](../guide/mock-a-class.md), `docs/diagnostics/VGM0006.md`, `docs/diagnostics/VGM0008.md`, and the class mock part of the generated-code page.
 - [ ] Pages: the migration guide from Moq.
 - [ ] Class-typed return types get recursive class mocks.
@@ -498,11 +518,4 @@ Needs: Phase 1, and the issue mining from Phase 2 for the `ref struct` decision.
 - GitHub code search was denied to the research session, so mining may need a credential or plain web reads.
 
 - Recursive generation can multiply the generated code for types with deep interface graphs. The depth limit and the shape sweep bound it.
-
-Open question: should `ref struct` parameters get a typed path?
-
-A `ref struct` such as `Span<T>` or `ReadOnlySpan<char>` cannot be boxed into the argument array, so the uniform `MockAdapter.Call` path cannot carry it. A typed path would pass such arguments to a generated per-member matcher instead, as Rocks and Mockolate do. It costs a second code path through the adapter and the generator.
-
-Recommendation: leave it out of the first release, which warns with VGM0003. The issue mining shows how often users of other libraries asked for it. Decide in phase 3 from that number and the sweep's.
-
-The shape sweep found 8 such members in 7 of 1,452 interfaces in the BCL and the top 100 packages. They include `ISpanFormattable.TryFormat` and `IBufferWriter<T>.GetSpan`.
+- Each call copies each span argument, as [Span members](#span-members) describes. A test that passes large spans pays for that copy.

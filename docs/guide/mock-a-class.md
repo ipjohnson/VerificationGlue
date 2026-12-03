@@ -212,7 +212,7 @@ report.Received(1).Describe("Sales");
 | A member that is not virtual, or a `sealed override` | Nothing. The class's code runs. |
 | `ToString`, `Equals`, `GetHashCode` and the other members of `object` | Nothing. The class's code runs. |
 | An internal virtual member of an assembly that grants the test project no `InternalsVisibleTo` | Nothing. The class's code runs. |
-| A member with a `ref struct` or pointer parameter | Overrides it with a member that throws `NotSupportedException`, and reports warning [VGM0003](../diagnostics/VGM0003.md). |
+| A member with a pointer parameter, or a `ref struct` parameter other than `Span<T>` and `ReadOnlySpan<T>` | Overrides it with a member that throws `NotSupportedException`, and reports warning [VGM0003](../diagnostics/VGM0003.md). |
 
 [VGM0001](../diagnostics/VGM0001.md) reports a class that cannot be mocked: a sealed or static class, a record, a class with no constructor the test project can call, and a class with an abstract member internal to another assembly.
 

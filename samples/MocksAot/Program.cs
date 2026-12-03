@@ -249,6 +249,8 @@ var flushable = (IFlushable)Mock.Of<IOrderStore, IAuditLog, IFlushable>();
 flushable.Flush();
 Check(flushable.Calls().Flush() == 1 && ((IAuditLog)flushable).Last == "", "Mock.Of<T1, T2, T3>() implements each interface");
 
+failures.AddRange(SpanFailures());
+
 foreach (var failure in failures)
 {
     Console.Error.WriteLine("MocksAot failed: " + failure);
@@ -265,6 +267,62 @@ static async Task<int> LoadAsync()
 
 static T Make<T>()
     where T : class => Mock.Of<T>();
+
+// The span members of ISpanFormattable, IUtf8SpanFormattable and IBufferWriter<T>. A span local cannot
+// live in the async top-level code, so these checks have a method of their own.
+static List<string> SpanFailures()
+{
+    var failures = new List<string>();
+
+    var number = Mock.Of<ISpanFormattable>();
+    number.Setup().TryFormat(SpanArg<char>.Any(), Arg<int>.Any(), SpanArg<char>.Is(format => format.SequenceEqual("N2")), Arg<IFormatProvider?>.Any())
+        .Returns(call =>
+        {
+            "42.00".CopyTo(call.ArgAt<char[]>(0));
+            call[1] = 5;
+            return true;
+        });
+    Span<char> chars = stackalloc char[16];
+    if (!number.TryFormat(chars, out var charsWritten, "N2", null) || !chars[..charsWritten].SequenceEqual("42.00"))
+    {
+        failures.Add("A setup with a span predicate writes into the caller's span of ISpanFormattable.TryFormat");
+    }
+
+    if (number.TryFormat(chars, out _, "X", null) || $"{number:N2}" != "42.00")
+    {
+        failures.Add("ISpanFormattable answers an unmatched format with false and string interpolation with the setup");
+    }
+
+    if (number.Calls().TryFormat(SpanArg<char>.Any(), Arg<int>.Any(), SpanArg<char>.Is("N2"), Arg<IFormatProvider?>.Any()) != 2)
+    {
+        failures.Add("Calls() counts the calls of ISpanFormattable.TryFormat by the content of a span");
+    }
+
+    var utf8 = Mock.Of<IUtf8SpanFormattable>();
+    utf8.TryFormat(default, out Arg.Any<int>(), default, null).ReturnsForAnyArgs(call =>
+    {
+        "hi"u8.CopyTo(call.ArgAt<byte[]>(0));
+        call[1] = 2;
+        return true;
+    });
+    Span<byte> bytes = stackalloc byte[8];
+    if (!utf8.TryFormat(bytes, out var bytesWritten, "G", null) || !bytes[..bytesWritten].SequenceEqual("hi"u8))
+    {
+        failures.Add("ReturnsForAnyArgs writes into the caller's span of IUtf8SpanFormattable.TryFormat");
+    }
+
+    var writer = Mock.Of<System.Buffers.IBufferWriter<byte>>();
+    var buffer = new byte[8];
+    writer.GetSpan(Arg.Any<int>()).Returns(buffer);
+    "abc"u8.CopyTo(writer.GetSpan(3));
+    writer.Advance(3);
+    if (!buffer.AsSpan(0, 3).SequenceEqual("abc"u8) || writer.Calls().Advance(3) != 1)
+    {
+        failures.Add("GetSpan of IBufferWriter<byte> returns a span over the array the setup holds");
+    }
+
+    return failures;
+}
 
 public interface ICalculator
 {

@@ -1,6 +1,6 @@
 # Arguments and matchers
 
-After reading this page you can match any value or a value that passes a test, set `out` arguments, read the arguments of a call, and use matchers in checks.
+After reading this page you can match any value or a value that passes a test, set `out` arguments, read the arguments of a call, match and write span arguments, and use matchers in checks.
 
 ## Any and Is
 
@@ -97,6 +97,55 @@ Verify(calc.Add(3, 4) == 12);
 
 `When(...).Do(...)` and the typed `Does(...)` receive the same `CallInfo`.
 
+## Span arguments
+
+A mock supports a member with a `Span<T>` or `ReadOnlySpan<T>` parameter or return value. A plain argument matches a span with equal items. In the typed surface, a span parameter takes `SpanArg<T>`. Its matchers are `SpanArg<T>.Any()`, `SpanArg<T>.Is(predicate)` and `SpanArg<T>.Is(items)`, and an array converts to an exact match:
+
+<!-- snippet: mocks-matchers-span -->
+<a id='snippet-mocks-matchers-span'></a>
+```cs
+tokenizer.Count("one").Returns(1);
+tokenizer.Setup().Count(SpanArg<char>.Is(text => text.IndexOf(' ') >= 0)).Returns(2);
+
+Verify(tokenizer.Count("one") == 1);
+Verify(tokenizer.Count("one two") == 2);
+Verify(tokenizer.Count("three") == 0);
+Verify(tokenizer.Calls().Count(SpanArg<char>.Is("one")) == 1);
+```
+<sup><a href='/samples/MocksGuide/Matchers.cs#L104-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-span' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The predicate is a `SpanPredicate<T>`, which takes a `ReadOnlySpan<T>`. It compiles on .NET 8 as well as .NET 10. `Func<ReadOnlySpan<T>, bool>` does not compile on .NET 8, because `Func` accepts a `ref struct` type argument only from .NET 9.
+
+The mock passes each span argument to its setups as a copy in a `T[]`, and a response reads it with `ArgAt<T[]>(index)`. For a `Span<T>` parameter, the mock copies the array's items back into the caller's span after the call. A response can write to the array or put a new array in its place. Items past the end of the caller's span are dropped:
+
+<!-- snippet: mocks-matchers-span-write -->
+<a id='snippet-mocks-matchers-span-write'></a>
+```cs
+tokenizer.Setup().TryWrite(SpanArg<char>.Any(), Arg<int>.Any()).Returns(call =>
+{
+    "ok".CopyTo(call.ArgAt<char[]>(0));
+    call[1] = 2;
+    return true;
+});
+
+Span<char> buffer = stackalloc char[8];
+var wrote = tokenizer.TryWrite(buffer, out var written);
+
+Verify(wrote);
+Verify(new string(buffer[..written]) == "ok");
+```
+<sup><a href='/samples/MocksGuide/Matchers.cs#L120-L133' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-span-write' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A setup of a member that returns a span gives an array, such as `writer.GetSpan(Arg.Any<int>()).Returns(buffer)` for an `IBufferWriter<byte>`. The member returns a span over that array, so the code under test writes into `buffer`. An unconfigured member returns an empty span.
+
+The call record holds the array the response saw. A check of a `Span<T>` argument therefore matches the items a response wrote.
+
+The NSubstitute-style `Arg` matchers have no span form, because `Arg.Any<T>()` returns `ref T` and a span cannot be its type argument. Match a span with `SpanArg<T>` in the typed surface, or ignore the arguments with `ReturnsForAnyArgs` and `ReceivedWithAnyArgs`.
+
+A `ref struct` other than `Span<T>` and `ReadOnlySpan<T>`, and a span returned by reference, still cannot travel through the mock. [VGM0003](../diagnostics/VGM0003.md) reports such a member.
+
 ## Capture an argument with Arg.Do
 
 `Arg.Do<T>(action)` matches any value of `T`. Each later call that matches passes its argument to the action when the call is made. The call that holds `Arg.Do` is a setup, so it is not a received call:
@@ -131,5 +180,5 @@ Verify(seen.SequenceEqual([4]));
 calc.Received().Add(Arg.Is<int>(x => x > 0), 2);
 Verify(calc.Calls().Add(Arg<int>.Is(x => x > 0), 2) == 1);
 ```
-<sup><a href='/samples/MocksGuide/Matchers.cs#L105-L108' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-received' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/Matchers.cs#L142-L145' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-received' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

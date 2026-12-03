@@ -31,6 +31,9 @@ internal static class KnownTypes
     /// <summary><c>Arg&lt;T&gt;</c>, the parameter type of every typed setup member.</summary>
     public static ITypeDefinition ArgOf(ITypeDefinition type) => Generic("Arg", type);
 
+    /// <summary><c>SpanArg&lt;T&gt;</c>, the typed setup parameter for a <c>Span&lt;T&gt;</c> or <c>ReadOnlySpan&lt;T&gt;</c>.</summary>
+    public static ITypeDefinition SpanArgOf(ITypeDefinition item) => Generic("SpanArg", item);
+
     public static ITypeDefinition FuncOf(ITypeDefinition argument, ITypeDefinition result) =>
         new GenericTypeDefinition(TypeDefinitionEnum.ClassDefinition, "System", "Func", new[] { argument, result });
 

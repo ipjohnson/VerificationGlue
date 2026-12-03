@@ -7,12 +7,9 @@ namespace Hardening.Specs.ShapeConsumers;
 [Trait("Step", "3")]
 public class ParameterConsumerSpecs
 {
-    // ParamsSpan takes a ReadOnlySpan<int>, so it reports VGM0003 and throws. SHAPE-007 checks it.
-#pragma warning disable VGM0003
     [VerifyTest]
     public void Each_supported_parameter_modifier_passes_its_value_and_writes_back_out_and_ref([Mock] IParameters parameter) =>
         Paths.Each(Mock.Of<IParameters>(), parameter, mock =>
-#pragma warning restore VGM0003
         {
             var at = new DateTime(2026, 11, 20);
             var id = Guid.NewGuid();
@@ -30,6 +27,7 @@ public class ParameterConsumerSpecs
             mock.Params(1, 2, 3).Returns(6);
             mock.ParamsCollection(Arg.Any<IEnumerable<int>>()).Returns(info => info.ArgAt<IEnumerable<int>>(0).Sum());
             mock[1, "a", "b"].Returns(2);
+            mock.ParamsSpan(1, 2).Returns(3);
 
             Assert.True(mock.Out("seven", out var seven));
             Assert.Equal(7, seven);
@@ -55,7 +53,8 @@ public class ParameterConsumerSpecs
             mock.ScopedRef(ref scoped);
             mock.ScopedIn(2L);
             mock[3] = 4;
-            Assert.Throws<NotSupportedException>(() => mock.ParamsSpan(1, 2));
+            Assert.Equal(3, mock.ParamsSpan(1, 2));
+            Assert.Equal(0, mock.ParamsSpan(2, 1));
 
             mock.Received(1).In(at);
             mock.Received(1).RefReadonly(in id);
