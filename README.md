@@ -16,7 +16,7 @@ Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
   order.Lines.Count < 3                → <not evaluated>
   order.Lines.Count                    → <not evaluated>
   order.Lines                          → <not evaluated>
-  at Tier3Messages.cs:25
+  at Tier3Messages.cs:29
 ```
 
 Use Verify in your existing test framework. The failure message also includes source information under Native AOT. [Write your first check](docs/guide/getting-started-verify.md) · [Read a failure message](docs/guide/messages.md)
