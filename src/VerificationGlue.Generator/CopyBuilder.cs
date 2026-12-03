@@ -268,11 +268,7 @@ internal sealed class CopyBuilder
             case ExpressionStatementSyntax statement:
                 return Wrap(statement.Span, statement.Span, text => $"using ({enter}) {text}");
 
-            // The body of Verify(() => ...) can become a condition, so it takes the expression form.
-            case LambdaExpressionSyntax lambda when lambda.ExpressionBody == outer &&
-                                                    !(lambda.Parent is ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax owner } &&
-                                                      _model.GetSymbolInfo(owner, _token).Symbol is IMethodSymbol ownerMethod &&
-                                                      VerifyCalls.KindOf(ownerMethod) is CallKind.VerifyLambda or CallKind.CheckLambda):
+            case LambdaExpressionSyntax lambda when lambda.ExpressionBody == outer:
                 if (_model.GetTypeInfo(lambda, _token).ConvertedType is INamedTypeSymbol { Name: "Expression" } ||
                     _model.GetSymbolInfo(lambda, _token).Symbol is not IMethodSymbol function)
                 {
@@ -453,29 +449,13 @@ internal sealed class CopyBuilder
 
     /// <summary>
     /// The statement that tier 3 replaces for a call in a copied body, or null when the call keeps
-    /// its tier 2 form. A lambda's body is rewritten in place of the call unless it declares a
-    /// variable, which the method's scope could already hold. The call must be a <c>Verify</c> or <c>Check</c> statement outside lambdas
+    /// its tier 2 form. The call must be a <c>Verify</c> or <c>Check</c> statement outside lambdas
     /// and local functions, with its source text left to the compiler and, for a message, an
     /// interpolated string.
     /// </summary>
     public static SyntaxNode? Tier3Statement(InvocationExpressionSyntax invocation, CallKind kind, SyntaxNode body, IMethodSymbol method, out ExpressionSyntax condition)
     {
         condition = null!;
-        if (kind is CallKind.VerifyLambda or CallKind.CheckLambda)
-        {
-            if (VerifyCalls.RewritableStatement(invocation, body) is { } lambdaStatement &&
-                (lambdaStatement is not ArrowExpressionClauseSyntax || ReturnsNothing(method)) &&
-                VerifyCalls.Argument(invocation, VerifyCalls.ExpressionParameter, 2) is null &&
-                VerifyCalls.LambdaBody(VerifyCalls.Argument(invocation, VerifyCalls.ConditionParameter)) is { } lambdaBody &&
-                !lambdaBody.DescendantNodesAndSelf().Any(node => node is SingleVariableDesignationSyntax or QueryExpressionSyntax))
-            {
-                condition = lambdaBody;
-                return lambdaStatement;
-            }
-
-            return null;
-        }
-
         if (kind is CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check &&
             VerifyCalls.RewritableStatement(invocation, body) is { } statement &&
             (statement is not ArrowExpressionClauseSyntax || ReturnsNothing(method)) &&
@@ -629,15 +609,13 @@ internal sealed class CopyBuilder
             default:
             {
                 var condition = VerifyCalls.Argument(call, VerifyCalls.ConditionParameter)!;
-                var lambda = kind is CallKind.VerifyLambda or CallKind.CheckLambda;
                 var expression = VerifyCalls.Argument(call, VerifyCalls.ExpressionParameter, 2);
                 var userMessage = VerifyCalls.Argument(call, VerifyCalls.MessageParameter, 1);
-                var shown = lambda && VerifyCalls.LambdaBody(condition) is { } body ? body : condition;
-                var message = Shapes.Condition(shown, _model, _token);
-                var userArgument = userMessage is not null ? Render(userMessage.Span) + ", " : lambda ? "null, " : "";
+                var message = Shapes.Condition(condition, _model, _token);
+                var userArgument = userMessage is not null ? Render(userMessage.Span) + ", " : "";
                 return $"{Runtime}.{(VerifyCalls.IsCheck(kind) ? "Check" : "Verify")}({Render(condition.Span)}, " +
                        userArgument +
-                       $"{(expression is null ? Literal(shown.ToString()) : Render(expression.Span))}, {LiteralOrNull(message)}, {where})";
+                       $"{(expression is null ? Literal(condition.ToString()) : Render(expression.Span))}, {LiteralOrNull(message)}, {where})";
             }
         }
     }
