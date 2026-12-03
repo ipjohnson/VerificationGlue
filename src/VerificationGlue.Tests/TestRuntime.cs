@@ -421,7 +421,6 @@ public static class TestRuntime
     private static string Describe(TestParameter parameter) =>
         $"{(parameter.IsConstructorParameter ? "Constructor" : "Test")} parameter '{parameter.Name}' of type {parameter.TypeName}";
 
-    /// <summary>Disposes an instance that the runner created.</summary>
     /// <summary><paramref name="type"/> without its namespace, such as <c>FixtureAttribute&lt;SqlServer&gt;</c>.</summary>
     private static string ShortName(Type type)
     {
@@ -435,6 +434,7 @@ public static class TestRuntime
         return (tick < 0 ? name : name.Substring(0, tick)) + "<" + string.Join(",", Array.ConvertAll(type.GetGenericArguments(), ShortName)) + ">";
     }
 
+    /// <summary>Disposes an instance that the runner created.</summary>
     internal static ValueTask DisposeAsync(object instance)
     {
         if (instance is IAsyncDisposable asyncDisposable)
