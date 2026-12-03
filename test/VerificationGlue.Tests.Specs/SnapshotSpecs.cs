@@ -22,6 +22,21 @@ public class SnapshotSpecs
         "SnapshotTests.Stamped",
     ];
 
+    /// <summary>The display names of the fixture's SnapshotTests, which are explicit. Two rows of Labels have the same values.</summary>
+    internal static readonly string[] Explicit =
+    [
+        "Labels(qty: 1, item: \"pen\")",
+        "Labels(qty: 2, item: \"ink\")",
+        "Labels(qty: 1, item: \"pen\")",
+        "Invoices(customer: Customer { Name = ann, Total = 5 })",
+        "Invoices(customer: Customer { Name = bob, Total = 7 })",
+        "Invoices(customer: Customer { Name = cy, Total = 9 })",
+        "Receipts(payment: Payment { Method = card, Amount = 10 })",
+        "Receipts(payment: Payment { Method = cash, Amount = 20 })",
+        "Order_documents",
+        "Stamped",
+    ];
+
     private static readonly string[] CiVariables = ["CI", "TF_BUILD", "GITHUB_ACTIONS", "TEAMCITY_VERSION", "JENKINS_URL", "BUILDKITE"];
 
     [Fact]
