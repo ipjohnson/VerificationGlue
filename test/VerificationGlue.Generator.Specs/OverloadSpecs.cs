@@ -20,7 +20,14 @@ public class OverloadSpecs
     [Row("Check(x == 1)", "Check", "condition")]
     [Row("Check(x == 1, \"text\")", "Check", "condition, message")]
     [Row("Check(x == 1, expression: \"the total\")", "Check", "condition, expression")]
-    public void Each_call_shape_binds_its_arguments_to_the_named_parameters(string call, string kind, string parameters)
+    public void Each_call_shape_binds_its_arguments_to_the_named_parameters(string call, string kind, string parameters) =>
+        AssertBinding(call, kind, parameters);
+
+    /// <summary>
+    /// Compiles <paramref name="call"/> and checks the <see cref="CallKind"/> it gets and the parameters its
+    /// arguments bind to, in source order.
+    /// </summary>
+    public static void AssertBinding(string call, string kind, string parameters)
     {
         var compilation = GeneratorHarness.Compilation(("/repo/Project/Calls.cs", $$"""
             using static VerificationGlue.VerifySyntax;
