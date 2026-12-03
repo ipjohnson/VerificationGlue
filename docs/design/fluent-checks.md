@@ -190,14 +190,14 @@ The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tes
 
 | Part | Code generated | Added CPU seconds, one assembly | Measured or estimated |
 |---|---|---:|---|
-| `Should()` and the first set of calls | None | 6 | Measured, with a stand-in of about 40 lines for 37,008 fluent checks and 3,334 `Track` calls together ([section 7 of the report](../research/verify-build-cost.md#fluent-checks-and-track)). The stand-in had no real messages and one subject type per check method. |
-| The same, with every overload of the first set | None | up to 10 | Estimated. Each `Should()` call resolves among about 35 overloads in place of the stand-in's few, which costs more binding for each call. |
+| Fluent checks and `Track` calls, in the stand-in's call shape | None | 6 | Measured ([section 7 of the report](../research/verify-build-cost.md#fluent-checks-and-track)) for 37,008 checks and 3,334 `Track` calls in one build. The checks had the shape `That(order.Id).Is(1)`: a static method that takes the subject, then a check method. A stand-in class of about 40 lines supplied them, with caller-info attributes and no real messages. The 6 seconds include the `Track` calls, which [failure-record.md](failure-record.md#cold-build-cost) does not count again. |
+| `Should()` as an extension method and every overload of the first set | None | up to 10 for the checks and `Track` together | Estimated. No build has measured the `Should()` shape. Each `Should()` call is an extension method lookup among about 35 overloads in place of the stand-in's static method, which costs more binding for each call. |
 | `Verify(condition)` and the other calls that stay, with caller info | None | 0 | Estimated. The report's generator-off build compiles them today. Two more caller-info parameters add constants to each call. |
 | `Eventually` | None | 0 | Estimated. A call compiles as any method call, and the benchmark has none. |
 | Custom checks | None | 0 | Estimated. A custom check is the user's own method. |
 | VG0014 | None | under 0.5 | Estimated. The report measured 0.3 to 0.5 seconds for `VerifyAnalyzer`, which binds every `Verify` call. VG0014 binds only a call that matches its syntax. |
 
-The fluent checks add about 6 CPU seconds measured and up to 10 estimated, against 125 for tier 3. The record around them adds about 2 more, as [failure-record.md](failure-record.md#cold-build-cost) states.
+The fluent checks and the `Track` calls add 6 CPU seconds measured in the stand-in's call shape, and up to 10 estimated in the `Should()` shape, against 125 for tier 3. The rest of the record adds about 1.5 more, estimated, as [failure-record.md](failure-record.md#cold-build-cost) states.
 
 ## Delivery
 

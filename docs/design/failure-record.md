@@ -35,8 +35,8 @@ FAILED  Shop.OrderTests.A_refund_restores_the_total
   actual    order.Total = 27
   expected  30
   because   a refund restores the total
-  history   order.Total     30 at line 10, 27 at line 14
-            order.Discount  0 at line 10, 0.1 at line 14
+  history   order.Total     30 at line 9, 27 at line 14
+            order.Discount  0 at line 9, 0.1 at line 14
   tracked   order = { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] }   tracked at line 9
   class     _cart = { "Items": 2 }
   params    orders = OrderService (under test)    Shop
@@ -57,10 +57,16 @@ The JSON file holds the same sections with the larger limits of [Size limits](#s
       "subject": "order.Total", "actual": 27, "expected": 30, "because": "a refund restores the total"
     }
   ],
-  "history": [ { "object": "order", "path": "Total", "values": [ { "line": 10, "value": 30 }, { "line": 14, "value": 27 } ] } ],
+  "history": [
+    { "object": "order", "path": "Total", "values": [ { "line": 9, "value": 30 }, { "line": 14, "value": 27 } ] },
+    { "object": "order", "path": "Discount", "values": [ { "line": 9, "value": 0 }, { "line": 14, "value": 0.1 } ] }
+  ],
   "tracked": [ { "expression": "order", "line": 9, "value": { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] } } ],
   "class": { "_cart": { "Items": 2 } },
-  "params": [ { "name": "orders", "type": "Shop.OrderService", "underTest": true, "assembly": "Shop" } ],
+  "params": [
+    { "name": "orders", "type": "Shop.OrderService", "underTest": true, "assembly": "Shop" },
+    { "name": "clock", "type": "Shop.IClock", "mock": true }
+  ],
   "mocks": [ { "name": "clock", "type": "Shop.IClock", "members": [ { "member": "Now", "calls": 2, "lastReturned": "2026-11-17T09:00:00Z" } ] } ],
   "rerun": "dotnet run --project tests/Shop.Tests -- --filter-uid \"Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)\"",
   "cut": {}
@@ -76,7 +82,7 @@ A record has these sections in this order. A section with nothing to show is lef
 | 1 | `FAILED` | The test's display name, and `attempt 2 of 3` when the test has more than one attempt | The runner | `test` |
 | 2 | `check` | Each failed check of ours: its text, file and line, then `actual`, `expected`, `because` and `detail` lines. Failures that `Check` or `CheckEquivalent` recorded come in the order they failed, numbered `check 1 of 3`. | The `CheckFailure` of each `VerifyException`, from [fluent-checks.md](fluent-checks.md#the-failure-a-check-throws) | `checks` |
 | 3 | `message` or `error` | An exception that is not one of our checks. `message` is an assertion of another library, recognised by a type that implements an interface named `IAssertionException` or a type name that ends in `AssertionException`. `error` is any other exception. Each shows the type, the message, the inner exceptions' types and messages, and the first frames in the test's own files. | The runner | `exception` |
-| 4 | `history` | For each `TrackFully` object, each path whose value changed between checks, with the value at each check line | [`TrackFully`](#track-and-trackfully) | `history` |
+| 4 | `history` | For each `TrackFully` object, each path whose value changed between checks, with its value and the line of each kept snapshot | [`TrackFully`](#track-and-trackfully) | `history` |
 | 5 | `tracked` | Each object that `Track` or `TrackFully` recorded, as it is when the record is built, with the line that tracked it | [`Track`](#track-and-trackfully) | `tracked` |
 | 6 | `class` | The fields of the test class, then its static fields marked as shared | [The state of the test class](#the-state-of-the-test-class) | `class` |
 | 7 | `params` | The test method's parameters, then the class constructor's parameters | [What the runner already holds](#what-the-runner-already-holds) | `params` |
@@ -160,7 +166,7 @@ The JSON stays valid at every cut.
 | Member | Behaviour |
 |---|---|
 | `T Track<T>(T value, [CallerArgumentExpression(nameof(value))] string? expression = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)` | Adds the value, its source text and its line to the current `TestContext`, and returns the value. When the test passes, the cost is one list entry. When the record is built, it writes the value as it is then. |
-| `T TrackFully<T>(T value, ...)` with the same parameters | Does what `Track` does, and also writes the value at the call and after each of our checks that runs on the test's async flow, whether it passes or fails. A snapshot that equals the one before it is not kept. The record's `history` section shows each path whose value changed, with the value at each check line. |
+| `T TrackFully<T>(T value, ...)` with the same parameters | Does what `Track` does, and also writes the value at the call and after each of our checks that runs on the test's async flow, whether it passes or fails. A snapshot that equals the one before it is not kept. A kept snapshot is labelled with the line of the call or the check that took it. The record's `history` section shows each path whose value changed, with its value in each kept snapshot. A path that rule 6 of the JSON writers left out of a snapshot, because its value was null or default, is shown with that value. |
 
 Rules:
 
@@ -272,7 +278,7 @@ The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tes
 | Part | Code generated | Added CPU seconds, one assembly | Measured or estimated |
 |---|---|---:|---|
 | File, line and text of a check from caller-info attributes | None | 0 | Estimated. The generator-off build of the report already compiles every `Verify` call with `[CallerArgumentExpression]`. Two more caller-info parameters add constants to each call. |
-| `Track` calls | None for a call | 0.5 | Estimated. The report measured 6 CPU seconds for 37,008 fluent checks and 3,334 `Track` calls together, about 0.15 ms a call, and the benchmark has 3,334 `Track` calls. |
+| `Track` calls | None for a call | 0 beyond the fluent checks' 6 | Measured as part of the 6 CPU seconds in [fluent-checks.md](fluent-checks.md#cold-build-cost). The report measured 37,008 fluent checks and 3,334 `Track` calls in one build, so that figure already holds the `Track` calls. At the report's average of about 0.15 ms a call, they are about 0.5 of the 6. |
 | `TrackFully` | None beyond `Track` | 0 | Estimated. It compiles as `Track` does. Its cost is at run time, one write per object per check. |
 | Class state | One method for each test class | 0 on the benchmark, about 0.3 for 334 classes with fields | Estimated. The benchmark's test classes have no fields, so they get no method. Registration's generated code cost about 13 CPU seconds for 16,670 lambdas in the report, about 0.8 ms each, and one method per class is of that size. |
 | Finding the `Track` calls | None | 1.4 at most | Estimated. The report's `ToCall` transform took 62% of 25 generator seconds for 37,342 calls, about 0.4 ms a call with binding, and the benchmark has 3,334 `Track` calls. |
@@ -281,7 +287,7 @@ The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tes
 | What the runner already holds | None | 0 | Estimated. The runner reads parameters, mocks and fakes that registration and the mocks already describe. |
 | The record: sections, limits, JSON file, `--show-failure`, agent output | None. It is library code. | 0 | Estimated. |
 
-The record adds about 2 CPU seconds to one assembly, all estimated. The fluent checks themselves are in [fluent-checks.md](fluent-checks.md#cold-build-cost).
+Beyond the 6 CPU seconds of the fluent checks and the `Track` calls, the record adds about 1.5 CPU seconds to one assembly, all estimated. Most of that is finding the `Track` calls. The fluent checks themselves are in [fluent-checks.md](fluent-checks.md#cold-build-cost).
 
 To turn these estimates into measurements, `test/ColdBuild` gets a configuration that writes the same tests with fluent checks, one `Track` call per test and one field per test class, built with the registration generator of `VerificationGlue.Tests`. That configuration and its budget come with step 5 of the next star's order of work, and the budget is set as open decision 8 says.
 
