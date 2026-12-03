@@ -100,6 +100,35 @@ public class ShapeSpecs
         Assert.DoesNotContain("Token token", outcomes["Shapes.Classes.WithProtectedTypes"].Source);
     }
 
+    [VerifyTest]
+    public void The_typed_surface_of_a_class_mock_has_its_protected_members_unless_their_types_are_protected()
+    {
+        var outcomes = ShapeCase.Load("Classes.cs").Compile().Outcomes.ToDictionary(o => o.TypeName);
+
+        var everything = outcomes["Shapes.Classes.Everything"].Source!;
+        foreach (var name in new[] { "ProtectedAbstract", "ProtectedVirtual", "ProtectedInternal", "PrivateProtected" })
+        {
+            var parameters = name == "ProtectedAbstract" ? "(global::VerificationGlue.Mocks.Arg<int> value)" : "()";
+            Assert.Contains($"public global::VerificationGlue.Mocks.MockSetup<int> {name}{parameters}", everything);
+            Assert.Contains($"public global::VerificationGlue.Mocks.CallCount {name}{parameters}", everything);
+        }
+
+        Assert.Contains("public global::VerificationGlue.Mocks.MockSetup<int> ProtectedGetter", everything);
+
+        var handler = outcomes["System.Net.Http.HttpMessageHandler"].Source!;
+        Assert.Contains(
+            "public global::VerificationGlue.Mocks.MockSetup<global::System.Threading.Tasks.Task<global::System.Net.Http.HttpResponseMessage>> SendAsync(" +
+            "global::VerificationGlue.Mocks.Arg<global::System.Net.Http.HttpRequestMessage> request, " +
+            "global::VerificationGlue.Mocks.Arg<global::System.Threading.CancellationToken> cancellationToken)",
+            handler);
+        Assert.Contains("public global::VerificationGlue.Mocks.CallCount Send(", handler);
+
+        var withProtectedTypes = outcomes["Shapes.Classes.WithProtectedTypes"].Source!;
+        Assert.Contains("protected override global::Shapes.Classes.WithProtectedTypes.Token Make(", withProtectedTypes);
+        Assert.DoesNotContain("Arg<global::Shapes.Classes.WithProtectedTypes.Token>", withProtectedTypes);
+        Assert.DoesNotContain("MockSetup<global::Shapes.Classes.WithProtectedTypes.Token>", withProtectedTypes);
+    }
+
     private static string Reason(Dictionary<string, MockOutcome> outcomes, string typeName)
     {
         var message = Assert.Single(outcomes[typeName].Diagnostics, d => d.Id == "VGM0001").Message;

@@ -2,6 +2,8 @@
 
 Status: design. Parent: `docs/north-star.md`. Research: `docs/research/design-report.md`, sections 3 and 4.
 
+The next star replaces parts of this page. [The failure record](failure-record.md) replaces `[VerifyFormatter]` and the formatting of values. [Fluent checks](fluent-checks.md) replaces `Eventually` and `VerifyOutcome`, and removes `Verify(() => ...)` and `Check(() => ...)` by the owner's decision of 2026-12-03. The Phase 3 work for those three parts was cancelled on 2026-12-03, because each of them bound to a call site.
+
 ## What the user gets
 
 - `Verify(list.Count > 3)` fails with a message that names the expression, the file and line with the generator enabled, and captured sub-expression values when eligible tier 3 rewriting is enabled. Nobody writes the message by hand.
@@ -59,7 +61,7 @@ Verify(await repo.CountAsync() == 3);                    // await works inside V
 | `Check(bool, string? message = null, ...)` | Adds a failure to the current `VerifyScope`. With no scope it throws like `Verify`, so a failure is never lost. |
 | `Throws<T>(Action)`, `ThrowsAsync<T>(Func<Task>)` | Return the exception. A different exception type fails with that exception's type and message. `ThrowsAsync` treats an exception the action throws before it returns a task like one the task throws. A cancelled task throws `TaskCanceledException`, which passes for `T` of `OperationCanceledException` and fails otherwise. |
 | `Approx(double expected, double tolerance)` | A value whose `==` uses the tolerance. The explanation reports the difference. |
-| `Eventually(Func<bool>, TimeSpan)` | Polls until true or timeout. On timeout it fails with the condition's source text. Neither tier captures values inside the lambda, so it reports no values. |
+| `Eventually(Func<bool>, TimeSpan)` | Polls until true or timeout. On timeout it fails with the condition's source text. Neither tier captures values inside the lambda, so it reports no values. Replaced by [`Eventually` in fluent-checks.md](fluent-checks.md#polling-eventually). |
 | `VerifyScope.Begin()` | Opens a scope for `Check` outside `VerificationGlue.Tests`, which opens one per test. Disposing the scope throws one `VerifyException` listing every failure. The scope keeps every failure from child tasks and threads that run in parallel in its async context. Their order is not part of the contract (`CD-07`). When the scope ends because code in it threw, that exception is the `InnerException` of the scope's exception (`CD-06`). The scope records the newest exception thrown in its async context, and `Dispose` uses it only when `Marshal.GetExceptionPointers` shows an exception is passing through. Native AOT does not support that call, so there the scope's exception has no `InnerException`. |
 
 `Verify.Throws<T>` is not offered. A type named `Verify` cannot coexist with a `using static` method named `Verify` (CS0119, seen in the spike).
@@ -173,7 +175,7 @@ The generator knows the static types at each call site, so it picks an explanati
 - Collections that implement `ICollection` or `IReadOnlyCollection<T>` show up to 10 items. A lazy `IEnumerable` is not enumerated a second time. It shows its type name.
 - Records and types that override `ToString` use it. Other types show their type name, or a member dump the generator emits when the type is in the compilation.
 - Values are formatted on the failure path only, once per row, after the condition has run. A `ToString` that throws gives `<ToString threw FormatException>`, naming the exception's type, and the `VerifyException` still surfaces with the original condition (`CD-01`). A `ToString` that changes state runs only on that path, so the condition's captured values are the ones it ran with.
-- A static method marked `[VerifyFormatter]` with signature `static string Format(T value)` replaces the default for `T`. The generator binds it by static type at each capture site, so there is no registry.
+- A static method marked `[VerifyFormatter]` with signature `static string Format(T value)` replaces the default for `T`. The generator binds it by static type at each capture site, so there is no registry. Cancelled on 2026-12-03. [A writer of the user's own](failure-record.md#a-writer-of-the-users-own) replaces it.
 
 ### Custom verifiers
 
@@ -187,6 +189,8 @@ Verify(IsSorted(prices));
 
 `VerifyOutcome` converts implicitly to `bool`. An eligible helper marked `[Verify]` gets captured values from its own `Verify` calls when rewriting is enabled and its generated copy runs.
 
+`VerifyOutcome` was cancelled on 2026-12-03. [Custom checks](fluent-checks.md#custom-checks) replace it.
+
 ## Analyzers
 
 | ID | Severity | Reports |
@@ -199,7 +203,7 @@ Verify(IsSorted(prices));
 | VG0006 | Info | A sub-expression that cannot be captured |
 | VG0007 | Warning | `Check` in a method that returns before any scope can report, such as a `static` constructor |
 | VG0008 | Info | A method that is not rewritten because its file declares a `file` type |
-| VG0009 | Removed | Reserved. It is not reused for another diagnostic. |
+| VG0009 | Removed | Removed with the lambda form, which the owner removed on 2026-12-03. The ID is not reused for another diagnostic. |
 | VG0010 | Error | A `VerifyEquivalent` option that does not name a member the comparer reads |
 | VG0011 | Warning | A `VerifyEquivalent` type that the comparer cannot walk and compares with `Equals` |
 | VG0012 | Warning | A call of a `[VerifyHelper]` method that does not add its line to failures, such as a method group passed as a delegate |
@@ -344,8 +348,8 @@ When done, strings, collections and patterns get specific explanations.
 Needs: Phase 2.
 
 - [ ] The explanation table above.
-- [ ] Value formatting rules and `[VerifyFormatter]`.
-- [ ] `VerifyOutcome`, `Approx` and `Eventually`.
+- [ ] Value formatting rules and `[VerifyFormatter]`. Cancelled on 2026-12-03, replaced by [the JSON writers](failure-record.md#values-the-json-writers).
+- [ ] `VerifyOutcome`, `Approx` and `Eventually`. Cancelled on 2026-12-03, replaced by [custom checks](fluent-checks.md#custom-checks), `BeApproximately` and [`Eventually`](fluent-checks.md#polling-eventually) in fluent-checks.md.
 - [ ] Pages: the entries in `docs/guide/messages.md` for each explanation shape, the guides "Write a formatter" and "Write a custom verifier with `VerifyOutcome`", and the migration guides from FluentAssertions and Shouldly.
 
 ## Risks and open questions

@@ -13,28 +13,36 @@ namespace VerificationGlue.Tests.AspNetCore;
 /// <summary>
 /// Starts the app that <typeparamref name="TEntry"/> names: it calls the entry point on its own thread,
 /// adds TestServer, the test's overrides and a logger that writes to the test's output while the host
-/// builds, and returns when the app has started.
+/// builds, and returns when the app has started. The settings of the test's scopes, such as a fixture's
+/// connection string, reach the app's configuration after the <c>[AppSetting]</c> attributes.
 /// </summary>
 /// <typeparam name="TEntry">The app's entry type.</typeparam>
-public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap
+public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap, IReadsTestSettings
     where TEntry : IWebAppEntry
 {
     /// <summary>
     /// Starts the app for a test, or for a class or an assembly that shares it. A shared app reads the
-    /// attributes of its scope, which are the class's and the assembly's or the assembly's alone.
+    /// attributes, settings and overrides of its scope and the wider ones.
     /// </summary>
-    /// <param name="context">The scope, its attributes and the test's overrides.</param>
+    /// <param name="context">The scope, its attributes, the overrides and the settings.</param>
     public static async ValueTask<ITestContainer> BuildAsync(TestContainerContext context) =>
-        await StartAsync(context.Uid, context.Attributes, context.Overrides, context.Output, context.CancellationToken, shared: context.Scope.Kind != TestScopeKind.Test);
+        await StartAsync(context.Uid, context.Attributes, context.Overrides, context.Output, context.CancellationToken, shared: context.Scope.Kind != TestScopeKind.Test, settings: context.Settings);
 
     /// <summary>
-    /// Starts the app with the configuration that <paramref name="attributes"/> set, <paramref name="overrides"/>
-    /// and its log in <paramref name="output"/>.
+    /// Starts the app with the configuration that <paramref name="attributes"/> and then <paramref name="settings"/>
+    /// set, <paramref name="overrides"/> and its log in <paramref name="output"/>.
     /// </summary>
-    internal static async Task<WebAppContainer> StartAsync(string uid, IReadOnlyList<Attribute> attributes, IReadOnlyList<TestOverride> overrides, ITestOutput output, CancellationToken cancellationToken, bool shared = false)
+    internal static async Task<WebAppContainer> StartAsync(
+        string uid,
+        IReadOnlyList<Attribute> attributes,
+        IReadOnlyList<TestOverride> overrides,
+        ITestOutput output,
+        CancellationToken cancellationToken,
+        bool shared = false,
+        IReadOnlyList<KeyValuePair<string, string?>>? settings = null)
     {
         var clock = Stopwatch.StartNew();
-        var configuration = AppConfiguration.Read(attributes);
+        var configuration = AppConfiguration.Read(attributes, settings ?? []);
         var capture = new HostCapture(overrides, configuration.Settings, configuration.Kestrel, shared, output);
         var args = configuration.Arguments(TEntry.ApplicationName);
 

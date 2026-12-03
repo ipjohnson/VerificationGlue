@@ -89,6 +89,16 @@ public abstract class Shape
     public virtual string Describe() => Name + " with area " + Area();
 }
 
+/// <summary>An abstract class whose public member calls protected members, which a test cannot call.</summary>
+public abstract class Pipeline
+{
+    public int Run(int input) => Step(input) + Finish();
+
+    protected abstract int Step(int input);
+
+    protected virtual int Finish() => 1;
+}
+
 /// <summary>A class whose constructor throws after it made a virtual call.</summary>
 public class Guarded
 {
@@ -324,6 +334,60 @@ public class ClassMocks
         Assert.Equal(4d, square.Area());
         Assert.Equal(new[] { "flat" }, square.Tags);
         Assert.Equal("square with area 4", square.Describe());
+    }
+
+    [VerifyTest]
+    public void A_protected_member_is_set_up_with_Setup_and_counted_with_Calls()
+    {
+        var pipeline = Mock.Of<Pipeline>();
+
+        Assert.Equal(1, pipeline.Run(5));
+
+        pipeline.Setup().Step(5).Returns(10);
+        pipeline.Setup().Finish().Returns(2);
+
+        Assert.Equal(12, pipeline.Run(5));
+        Assert.Equal(2, pipeline.Run(6));
+        Assert.Equal(2, pipeline.Calls().Step(5).Count);
+        Assert.Equal(3, pipeline.Calls().Step(Arg<int>.Any()).Count);
+        Assert.Equal(3, pipeline.Calls().Finish().Count);
+        Assert.Equal("0 (Step received 3 calls: Step(5), Step(5), Step(6))", pipeline.Calls().Step(7).ToString());
+    }
+
+    [VerifyTest]
+    public void NoBase_answers_a_protected_virtual_member_with_an_auto_value()
+    {
+        var pipeline = Mock.Of<Pipeline>(MockOptions.NoBase);
+
+        Assert.Equal(0, pipeline.Run(5));
+        Assert.Equal(1, pipeline.Calls().Finish().Count);
+    }
+
+    [VerifyTest]
+    public async Task A_setup_on_HttpMessageHandler_SendAsync_answers_an_HttpClient()
+    {
+        var handler = Mock.Of<HttpMessageHandler>();
+        handler.Setup()
+            .SendAsync(Arg<HttpRequestMessage>.Is(request => request.RequestUri!.AbsolutePath == "/orders"), Arg<CancellationToken>.Any())
+            .Returns(new HttpResponseMessage(System.Net.HttpStatusCode.Created));
+        using var client = new HttpClient(handler);
+
+        var response = await client.PostAsync("https://shop.test/orders", null);
+
+        Assert.Equal(System.Net.HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(1, handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()).Count);
+        Assert.Equal(0, handler.Calls().SendAsync(Arg<HttpRequestMessage>.Is(request => request.Method == HttpMethod.Get), Arg<CancellationToken>.Any()).Count);
+    }
+
+    [VerifyTest]
+    public async Task HttpClient_throws_when_no_setup_answers_HttpMessageHandler_SendAsync()
+    {
+        var handler = Mock.Of<HttpMessageHandler>();
+        using var client = new HttpClient(handler);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.GetAsync("https://shop.test/orders"));
+
+        Assert.Equal(1, handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()).Count);
     }
 
     [VerifyTest]

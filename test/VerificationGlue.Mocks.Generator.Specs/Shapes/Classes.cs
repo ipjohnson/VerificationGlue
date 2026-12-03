@@ -43,6 +43,8 @@ public abstract class Everything
 
     public virtual int ProtectedSetter { get; protected set; }
 
+    public virtual int ProtectedGetter { protected get; set; }
+
     public virtual int PrivateSetter { get; private set; }
 
     public abstract string AbstractProperty { get; set; }

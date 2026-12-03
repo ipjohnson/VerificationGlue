@@ -10,6 +10,7 @@ public class RunnerSpecs
     [
         .. SkipWhenSpecs.Passing,
         .. UnusedSetupSpecs.Passing,
+        .. FixtureSpecs.Passing,
         "A_creates_an_instance",
         "B_sees_the_first_instance_disposed",
         "Gets_the_cancellation_token",
@@ -87,6 +88,7 @@ public class RunnerSpecs
     internal static readonly string[] Skipped =
     [
         .. SkipWhenSpecs.Skipped,
+        .. FixtureSpecs.Skipped,
         "Skips_when_the_condition_is_true",
         "Skips_unless_the_condition_is_true",
         "Skips_the_test",
@@ -129,6 +131,7 @@ public class RunnerSpecs
         "Instance_fails_to_dispose_after_the_skip",
         .. SkipWhenSpecs.Failing,
         .. UnusedSetupSpecs.Failing,
+        .. FixtureSpecs.Failing,
         "Adds_a_file_that_does_not_exist",
     ];
 

@@ -13,11 +13,11 @@ namespace VerificationGlue.Tests;
 public interface ITestContainerBootstrap
 {
     /// <summary>
-    /// Builds a container. For a test-scoped container, <paramref name="context"/> holds the test's
-    /// overrides, and the container must return each override's instance for its service type and key.
-    /// For a class or assembly container, it holds no overrides.
+    /// Builds a container. <paramref name="context"/> holds the overrides of the container's scope and of
+    /// every wider scope, the widest first, and the container must return each override's instance for its
+    /// service type and key. A later override for the same type and key wins.
     /// </summary>
-    /// <param name="context">The scope, its attributes and the overrides.</param>
+    /// <param name="context">The scope, its attributes, the overrides and the settings.</param>
     static abstract ValueTask<ITestContainer> BuildAsync(TestContainerContext context);
 }
 
@@ -26,6 +26,15 @@ public interface ITestContainerBootstrap
 /// may a test with overrides use a class or assembly container (VGT0008).
 /// </summary>
 public interface ISupportsChildOverrides
+{
+}
+
+/// <summary>
+/// Declares that a bootstrap applies <see cref="TestContainerContext.Settings"/> to the configuration of
+/// the container it builds. The runner fails a test whose scopes add settings when the bootstrap of its
+/// container does not implement it.
+/// </summary>
+public interface IReadsTestSettings
 {
 }
 
@@ -88,6 +97,7 @@ public sealed class TestContainerContext
         TestContext? test,
         IReadOnlyList<TestParameter> parameters,
         IReadOnlyList<TestOverride> overrides,
+        IReadOnlyList<KeyValuePair<string, string?>> settings,
         ITestContainer? parent,
         ITestOutput output,
         CancellationToken cancellationToken)
@@ -96,6 +106,7 @@ public sealed class TestContainerContext
         Test = test;
         Parameters = parameters;
         Overrides = overrides;
+        Settings = settings;
         Parent = parent;
         Output = output;
         CancellationToken = cancellationToken;
@@ -116,8 +127,19 @@ public sealed class TestContainerContext
     /// <summary>The constructor parameters and then the method parameters of the test, or none for a class or assembly container.</summary>
     public IReadOnlyList<TestParameter> Parameters { get; }
 
-    /// <summary>The overrides to register, in the order they were added.</summary>
+    /// <summary>
+    /// The overrides to register: those of the widest scope first, then of each narrower one, each in the
+    /// order they were added. The context of a child of a shared container holds the test's overrides alone,
+    /// because the parent has the wider ones.
+    /// </summary>
     public IReadOnlyList<TestOverride> Overrides { get; }
+
+    /// <summary>
+    /// The configuration settings to apply, in the same order as <see cref="Overrides"/>, so a later value
+    /// for a key wins. A bootstrap that applies them implements <see cref="IReadsTestSettings"/>. The context
+    /// of a child of a shared container holds none.
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<string, string?>> Settings { get; }
 
     /// <summary>The class or assembly container this one is a child of, or null.</summary>
     public ITestContainer? Parent { get; }
