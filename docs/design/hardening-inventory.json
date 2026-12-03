@@ -1386,6 +1386,26 @@
       ]
     },
     {
+      "id": "MOCK-060",
+      "contract": "Mock.Of<T>() of a delegate type returns a delegate whose calls Returns, Throws, When/Do, the Arg matchers, Received, DidNotReceive, Received.InOrder, ClearReceivedCalls and the typed Setup() and Calls() members set up and check, on the JIT and under Native AOT. VGM0001 does not report a delegate type, and constructor arguments for one report VGM0008.",
+      "source": "docs/guide/mock-a-delegate.md",
+      "support": "supported",
+      "dimensions": ["delegate: Func<T, TResult>, Action<T>, a declared delegate with ref, out and in parameters", "runtime: JIT, Native AOT"],
+      "evidence": [
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Delegates.cs#Delegates.Returns_answers_a_call_of_a_Func_and_leaves_other_arguments_unconfigured",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Delegates.cs#Delegates.Received_and_DidNotReceive_check_the_calls_of_an_Action",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Delegates.cs#Delegates.A_declared_delegate_sets_an_out_argument_from_a_Returns_factory",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Delegates.cs#Delegates.Received_InOrder_checks_delegate_and_interface_calls_together",
+        "test/VerificationGlue.Mocks.Generator.Specs/ShapeSpecs.cs#ShapeSpecs.A_delegate_mock_has_a_public_Invoke_and_a_Create_method_that_binds_a_delegate_to_it",
+        "test/VerificationGlue.Mocks.Generator.Specs/MockAnalyzerSpecs.cs#MockAnalyzerSpecs.A_delegate_mock_with_setups_matchers_and_checks_reports_nothing",
+        "test/VerificationGlue.Mocks.Generator.Specs/MockAnalyzerSpecs.cs#MockAnalyzerSpecs.Constructor_arguments_that_no_constructor_takes_report_VGM0008",
+        "samples/MocksGuide/Delegates.cs#Delegates.A_Func_returns_what_its_setup_says",
+        "samples/MocksGuide/Delegates.cs#Delegates.An_Action_is_checked_with_Received",
+        "samples/MocksGuide/Delegates.cs#Delegates.A_declared_delegate_sets_its_out_argument",
+        "samples/MocksAot/Program.cs"
+      ]
+    },
+    {
       "id": "SHAPE-001",
       "contract": "A mock compiles for inherited interfaces, overlapping names, overloads, generic constraints, nullability, properties, indexers, events, supported parameter modifiers, obsolete types, extern aliases and InternalsVisibleTo. Created through Mock.Of<T>(), a [Mock] parameter, MockRegistry.Create(Type) and a generic helper, it can be set up, called and checked.",
       "source": "docs/design/mocks-shape-sweep.md#triage",

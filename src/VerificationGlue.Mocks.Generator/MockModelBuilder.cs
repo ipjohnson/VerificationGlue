@@ -61,11 +61,18 @@ internal sealed class MockModelBuilder
         var mockName = MockName(type);
 
         var isClass = type.TypeKind == TypeKind.Class;
+        var isDelegate = type.TypeKind == TypeKind.Delegate;
         var refusal = Refusal(type, isOpen);
         var constructors = new List<ConstructorModel>();
         if (refusal == null && isClass)
         {
             refusal = AddClassMembers(type) ?? AddConstructors(type, constructors);
+        }
+        else if (refusal == null && isDelegate)
+        {
+            refusal = type.DelegateInvokeMethod is { } invoke
+                ? AddMethod(typeDefinition, invoke)
+                : "the type could not be found";
         }
         else if (refusal == null)
         {
@@ -124,7 +131,8 @@ internal sealed class MockModelBuilder
             _obsolete,
             constructors.ToArray(),
             isClass,
-            isClass && HasRequiredMembers(type));
+            isClass && HasRequiredMembers(type),
+            isDelegate);
     }
 
     /// <summary>
@@ -357,8 +365,8 @@ internal sealed class MockModelBuilder
             TypeKind.Class when type.IsSealed => "it is a sealed class, so the mock cannot derive from it",
             TypeKind.Class when type.IsRecord => "it is a record, and only a record can derive from a record",
             TypeKind.Class => null,
-            TypeKind.Delegate => "it is a delegate. Only interfaces and classes can be mocked",
-            _ => "only interfaces and classes can be mocked",
+            TypeKind.Delegate => null,
+            _ => "only interfaces, classes and delegates can be mocked",
         };
         if (classRefusal != null)
         {

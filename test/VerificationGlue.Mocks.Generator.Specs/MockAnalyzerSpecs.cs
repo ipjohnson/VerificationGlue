@@ -179,6 +179,7 @@ public class MockAnalyzerSpecs
                     Mock.Of<Priced>(MockOptions.NoBase);
                     Mock.Of<Priced>();
                     Mock.Of<ICalculator>(1);
+                    Mock.Of<Func<int, string>>("text");
                 }
             }
             """);
@@ -191,6 +192,7 @@ public class MockAnalyzerSpecs
                 $"VGM0008 line 29 'Mock.Of<Priced>(MockOptions.NoBase)': No constructor of 'Priced' takes the arguments (). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {Constructors}.",
                 $"VGM0008 line 30 'Mock.Of<Priced>()': No constructor of 'Priced' takes the arguments (). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {Constructors}.",
                 "VGM0008 line 31 'Mock.Of<ICalculator>(1)': 'ICalculator' is an interface, so its mock has no constructor and takes no constructor arguments",
+                "VGM0008 line 32 'Mock.Of<Func<int, string>>(\"text\")': 'System.Func<int, string>' is a delegate, so its mock has no constructor and takes no constructor arguments",
             ],
             diagnostics);
     }
@@ -469,6 +471,35 @@ public class MockAnalyzerSpecs
                 }
             }
             """);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_delegate_mock_with_setups_matchers_and_checks_reports_nothing(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public delegate int Parse(string text, out int consumed);
+
+            public class Tests
+            {
+                [Mock] public Action<string>? Log { get; set; }
+
+                public void Run()
+                {
+                    var format = Mock.Of<Func<int, string>>();
+                    format(Arg.Any<int>()).Returns("any");
+                    format.Invoke(Arg.Is<int>(x => x > 0)).Returns("positive");
+                    format.Received()(1);
+                    format.DidNotReceive().Invoke(Arg.Is(2));
+                    format.Setup().Invoke(Arg<int>.Any()).Returns("typed");
+
+                    var parse = Mock.Of<Parse>();
+                    parse("7", out Arg.Any<int>()).Returns(7);
+                    parse.ReceivedWithAnyArgs(1)("", out _);
+                }
+            }
+            """, generate: true);
 
         Assert.Empty(diagnostics);
     }
