@@ -108,9 +108,9 @@ public static class UnusedSetups
         var adapters = new List<MockAdapter>();
         foreach (var argument in arguments)
         {
-            if (argument is IMock mock && seen.Add(mock.Adapter))
+            if (MockAdapter.Find(argument) is { } adapter && seen.Add(adapter))
             {
-                adapters.Add(mock.Adapter);
+                adapters.Add(adapter);
             }
         }
 

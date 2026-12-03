@@ -29,14 +29,11 @@ public class RefConstructor
     public virtual int Value() => 0;
 }
 
-public delegate void Handler();
-
 public class MockTargets
 {
     public Record? Record;
     public PrivateConstructor? PrivateConstructor;
     public RefConstructor? RefConstructor;
-    public Handler? Handler;
     public System.DayOfWeek Day;
 
     // Refused: the internal abstract member cannot be overridden outside its assembly.

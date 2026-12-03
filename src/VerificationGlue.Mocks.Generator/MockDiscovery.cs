@@ -111,12 +111,14 @@ internal static class MockDiscovery
 
     /// <summary>
     /// A member a generated mock implements and records: an abstract or virtual instance member of an
-    /// interface, or an instance member of a class that a class mock overrides.
+    /// interface, an instance member of a class that a class mock overrides, or the <c>Invoke</c>
+    /// method of a delegate, which a call such as <c>format(1)</c> makes.
     /// </summary>
     public static bool IsMockableMember(ISymbol? member) => member switch
     {
         { IsStatic: false, ContainingType.TypeKind: TypeKind.Interface } => member.IsAbstract || member.IsVirtual,
         { IsStatic: false, ContainingType.TypeKind: TypeKind.Class } => IsOverridable(member),
+        IMethodSymbol { MethodKind: MethodKind.DelegateInvoke } => true,
         _ => false,
     };
 

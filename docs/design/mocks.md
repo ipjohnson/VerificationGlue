@@ -264,7 +264,8 @@ A class mock calls the base member for every virtual member that has not been se
 | `ReturnsForAnyArgs`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs`, `ThrowsAsync` | Yes |
 | `ClearReceivedCalls` | Yes. It keeps every setup. |
 | `Received.InOrder` | Yes, in Phase 3 |
-| Strict mode, delegates | Later |
+| Delegate types, such as `Func<int, string>`, `Action<string>` and a declared delegate | Yes. The mock is a delegate bound to a generated `Invoke` method. See [Mock a delegate](../guide/mock-a-delegate.md). |
+| Strict mode | Later |
 
 ## Use from other frameworks
 

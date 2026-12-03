@@ -20,7 +20,7 @@
 #      publishes under Native AOT with warnings as errors and runs. It checks each part of the NSubstitute-style
 #      setup and the typed surface, a check of an ILogger<T> with Arg.AnyType, and class mocks with
 #      their constructor arguments, base calls, calls from the base constructor, MockOptions.NoBase and
-#      the typed setup of protected members.
+#      the typed setup of protected members, and mocks of Func<int, string>, Action<string> and a declared delegate.
 #      The JIT build then runs the same checks;
 #   5. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as

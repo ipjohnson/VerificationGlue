@@ -198,6 +198,37 @@ using (var client = new HttpClient(handler))
 
 Check(handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()) == 1, "Calls() counts the calls to HttpMessageHandler.SendAsync");
 
+var format = Mock.Of<Func<int, string>>();
+format(1).Returns("one");
+format(Arg.Is<int>(value => value > 100)).Returns("many");
+Check(format(1) == "one" && format(101) == "many" && format(2) == "", "Returns on a Func<int, string> mock");
+format.Received(1)(1);
+format.DidNotReceive()(3);
+Fails<ReceivedCallsException>(() => format.Received()(4), "Received on a Func<int, string> call that was not made");
+format.Setup().Invoke(Arg<int>.Is(value => value < 0)).Returns("negative");
+Check(format(-1) == "negative" && format.Calls().Invoke(Arg<int>.Any()) == 4, "Setup() and Calls() on a Func<int, string> mock");
+
+var log = Mock.Of<Action<string>>();
+var logged = new List<string>();
+log.When(l => l(Arg.Any<string>())).Do(call => logged.Add((string)call[0]!));
+log("saved");
+log.Received(1)("saved");
+log.DidNotReceive()("deleted");
+Fails<ReceivedCallsException>(() => log.Received()("deleted"), "Received on an Action<string> call that was not made");
+Check(logged.SequenceEqual(["saved"]), "When/Do on an Action<string> mock");
+
+var parse = Mock.Of<ParseNumber>();
+parse("42", out Arg.Any<int>()).Returns(call =>
+{
+    call[1] = 2;
+    return 42;
+});
+Check(parse("42", out var consumed) == 42 && consumed == 2, "Returns with a factory that sets an out argument of a declared delegate");
+parse.Received(1)("42", out Arg.Any<int>());
+Check(MockRegistry.Create(typeof(Func<int, string>)) is Func<int, string>, "MockRegistry.Create(Type) for a delegate");
+object?[] delegateArguments = [1];
+Fails<ArgumentException>(() => Mock.Of<Action<string>>(delegateArguments), "A delegate mock refuses constructor arguments");
+
 foreach (var failure in failures)
 {
     Console.Error.WriteLine("MocksAot failed: " + failure);
@@ -253,6 +284,8 @@ public interface IClock
 {
     DateTime Now { get; }
 }
+
+public delegate int ParseNumber(string text, out int consumed);
 
 public class TaxTable(decimal rate)
 {
