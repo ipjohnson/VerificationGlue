@@ -173,7 +173,8 @@ internal sealed class MockModelBuilder
                     !member.IsAbstract,
                     member is IPropertySymbol { GetMethod: { } getter } ? AccessorAccess(getter, access) : null,
                     member is IPropertySymbol { SetMethod: { } setter } ? AccessorAccess(setter, access) : null,
-                    member is IPropertySymbol { IsRequired: true });
+                    member is IPropertySymbol { IsRequired: true },
+                    SignatureTypes(member).All(t => _compilation.IsSymbolAccessibleWithin(t, _compilation.Assembly)));
                 var refusal = member switch
                 {
                     IMethodSymbol method => AddMethod(contract, method),
@@ -274,6 +275,15 @@ internal sealed class MockModelBuilder
         accessor.DeclaredAccessibility == Accessibility.Private || Access(accessor) is not { } access ? "private" :
         access != propertyAccess ? access : null;
 
+
+    /// <summary>The return type and parameter types of a method or property, and the type of an event.</summary>
+    private static IEnumerable<ITypeSymbol> SignatureTypes(ISymbol member) => member switch
+    {
+        IMethodSymbol method => new[] { method.ReturnType }.Concat(method.Parameters.Select(p => p.Type)),
+        IPropertySymbol property => new[] { property.Type }.Concat(property.Parameters.Select(p => p.Type)),
+        IEventSymbol @event => new[] { @event.Type },
+        _ => Enumerable.Empty<ITypeSymbol>(),
+    };
 
     /// <summary>The key two members share when one overrides or hides the other by signature.</summary>
     private static string Signature(ISymbol member) => member switch

@@ -179,6 +179,25 @@ object?[] wrongArguments = [5];
 Fails<ArgumentException>(() => Mock.Of<TaxTable>(wrongArguments), "Arguments that no constructor takes");
 Check(MockRegistry.Create(typeof(Account)) is Account { Owner: "nobody" }, "MockRegistry.Create(Type) uses the parameterless constructor of a class");
 
+var pipeline = Mock.Of<Pipeline>();
+Check(pipeline.Run(5) == 1, "An unconfigured protected abstract member returns an auto-value and a protected virtual member calls the base member");
+pipeline.Setup().Step(5).Returns(10);
+pipeline.Setup().Finish().Returns(2);
+Check(pipeline.Run(5) == 12 && pipeline.Run(6) == 2, "Setup() on a protected abstract member and a protected virtual member");
+Check(pipeline.Calls().Step(5) == 2 && pipeline.Calls().Step(Arg<int>.Any()) == 3 && pipeline.Calls().Finish() == 3, "Calls() counts the calls to protected members");
+
+var handler = Mock.Of<HttpMessageHandler>();
+handler.Setup()
+    .SendAsync(Arg<HttpRequestMessage>.Is(request => request.RequestUri!.AbsolutePath == "/orders"), Arg<CancellationToken>.Any())
+    .Returns(new HttpResponseMessage(System.Net.HttpStatusCode.Created));
+using (var client = new HttpClient(handler))
+{
+    var response = await client.PostAsync("https://shop.test/orders", null);
+    Check(response.StatusCode == System.Net.HttpStatusCode.Created, "Setup() on HttpMessageHandler.SendAsync answers an HttpClient");
+}
+
+Check(handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()) == 1, "Calls() counts the calls to HttpMessageHandler.SendAsync");
+
 foreach (var failure in failures)
 {
     Console.Error.WriteLine("MocksAot failed: " + failure);
@@ -260,6 +279,15 @@ public abstract class Report
     public abstract int Rows();
 
     public virtual string Describe(string title) => title + " (" + Rows() + " rows)";
+}
+
+public abstract class Pipeline
+{
+    public int Run(int input) => Step(input) + Finish();
+
+    protected abstract int Step(int input);
+
+    protected virtual int Finish() => 1;
 }
 
 public class Account

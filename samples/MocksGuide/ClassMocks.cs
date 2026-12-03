@@ -1,3 +1,4 @@
+using System.Net;
 using VerificationGlue.Mocks;
 using Xunit;
 using static VerificationGlue.VerifySyntax;
@@ -73,6 +74,23 @@ public class ClassMocks
         Verify(taxes.Gross(100m) == 105m);
         Verify(taxes.Gross(50m) == 60m);
         Verify(taxes.Calls().TaxOn(Arg<decimal>.Any()) == 2);
+        #endregion
+    }
+
+    [Fact]
+    public async Task A_protected_member_is_set_up_with_Setup()
+    {
+        #region mocks-class-protected
+        var handler = Mock.Of<HttpMessageHandler>();
+        handler.Setup()
+            .SendAsync(Arg<HttpRequestMessage>.Is(request => request.RequestUri!.AbsolutePath == "/orders"), Arg<CancellationToken>.Any())
+            .Returns(new HttpResponseMessage(HttpStatusCode.Created));
+        using var client = new HttpClient(handler);
+
+        var response = await client.PostAsync("https://shop.test/orders", null, TestContext.Current.CancellationToken);
+
+        Verify(response.StatusCode == HttpStatusCode.Created);
+        Verify(handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()) == 1);
         #endregion
     }
 
