@@ -13,6 +13,34 @@ public class FixtureSpecs
         "SkippedFixtureTests", "ScopeValueTests", "RetriedFixtureTests",
     ];
 
+    internal static readonly string[] Passing =
+    [
+        "First_reads_the_assembly_server",
+        "Second_reads_the_assembly_server",
+        "Other_class_reads_the_assembly_server",
+        "Reads_the_class_database_setting",
+        "A_test_setting_replaces_the_class_setting",
+        "The_class_container_reads_the_class_setting",
+        "First_class_gets_the_shared_clock",
+        "Second_class_gets_the_same_clock",
+        "First_gets_its_own_database",
+        "Second_gets_its_own_database",
+        "Gets_a_new_test_fixture_on_each_attempt",
+        "A_test_scope_reads_the_class_value_and_its_own_wins",
+        "Settings_are_closed_once_the_test_runs",
+    ];
+
+    internal static readonly string[] Failing =
+    [
+        "Fails_when_a_test_setting_meets_a_shared_container",
+        "Fails_when_its_container_reads_no_settings",
+        "Fails_when_its_fixture_fails",
+        "Fails_with_the_kept_failure",
+        "GetValue_names_the_type_it_did_not_find",
+    ];
+
+    internal static readonly string[] Skipped = ["Is_skipped_when_its_fixture_skips"];
+
     private static readonly Dictionary<string, string> LogFixtures = new() { ["VG_FIXTURE_FIXTURES"] = "1" };
 
     private static readonly Lazy<TrxRun> Run = new(() => TrxReport.RunLogged(
