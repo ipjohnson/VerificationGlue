@@ -64,6 +64,7 @@ A source generator in the package writes the code that records the values, and t
 - [Failure messages](../../docs/guide/messages.md), the real output of each kind of failure, including a failure inside a `[VerifyHelper]` method, which names each line that called it.
 - [Compare two values with VerifyEquivalent](../../docs/guide/verify-equivalent.md), including arrays, lists, dictionaries and sets.
 - [Observe the events of a real object](../../docs/guide/observe-events.md) with `MonitorEvent`, and check how often each event was raised and with what arguments.
+- [Compare output with a reviewed snapshot](../../docs/guide/compare-with-a-snapshot.md) with `VerifySnapshot`, scrub values that change from run to run, and approve a change on purpose.
 - [Migrate from xunit Assert](../../docs/guide/migrate-from-xunit-assert.md).
 - [Generated interceptors](../../docs/guide/generated/interceptors.md) and [generated tier 3 copies](../../docs/guide/generated/rewritten-methods.md), the code the generator writes.
 - Diagnostics [VG0001](../../docs/diagnostics/VG0001.md) to [VG0013](../../docs/diagnostics/VG0013.md).

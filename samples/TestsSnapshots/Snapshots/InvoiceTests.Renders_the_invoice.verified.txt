@@ -1,0 +1,6 @@
+Invoice Guid_1
+Customer: Ada
+Issued: DateTime_1
+2 x pen at 1.50 = 3.00
+1 x ink at 4.00 = 4.00
+Total: 7.00

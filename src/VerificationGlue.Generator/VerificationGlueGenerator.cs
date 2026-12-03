@@ -60,13 +60,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
                     new EquatableArray<CallModel>(group.OrderBy(call => call.Line).ThenBy(call => call.Column).ToArray()))));
 
         context.RegisterSourceOutput(files, static (output, file) =>
-        {
-            output.AddSource(InterceptorEmitter.HintName(file.FilePath), InterceptorEmitter.Emit(file));
-            if (file.Calls.Any(LambdaEmitter.IsLambda))
-            {
-                output.AddSource(LambdaEmitter.HintName(file.FilePath), LambdaEmitter.Emit(file));
-            }
-        });
+            output.AddSource(InterceptorEmitter.HintName(file.FilePath), InterceptorEmitter.Emit(file)));
 
         var verifyMethods = context.SyntaxProvider.ForAttributeWithMetadataName(
             "VerificationGlue.VerifyAttribute",
@@ -131,22 +125,10 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
 
         var span = invocation.GetLocation().GetLineSpan();
         string? message = null;
-        LambdaModel? lambda = null;
         EquivalenceModel? equivalence = null;
         if (VerifyCalls.IsEquivalent(kind))
         {
             equivalence = EquivalenceBuilder.Build(method, syntax.SemanticModel.Compilation, VerifyCalls.Options(invocation, method), syntax.SemanticModel);
-        }
-        else if (kind is CallKind.VerifyLambda or CallKind.CheckLambda)
-        {
-            if (VerifyCalls.LambdaBody(VerifyCalls.Argument(invocation, VerifyCalls.ConditionParameter)) is { } body)
-            {
-                message = Shapes.Condition(body, syntax.SemanticModel, token);
-            }
-
-            var site = (span.StartLinePosition.Line + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + "_" +
-                       (span.StartLinePosition.Character + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            lambda = LambdaBuilder.Build(invocation, kind, syntax.SemanticModel, site, token);
         }
         else if (kind is CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check)
         {
@@ -178,7 +160,6 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             kind,
             message,
             inRunnerCopy,
-            lambda,
             equivalence);
     }
 

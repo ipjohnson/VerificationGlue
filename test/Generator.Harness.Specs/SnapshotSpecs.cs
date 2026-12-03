@@ -5,7 +5,7 @@ namespace Generator.Harness.Specs;
 public class SnapshotSpecs
 {
     [VerifyTest]
-    public void Mismatch_writes_the_received_file_and_names_the_first_different_line()
+    public void Mismatch_writes_the_received_file_and_shows_the_lines_that_differ()
     {
         // Accepting snapshots would overwrite this spec's verified file.
         if (Environment.GetEnvironmentVariable(Snapshot.AcceptVariable) == "1")
@@ -13,13 +13,17 @@ public class SnapshotSpecs
             return;
         }
 
-        var received = Path.Combine(ProjectDirectory(), "Snapshots", $"{nameof(SnapshotSpecs)}.{nameof(Mismatch_writes_the_received_file_and_names_the_first_different_line)}.received.txt");
+        var stem = Path.Combine(ProjectDirectory(), "Snapshots", $"{nameof(SnapshotSpecs)}.{nameof(Mismatch_writes_the_received_file_and_shows_the_lines_that_differ)}");
+        var received = stem + ".received.txt";
         try
         {
             var error = Assert.Throws<SnapshotMismatchException>(() =>
-                Snapshot.Match(typeof(SnapshotSpecs), nameof(Mismatch_writes_the_received_file_and_names_the_first_different_line), "first\nchanged\n"));
+                Snapshot.Match(typeof(SnapshotSpecs), nameof(Mismatch_writes_the_received_file_and_shows_the_lines_that_differ), "first\nchanged\n"));
 
-            Assert.Contains("Line 2: expected `second`, received `changed`.", error.Message, StringComparison.Ordinal);
+            Assert.Contains("the received text differs from the verified file", error.Message, StringComparison.Ordinal);
+            Assert.Contains("verified: " + stem + ".verified.txt", error.Message, StringComparison.Ordinal);
+            Assert.Contains("received: " + received, error.Message, StringComparison.Ordinal);
+            Assert.Contains("\n    @@ -1,2 +1,2 @@\n      first\n    - second\n    + changed\n", error.Message, StringComparison.Ordinal);
             Assert.Equal("first\nchanged\n", File.ReadAllText(received));
         }
         finally

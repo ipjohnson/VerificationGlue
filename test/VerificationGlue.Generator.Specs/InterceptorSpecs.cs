@@ -259,6 +259,42 @@ public class InterceptorSpecs
         Assert.Empty(result.GeneratedTrees);
     }
 
+    private const string LambdaSource = """
+        using static VerificationGlue.VerifySyntax;
+
+        namespace Sample;
+
+        public static partial class Lambdas
+        {
+            [VerificationGlue.Verify]
+            public static void M(int count)
+            {
+                Verify(() => count == 3);
+                Check(() => count == 3, "the count is wrong");
+            }
+        }
+        """;
+
+    [VerifyTest]
+    public void A_lambda_call_gets_no_interceptor()
+    {
+        var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, LambdaSource)), new VerificationGlueGenerator(), out _, rewrite: false);
+
+        Assert.Empty(result.GeneratedTrees);
+    }
+
+    [VerifyTest]
+    public void A_tier_3_copy_keeps_a_lambda_call_as_written()
+    {
+        var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, LambdaSource)), new VerificationGlueGenerator(), out var output, rewrite: true);
+
+        var copy = Assert.Single(result.GeneratedTrees).ToString();
+        Assert.Contains("Verify(() => count == 3);", copy, StringComparison.Ordinal);
+        Assert.Contains("Check(() => count == 3, \"the count is wrong\");", copy, StringComparison.Ordinal);
+        Assert.DoesNotContain("VerifyFailure", copy, StringComparison.Ordinal);
+        Assert.Empty(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error));
+    }
+
     [VerifyTest]
     [Row("/repo/Project/Tests/A.cs", "/repo/Project/", "Tests/A.cs")]
     [Row("/repo/Project/Tests/A.cs", "/repo/Project", "Tests/A.cs")]
