@@ -14,27 +14,6 @@ Each call gets the best message its call site allows. The [messages page](messag
 
 Each tier needs nothing beyond the package. Tier 3 is on unless the project sets `VerificationGlueRewrite` to `false`.
 
-## Get values in any method with a lambda
-
-Write the condition as a lambda to get the value of each part without tier 3:
-
-```cs
-Verify(() => order.Shipping.StartsWith("express") && order.Lines.Count < 3);
-Check(() => order.Total == 40);
-```
-
-The generator writes a check for each call. The check reads the variables the lambda captured from the delegate, then runs the lambda's body once with each part kept in a local, as a tier 3 copy does. The message lists the same values as tier 3. The [messages page](messages.md#a-lambda-values-in-any-method) shows it.
-
-This works in any method, including a test body in xunit, NUnit, MSTest and TUnit, which tier 3 cannot reach. It needs no `[Verify]` and no `partial`, and it works with `VerificationGlueRewrite` set to `false`. Under Native AOT the check keeps the captured fields itself, so the project needs no trimming settings.
-
-The lambda form has these limits:
-
-- The body must be one expression. A block body gives the tier 2 message.
-- When the body uses something the check cannot reach, the call gives the tier 2 message. This happens for a local function, a private nested type, a variable whose type is a type parameter or an anonymous type, a write to a captured variable, and `base`. Private fields, properties and methods of the type work.
-- `Verify(() => ...)` returns nothing, so `.Because(...)` does not apply. Use an interpolated message with `Verify(condition, $"...")` for a reason.
-- `Verify(() => order != null)` does not tell the compiler that `order` is not null afterwards. Use `NotNull(order)` for that.
-- The lambda itself runs only when the check cannot read its closure. Otherwise the check runs a copy of the body, which `#line` maps to the line of the call.
-
 ## Get values with tier 3
 
 Tier 3 is on by default. Mark each method whose checks should report values with `[Verify]`, and make every type that contains it `partial`:
@@ -48,7 +27,7 @@ public static void VerifyShipping(Order order)
     Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3);
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L21-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier3Messages.cs#L25-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A failed check in that method lists each value:

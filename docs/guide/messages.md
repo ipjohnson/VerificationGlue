@@ -324,7 +324,7 @@ public static void VerifyShipping(Order order)
     Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3);
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L21-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier3Messages.cs#L25-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier3-values -->
@@ -336,7 +336,57 @@ Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
   order.Lines.Count < 3                → <not evaluated>
   order.Lines.Count                    → <not evaluated>
   order.Lines                          → <not evaluated>
-  at Tier3Messages.cs:25
+  at Tier3Messages.cs:29
+```
+<!-- endMessage -->
+
+### Collection values
+
+A value that is a collection, such as an array, a list, a set, a queue or a dictionary, shows its count and its items. The items go on the same line when they fit, and one per line when they do not. The list stops after 10 items with `…`. A dictionary shows each key and its value. A collection inside a collection shows its items in brackets. A string shows as a string. The message reads the items when it is built, so a collection that the condition changed shows its items after the change.
+
+<!-- snippet: message-tier3-collection -->
+<a id='snippet-message-tier3-collection'></a>
+```cs
+[Verify]
+public static void VerifyNoProblems(List<string> problems)
+{
+    Verify(problems.Count == 0);
+}
+```
+<sup><a href='/samples/Messages/Tier3Messages.cs#L57-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-collection' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: tier3-collection -->
+```text
+Verify failed: problems.Count == 0
+  problems.Count → 2
+  problems       → 2 items
+                     "flowchart/a: box differs"
+                     "pie/b: missing label"
+  at Tier3Messages.cs:61
+```
+<!-- endMessage -->
+
+A sequence that is not a collection, such as the result of `Select` or a method that uses `yield`, is not read again, because reading it could run its code. It shows its type with a note. The runtime picks the type of a LINQ result, so the name can differ under Native AOT. This case passes `new[] { 30, 45 }.Select(total => total * 2)`:
+
+<!-- snippet: message-tier3-lazy -->
+<a id='snippet-message-tier3-lazy'></a>
+```cs
+[Verify]
+public static void VerifyNoTotals(IEnumerable<int> totals)
+{
+    Verify(totals.Count() == 0);
+}
+```
+<sup><a href='/samples/Messages/Tier3Messages.cs#L65-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-lazy' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: tier3-lazy -->
+```text
+Verify failed: totals.Count() == 0
+  totals.Count() → 2
+  totals         → ArraySelectIterator<Int32, Int32> (not read again, because reading it could run its code)
+  at Tier3Messages.cs:69
 ```
 <!-- endMessage -->
 
@@ -353,7 +403,7 @@ public static void VerifyDiscount(Order order, string? code)
     Verify(code != null && code.Length == 6 || order.Total > 100);
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L29-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-skipped' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier3Messages.cs#L33-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-skipped' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier3-skipped -->
@@ -367,7 +417,7 @@ Verify failed: code != null && code.Length == 6 || order.Total > 100
   order.Total > 100                → false
   order.Total                      → 30
   order                            → order 7
-  at Tier3Messages.cs:33
+  at Tier3Messages.cs:37
 ```
 <!-- endMessage -->
 
@@ -384,7 +434,7 @@ public static void VerifyTotal(Order order)
     Verify(order.Total - Discount(order) == 25).Because("orders over 20 get 10 off");
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L37-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-because' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier3Messages.cs#L41-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-because' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier3-because -->
@@ -395,7 +445,7 @@ Verify failed: order.Total - Discount(order) == 25
   order                         → order 7
   Discount(order)               → 0
   because orders over 20 get 10 off
-  at Tier3Messages.cs:41
+  at Tier3Messages.cs:45
 ```
 <!-- endMessage -->
 
@@ -412,7 +462,7 @@ public static void VerifyShape(Order order)
     Verify(order is { Total: > 50, Shipping: "express" });
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L45-L51' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-pattern' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier3Messages.cs#L49-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-pattern' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: tier3-pattern -->
@@ -421,7 +471,7 @@ Verify failed: order is { Total: > 50, Shipping: "express" }
   order          → order 7
   order.Total    → <unavailable>
   order.Shipping → <unavailable>
-  at Tier3Messages.cs:49
+  at Tier3Messages.cs:53
 ```
 <!-- endMessage -->
 
@@ -770,153 +820,6 @@ Verify failed: tags.Contains("express")
 
 Items print the way values do, and a list of items stops after 10 with `…`. Each sequence the lines read must be a collection, such as an array, a list or a set. A lazy sequence, such as the result of `Select`, would run its code again when read, so it gets no lines. The lines come only when the condition is one of these calls or comparisons as a whole, so `a.Count == 3 && ok` gets none.
 
-## A lambda: values in any method
-
-`Verify(() => ...)` and `Check(() => ...)` take the condition as a lambda. The generator writes a check for each call that reads the variables the lambda captured and runs the lambda's body once, keeping the value of each part. It works in any method, including a test body in xunit, NUnit, MSTest or TUnit. The method needs no `[Verify]`, its type needs no `partial`, and it works with `VerificationGlueRewrite` set to `false`.
-
-A string after the lambda, such as `Verify(() => order.Total == 40, "the discount was not applied")`, is a message. The failure shows it on a line after the values.
-
-### Values
-
-<!-- snippet: message-lambda-values -->
-<a id='snippet-message-lambda-values'></a>
-```cs
-var order = new Order(7, 30, "standard");
-Verify(() => order.Shipping.StartsWith("express") && order.Lines.Count < 3);
-```
-<sup><a href='/samples/Messages/LambdaMessages.cs#L17-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-lambda-values' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- message: lambda-values -->
-```text
-Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
-  order.Shipping.StartsWith("express") → false
-  order.Shipping                       → "standard"
-  order                                → order 7
-  order.Lines.Count < 3                → <not evaluated>
-  order.Lines.Count                    → <not evaluated>
-  order.Lines                          → <not evaluated>
-  at LambdaMessages.cs:19
-```
-<!-- endMessage -->
-
-### Collection values
-
-A value that is a collection, such as an array, a list, a set, a queue or a dictionary, shows its count and its items. This holds for `Verify(() => ...)`, `Check(() => ...)` and tier 3. The items go on the same line when they fit, and one per line when they do not. The list stops after 10 items with `…`. A dictionary shows each key and its value. A collection inside a collection shows its items in brackets. A string shows as a string. The message reads the items when it is built, so a collection that the condition changed shows its items after the change.
-
-<!-- snippet: message-lambda-collection -->
-<a id='snippet-message-lambda-collection'></a>
-```cs
-var problems = new List<string> { "flowchart/a: box differs", "pie/b: missing label" };
-Verify(() => problems.Count == 0);
-```
-<sup><a href='/samples/Messages/LambdaMessages.cs#L25-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-lambda-collection' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- message: lambda-collection -->
-```text
-Verify failed: problems.Count == 0
-  problems.Count → 2
-  problems       → 2 items
-                     "flowchart/a: box differs"
-                     "pie/b: missing label"
-  at LambdaMessages.cs:27
-```
-<!-- endMessage -->
-
-A sequence that is not a collection, such as the result of `Select` or a method that uses `yield`, is not read again, because reading it could run its code. It shows its type with a note. The runtime picks the type of a LINQ result, so the name can differ under Native AOT.
-
-<!-- snippet: message-lambda-lazy -->
-<a id='snippet-message-lambda-lazy'></a>
-```cs
-var totals = new[] { 30, 45 }.Select(total => total * 2);
-Verify(() => totals.Count() == 0);
-```
-<sup><a href='/samples/Messages/LambdaMessages.cs#L33-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-lambda-lazy' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- message: lambda-lazy -->
-```text
-Verify failed: totals.Count() == 0
-  totals.Count() → 2
-  totals         → ArraySelectIterator<Int32, Int32> (not read again, because reading it could run its code)
-  at LambdaMessages.cs:35
-```
-<!-- endMessage -->
-
-### Recognised shapes
-
-A failed `SequenceEqual`, `SetEquals`, `==` or `string.Equals` on two strings, or `Math.Abs(a - b) <= t` adds the same lines it adds at tier 3, as [Collections](#collections), [Strings](#strings) and [Tolerances](#tolerances) show. So do `Count`, `Any`, `Contains` and `All`. `Check(() => ...)` adds the same lines.
-
-<!-- snippet: message-lambda-sequence -->
-<a id='snippet-message-lambda-sequence'></a>
-```cs
-string[] a = ["x", "y", "z"];
-string[] b = ["x", "q", "z"];
-Verify(() => a.SequenceEqual(b));
-```
-<sup><a href='/samples/Messages/LambdaMessages.cs#L41-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-lambda-sequence' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- message: lambda-sequence -->
-```text
-Verify failed: a.SequenceEqual(b)
-  first difference at index 1: a has "y", b has "q"
-  a has 3 items, b has 3
-  a → 3 items: "x", "y", "z"
-  b → 3 items: "x", "q", "z"
-  at LambdaMessages.cs:44
-```
-<!-- endMessage -->
-
-### Members of the type
-
-The body can use the fields, properties and methods of the type it is in, including private ones.
-
-<!-- snippet: message-lambda-members -->
-<a id='snippet-message-lambda-members'></a>
-```cs
-private void VerifyTotal(int expected)
-{
-    Verify(() => _order.Total == expected);
-}
-```
-<sup><a href='/samples/Messages/LambdaMessages.cs#L50-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-lambda-members' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- message: lambda-members -->
-```text
-Verify failed: _order.Total == expected
-  _order.Total → 30
-  _order       → order 7
-  expected     → 40
-  at LambdaMessages.cs:53
-```
-<!-- endMessage -->
-
-### When values are not captured
-
-When the body uses something the generated check cannot reach, the call gives its tier 2 message. The body still runs once. This happens for a local function, a private nested type, a variable whose type is a type parameter or an anonymous type, a write to a captured variable, `base`, and a lambda with a block body.
-
-<!-- snippet: message-lambda-fallback -->
-<a id='snippet-message-lambda-fallback'></a>
-```cs
-var total = 30;
-Verify(() => IsEven(total + 1));
-
-static bool IsEven(int value) => value % 2 == 0;
-```
-<sup><a href='/samples/Messages/LambdaMessages.cs#L59-L64' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-lambda-fallback' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-<!-- message: lambda-fallback -->
-```text
-Verify failed: IsEven(total + 1)
-  expected IsEven(total + 1) to return true
-  at LambdaMessages.cs:61
-```
-<!-- endMessage -->
-
 ## Check
 
 `Check` records each failure, and the scope lists them all when it ends. The [Check guide](check.md) shows how to open a scope.
@@ -1024,28 +927,31 @@ Check failed: parsed.Lines.Count == 2
 
 ### The bytes in the message
 
-Put the call in a lambda, or in a `[Verify]` method that tier 3 rewrites, to list the bytes:
+Put the call in a `[Verify]` method that tier 3 rewrites to list the bytes:
 
-<!-- snippet: message-allocated-lambda -->
-<a id='snippet-message-allocated-lambda'></a>
+<!-- snippet: message-allocated-tier3 -->
+<a id='snippet-message-allocated-tier3'></a>
 ```cs
-var input = "12345";
-Verify(() => Allocated(() => input.ToCharArray()) == 0);
+[Verify]
+public static void VerifyNoAllocation(string input)
+{
+    Verify(Allocated(() => input.ToCharArray()) == 0);
+}
 ```
-<sup><a href='/samples/Messages/AllocationMessages.cs#L10-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-lambda' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/AllocationMessages.cs#L11-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-tier3' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: allocated-lambda -->
+<!-- message: allocated-tier3 -->
 ```text
 Verify failed: Allocated(() => input.ToCharArray()) == 0
   Allocated(() => input.ToCharArray()) → 40
-  at AllocationMessages.cs:12
+  at AllocationMessages.cs:15
 ```
 <!-- endMessage -->
 
 ### Tier 2
 
-Without the lambda, the message gives the shape of the condition and not the bytes:
+In a method that tier 3 does not rewrite, the message gives the shape of the condition and not the bytes:
 
 <!-- snippet: message-allocated-tier2 -->
 <a id='snippet-message-allocated-tier2'></a>
@@ -1053,14 +959,14 @@ Without the lambda, the message gives the shape of the condition and not the byt
 var input = "12345";
 Verify(Allocated(() => input.ToCharArray()) == 0);
 ```
-<sup><a href='/samples/Messages/AllocationMessages.cs#L18-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-tier2' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/AllocationMessages.cs#L21-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-tier2' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: allocated-tier2 -->
 ```text
 Verify failed: Allocated(() => input.ToCharArray()) == 0
   expected Allocated(() => input.ToCharArray()) to equal 0
-  at AllocationMessages.cs:20
+  at AllocationMessages.cs:23
 ```
 <!-- endMessage -->
 
@@ -1077,7 +983,7 @@ using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.Ord
 shop.Place(new Order(7, 30, "standard"));
 placed.NotRaised();
 ```
-<sup><a href='/samples/Messages/EventMessages.cs#L11-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-not-raised' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EventMessages.cs#L12-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-not-raised' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: event-not-raised -->
@@ -1085,7 +991,7 @@ placed.NotRaised();
 NotRaised failed: shop.OrderPlaced
   expected no raise, but found 1 raise
     [0] order 7 from Shop
-  at EventMessages.cs:14
+  at EventMessages.cs:15
 ```
 <!-- endMessage -->
 
@@ -1099,7 +1005,7 @@ shop.Place(new Order(7, 30, "standard"));
 shop.Place(new Order(8, 45, "express"));
 var order = placed.RaisedOnce();
 ```
-<sup><a href='/samples/Messages/EventMessages.cs#L21-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised-once' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EventMessages.cs#L22-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised-once' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: event-raised-once -->
@@ -1108,7 +1014,7 @@ RaisedOnce failed: shop.OrderPlaced
   expected 1 raise, but found 2 raises
     [0] order 7 from Shop
     [1] order 8 from Shop
-  at EventMessages.cs:25
+  at EventMessages.cs:26
 ```
 <!-- endMessage -->
 
@@ -1123,7 +1029,7 @@ using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.Ord
 shop.Place(new Order(7, 30, "standard"));
 var orders = placed.Raised(2);
 ```
-<sup><a href='/samples/Messages/EventMessages.cs#L43-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EventMessages.cs#L44-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: event-raised -->
@@ -1131,31 +1037,32 @@ var orders = placed.Raised(2);
 Raised failed: shop.OrderPlaced
   expected 2 raises, but found 1 raise
     [0] order 7 from Shop
-  at EventMessages.cs:46
+  at EventMessages.cs:47
 ```
 <!-- endMessage -->
 
-### A monitor in a lambda
+### A monitor in a tier 3 check
 
-A lambda lists the monitor as the event and its raises:
+A check in a `[Verify]` method that tier 3 rewrites lists the monitor as the event and its raises. This case places two orders and passes the monitor:
 
-<!-- snippet: message-event-lambda -->
-<a id='snippet-message-event-lambda'></a>
+<!-- snippet: message-event-tier3 -->
+<a id='snippet-message-event-tier3'></a>
 ```cs
-using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.OrderPlaced -= h);
-shop.Place(new Order(7, 30, "standard"));
-shop.Place(new Order(8, 45, "express"));
-Verify(() => placed.Count == 1);
+[Verify]
+public static void VerifyPlacedOnce(EventMonitor<Order> placed)
+{
+    Verify(placed.Count == 1);
+}
 ```
-<sup><a href='/samples/Messages/EventMessages.cs#L53-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-lambda' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EventMessages.cs#L60-L66' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-tier3' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: event-lambda -->
+<!-- message: event-tier3 -->
 ```text
 Verify failed: placed.Count == 1
   placed.Count → 2
   placed       → shop.OrderPlaced, 2 raises: [0] order 7 from Shop, [1] order 8 from Shop
-  at EventMessages.cs:57
+  at EventMessages.cs:64
 ```
 <!-- endMessage -->
 

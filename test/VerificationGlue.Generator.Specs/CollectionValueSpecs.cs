@@ -3,8 +3,9 @@ using System.Reflection;
 namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
-/// A failed <c>Verify(() =&gt; ...)</c> or <c>Check(() =&gt; ...)</c> shows a collection value by its
-/// count and items, and a lazy sequence by its type without reading it again.
+/// A failed <c>Verify</c> or <c>Check</c> in a tier 3 copy shows a collection value by its count and items,
+/// and a lazy sequence by its type without reading it again. <c>Run</c> calls each method directly, so the
+/// redirect runs its copy.
 /// </summary>
 public class CollectionValueSpecs
 {
@@ -19,89 +20,122 @@ public class CollectionValueSpecs
 
         namespace Sample;
 
-        public static class Cases
+        public static partial class Cases
         {
             public static int Reads;
 
+            public static void Run(string method)
+            {
+                switch (method)
+                {
+                    case "Problems": Problems(); break;
+                    case "Array": Array(); break;
+                    case "Empty": Empty(); break;
+                    case "PastTheLimit": PastTheLimit(); break;
+                    case "LongPastTheLimit": LongPastTheLimit(); break;
+                    case "Nested": Nested(); break;
+                    case "Deep": Deep(); break;
+                    case "Dictionary": Dictionary(); break;
+                    case "Set": Set(); break;
+                    case "Lazy": Lazy(); break;
+                    case "Iterator": Iterator(); break;
+                    case "Text": Text(); break;
+                    case "Checked": Checked(); break;
+                }
+            }
+
+            [Verify]
             public static void Problems()
             {
                 var problems = new List<string> { "flowchart/a: box differs", "pie/b: missing label" };
-                Verify(() => problems.Count == 0); /*Problems*/
+                Verify(problems.Count == 0); /*Problems*/
             }
 
+            [Verify]
             public static void Array()
             {
                 int[] values = [1, 2, 3];
-                Verify(() => values.Length == 0); /*Array*/
+                Verify(values.Length == 0); /*Array*/
             }
 
+            [Verify]
             public static void Empty()
             {
                 var names = new List<string>();
-                Verify(() => names.Count == 1); /*Empty*/
+                Verify(names.Count == 1); /*Empty*/
             }
 
+            [Verify]
             public static void PastTheLimit()
             {
                 var values = Enumerable.Range(1, 12).ToList();
-                Verify(() => values.Count == 0); /*PastTheLimit*/
+                Verify(values.Count == 0); /*PastTheLimit*/
             }
 
+            [Verify]
             public static void LongPastTheLimit()
             {
                 var lines = Enumerable.Range(1, 12).Select(number => "line number " + number).ToArray();
-                Verify(() => lines.Length == 0); /*LongPastTheLimit*/
+                Verify(lines.Length == 0); /*LongPastTheLimit*/
             }
 
+            [Verify]
             public static void Nested()
             {
                 var grid = new List<int[]> { new[] { 1, 2 }, new[] { 3 } };
-                Verify(() => grid.Count == 0); /*Nested*/
+                Verify(grid.Count == 0); /*Nested*/
             }
 
+            [Verify]
             public static void Deep()
             {
                 var deep = new[] { new[] { new[] { new[] { 1 } } } };
-                Verify(() => deep.Length == 0); /*Deep*/
+                Verify(deep.Length == 0); /*Deep*/
             }
 
+            [Verify]
             public static void Dictionary()
             {
                 var stock = new Dictionary<string, int> { ["gift"] = 3, ["card"] = 1 };
-                Verify(() => stock.Count == 0); /*Dictionary*/
+                Verify(stock.Count == 0); /*Dictionary*/
             }
 
+            [Verify]
             public static void Set()
             {
                 var tags = new HashSet<string> { "gift" };
-                Verify(() => tags.Contains("express")); /*Set*/
+                Verify(tags.Contains("express")); /*Set*/
             }
 
+            [Verify]
             public static void Lazy()
             {
                 var items = new List<int> { 1, 2, 3 };
                 var doubled = items.Select(item => { Reads++; return item * 2; });
-                Verify(() => doubled.Count() == 0); /*Lazy*/
+                Verify(doubled.Count() == 0); /*Lazy*/
             }
 
+            [Verify]
             public static void Iterator()
             {
                 var numbers = Numbers();
-                Verify(() => numbers.Any(number => number > 5)); /*Iterator*/
+                Verify(numbers.Any(number => number > 5)); /*Iterator*/
             }
 
+            [Verify]
             public static void Text()
             {
                 var name = "Bo";
-                Verify(() => name.Length == 0); /*Text*/
+                Verify(name.Length == 0); /*Text*/
             }
 
+            [Verify]
             public static void Checked()
             {
                 using (VerifyScope.Begin())
                 {
                     var values = new[] { 4, 5 };
-                    Check(() => values.Length == 0); /*Checked*/
+                    Check(values.Length == 0); /*Checked*/
                 }
             }
 
@@ -114,7 +148,7 @@ public class CollectionValueSpecs
         }
         """;
 
-    private static readonly Lazy<Type> Cases = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.Cases", throwOnError: true)!);
+    private static readonly Lazy<Type> Cases = new(() => GeneratorHarness.Load(rewrite: true, (Path, Source)).GetType("Sample.Cases", throwOnError: true)!);
 
     public static IEnumerable<(string Method, string Expected)> Messages =>
     [
@@ -197,7 +231,7 @@ public class CollectionValueSpecs
     }
 
     [VerifyTest]
-    public void A_check_lambda_shows_the_items_when_the_scope_ends()
+    public void A_check_shows_the_items_when_the_scope_ends()
     {
         Assert.Equal(
             $"1 check failed\n\nCheck failed: values.Length == 0\n  values.Length → 2\n  values        → 2 items: 4, 5\n  at Tests/CollectionValues.cs:{LineOf("Checked")}",
@@ -206,7 +240,7 @@ public class CollectionValueSpecs
 
     private static VerifyException Fail(string method)
     {
-        var thrown = Assert.Throws<TargetInvocationException>(() => Cases.Value.GetMethod(method)!.Invoke(null, null));
+        var thrown = Assert.Throws<TargetInvocationException>(() => Cases.Value.GetMethod("Run")!.Invoke(null, [method]));
         return Assert.IsType<VerifyException>(thrown.InnerException);
     }
 

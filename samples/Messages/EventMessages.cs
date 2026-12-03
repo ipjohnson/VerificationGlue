@@ -1,9 +1,10 @@
+using VerificationGlue;
 using static VerificationGlue.VerifySyntax;
 
 namespace Messages;
 
-/// <summary>The checks of an <c>EventMonitor</c> and a lambda that reads one.</summary>
-public static class EventMessages
+/// <summary>The checks of an <c>EventMonitor</c> and a tier 3 check that reads one.</summary>
+public static partial class EventMessages
 {
     public static void NotRaised()
     {
@@ -47,16 +48,22 @@ public static class EventMessages
         #endregion
     }
 
-    public static void Lambda()
+    public static void Tier3()
     {
         var shop = new Shop();
-        #region message-event-lambda
         using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.OrderPlaced -= h);
         shop.Place(new Order(7, 30, "standard"));
         shop.Place(new Order(8, 45, "express"));
-        Verify(() => placed.Count == 1);
-        #endregion
+        VerifyPlacedOnce(placed);
     }
+
+    #region message-event-tier3
+    [Verify]
+    public static void VerifyPlacedOnce(EventMonitor<Order> placed)
+    {
+        Verify(placed.Count == 1);
+    }
+    #endregion
 }
 
 public sealed class Shop

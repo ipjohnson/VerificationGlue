@@ -6,7 +6,7 @@ After reading this page you know what xunit, NUnit, MSTest and TUnit report when
 
 Alone, a failed `Verify` fails the test in every framework, and the test result shows the whole `VerifyException` message. Inside the multiple-assertion scopes of xunit and NUnit, the message is listed with the other failures. Inside the scopes of MSTest and TUnit, the message is lost. Those two report only the failures the scope collected before the `Verify`.
 
-The table comes from a run of the projects under [`samples/VerifyFailureReports`](../../samples/VerifyFailureReports). Each project has the same three tests, and the table covers the first two. One calls `Verify(() => order.Total == 30)` on an order with a total of 40. The other opens the framework's scope and makes three checks that all fail: a framework assertion that `order.Id` is 8, the same `Verify`, and a framework assertion that `order.Total` is 30.
+The table comes from a run of the projects under [`samples/VerifyFailureReports`](../../samples/VerifyFailureReports). Each project has the same three tests, and the table covers the first two. One calls `Verify(order.Total == 30)` on an order with a total of 40. The other opens the framework's scope and makes three checks that all fail: a framework assertion that `order.Id` is 8, the same `Verify`, and a framework assertion that `order.Total` is 30.
 
 | Framework | Scope | A failed `Verify` alone | A failed `Verify` inside the scope |
 |---|---|---|---|
@@ -43,13 +43,11 @@ VerifyFailureReports.Xunit.FailureTests.Failed_checks_in_a_VerifyScope [FAIL]
   VerificationGlue.VerifyException : 2 checks failed
 
   Check failed: order.Id == 8
-    order.Id → 7
-    order    → Order { Id = 7, Total = 40 }
+    expected order.Id to equal 8
     at FailureTests.cs:39
 
   Check failed: order.Total == 30
-    order.Total → 40
-    order       → Order { Id = 7, Total = 40 }
+    expected order.Total to equal 30
     at FailureTests.cs:40
 ```
 
@@ -65,7 +63,7 @@ public void A_failed_Verify()
 {
     var order = new Order(Id: 7, Total: 40);
 
-    Verify(() => order.Total == 30);
+    Verify(order.Total == 30);
 }
 
 [Fact]
@@ -75,7 +73,7 @@ public void A_failed_Verify_in_Assert_Multiple()
 
     Assert.Multiple(
         () => Assert.Equal(8, order.Id),
-        () => Verify(() => order.Total == 30),
+        () => Verify(order.Total == 30),
         () => Assert.Equal(30, order.Total));
 }
 ```
@@ -87,8 +85,7 @@ The run reports:
 ```text
 VerifyFailureReports.Xunit.FailureTests.A_failed_Verify [FAIL]
   VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    order.Total → 40
-    order       → Order { Id = 7, Total = 40 }
+    expected order.Total to equal 30
     at FailureTests.cs:16
 
 VerifyFailureReports.Xunit.FailureTests.A_failed_Verify_in_Assert_Multiple [FAIL]
@@ -97,8 +94,7 @@ VerifyFailureReports.Xunit.FailureTests.A_failed_Verify_in_Assert_Multiple [FAIL
   Expected: 8
   Actual:   7
   ---- VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    order.Total → 40
-    order       → Order { Id = 7, Total = 40 }
+    expected order.Total to equal 30
     at FailureTests.cs:26
   ---- Assert.Equal() Failure: Values differ
   Expected: 30
@@ -115,7 +111,7 @@ public void A_failed_Verify()
 {
     var order = new Order(Id: 7, Total: 40);
 
-    Verify(() => order.Total == 30);
+    Verify(order.Total == 30);
 }
 
 [Test]
@@ -126,7 +122,7 @@ public void A_failed_Verify_in_EnterMultipleScope()
     using (Assert.EnterMultipleScope())
     {
         ClassicAssert.AreEqual(8, order.Id);
-        Verify(() => order.Total == 30);
+        Verify(order.Total == 30);
         ClassicAssert.AreEqual(30, order.Total);
     }
 }
@@ -139,8 +135,7 @@ public void A_failed_Verify_in_EnterMultipleScope()
 ```text
 failed A_failed_Verify
   VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    order.Total → 40
-    order       → Order { Id = 7, Total = 40 }
+    expected order.Total to equal 30
     at FailureTests.cs:17
 
 failed A_failed_Verify_in_EnterMultipleScope
@@ -150,8 +145,7 @@ failed A_failed_Verify_in_EnterMultipleScope
     But was:  7
 
     2) VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    order.Total → 40
-    order       → Order { Id = 7, Total = 40 }
+    expected order.Total to equal 30
     at FailureTests.cs:28
 ```
 
@@ -165,7 +159,7 @@ public void A_failed_Verify()
 {
     var order = new Order(Id: 7, Total: 40);
 
-    Verify(() => order.Total == 30);
+    Verify(order.Total == 30);
 }
 
 [TestMethod]
@@ -176,7 +170,7 @@ public void A_failed_Verify_in_Assert_Scope()
     using (Assert.Scope())
     {
         Assert.AreEqual(8, order.Id);
-        Verify(() => order.Total == 30);
+        Verify(order.Total == 30);
         Assert.AreEqual(30, order.Total);
     }
 }
@@ -190,8 +184,7 @@ public void A_failed_Verify_in_Assert_Scope()
 failed A_failed_Verify
   Test method VerifyFailureReports.MSTest.FailureTests.A_failed_Verify threw exception:
   VerificationGlue.VerifyException: Verify failed: order.Total == 30
-    order.Total → 40
-    order       → Order { Id = 7, Total = 40 }
+    expected order.Total to equal 30
     at FailureTests.cs:17
 
 failed A_failed_Verify_in_Assert_Scope
@@ -217,7 +210,7 @@ public void A_failed_Verify()
 {
     var order = new Order(Id: 7, Total: 40);
 
-    Verify(() => order.Total == 30);
+    Verify(order.Total == 30);
 }
 
 [Test]
@@ -228,7 +221,7 @@ public async Task A_failed_Verify_in_Assert_Multiple()
     using (Assert.Multiple())
     {
         await Assert.That(order.Id).IsEqualTo(8);
-        Verify(() => order.Total == 30);
+        Verify(order.Total == 30);
         await Assert.That(order.Total).IsEqualTo(30);
     }
 }
@@ -241,8 +234,7 @@ The run reports:
 ```text
 failed A_failed_Verify
   TUnit.Engine.Exceptions.TestFailedException: [Test Failure] VerifyException: Verify failed: order.Total == 30
-    order.Total → 40
-    order       → Order { Id = 7, Total = 40 }
+    expected order.Total to equal 30
     at FailureTests.cs:15
 
 failed A_failed_Verify_in_Assert_Multiple

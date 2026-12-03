@@ -50,43 +50,7 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 
 `Throws`, `Single`, `Is`, `IsExactly` and `NotNull` return a value, so they throw on failure also inside a `VerifyScope`. `VerifyEquivalent` throws there too, like `Verify`. The [messages page](messages.md#single) shows what each one reports.
 
-Write a condition as a lambda by default. Keep `Verify(condition)` in three cases:
-
-- the condition uses `await`, which a lambda passed as `Func<bool>` cannot contain;
-- the condition reads a `Span<T>` or another `ref struct`, which a lambda cannot capture;
-- the next lines rely on a null check in the condition. Only `Verify(condition)` tells the compiler that the value is not null afterwards.
-
-<!-- snippet: keep-verify-bool-in-xunit -->
-<a id='snippet-keep-verify-bool-in-xunit'></a>
-```cs
-[Fact]
-public async Task Some_checks_keep_Verify_bool()
-{
-    var orders = new Order?[] { new Order(Id: 7, Total: 40) };
-
-    // A Func<bool> cannot contain await.
-    Verify(await Task.FromResult(orders.Length) == 1);
-
-    // Only Verify(bool) tells the compiler that first is not null on the next line.
-    var first = orders[0];
-    Verify(first is not null);
-    Verify(() => first.Total == 40);
-}
-
-[Fact]
-public void A_check_on_a_span_keeps_Verify_bool()
-{
-    var orders = new Order?[] { new Order(Id: 7, Total: 40) };
-
-    // A lambda cannot capture a Span<T>.
-    ReadOnlySpan<Order?> span = orders;
-    Verify(span.Length == 1);
-}
-```
-<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L62-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-keep-verify-bool-in-xunit' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-Analyzer [VG0009](../diagnostics/VG0009.md) suggests the lambda form for every other `Verify(condition)` and `Check(condition)` in a test method.
+`Verify(condition)` tells the compiler that `condition` is true on the next line, so `Verify(order is not null)` lets the next lines use `order` without a null check.
 
 ### xunit
 
@@ -97,17 +61,17 @@ Analyzer [VG0009](../diagnostics/VG0009.md) suggests the lambda form for every o
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInXunit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-xunit' title='Start of snippet'>anchor</a></sup>
@@ -125,8 +89,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -142,17 +106,17 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInNUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-nunit' title='Start of snippet'>anchor</a></sup>
@@ -170,8 +134,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -187,17 +151,17 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInMSTest/OrderTests.cs#L11-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-mstest' title='Start of snippet'>anchor</a></sup>
@@ -215,8 +179,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -232,17 +196,17 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(() => order.Total == 40);
+    Verify(order.Total == 40);
     Verify(order.Id > 0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => error.Message == "The cart is empty.");
+    Verify(error.Message == "The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(() => exact.Message == "The cart is empty.");
+    Verify(exact.Message == "The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(() => timeout.Message.Contains("/orders/7"));
+    Verify(timeout.Message.Contains("/orders/7"));
 }
 ```
 <sup><a href='/samples/VerifyInTUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-tunit' title='Start of snippet'>anchor</a></sup>
@@ -260,8 +224,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(() => order.Id == 8);
-        Check(() => order.Total == 30);
+        Check(order.Id == 8);
+        Check(order.Total == 30);
     }
 }
 ```
@@ -276,32 +240,7 @@ The `Verify` samples run in CI with the framework's own runner. The `Check` samp
 
 ## Read a failure
 
-This test makes a lambda check fail on purpose and checks its message:
-
-<!-- snippet: lambda-in-xunit -->
-<a id='snippet-lambda-in-xunit'></a>
-```cs
-[Fact]
-public void A_lambda_lists_the_value_of_each_part()
-{
-    var order = new Order(Id: 7, Total: 40);
-
-    var failure = Throws<VerifyException>(() => Verify(() => order.Total == 30));
-
-    Verify(() => failure.Message == """
-        Verify failed: order.Total == 30
-          order.Total → 40
-          order       → Order { Id = 7, Total = 40 }
-          at OrderTests.cs:51
-        """);
-}
-```
-<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L45-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-lambda-in-xunit' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-The first line names the call and shows the body of the lambda. Each next line gives the value of a part of the condition. The last line gives the file, relative to the project directory, and the line of the call.
-
-`Verify(condition)` without a lambda gives the shape of the condition instead of the values:
+This test makes a check fail on purpose and checks its message:
 
 <!-- snippet: failure-in-xunit -->
 <a id='snippet-failure-in-xunit'></a>
@@ -313,7 +252,7 @@ public void A_failure_names_the_shape_file_and_line()
 
     var failure = Throws<VerifyException>(() => Verify(order.Total == 30));
 
-    Verify(() => failure.Message == """
+    Verify(failure.Message == """
         Verify failed: order.Total == 30
           expected order.Total to equal 30
           at OrderTests.cs:35

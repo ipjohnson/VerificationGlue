@@ -12,17 +12,20 @@ namespace VerificationGlue.Generated
 {
     file static class Redirects
     {
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPbYBAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe67YBAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_13_36(global::Messages.Order p0) => global::Messages.Tier3Messages.VerifyShipping__Verified(p0);
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPQkCAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe6wkCAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_15_37(global::Messages.Order p0, string? p1) => global::Messages.Tier3Messages.VerifyDiscount__Verified(p0, p1);
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPWgCAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe62gCAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_17_37(global::Messages.Order p0) => global::Messages.Tier3Messages.VerifyTotal__Verified(p0);
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPbgCAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe67gCAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_19_37(global::Messages.Order p0) => global::Messages.Tier3Messages.VerifyShape__Verified(p0);
+
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe6wsDAABUaWVyM01lc3NhZ2VzLmNz")]
+        public static void Redirect_21_40(global::System.Collections.Generic.List<string> p0) => global::Messages.Tier3Messages.VerifyNoProblems__Verified(p0);
 
     }
 }

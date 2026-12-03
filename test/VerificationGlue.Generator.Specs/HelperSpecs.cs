@@ -105,12 +105,6 @@ public class HelperSpecs
             }
 
             [Verify]
-            public static void CopyVerifyLambda()
-            {
-                Verify(() => Checked(35) == 35);
-            }
-
-            [Verify]
             public static void CopyCaught()
             {
                 Throws<VerifyException>(() => CheckTotal(35));
@@ -320,7 +314,6 @@ public class HelperSpecs
         ("CopyCondition", CheckedFailed, InChecked, "Verify(Checked(35) == 35);|CopyCondition()"),
         ("CopyArrow", TotalFailed, InCheckTotal, "CopyArrow() => CheckTotal(35)"),
         ("CopyLocalFunction", TotalFailed, InCheckTotal, "void Run() => CheckTotal(35);"),
-        ("CopyVerifyLambda", CheckedFailed, InChecked, "Verify(() => Checked(35) == 35);"),
         ("CopyConditional", TotalFailed, "CheckOwnTotal(int total) => Verify", "new HelperCases()?.CheckOwnTotal(35);|CopyConditional()"),
     ];
 
