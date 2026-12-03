@@ -51,6 +51,34 @@ var receipts = Mock.Of<IReceipts>();
 
 `Mock.Of<T>()` also takes a class. `Substitute.ForPartsOf<T>(arguments)` becomes `Mock.Of<T>(arguments)`, which calls the base member of each virtual member no setup answers. `Substitute.For<T>(arguments)` for a class becomes `Mock.Of<T>(MockOptions.NoBase, arguments)`, which calls no base member. [Mock a class](mock-a-class.md) shows both. Inside a generic helper, name the type in `[assembly: GenerateMock(typeof(T))]`. [Mock a type from a generic helper](mock-a-type-from-a-generic-helper.md) shows how.
 
+## Mock several interfaces
+
+`Substitute.For<T1, T2>()` becomes `Mock.Of<T1, T2>()`, and `Substitute.For<T1, T2, T3>()` becomes `Mock.Of<T1, T2, T3>()`:
+
+<!-- snippet: nsubstitute-several-before -->
+<a id='snippet-nsubstitute-several-before'></a>
+```cs
+var prices = Substitute.For<IPriceList, IReceipts>();
+var receipts = (IReceipts)prices;
+prices.PriceOf("apple").Returns(3);
+```
+<sup><a href='/samples/MigrateFromNSubstitute/Before/InvoiceTests.cs#L128-L132' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-several-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: nsubstitute-several-after -->
+<a id='snippet-nsubstitute-several-after'></a>
+```cs
+var prices = Mock.Of<IPriceList, IReceipts>();
+var receipts = (IReceipts)prices;
+prices.PriceOf("apple").Returns(3);
+```
+<sup><a href='/samples/MigrateFromNSubstitute/After/InvoiceTests.cs#L141-L145' title='Snippet source file'>snippet source</a> | <a href='#snippet-nsubstitute-several-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The call returns `T1`. A cast to another of the interfaces returns the same mock. A setup made through one interface answers calls made through any of them, and `Received` checks calls made through any of them. A member of a base interface the types share is one member. The `Setup()` and `Calls()` members of each interface reach the same mock.
+
+Each type must be an interface. NSubstitute also takes a class as `T1`, and VGM0001 reports that call. Name the types at the call site, because the generator does not see the types a generic helper passes to `Mock.Of<T1, T2>()`.
+
 ## Returns and matchers
 
 `Returns`, `Arg.Any` and `Arg.Is` keep their form:
@@ -280,7 +308,7 @@ The generator reports two mistakes that NSubstitute finds only at run time, or n
 
 These NSubstitute features have no counterpart in the first release:
 
-- Class mocks and partial mocks with `ForPartsOf`.
+- `Substitute.For<T1, T2>()` with a class as `T1`.
 - Several `Returns` factories in one call.
 - `ThrowsForAnyArgs`, `ThrowsAsyncForAnyArgs`, `ReturnsNullForAnyArgs` and `WhenForAnyArgs`.
 - `Arg.Invoke`. Use `When(...).Do(...)` and call the delegate argument from `CallInfo`.

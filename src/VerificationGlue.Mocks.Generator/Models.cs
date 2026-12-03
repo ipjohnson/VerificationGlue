@@ -135,6 +135,13 @@ internal sealed record MockReturnModel(string TypeName, string MockName, string 
 internal sealed record DiagnosticModel(string Id, EquatableArray<string> Arguments);
 
 /// <summary>
+/// How the <c>Setup()</c> and <c>Calls()</c> surface of one interface reaches a mock of several
+/// interfaces. <see cref="Ids"/> holds, at each member ID of the interface's own mock
+/// <see cref="MockName"/>, the ID of the same member in the mock of several interfaces.
+/// </summary>
+internal sealed record SurfaceIdsModel(string MockName, EquatableArray<int> Ids);
+
+/// <summary>
 /// Everything the emitter reads for one mocked type. It holds strings, enums, CSharpAuthor type
 /// definitions and equatable arrays, and no symbol, syntax node or compilation.
 /// </summary>
@@ -157,6 +164,11 @@ internal sealed record DiagnosticModel(string Id, EquatableArray<string> Argumen
 /// True when the mocked type is a delegate. The mock class has a public <c>Invoke</c> method, the one
 /// member, and a static <c>Create</c> method that returns a delegate bound to it.
 /// </param>
+/// <param name="OtherTypes">
+/// The interfaces after the first in <c>Mock.Of&lt;T1, T2&gt;()</c> or <c>Mock.Of&lt;T1, T2, T3&gt;()</c>,
+/// which the mock also implements. Empty for a mock of one type. <paramref name="Type"/> is the first.
+/// </param>
+/// <param name="SurfaceIds">For a mock of several interfaces, the member ID map of each interface's typed surface.</param>
 internal sealed record MockModel(
     string TypeName,
     string MockName,
@@ -169,8 +181,13 @@ internal sealed record MockModel(
     EquatableArray<ConstructorModel> Constructors = default,
     bool IsClass = false,
     bool SetsRequiredMembers = false,
-    bool IsDelegate = false)
+    bool IsDelegate = false,
+    EquatableArray<ITypeDefinition> OtherTypes = default,
+    EquatableArray<SurfaceIdsModel> SurfaceIds = default)
 {
+    /// <summary>True for a mock of several interfaces, which has no typed surface of its own.</summary>
+    public bool IsCombined => OtherTypes.Count > 0;
+
     public bool IsRefused
     {
         get

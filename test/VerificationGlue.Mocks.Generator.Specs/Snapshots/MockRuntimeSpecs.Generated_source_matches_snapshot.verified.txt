@@ -176,9 +176,9 @@ namespace VerificationGlue.Mocks
     {
 
         public static global::VerificationGlue.Mocks.Generated.VerificationGlue_Mocks_Generator_Specs_ICalculator_Setup Setup(this global::VerificationGlue.Mocks.Generator.Specs.ICalculator mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "VerificationGlue_Mocks_Generator_Specs_ICalculator_Mock"));
 
         public static global::VerificationGlue.Mocks.Generated.VerificationGlue_Mocks_Generator_Specs_ICalculator_Calls Calls(this global::VerificationGlue.Mocks.Generator.Specs.ICalculator mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "VerificationGlue_Mocks_Generator_Specs_ICalculator_Mock"));
     }
 }

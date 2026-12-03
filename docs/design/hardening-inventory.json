@@ -1406,6 +1406,26 @@
       ]
     },
     {
+      "id": "MOCK-061",
+      "contract": "Mock.Of<T1, T2>() and Mock.Of<T1, T2, T3>() of interfaces return one mock that implements each of them. A cast from one interface to another returns the same mock, a setup made through any of them answers calls made through any of them, Received, Received.InOrder and ClearReceivedCalls see calls made through any of them, a member of a shared base interface is one member, and the typed Setup() and Calls() members of each interface reach the same mock, on the JIT and under Native AOT. A class or delegate among the types reports VGM0001 once.",
+      "source": "docs/guide/migrate-from-nsubstitute.md#mock-several-interfaces",
+      "support": "supported",
+      "dimensions": ["types: two interfaces, three interfaces, interfaces with a shared base, a diamond of default members, two closed forms of one generic interface, a type and its base, one type twice", "runtime: JIT, Native AOT"],
+      "evidence": [
+        "test/VerificationGlue.Mocks.Specs/Behaviour/SeveralInterfaces.cs#SeveralInterfaces.A_cast_from_one_interface_to_the_other_returns_the_same_mock",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/SeveralInterfaces.cs#SeveralInterfaces.A_setup_made_through_either_interface_answers_calls_made_through_either",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/SeveralInterfaces.cs#SeveralInterfaces.A_member_of_a_base_interface_both_share_is_one_member",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/SeveralInterfaces.cs#SeveralInterfaces.Received_checks_calls_made_through_either_interface",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/SeveralInterfaces.cs#SeveralInterfaces.The_typed_surface_of_either_interface_sets_up_and_counts_the_same_mock",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/SeveralInterfaces.cs#SeveralInterfaces.A_mock_of_three_interfaces_answers_each_of_them",
+        "test/VerificationGlue.Mocks.Generator.Specs/MockGeneratorSpecs.cs#MockGeneratorSpecs.A_mock_of_several_interfaces_compiles_for_shared_bases_diamonds_generics_and_repeated_types",
+        "test/VerificationGlue.Mocks.Generator.Specs/MockAnalyzerSpecs.cs#MockAnalyzerSpecs.A_mock_of_several_interfaces_with_setups_matchers_and_checks_reports_nothing",
+        "test/VerificationGlue.Mocks.Generator.Specs/MockAnalyzerSpecs.cs#MockAnalyzerSpecs.A_mock_of_several_types_reports_VGM0001_once_for_a_type_that_is_not_an_interface",
+        "samples/MigrateFromNSubstitute/After/InvoiceTests.cs#InvoiceTests.Bill_with_one_mock_of_two_interfaces",
+        "samples/MocksAot/Program.cs"
+      ]
+    },
+    {
       "id": "SHAPE-001",
       "contract": "A mock compiles for inherited interfaces, overlapping names, overloads, generic constraints, nullability, properties, indexers, events, supported parameter modifiers, obsolete types, extern aliases and InternalsVisibleTo. Created through Mock.Of<T>(), a [Mock] parameter, MockRegistry.Create(Type) and a generic helper, it can be set up, called and checked.",
       "source": "docs/design/mocks-shape-sweep.md#triage",

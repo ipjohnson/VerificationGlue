@@ -85,9 +85,9 @@ namespace VerificationGlue.Mocks
     {
 
         public static global::VerificationGlue.Mocks.Generated.Billing_TaxTable_Setup Setup(this global::Billing.TaxTable mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "Billing_TaxTable_Mock"));
 
         public static global::VerificationGlue.Mocks.Generated.Billing_TaxTable_Calls Calls(this global::Billing.TaxTable mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "Billing_TaxTable_Mock"));
     }
 }
