@@ -183,8 +183,8 @@ public class WebAppSpecs
     [VerifyTest]
     public void The_other_tests_run_after_an_app_fails_to_start()
     {
-        Assert.Equal(64, Fixture.Results.Count);
-        Assert.Equal(59, Fixture.Results.Values.Count(result => result.Outcome == "Passed"));
+        Assert.Equal(67, Fixture.Results.Count);
+        Assert.Equal(62, Fixture.Results.Values.Count(result => result.Outcome == "Passed"));
     }
 
     private static void AssertPassed(string test)

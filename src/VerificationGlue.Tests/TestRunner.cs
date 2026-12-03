@@ -220,6 +220,11 @@ internal sealed class TestRunner
             }
         }
 
+        if (scope is not null)
+        {
+            await scope.DisposeValuesAsync(failures, (step, cleanup) => TestTimeLimit.CleanupAsync(timeLimit, run!, step, cleanup));
+        }
+
         try
         {
             checks.Dispose();
@@ -284,13 +289,16 @@ internal sealed class TestRunner
         {
             var descriptor = run.Test;
             var token = run.Limit?.Token ?? _cancellationToken;
+            var assemblyAttributes = TestRegistry.CreateAssemblyAttributes();
+            var classAttributes = descriptor.CreateClassAttributes();
             var scope = new TestScope(
                 TestScopeKind.Test,
                 descriptor.Uid,
                 classScope,
-                [.. TestRegistry.CreateAssemblyAttributes(), .. descriptor.CreateClassAttributes(), .. descriptor.CreateMethodAttributes()],
+                [.. assemblyAttributes, .. classAttributes, .. descriptor.CreateMethodAttributes()],
                 run.Output,
-                token);
+                token,
+                assemblyAttributes.Count + classAttributes.Count);
             run.Scope = scope;
             var context = new TestContext(descriptor, scope, run.Output, _resultsDirectory, token)
             {
@@ -442,14 +450,14 @@ internal sealed class TestRunner
                 TestScopeKind.Assembly,
                 test.TestClass.Assembly.GetName().Name ?? "",
                 null,
-                static _ => TestRegistry.CreateAssemblyAttributes(),
+                static _ => (TestRegistry.CreateAssemblyAttributes(), 0),
                 test));
         }
 
         var assembly = await assemblyScope.Value;
         if (assembly.Failure is { } assemblyFailure)
         {
-            throw ScopeFailed(assembly, "could not be created", assemblyFailure);
+            throw TestScope.Failed(assembly, "could not be created", assemblyFailure);
         }
 
         Lazy<Task<TestScope>>? classScope;
@@ -461,7 +469,11 @@ internal sealed class TestRunner
                     TestScopeKind.Class,
                     test.FullTypeName,
                     assembly,
-                    static test => [.. TestRegistry.CreateAssemblyAttributes(), .. test.CreateClassAttributes()],
+                    static test =>
+                    {
+                        var assemblyAttributes = TestRegistry.CreateAssemblyAttributes();
+                        return ([.. assemblyAttributes, .. test.CreateClassAttributes()], assemblyAttributes.Count);
+                    },
                     test));
                 _classes.Add(test.TestClass, classScope);
                 _openClasses.Add(classScope);
@@ -471,20 +483,24 @@ internal sealed class TestRunner
         var scope = await classScope.Value;
         if (scope.Failure is { } classFailure)
         {
-            throw ScopeFailed(scope, "could not be created", classFailure);
+            throw TestScope.Failed(scope, "could not be created", classFailure);
         }
 
         return scope;
     }
 
+    /// <summary>
+    /// Creates a class or assembly scope and runs its listeners. <c>Own</c> is the index of the first
+    /// attribute declared on the scope's own level.
+    /// </summary>
     private async Task<TestScope> CreateSharedScopeAsync(
         TestScopeKind kind,
         string uid,
         TestScope? parent,
-        Func<TestDescriptor, IReadOnlyList<Attribute>> createAttributes,
+        Func<TestDescriptor, (IReadOnlyList<Attribute> Attributes, int Own)> createAttributes,
         TestDescriptor test)
     {
-        IReadOnlyList<Attribute> attributes;
+        (IReadOnlyList<Attribute> Attributes, int Own) attributes;
         try
         {
             attributes = createAttributes(test);
@@ -494,7 +510,7 @@ internal sealed class TestRunner
             return new TestScope(kind, uid, parent, [], _sharedOutput, _cancellationToken) { Failure = failure };
         }
 
-        var scope = new TestScope(kind, uid, parent, attributes, _sharedOutput, _cancellationToken);
+        var scope = new TestScope(kind, uid, parent, attributes.Attributes, _sharedOutput, _cancellationToken, attributes.Own);
         try
         {
             await NotifyCreatedAsync(scope);
@@ -504,6 +520,7 @@ internal sealed class TestRunner
             scope.Failure = failure;
         }
 
+        scope.CloseOverrides();
         return scope;
     }
 
@@ -567,6 +584,7 @@ internal sealed class TestRunner
             }
         }
 
+        await scope.DisposeValuesAsync(failures);
         return failures.Count == 0 ? null : new ScopeFailure(scope, failures);
     }
 
@@ -652,7 +670,9 @@ internal sealed class TestRunner
         TestParameter[] parameters = [.. context.ConstructorParameters, .. context.Parameters];
         if (attribute is null || attribute.Scope == ContainerScope.Test)
         {
-            return await binding.Build(new TestContainerContext(scope, context, parameters, scope.Overrides, null, scope.Output, context.CancellationToken));
+            var settings = scope.SettingsFromWidest();
+            ThrowIfSettingsNotRead(settings, attribute);
+            return await binding.Build(new TestContainerContext(scope, context, parameters, scope.OverridesFromWidest(), settings, null, scope.Output, context.CancellationToken));
         }
 
         if (scope.Overrides.Count > 0 && !binding.SupportsChildOverrides)
@@ -663,7 +683,22 @@ internal sealed class TestRunner
                 "ISupportsChildOverrides, so the child container would not return them. Use Scope = Test, or a bootstrap that implements ISupportsChildOverrides.");
         }
 
+        if (scope.Settings.Count > 0)
+        {
+            throw new InvalidOperationException(
+                $"The test adds the settings {Keys(scope.Settings)}, but its container {attribute.Bootstrap.Name} is shared with Scope = {attribute.Scope}, " +
+                $"and a child container takes no settings. Use Scope = Test, or add the settings on the {attribute.Scope.ToString().ToLowerInvariant()} scope, such as with a fixture of that scope.");
+        }
+
+        if (attribute.Scope == ContainerScope.Assembly && (classScope.Settings.Count > 0 || classScope.Overrides.Count > 0))
+        {
+            throw new InvalidOperationException(
+                $"The class scope {classScope.Uid} adds settings or overrides, but the test's container {attribute.Bootstrap.Name} is shared with Scope = Assembly, " +
+                "which is built from the assembly scope alone. Use Scope = Class or Scope = Test, or add them on the assembly scope.");
+        }
+
         var owner = attribute.Scope == ContainerScope.Class ? classScope : classScope.Parent!;
+        ThrowIfSettingsNotRead(owner.SettingsFromWidest(), attribute);
         // Every test of the class or assembly shares the container, so the first to need it does not pay for it alone.
         ITestContainer parent;
         limit?.Pause();
@@ -676,8 +711,26 @@ internal sealed class TestRunner
             limit?.Resume();
         }
 
-        return await parent.CreateChildAsync(new TestContainerContext(scope, context, parameters, scope.Overrides, parent, scope.Output, context.CancellationToken));
+        return await parent.CreateChildAsync(new TestContainerContext(scope, context, parameters, scope.Overrides, [], parent, scope.Output, context.CancellationToken));
     }
+
+    /// <summary>
+    /// Fails the test when its scopes add settings and its bootstrap does not implement
+    /// <see cref="IReadsTestSettings"/>, so no setting is dropped without a word.
+    /// </summary>
+    private static void ThrowIfSettingsNotRead(IReadOnlyList<KeyValuePair<string, string?>> settings, ContainerAttribute? attribute)
+    {
+        if (settings.Count > 0 && attribute is not { ReadsTestSettings: true })
+        {
+            throw new InvalidOperationException(
+                $"The scopes of the test add the settings {Keys(settings)}, but its container {attribute?.Bootstrap.Name ?? "of DependencyModules modules"} " +
+                "does not read settings, because its bootstrap does not implement IReadsTestSettings. " +
+                "A fixture that must reach this container adds an override with TestScope.AddOverride instead of a setting.");
+        }
+    }
+
+    private static string Keys(IReadOnlyList<KeyValuePair<string, string?>> settings) =>
+        string.Join(", ", settings.Select(setting => setting.Key).Distinct(StringComparer.OrdinalIgnoreCase));
 
     private async ValueTask<ITestContainer> SharedContainerAsync(TestScope scope, Type bootstrap, TestContainerBinding binding)
     {
@@ -693,17 +746,18 @@ internal sealed class TestRunner
         }
 
         await entry.BuildAsync();
-        return entry.Container ?? throw ScopeFailed(scope, $"could not build its {bootstrap.Name} container", entry.Failure!);
+        return entry.Container ?? throw TestScope.Failed(scope, $"could not build its {bootstrap.Name} container", entry.Failure!);
     }
 
     /// <summary>
-    /// Builds a class or assembly container. The first test that needs it starts the build, so the build
-    /// clears <see cref="TestContext.Current"/> on its own flow, and work it starts does not see that test.
+    /// Builds a class or assembly container from the settings and overrides of its scope and the wider ones.
+    /// The first test that needs it starts the build, so the build clears <see cref="TestContext.Current"/>
+    /// on its own flow, and work it starts does not see that test.
     /// </summary>
     private async ValueTask<ITestContainer> BuildSharedAsync(TestScope scope, TestContainerBinding binding)
     {
         TestContext.Leave();
-        return await binding.Build(new TestContainerContext(scope, null, [], [], null, scope.Output, _cancellationToken));
+        return await binding.Build(new TestContainerContext(scope, null, [], scope.OverridesFromWidest(), scope.SettingsFromWidest(), null, scope.Output, _cancellationToken));
     }
 
     /// <summary>
@@ -859,15 +913,6 @@ internal sealed class TestRunner
             await test.Invoke(context, instance);
         }
     }
-
-    /// <summary>
-    /// The exception for each test of a scope that failed. A scope skipped with <see cref="Skip"/> skips
-    /// each of its tests with the same reason.
-    /// </summary>
-    private static Exception ScopeFailed(TestScope scope, string what, Exception failure) =>
-        failure is SkipException skip
-            ? new SkipException(skip.Reason, skip)
-            : new TestScopeException($"The {scope.Kind.ToString().ToLowerInvariant()} scope {scope.Uid} {what}: {failure.Message}", failure);
 
     /// <summary>The output of a class or assembly scope, which goes to the test whose code writes to it.</summary>
     private sealed class ForwardingOutput : ITestOutput

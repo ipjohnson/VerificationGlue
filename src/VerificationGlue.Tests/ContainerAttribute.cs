@@ -34,6 +34,9 @@ public abstract class ContainerAttribute : Attribute
 
     /// <summary>True when the bootstrap implements <see cref="ISupportsChildOverrides"/>.</summary>
     public abstract bool SupportsChildOverrides { get; }
+
+    /// <summary>True when the bootstrap implements <see cref="IReadsTestSettings"/>.</summary>
+    public abstract bool ReadsTestSettings { get; }
 }
 
 /// <summary>
@@ -51,4 +54,7 @@ public class ContainerAttribute<T> : ContainerAttribute
 
     /// <inheritdoc/>
     public override bool SupportsChildOverrides => typeof(ISupportsChildOverrides).IsAssignableFrom(typeof(T));
+
+    /// <inheritdoc/>
+    public override bool ReadsTestSettings => typeof(IReadsTestSettings).IsAssignableFrom(typeof(T));
 }

@@ -161,9 +161,9 @@ public sealed class LogScopesAttribute : Attribute, ITestScopeListener
 <sup><a href='/samples/TestsLifecycle/LifecycleTests.cs#L29-L53' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-scope-listener' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`OnCreatedAsync` for a test scope runs before the runner creates mocks and builds the container. A listener can add an override there with `TestScope.AddOverride`. After the container is built, `AddOverride` throws.
+`OnCreatedAsync` for a test scope runs before the runner creates mocks and builds the container. A listener can add an override there with `TestScope.AddOverride`, or a configuration setting with `TestScope.AddSetting`. On a class or assembly scope, an override or a setting reaches each container under that scope. After `OnCreatedAsync` of the scope's listeners, `AddOverride` and `AddSetting` throw. A listener also holds a value for the narrower scopes with `TestScope.SetValue`, and reads one with `TestScope.GetValue`. [Share a fixture across tests](share-a-fixture-across-tests.md) shows `[Fixture<T>]`, which starts a value once for a scope.
 
-`OnDisposingAsync` runs before the scope's containers are disposed. It runs for each listener whose `OnCreatedAsync` returned, in reverse order, even when the test failed.
+`OnDisposingAsync` runs before the scope's containers are disposed. It runs for each listener whose `OnCreatedAsync` returned, in reverse order, even when the test failed. The values that the scope started with `GetOrStartAsync`, such as fixtures, are disposed after the containers.
 
 ## Data sources
 

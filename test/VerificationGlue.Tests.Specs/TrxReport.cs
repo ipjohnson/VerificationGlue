@@ -29,13 +29,16 @@ internal static class TrxReport
     /// Runs the fixture with <paramref name="arguments"/>, <c>--report-trx</c> and <c>VG_FIXTURE_LOG</c>, and
     /// returns the process result, the lines the fixture logged, the results by test name and the TRX counters.
     /// </summary>
-    public static TrxRun RunLogged(params string[] arguments)
+    public static TrxRun RunLogged(params string[] arguments) => RunLogged(new Dictionary<string, string>(), arguments);
+
+    /// <summary>Runs the fixture as <see cref="RunLogged(string[])"/> does, with <paramref name="environment"/>.</summary>
+    public static TrxRun RunLogged(IReadOnlyDictionary<string, string> environment, params string[] arguments)
     {
         var directory = Directory.CreateTempSubdirectory("vg-trx-");
         try
         {
             var (result, log) = Fixture.RunLogged(
-                new Dictionary<string, string>(),
+                environment,
                 [.. arguments, "--report-trx", "--report-trx-filename", "fixture.trx", "--results-directory", directory.FullName]);
             var document = XDocument.Load(Path.Combine(directory.FullName, "fixture.trx"));
             var counters = document.Descendants(Trx + "Counters").Single().Attributes()

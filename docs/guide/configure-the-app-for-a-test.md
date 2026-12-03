@@ -122,5 +122,6 @@ From `Build()` on, `IConfiguration` holds the test's values. `NoArgsAppTests` in
 ## Next
 
 - [Getting started with VerificationGlue.Tests.AspNetCore](getting-started-aspnetcore.md)
+- [Share a fixture across tests](share-a-fixture-across-tests.md), for a value such as a connection string that a fixture starts
 - [Containers and scopes](containers-and-scopes.md)
 - [The design of VerificationGlue.Tests.AspNetCore](../design/aspnet.md)

@@ -90,7 +90,7 @@ public class ContainerSpecs
         Assert.Equal("Passed", results["Narrowest_provider_wins"].Outcome);
         Assert.Equal("Passed", results["Class_provider_supplies_the_parameter"].Outcome);
         Assert.Contains(
-            "Test parameter 'clock' of type Fixture.IClock has no value. The providers tried were: the container (none, because no [Container<T>] applies), " +
+            "Test parameter 'clock' of type Fixture.IClock has no value. The providers tried were: FixtureAttribute<AssemblyServer>, the container (none, because no [Container<T>] applies), " +
             "built-in values (CancellationToken, TestContext, ITestOutput). It has no default value.",
             results["Needs_a_service"].Message);
     }

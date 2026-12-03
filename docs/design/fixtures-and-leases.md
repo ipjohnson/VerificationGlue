@@ -1,6 +1,6 @@
 # Fixtures, pools and leases
 
-Status: design. Parent: `docs/design/tests.md`. Issues: ipjohnson/VerificationGlue#44 and ipjohnson/VerificationGlue#244. The gap is recorded under "Fixtures that outlive a test" in `docs/research/aspnet-report.md` and under "Not in the first cut" in `docs/design/aspnet.md`.
+Status: the scope values, settings and fixtures are built, as [Share a fixture across tests](../guide/share-a-fixture-across-tests.md) shows. Pools and leases are design. Parent: `docs/design/tests.md`. Issues: ipjohnson/VerificationGlue#44 and ipjohnson/VerificationGlue#244. The gap is recorded under "Fixtures that outlive a test" in `docs/research/aspnet-report.md` and under "Not in the first cut" in `docs/design/aspnet.md`.
 
 A scope holds values on its `TestScope` object, and narrower scopes read them through `TestScope.Parent`. A fixture starts once for its scope and adds settings and overrides that every container under the scope reads. A pool starts up to `Size` instances once and leases one to each test that asks. The scheduler grants a test's leases, its `[Resource]` keys and its group slot in one step, and no scope holds a lease, so no set of tests can wait on each other.
 

@@ -69,8 +69,11 @@ internal sealed class AppConfiguration
 
     public IReadOnlyDictionary<string, string?> Settings { get; }
 
-    /// <summary>Reads <paramref name="attributes"/>, which run from the widest scope to the narrowest.</summary>
-    public static AppConfiguration Read(IReadOnlyList<Attribute> attributes)
+    /// <summary>
+    /// Reads <paramref name="attributes"/> and then <paramref name="scopeSettings"/>, each from the widest
+    /// scope to the narrowest, so a scope's setting replaces an <see cref="AppSettingAttribute"/> for its key.
+    /// </summary>
+    public static AppConfiguration Read(IReadOnlyList<Attribute> attributes, IReadOnlyList<KeyValuePair<string, string?>> scopeSettings)
     {
         var environment = DefaultEnvironment;
         var watch = false;
@@ -93,6 +96,11 @@ internal sealed class AppConfiguration
                     kestrel = true;
                     break;
             }
+        }
+
+        foreach (var setting in scopeSettings)
+        {
+            settings[setting.Key] = setting.Value;
         }
 
         if (kestrel)
