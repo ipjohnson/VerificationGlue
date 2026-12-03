@@ -505,6 +505,61 @@ public class MockAnalyzerSpecs
     }
 
     [VerifyTest]
+    public void A_mock_of_several_interfaces_with_setups_matchers_and_checks_reports_nothing(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Tests
+            {
+                public void Run()
+                {
+                    var calc = Mock.Of<ICalculator, IShop>();
+                    var shop = (IShop)calc;
+                    calc.Add(Arg.Any<int>(), 2).Returns(3);
+                    shop.Orders.Find(1).Customer.Name.Returns("ana");
+                    calc.Received().Add(1, Arg.Is<int>(b => b > 0));
+                    shop.DidNotReceive().Orders.Find(2);
+                    calc.Setup().Add(Arg<int>.Any(), 1).Returns(4);
+                    shop.Setup().Orders.Returns(Mock.Of<IOrders>());
+
+                    var three = Mock.Of<ICalculator, IShop, IOrder>();
+                    ((IOrder)three).Customer.Name.Returns("bo");
+                }
+            }
+            """, generate: true);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_mock_of_several_types_reports_VGM0001_once_for_a_type_that_is_not_an_interface(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Tests
+            {
+                public void Run()
+                {
+                    Mock.Of<ICalculator, Service>();
+                    Mock.Of<Func<int>, ICalculator>();
+                    Mock.Of<ICalculator, Sealed>();
+                    Mock.Of<ICalculator, IReader>();
+                }
+            }
+
+            public class Service { }
+            public sealed class Sealed { }
+            """);
+
+        Assert.Equal(
+            [
+                "VGM0001 line 5 'Mock.Of<ICalculator, Service>()': 'ICalculator, Service' cannot be mocked: one mock of several types implements only interfaces, and 'Service' is a class",
+                "VGM0001 line 6 'Mock.Of<Func<int>, ICalculator>()': 'System.Func<int>, ICalculator' cannot be mocked: one mock of several types implements only interfaces, and 'System.Func<int>' is a delegate",
+                "VGM0001 line 7 'Mock.Of<ICalculator, Sealed>()': 'Sealed' cannot be mocked: it is a sealed class, so the mock cannot derive from it",
+                "VGM0003 line 8 'Mock.Of<ICalculator, IReader>()': 'IReader.Read' cannot be mocked: parameter 'buffer' is the ref struct 'System.Span<byte>'. The generated member throws NotSupportedException.",
+            ],
+            diagnostics);
+    }
+
+    [VerifyTest]
     public void An_attribute_named_in_VerificationGlueMockAttribute_marks_a_mock_like_Mock(CancellationToken cancellationToken)
     {
         var diagnostics = Analyze(cancellationToken, """
