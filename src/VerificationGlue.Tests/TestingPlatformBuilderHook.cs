@@ -29,6 +29,7 @@ public static class TestApplicationBuilderExtensions
     public static void AddVerificationGlueTests(this ITestApplicationBuilder builder)
     {
         var trx = new TrxCapability();
+        SnapshotNames.Register();
         builder.CommandLine.AddProvider(() => new TestFilterOption());
         builder.CommandLine.AddProvider(() => new MaxParallelOption());
         builder.RegisterTestFramework(

@@ -32,7 +32,7 @@ An unknown step name throws an `ArgumentException` that lists the tracked steps.
 
 ## Compare the output with a snapshot
 
-`GeneratorSnapshot.Match<TSpecs>(run)` renders the diagnostics and generated files of a run and compares them with `Snapshots/{TSpecs}.{Spec}.verified.txt` in the test project. On a difference it writes `.received.txt` next to it and throws `SnapshotMismatchException` with the first different line. Review the received file, then run the tests with `VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1` to accept it.
+`GeneratorSnapshot.Match<TSpecs>(run)` renders the diagnostics and generated files of a run and compares them with `Snapshots/{TSpecs}.{Spec}.verified.txt` in the test project. On a difference it writes `.received.txt` next to it and throws `SnapshotMismatchException`, which names both files and shows the lines that differ. Review the received file, then rename it to the verified file or run the tests with `VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1` to accept it. The variable has no effect while a CI variable such as `CI` is set.
 
 ```cs
 var run = harness.Run();

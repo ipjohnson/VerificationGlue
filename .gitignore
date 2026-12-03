@@ -2,7 +2,7 @@ bin/
 obj/
 artifacts/
 TestResults/
-*.received.txt
+*.received.*
 BenchmarkDotNet.Artifacts/
 *.user
 .vs/

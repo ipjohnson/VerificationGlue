@@ -47,6 +47,7 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 | `Allocated(action)` | Returns the bytes that `action` allocates on the calling thread. [Measure allocations](measure-allocations.md) has the details. |
 | `AllocatedAsync(func)` | Awaits `func` and returns the bytes that its async flow allocates on every thread it runs on. |
 | `MonitorEvent<TArgs>(subscribe, unsubscribe)` | Records each raise of an event of a real object until it is disposed. Its `NotRaised`, `RaisedOnce` and `Raised` checks name the event and list each raise. [Observe the events of a real object](observe-events.md) has the details. |
+| `VerifySnapshot(text)` | Compares the text with the reviewed file `Snapshots/{Class}.{Method}.verified.txt` in the test project. A missing or different file fails, writes the text to a received file and shows the lines that differ. `CheckSnapshot` is its `Check` form. [Compare output with a reviewed snapshot](compare-with-a-snapshot.md) has the details. |
 
 `Throws`, `Single`, `Is`, `IsExactly` and `NotNull` return a value, so they throw on failure also inside a `VerifyScope`. `VerifyEquivalent` throws there too, like `Verify`. The [messages page](messages.md#single) shows what each one reports.
 
