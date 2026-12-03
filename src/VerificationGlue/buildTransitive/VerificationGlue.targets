@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    VerifySnapshot finds the Snapshots folder of a test project through this runtime configuration
+    value. It is read at run time, also under Native AOT, so it works when the build maps source paths
+    for Source Link. Set VerificationGlueProjectDirectory to give it to a project that is not a test project.
+  -->
+  <PropertyGroup Condition="'$(VerificationGlueProjectDirectory)' == '' and ('$(IsTestProject)' == 'true' or '$(IsTestingPlatformApplication)' == 'true')">
+    <VerificationGlueProjectDirectory>$(MSBuildProjectDirectory)</VerificationGlueProjectDirectory>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(VerificationGlueProjectDirectory)' != ''">
+    <RuntimeHostConfigurationOption Include="VerificationGlue.ProjectDirectory" Value="$(VerificationGlueProjectDirectory)" />
+  </ItemGroup>
+</Project>

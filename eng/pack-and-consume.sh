@@ -10,7 +10,9 @@
 #      its own NuGet.config plus the local feed, builds, runs and
 #      publishes under Native AOT with warnings as errors without the global.json runner setting. dotnet test
 #      fails with VGT1001 without the setting and runs the tests with it. The sample turns tier 3 rewriting
-#      on, and one test checks a message with captured values. Its skip attributes skip two tests in each
+#      on, and one test checks a message with captured values. Two row tests compare scrubbed text with
+#      their verified files in the sample's Snapshots folder, also from the Native AOT binary, and no run
+#      writes a received file. Its skip attributes skip two tests in each
 #      build, and the TRX report shows the NativeAot reason. The Native AOT binary runs every test, lists
 #      them, runs one by UID and writes TRX, and the script records how long the runs take;
 #   3. samples/VerifyAot, which references only VerificationGlue, publishes under Native AOT with
@@ -30,8 +32,9 @@
 #      script records how long the runs take;
 #   7. samples/GeneratorConsumer, a generator and a specs project that references
 #      VerificationGlue.Generators.Testing and VerificationGlue.Tests, runs its caching and snapshot specs.
-#      A changed verified file fails the snapshot spec and writes the received file, and
-#      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes the output back as the verified file;
+#      A changed verified file fails the snapshot spec and writes the received file.
+#      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
+#      as the verified file once the CI variables are removed;
 #   8. all six packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
 #      TestHost of each framework, and the six samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
@@ -58,6 +61,9 @@ rm -rf "$work"
 mkdir -p "$feed"
 
 fail() { echo "pack-and-consume: $*" >&2; exit 1; }
+
+# Runs the command without the variables that make VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 have no effect.
+without_ci() { env -u CI -u TF_BUILD -u GITHUB_ACTIONS -u TEAMCITY_VERSION -u JENKINS_URL -u BUILDKITE "$@"; }
 
 echo "== Pack"
 dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@" 2>&1 | tee "$work/pack.log"
@@ -98,6 +104,7 @@ done
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.Generator.dll"
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.CodeFixes.dll"
 expect_entry VerificationGlue "buildTransitive/VerificationGlue.props"
+expect_entry VerificationGlue "buildTransitive/VerificationGlue.targets"
 expect_entry VerificationGlue "llms.txt"
 expect_entry VerificationGlue.Mocks "analyzers/dotnet/cs/VerificationGlue.Mocks.Generator.dll"
 expect_entry VerificationGlue.Mocks "buildTransitive/VerificationGlue.Mocks.props"
@@ -243,12 +250,12 @@ echo "dotnet test without the runner setting failed with VGT1001"
 if [ "$native_aot" = true ]; then
   echo "== Run the tests under Native AOT"
   "$sample/publish/PackageConsumer" || fail "the tests failed under Native AOT"
-  "$sample/publish/PackageConsumer" --list-tests | grep -q "found 12 test(s)" || fail "the Native AOT binary did not list 12 tests"
+  "$sample/publish/PackageConsumer" --list-tests | grep -q "found 14 test(s)" || fail "the Native AOT binary did not list 14 tests"
   "$sample/publish/PackageConsumer" --filter-uid "PackageConsumer.AotTests.Runs_a_test()" | grep -q "total: 1" \
     || fail "--filter-uid did not select exactly one test under Native AOT"
   "$sample/publish/PackageConsumer" --report-trx --report-trx-filename aot.trx --results-directory "$sample/results" > /dev/null
-  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "10" ] \
-    || fail "the TRX report from the Native AOT binary does not show 10 passed tests"
+  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "12" ] \
+    || fail "the TRX report from the Native AOT binary does not show 12 passed tests"
   # [Skip] and [SkipWhen<NativeAot>] skip under Native AOT, and [SkipWhen<Not<NativeAot>>] runs.
   [ "$(grep -o 'outcome="NotExecuted"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "2" ] \
     || fail "the TRX report from the Native AOT binary does not show 2 skipped tests"
@@ -259,12 +266,14 @@ if [ "$native_aot" = true ]; then
   "$sample/bin/Release/net10.0/PackageConsumer" > /dev/null || fail "the tests failed before the Native AOT publish"
   jit_ms="$(run_ms "$sample/bin/Release/net10.0/PackageConsumer")" || fail "the timed JIT run of PackageConsumer failed"
   aot_ms="$(run_ms "$sample/publish/PackageConsumer")" || fail "the timed Native AOT run of PackageConsumer failed"
-  summarize "Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 12 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
+  summarize "Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 14 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
 fi
 
 echo "== dotnet test with the runner setting"
 cp "$root/global.json" "$sample/global.json"
 dotnet test --project PackageConsumer.csproj -c Release --no-build -p:VerificationGlueVersion="$version"
+received_files="$(find "$sample/Snapshots" -name '*.received.*')"
+[ -z "$received_files" ] || fail "the passing snapshot tests of PackageConsumer wrote $received_files"
 cd "$root"
 
 echo "== Verify messages"
@@ -340,11 +349,16 @@ generator_specs() {
   set -e
   echo "$output"
   [ $status -ne 0 ] || fail "the snapshot spec on $framework passed with a changed verified file"
-  echo "$output" | grep -F 'expected `// changed`, received ``' > /dev/null \
-    || fail "the snapshot failure on $framework does not name the changed line"
+  echo "$output" | grep -F -- '- // changed' > /dev/null \
+    || fail "the snapshot failure on $framework does not show the changed line"
   cmp -s "$received" "$dir/reviewed.txt" || fail "the received file on $framework is not the generator output"
 
-  VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 "$binary" || fail "the generator specs failed on $framework while accepting snapshots"
+  if CI=true VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 "$binary" > /dev/null; then
+    fail "the snapshot spec on $framework passed while accepting with CI set"
+  fi
+  cmp -s "$verified" "$dir/reviewed.txt" && fail "accepting with CI set on $framework wrote the verified file"
+
+  without_ci VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 "$binary" || fail "the generator specs failed on $framework while accepting snapshots"
   cmp -s "$verified" "$dir/reviewed.txt" || fail "accepting on $framework did not write the output as the verified file"
   [ ! -e "$received" ] || fail "accepting on $framework left $received"
   "$binary" || fail "the generator specs failed on $framework after accepting the snapshot"

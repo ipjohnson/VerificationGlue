@@ -1,0 +1,3 @@
+Invoice Guid_1
+Customer: Ada
+Issued: DateTime_1

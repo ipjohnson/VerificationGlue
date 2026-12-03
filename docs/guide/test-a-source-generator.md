@@ -104,7 +104,7 @@ public void Generated_source_matches_the_snapshot()
 
 The verified file of this spec is [`EnumNamesGeneratorSpecs.Generated_source_matches_the_snapshot.verified.txt`](../../samples/GeneratorConsumer/Specs/Snapshots/EnumNamesGeneratorSpecs.Generated_source_matches_the_snapshot.verified.txt).
 
-When the output differs, `Match` writes it to a `.received.txt` file next to the verified file and throws `SnapshotMismatchException`. The message names the first different line and the path of the received file. Compare the received file with the verified file. When the change is the one you want, run the tests again with `VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1`. Each snapshot spec then writes its output as the verified file and deletes the received file. Commit the verified files and ignore `*.received.txt`.
+When the output differs, `Match` writes it to a `.received.txt` file next to the verified file and throws `SnapshotMismatchException`. The message names both files and shows the lines that differ, with `-` before a line of the verified file and `+` before a line of the output. Compare the received file with the verified file. When the change is the one you want, rename the received file to the verified file, or run the tests again with `VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1`. Each snapshot spec then writes its output as the verified file and deletes the received file. The variable has no effect while a CI variable such as `CI` is set, so a CI run never writes a verified file. Commit the verified files and ignore `*.received.*`.
 
 For a new spec, the first run fails because the verified file does not exist. Review the received file and accept it the same way.
 

@@ -1,6 +1,9 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
 
+  <!-- The rest of what the VerificationGlue package adds, after the project has said whether it is a test project. -->
+  <Import Project="$(MSBuildThisFileDirectory)../src/VerificationGlue/buildTransitive/VerificationGlue.targets" Condition="'$(UseVerificationGlue)' != 'false'" />
+
   <!--
     A sample that sets UseVerificationGlueMocks to true gets what the VerificationGlue.Mocks package
     adds: the runtime, the generator and the two buildTransitive files. The props only set

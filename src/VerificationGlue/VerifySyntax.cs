@@ -427,6 +427,96 @@ public static class VerifySyntax
         VerifyFailure.EquivalentWithoutGenerator<object?>("CheckEquivalent", actual, expected, actualExpression, expectedExpression);
 
     /// <summary>
+    /// Compares <paramref name="actual"/> with the reviewed file
+    /// <c>Snapshots/{Test}.verified.txt</c> in the test project, and throws a
+    /// <see cref="VerifyException"/> when the file is missing or differs. The failure writes the text
+    /// to <c>{Test}.received.txt</c> next to it, names both files and shows the lines that differ. Line
+    /// endings and a final line break do not count.
+    /// </summary>
+    /// <remarks>
+    /// <c>{Test}</c> is <see cref="SnapshotSettings.CurrentTestName"/> when it gives a name, as it does
+    /// under VerificationGlue.Tests with the row's values, and the calling file's name and member
+    /// otherwise. <paramref name="name"/> follows it. Approve a reviewed change by renaming the received
+    /// file to the verified file, or by running the tests with
+    /// <c>VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1</c>. No call writes a verified file without that
+    /// variable, and none does while a CI variable is set.
+    /// </remarks>
+    /// <param name="actual">The text the code produced, such as generated code or serialized output.</param>
+    /// <param name="name">
+    /// The name of this snapshot within its test, or null. Give each snapshot of one test its own
+    /// name. In a test framework that does not set <see cref="SnapshotSettings.CurrentTestName"/>,
+    /// include the row's values for a test with rows.
+    /// </param>
+    /// <param name="file">The file of the call. The compiler fills it in.</param>
+    /// <param name="member">The member that calls. The compiler fills it in.</param>
+    /// <param name="line">The line of the call. The compiler fills it in.</param>
+    /// <exception cref="InvalidOperationException">The test project's directory is unknown. <see cref="SnapshotSettings.ProjectDirectoryKey"/> says where it comes from.</exception>
+    public static void VerifySnapshot(
+        string actual,
+        string? name = null,
+        [CallerFilePath] string? file = null,
+        [CallerMemberName] string? member = null,
+        [CallerLineNumber] int line = 0) =>
+        Snapshots.Compare("VerifySnapshot", actual, null, name, file, member, line);
+
+    /// <summary>
+    /// Compares <paramref name="actual"/>, prepared by <paramref name="options"/>, with its reviewed
+    /// file in the test project, and throws a <see cref="VerifyException"/> when the file is missing or
+    /// differs. The failure writes the received file, names both files and shows the lines that differ.
+    /// </summary>
+    /// <param name="actual">The text the code produced.</param>
+    /// <param name="options">A lambda that calls the methods of <see cref="SnapshotOptions"/>, such as <c>options =&gt; options.Json().ScrubGuids()</c>.</param>
+    /// <param name="file">The file of the call. The compiler fills it in.</param>
+    /// <param name="member">The member that calls. The compiler fills it in.</param>
+    /// <param name="line">The line of the call. The compiler fills it in.</param>
+    /// <exception cref="InvalidOperationException">The test project's directory is unknown.</exception>
+    public static void VerifySnapshot(
+        string actual,
+        Func<SnapshotOptions, SnapshotOptions> options,
+        [CallerFilePath] string? file = null,
+        [CallerMemberName] string? member = null,
+        [CallerLineNumber] int line = 0) =>
+        Snapshots.Compare("VerifySnapshot", actual, options, null, file, member, line);
+
+    /// <summary>
+    /// Compares <paramref name="actual"/> with its reviewed file like <c>VerifySnapshot</c>, and records
+    /// a failure in the current <see cref="VerifyScope"/> so the caller continues. With no open scope it
+    /// throws a <see cref="VerifyException"/>. Several calls in one scope write each received file.
+    /// </summary>
+    /// <param name="actual">The text the code produced.</param>
+    /// <param name="name">The name of this snapshot within its test, or null.</param>
+    /// <param name="file">The file of the call. The compiler fills it in.</param>
+    /// <param name="member">The member that calls. The compiler fills it in.</param>
+    /// <param name="line">The line of the call. The compiler fills it in.</param>
+    /// <exception cref="InvalidOperationException">The test project's directory is unknown.</exception>
+    public static void CheckSnapshot(
+        string actual,
+        string? name = null,
+        [CallerFilePath] string? file = null,
+        [CallerMemberName] string? member = null,
+        [CallerLineNumber] int line = 0) =>
+        Snapshots.Compare("CheckSnapshot", actual, null, name, file, member, line);
+
+    /// <summary>
+    /// Compares <paramref name="actual"/>, prepared by <paramref name="options"/>, with its reviewed
+    /// file like <c>VerifySnapshot</c>, and records a failure in the current <see cref="VerifyScope"/>
+    /// so the caller continues. With no open scope it throws a <see cref="VerifyException"/>.
+    /// </summary>
+    /// <param name="actual">The text the code produced.</param>
+    /// <param name="options">A lambda that calls the methods of <see cref="SnapshotOptions"/>.</param>
+    /// <param name="file">The file of the call. The compiler fills it in.</param>
+    /// <param name="member">The member that calls. The compiler fills it in.</param>
+    /// <param name="line">The line of the call. The compiler fills it in.</param>
+    /// <exception cref="InvalidOperationException">The test project's directory is unknown.</exception>
+    public static void CheckSnapshot(
+        string actual,
+        Func<SnapshotOptions, SnapshotOptions> options,
+        [CallerFilePath] string? file = null,
+        [CallerMemberName] string? member = null,
+        [CallerLineNumber] int line = 0) =>
+        Snapshots.Compare("CheckSnapshot", actual, options, null, file, member, line);
+
+    /// <summary>
     /// Throws a <see cref="VerifyException"/> with <paramref name="message"/> and the file and line of
     /// the call.
     /// </summary>
