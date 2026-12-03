@@ -30,8 +30,7 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 
 | Call | What it does |
 |---|---|
-| `Verify(() => condition)` | Throws a `VerifyException` when `condition` is false. The message lists the value of each part of `condition`. |
-| `Verify(condition)` | Throws a `VerifyException` when `condition` is false. The message gives the source text and the shape of `condition`. |
+| `Verify(condition)` | Throws a `VerifyException` when `condition` is false. The message gives the source text and the shape of `condition`, and in a method that tier 3 rewrites, the value of each part. |
 | `Verify(condition, "...")` | Adds the message to the failure. The failure still shows the source text of `condition`. |
 | `Verify(condition, $"...")` | Adds the interpolated message to the failure. Its holes run only when `condition` is false. |
 | `Throws<T>(action)` | Returns the exception that `action` throws. Fails when it throws nothing, or throws an exception that is not a `T` or derived from `T`. |
@@ -322,7 +321,7 @@ Assert.Equal("Verify failed: count == 3", failure.Message);
 
 ## Captured values
 
-`Verify(() => condition)` lists the value of each part of its condition in any method. `Verify(condition)` in a `[Verify]` method in a `partial` type does the same, because tier 3 is on by default. [How tiers work](tiers.md) explains when a method gets tier 3 and how to turn it off, and the [messages page](messages.md) shows each message.
+`Verify(condition)` in a `[Verify]` method in a `partial` type lists the value of each part of its condition, because tier 3 is on by default. xunit, NUnit, MSTest and TUnit run a test method itself, not its tier 3 copy, so put the checks that need values in a `[Verify]` helper and call it from the test. [How tiers work](tiers.md) explains when a method gets tier 3 and how to turn it off, and the [messages page](messages.md) shows each message.
 
 ## Build warnings
 
@@ -339,10 +338,6 @@ It also reports what keeps a method from tier 3, and a misplaced `Check`:
 - [VG0006](../diagnostics/VG0006.md): a part of a condition that cannot be captured.
 - [VG0007](../diagnostics/VG0007.md): `Check` where no `VerifyScope` can be open.
 - [VG0008](../diagnostics/VG0008.md): a `[Verify]` method in a file that declares a `file` type.
-
-It suggests the lambda form in a test method:
-
-- [VG0009](../diagnostics/VG0009.md): `Verify(condition)` or `Check(condition)` where `Verify(() => condition)` loses nothing. Set `VerificationGlueLambdaSeverity` to `warning` to make it a build warning.
 
 It reports a `VerifyEquivalent` option that the comparer cannot apply, and a type that it cannot walk:
 
