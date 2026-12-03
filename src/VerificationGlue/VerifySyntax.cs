@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -550,4 +551,88 @@ public static class VerifySyntax
     /// each thread to leave the body's flow before it fails.
     /// </summary>
     public const int AllocatedAsyncWaitSeconds = 5;
+
+    /// <summary>
+    /// Subscribes to an <see cref="EventHandler{TEventArgs}"/> event of a real object and records each
+    /// raise until the monitor is disposed:
+    /// <c>using var placed = MonitorEvent&lt;OrderPlaced&gt;(h =&gt; shop.OrderPlaced += h, h =&gt; shop.OrderPlaced -= h);</c>
+    /// </summary>
+    /// <remarks>
+    /// The failures of the monitor's checks name the event by the text before <c>+=</c> in
+    /// <paramref name="subscribe"/>. Dispose the monitor with <c>using</c>, so the handler is removed
+    /// also when a check throws.
+    /// </remarks>
+    /// <typeparam name="TArgs">The type of the event's arguments.</typeparam>
+    /// <param name="subscribe">A lambda that adds the handler, such as <c>h =&gt; shop.OrderPlaced += h</c>.</param>
+    /// <param name="unsubscribe">A lambda that removes the handler, such as <c>h =&gt; shop.OrderPlaced -= h</c>.</param>
+    /// <param name="subscribeExpression">The source text of <paramref name="subscribe"/>. The compiler fills it in.</param>
+    /// <param name="unsubscribeExpression">The source text of <paramref name="unsubscribe"/>. The compiler fills it in.</param>
+    /// <exception cref="ArgumentException"><paramref name="unsubscribe"/> adds the handler with <c>+=</c>.</exception>
+    public static EventMonitor<TArgs> MonitorEvent<TArgs>(
+        Action<EventHandler<TArgs>> subscribe,
+        Action<EventHandler<TArgs>> unsubscribe,
+        [CallerArgumentExpression(nameof(subscribe))] string? subscribeExpression = null,
+        [CallerArgumentExpression(nameof(unsubscribe))] string? unsubscribeExpression = null) =>
+        EventMonitor<TArgs>.Start(static deliver => deliver, subscribe, unsubscribe, subscribeExpression, unsubscribeExpression);
+
+    /// <summary>
+    /// Subscribes to an <see cref="EventHandler"/> event of a real object and records each raise
+    /// until the monitor is disposed:
+    /// <c>using var cleared = MonitorEvent(h =&gt; cart.Cleared += h, h =&gt; cart.Cleared -= h);</c>
+    /// </summary>
+    /// <param name="subscribe">A lambda that adds the handler, such as <c>h =&gt; cart.Cleared += h</c>.</param>
+    /// <param name="unsubscribe">A lambda that removes the handler, such as <c>h =&gt; cart.Cleared -= h</c>.</param>
+    /// <param name="subscribeExpression">The source text of <paramref name="subscribe"/>. The compiler fills it in.</param>
+    /// <param name="unsubscribeExpression">The source text of <paramref name="unsubscribe"/>. The compiler fills it in.</param>
+    /// <exception cref="ArgumentException"><paramref name="unsubscribe"/> adds the handler with <c>+=</c>.</exception>
+    public static EventMonitor<EventArgs> MonitorEvent(
+        Action<EventHandler> subscribe,
+        Action<EventHandler> unsubscribe,
+        [CallerArgumentExpression(nameof(subscribe))] string? subscribeExpression = null,
+        [CallerArgumentExpression(nameof(unsubscribe))] string? unsubscribeExpression = null) =>
+        EventMonitor<EventArgs>.Start(static deliver => new EventHandler(deliver), subscribe, unsubscribe, subscribeExpression, unsubscribeExpression);
+
+    /// <summary>
+    /// Subscribes to an <see cref="INotifyPropertyChanged.PropertyChanged"/> event and records each
+    /// raise until the monitor is disposed:
+    /// <c>using var changed = MonitorEvent(h =&gt; order.PropertyChanged += h, h =&gt; order.PropertyChanged -= h);</c>
+    /// </summary>
+    /// <param name="subscribe">A lambda that adds the handler, such as <c>h =&gt; order.PropertyChanged += h</c>.</param>
+    /// <param name="unsubscribe">A lambda that removes the handler, such as <c>h =&gt; order.PropertyChanged -= h</c>.</param>
+    /// <param name="subscribeExpression">The source text of <paramref name="subscribe"/>. The compiler fills it in.</param>
+    /// <param name="unsubscribeExpression">The source text of <paramref name="unsubscribe"/>. The compiler fills it in.</param>
+    /// <exception cref="ArgumentException"><paramref name="unsubscribe"/> adds the handler with <c>+=</c>.</exception>
+    public static EventMonitor<PropertyChangedEventArgs> MonitorEvent(
+        Action<PropertyChangedEventHandler> subscribe,
+        Action<PropertyChangedEventHandler> unsubscribe,
+        [CallerArgumentExpression(nameof(subscribe))] string? subscribeExpression = null,
+        [CallerArgumentExpression(nameof(unsubscribe))] string? unsubscribeExpression = null) =>
+        EventMonitor<PropertyChangedEventArgs>.Start(static deliver => new PropertyChangedEventHandler(deliver), subscribe, unsubscribe, subscribeExpression, unsubscribeExpression);
+
+    /// <summary>
+    /// Subscribes to an event of any delegate type and records each raise until the monitor is
+    /// disposed. <paramref name="adapt"/> turns the monitor's handler into a <typeparamref name="THandler"/>:
+    /// <c>MonitorEvent&lt;Action&lt;decimal&gt;, decimal&gt;(deliver =&gt; price =&gt; deliver(null, price), h =&gt; quote.PriceChanged += h, h =&gt; quote.PriceChanged -= h)</c>
+    /// </summary>
+    /// <remarks>
+    /// <paramref name="adapt"/> runs once, and the same handler goes to <paramref name="subscribe"/>
+    /// and <paramref name="unsubscribe"/>. Pass a tuple as <typeparamref name="TArgs"/> for an event with
+    /// more than one argument, and null as the sender for an event without one.
+    /// </remarks>
+    /// <typeparam name="THandler">The delegate type of the event.</typeparam>
+    /// <typeparam name="TArgs">The type the monitor records for each raise.</typeparam>
+    /// <param name="adapt">A lambda that returns a <typeparamref name="THandler"/> that calls the handler it is given.</param>
+    /// <param name="subscribe">A lambda that adds the handler, such as <c>h =&gt; quote.PriceChanged += h</c>.</param>
+    /// <param name="unsubscribe">A lambda that removes the handler, such as <c>h =&gt; quote.PriceChanged -= h</c>.</param>
+    /// <param name="subscribeExpression">The source text of <paramref name="subscribe"/>. The compiler fills it in.</param>
+    /// <param name="unsubscribeExpression">The source text of <paramref name="unsubscribe"/>. The compiler fills it in.</param>
+    /// <exception cref="ArgumentException"><paramref name="unsubscribe"/> adds the handler with <c>+=</c>, or <paramref name="adapt"/> returns null.</exception>
+    public static EventMonitor<TArgs> MonitorEvent<THandler, TArgs>(
+        Func<EventHandler<TArgs>, THandler> adapt,
+        Action<THandler> subscribe,
+        Action<THandler> unsubscribe,
+        [CallerArgumentExpression(nameof(subscribe))] string? subscribeExpression = null,
+        [CallerArgumentExpression(nameof(unsubscribe))] string? unsubscribeExpression = null)
+        where THandler : Delegate =>
+        EventMonitor<TArgs>.Start(adapt, subscribe, unsubscribe, subscribeExpression, unsubscribeExpression);
 }

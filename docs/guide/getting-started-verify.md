@@ -46,6 +46,7 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 | `VerifyEquivalent(actual, expected)` | Compares the two values member by member, and arrays and lists item by item. Fails with the path of each member that differs. [Compare two values with VerifyEquivalent](verify-equivalent.md) has the details. |
 | `Allocated(action)` | Returns the bytes that `action` allocates on the calling thread. [Measure allocations](measure-allocations.md) has the details. |
 | `AllocatedAsync(func)` | Awaits `func` and returns the bytes that its async flow allocates on every thread it runs on. |
+| `MonitorEvent<TArgs>(subscribe, unsubscribe)` | Records each raise of an event of a real object until it is disposed. Its `NotRaised`, `RaisedOnce` and `Raised` checks name the event and list each raise. [Observe the events of a real object](observe-events.md) has the details. |
 
 `Throws`, `Single`, `Is`, `IsExactly` and `NotNull` return a value, so they throw on failure also inside a `VerifyScope`. `VerifyEquivalent` throws there too, like `Verify`. The [messages page](messages.md#single) shows what each one reports.
 

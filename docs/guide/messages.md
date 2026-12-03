@@ -1064,6 +1064,101 @@ Verify failed: Allocated(() => input.ToCharArray()) == 0
 ```
 <!-- endMessage -->
 
+## Events
+
+`MonitorEvent` records each raise of an event of a real object. The checks of the monitor name the event by the text before `+=` in the subscribe lambda, and list each raise with its arguments and its sender. [Observe the events of a real object](observe-events.md) shows the monitor and each check.
+
+### NotRaised
+
+<!-- snippet: message-event-not-raised -->
+<a id='snippet-message-event-not-raised'></a>
+```cs
+using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.OrderPlaced -= h);
+shop.Place(new Order(7, 30, "standard"));
+placed.NotRaised();
+```
+<sup><a href='/samples/Messages/EventMessages.cs#L11-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-not-raised' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: event-not-raised -->
+```text
+NotRaised failed: shop.OrderPlaced
+  expected no raise, but found 1 raise
+    [0] order 7 from Shop
+  at EventMessages.cs:14
+```
+<!-- endMessage -->
+
+### RaisedOnce
+
+<!-- snippet: message-event-raised-once -->
+<a id='snippet-message-event-raised-once'></a>
+```cs
+using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.OrderPlaced -= h);
+shop.Place(new Order(7, 30, "standard"));
+shop.Place(new Order(8, 45, "express"));
+var order = placed.RaisedOnce();
+```
+<sup><a href='/samples/Messages/EventMessages.cs#L21-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised-once' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: event-raised-once -->
+```text
+RaisedOnce failed: shop.OrderPlaced
+  expected 1 raise, but found 2 raises
+    [0] order 7 from Shop
+    [1] order 8 from Shop
+  at EventMessages.cs:25
+```
+<!-- endMessage -->
+
+With a predicate, the first line adds its text, and the message counts the raises that match. [Read a failure](observe-events.md#read-a-failure) shows it.
+
+### Raised
+
+<!-- snippet: message-event-raised -->
+<a id='snippet-message-event-raised'></a>
+```cs
+using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.OrderPlaced -= h);
+shop.Place(new Order(7, 30, "standard"));
+var orders = placed.Raised(2);
+```
+<sup><a href='/samples/Messages/EventMessages.cs#L43-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: event-raised -->
+```text
+Raised failed: shop.OrderPlaced
+  expected 2 raises, but found 1 raise
+    [0] order 7 from Shop
+  at EventMessages.cs:46
+```
+<!-- endMessage -->
+
+### A monitor in a lambda
+
+A lambda lists the monitor as the event and its raises:
+
+<!-- snippet: message-event-lambda -->
+<a id='snippet-message-event-lambda'></a>
+```cs
+using var placed = MonitorEvent<Order>(h => shop.OrderPlaced += h, h => shop.OrderPlaced -= h);
+shop.Place(new Order(7, 30, "standard"));
+shop.Place(new Order(8, 45, "express"));
+Verify(() => placed.Count == 1);
+```
+<sup><a href='/samples/Messages/EventMessages.cs#L53-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-lambda' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: event-lambda -->
+```text
+Verify failed: placed.Count == 1
+  placed.Count → 2
+  placed       → shop.OrderPlaced, 2 raises: [0] order 7 from Shop, [1] order 8 from Shop
+  at EventMessages.cs:57
+```
+<!-- endMessage -->
+
 ## Helpers: the lines that called them
 
 A failure inside a method marked `[VerifyHelper]` gives the line of the failed call after `at`, then each line that called the helper after `called from`, the innermost first. The generator adds the lines at each call, so they appear on the JIT and under Native AOT, at tier 2 and in a tier 3 copy. The helper can be private. [VG0012](../diagnostics/VG0012.md) reports a call whose line the generator cannot add, such as a helper passed as a delegate.
