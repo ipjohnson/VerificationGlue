@@ -5,8 +5,8 @@ using VerificationGlue;
 namespace Docs.Specs;
 
 /// <summary>
-/// <c>docs/guide/messages.md</c>, <c>docs/guide/verify-equivalent.md</c> and
-/// <c>docs/guide/migrate-from-xunit-assert.md</c> show the real output of
+/// <c>docs/guide/messages.md</c>, <c>docs/guide/verify-equivalent.md</c>,
+/// <c>docs/guide/migrate-from-xunit-assert.md</c> and <c>docs/guide/observe-events.md</c> show the real output of
 /// <c>samples/Messages</c>. Each message on a page sits in a block marked with the name of its case
 /// in <see cref="Gallery"/>. Run with <c>VERIFICATIONGLUE_ACCEPT_MESSAGES=1</c> to write the fresh
 /// messages into the pages.
@@ -15,7 +15,7 @@ public partial class MessagePageSpecs
 {
     private const string AcceptVariable = "VERIFICATIONGLUE_ACCEPT_MESSAGES";
 
-    private static readonly string[] Pages = ["messages.md", "verify-equivalent.md", "migrate-from-xunit-assert.md"];
+    private static readonly string[] Pages = ["messages.md", "verify-equivalent.md", "migrate-from-xunit-assert.md", "observe-events.md"];
 
     [VerifyTest]
     public void Every_case_has_one_block_and_every_block_has_a_case()

@@ -1,8 +1,8 @@
 namespace Messages;
 
 /// <summary>
-/// Every case in <c>docs/guide/messages.md</c>, <c>docs/guide/verify-equivalent.md</c> and
-/// <c>docs/guide/migrate-from-xunit-assert.md</c>, by the name its block uses. Each case fails on
+/// Every case in <c>docs/guide/messages.md</c>, <c>docs/guide/verify-equivalent.md</c>,
+/// <c>docs/guide/migrate-from-xunit-assert.md</c> and <c>docs/guide/observe-events.md</c>, by the name its block uses. Each case fails on
 /// purpose. <c>test/Docs.Specs/MessagePageSpecs.cs</c> runs them and compares the messages.
 /// </summary>
 public static class Gallery
@@ -60,6 +60,11 @@ public static class Gallery
         ("check-equivalent", EquivalentMessages.CheckInScope),
         ("allocated-lambda", AllocationMessages.Lambda),
         ("allocated-tier2", AllocationMessages.Tier2),
+        ("event-not-raised", EventMessages.NotRaised),
+        ("event-raised-once", EventMessages.RaisedOnce),
+        ("event-raised-once-match", EventMessages.RaisedOnceMatch),
+        ("event-raised", EventMessages.Raised),
+        ("event-lambda", EventMessages.Lambda),
         ("helper-direct", HelperMessages.Direct),
         ("helper-nested", HelperMessages.Nested),
         ("helper-async", () => HelperMessages.Async().GetAwaiter().GetResult()),
