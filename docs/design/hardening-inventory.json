@@ -250,7 +250,7 @@
       "evidence": [
         "test/Docs.Specs/DiagnosticPageSpecs.cs#DiagnosticPageSpecs.Every_descriptor_has_a_page",
         "test/Docs.Specs/DiagnosticPageSpecs.cs#DiagnosticPageSpecs.Every_descriptor_links_to_its_page",
-        "test/Docs.Specs/DiagnosticPageSpecs.cs#DiagnosticPageSpecs.Every_page_has_a_descriptor",
+        "test/Docs.Specs/DiagnosticPageSpecs.cs#DiagnosticPageSpecs.Every_page_has_a_descriptor_unless_it_says_the_diagnostic_was_removed",
         "test/Docs.Specs/DiagnosticPageSpecs.cs#DiagnosticPageSpecs.Every_page_has_the_standard_sections",
         "test/Docs.Specs/DiagnosticPageSpecs.cs#DiagnosticPageSpecs.Every_build_error_has_a_page_and_links_to_it"
       ]
