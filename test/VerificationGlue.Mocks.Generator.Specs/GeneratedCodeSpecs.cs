@@ -1,3 +1,5 @@
+using CSharpAuthor;
+using CSharpAuthor.Collections;
 using VerificationGlue.Generators.Testing;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -43,6 +45,29 @@ public class GeneratedCodeSpecs
     [VerifyTest]
     public void Registry_for_the_billing_sample() =>
         Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Registry_for_the_billing_sample), Source(RegistryEmitter.HintName));
+
+    [VerifyTest]
+    public void Registry_with_every_kind_of_entry()
+    {
+        var store = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "Shop", "IStore");
+        var log = TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "Shop", "ILog");
+        var repository = new GenericTypeDefinition(TypeDefinitionEnum.InterfaceDefinition, "Shop", "IRepository", [TypeDefinition.Get(typeof(int))]);
+        var legacy = new AliasedTypeDefinition("Legacy", TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "Shop", "IStore"));
+        string[] noAliases = [];
+        var text = RegistryEmitter.Emit(new EquatableArray<RegistryEntry>(
+        [
+            new(store, "Shop_IStore_Mock", noAliases),
+            new(TypeDefinition.Get("Shop", "Catalog"), "Shop_Catalog_Mock", noAliases, IsClass: true),
+            new(TypeDefinition.Get("Shop", "Pricer"), "Shop_Pricer_Mock", noAliases, IsDelegate: true),
+            new(store, "Shop_IStore_And_Shop_ILog_And_Shop_IRepository_1_System_Int32_Mock", noAliases, OtherTypes: new EquatableArray<ITypeDefinition>([log, repository])),
+            new(TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, "Shop", "IOld"), "Shop_IOld_Mock", noAliases, IsObsolete: true),
+            new(TypeDefinition.Get("Shop", "OldCatalog"), "Shop_OldCatalog_Mock", noAliases, IsObsolete: true, IsClass: true),
+            new(legacy, "Legacy_Shop_IStore_Mock", new[] { "Legacy" }),
+            new(log, "Shop_ILog_Mock", new[] { "Beta", "Alpha", "Legacy" }),
+        ]));
+
+        Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Registry_with_every_kind_of_entry), text);
+    }
 
     [VerifyTest]
     public void Arg_interceptors_for_a_billing_test() =>

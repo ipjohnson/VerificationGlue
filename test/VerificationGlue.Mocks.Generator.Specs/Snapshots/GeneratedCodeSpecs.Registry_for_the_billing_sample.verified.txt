@@ -5,6 +5,7 @@ namespace VerificationGlue.Mocks.Generated
 {
     internal static class MockRegistration
     {
+
         [global::System.Runtime.CompilerServices.ModuleInitializer]
         internal static void Register()
         {
