@@ -87,6 +87,10 @@ public sealed class TestDescriptor
     /// The runner keys the test's class scope by the class and this segment.
     /// </param>
     /// <param name="classDisplayName">The class row's <c>DisplayName</c>, which replaces its values in the display name, or null.</param>
+    /// <param name="methodTypeArguments">
+    /// The type arguments of a generic test method's closed form, as the display name writes them, such as <c>Int32</c>,
+    /// or null for a method that is not generic.
+    /// </param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -125,8 +129,10 @@ public sealed class TestDescriptor
         string? displayName = null,
         object?[]? classArguments = null,
         string? classData = null,
-        string? classDisplayName = null)
+        string? classDisplayName = null,
+        string[]? methodTypeArguments = null)
     {
+        MethodTypeArguments = methodTypeArguments ?? [];
         _rowDisplayName = displayName;
         ClassArguments = classArguments ?? [];
         ClassData = classData ?? "";
@@ -206,6 +212,12 @@ public sealed class TestDescriptor
 
     /// <summary>The test method's name.</summary>
     public string MethodName { get; }
+
+    /// <summary>
+    /// The type arguments of a generic test method's closed form, as the display name writes them, such as <c>Int32</c>.
+    /// Empty for a method that is not generic.
+    /// </summary>
+    public IReadOnlyList<string> MethodTypeArguments { get; }
 
     /// <summary>The full names of the parameter types.</summary>
     public IReadOnlyList<string> ParameterTypeNames => Parameters.Select(parameter => parameter.TypeName).ToArray();
@@ -324,13 +336,13 @@ public sealed class TestDescriptor
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, traits, _method, Container, TakesNoContainer, Exclusive, skipConditions, IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName)
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments])
         {
             SourceFailure = failure,
         };
 
     private TestNameContext NameContext() =>
-        new(FullTypeName, MethodName, Parameters, Arguments, ConstructorParameters, ClassArguments, ClassDisplayName);
+        new(FullTypeName, MethodName, Parameters, Arguments, ConstructorParameters, ClassArguments, ClassDisplayName, MethodTypeArguments);
 
     private string FormatName()
     {

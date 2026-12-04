@@ -72,6 +72,24 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     return;
                 }
 
+                if (TestDiscovery.OpenGenericType(method.ContainingType) is { } generic)
+                {
+                    if (method.IsStatic)
+                    {
+                        symbol.ReportDiagnostic(Diagnostic.Create(
+                            Diagnostics.NotRunnable, location, method.Name,
+                            $"is in the generic type {generic.Name}, and a static test is not inherited, so no closed class runs it"));
+                    }
+                    else if (!inherited.Value.Contains(method.OriginalDefinition))
+                    {
+                        symbol.ReportDiagnostic(Diagnostic.Create(
+                            Diagnostics.NotRunnable, location, method.Name,
+                            $"is in the generic type {generic.Name}, and no closed test class derives from it"));
+                    }
+
+                    return;
+                }
+
                 if (!TestDiscovery.RunsOnDeclaringClass(method))
                 {
                     // Another assembly can derive from a public abstract class, so only a class that this
@@ -114,9 +132,15 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 uids.Add((TestDiscovery.Uid(method, testClass), location));
                 var compilation = symbol.Compilation;
                 var combinations = 0;
+                var forms = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
                 foreach (var row in RowReader.Read(method, testClass, compilation))
                 {
                     var rowLocation = row.Attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
+                    if (row.Closed is { } closed && forms.Add(closed))
+                    {
+                        uids.Add((TestDiscovery.Uid(closed, testClass), location));
+                    }
+
                     var fromValues = RowReader.IsValues(row.Attribute);
                     if (row.Error is not null)
                     {
