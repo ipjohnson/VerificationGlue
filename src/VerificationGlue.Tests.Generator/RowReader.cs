@@ -9,26 +9,45 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// One <c>[Row]</c> attribute: the row to register, or why it does not match the method (VGT0002). A row
-/// with the values of another row and a different <c>DisplayName</c>, <c>Skip</c> or <c>Traits</c> is not
-/// registered, and <see cref="SharedUid"/> holds the test ID that the rows share (VGT0001).
+/// One <c>[Row]</c> attribute or one combination of <c>[Values]</c>: the row to register, or why it does not
+/// match the method (VGT0002). A row with the values of another row and a different <c>DisplayName</c>,
+/// <c>Skip</c> or <c>Traits</c> is not registered, and <see cref="SharedUid"/> holds the test ID that the rows
+/// share (VGT0001). <see cref="Attribute"/> is the <c>[Row]</c>, the <c>[Values]</c> that does not match, or
+/// the first <c>[Values]</c> of the method for a combination.
 /// </summary>
 internal sealed record RowResult(AttributeData Attribute, RowModel? Row, string? Error, string? SharedUid = null);
 
 /// <summary>
-/// Reads the <c>[Row]</c> attributes of a test method. The generator and <see cref="TestAnalyzer"/>
-/// share it, so the rows the build accepts are the rows that are registered.
+/// Reads the <c>[Row]</c> attributes and the <c>[Values]</c> parameter attributes of a test method. The
+/// generator and <see cref="TestAnalyzer"/> share it, so the rows the build accepts are the rows that are registered.
 /// </summary>
 internal static class RowReader
 {
     public static bool IsRow(AttributeData attribute) => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RowAttribute;
 
+    public static bool IsValues(AttributeData attribute) => attribute.AttributeClass?.ToDisplayString() == KnownTypes.ValuesAttribute;
+
+    /// <summary>The number of leading parameters that a combination of <c>[Values]</c> gives a value: up to the last parameter with <c>[Values]</c>.</summary>
+    public static int ValuesWidth(IMethodSymbol method)
+    {
+        for (var i = method.Parameters.Length - 1; i >= 0; i--)
+        {
+            if (method.Parameters[i].GetAttributes().Any(IsValues))
+            {
+                return i + 1;
+            }
+        }
+
+        return 0;
+    }
+
     /// <summary>
-    /// Each <c>[Row]</c> of <paramref name="method"/> in source order. A row's test ID is the method's ID
-    /// followed by its values converted to their parameter types, so it does not depend on the row's
-    /// position, its <c>DisplayName</c>, its <c>Skip</c> or its <c>Traits</c>. The second and later copies of
-    /// an identical row get <c>#2</c>, <c>#3</c> and so on. Rows with the same values and different
-    /// metadata get a <see cref="RowResult.SharedUid"/> instead, because their order alone would tell them apart.
+    /// Each <c>[Row]</c> of <paramref name="method"/> in source order, then each combination of its <c>[Values]</c>
+    /// lists. A row's test ID is the method's ID followed by its values converted to their parameter types, so it
+    /// does not depend on the row's position, its <c>DisplayName</c>, its <c>Skip</c> or its <c>Traits</c>, and a
+    /// combination has the ID of a <c>[Row]</c> with its values. The second and later copies of an identical row get
+    /// <c>#2</c>, <c>#3</c> and so on. Rows with the same values and different metadata get a
+    /// <see cref="RowResult.SharedUid"/> instead, because their order alone would tell them apart.
     /// </summary>
     public static IReadOnlyList<RowResult> Read(IMethodSymbol method, Compilation compilation)
     {
@@ -53,18 +72,12 @@ internal static class RowReader
                 continue;
             }
 
-            var key = "#row(" + string.Join(",", keys) + ")";
-            var occurrence = occurrences.TryGetValue(key, out var count) ? count + 1 : 1;
-            occurrences[key] = occurrence;
-            var uid = methodUid + key + (occurrence > 1 ? "#" + occurrence.ToString(CultureInfo.InvariantCulture) : "");
-            var row = new RowModel(uid, arguments.ToArray(), displayName, skip, traits);
-            results.Add(new RowResult(attribute, row, null));
-            if (!metadata.TryGetValue(methodUid + key, out var identical))
-            {
-                metadata[methodUid + key] = identical = [];
-            }
+            Add(attribute, keys, arguments, displayName, skip, traits);
+        }
 
-            identical.Add(row);
+        foreach (var (attribute, keys, arguments) in Combinations(method, compilation, results))
+        {
+            Add(attribute, keys, arguments, null, null, []);
         }
 
         foreach (var pair in metadata.Where(pair => pair.Value.Skip(1).Any(row => !SameMetadata(row, pair.Value[0]))))
@@ -79,6 +92,161 @@ internal static class RowReader
         }
 
         return results;
+
+        void Add(AttributeData attribute, IReadOnlyList<string> keys, IReadOnlyList<string> arguments, string? displayName, string? skip, EquatableArray<TraitModel> traits)
+        {
+            var key = "#row(" + string.Join(",", keys) + ")";
+            var occurrence = occurrences.TryGetValue(key, out var count) ? count + 1 : 1;
+            occurrences[key] = occurrence;
+            var uid = methodUid + key + (occurrence > 1 ? "#" + occurrence.ToString(CultureInfo.InvariantCulture) : "");
+            var row = new RowModel(uid, arguments.Select(argument => "(object?)(" + argument + ")").ToArray(), displayName, skip, traits);
+            results.Add(new RowResult(attribute, row, null));
+            if (!metadata.TryGetValue(methodUid + key, out var identical))
+            {
+                metadata[methodUid + key] = identical = [];
+            }
+
+            identical.Add(row);
+        }
+    }
+
+    /// <summary>
+    /// Each combination of the <c>[Values]</c> lists of <paramref name="method"/>, with the first parameter's
+    /// values changing slowest, as the keys and the arguments of its values. Each holds the method's first
+    /// <c>[Values]</c>. When a list does not match its parameter, or a parameter without <c>[Values]</c> comes
+    /// before one with it, adds a result with the reason to <paramref name="results"/> and gives no combination.
+    /// </summary>
+    private static List<(AttributeData Attribute, List<string> Keys, List<string> Arguments)> Combinations(
+        IMethodSymbol method, Compilation compilation, List<RowResult> results)
+    {
+        var width = ValuesWidth(method);
+        var combinations = new List<(AttributeData Attribute, List<string> Keys, List<string> Arguments)>();
+        if (width == 0)
+        {
+            return combinations;
+        }
+
+        var lists = new List<List<(string Key, string Argument)>>();
+        AttributeData? first = null;
+        string? missing = null;
+        var failed = false;
+        for (var i = 0; i < width; i++)
+        {
+            var parameter = method.Parameters[i];
+            if (parameter.GetAttributes().FirstOrDefault(IsValues) is not { } attribute)
+            {
+                missing ??= parameter.Name;
+                continue;
+            }
+
+            first ??= attribute;
+            var error = Values(parameter, attribute, compilation, out var list);
+            if (missing is not null)
+            {
+                error = $"gives values to the parameter '{parameter.Name}', but the parameter '{missing}' before it has none";
+                missing = null;
+            }
+
+            if (error is not null)
+            {
+                results.Add(new RowResult(attribute, null, error));
+                failed = true;
+                continue;
+            }
+
+            lists.Add(list);
+        }
+
+        if (failed)
+        {
+            return combinations;
+        }
+
+        combinations.Add((first!, [], []));
+        foreach (var list in lists)
+        {
+            combinations = combinations
+                .SelectMany(combination => list.Select(value => (
+                    combination.Attribute,
+                    new List<string>(combination.Keys) { value.Key },
+                    new List<string>(combination.Arguments) { value.Argument })))
+                .ToList();
+        }
+
+        return combinations;
+    }
+
+    /// <summary>
+    /// The key and the argument of each value of the <c>[Values]</c> on <paramref name="parameter"/>, in order.
+    /// With no values, a <c>bool</c> gives <c>false</c> and <c>true</c>, an enum gives each distinct value of its
+    /// members in declaration order, and a nullable one of either adds <c>null</c>. Returns why the values do
+    /// not match the parameter, or null.
+    /// </summary>
+    private static string? Values(IParameterSymbol parameter, AttributeData attribute, Compilation compilation, out List<(string Key, string Argument)> list)
+    {
+        list = [];
+        if (attribute.ConstructorArguments.Length != 1 || attribute.ConstructorArguments[0].Kind != TypedConstantKind.Array)
+        {
+            return null;
+        }
+
+        var array = attribute.ConstructorArguments[0];
+        if (array.IsNull || array.Values.Length > 0)
+        {
+            IReadOnlyList<TypedConstant?> values = array.IsNull ? [null] : array.Values.Select(value => (TypedConstant?)value).ToArray();
+            foreach (var value in values)
+            {
+                List<string> keys = [];
+                List<string> arguments = [];
+                if (WriteValues([parameter], [value], compilation, keys, arguments) is { } error)
+                {
+                    return error;
+                }
+
+                list.Add((keys[0], arguments[0]));
+            }
+
+            return null;
+        }
+
+        var target = parameter.Type;
+        var nullable = target is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } wrapper ? wrapper.TypeArguments[0] : null;
+        var underlying = nullable ?? target;
+        if (underlying.SpecialType == SpecialType.System_Boolean)
+        {
+            list.Add(("System.Boolean:false", "false"));
+            list.Add(("System.Boolean:true", "true"));
+        }
+        else if (underlying is INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType)
+        {
+            var seen = new HashSet<object>();
+            foreach (var field in enumType.GetMembers().OfType<IFieldSymbol>())
+            {
+                if (!field.HasConstantValue || field.ConstantValue is not { } value || !seen.Add(value))
+                {
+                    continue;
+                }
+
+                if (AttributeMaterializer.WriteEnum(enumType, value, compilation) is not { } text)
+                {
+                    return $"gives the values of {Display(enumType)}, which the generated registration cannot write";
+                }
+
+                list.Add((TestDiscovery.TypeName(enumType) + ":" + Canonical(value), text));
+            }
+        }
+
+        if (list.Count == 0)
+        {
+            return $"has no values for the parameter '{parameter.Name}' of type {Display(target)}";
+        }
+
+        if (nullable is not null)
+        {
+            list.Add(("null", "null"));
+        }
+
+        return null;
     }
 
     private static bool SameMetadata(RowModel first, RowModel second) =>
@@ -143,13 +311,7 @@ internal static class RowReader
             return $"has {values.Count} values, but the method has {method.Parameters.Length} parameter{(method.Parameters.Length == 1 ? "" : "s")}";
         }
 
-        var error = WriteValues(method.Parameters, values, compilation, keys, arguments);
-        for (var i = 0; i < arguments.Count; i++)
-        {
-            arguments[i] = "(object?)(" + arguments[i] + ")";
-        }
-
-        return error;
+        return WriteValues(method.Parameters, values, compilation, keys, arguments);
     }
 
     /// <summary>

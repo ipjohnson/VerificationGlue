@@ -32,7 +32,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
             Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock,
             Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit, Diagnostics.InvalidAttempts, Diagnostics.FakeNotCreated,
-            Diagnostics.LeaseWithoutPool, Diagnostics.InvalidPoolSize];
+            Diagnostics.LeaseWithoutPool, Diagnostics.InvalidPoolSize, Diagnostics.ManyCombinations];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -72,17 +72,34 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
 
                 uids.Add((TestDiscovery.Uid(method), location));
                 var compilation = symbol.Compilation;
+                var combinations = 0;
                 foreach (var row in RowReader.Read(method, compilation))
                 {
                     var rowLocation = row.Attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
+                    var fromValues = RowReader.IsValues(row.Attribute);
                     if (row.Error is not null)
                     {
-                        symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.RowMismatch, rowLocation, method.Name, row.Error));
+                        symbol.ReportDiagnostic(Diagnostic.Create(
+                            Diagnostics.RowMismatch, rowLocation, fromValues ? "[Values]" : "[Row]", method.Name, row.Error,
+                            fromValues ? "no combination is registered" : "the row is not registered"));
+                        continue;
                     }
-                    else if (row.SharedUid is { } sharedUid)
+
+                    if (fromValues)
+                    {
+                        combinations++;
+                    }
+
+                    if (row.SharedUid is { } sharedUid)
                     {
                         uids.Add((sharedUid, rowLocation));
                     }
+                }
+
+                if (combinations > 1000)
+                {
+                    symbol.ReportDiagnostic(Diagnostic.Create(
+                        Diagnostics.ManyCombinations, location, method.Name, combinations.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)));
                 }
 
                 foreach (var source in RowSourceReader.Read(method, compilation, new TypeNames(compilation)))
@@ -446,6 +463,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         {
             if (AttributeMaterializer.IsSkipped(attribute) ||
                 RowReader.IsRow(attribute) ||
+                RowReader.IsValues(attribute) ||
                 attribute.ApplicationSyntaxReference is not { } syntax ||
                 AttributeMaterializer.WhyNotMaterialized(attribute, compilation, fromSyntax) is not { } reason ||
                 !reported.TryAdd(syntax, 0))

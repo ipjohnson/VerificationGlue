@@ -13,6 +13,8 @@ public static class Pricing
         "HALF" => total / 2,
         _ => total,
     };
+
+    public static string Label(int amount, string currency) => $"{amount} {currency}";
 }
 
 public partial class PricingTests
@@ -30,6 +32,12 @@ public partial class PricingTests
     [Row(0, 10, Skip = "zero quantity is not decided yet")]
     [Row(500, 10, Traits = new[] { "Size=Bulk" })]
     public void Charges(int qty, int price) => Verify(Pricing.Total(qty, price) > 0);
+    #endregion
+
+    #region tests-values
+    [VerifyTest]
+    public void Labels([Values(1, 100)] int amount, [Values("EUR", "USD")] string currency) =>
+        Verify(Pricing.Label(amount, currency).EndsWith(currency));
     #endregion
 
     [VerifyTest]

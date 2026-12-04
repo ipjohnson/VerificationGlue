@@ -22,6 +22,7 @@ internal static class KnownTypes
     public const string ISupportsChildOverrides = "VerificationGlue.Tests.ISupportsChildOverrides";
     public const string ITestContainerBootstrap = "VerificationGlue.Tests.ITestContainerBootstrap";
     public const string RowAttribute = "VerificationGlue.Tests.RowAttribute";
+    public const string ValuesAttribute = "VerificationGlue.Tests.ValuesAttribute";
     public const string RowSourceAttribute = "VerificationGlue.Tests.RowSourceAttribute";
     public const string ITestDataSource = "VerificationGlue.Tests.ITestDataSource";
     public const string NameFormatterAttribute = "VerificationGlue.Tests.NameFormatterAttribute";

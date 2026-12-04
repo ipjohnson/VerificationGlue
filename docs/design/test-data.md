@@ -246,6 +246,7 @@ An ID is a function of the test's own data, and every ID carries all of that dat
 - **A parameter with no values.** It resolves from the container as usual, when every parameter with `[Values]` comes before it. A parameter without values between two parameters with values is VGT0002, because a row's values go to the first parameters.
 - **`[Values]` with `[Row]` on one method.** Both give rows, and the test runs each. A combination equal to a `[Row]` is an identical row.
 - **A value that does not fit its parameter.** VGT0002, as for `[Row]`.
+- **Delivered.** `[Values]` on parameters, with the cap warning as VGT0019, the `bool` and enum lists, VGT0002 for a parameter without values before one with values, and `[Values]` with `[Row]` as above. A `[Values]` that does not fit registers none of the method's combinations. The name `[Values]` is kept.
 
 ### ipjohnson/VerificationGlue#273: `[RowSource]` on another type, with arguments
 
