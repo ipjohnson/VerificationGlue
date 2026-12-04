@@ -167,6 +167,24 @@ Resources, `[RunAfter]` and exclusive groups apply as they do without the option
 
 A value that is not a whole number of 1 or more, such as `0`, fails the run with exit code 5 before any test runs.
 
+## Partitions keep linked classes together
+
+`--partition 2/4` runs the second of four parts of the tests, as [Split the tests across jobs](ci-setup-with-trx-and-retries.md#split-the-tests-across-jobs) shows. Each part runs in its own process, and the rules on this page hold only inside one process. So the runner puts classes that these rules link in the same partition:
+
+| Link | Why |
+| --- | --- |
+| A test of each holds the same `[Resource]` key. | Tests that hold the key must never overlap. |
+| A test of each is in the same group, the group is not `default`, and a test of the group sets `MaxParallel` above 0. | The limit usually guards something outside the process, such as a database that takes two connections. |
+| A test of one is in a group that a test of the other names in `[RunAfter]`. | The order holds only inside one process. Every class of both groups joins. |
+
+The links add up, so a class linked to a second class, which is linked to a third, is in the partition of both. These do not link classes:
+
+- The `default` group. Its limit is a limit for each process, and linking it would put every test in one partition.
+- An `Exclusive` group without a limit. It keeps the other tests of its own process from running beside it.
+- A lease from a pool. Each partition has its own pools.
+
+A `[RunAfter]` that names `default`, or a group that most classes use, puts most tests in one partition. The line that each partition writes before its first test gives the size of its largest set of linked classes.
+
 ## Scopes under parallel runs
 
 A class scope is created when the first test of the class starts, in whichever group that test runs. Tests of the same class that start at the same time share it, and it is disposed after the last of them ends. A container with `Scope = ContainerScope.Class` or `Scope = ContainerScope.Assembly` is built once and shared by those tests in the same way, so it must be safe to use from several tests at once. [Test lifecycle](test-lifecycle.md) shows the order of the steps.
@@ -175,9 +193,9 @@ Output that a class or assembly scope writes goes to the test whose code is runn
 
 ## Replace the rules
 
-`[assembly: Scheduler<T>]` replaces these rules with an `ITestScheduler` of your own, for example to split the tests between machines. [Extending VerificationGlue.Tests](extending.md#schedulers) shows one.
+`[assembly: Scheduler<T>]` replaces these rules with an `ITestScheduler` of your own. [Extending VerificationGlue.Tests](extending.md#schedulers) shows one. A custom scheduler receives only the tests of the partition that `--partition` selects.
 
-`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources, `[RunAfter]`, exclusive groups and `--vg-max-parallel` against `test/VerificationGlue.Tests.Fixture`.
+`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources, `[RunAfter]`, exclusive groups and `--vg-max-parallel` against `test/VerificationGlue.Tests.Fixture`. `test/VerificationGlue.Tests.Specs/PartitionSpecs.cs` checks the links between classes.
 
 ## Next
 

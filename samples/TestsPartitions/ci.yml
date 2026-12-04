@@ -1,0 +1,28 @@
+# The job matrix in docs/guide/ci-setup-with-trx-and-retries.md. test/VerificationGlue.Tests.Specs runs its
+# dotnet test command on samples/TestsPartitions once for each value of the matrix, with that project and a
+# temporary results directory in place of the ones below.
+# begin-snippet: tests-ci-matrix
+name: tests
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Test
+        run: dotnet test --project tests/Shop.Tests -c Release --report-trx --results-directory TestResults --retry-failed-tests 2 --partition ${{ matrix.partition }}/4
+      - name: Upload the TRX reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.partition }}
+          path: TestResults/**/*.trx
+# end-snippet

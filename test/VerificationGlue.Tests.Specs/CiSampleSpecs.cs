@@ -82,24 +82,73 @@ public class CiSampleSpecs
     }
 
     [Theory]
-    [InlineData("Microsoft.Testing.Extensions.TrxReport")]
-    [InlineData("Microsoft.Testing.Extensions.Retry")]
-    public void The_sample_references_the_extension_versions_the_repository_uses(string package)
+    [InlineData("TestsCi", "Microsoft.Testing.Extensions.TrxReport")]
+    [InlineData("TestsCi", "Microsoft.Testing.Extensions.Retry")]
+    [InlineData("TestsPartitions", "Microsoft.Testing.Extensions.TrxReport")]
+    [InlineData("TestsPartitions", "Microsoft.Testing.Extensions.Retry")]
+    public void The_sample_references_the_extension_versions_the_repository_uses(string sample, string package)
     {
         string Version(string file, string item) => XDocument.Load(Path.Combine(Fixture.RepositoryRoot, file)).Descendants(item)
             .Single(element => element.Attribute("Include")?.Value == package).Attribute("Version")!.Value;
 
-        Assert.Equal(Version("Directory.Packages.props", "PackageVersion"), Version(Path.Combine("samples", "TestsCi", "TestsCi.csproj"), "PackageReference"));
+        Assert.Equal(Version("Directory.Packages.props", "PackageVersion"), Version(Path.Combine("samples", sample, sample + ".csproj"), "PackageReference"));
     }
 
     private static string Architecture => System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
-    /// <summary>The words of the workflow's <c>dotnet test</c> line after <c>dotnet</c>, with quotes removed.</summary>
-    private static List<string> WorkflowCommand()
+    [Fact]
+    public void The_matrix_jobs_together_run_each_test_once()
     {
-        var line = File.ReadLines(Path.Combine(Fixture.RepositoryRoot, "samples", "TestsCi", "ci.yml"))
+        var workflow = File.ReadAllLines(Path.Combine(Fixture.RepositoryRoot, "samples", "TestsPartitions", "ci.yml")).Select(text => text.Trim()).ToArray();
+        var partitions = workflow.Single(text => text.StartsWith("partition: [", StringComparison.Ordinal))["partition: [".Length..^1]
+            .Split(',', StringSplitOptions.TrimEntries);
+        Assert.Equal(["1", "2", "3", "4"], partitions);
+
+        var results = Directory.CreateTempSubdirectory("vg-matrix-");
+        try
+        {
+            var ran = new List<string>();
+            foreach (var partition in partitions)
+            {
+                var arguments = WorkflowCommand(Path.Combine("samples", "TestsPartitions", "ci.yml"), partition);
+                var directory = Path.Combine(results.FullName, partition);
+                arguments[arguments.IndexOf("--project") + 1] = Path.Combine("samples", "TestsPartitions");
+                arguments[arguments.IndexOf("--results-directory") + 1] = directory;
+                arguments[arguments.IndexOf("-c") + 1] = Fixture.Configuration;
+
+                var run = Fixture.Dotnet(Fixture.RepositoryRoot, [.. arguments]);
+
+                Assert.True(run.ExitCode == 0, run.Output);
+                var outcomes = Outcomes(Assert.Single(Directory.GetFiles(directory, "*.trx")));
+                Assert.NotEmpty(outcomes);
+                ran.AddRange(outcomes);
+            }
+
+            Assert.Equal(
+                ["Adds_an_item Passed", "Adds_tax Passed", "Charges_a_card Passed", "Charges_shipping_below_fifty Passed", "Refunds_a_card Passed",
+                 "Ships_free_above_fifty Passed", "Takes_ten_percent_off Passed", "Totals_an_empty_basket Passed", "Totals_every_line Passed"],
+                ran.Order(StringComparer.Ordinal));
+        }
+        finally
+        {
+            results.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// The words of the <c>dotnet test</c> line of <paramref name="workflow"/> after <c>dotnet</c>, with quotes
+    /// removed and <c>${{ matrix.partition }}</c> replaced by <paramref name="partition"/>.
+    /// </summary>
+    private static List<string> WorkflowCommand(string workflow = "samples/TestsCi/ci.yml", string? partition = null)
+    {
+        var line = File.ReadLines(Path.Combine(Fixture.RepositoryRoot, workflow))
             .Select(text => text.Trim())
             .Single(text => text.StartsWith("run: dotnet test ", StringComparison.Ordinal));
+        if (partition is not null)
+        {
+            line = line.Replace("${{ matrix.partition }}", partition, StringComparison.Ordinal);
+        }
+
         return Regex.Matches(line["run: dotnet ".Length..], "\"([^\"]*)\"|(\\S+)")
             .Select(match => match.Groups[1].Success ? match.Groups[1].Value : match.Groups[2].Value)
             .ToList();

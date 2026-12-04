@@ -1,10 +1,10 @@
 # Tests in other processes: partitions and a process for one test
 
-Status: design. Parent: [tests.md](tests.md). Issues: ipjohnson/VerificationGlue#243 (select a partition with `--partition`, and `--shard-count`) and ipjohnson/VerificationGlue#242 (run a test in its own process).
+Status: partitions built, a process for one test in design. Parent: [tests.md](tests.md). Issues: ipjohnson/VerificationGlue#243 (select a partition with `--partition`, and `--shard-count`) and ipjohnson/VerificationGlue#242 (run a test in its own process).
 
 `--partition 2/4` runs the second of four fixed parts of the tests, and four processes with `1/4` to `4/4` run each test exactly once. A class, and every class that shares a resource key, a limited schedule group or a `[RunAfter]` chain with it, stays in one partition. The partition of each such unit comes from a SHA-256 hash of its class names, so it does not depend on discovery order, filters or data rows. `ITestPartitioningCapability` is not declared, so `--shard-count` is not offered yet. `[OwnProcess]` runs one test in a child process of the test executable. The child writes the test's result, output and failures to a file that the parent reads, and the parent publishes them under the test's UID. A child that crashes fails only its own test, and the message gives the exit code.
 
-This design changes no file under `src`. Later steps build it.
+`src/VerificationGlue.Tests/Partitions.cs` builds the partitions. A later step builds `[OwnProcess]`.
 
 ## What the user gets
 
@@ -121,7 +121,7 @@ The runner writes one line to the output device before the first test starts:
 Partition 2/4 runs 5 of 17 units with 212 of 830 tests. The largest unit has 9 classes and 140 tests.
 ```
 
-The counts are before filters. `--list-tests --partition 2/4` lists the tests of that partition, so a user can see the split without running it.
+The counts are before filters and before rows are expanded. A method with a runtime data source counts as one test, because only its own partition reads its rows. `--list-tests --partition 2/4` lists the tests of that partition, so a user can see the split without running it.
 
 An empty partition is an empty run, with exit code 8 as MTP gives today, or 9 when `--minimum-expected-tests` is not met. The runner does not change that policy, so a run in which every partition is empty still fails. The CI guide tells the user to keep the count well below the number of units.
 
@@ -314,9 +314,9 @@ A test with `[OwnProcess]` is in its class's unit like any test. The parent of a
 
 ### Partitions
 
-- [ ] `--partition`, its validation with exit code 5, `PartitionUnit`, the hash, the selection before the filters, the partition line and `--list-tests` with a partition.
-- [ ] Specs against `test/VerificationGlue.Tests.Fixture`: the partitions `1/n` to `n/n` together run each test exactly once, for literal rows and for runtime rows, for several values of `n`. Tests that share a `[Resource]` key, a limited group or a `[RunAfter]` chain land in one partition. The test vectors of the hash are fixed in the spec. `--partition` with `--retry-failed-tests` runs a failed test again in its own partition.
-- [ ] Pages: a job matrix in [CI setup with TRX and retries](../guide/ci-setup-with-trx-and-retries.md), the rule of the units in [Scheduling groups and resources](../guide/scheduling-groups-and-resources.md), and `src/VerificationGlue.Tests/llms.txt`.
+- [x] `--partition`, its validation with exit code 5, `PartitionUnit`, the hash, the selection before the filters, the partition line and `--list-tests` with a partition.
+- [x] Specs against `test/VerificationGlue.Tests.Fixture`: the partitions `1/n` to `n/n` together run each test exactly once, for literal rows and for runtime rows, for several values of `n`. Tests that share a `[Resource]` key, a limited group or a `[RunAfter]` chain land in one partition. The test vectors of the hash are fixed in the spec. `--partition` with `--retry-failed-tests` runs a failed test again in its own partition.
+- [x] Pages: a job matrix in [CI setup with TRX and retries](../guide/ci-setup-with-trx-and-retries.md), the rule of the units in [Scheduling groups and resources](../guide/scheduling-groups-and-resources.md), and `src/VerificationGlue.Tests/llms.txt`.
 
 ### A test in its own process
 
