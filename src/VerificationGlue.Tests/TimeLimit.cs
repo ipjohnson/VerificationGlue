@@ -26,6 +26,7 @@ internal sealed class TestTimeLimit : IDisposable
     private readonly string _source;
     private bool _stopped;
     private TestTimeLimitException? _failure;
+    private Stopwatch? _cleanup;
 
     public TestTimeLimit(TimeSpan limit, string source, CancellationToken run)
     {
@@ -50,6 +51,29 @@ internal sealed class TestTimeLimit : IDisposable
 
     /// <summary>How long each cleanup step may run after a timeout: the larger of the limit and <see cref="Grace"/>.</summary>
     public TimeSpan CleanupLimit => Limit > Grace ? Limit : Grace;
+
+    /// <summary>
+    /// True in a child process, which ends when its test ends. Code left running after the limit then ends
+    /// with the process, so the timeout does not say it is still running, and every cleanup step after the
+    /// timeout shares one window of <see cref="CleanupLimit"/>.
+    /// </summary>
+    public bool EndsWithProcess { get; init; }
+
+    /// <summary>How long the next cleanup step may run: <see cref="CleanupLimit"/>, or in a child process what is left of the one window.</summary>
+    private TimeSpan CleanupWindow()
+    {
+        if (!EndsWithProcess)
+        {
+            return CleanupLimit;
+        }
+
+        lock (_gate)
+        {
+            _cleanup ??= Stopwatch.StartNew();
+            var left = CleanupLimit - _cleanup.Elapsed;
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+        }
+    }
 
     /// <summary>The timeout failure, once a step has recorded it.</summary>
     public TestTimeLimitException? Recorded
@@ -110,7 +134,7 @@ internal sealed class TestTimeLimit : IDisposable
     {
         lock (_gate)
         {
-            return _failure ??= new TestTimeLimitException(Limit, _source, stillRunning);
+            return _failure ??= new TestTimeLimitException(Limit, _source, stillRunning && !EndsWithProcess);
         }
     }
 
@@ -138,7 +162,7 @@ internal sealed class TestTimeLimit : IDisposable
         }
 
         var task = Task.Run(() => cleanup().AsTask());
-        if (await Task.WhenAny(task, Task.Delay(limit.CleanupLimit)) != task)
+        if (await Task.WhenAny(task, Task.Delay(limit.CleanupWindow())) != task)
         {
             run.LeaveRunning(task);
             throw new TestCleanupTimeoutException(step, limit.CleanupLimit);

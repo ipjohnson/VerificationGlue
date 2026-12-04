@@ -95,6 +95,7 @@ public sealed class TestDescriptor
     /// Writes the fields of a test class that is not <c>partial</c> to the record, through <c>[UnsafeAccessor]</c>
     /// methods, or is null.
     /// </param>
+    /// <param name="ownProcess">True when <c>[OwnProcess]</c> is on the method or the class, so the test runs in a child process.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -135,9 +136,11 @@ public sealed class TestDescriptor
         string? classData = null,
         string? classDisplayName = null,
         string[]? methodTypeArguments = null,
-        Action<object?, TestClassState>? writeState = null)
+        Action<object?, TestClassState>? writeState = null,
+        bool ownProcess = false)
     {
         WriteState = writeState;
+        OwnProcess = ownProcess;
         MethodTypeArguments = methodTypeArguments ?? [];
         _rowDisplayName = displayName;
         ClassArguments = classArguments ?? [];
@@ -285,6 +288,9 @@ public sealed class TestDescriptor
     /// <summary>True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</summary>
     public bool IsExplicit { get; }
 
+    /// <summary>True when <c>[OwnProcess]</c> is on the method or the class, so the test runs in a child process.</summary>
+    public bool OwnProcess { get; }
+
     /// <summary>The milliseconds of the narrowest <c>[TimeLimit]</c>, or 0 for no limit.</summary>
     public int TimeLimit { get; }
 
@@ -348,7 +354,7 @@ public sealed class TestDescriptor
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, traits, _method, Container, TakesNoContainer, Exclusive, skipConditions, IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments], WriteState)
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments], WriteState, OwnProcess)
         {
             SourceFailure = failure,
         };

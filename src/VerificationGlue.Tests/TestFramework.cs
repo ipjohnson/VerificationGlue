@@ -34,8 +34,12 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private readonly string _resultsDirectory;
     /// <summary>The value of <c>--partition</c>, or null when it is not set.</summary>
     private readonly TestPartition? _partition;
+    /// <summary>The test, record file and attempt of this process when <c>--vg-child</c> makes it a child process, or null.</summary>
+    private readonly ChildMode? _child;
     private readonly LeftRunningTasks _leftRunning = new();
     private IReadOnlyList<TestDescriptor> _tests = [];
+    /// <summary>Starts the child processes of the tests with <c>[OwnProcess]</c>, or is null when no test has it.</summary>
+    private ChildProcesses? _processes;
 
     public TestFramework(
         TrxCapability trx,
@@ -43,7 +47,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         TestSelection? selection = null,
         IOutputDevice? outputDevice = null,
         int maxParallel = 0,
-        TestPartition? partition = null)
+        TestPartition? partition = null,
+        ChildMode? child = null)
     {
         _trx = trx;
         _resultsDirectory = resultsDirectory;
@@ -51,6 +56,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         _outputDevice = outputDevice;
         _maxParallel = maxParallel;
         _partition = partition;
+        _child = child;
         _leftRunning.OnFailure = (uid, failure) => _ = DisplayAsync(
             $"{uid} failed after its result was published, in code that ran past its time limit. The test run summary does not count this failure.\n  " +
             $"{failure.GetType().Name}: {failure.Message}\n{failure.StackTrace}");
@@ -97,11 +103,20 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// Reads the registry, keeps the classes of the <c>--partition</c> when it is set, and expands each test
     /// that has data sources into its rows. This runs in every process, so a fresh process that a retry
     /// starts computes the same partition and the same row IDs from the same data. A test whose leases no
-    /// pool of the assembly can grant fails at discovery and never reaches the scheduler.
+    /// pool of the assembly can grant fails at discovery and never reaches the scheduler. A child process
+    /// expands only the data sources of the method whose test it runs. When a test has <c>[OwnProcess]</c>,
+    /// this reads the environment and the current directory that each child process starts with.
     /// </summary>
     public async Task<CreateTestSessionResult> CreateTestSessionAsync(CreateTestSessionContext context)
     {
-        var registered = await SelectPartitionAsync(TestRegistry.Tests);
+        var registered = _child is { } child
+            ? TestRegistry.Tests.Where(child.Selects).ToArray()
+            : await SelectPartitionAsync(TestRegistry.Tests);
+        if (_child is null && registered.Any(test => test.OwnProcess))
+        {
+            _processes = ChildProcesses.Snapshot(_resultsDirectory);
+        }
+
         var expanded = TestLeases.Check(await RowExpansion.ExpandAsync(registered, context.CancellationToken), TestRegistry.CreateAssemblyAttributes);
         var tests = expanded.OrderBy(test => test.Uid, StringComparer.Ordinal).ToArray();
         var duplicates = tests.GroupBy(test => test.Uid, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToArray();
@@ -141,9 +156,13 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         return registered.Where(test => classes.Contains(test.FullTypeName)).ToArray();
     }
 
-    /// <summary>Names the tests whose code ran past their time limit and has not stopped. It ends with the process.</summary>
+    /// <summary>
+    /// Names the tests whose code ran past their time limit and has not stopped. It ends with the process.
+    /// Deletes the folder of the child processes' record files.
+    /// </summary>
     public async Task<CloseTestSessionResult> CloseTestSessionAsync(CloseTestSessionContext context)
     {
+        _processes?.Delete();
         if (_leftRunning.StillRunning() is { Count: > 0 } running)
         {
             await DisplayAsync("The code of these tests ran past their time limit and is still running. It ends with the process:\n  " + string.Join("\n  ", running));
@@ -177,6 +196,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
                     break;
 
+                case RunTestExecutionRequest run when _child is { } child:
+                    await RunInChildAsync(context, run.Session.SessionUid, _tests.Where(Filter(run.Filter, discovering: false)).ToArray(), child);
+                    break;
+
                 case RunTestExecutionRequest run:
                     await RunAsync(context, run.Session.SessionUid, _tests.Where(Filter(run.Filter, discovering: false)).ToArray());
                     break;
@@ -199,7 +222,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     {
         using var console = TestConsole.Capture();
         var cancellationToken = context.CancellationToken;
-        var runner = new TestRunner(selected, _resultsDirectory, _leftRunning, cancellationToken)
+        var runner = new TestRunner(selected, _resultsDirectory, _leftRunning, cancellationToken, _processes)
         {
             AttemptSuperseded = (test, outcome) => new ValueTask(PublishOutcome(context, session, test, outcome)),
         };
@@ -291,6 +314,52 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         }
     }
 
+    /// <summary>
+    /// Runs the one test of a child process and writes its records: <c>missing</c> when the UID selects no
+    /// test, or else <c>start</c>, the output, <c>result</c>, a <c>scope</c> record for each class or
+    /// assembly scope whose disposal failed, and <c>end</c>. Every console write while the test runs goes
+    /// to its output. The run is cancelled when the runner writes <c>cancel</c> or closes the input.
+    /// </summary>
+    private async Task RunInChildAsync(ExecuteRequestContext context, SessionUid session, TestDescriptor[] selected, ChildMode child)
+    {
+        using var records = new ChildRecordWriter(child.RecordPath, child.Attempt);
+        if (selected.Length == 0)
+        {
+            records.Missing(child.Uid);
+            records.End();
+            return;
+        }
+
+        var test = selected[0];
+        var runner = new TestRunner([test], _resultsDirectory, _leftRunning, ChildInput.Listen(context.CancellationToken), null, records);
+        TestOutcome outcome;
+        using (TestConsole.Capture())
+        {
+            outcome = await runner.RunAsync(test);
+            records.CloseOutput();
+        }
+
+        var (state, _, record) = Decide(test, outcome);
+        records.Result(StateName(state), outcome.Start, outcome.Duration, outcome.SkipReason, record, (state as TimeoutTestNodeStateProperty)?.Timeout, outcome.Failures);
+        foreach (var scopeFailure in await runner.DisposeAsync())
+        {
+            records.Scope(scopeFailure.Scope.Kind == TestScopeKind.Class ? "class" : "assembly", scopeFailure.Scope.Uid, scopeFailure.Failures);
+        }
+
+        records.End();
+        await PublishOutcome(context, session, test, outcome);
+    }
+
+    /// <summary>The name of a state in a child's <c>result</c> record.</summary>
+    private static string StateName(TestNodeStateProperty state) => state switch
+    {
+        PassedTestNodeStateProperty => "passed",
+        SkippedTestNodeStateProperty => "skipped",
+        TimeoutTestNodeStateProperty => "timedOut",
+        ErrorTestNodeStateProperty => "error",
+        _ => "failed",
+    };
+
     /// <summary>The size of each pool of the assembly, or none when no selected test leases or the attributes cannot be created.</summary>
     private static Dictionary<Type, int>? PoolSizes(TestDescriptor[] selected)
     {
@@ -368,14 +437,58 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private Task PublishOutcome(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestOutcome outcome)
     {
         var timing = new TimingProperty(new TimingInfo(outcome.Start, outcome.Start + outcome.Duration, outcome.Duration));
+        var (state, failure, record) = Decide(test, outcome);
+        var attempt = outcome.Attempt > 0 ? new RetryAttemptProperty(outcome.Attempt, outcome.IsSuperseded) : null;
+        return Publish(context, session, test, state, failure, timing, outcome.Output, attempt, record);
+    }
+
+    /// <summary>
+    /// The state, the failure and the failure record that the result of <paramref name="outcome"/> publishes.
+    /// For a test that ran in a child process, the child decided the state and wrote the record, where the
+    /// real exception types exist.
+    /// </summary>
+    private static (TestNodeStateProperty State, Exception? Failure, string? Record) Decide(TestDescriptor test, TestOutcome outcome)
+    {
+        if (outcome.Child is { } child)
+        {
+            return DecideChild(child, outcome);
+        }
+
         var record = outcome.SkipReason is null && outcome.Failures.Count > 0
             ? FailureRecord.Write(test, outcome.Failures, outcome.Record, outcome.IsSuperseded)
             : null;
         var (state, failure) = outcome.SkipReason is { } reason
             ? (new SkippedTestNodeStateProperty(reason), null)
             : State(outcome.Failures, record);
-        var attempt = outcome.Attempt > 0 ? new RetryAttemptProperty(outcome.Attempt, outcome.IsSuperseded) : null;
-        return Publish(context, session, test, state, failure, timing, outcome.Output, attempt, record);
+        return (state!, failure, record);
+    }
+
+    /// <summary>
+    /// The state of a test that ran in a child process, from the state the child reported. The child wrote
+    /// the record as the test's result, so a superseded attempt's record starts with <c>RETRIED</c> here.
+    /// </summary>
+    private static (TestNodeStateProperty State, Exception? Failure, string? Record) DecideChild(ChildReport child, TestOutcome outcome)
+    {
+        var failures = outcome.Failures;
+        if (failures.Count == 0)
+        {
+            return outcome.SkipReason is { } reason
+                ? (new SkippedTestNodeStateProperty(reason), null, null)
+                : (PassedTestNodeStateProperty.CachedInstance, null, null);
+        }
+
+        var failure = failures.Count == 1 ? failures[0] : new TestFailuresException(failures);
+        var record = child.Record is { } text && outcome.IsSuperseded && text.StartsWith("FAILED  ", StringComparison.Ordinal)
+            ? "RETRIED " + text["FAILED  ".Length..]
+            : child.Record;
+        var explanation = record ?? failure.Message;
+        TestNodeStateProperty state = child.State switch
+        {
+            "timedOut" => new TimeoutTestNodeStateProperty(failure, explanation) { Timeout = child.TimeLimit },
+            "error" => new ErrorTestNodeStateProperty(failure, explanation),
+            _ => new FailedTestNodeStateProperty(failure, explanation),
+        };
+        return (state, failure, record);
     }
 
     /// <summary>Publishes a failed node for a class or assembly scope whose disposal failed.</summary>
@@ -411,7 +524,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         text.Append(name).Append(" failed after the run was cancelled. The test run summary does not count this failure.");
         foreach (var failure in failures)
         {
-            text.Append("\n  ").Append(failure.GetType().Name).Append(": ").Append(failure.Message);
+            text.Append("\n  ").Append(failure.FailureTypeName()).Append(": ").Append(failure.Message);
             if (failure.StackTrace is { } stackTrace)
             {
                 text.Append('\n').Append(stackTrace);

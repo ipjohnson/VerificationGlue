@@ -176,6 +176,7 @@ public class RunnerSpecs
         "Turns_off_the_class_setting",
         .. SnapshotSpecs.Explicit,
         .. RecordSpecs.Explicit,
+        .. OwnProcessSpecs.Explicit,
     ];
 
     [Fact]
