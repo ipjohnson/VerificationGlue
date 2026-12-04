@@ -108,7 +108,7 @@ internal abstract class TrackedValue(string expression)
     public abstract void Replace<TOther>(TOther value);
 
     /// <summary>The value as the record writes it, with the writer for its declared type.</summary>
-    public abstract IReadOnlyList<string> Lines(RecordValues values, int width);
+    public abstract RecordNode Write(RecordValues values);
 
     /// <summary>Writes the value now as JSON, and keeps the snapshot when it differs from the last one kept.</summary>
     public void TakeSnapshot(int line)
@@ -214,7 +214,7 @@ internal sealed class TrackedValue<T>(T value, string expression) : TrackedValue
         }
     }
 
-    public override IReadOnlyList<string> Lines(RecordValues values, int width) => values.Lines(_value, width, Expression);
+    public override RecordNode Write(RecordValues values) => values.Write(_value, Expression);
 
     protected override byte[] Write() => WriteJson(_value, Expression);
 }
