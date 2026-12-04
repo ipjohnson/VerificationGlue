@@ -23,7 +23,8 @@ internal static class KnownTypes
     public static readonly ITypeDefinition AttributeUsageAttribute = TypeDefinition.Get(typeof(System.AttributeUsageAttribute));
     public static readonly ITypeDefinition AttributeTargets = TypeDefinition.Get(typeof(System.AttributeTargets));
     public static readonly ITypeDefinition SetsRequiredMembersAttribute = TypeDefinition.Get("System.Diagnostics.CodeAnalysis", "SetsRequiredMembersAttribute");
-    public static readonly ITypeDefinition InterceptsLocationAttribute =TypeDefinition.Get("System.Runtime.CompilerServices", "InterceptsLocationAttribute");
+    public static readonly ITypeDefinition InterceptsLocationAttribute = TypeDefinition.Get("System.Runtime.CompilerServices", "InterceptsLocationAttribute");
+    public static readonly ITypeDefinition ModuleInitializerAttribute = TypeDefinition.Get("System.Runtime.CompilerServices", "ModuleInitializerAttribute");
 
     /// <summary><c>MockSetup&lt;T&gt;</c>, the setup of a member that returns a value.</summary>
     public static ITypeDefinition MockSetupOf(ITypeDefinition result) => Generic("MockSetup", result);

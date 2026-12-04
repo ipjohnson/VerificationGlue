@@ -221,6 +221,7 @@ namespace VerificationGlue.Mocks.Generated
 {
     internal static class MockRegistration
     {
+
         [global::System.Runtime.CompilerServices.ModuleInitializer]
         internal static void Register()
         {
@@ -230,7 +231,7 @@ namespace VerificationGlue.Mocks.Generated
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registry_for_the_billing_sample.verified.txt#L1-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registry_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registry_for_the_billing_sample.verified.txt#L1-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registry_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Mock.Of<T>()` reads the factory from a static generic field, and `MockRegistry.Create(Type)` reads it from a dictionary. Neither uses reflection, which is why mocks work under Native AOT.
