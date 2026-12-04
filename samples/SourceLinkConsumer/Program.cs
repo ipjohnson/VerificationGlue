@@ -21,7 +21,7 @@ var sourceLinkKind = new Guid("CC110556-A091-4D38-9FEC-25AB9A351A6A");
 var embeddedSourceKind = new Guid("0E8A571B-6926-466E-B4AD-8AB04611F5FE");
 var sha256 = new Guid("8829D00F-11B8-4213-878B-770E8597AC16");
 
-var verify = typeof(VerifySyntax).GetMethod(nameof(VerifySyntax.Verify), [typeof(bool), typeof(string), typeof(string)])!;
+var verify = typeof(VerifySyntax).GetMethod(nameof(VerifySyntax.Verify), [typeof(bool), typeof(string), typeof(string), typeof(string), typeof(int)])!;
 Verify(verify.DeclaringType == typeof(VerifySyntax));
 
 // The debugger reads the name and ID of the PDB from the CodeView entry of the loaded assembly.
