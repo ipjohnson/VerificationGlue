@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -11,24 +12,18 @@ using VerificationGlue.Shared;
 namespace VerificationGlue.Generator;
 
 /// <summary>
-/// Reports each <c>Verify</c> or <c>Check</c> call whose failure message will not list the value of
-/// each part, when <c>VerificationGlueTierSeverity</c> turns it on.
+/// Reports each <c>Verify(condition)</c>, <c>Verify(condition, $"...")</c> or <c>Check(condition)</c>
+/// call whose failure message will not list the value of each part, when <c>VerificationGlueTierSeverity</c>
+/// turns it on.
 /// </summary>
 /// <remarks>
-/// A call lists values when tier 3 rewrites its statement in a method whose copy runs, or when it is
-/// a <c>Verify(() =&gt; ...)</c> or <c>Check(() =&gt; ...)</c> outside such a copy whose generated check
-/// <see cref="LambdaBuilder"/> writes. Other calls, such as <c>Throws</c> or <c>Is</c>, give the same
-/// message at every tier and are not reported.
+/// A call lists values when tier 3 rewrites its statement in a method whose copy runs. Other calls,
+/// such as <c>Throws</c> or <c>Is</c>, give the same message at every tier and are not reported.
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TierAnalyzer : DiagnosticAnalyzer
 {
     public const string SeverityProperty = "build_property.VerificationGlueTierSeverity";
-
-    /// <summary>The property of a VG0013 diagnostic whose condition <c>LambdaCodeFix</c> can write as a lambda.</summary>
-    public const string LambdaFixProperty = "LambdaFix";
-
-    private static readonly ImmutableDictionary<string, string?> LambdaFix = ImmutableDictionary<string, string?>.Empty.Add(LambdaFixProperty, "true");
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(Diagnostics.NoValues);
 
@@ -65,7 +60,7 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeInvocation(OperationAnalysisContext context, DiagnosticSeverity severity, bool rewrite)
     {
         var invocation = (IInvocationOperation)context.Operation;
-        if (Find(invocation, rewrite, context.CancellationToken) is not { } finding)
+        if (Find(invocation, rewrite, context.CancellationToken) is not { } reason)
         {
             return;
         }
@@ -76,20 +71,20 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
             ((SyntaxNode?)VerifyCalls.Argument(call, VerifyCalls.ConditionParameter) ?? call).GetLocation(),
             severity,
             additionalLocations: null,
-            properties: finding.LambdaFix ? LambdaFix : null,
+            properties: null,
             invocation.TargetMethod.Name,
-            finding.Reason));
+            reason));
     }
 
     /// <summary>
-    /// Why a <c>Verify</c> or <c>Check</c> call will not list values on failure, or null when it will
-    /// or when the call is of another kind.
+    /// A sentence without its period that says why a <c>Verify</c> or <c>Check</c> call will not list
+    /// values on failure, or null when it will or when the call is of another kind.
     /// </summary>
-    internal static Finding? Find(IInvocationOperation invocation, bool rewrite, CancellationToken token)
+    internal static string? Find(IInvocationOperation invocation, bool rewrite, CancellationToken token)
     {
         if (invocation.Syntax is not InvocationExpressionSyntax call ||
             invocation.SemanticModel is not { } model ||
-            VerifyCalls.KindOf(invocation.TargetMethod) is not ({ } kind and (CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check or CallKind.VerifyLambda or CallKind.CheckLambda)))
+            VerifyCalls.KindOf(invocation.TargetMethod) is not ({ } kind and (CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check)))
         {
             return null;
         }
@@ -100,42 +95,25 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
         var runner = method is null ? null : TestAttribute(method);
         if (method is not null && body is not null && runner is null && rewrite && VerifyRewriteRules.WillRewrite(method))
         {
-            return CopyBuilder.Tier3Statement(call, kind, body, method, out _) is null ? new Finding(StatementReason(call, kind, body), false) : null;
+            return CopyBuilder.Tier3Statement(call, kind, body, method, out _) is null ? StatementReason(call, kind, body) : null;
         }
 
-        if (kind is CallKind.VerifyLambda or CallKind.CheckLambda)
-        {
-            return LambdaBuilder.WhyNoCheck(call, kind, model, token) is { } why
-                ? new Finding($"The lambda check falls back to tier 2, because {why}", false)
-                : null;
-        }
-
-        var condition = invocation.Arguments.FirstOrDefault(argument => argument.Parameter?.Name == VerifyCalls.ConditionParameter)?.Value;
-        var scope = (SyntaxNode?)call.FirstAncestorOrSelf<MemberDeclarationSyntax>(member => member is not GlobalStatementSyntax) ?? call.SyntaxTree.GetRoot(token);
-        var loss = condition is null ? null : LambdaAnalyzer.Loss(condition, scope, call.Span.End, model, token);
-        var fix = loss is null && LambdaAnalyzer.LambdaCondition(invocation) is not null;
-
-        string reason;
         if (runner is not null)
         {
-            reason = loss is not null
-                ? $"The call cannot get values, because {loss}"
-                : $"The test framework of [{runner}] runs '{method!.Name}' itself, not a tier 3 copy";
-        }
-        else if (!rewrite)
-        {
-            reason = "Tier 3 is turned off, because VerificationGlueRewrite is false";
-        }
-        else if (method is null || body is null)
-        {
-            reason = "Tier 3 rewrites only methods, and this call is not in one";
-        }
-        else
-        {
-            reason = MethodReason(method, declaration!);
+            return $"The test framework of [{runner}] runs '{method!.Name}' itself, not a tier 3 copy";
         }
 
-        return new Finding(reason, fix);
+        if (!rewrite)
+        {
+            return "Tier 3 is turned off, because VerificationGlueRewrite is false";
+        }
+
+        if (method is null || body is null)
+        {
+            return "Tier 3 rewrites only methods, and this call is not in one";
+        }
+
+        return MethodReason(method, declaration!);
     }
 
     /// <summary>
@@ -147,7 +125,7 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
     {
         foreach (var attribute in method.GetAttributes())
         {
-            if (LambdaAnalyzer.IsTestAttribute(attribute.AttributeClass, out var name) && name != "Verify" &&
+            if (IsTestAttribute(attribute.AttributeClass, out var name) && name != "Verify" &&
                 !VerifyRewriteRules.IsRunnerAttribute(attribute.AttributeClass))
             {
                 return name;
@@ -155,6 +133,24 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Whether the attribute's name, without the <c>Attribute</c> suffix, is <c>Fact</c>, <c>Theory</c>
+    /// or <c>Verify</c>, or starts with <c>Test</c> or ends with <c>Test</c> or <c>TestMethod</c>.
+    /// </summary>
+    private static bool IsTestAttribute(INamedTypeSymbol? attribute, out string name)
+    {
+        name = attribute?.Name ?? "";
+        if (name.EndsWith("Attribute", StringComparison.Ordinal))
+        {
+            name = name.Substring(0, name.Length - "Attribute".Length);
+        }
+
+        return name is "Fact" or "Theory" or "Verify" ||
+               name.StartsWith("Test", StringComparison.Ordinal) ||
+               name.EndsWith("Test", StringComparison.Ordinal) ||
+               name.EndsWith("TestMethod", StringComparison.Ordinal);
     }
 
     /// <summary>Why tier 3 writes no copy of a method, in the cases that RewriteAnalyzer names.</summary>
@@ -201,19 +197,8 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
             return "The call is not rewritten, because its message is not an interpolated string";
         }
 
-        if (kind is CallKind.VerifyLambda or CallKind.CheckLambda)
-        {
-            return VerifyCalls.LambdaBody(VerifyCalls.Argument(call, VerifyCalls.ConditionParameter)) is null
-                ? "The call is not rewritten, because its argument is not a lambda with no parameters and an expression body"
-                : "The call is not rewritten, because its lambda declares a variable or uses a query, which the copy cannot move into the method";
-        }
-
         return statement is ArrowExpressionClauseSyntax
             ? "The call is not rewritten, because the method returns its result"
             : "The call is not rewritten";
     }
-
-    /// <param name="Reason">A sentence without its period that says why the failure lists no values.</param>
-    /// <param name="LambdaFix">Whether <c>Verify(() =&gt; condition)</c> would compile, lose nothing and list values.</param>
-    internal sealed record Finding(string Reason, bool LambdaFix);
 }

@@ -75,10 +75,10 @@ namespace VerificationGlue.Mocks
     {
 
         public static global::VerificationGlue.Mocks.Generated.Billing_IPriceList_Setup Setup(this global::Billing.IPriceList mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "Billing_IPriceList_Mock"));
 
         public static global::VerificationGlue.Mocks.Generated.Billing_IPriceList_Calls Calls(this global::Billing.IPriceList mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "Billing_IPriceList_Mock"));
     }
 }
 ```
@@ -191,10 +191,10 @@ namespace VerificationGlue.Mocks
     {
 
         public static global::VerificationGlue.Mocks.Generated.Billing_TaxTable_Setup Setup(this global::Billing.TaxTable mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "Billing_TaxTable_Mock"));
 
         public static global::VerificationGlue.Mocks.Generated.Billing_TaxTable_Calls Calls(this global::Billing.TaxTable mock)
-            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock));
+            => new(global::VerificationGlue.Mocks.MockAdapter.Of(mock, "Billing_TaxTable_Mock"));
     }
 }
 ```

@@ -90,7 +90,7 @@ Verify(apart.Message == """
       box.X - 120.5           → 0.0625
       box.X                   → 120.5625
       box                     → Box { X = 120.5625, Y = 40 }
-      at Program.cs:305
+      at Program.cs:301
     """);
 
 // Tier 3: a failed == on two strings shows where they first differ.
@@ -105,7 +105,7 @@ Verify(differ.Message == """
       - 2   b\r
       + 2   b
         3   c
-      at Program.cs:314
+      at Program.cs:310
     """);
 
 // Tier 3: a failed SequenceEqual or SetEquals says which items differ.
@@ -117,7 +117,7 @@ Verify(sequence.Message == """
       expected has 1 item past the end of lines: 40
       lines    → 3 items: 10, 20, 25
       expected → 4 items: 10, 20, 30, 40
-      at Program.cs:323
+      at Program.cs:319
     """);
 
 var set = Throws<VerifyException>(() => CollectionChecks.VerifyTags(["gift", "fragile", "express"], ["gift", "priority"]));
@@ -127,7 +127,7 @@ Verify(set.Message == """
       tags has 2 items that expected does not: "fragile", "express"
       tags     → 3 items: "gift", "fragile", "express"
       expected → 2 items: "gift", "priority"
-      at Program.cs:329
+      at Program.cs:325
     """);
 
 // Tier 3: a failed count, Any or Contains lists the items, and a failed All names the first item that fails.
@@ -136,7 +136,7 @@ Verify(counted.Message == """
     Verify failed: lines.Count == 3
       lines.Count → 2
       lines       → 2 items: 10, 20
-      at Program.cs:335
+      at Program.cs:331
     """);
 
 var every = Throws<VerifyException>(() => CollectionChecks.VerifyQuantities([2, 5, 0, 3]));
@@ -144,79 +144,75 @@ Verify(every.Message == """
     Verify failed: quantities.All(quantity => quantity > 0)
       first item that fails at index 2: 0
       quantities → 4 items: 2, 5, 0, 3
-      at Program.cs:341
+      at Program.cs:337
     """);
 
 var some = Throws<VerifyException>(() => CollectionChecks.VerifyBackorder([2, 5, 3]));
 Verify(some.Message == """
     Verify failed: quantities.Any(quantity => quantity > 10)
       quantities → 3 items: 2, 5, 3
-      at Program.cs:347
+      at Program.cs:343
     """);
 
 var contained = Throws<VerifyException>(() => CollectionChecks.VerifyExpress(["gift", "fragile"]));
 Verify(contained.Message == """
     Verify failed: tags.Contains("express")
       tags → 2 items: "gift", "fragile"
-      at Program.cs:353
+      at Program.cs:349
     """);
 
 Verify(Single(names, n => n.Length == 2) == "Bo");
 Verify(Is<List<int>>(shape).Count == 0);
 Verify(NotNull((int?)3) == 3);
 
-var expected = 60;
-var captured = Throws<VerifyException>(() => Verify(() => total + 10 == expected));
+// Tier 3: the copy lists the value of each part, and each part runs once.
+var captured = Throws<VerifyException>(() => ValueChecks.VerifySum(total, 60));
 Verify(captured.Message == """
     Verify failed: total + 10 == expected
       total + 10 → 50
       total      → 40
       expected   → 60
-      at Program.cs:169
+      at Program.cs:376
     """);
 
 var queue = new Queue<int>([1, 2, 3]);
-var once = Throws<VerifyException>(() => Verify(() => queue.Dequeue() == 7));
+var once = Throws<VerifyException>(() => ValueChecks.VerifyNext(queue));
 Verify(queue.Count == 2);
 Verify(once.Message.Contains("queue.Dequeue() → 1"));
 
-var members = Throws<VerifyException>(new Counter().Check);
+var members = Throws<VerifyException>(() => new Counter().Check());
 Verify(members.Message == """
     Verify failed: _count == 3
       _count → 2
-      at Program.cs:361
+      at Program.cs:393
     """);
 
-// A collection value shows its count and items. A lazy sequence shows its type and is not read again.
-var problems = new List<string> { "flowchart/a: box differs", "pie/b: missing label" };
-var listed = Throws<VerifyException>(() => Verify(() => problems.Count == 0));
-Verify(() => listed.Message == """
+// Tier 3: a collection value shows its count and items. A lazy sequence shows its type and is not read again.
+var listed = Throws<VerifyException>(() => CollectionChecks.VerifyNoProblems(["flowchart/a: box differs", "pie/b: missing label"]));
+Verify(listed.Message == """
     Verify failed: problems.Count == 0
       problems.Count → 2
       problems       → 2 items
                          "flowchart/a: box differs"
                          "pie/b: missing label"
-      at Program.cs:192
+      at Program.cs:355
     """);
 
-var stock = new Dictionary<string, int> { ["gift"] = 3 };
-HashSet<int> ids = [1, 2];
-var kinds = Throws<VerifyException>(() => Verify(() => stock.Count == 0 || ids.Contains(3)));
-Verify(() => kinds.Message == """
+var kinds = Throws<VerifyException>(() => CollectionChecks.VerifyNoStock(new() { ["gift"] = 3 }, [1, 2]));
+Verify(kinds.Message == """
     Verify failed: stock.Count == 0 || ids.Contains(3)
       stock.Count == 0 → false
       stock.Count      → 1
       stock            → 1 item: "gift": 3
       ids.Contains(3)  → false
       ids              → 2 items: 1, 2
-      at Program.cs:204
+      at Program.cs:361
     """);
 
 // The runtime picks the type of a LINQ iterator, and Native AOT picks a different one, so only the note is checked.
-var doubled = names.Select(name => name + name);
-var lazy = Throws<VerifyException>(() => Verify(() => doubled.Count() == 0));
-Verify(() => lazy.Message.Contains("\n  doubled.Count() → 2\n  doubled         → "));
-Verify(() => lazy.Message.Contains("Iterator<String, String> (not read again, because reading it could run its code)\n"));
+var lazy = Throws<VerifyException>(() => CollectionChecks.VerifyNoneDoubled(names.Select(name => name + name)));
+Verify(lazy.Message.Contains("\n  doubled.Count() → 2\n  doubled         → "));
+Verify(lazy.Message.Contains("Iterator<String, String> (not read again, because reading it could run its code)\n"));
 
 // VerifyEquivalent calls a generated comparer, which compares lists and arrays item by item. docs/guide/verify-equivalent.md has the same message.
 var parsed = new Invoice(7, [new InvoiceLine("A-1", 1)], ["gift", "fragile"]);
@@ -227,7 +223,7 @@ Verify(notEquivalent.Message == """
       Lines: expected 2 items, found 1 item
       Lines[0].Quantity: expected 2, found 1
       Tags: expected 1 item, found 2 items
-      at Program.cs:224
+      at Program.cs:220
     """);
 
 // A dictionary compares by key and a set compares without order. docs/guide/messages.md has the same lines.
@@ -241,14 +237,14 @@ Verify(notEquivalentStock.Message == """
       Levels: extra "wrap": 1
       Tags: missing "express"
       Tags: extra "fragile"
-      at Program.cs:236
+      at Program.cs:232
     """);
 
 // Fail throws with its message, file and line, in a lambda and at the end of a method that returns a value.
 var stopped = Throws<VerifyException>(() => Fail("stop here"));
 Verify(stopped.Message == """
     Fail: stop here
-      at Program.cs:248
+      at Program.cs:244
     """);
 
 var failed = Throws<VerifyException>(() => FailChecks.Discount("unknown"));
@@ -352,13 +348,50 @@ public static partial class CollectionChecks
     {
         Verify(tags.Contains("express"));
     }
+
+    [Verify]
+    public static void VerifyNoProblems(List<string> problems)
+    {
+        Verify(problems.Count == 0);
+    }
+
+    [Verify]
+    public static void VerifyNoStock(Dictionary<string, int> stock, HashSet<int> ids)
+    {
+        Verify(stock.Count == 0 || ids.Contains(3));
+    }
+
+    [Verify]
+    public static void VerifyNoneDoubled(IEnumerable<string> doubled)
+    {
+        Verify(doubled.Count() == 0);
+    }
 }
 
-sealed class Counter
+public static partial class ValueChecks
+{
+    [Verify]
+    public static void VerifySum(int total, int expected)
+    {
+        Verify(total + 10 == expected);
+    }
+
+    [Verify]
+    public static void VerifyNext(Queue<int> queue)
+    {
+        Verify(queue.Dequeue() == 7);
+    }
+}
+
+sealed partial class Counter
 {
     private readonly int _count = 2;
 
-    public void Check() => Verify(() => _count == 3);
+    [Verify]
+    public void Check()
+    {
+        Verify(_count == 3);
+    }
 }
 
 public sealed record InvoiceLine(string Sku, int Quantity);

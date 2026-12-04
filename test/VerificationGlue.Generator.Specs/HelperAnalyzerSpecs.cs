@@ -67,7 +67,7 @@ public class HelperAnalyzerSpecs
     [Row("public static void M(List<int> items) => items.ForEach(item => Check(item));")]
     [Row("public void M() => Private(1); [VerifyHelper] private void Private(int value) { }")]
     [Row("public static void M() => Generic(1); [VerifyHelper] public static void Generic<T>(T value) { }")]
-    [Row("public static void M() => Verify(() => Returns(1));  [VerifyHelper] internal static bool Returns(int value) => true;")]
+    [Row("public static void M() => Verify(Returns(1));  [VerifyHelper] internal static bool Returns(int value) => true;")]
     public void VG0012_does_not_report_a_call_that_names_its_line(string members)
     {
         Assert.Empty(Analyze("public partial class Tests { " + members + " [VerifyHelper] internal static void Check(int value) { } }"));

@@ -17,6 +17,7 @@ public sealed class TestContext
     private readonly TestOutput _output;
     private readonly string _resultsDirectory;
     private volatile bool _running = true;
+    private string? _snapshotName;
 
     internal TestContext(TestDescriptor test, TestScope scope, TestOutput output, string resultsDirectory, CancellationToken cancellationToken)
     {
@@ -119,6 +120,9 @@ public sealed class TestContext
     }
 
     internal TestDescriptor Test => _test;
+
+    /// <summary>The start of the file names of this test's snapshots.</summary>
+    internal string SnapshotName => _snapshotName ??= SnapshotNames.For(_test);
 
     /// <summary>Makes this test <see cref="Current"/> on the calling flow.</summary>
     internal void Enter() => s_current.Value = this;

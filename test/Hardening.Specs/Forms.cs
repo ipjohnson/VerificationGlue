@@ -18,12 +18,6 @@ public enum Form
     /// <summary><c>Check(e)</c> in an ordinary method.</summary>
     CheckPlain,
 
-    /// <summary><c>Verify(() =&gt; e)</c> in an ordinary method.</summary>
-    VerifyLambda,
-
-    /// <summary><c>Check(() =&gt; e)</c> in an ordinary method.</summary>
-    CheckLambda,
-
     /// <summary><c>Verify(e)</c> in a local function of a <c>[Verify]</c> method.</summary>
     VerifyLocalFunction,
 
@@ -34,13 +28,12 @@ public enum Form
     CheckLoop,
 }
 
-/// <summary>The tier a form ran under. <see cref="Tier3Lambda"/> is the lambda check, which lists values like tier 3.</summary>
+/// <summary>The tier a form ran under.</summary>
 public enum Tier
 {
     Tier1 = 1,
     Tier2 = 2,
     Tier3 = 3,
-    Tier3Lambda = 4,
 }
 
 /// <summary>
@@ -49,15 +42,14 @@ public enum Tier
 /// </summary>
 public sealed record Expectation(Tier Tier, string? Fallback)
 {
-    public bool RequiresRewriting => Tier is Tier.Tier3 or Tier.Tier3Lambda;
+    public bool RequiresRewriting => Tier is Tier.Tier3;
 }
 
 public static class Forms
 {
-    public static IEnumerable<Form> For(ExpressionCase expression) =>
-        Enum.GetValues<Form>().Where(form => !expression.IsAsync || form is not (Form.VerifyLambda or Form.CheckLambda));
+    public static IReadOnlyList<Form> All { get; } = Enum.GetValues<Form>();
 
-    public static bool IsCheck(Form form) => form is Form.CheckRewritten or Form.CheckPlain or Form.CheckLambda or Form.CheckLoop;
+    public static bool IsCheck(Form form) => form is Form.CheckRewritten or Form.CheckPlain or Form.CheckLoop;
 
     /// <summary>
     /// The baseline method a form compares with: <c>Once</c> evaluates the expression once,
@@ -75,13 +67,11 @@ public static class Forms
     {
         Form.VerifyRewritten or Form.CheckRewritten or Form.VerifyLoop or Form.CheckLoop => new(Tier.Tier3, null),
         Form.VerifyPlain or Form.CheckPlain => new(Tier.Tier2, null),
-        Form.VerifyLambda or Form.CheckLambda when expression.WritesLocal => new(Tier.Tier2, "a lambda that writes a captured variable gives the tier 2 message"),
-        Form.VerifyLambda or Form.CheckLambda => new(Tier.Tier3Lambda, null),
         Form.VerifyLocalFunction => new(Tier.Tier2, "a call in a local function keeps its tier 2 message"),
         _ => throw new ArgumentOutOfRangeException(nameof(form)),
     };
 
-    public static string Describe(Tier tier) => tier == Tier.Tier3Lambda ? "tier 3 (lambda)" : $"tier {(int)tier}";
+    public static string Describe(Tier tier) => $"tier {(int)tier}";
 }
 
 /// <summary>
@@ -121,7 +111,7 @@ public sealed class CaseSource
             var async = expression.IsAsync;
             Add($"public static partial class {expression.Name}");
             Add("{");
-            foreach (var form in Forms.For(expression))
+            foreach (var form in Forms.All)
             {
                 var method = Method(form, e, async);
                 Add(method);
@@ -176,11 +166,5 @@ public sealed class CaseSource
         };
     }
 
-    private static string Call(Form form, string e) => form switch
-    {
-        Form.VerifyLambda => $"Verify(() => {e});",
-        Form.CheckLambda => $"Check(() => {e});",
-        _ when Forms.IsCheck(form) => $"Check({e});",
-        _ => $"Verify({e});",
-    };
+    private static string Call(Form form, string e) => Forms.IsCheck(form) ? $"Check({e});" : $"Verify({e});";
 }

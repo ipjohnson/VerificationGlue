@@ -10,5 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <None Include="build/VerificationGlue.Generators.Testing.props" Pack="true" PackagePath="build/" />
+    <!-- The package depends on Microsoft.CodeAnalysis.CSharp only, so it compiles the snapshot code of VerificationGlue into itself. -->
+    <Compile Include="../VerificationGlue/SnapshotFile.cs" Link="SnapshotFile.cs" />
   </ItemGroup>
 </Project>

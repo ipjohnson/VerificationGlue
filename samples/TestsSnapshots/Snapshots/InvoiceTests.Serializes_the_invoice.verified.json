@@ -1,0 +1,20 @@
+{
+  "Id": "Guid_1",
+  "Customer": "Ada",
+  "IssuedAt": "DateTime_1",
+  "Lines": [
+    {
+      "Item": "pen",
+      "Qty": 2,
+      "Price": 1.50,
+      "Amount": 3.00
+    },
+    {
+      "Item": "ink",
+      "Qty": 1,
+      "Price": 4.00,
+      "Amount": 4.00
+    }
+  ],
+  "Total": 7.00
+}

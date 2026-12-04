@@ -58,7 +58,7 @@ public static class CaseRunner
         foreach (var expression in cases)
         {
             var baselines = new Dictionary<string, Observation>();
-            foreach (var form in Forms.For(expression))
+            foreach (var form in Forms.All)
             {
                 var shape = Forms.Baseline(form);
                 if (!baselines.TryGetValue(shape, out var baseline))
@@ -185,8 +185,7 @@ public static class CaseRunner
 
         var location = $"  at Cases.cs:{line}";
         var shown = lines.Any(text => text.Contains(" → ", StringComparison.Ordinal)) ? Tier.Tier3 : lines[^1].StartsWith("  at ", StringComparison.Ordinal) ? Tier.Tier2 : Tier.Tier1;
-        var ranShape = ran == Tier.Tier3Lambda ? Tier.Tier3 : ran;
-        if (shown != ranShape)
+        if (shown != ran)
         {
             return $"the message has the shape of {Forms.Describe(shown)}, but {Forms.Describe(ran)} ran: {message}";
         }
@@ -195,8 +194,7 @@ public static class CaseRunner
     }
 
     /// <summary>
-    /// The tier that ran, from the frame that made the first probe call. A lambda check runs a copy of
-    /// the body in the file class <c>VerifyLambdas0</c>. A tier 3 copy is a method named
+    /// The tier that ran, from the frame that made the first probe call. A tier 3 copy is a method named
     /// <c>{Name}__Verified</c>, and a lambda or local function inside it gives tier 2 messages. Elsewhere
     /// the call gives tier 2 when an interceptor replaced it, and tier 1 when none did.
     /// </summary>
@@ -205,11 +203,6 @@ public static class CaseRunner
         if (evaluator is not var (type, method))
         {
             return null;
-        }
-
-        if (Regex.IsMatch(type, @"VerifyLambdas\d+$"))
-        {
-            return Tier.Tier3Lambda;
         }
 
         var name = method;

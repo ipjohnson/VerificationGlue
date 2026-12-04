@@ -26,7 +26,6 @@ internal static class SurfaceEmitter
 
     private static readonly Ex Adapter = Ex.This.Dot("__adapter");
     private static readonly Ex NoArguments = Ex.CallGeneric(KnownTypes.Array, "Empty", new[] { KnownTypes.NullableObject });
-    private static readonly Ex AdapterOfMock = Ex.NewTargetTyped(Ex.Call(KnownTypes.MockAdapter, "Of", Ex.Id("mock")));
 
     /// <summary>Adds the namespace of the two surface classes and the namespace of the extension methods to <paramref name="file"/>.</summary>
     public static void AddTo(CSharpFileDefinition file, MockModel model)
@@ -141,7 +140,9 @@ internal static class SurfaceEmitter
 
     private static void AddExtension(ClassDefinition type, string name, ITypeDefinition surface, MockModel model)
     {
-        var method = new ExpressionBodiedMember(MemberKind.Method, name, AdapterOfMock)
+        // The mock name lets a mock of several interfaces map this surface's member IDs to its own.
+        var adapter = Ex.NewTargetTyped(Ex.Call(KnownTypes.MockAdapter, "Of", Ex.Id("mock"), Ex.Str(model.MockName)));
+        var method = new ExpressionBodiedMember(MemberKind.Method, name, adapter)
         {
             Modifiers = ComponentModifier.Public | ComponentModifier.Static,
         };

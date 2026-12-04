@@ -86,7 +86,7 @@ public sealed class RewriteAnalyzer : DiagnosticAnalyzer
                 found == CallKind.CheckEquivalent ? "VerifyEquivalent" : "Verify"));
         }
 
-        if (kind is CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check or CallKind.VerifyLambda or CallKind.CheckLambda && IsRewritten(context, syntax, out var condition, out var model))
+        if (kind is CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check && IsRewritten(context, syntax, out var condition, out var model))
         {
             var rewritten = new ConditionRewriter(model, node => node.ToString(), _ => false, "__vg_", context.CancellationToken).Rewrite(condition);
             foreach (var part in rewritten.Uncaptured)

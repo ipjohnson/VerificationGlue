@@ -1,6 +1,8 @@
 <Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.targets', '$(MSBuildThisFileDirectory)../'))" />
   <Import Project="$(MSBuildThisFileDirectory)../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" Condition="'$(IsSpecsProject)' == 'true' and '$(SpecsRunner)' == 'VerificationGlue.Tests'" />
+  <!-- What the VerificationGlue package adds after the project: the project directory that VerifySnapshot reads. -->
+  <Import Project="$(MSBuildThisFileDirectory)../src/VerificationGlue/buildTransitive/VerificationGlue.targets" Condition="'$(IsSpecsProject)' == 'true'" />
 
   <!-- The xunit analyzers check xunit's own attributes, which the sources of the xunit build do not use. -->
   <Target Name="_RemoveXunitAnalyzersFromTheShimBuild" BeforeTargets="CoreCompile" Condition="'$(_SpecsOnXunitShim)' == 'true'">

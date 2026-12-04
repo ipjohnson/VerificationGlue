@@ -34,11 +34,44 @@ public sealed class MockAdapter
     private readonly List<(CallSpec Spec, object? Value)> _autoValues = [];
     private readonly List<SetupRecord> _setups = [];
 
+    /// <summary>The views a <c>Setup()</c> or <c>Calls()</c> surface of one of the mocked interfaces uses, by that interface's mock name.</summary>
+    private readonly Dictionary<string, MockAdapter>? _views;
+
+    /// <summary>The adapter a view forwards to, or null.</summary>
+    private readonly MockAdapter? _root;
+
+    /// <summary>The root's member ID for each member ID of the surface that uses this view.</summary>
+    private readonly int[]? _ids;
+
     /// <summary>Creates the adapter for one mock.</summary>
     /// <param name="mockName">The generated mock class name, used in messages.</param>
     public MockAdapter(string mockName)
     {
         MockName = mockName;
+    }
+
+    /// <summary>Creates the adapter of a mock of several interfaces.</summary>
+    /// <param name="mockName">The generated mock class name, used in messages.</param>
+    /// <param name="surfaceIds">
+    /// For each mocked interface, the name of its own generated mock and, at each member ID of that
+    /// mock, the ID of the same member in this one. The <c>Setup()</c> and <c>Calls()</c> surfaces
+    /// of the interface use the IDs of its own mock.
+    /// </param>
+    public MockAdapter(string mockName, IReadOnlyDictionary<string, int[]> surfaceIds)
+    {
+        MockName = mockName;
+        _views = new Dictionary<string, MockAdapter>(StringComparer.Ordinal);
+        foreach (var pair in surfaceIds)
+        {
+            _views[pair.Key] = new MockAdapter(this, pair.Value);
+        }
+    }
+
+    private MockAdapter(MockAdapter root, int[] ids)
+    {
+        MockName = root.MockName;
+        _root = root;
+        _ids = ids;
     }
 
     private MockAdapter(string mockName, bool callsBase)
@@ -343,19 +376,44 @@ public sealed class MockAdapter
 
     /// <summary>The adapter of a generated mock.</summary>
     /// <exception cref="ArgumentException"><paramref name="mock"/> is not a generated mock.</exception>
-    public static MockAdapter Of(object mock) =>
-        mock is IMock generated ? generated.Adapter : throw NotAMock(mock);
+    public static MockAdapter Of(object mock) => Find(mock) ?? throw NotAMock(mock);
+
+    /// <summary>
+    /// The adapter the generated <c>Setup()</c> and <c>Calls()</c> surface of the mock named
+    /// <paramref name="mockName"/> uses. For a mock of several interfaces it maps the surface's member
+    /// IDs to the IDs of the mock, so a setup made through any of the interfaces reaches the same mock.
+    /// </summary>
+    public static MockAdapter Of(object mock, string mockName)
+    {
+        var adapter = Of(mock);
+        return adapter._views is { } views && views.TryGetValue(mockName, out var view) ? view : adapter;
+    }
+
+    /// <summary>
+    /// The adapter of a generated mock, or null. A delegate mock is a delegate whose target is the
+    /// generated class, so the adapter is found through <see cref="Delegate.Target"/>.
+    /// </summary>
+    internal static MockAdapter? Find(object? mock) => mock switch
+    {
+        IMock generated => generated.Adapter,
+        Delegate { Target: IMock target } => target.Adapter,
+        _ => null,
+    };
 
     internal static ArgumentException NotAMock(object? mock) =>
         new($"{mock?.GetType().ToString() ?? "null"} is not a generated mock. Create one with Mock.Of<T>().", nameof(mock));
 
     /// <summary>The target of a generated <c>Setup()</c> member that returns a value. Each argument is an <see cref="Arg{T}"/>.</summary>
     public MockSetup<TResult> SetupCall<TResult>(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        new(this, SetupSpec(memberId, name, typeArguments, arguments));
+        _root is { } root
+            ? root.SetupCall<TResult>(_ids![memberId], name, typeArguments, arguments)
+            : new(this, SetupSpec(memberId, name, typeArguments, arguments));
 
     /// <summary>The target of a generated <c>Setup()</c> member that returns <c>void</c>. Each argument is an <see cref="Arg{T}"/>.</summary>
     public MockSetup SetupVoidCall(int memberId, string name, Type[]? typeArguments, object?[] arguments) =>
-        new(this, SetupSpec(memberId, name, typeArguments, arguments));
+        _root is { } root
+            ? root.SetupVoidCall(_ids![memberId], name, typeArguments, arguments)
+            : new(this, SetupSpec(memberId, name, typeArguments, arguments));
 
     /// <summary>The spec of a typed setup. An <see cref="Arg{T}.Do"/> argument runs its action from the next matching call.</summary>
     private CallSpec SetupSpec(int memberId, string name, Type[]? typeArguments, object?[] arguments)
@@ -377,6 +435,11 @@ public sealed class MockAdapter
     /// <summary>The target of a generated <c>Calls()</c> member: the number of recorded calls that match. Each argument is an <see cref="Arg{T}"/>.</summary>
     public CallCount CountCalls(int memberId, string name, Type[]? typeArguments, object?[] arguments)
     {
+        if (_root is { } root)
+        {
+            return root.CountCalls(_ids![memberId], name, typeArguments, arguments);
+        }
+
         var spec = CallSpec.FromMatchers(memberId, name, typeArguments, Responses.Matchers(arguments));
         var toMember = new List<CallRecord>();
         var count = 0;

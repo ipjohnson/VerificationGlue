@@ -6,15 +6,16 @@ namespace Messages;
 /// <summary>
 /// The replacements for <c>Assert.All</c>, <c>Assert.Collection</c> and <c>Assert.Fail</c> in
 /// <c>docs/guide/migrate-from-xunit-assert.md</c>, with the same conditions as
-/// <c>samples/MigrateFromXunitAssert/After</c> and lines that fail. Each runs at tier 2, as in an xunit test body.
+/// <c>samples/MigrateFromXunitAssert/After</c> and lines that fail. A method without <c>[Verify]</c> runs at
+/// tier 2, as in an xunit test body. A <c>[Verify]</c> method runs at tier 3, as a helper that a test calls.
 /// </summary>
-public sealed class XunitAssertMessages(params int[] lines)
+public sealed partial class XunitAssertMessages(params int[] lines)
 {
     private readonly Order _order = new(7, 40, "express") { Lines = lines };
 
     public static void All() => new XunitAssertMessages(10, 0, 30).EveryItem();
 
-    public static void AllPlain() => new XunitAssertMessages(10, 0, 30).EveryItemWithoutALambda();
+    public static void AllHelper() => new XunitAssertMessages(10, 0, 30).EveryItemInAHelper();
 
     public static void AllChecks() => new XunitAssertMessages(10, 25, 30).SeveralChecksForEveryItem();
 
@@ -26,27 +27,30 @@ public sealed class XunitAssertMessages(params int[] lines)
 
     private void EveryItem()
     {
-        Verify(() => _order.Lines.All(line => line > 0));
+        Verify(_order.Lines.All(line => line > 0));
     }
 
-    private void EveryItemWithoutALambda()
+    [Verify]
+    private void EveryItemInAHelper()
     {
         Verify(_order.Lines.All(line => line > 0));
     }
 
+    [Verify]
     private void SeveralChecksForEveryItem()
     {
-        Verify(() => _order.Lines.All(line => line > 0 && line % 10 == 0));
+        Verify(_order.Lines.All(line => line > 0 && line % 10 == 0));
     }
 
+    [Verify]
     private void SeveralChecksForEveryItemInAScope()
     {
         using (VerifyScope.Begin())
         {
             foreach (var line in _order.Lines)
             {
-                Check(() => line > 0);
-                Check(() => line % 10 == 0);
+                Check(line > 0);
+                Check(line % 10 == 0);
             }
         }
     }

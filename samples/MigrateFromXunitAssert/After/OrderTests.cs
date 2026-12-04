@@ -61,7 +61,7 @@ public class OrderTests
     public void Every_item()
     {
         #region xunit-assert-all-after
-        Verify(() => _order.Lines.All(line => line > 0));
+        Verify(_order.Lines.All(line => line > 0));
         #endregion
     }
 
@@ -69,7 +69,7 @@ public class OrderTests
     public void Several_checks_for_every_item()
     {
         #region xunit-assert-all-checks-after
-        Verify(() => _order.Lines.All(line => line > 0 && line % 10 == 0));
+        Verify(_order.Lines.All(line => line > 0 && line % 10 == 0));
         #endregion
     }
 
@@ -81,8 +81,8 @@ public class OrderTests
         {
             foreach (var line in _order.Lines)
             {
-                Check(() => line > 0);
-                Check(() => line % 10 == 0);
+                Check(line > 0);
+                Check(line % 10 == 0);
             }
         }
         #endregion

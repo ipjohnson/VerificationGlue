@@ -179,6 +179,7 @@ public class MockAnalyzerSpecs
                     Mock.Of<Priced>(MockOptions.NoBase);
                     Mock.Of<Priced>();
                     Mock.Of<ICalculator>(1);
+                    Mock.Of<Func<int, string>>("text");
                 }
             }
             """);
@@ -191,6 +192,7 @@ public class MockAnalyzerSpecs
                 $"VGM0008 line 29 'Mock.Of<Priced>(MockOptions.NoBase)': No constructor of 'Priced' takes the arguments (). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {Constructors}.",
                 $"VGM0008 line 30 'Mock.Of<Priced>()': No constructor of 'Priced' takes the arguments (). Mock.Of<T>() receives each argument as object, so it must be an instance of its parameter's type, or null. The constructors are: {Constructors}.",
                 "VGM0008 line 31 'Mock.Of<ICalculator>(1)': 'ICalculator' is an interface, so its mock has no constructor and takes no constructor arguments",
+                "VGM0008 line 32 'Mock.Of<Func<int, string>>(\"text\")': 'System.Func<int, string>' is a delegate, so its mock has no constructor and takes no constructor arguments",
             ],
             diagnostics);
     }
@@ -471,6 +473,90 @@ public class MockAnalyzerSpecs
             """);
 
         Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_delegate_mock_with_setups_matchers_and_checks_reports_nothing(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public delegate int Parse(string text, out int consumed);
+
+            public class Tests
+            {
+                [Mock] public Action<string>? Log { get; set; }
+
+                public void Run()
+                {
+                    var format = Mock.Of<Func<int, string>>();
+                    format(Arg.Any<int>()).Returns("any");
+                    format.Invoke(Arg.Is<int>(x => x > 0)).Returns("positive");
+                    format.Received()(1);
+                    format.DidNotReceive().Invoke(Arg.Is(2));
+                    format.Setup().Invoke(Arg<int>.Any()).Returns("typed");
+
+                    var parse = Mock.Of<Parse>();
+                    parse("7", out Arg.Any<int>()).Returns(7);
+                    parse.ReceivedWithAnyArgs(1)("", out _);
+                }
+            }
+            """, generate: true);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_mock_of_several_interfaces_with_setups_matchers_and_checks_reports_nothing(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Tests
+            {
+                public void Run()
+                {
+                    var calc = Mock.Of<ICalculator, IShop>();
+                    var shop = (IShop)calc;
+                    calc.Add(Arg.Any<int>(), 2).Returns(3);
+                    shop.Orders.Find(1).Customer.Name.Returns("ana");
+                    calc.Received().Add(1, Arg.Is<int>(b => b > 0));
+                    shop.DidNotReceive().Orders.Find(2);
+                    calc.Setup().Add(Arg<int>.Any(), 1).Returns(4);
+                    shop.Setup().Orders.Returns(Mock.Of<IOrders>());
+
+                    var three = Mock.Of<ICalculator, IShop, IOrder>();
+                    ((IOrder)three).Customer.Name.Returns("bo");
+                }
+            }
+            """, generate: true);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public void A_mock_of_several_types_reports_VGM0001_once_for_a_type_that_is_not_an_interface(CancellationToken cancellationToken)
+    {
+        var diagnostics = Analyze(cancellationToken, """
+            public class Tests
+            {
+                public void Run()
+                {
+                    Mock.Of<ICalculator, Service>();
+                    Mock.Of<Func<int>, ICalculator>();
+                    Mock.Of<ICalculator, Sealed>();
+                    Mock.Of<ICalculator, IReader>();
+                }
+            }
+
+            public class Service { }
+            public sealed class Sealed { }
+            """);
+
+        Assert.Equal(
+            [
+                "VGM0001 line 5 'Mock.Of<ICalculator, Service>()': 'ICalculator, Service' cannot be mocked: one mock of several types implements only interfaces, and 'Service' is a class",
+                "VGM0001 line 6 'Mock.Of<Func<int>, ICalculator>()': 'System.Func<int>, ICalculator' cannot be mocked: one mock of several types implements only interfaces, and 'System.Func<int>' is a delegate",
+                "VGM0001 line 7 'Mock.Of<ICalculator, Sealed>()': 'Sealed' cannot be mocked: it is a sealed class, so the mock cannot derive from it",
+                "VGM0003 line 8 'Mock.Of<ICalculator, IReader>()': 'IReader.Read' cannot be mocked: parameter 'buffer' is the ref struct 'System.Span<byte>'. The generated member throws NotSupportedException.",
+            ],
+            diagnostics);
     }
 
     [VerifyTest]

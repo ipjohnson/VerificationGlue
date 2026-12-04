@@ -78,6 +78,26 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
                 }
             }
         }
+        else if (MockDiscovery.IsMockOfSeveral(method))
+        {
+            // Each type alone reports its own diagnostics, so the combination adds only its own refusal.
+            var location = invocation.Syntax.GetLocation();
+            var mockable = true;
+            foreach (var type in method.TypeArguments)
+            {
+                mockable &= state.Discover(type, location, context.ReportDiagnostic) is { IsRefused: false };
+            }
+
+            var types = method.TypeArguments.Select(MockDiscovery.Closed).ToArray();
+            if (mockable && MockModelBuilder.CombinationRefusal(types!) is { } reason)
+            {
+                context.ReportDiagnostic(Diagnostic.Create(
+                    MockDiagnostics.TypeCannotBeMocked,
+                    location,
+                    string.Join(", ", types.Select(type => type!.ToDisplayString(MessageFormat))),
+                    reason));
+            }
+        }
         else if (method.IsGenericMethod && !method.IsDefinition && method.OriginalDefinition.Locations.Any(location => location.IsInSource))
         {
             state.GenericCalls.Add(new GenericCall(method.OriginalDefinition, method.TypeArguments, invocation.Syntax.GetLocation()));
@@ -167,7 +187,7 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
 
     /// <summary>
     /// Reports VGM0008 when no constructor the class mock repeats could take <paramref name="arguments"/>,
-    /// or when arguments are passed for an interface. A refused class gets VGM0001 instead.
+    /// or when arguments are passed for an interface or a delegate. A refused class gets VGM0001 instead.
     /// </summary>
     private static void CheckConstructorArguments(ITypeSymbol type, List<IOperation> arguments, Location location, Compilation compilation, System.Action<Diagnostic> report)
     {
@@ -177,11 +197,12 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
         }
 
         var name = named.ToDisplayString(MessageFormat);
-        if (named.TypeKind == TypeKind.Interface)
+        if (named.TypeKind is TypeKind.Interface or TypeKind.Delegate)
         {
             if (arguments.Count > 0)
             {
-                report(Diagnostic.Create(MockDiagnostics.ArgumentsForInterface, location, name));
+                report(Diagnostic.Create(
+                    MockDiagnostics.ArgumentsForInterface, location, name, named.TypeKind == TypeKind.Delegate ? "a delegate" : "an interface"));
             }
 
             return;
@@ -363,12 +384,15 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
 
         public ConcurrentBag<GenericCall> GenericCalls { get; } = new();
 
-        /// <summary>Records a type the generator mocks, and reports why it, or one of its members, cannot be mocked.</summary>
-        public void Discover(ITypeSymbol type, Location location, System.Action<Diagnostic> report)
+        /// <summary>
+        /// Records a type the generator mocks, and reports why it, or one of its members, cannot be
+        /// mocked. Returns its model, or null when the type is not closed.
+        /// </summary>
+        public MockModel? Discover(ITypeSymbol type, Location location, System.Action<Diagnostic> report)
         {
             if (MockDiscovery.Closed(type) is not { } closed)
             {
-                return;
+                return null;
             }
 
             var model = _models.GetOrAdd(closed, key => MockModelBuilder.Build((INamedTypeSymbol)key, Compilation));
@@ -377,6 +401,8 @@ public sealed class MockAnalyzer : DiagnosticAnalyzer
             {
                 report(Diagnostic.Create(MockDiagnostics.Find(diagnostic.Id), location, diagnostic.Arguments.ToArray()));
             }
+
+            return model;
         }
 
         /// <summary>

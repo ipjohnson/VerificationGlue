@@ -53,13 +53,13 @@ internal static class MockDiscovery
             null => null,
         };
 
-    /// <summary>A syntax check for <c>Mock.Of&lt;T&gt;(...)</c>, written with or without the class name.</summary>
+    /// <summary>A syntax check for <c>Mock.Of&lt;T&gt;(...)</c> and <c>Mock.Of&lt;T1, T2&gt;()</c>, written with or without the class name.</summary>
     public static bool IsMockOfSyntax(SyntaxNode node) =>
         node is InvocationExpressionSyntax invocation &&
         invocation.Expression switch
         {
-            MemberAccessExpressionSyntax { Name: GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: 1 } } => true,
-            GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: 1 } => true,
+            MemberAccessExpressionSyntax { Name: GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: >= 1 and <= 3 } } => true,
+            GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: >= 1 and <= 3 } => true,
             _ => false,
         };
 
@@ -76,6 +76,10 @@ internal static class MockDiscovery
     /// <summary>True for <c>Mock.Of&lt;T&gt;()</c> and its overloads that take options and constructor arguments.</summary>
     public static bool IsMockOf(IMethodSymbol method) =>
         method is { Name: "Of", TypeArguments.Length: 1 } && IsRuntimeType(method.ContainingType, "Mock");
+
+    /// <summary>True for <c>Mock.Of&lt;T1, T2&gt;()</c> and <c>Mock.Of&lt;T1, T2, T3&gt;()</c>, which create one mock of several interfaces.</summary>
+    public static bool IsMockOfSeveral(IMethodSymbol method) =>
+        method is { Name: "Of", TypeArguments.Length: 2 or 3 } && IsRuntimeType(method.ContainingType, "Mock");
 
     public static ArgKind? ArgKindOf(IMethodSymbol method)
     {
@@ -111,12 +115,14 @@ internal static class MockDiscovery
 
     /// <summary>
     /// A member a generated mock implements and records: an abstract or virtual instance member of an
-    /// interface, or an instance member of a class that a class mock overrides.
+    /// interface, an instance member of a class that a class mock overrides, or the <c>Invoke</c>
+    /// method of a delegate, which a call such as <c>format(1)</c> makes.
     /// </summary>
     public static bool IsMockableMember(ISymbol? member) => member switch
     {
         { IsStatic: false, ContainingType.TypeKind: TypeKind.Interface } => member.IsAbstract || member.IsVirtual,
         { IsStatic: false, ContainingType.TypeKind: TypeKind.Class } => IsOverridable(member),
+        IMethodSymbol { MethodKind: MethodKind.DelegateInvoke } => true,
         _ => false,
     };
 

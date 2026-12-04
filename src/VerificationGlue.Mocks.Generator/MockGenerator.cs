@@ -13,7 +13,8 @@ namespace VerificationGlue.Mocks.Generator;
 
 /// <summary>
 /// Generates a mock class for each type named in <c>Mock.Of&lt;T&gt;()</c>, <c>[Mock]</c> or
-/// <c>[assembly: GenerateMock(typeof(T))]</c> and for the recursive mocks their members return up to
+/// <c>[assembly: GenerateMock(typeof(T))]</c>, for each set of interfaces named in
+/// <c>Mock.Of&lt;T1, T2&gt;()</c> or <c>Mock.Of&lt;T1, T2, T3&gt;()</c>, and for the recursive mocks their members return up to
 /// <c>VerificationGlueMocksRecursionDepth</c>, a module initializer that registers them, and one
 /// file of <c>Arg</c> interceptors per source file. With DependencyModules.Testing it also writes
 /// <c>VerificationGlueMockSupportAttribute</c> (<see cref="MockSupportEmitter"/>). Diagnostics come from <see cref="MockAnalyzer"/>,
@@ -33,8 +34,7 @@ public sealed class MockGenerator : IIncrementalGenerator
     {
         var calls = context.SyntaxProvider
             .CreateSyntaxProvider(static (node, _) => MockDiscovery.IsMockOfSyntax(node), static (syntax, token) => FromCall(syntax, token))
-            .Where(static model => model is not null)
-            .Select(static (model, _) => model!)
+            .SelectMany(static (models, _) => models)
             .WithTrackingName(DiscoveryStep);
 
         var attributed = context.SyntaxProvider
@@ -96,7 +96,7 @@ public sealed class MockGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(mocks, static (output, model) => output.AddSource(model.MockName + ".g.cs", MockEmitter.Emit(model)));
 
         var registry = mocks
-            .Select(static (model, _) => new RegistryEntry(model.Type, model.MockName, model.ExternAliases, model.IsObsolete, model.IsClass))
+            .Select(static (model, _) => new RegistryEntry(model.Type, model.MockName, model.ExternAliases, model.IsObsolete, model.IsClass, model.IsDelegate, model.OtherTypes))
             .Collect()
             .Select(static (entries, _) => new EquatableArray<RegistryEntry>(entries.ToArray()))
             .WithTrackingName(RegistryStep);
@@ -138,10 +138,38 @@ public sealed class MockGenerator : IIncrementalGenerator
         });
     }
 
-    private static MockModel? FromCall(GeneratorSyntaxContext syntax, CancellationToken token) =>
-        syntax.SemanticModel.GetSymbolInfo(syntax.Node, token).Symbol is IMethodSymbol method && MockDiscovery.IsMockOf(method)
-            ? Build(method.TypeArguments[0], syntax.SemanticModel.Compilation)
-            : null;
+    /// <summary>
+    /// The mock a <c>Mock.Of&lt;T&gt;()</c> call names. For <c>Mock.Of&lt;T1, T2&gt;()</c>, the mock of
+    /// each type alone, whose typed surface the mock of all of them shares, and then that mock.
+    /// </summary>
+    private static EquatableArray<MockModel> FromCall(GeneratorSyntaxContext syntax, CancellationToken token)
+    {
+        if (syntax.SemanticModel.GetSymbolInfo(syntax.Node, token).Symbol is not IMethodSymbol method)
+        {
+            return default;
+        }
+
+        var compilation = syntax.SemanticModel.Compilation;
+        if (MockDiscovery.IsMockOf(method))
+        {
+            return Build(method.TypeArguments[0], compilation) is { } model ? new[] { model } : default;
+        }
+
+        if (!MockDiscovery.IsMockOfSeveral(method))
+        {
+            return default;
+        }
+
+        var types = method.TypeArguments.Select(MockDiscovery.Closed).ToArray();
+        if (types.Any(type => type is null))
+        {
+            return default;
+        }
+
+        var models = types.Select(type => MockModelBuilder.Build(type!, compilation)).ToList();
+        models.Add(MockModelBuilder.BuildCombined(types!, compilation));
+        return models.ToArray();
+    }
 
     /// <summary>
     /// An attribute on a parameter, property or field, before the generator knows whether its name is

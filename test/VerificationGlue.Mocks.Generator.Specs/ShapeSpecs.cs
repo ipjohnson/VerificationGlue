@@ -49,8 +49,7 @@ public class ShapeSpecs
         Assert.Equal(NoConstructor, Reason(outcomes, "Shapes.ClassRefusals.PrivateConstructor"));
         Assert.Equal(NoConstructor, Reason(outcomes, "Shapes.ClassRefusals.RefConstructor"));
         Assert.Equal(NoConstructor, Reason(outcomes, "Stranger.InternalConstructorOnly"));
-        Assert.Equal("it is a delegate. Only interfaces and classes can be mocked", Reason(outcomes, "Shapes.ClassRefusals.Handler"));
-        Assert.Equal("only interfaces and classes can be mocked", Reason(outcomes, "System.DayOfWeek"));
+        Assert.Equal("only interfaces, classes and delegates can be mocked", Reason(outcomes, "System.DayOfWeek"));
         Assert.Equal("'Hidden' is abstract and cannot be overridden from this assembly", Reason(outcomes, "Stranger.HiddenAbstract"));
 
         var hiddenVirtual = outcomes["Stranger.HiddenVirtual"];
@@ -60,6 +59,27 @@ public class ShapeSpecs
         Assert.DoesNotContain("Hidden()", hiddenVirtual.Source);
         Assert.DoesNotContain("set_Mixed", hiddenVirtual.Source);
         Assert.DoesNotContain("(int seed)", hiddenVirtual.Source);
+    }
+
+    [VerifyTest]
+    public void A_delegate_mock_has_a_public_Invoke_and_a_Create_method_that_binds_a_delegate_to_it()
+    {
+        var outcomes = ShapeCase.Load("Delegates.cs").Compile().Outcomes.ToDictionary(o => o.TypeName);
+
+        Assert.DoesNotContain(outcomes.Values.SelectMany(o => o.Diagnostics), d => d.Id == "VGM0001");
+
+        var format = outcomes["System.Func<int, string>"].Source!;
+        Assert.Contains("class System_Func_2_System_Int32_System_String_Mock : global::VerificationGlue.Mocks.IMock", format);
+        Assert.Contains("public string Invoke(int arg)", format);
+        Assert.Contains("internal static global::System.Func<int,string> Create()", format);
+        Assert.Contains("return new System_Func_2_System_Int32_System_String_Mock().Invoke;", format);
+        Assert.Contains("Setup(this global::System.Func<int,string> mock)", format);
+
+        Assert.Contains("public bool Invoke(string text, ref int position, out int value, in global::System.DateTime at)", outcomes["Shapes.Delegates.TryRead"].Source);
+        Assert.Contains("CallMock<global::Shapes.Delegates.IService?>", outcomes["Shapes.Delegates.Resolve"].Source);
+        Assert.Equal(
+            "'Shapes.Delegates.SpanHandler.Invoke' cannot be mocked: parameter 'text' is the ref struct 'System.ReadOnlySpan<char>'. The generated member throws NotSupportedException.",
+            Assert.Single(outcomes["Shapes.Delegates.SpanHandler"].Diagnostics).Message);
     }
 
     [VerifyTest]

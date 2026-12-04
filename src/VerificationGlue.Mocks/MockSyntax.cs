@@ -177,7 +177,7 @@ public static class MockSyntax
     }
 
     private static MockAdapter AdapterOf(object mock) =>
-        mock is IMock generated ? generated.Adapter : throw Misuse(MockAdapter.NotAMock(mock));
+        MockAdapter.Find(mock) ?? throw Misuse(MockAdapter.NotAMock(mock));
 }
 
 /// <summary>

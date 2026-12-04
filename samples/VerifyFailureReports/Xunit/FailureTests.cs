@@ -13,7 +13,7 @@ public class FailureTests
     {
         var order = new Order(Id: 7, Total: 40);
 
-        Verify(() => order.Total == 30);
+        Verify(order.Total == 30);
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public class FailureTests
 
         Assert.Multiple(
             () => Assert.Equal(8, order.Id),
-            () => Verify(() => order.Total == 30),
+            () => Verify(order.Total == 30),
             () => Assert.Equal(30, order.Total));
     }
     #endregion
@@ -36,8 +36,8 @@ public class FailureTests
 
         using (VerifyScope.Begin())
         {
-            Check(() => order.Id == 8);
-            Check(() => order.Total == 30);
+            Check(order.Id == 8);
+            Check(order.Total == 30);
         }
     }
     #endregion

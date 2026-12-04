@@ -161,6 +161,7 @@ public class RunnerSpecs
         "Uses_the_class_setting",
         "Repeats_in_place_of_the_class_setting",
         "Turns_off_the_class_setting",
+        .. SnapshotSpecs.Explicit,
     ];
 
     [Fact]

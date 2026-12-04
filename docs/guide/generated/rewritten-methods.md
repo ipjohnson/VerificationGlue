@@ -27,7 +27,7 @@ public static void VerifyShipping(Order order)
     Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3);
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L21-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier3Messages.cs#L25-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 the generator writes this file:
@@ -46,7 +46,7 @@ static partial class Tier3Messages
 [global::VerificationGlue.VerifiedCopy(1)]
 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
 public static void VerifyShipping__Verified(Order order)
-#line 24 "/repo/Project/Tier3Messages.cs"
+#line 28 "/repo/Project/Tier3Messages.cs"
     {
         
 #line hidden
@@ -57,11 +57,11 @@ public static void VerifyShipping__Verified(Order order)
         global::System.Collections.Generic.IReadOnlyList<int> __vg0_4 = default!;
         int __vg0_5 = default!;
         bool __vg0_6 = default!;
-#line 25
+#line 29
         if (!((__vg0_2 = (__vg0_1 = (__vg0_0 = order).Shipping).StartsWith("express")) && (__vg0_6 = (__vg0_5 = (__vg0_4 = (__vg0_3 = order).Lines).Count) < 3)))
 #line hidden
         {
-            throw global::VerificationGlue.VerifyFailure.Start("order.Shipping.StartsWith(\"express\") && order.Lines.Count < 3", "Tier3Messages.cs", 25)
+            throw global::VerificationGlue.VerifyFailure.Start("order.Shipping.StartsWith(\"express\") && order.Lines.Count < 3", "Tier3Messages.cs", 29)
                 .Value("order.Shipping.StartsWith(\"express\")", __vg0_2)
                 .Value("order.Shipping", __vg0_1)
                 .Value("order", __vg0_0)
@@ -70,7 +70,7 @@ public static void VerifyShipping__Verified(Order order)
                 .Value("order.Lines", __vg0_4, evaluated: __vg0_2)
                 .Value("order", __vg0_3, evaluated: __vg0_2).Build();
         }
-#line 25
+#line 29
 
     }
 #line default
@@ -100,22 +100,25 @@ namespace VerificationGlue.Generated
 {
     file static class Redirects
     {
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPbYBAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe67YBAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_13_36(global::Messages.Order p0) => global::Messages.Tier3Messages.VerifyShipping__Verified(p0);
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPQkCAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe6wkCAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_15_37(global::Messages.Order p0, string? p1) => global::Messages.Tier3Messages.VerifyDiscount__Verified(p0, p1);
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPWgCAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe62gCAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_17_37(global::Messages.Order p0) => global::Messages.Tier3Messages.VerifyTotal__Verified(p0);
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "Qd6Flaibflc+EECsQu8XPbgCAABUaWVyM01lc3NhZ2VzLmNz")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe67gCAABUaWVyM01lc3NhZ2VzLmNz")]
         public static void Redirect_19_37(global::Messages.Order p0) => global::Messages.Tier3Messages.VerifyShape__Verified(p0);
+
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ehs2MoKp5Z68+9EQRCHe6wsDAABUaWVyM01lc3NhZ2VzLmNz")]
+        public static void Redirect_21_40(global::System.Collections.Generic.List<string> p0) => global::Messages.Tier3Messages.VerifyNoProblems__Verified(p0);
 
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Generator.Specs/Snapshots/GeneratedCodeSpecs.Redirects_for_the_messages_sample.verified.txt#L1-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Redirects_for_the_messages_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Generator.Specs/Snapshots/GeneratedCodeSpecs.Redirects_for_the_messages_sample.verified.txt#L1-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Redirects_for_the_messages_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs` runs the generator on the sample file and fails when its output differs from these snapshots. The [tier 2 page](interceptors.md) shows the interceptors that every other call gets.

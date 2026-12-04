@@ -7,10 +7,18 @@ namespace VerificationGlue.Mocks.Generator;
 
 /// <summary>
 /// One generated mock to register: the mocked type, the class, the extern aliases the type needs,
-/// whether a type in it is obsolete, and whether it mocks a class, whose factory takes options and
-/// constructor arguments.
+/// whether a type in it is obsolete, whether it mocks a class, whose factory takes options and
+/// constructor arguments, whether it mocks a delegate, whose factory is the mock's <c>Create</c> method,
+/// and the interfaces after the first of a mock of several interfaces.
 /// </summary>
-internal sealed record RegistryEntry(ITypeDefinition Type, string MockName, EquatableArray<string> ExternAliases, bool IsObsolete = false, bool IsClass = false);
+internal sealed record RegistryEntry(
+    ITypeDefinition Type,
+    string MockName,
+    EquatableArray<string> ExternAliases,
+    bool IsObsolete = false,
+    bool IsClass = false,
+    bool IsDelegate = false,
+    EquatableArray<ITypeDefinition> OtherTypes = default);
 
 /// <summary>Writes the module initializer that registers every generated mock.</summary>
 internal static class RegistryEmitter
@@ -82,10 +90,20 @@ internal static class RegistryEmitter
     private static void AppendRegistration(StringBuilder text, RegistryEntry entry)
     {
         text.Append("            ").Append(MockEmitter.Render(KnownTypes.MockRegistry)).Append(".Register<")
-            .Append(MockEmitter.Render(entry.Type)).Append(">(");
+            .Append(MockEmitter.Render(entry.Type));
+        foreach (var other in entry.OtherTypes)
+        {
+            text.Append(", ").Append(MockEmitter.Render(other));
+        }
+
+        text.Append(">(");
         if (entry.IsClass)
         {
             text.Append("static (options, arguments) => ").Append(entry.MockName).Append(".Construct(options, arguments));\n");
+        }
+        else if (entry.IsDelegate)
+        {
+            text.Append("static () => ").Append(entry.MockName).Append(".Create());\n");
         }
         else
         {

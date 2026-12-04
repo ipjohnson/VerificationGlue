@@ -14,3 +14,10 @@ public unsafe interface IPointers
     delegate* unmanaged<int, void> Callback { get; }
     int Safe(int value);
 }
+
+public unsafe delegate int ReadBuffer(byte* buffer, int length);
+
+public class MockTargets
+{
+    public ReadBuffer? ReadBuffer;
+}

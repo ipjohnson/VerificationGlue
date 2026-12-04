@@ -17,20 +17,17 @@ public class OverloadSpecs
     [Row("Verify(expression: \"the total\", condition: x == 1)", "Verify", "expression, condition")]
     [Row("Verify(x == 1, expression: \"the total\")", "Verify", "condition, expression")]
     [Row("Verify(x == 1, $\"x is {x}\", \"the total\")", "VerifyWithMessage", "condition, message, expression")]
-    [Row("Verify(() => x == 1)", "VerifyLambda", "condition")]
-    [Row("Verify(() => x == 1, \"the total\")", "VerifyLambda", "condition, message")]
-    [Row("Verify(() => x == 1, Reason)", "VerifyLambda", "condition, message")]
-    [Row("Verify(() => x == 1, reason)", "VerifyLambda", "condition, message")]
-    [Row("Verify(() => x == 1, expression: \"the total\")", "VerifyLambda", "condition, expression")]
-    [Row("Verify(expression: \"the total\", condition: () => x == 1)", "VerifyLambda", "expression, condition")]
-    [Row("Verify(() => x == 1, \"text\", \"the total\")", "VerifyLambda", "condition, message, expression")]
     [Row("Check(x == 1)", "Check", "condition")]
     [Row("Check(x == 1, \"text\")", "Check", "condition, message")]
     [Row("Check(x == 1, expression: \"the total\")", "Check", "condition, expression")]
-    [Row("Check(() => x == 1)", "CheckLambda", "condition")]
-    [Row("Check(() => x == 1, \"text\")", "CheckLambda", "condition, message")]
-    [Row("Check(() => x == 1, expression: \"the total\")", "CheckLambda", "condition, expression")]
-    public void Each_call_shape_binds_its_arguments_to_the_named_parameters(string call, string kind, string parameters)
+    public void Each_call_shape_binds_its_arguments_to_the_named_parameters(string call, string kind, string parameters) =>
+        AssertBinding(call, kind, parameters);
+
+    /// <summary>
+    /// Compiles <paramref name="call"/> and checks the <see cref="CallKind"/> it gets and the parameters its
+    /// arguments bind to, in source order.
+    /// </summary>
+    public static void AssertBinding(string call, string kind, string parameters)
     {
         var compilation = GeneratorHarness.Compilation(("/repo/Project/Calls.cs", $$"""
             using static VerificationGlue.VerifySyntax;

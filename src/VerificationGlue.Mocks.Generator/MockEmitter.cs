@@ -20,7 +20,10 @@ internal static class MockEmitter
         var generated = new NamespaceDefinition(GeneratedNamespace);
         AddMock(generated.AddClass(model.MockName), model);
         file.AddComponent(generated);
-        SurfaceEmitter.AddTo(file, model);
+        if (!model.IsCombined)
+        {
+            SurfaceEmitter.AddTo(file, model);
+        }
 
         var context = new OutputContext(new OutputContextOptions { TypeOutputMode = TypeOutputMode.Global, GenerateDocumentation = false });
         file.WriteOutput(context);
@@ -53,7 +56,20 @@ internal static class MockEmitter
             Constrain(type.AddConstraint(parameter.Name), parameter);
         }
 
-        type.AddBaseType(model.Type);
+        if (!model.IsDelegate)
+        {
+            type.AddBaseType(model.Type);
+        }
+
+        var baseTypes = new HashSet<string> { Render(model.Type) };
+        foreach (var other in model.OtherTypes)
+        {
+            if (baseTypes.Add(Render(other)))
+            {
+                type.AddBaseType(other);
+            }
+        }
+
         type.AddBaseType(KnownTypes.IMock);
 
         var adapter = type.AddField(KnownTypes.MockAdapter, "_adapter");
@@ -61,11 +77,21 @@ internal static class MockEmitter
         adapter.InitializeValue = new CodeOutputComponent(
             model.IsClass
                 ? Render(KnownTypes.MockAdapter) + ".ForClass(" + Literal(model.MockName) + ")"
-                : "new " + Render(KnownTypes.MockAdapter) + "(" + Literal(model.MockName) + ")") { Indented = false };
+                : "new " + Render(KnownTypes.MockAdapter) + "(" + Literal(model.MockName) + (model.IsCombined ? ", s_surfaceIds" : "") + ")") { Indented = false };
+
+        if (model.IsCombined)
+        {
+            AddSurfaceIds(type, model);
+        }
 
         if (model.IsClass)
         {
             AddConstructors(type, model);
+        }
+
+        if (model.IsDelegate)
+        {
+            AddCreate(type, model);
         }
 
         var adapterProperty = new PropertyDefinition(KnownTypes.MockAdapter, Explicit(KnownTypes.IMock, "Adapter"))
@@ -82,7 +108,7 @@ internal static class MockEmitter
             switch (member.Kind)
             {
                 case MemberKind.Method:
-                    EmitMethod(type, member);
+                    EmitMethod(type, member, model.IsDelegate);
                     break;
                 case MemberKind.Property or MemberKind.Indexer when member.Override is { } details:
                     EmitPropertyOverride(type, member, details);
@@ -166,6 +192,38 @@ internal static class MockEmitter
         attempt.Finally().AddCode(classMock + ".EndConstruction();");
     }
 
+    /// <summary>
+    /// Adds the map the adapter of a mock of several interfaces uses to answer the <c>Setup()</c> and
+    /// <c>Calls()</c> surface of each interface, which carries the member IDs of the interface's own mock.
+    /// </summary>
+    private static void AddSurfaceIds(ClassDefinition type, MockModel model)
+    {
+        var dictionary = "global::System.Collections.Generic.Dictionary<string, int[]>";
+        var lines = new RawLines();
+        lines.Add("private static readonly " + dictionary + " s_surfaceIds = new " + dictionary + "()");
+        lines.Add("{");
+        foreach (var surface in model.SurfaceIds)
+        {
+            lines.Add("    [" + Literal(surface.MockName) + "] = new int[] { " + string.Join(", ", surface.Ids.ToArray()) + " },");
+        }
+
+        lines.Add("};");
+        type.AddComponent(lines);
+    }
+
+    /// <summary>
+    /// Adds the <c>Create</c> method the registry calls for a delegate mock. The delegate it returns
+    /// has the new mock as its target, which is how <c>MockAdapter.Of</c> finds the adapter.
+    /// </summary>
+    private static void AddCreate(ClassDefinition type, MockModel model)
+    {
+        var typeArguments = model.TypeParameters.Count == 0 ? "" : "<" + string.Join(", ", model.TypeParameters.Select(p => Escape(p.Name))) + ">";
+        var create = type.AddMethod("Create");
+        create.Modifiers = ComponentModifier.Internal | ComponentModifier.Static;
+        create.SetReturnType(model.Members.Any(member => member.IsUnsafe) ? new PrefixedTypeDefinition("unsafe ", model.Type) : model.Type);
+        create.AddCode("return new " + model.MockName + typeArguments + "().Invoke;");
+    }
+
     internal static ConstraintDefinition Constrain(ConstraintDefinition constraint, TypeParameterModel parameter)
     {
         switch (parameter.Primary)
@@ -203,12 +261,16 @@ internal static class MockEmitter
         return constraint;
     }
 
-    private static void EmitMethod(ClassDefinition type, MockMemberModel member)
+    private static void EmitMethod(ClassDefinition type, MockMemberModel member, bool isDelegate)
     {
         var method = type.AddMethod(member.Name);
         if (member.Override is { } details)
         {
             method.Modifiers = Modifiers(details.Access) | ComponentModifier.Override;
+        }
+        else if (isDelegate)
+        {
+            method.Modifiers = ComponentModifier.Public;
         }
         else
         {
