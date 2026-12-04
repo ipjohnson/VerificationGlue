@@ -302,8 +302,8 @@ public class OwnProcessSpecs
 
         var result = run.Results["Hangs_after_its_result"];
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("The child process for this test did not end within 2 × 100 ms + 15 s of the test's start, so the runner ended it.", result.Message);
-        Assert.True(result.Duration >= TimeSpan.FromSeconds(15), result.Duration.ToString());
+        Assert.Equal("The child process for this test did not end within 2 × 2000 ms + 15 s of the test's start, so the runner ended it.", result.Message);
+        Assert.True(result.Duration >= TimeSpan.FromSeconds(19), result.Duration.ToString());
         Assert.Equal(1, run.Counters["timeout"]);
         var child = ProcessOf(run.Log, "Hangs_after_its_result ran in process ");
         Assert.False(IsRunning(child), $"The child process {child} still runs.");
@@ -434,11 +434,22 @@ public class OwnProcessSpecs
         }
     }
 
+    /// <summary>
+    /// The log's lines while the fixture may still write it. File.ReadAllLines shares the file for reading
+    /// only, so on Windows an append from the child at that moment fails and the child's test fails.
+    /// </summary>
     private static string[] Lines(string path)
     {
         try
         {
-            return File.Exists(path) ? File.ReadAllLines(path) : [];
+            if (!File.Exists(path))
+            {
+                return [];
+            }
+
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         }
         catch (IOException)
         {

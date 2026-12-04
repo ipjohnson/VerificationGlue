@@ -42,7 +42,10 @@ public static class Log
         }
     }
 
-    /// <summary>Runs <paramref name="action"/> again while another process holds the file.</summary>
+    /// <summary>
+    /// Runs <paramref name="action"/> again while another process holds the file, such as a child's append
+    /// or a spec's read, which on Windows fails the open with a sharing violation.
+    /// </summary>
     private static T WhileLocked<T>(Func<T> action)
     {
         for (var attempt = 1; ; attempt++)
