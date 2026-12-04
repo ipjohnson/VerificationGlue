@@ -2,6 +2,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <!-- ShouldlyRewriteComparisonSpecs compiles and runs Shouldly calls and their rewrites. -->
+    <PackageReference Include="Shouldly" />
     <ProjectReference Include="../../src/VerificationGlue.CodeFixes/VerificationGlue.CodeFixes.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
