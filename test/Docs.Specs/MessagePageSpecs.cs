@@ -15,7 +15,7 @@ public partial class MessagePageSpecs
 {
     private const string AcceptVariable = "VERIFICATIONGLUE_ACCEPT_MESSAGES";
 
-    private static readonly string[] Pages = ["messages.md", "verify-equivalent.md", "migrate-from-xunit-assert.md", "observe-events.md"];
+    private static readonly string[] Pages = ["messages.md", "verify-equivalent.md", "migrate-from-xunit-assert.md", "observe-events.md", "fluent-checks.md"];
 
     [VerifyTest]
     public void Every_case_has_one_block_and_every_block_has_a_case()

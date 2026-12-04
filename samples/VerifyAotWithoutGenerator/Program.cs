@@ -94,6 +94,8 @@ line = Next();
 failure = Throws<VerifyException>(() => Fail("no order has id 7"));
 Expect(failure, "Fail: no order has id 7", line);
 
+wrong += await FluentChecks.RunAsync();
+
 Console.WriteLine(wrong == 0 ? "Every message names its file and line." : $"{wrong} messages were wrong.");
 return wrong == 0 ? 0 : 1;
 

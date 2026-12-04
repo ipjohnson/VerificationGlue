@@ -1,0 +1,190 @@
+using System.Collections.Generic;
+
+namespace VerificationGlue.Fluent;
+
+/// <summary>The checks of a value of any type, which <c>Should()</c> returns when no other family fits.</summary>
+/// <typeparam name="T">The static type of the subject.</typeparam>
+public readonly struct ObjectShould<T>
+{
+    private readonly ShouldSite _site;
+
+    internal ObjectShould(T subject, ShouldSite site)
+    {
+        Subject = subject;
+        _site = site;
+    }
+
+    /// <summary>The value the checks look at.</summary>
+    public T Subject { get; }
+
+    /// <summary>Checks that the subject equals <paramref name="expected"/> by <see cref="EqualityComparer{T}.Default"/>.</summary>
+    /// <param name="expected">The value the subject must equal.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<ObjectShould<T>> Be(T expected, string because = "", params object[] becauseArgs)
+    {
+        if (!EqualityComparer<T>.Default.Equals(Subject, expected))
+        {
+            FluentFailure.Throw(_site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), FluentFailure.Value(expected), because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject does not equal <paramref name="unexpected"/> by <see cref="EqualityComparer{T}.Default"/>.</summary>
+    /// <param name="unexpected">The value the subject must not equal.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<ObjectShould<T>> NotBe(T unexpected, string because = "", params object[] becauseArgs)
+    {
+        if (EqualityComparer<T>.Default.Equals(Subject, unexpected))
+        {
+            FluentFailure.Throw(_site, "NotBe(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "not " + FluentFailure.Value(unexpected), because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is null.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<ObjectShould<T>> BeNull(string because = "", params object[] becauseArgs)
+    {
+        if (Subject is not null)
+        {
+            FluentFailure.Throw(_site, "BeNull()", FluentFailure.Value(Subject), "null", because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is not null.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<ObjectShould<T>> NotBeNull(string because = "", params object[] becauseArgs)
+    {
+        if (Subject is null)
+        {
+            FluentFailure.Throw(_site, "NotBeNull()", "null", "not null", because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is the same instance as <paramref name="expected"/>. A value type is never the same instance.</summary>
+    /// <param name="expected">The instance the subject must be.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<ObjectShould<T>> BeSameAs(T expected, string because = "", params object[] becauseArgs)
+    {
+        if (!ReferenceEquals(Subject, expected))
+        {
+            FluentFailure.Throw(_site, "BeSameAs(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), "the same instance as " + FluentFailure.Value(expected), because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is not the same instance as <paramref name="unexpected"/>.</summary>
+    /// <param name="unexpected">The instance the subject must not be.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<ObjectShould<T>> NotBeSameAs(T unexpected, string because = "", params object[] becauseArgs)
+    {
+        if (Subject is not null && ReferenceEquals(Subject, unexpected))
+        {
+            FluentFailure.Throw(_site, "NotBeSameAs(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "another instance than " + FluentFailure.Value(unexpected), because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the run-time type of the subject is exactly <typeparamref name="TExpected"/>. A derived type fails.</summary>
+    /// <typeparam name="TExpected">The type the subject must have.</typeparam>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    /// <returns>A result whose <c>Which</c> is the subject as a <typeparamref name="TExpected"/>.</returns>
+    public ShouldResult<ObjectShould<T>, TExpected> BeOfType<TExpected>(string because = "", params object[] becauseArgs)
+    {
+        if (Subject is TExpected typed && typed.GetType() == typeof(TExpected))
+        {
+            return new(this, typed);
+        }
+
+        FluentFailure.ThrowOther(_site, "BeOfType<" + FluentFailure.TypeName<TExpected>() + ">()", RunTimeType(), FluentFailure.TypeName<TExpected>(), because, becauseArgs);
+        return default;
+    }
+
+    /// <summary>Checks that the subject is a <typeparamref name="TExpected"/>, or of a type derived from it or that implements it.</summary>
+    /// <typeparam name="TExpected">The type the subject must convert to.</typeparam>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    /// <returns>A result whose <c>Which</c> is the subject as a <typeparamref name="TExpected"/>.</returns>
+    public ShouldResult<ObjectShould<T>, TExpected> BeAssignableTo<TExpected>(string because = "", params object[] becauseArgs)
+    {
+        if (Subject is TExpected typed)
+        {
+            return new(this, typed);
+        }
+
+        FluentFailure.ThrowOther(_site, "BeAssignableTo<" + FluentFailure.TypeName<TExpected>() + ">()", RunTimeType(), FluentFailure.TypeName<TExpected>(), because, becauseArgs);
+        return default;
+    }
+
+    private string RunTimeType() => Subject is null ? "null" : VerifyFailure.TypeName(Subject.GetType());
+}
+
+/// <summary>The checks of a <see cref="bool"/> or a nullable <see cref="bool"/>.</summary>
+public readonly struct BooleanShould
+{
+    private readonly ShouldSite _site;
+
+    internal BooleanShould(bool? subject, ShouldSite site)
+    {
+        Subject = subject;
+        _site = site;
+    }
+
+    /// <summary>The value the checks look at.</summary>
+    public bool? Subject { get; }
+
+    /// <summary>Checks that the subject is true.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<BooleanShould> BeTrue(string because = "", params object[] becauseArgs)
+    {
+        if (Subject != true)
+        {
+            FluentFailure.Throw(_site, "BeTrue()", FluentFailure.Value(Subject), "true", because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is false.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<BooleanShould> BeFalse(string because = "", params object[] becauseArgs)
+    {
+        if (Subject != false)
+        {
+            FluentFailure.Throw(_site, "BeFalse()", FluentFailure.Value(Subject), "false", because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject equals <paramref name="expected"/>.</summary>
+    /// <param name="expected">The value the subject must have.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<BooleanShould> Be(bool? expected, string because = "", params object[] becauseArgs)
+    {
+        if (Subject != expected)
+        {
+            FluentFailure.Throw(_site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), FluentFailure.Value(expected), because, becauseArgs);
+        }
+
+        return new(this);
+    }
+}

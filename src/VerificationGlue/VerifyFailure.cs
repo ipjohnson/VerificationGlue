@@ -546,7 +546,7 @@ public static class VerifyFailure
     }
 
     /// <summary>The file name of a rooted path, and a relative path as it is, since tier 3 gives a path from the project directory.</summary>
-    private static string Shown(string file) =>
+    internal static string Shown(string file) =>
         file.Length > 0 && (file[0] is '/' or '\\' || (file.Length > 1 && file[1] == ':')) ? FileName(file)! : file;
 
     /// <summary>Adds the <c>called from</c> line of each <c>[VerifyHelper]</c> call to the message and to the check's lines.</summary>

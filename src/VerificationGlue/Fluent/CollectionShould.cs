@@ -1,0 +1,380 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace VerificationGlue.Fluent;
+
+/// <summary>
+/// The checks of a collection. Each check reads a sequence that is not a list once, into a list, so a
+/// lazy sequence runs its code once for the check and its failure.
+/// </summary>
+/// <typeparam name="T">The type of the items.</typeparam>
+public readonly struct CollectionShould<T>
+{
+    private readonly ShouldSite _site;
+
+    internal CollectionShould(IEnumerable<T>? subject, ShouldSite site)
+    {
+        Subject = subject;
+        _site = site;
+    }
+
+    /// <summary>The items the checks look at.</summary>
+    public IEnumerable<T>? Subject { get; }
+
+    /// <summary>Checks that the subject has <paramref name="expected"/> items.</summary>
+    /// <param name="expected">The number of items the subject must have.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> HaveCount(int expected, string because = "", params object[] becauseArgs)
+    {
+        var items = Read();
+        if (items is null || items.Count != expected)
+        {
+            var count = expected.ToString(CultureInfo.InvariantCulture);
+            Fail(items, "HaveCount(" + count + ")", "count " + count, because, becauseArgs, items is null ? null : Count(items));
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject has no items. Null fails.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> BeEmpty(string because = "", params object[] becauseArgs)
+    {
+        var items = Read();
+        if (items is not { Count: 0 })
+        {
+            Fail(items, "BeEmpty()", "empty", because, becauseArgs, items is null ? null : Count(items));
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject has at least one item. Null fails.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> NotBeEmpty(string because = "", params object[] becauseArgs)
+    {
+        var items = Read();
+        if (items is not { Count: > 0 })
+        {
+            Fail(items, "NotBeEmpty()", "not empty", because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that an item of the subject equals <paramref name="expected"/> by <see cref="EqualityComparer{T}.Default"/>.</summary>
+    /// <param name="expected">The item the subject must hold.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> Contain(T expected, string because = "", params object[] becauseArgs)
+    {
+        var items = Read();
+        if (items is null || IndexOf(items, expected) < 0)
+        {
+            var shown = FluentFailure.Value(expected);
+            Fail(items, "Contain(" + shown + ")", "contains " + shown, because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that no item of the subject equals <paramref name="unexpected"/>. A null subject passes.</summary>
+    /// <param name="unexpected">The item the subject must not hold.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> NotContain(T unexpected, string because = "", params object[] becauseArgs)
+    {
+        var items = Read();
+        var index = items is null ? -1 : IndexOf(items, unexpected);
+        if (index >= 0)
+        {
+            var shown = FluentFailure.Value(unexpected);
+            Fail(items, "NotContain(" + shown + ")", "does not contain " + shown, because, becauseArgs, "found at index " + index.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject has exactly one item.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    /// <returns>A result whose <c>Which</c> is the one item.</returns>
+    public ShouldResult<CollectionShould<T>, T> ContainSingle(string because = "", params object[] becauseArgs)
+    {
+        var items = Read();
+        if (items is { Count: 1 })
+        {
+            return new(this, items[0]);
+        }
+
+        Fail(items, "ContainSingle()", "one item", because, becauseArgs, items is null ? null : Count(items));
+        return default;
+    }
+
+    /// <summary>
+    /// Checks that the subject has the items of <paramref name="expected"/> in the same order, each
+    /// equal by <see cref="EqualityComparer{T}.Default"/>. The failure gives the first index that differs.
+    /// </summary>
+    /// <param name="expected">The items the subject must have.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="expected"/> is null.</exception>
+    public ShouldResult<CollectionShould<T>> Equal(IEnumerable<T> expected, string because = "", params object[] becauseArgs)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        var items = Read();
+        var wanted = AsList(expected);
+        var detail = items is null ? "" : Difference(items, wanted);
+        if (detail is not null)
+        {
+            var shown = Listed(wanted);
+            Fail(items, "Equal(" + shown + ")", shown, because, becauseArgs, detail.Length == 0 ? null : detail);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is null.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> BeNull(string because = "", params object[] becauseArgs)
+    {
+        if (Subject is not null)
+        {
+            Fail(Read(), "BeNull()", "null", because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is not null.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> NotBeNull(string because = "", params object[] becauseArgs)
+    {
+        if (Subject is null)
+        {
+            Fail(null, "NotBeNull()", "not null", because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>The items as a list, read once when the subject is not a list, or null.</summary>
+    private IReadOnlyList<T>? Read() => Subject is null ? null : AsList(Subject);
+
+    /// <summary>Throws the failure. A dictionary is shown with its keys and values, and any other subject by the list it was read into.</summary>
+    private void Fail(IReadOnlyList<T>? items, string call, string expected, string because, object[] becauseArgs, string? detail = null)
+    {
+        var actual = items is null ? "null" : Subject is System.Collections.IDictionary ? FluentFailure.Value(Subject) : Listed(items);
+        FluentFailure.Throw(_site, call, actual, expected, because, becauseArgs, detail);
+    }
+
+    /// <summary>
+    /// An array or a <see cref="List{T}"/> as it is, and any other sequence copied once. A sequence
+    /// from LINQ can implement <see cref="IReadOnlyList{T}"/> and run its code on each read.
+    /// </summary>
+    private static IReadOnlyList<T> AsList(IEnumerable<T> items) => items switch
+    {
+        T[] array => array,
+        List<T> list => list,
+        _ => new List<T>(items),
+    };
+
+    /// <summary>The items up to the limit of a failure, such as <c>[1, 2, 3]</c>.</summary>
+    internal static string Listed(IReadOnlyList<T> items) =>
+        FluentFailure.Value(items is System.Collections.ICollection ? items : new List<T>(items));
+
+    private static string Count(IReadOnlyList<T> items) => "count " + items.Count.ToString(CultureInfo.InvariantCulture);
+
+    private static int IndexOf(IReadOnlyList<T> items, T item)
+    {
+        var comparer = EqualityComparer<T>.Default;
+        for (var index = 0; index < items.Count; index++)
+        {
+            if (comparer.Equals(items[index], item))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The first difference of two lists, or null when they are equal.</summary>
+    private static string? Difference(IReadOnlyList<T> actual, IReadOnlyList<T> expected)
+    {
+        var comparer = EqualityComparer<T>.Default;
+        for (var index = 0; index < actual.Count && index < expected.Count; index++)
+        {
+            if (!comparer.Equals(actual[index], expected[index]))
+            {
+                return "first difference at index " + index.ToString(CultureInfo.InvariantCulture) + ": " +
+                       FluentFailure.Value(actual[index]) + " in actual, " + FluentFailure.Value(expected[index]) + " in expected";
+            }
+        }
+
+        return actual.Count == expected.Count
+            ? null
+            : "actual has " + Items(actual.Count) + ", expected has " + Items(expected.Count);
+    }
+
+    private static string Items(int count) => count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " item" : " items");
+}
+
+/// <summary>The checks of a dictionary: the checks of a collection of its entries, and checks of its keys.</summary>
+/// <typeparam name="TKey">The type of the keys.</typeparam>
+/// <typeparam name="TValue">The type of the values.</typeparam>
+public readonly struct DictionaryShould<TKey, TValue>
+{
+    private readonly ShouldSite _site;
+
+    internal DictionaryShould(IEnumerable<KeyValuePair<TKey, TValue>>? subject, ShouldSite site)
+    {
+        Subject = subject;
+        _site = site;
+    }
+
+    /// <summary>The dictionary the checks look at.</summary>
+    public IEnumerable<KeyValuePair<TKey, TValue>>? Subject { get; }
+
+    private CollectionShould<KeyValuePair<TKey, TValue>> Entries => new(Subject, _site);
+
+    /// <inheritdoc cref="CollectionShould{T}.HaveCount"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> HaveCount(int expected, string because = "", params object[] becauseArgs)
+    {
+        Entries.HaveCount(expected, because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.BeEmpty"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> BeEmpty(string because = "", params object[] becauseArgs)
+    {
+        Entries.BeEmpty(because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.NotBeEmpty"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> NotBeEmpty(string because = "", params object[] becauseArgs)
+    {
+        Entries.NotBeEmpty(because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.Contain"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> Contain(KeyValuePair<TKey, TValue> expected, string because = "", params object[] becauseArgs)
+    {
+        Entries.Contain(expected, because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.NotContain"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> NotContain(KeyValuePair<TKey, TValue> unexpected, string because = "", params object[] becauseArgs)
+    {
+        Entries.NotContain(unexpected, because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.ContainSingle"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>, KeyValuePair<TKey, TValue>> ContainSingle(string because = "", params object[] becauseArgs) =>
+        new(this, Entries.ContainSingle(because, becauseArgs).Which);
+
+    /// <inheritdoc cref="CollectionShould{T}.Equal"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> Equal(IEnumerable<KeyValuePair<TKey, TValue>> expected, string because = "", params object[] becauseArgs)
+    {
+        Entries.Equal(expected, because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.BeNull"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> BeNull(string because = "", params object[] becauseArgs)
+    {
+        Entries.BeNull(because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.NotBeNull"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> NotBeNull(string because = "", params object[] becauseArgs)
+    {
+        Entries.NotBeNull(because, becauseArgs);
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject has the key <paramref name="expected"/>, by the dictionary's own comparer.</summary>
+    /// <param name="expected">The key the subject must have.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<DictionaryShould<TKey, TValue>> ContainKey(TKey expected, string because = "", params object[] becauseArgs)
+    {
+        if (Subject is null || !HasKey(Subject, expected))
+        {
+            var shown = FluentFailure.Value(expected);
+            FailOnKeys("ContainKey(" + shown + ")", "contains key " + shown, because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject does not have the key <paramref name="unexpected"/>. A null subject passes.</summary>
+    /// <param name="unexpected">The key the subject must not have.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<DictionaryShould<TKey, TValue>> NotContainKey(TKey unexpected, string because = "", params object[] becauseArgs)
+    {
+        if (Subject is not null && HasKey(Subject, unexpected))
+        {
+            var shown = FluentFailure.Value(unexpected);
+            FailOnKeys("NotContainKey(" + shown + ")", "does not contain key " + shown, because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    private static bool HasKey(IEnumerable<KeyValuePair<TKey, TValue>> entries, TKey key)
+    {
+        switch (entries)
+        {
+            case IDictionary<TKey, TValue> dictionary:
+                return dictionary.ContainsKey(key);
+            case IReadOnlyDictionary<TKey, TValue> dictionary:
+                return dictionary.ContainsKey(key);
+        }
+
+        var comparer = EqualityComparer<TKey>.Default;
+        foreach (var entry in entries)
+        {
+            if (comparer.Equals(entry.Key, key))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Throws a failure whose actual value is the dictionary's keys, up to the limit of a failure.</summary>
+    private void FailOnKeys(string call, string expected, string because, object[] becauseArgs)
+    {
+        string actual;
+        if (Subject is null)
+        {
+            actual = "null";
+        }
+        else
+        {
+            var keys = new List<TKey>();
+            foreach (var entry in Subject)
+            {
+                keys.Add(entry.Key);
+            }
+
+            actual = CollectionShould<TKey>.Listed(keys);
+        }
+
+        FluentFailure.ThrowFor(_site, call, _site.Text is null ? null : _site.Text + ".Keys", actual, expected, because, becauseArgs);
+    }
+}

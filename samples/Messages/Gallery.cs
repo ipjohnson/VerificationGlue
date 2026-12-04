@@ -71,5 +71,15 @@ public static class Gallery
         ("xunit-assert-all-scope", XunitAssertMessages.AllScope),
         ("xunit-assert-collection", XunitAssertMessages.Collection),
         ("xunit-assert-fail", XunitAssertMessages.UnknownShipping),
+        ("fluent-value", FluentMessages.Value),
+        ("fluent-relation", FluentMessages.Relation),
+        ("fluent-approximately", FluentMessages.Approximately),
+        ("fluent-string", FluentMessages.Text),
+        ("fluent-null", FluentMessages.Null),
+        ("fluent-type", FluentMessages.OfType),
+        ("fluent-equal", FluentMessages.Sequence),
+        ("fluent-key", FluentMessages.Key),
+        ("fluent-throw", FluentMessages.Thrown),
+        ("fluent-with-message", FluentMessages.Message),
     ];
 }

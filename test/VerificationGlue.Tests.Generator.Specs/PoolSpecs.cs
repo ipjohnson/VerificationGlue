@@ -359,21 +359,31 @@ public class PoolSpecs
         var log = await RunAsync("""
             [assembly: Pool<Red>(Size = 1)]
 
+            public static class Gate
+            {
+                public static TaskCompletionSource Open { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            }
+
             public partial class TimeLimitTests
             {
                 [VerifyTest]
-                [TimeLimit(100)]
+                [TimeLimit(1_000)]
                 public async Task A_ignores_its_time_limit(Red red)
                 {
                     await red.UseAsync("A");
-                    await Task.Delay(3_000);
+                    await Gate.Open.Task;
                 }
 
                 [VerifyTest]
-                public Task B_gets_a_new_instance(Red red) => red.UseAsync("B");
+                public async Task B_gets_a_new_instance(Red red)
+                {
+                    await red.UseAsync("B");
+                    Gate.Open.SetResult();
+                }
             }
             """);
 
+        Assert.Contains("A used Red0#1", log);
         Assert.DoesNotContain(log, line => line.StartsWith("reset Red0#1", StringComparison.Ordinal));
         Assert.Contains("B used Red0#2", log);
         Assert.Contains("B_gets_a_new_instance passed", log);

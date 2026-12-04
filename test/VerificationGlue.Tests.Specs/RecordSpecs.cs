@@ -13,6 +13,7 @@ public class RecordSpecs
     private static readonly string[] Tests =
     [
         "A_check_fails",
+        "A_fluent_check_fails",
         "Two_checks_fail",
         "Six_checks_fail",
         "Throws_in_the_referenced_project",

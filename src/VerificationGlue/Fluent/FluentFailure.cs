@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
+using System.Text;
+
+namespace VerificationGlue.Fluent;
+
+/// <summary>The caller info that a <c>Should()</c> call took, which each check on its result reports.</summary>
+internal readonly struct ShouldSite
+{
+    public ShouldSite(string? text, string? file, int line)
+    {
+        Text = text;
+        File = string.IsNullOrEmpty(file) ? null : file;
+        Line = line;
+    }
+
+    /// <summary>The subject's source text, or null when the compiler gave none.</summary>
+    public string? Text { get; }
+
+    public string? File { get; }
+
+    public int Line { get; }
+}
+
+/// <summary>
+/// Builds the <see cref="VerifyException"/> of a failed fluent check. Its message is the <c>check</c>
+/// section of the failure record: one labelled line for each part.
+/// </summary>
+internal static class FluentFailure
+{
+    private const int LabelWidth = 10;
+
+    /// <summary>Throws the failure of a check whose actual value is the subject.</summary>
+    [DoesNotReturn]
+    public static void Throw(ShouldSite site, string call, string actual, string expected, string because, object[]? becauseArgs, string? detail = null) =>
+        throw Create(site, call, site.Text, actual, expected, because, becauseArgs, detail, null);
+
+    /// <summary>
+    /// Throws the failure of a check whose actual value describes something other than the subject's
+    /// value, such as the exception a delegate threw.
+    /// </summary>
+    [DoesNotReturn]
+    public static void ThrowOther(ShouldSite site, string call, string actual, string expected, string because, object[]? becauseArgs, string? detail = null, Exception? innerException = null) =>
+        throw Create(site, call, null, actual, expected, because, becauseArgs, detail, innerException);
+
+    /// <summary>Throws the failure of a check whose actual value belongs to <paramref name="subjectText"/>, such as the keys of a dictionary.</summary>
+    [DoesNotReturn]
+    public static void ThrowFor(ShouldSite site, string call, string? subjectText, string actual, string expected, string because, object[]? becauseArgs) =>
+        throw Create(site, call, subjectText, actual, expected, because, becauseArgs, null, null);
+
+    /// <summary>The value as a failure shows it.</summary>
+    public static string Value<T>(T value) => VerifyFailureBuilder.Format(value);
+
+    /// <summary>The type name and message of an exception, such as <c>FormatException: bad digit</c>.</summary>
+    public static string Described(Exception exception) => VerifyFailure.TypeName(exception.GetType()) + ": " + exception.Message;
+
+    /// <summary>The name of <typeparamref name="T"/> as a failure shows it, such as <c>List&lt;Int32&gt;</c>.</summary>
+    public static string TypeName<T>() => VerifyFailure.TypeName(typeof(T));
+
+    /// <summary>The reason with its arguments formatted in, or null when the check has no reason.</summary>
+    public static string? Reason(string? because, object[]? becauseArgs)
+    {
+        if (string.IsNullOrWhiteSpace(because))
+        {
+            return null;
+        }
+
+        if (becauseArgs is null || becauseArgs.Length == 0)
+        {
+            return because;
+        }
+
+        try
+        {
+            return string.Format(CultureInfo.InvariantCulture, because!, becauseArgs);
+        }
+        catch (FormatException)
+        {
+            return because;
+        }
+    }
+
+    private static VerifyException Create(ShouldSite site, string call, string? subjectText, string actual, string expected, string because, object[]? becauseArgs, string? detail, Exception? innerException)
+    {
+        var text = (site.Text ?? "subject") + ".Should()." + call;
+        var reason = Reason(because, becauseArgs);
+        var lines = new List<string>();
+        AddLines(lines, detail);
+        var callers = new StringBuilder();
+        VerifyHelperCall.AppendCallers(callers);
+        AddLines(lines, callers.Replace("\n  ", "\n").ToString().TrimStart('\n'));
+
+        var message = new StringBuilder();
+        Append(message, "check", text);
+        if (site.File is not null)
+        {
+            Append(message, "at", VerifyFailure.Shown(site.File) + ":" + site.Line.ToString(CultureInfo.InvariantCulture));
+        }
+
+        Append(message, "actual", subjectText is null || subjectText == actual ? actual : subjectText + " = " + actual);
+        Append(message, "expected", expected);
+        if (reason is not null)
+        {
+            Append(message, "because", reason);
+        }
+
+        if (lines.Count > 0)
+        {
+            Append(message, "detail", string.Join("\n", lines));
+        }
+
+        var check = new CheckFailure(text, site.File, site.File is null ? 0 : site.Line, subjectText, actual, expected, reason, lines);
+        return new VerifyException(message.ToString(), check, innerException);
+    }
+
+    /// <summary>Appends a labelled line. The lines of a value after its first are indented under it.</summary>
+    private static void Append(StringBuilder message, string label, string value)
+    {
+        if (message.Length > 0)
+        {
+            message.Append('\n');
+        }
+
+        message.Append(label.PadRight(LabelWidth)).Append(value.Replace("\r\n", "\n").Replace("\n", "\n" + new string(' ', LabelWidth)));
+    }
+
+    private static void AddLines(List<string> lines, string? text)
+    {
+        if (!string.IsNullOrEmpty(text))
+        {
+            lines.AddRange(text!.Split('\n'));
+        }
+    }
+}
