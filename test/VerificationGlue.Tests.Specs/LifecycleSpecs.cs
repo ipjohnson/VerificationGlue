@@ -160,7 +160,7 @@ public class LifecycleSpecs
 
         Assert.Equal(
             "The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitClassTests.",
-            run.Results["Uses_the_class_limit"].Message);
+            run.Results["Uses_the_class_limit"].Thrown);
         Assert.Equal("Passed", run.Results["Turns_off_the_class_limit"].Outcome);
         Assert.Contains("no limit True", run.Log);
     }

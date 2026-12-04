@@ -51,7 +51,7 @@ public class SkipSpecs
     }
 
     [Theory]
-    [InlineData("Check_failed_before_the_skip", "Check failed: total == 3", "Skipped after a failed check.")]
+    [InlineData("Check_failed_before_the_skip", "  check     Check(total == 3)", "Skipped after a failed check.")]
     [InlineData("Middleware_throws_after_the_skip", "The middleware failed on leaving.", "Skipped before the middleware threw.")]
     [InlineData("Middleware_replaces_the_skip", "The middleware wrapped the exception.", "Skipped before the middleware wrapped it.")]
     [InlineData("Instance_fails_to_dispose_after_the_skip", "The skipped test's instance failed to dispose.", "Skipped before the instance failed to dispose.")]
@@ -63,7 +63,7 @@ public class SkipSpecs
 
         Assert.Equal("Failed", result.Outcome);
         Assert.Contains(failure, result.Message);
-        Assert.DoesNotContain(reason, result.Message);
+        Assert.DoesNotContain(reason, result.Thrown);
     }
 
     [Theory]

@@ -113,9 +113,8 @@ public class ContainerSpecs
         var failed = results["Reports_every_failed_check"];
 
         Assert.Equal("Failed", failed.Outcome);
-        Assert.Contains("2 checks failed", failed.Message);
-        Assert.Contains("total == 3", failed.Message);
-        Assert.Contains("total > 5", failed.Message);
+        Assert.Contains("  check 1 of 2  Check(total == 3)", failed.Message);
+        Assert.Contains("  check 2 of 2  Check(total > 5)", failed.Message);
         Assert.Equal("Passed", results["Starts_with_no_failed_checks"].Outcome);
     }
 

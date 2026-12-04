@@ -26,6 +26,10 @@ public class RecordSpecs
         "Fills_the_line_limit",
     ];
 
+    /// <summary>The display names of the explicit tests in RecordTests, which RunnerSpecs counts.</summary>
+    internal static readonly string[] Explicit =
+        [.. Tests.Where(name => name != "A_row_fails"), "A_row_fails(number: 1, name: \"one\")"];
+
     private static readonly Lazy<Dictionary<string, TrxResult>> Results = new(() => Run(Tests), LazyThreadSafetyMode.ExecutionAndPublication);
 
     [Fact]

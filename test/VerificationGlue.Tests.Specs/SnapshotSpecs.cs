@@ -49,7 +49,7 @@ public class SnapshotSpecs
             Assert.True(first.ExitCode == 2, first.Output);
             Assert.Equal(Names, Files(folder, "received"));
             Assert.Empty(Files(folder, "verified"));
-            Assert.Contains("VerifySnapshot failed: SnapshotTests.Labels(2, 'ink')", first.Output);
+            Assert.Contains("check     VerifySnapshot(SnapshotTests.Labels(2, 'ink'))", first.Output);
             Assert.Contains("the verified file does not exist", first.Output);
             Assert.Contains("verified: " + Path.Combine(folder, "SnapshotTests.Labels(2, 'ink').verified.txt"), first.Output);
             Assert.Contains("received: " + Path.Combine(folder, "SnapshotTests.Labels(2, 'ink').received.txt"), first.Output);
