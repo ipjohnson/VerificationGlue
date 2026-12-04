@@ -119,14 +119,17 @@ public partial class OwnProcessAfterTests
     }
 }
 
-/// <summary>The class scope of the child process hangs while it is disposed, after the test's result.</summary>
+/// <summary>
+/// The class scope of the child process hangs while it is disposed, after the test passed. The time limit
+/// is long enough that a loaded CI machine does not fail the test itself before the hang.
+/// </summary>
 [Explicit]
 [OwnProcess]
 [HangOnClassDisposing]
 public partial class OwnProcessDeadlineTests
 {
     [VerifyTest]
-    [TimeLimit(100)]
+    [TimeLimit(2000)]
     public void Hangs_after_its_result() => Log.Write($"Hangs_after_its_result ran in process {Environment.ProcessId}");
 }
 
