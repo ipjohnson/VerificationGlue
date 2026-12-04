@@ -4,97 +4,112 @@ This page shows the message each kind of failure gives. After reading it you can
 
 Every message here is the real output of a check in [`samples/Messages`](../../samples/Messages) that fails on purpose. `test/Docs.Specs/MessagePageSpecs.cs` runs them and fails when this page differs from a fresh run. The [tiers guide](tiers.md) explains when each tier applies.
 
-## Tier 2: the shape of the condition
+## Tier 1: the text, file and line
 
-With the generator running, every call gets a message for the shape of its condition, plus the file and line. Paths are relative to the project.
+A call that tier 3 does not rewrite runs the library method. Its message gives the source text of the condition, the message the call passes if any, and the file name and line that the compiler fills in. The message is the same with the generator or without it, and under Native AOT.
+
+### What replaced the tier 2 shapes
+
+The generator used to write an interceptor for each call, which added a line for the shape of the condition. That line restated the condition in words, and the interceptors cost build time for each call, as [the build-cost report](../research/verify-build-cost.md) measured. The generator no longer writes them. This table gives the line each shape added and what the message shows in its place. The sections below show each message as a call gives it now.
+
+| Shape | The line tier 2 added | What the message shows now |
+|---|---|---|
+| `x == y`, `x != y` | `expected x to equal y`, `expected x to not equal y` | The condition, such as `Verify failed: order.Total == 40` |
+| `x < y`, `x <= y`, `x > y`, `x >= y` | `expected x to be less than y`, `to be at most y`, `to be greater than y`, `to be at least y` | The condition |
+| `x != null`, `x is not null`, `x is { }` | `x can not be null` | The condition |
+| `x == null`, `x is null` | `expected x to be null` | The condition |
+| `x is T`, `x is T name` | `expected x to be of type T` | The condition |
+| Any other pattern, such as `x is { Total: > 50 }` | `expected x to match { Total: > 50 }` | The condition |
+| `!x` | `expected x to be false` | The condition |
+| A call that returns `bool` | `expected call to return true` | The condition |
+| `Throws<T>`, `ThrowsAsync<T>` | `expected call to throw T` | `expected T`, the line the library writes |
+| `ThrowsExactly<T>`, `ThrowsExactlyAsync<T>` | `expected call to throw exactly T` | `expected T` when nothing is thrown, and `expected exactly T, but U was thrown` otherwise |
+| Every call | The path from the project directory, such as `at Tests/OrderTests.cs:15` | The file name, such as `at OrderTests.cs:15` |
+
+The values that tier 2 left out are still left out. To see them, put the check in a `[Verify]` method that tier 3 rewrites, as the [tiers guide](tiers.md#get-values-with-tier-3) shows.
 
 ### Equality
 
-<!-- snippet: message-tier2-equal -->
-<a id='snippet-message-tier2-equal'></a>
+<!-- snippet: message-tier1-equal -->
+<a id='snippet-message-tier1-equal'></a>
 ```cs
 Verify(order.Total == 40);
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L14-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-equal' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L14-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-equal' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-equal -->
+<!-- message: tier1-equal -->
 ```text
 Verify failed: order.Total == 40
-  expected order.Total to equal 40
-  at Tier2Messages.cs:15
+  at Tier1Messages.cs:15
 ```
 <!-- endMessage -->
 
 ### Null checks
 
-<!-- snippet: message-tier2-not-null -->
-<a id='snippet-message-tier2-not-null'></a>
+<!-- snippet: message-tier1-not-null -->
+<a id='snippet-message-tier1-not-null'></a>
 ```cs
 Verify(order is not null);
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L22-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-not-null' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L22-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-not-null' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-not-null -->
+<!-- message: tier1-not-null -->
 ```text
 Verify failed: order is not null
-  order can not be null
-  at Tier2Messages.cs:23
+  at Tier1Messages.cs:23
 ```
 <!-- endMessage -->
 
 ### Comparisons
 
-<!-- snippet: message-tier2-relational -->
-<a id='snippet-message-tier2-relational'></a>
+<!-- snippet: message-tier1-relational -->
+<a id='snippet-message-tier1-relational'></a>
 ```cs
 Verify(order.Total >= 50);
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L30-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-relational' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L30-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-relational' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-relational -->
+<!-- message: tier1-relational -->
 ```text
 Verify failed: order.Total >= 50
-  expected order.Total to be at least 50
-  at Tier2Messages.cs:31
+  at Tier1Messages.cs:31
 ```
 <!-- endMessage -->
 
 ### A call that returns bool
 
-<!-- snippet: message-tier2-bool-call -->
-<a id='snippet-message-tier2-bool-call'></a>
+<!-- snippet: message-tier1-bool-call -->
+<a id='snippet-message-tier1-bool-call'></a>
 ```cs
 Verify(order.Shipping.StartsWith("express"));
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L38-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-bool-call' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L38-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-bool-call' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-bool-call -->
+<!-- message: tier1-bool-call -->
 ```text
 Verify failed: order.Shipping.StartsWith("express")
-  expected order.Shipping.StartsWith("express") to return true
-  at Tier2Messages.cs:39
+  at Tier1Messages.cs:39
 ```
 <!-- endMessage -->
 
 ### Patterns
 
-<!-- snippet: message-tier2-pattern -->
-<a id='snippet-message-tier2-pattern'></a>
+<!-- snippet: message-tier1-pattern -->
+<a id='snippet-message-tier1-pattern'></a>
 ```cs
 Verify(order is Order { Total: > 50 });
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L46-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-pattern' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L46-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-pattern' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-pattern -->
+<!-- message: tier1-pattern -->
 ```text
 Verify failed: order is Order { Total: > 50 }
-  expected order to match Order { Total: > 50 }
-  at Tier2Messages.cs:47
+  at Tier1Messages.cs:47
 ```
 <!-- endMessage -->
 
@@ -102,39 +117,38 @@ Verify failed: order is Order { Total: > 50 }
 
 The holes of the message run only when the check fails.
 
-<!-- snippet: message-tier2-with-message -->
-<a id='snippet-message-tier2-with-message'></a>
+<!-- snippet: message-tier1-with-message -->
+<a id='snippet-message-tier1-with-message'></a>
 ```cs
 Verify(order.Total == 40, $"order {order.Id} has the wrong total");
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L54-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-with-message' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L54-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-with-message' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-with-message -->
+<!-- message: tier1-with-message -->
 ```text
 Verify failed: order.Total == 40
-  expected order.Total to equal 40
   order 7 has the wrong total
-  at Tier2Messages.cs:55
+  at Tier1Messages.cs:55
 ```
 <!-- endMessage -->
 
 ### Throws
 
-<!-- snippet: message-tier2-throws -->
-<a id='snippet-message-tier2-throws'></a>
+<!-- snippet: message-tier1-throws -->
+<a id='snippet-message-tier1-throws'></a>
 ```cs
 Throws<InvalidOperationException>(() => new Cart().Add(1));
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L61-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-throws' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L61-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-throws' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-throws -->
+<!-- message: tier1-throws -->
 ```text
 Throws failed: () => new Cart().Add(1)
-  expected new Cart().Add(1) to throw InvalidOperationException
+  expected InvalidOperationException
   no exception was thrown
-  at Tier2Messages.cs:62
+  at Tier1Messages.cs:62
 ```
 <!-- endMessage -->
 
@@ -142,19 +156,19 @@ Throws failed: () => new Cart().Add(1)
 
 `ThrowsExactly<T>` fails for an exception derived from `T`. The message names the type that was thrown.
 
-<!-- snippet: message-tier2-throws-exactly -->
-<a id='snippet-message-tier2-throws-exactly'></a>
+<!-- snippet: message-tier1-throws-exactly -->
+<a id='snippet-message-tier1-throws-exactly'></a>
 ```cs
 ThrowsExactly<ArgumentException>(() => throw new ArgumentNullException("item"));
 ```
-<sup><a href='/samples/Messages/Tier2Messages.cs#L68-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-throws-exactly' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/Tier1Messages.cs#L68-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-throws-exactly' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-throws-exactly -->
+<!-- message: tier1-throws-exactly -->
 ```text
 ThrowsExactly failed: () => throw new ArgumentNullException("item")
   expected exactly ArgumentException, but ArgumentNullException was thrown
-  at Tier2Messages.cs:69
+  at Tier1Messages.cs:69
 ```
 <!-- endMessage -->
 
@@ -162,15 +176,15 @@ ThrowsExactly failed: () => throw new ArgumentNullException("item")
 
 `Single` returns the only item. It fails when there are no items or more than one. The message gives the count, and lists up to 10 of the items when there is more than one.
 
-<!-- snippet: message-tier2-single -->
-<a id='snippet-message-tier2-single'></a>
+<!-- snippet: message-tier1-single -->
+<a id='snippet-message-tier1-single'></a>
 ```cs
 var line = Single(order.Lines);
 ```
-<sup><a href='/samples/Messages/ValueMessages.cs#L13-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-single' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/ValueMessages.cs#L13-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-single' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-single -->
+<!-- message: tier1-single -->
 ```text
 Single failed: order.Lines
   expected one item, but found 2: [10, 20]
@@ -180,15 +194,15 @@ Single failed: order.Lines
 
 With a predicate, `Single` returns the only item that matches. The message gives the count of matches, and lists up to 10 of them when more than one matches.
 
-<!-- snippet: message-tier2-single-match -->
-<a id='snippet-message-tier2-single-match'></a>
+<!-- snippet: message-tier1-single-match -->
+<a id='snippet-message-tier1-single-match'></a>
 ```cs
 var order = Single(orders, o => o.Total > 50);
 ```
-<sup><a href='/samples/Messages/ValueMessages.cs#L21-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-single-match' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/ValueMessages.cs#L21-L23' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-single-match' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-single-match -->
+<!-- message: tier1-single-match -->
 ```text
 Single failed: orders, o => o.Total > 50
   expected one match, but found 0
@@ -200,15 +214,15 @@ Single failed: orders, o => o.Total > 50
 
 `Is<T>` returns the value as a `T`. It fails when the value is null or not a `T`, and the message names the actual type.
 
-<!-- snippet: message-tier2-is -->
-<a id='snippet-message-tier2-is'></a>
+<!-- snippet: message-tier1-is -->
+<a id='snippet-message-tier1-is'></a>
 ```cs
 var order = Is<Order>(item);
 ```
-<sup><a href='/samples/Messages/ValueMessages.cs#L29-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-is' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/ValueMessages.cs#L29-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-is' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-is -->
+<!-- message: tier1-is -->
 ```text
 Is failed: item
   expected Order, but it was Cart
@@ -220,15 +234,15 @@ Is failed: item
 
 `IsExactly<T>` returns the value as a `T` when its type is exactly `T`. It fails when the value is null or of any other type, including a type derived from `T`. The message names the expected type and the actual type.
 
-<!-- snippet: message-tier2-is-exactly -->
-<a id='snippet-message-tier2-is-exactly'></a>
+<!-- snippet: message-tier1-is-exactly -->
+<a id='snippet-message-tier1-is-exactly'></a>
 ```cs
 var argument = IsExactly<ArgumentException>(error);
 ```
-<sup><a href='/samples/Messages/ValueMessages.cs#L37-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-is-exactly' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/ValueMessages.cs#L37-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-is-exactly' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-is-exactly -->
+<!-- message: tier1-is-exactly -->
 ```text
 IsExactly failed: error
   expected exactly ArgumentException, but it was ArgumentNullException
@@ -240,15 +254,15 @@ IsExactly failed: error
 
 `NotNull` returns the value when it is not null. Its message has no line beyond the expression and the location.
 
-<!-- snippet: message-tier2-not-null-value -->
-<a id='snippet-message-tier2-not-null-value'></a>
+<!-- snippet: message-tier1-not-null-value -->
+<a id='snippet-message-tier1-not-null-value'></a>
 ```cs
 var found = NotNull(order);
 ```
-<sup><a href='/samples/Messages/ValueMessages.cs#L45-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-not-null-value' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/ValueMessages.cs#L45-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier1-not-null-value' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-not-null-value -->
+<!-- message: tier1-not-null-value -->
 ```text
 NotNull failed: order
   at ValueMessages.cs:46
@@ -257,21 +271,21 @@ NotNull failed: order
 
 ### VerifyEquivalent
 
-`VerifyEquivalent(actual, expected)` compares two values member by member. The generator writes a comparer for the type at each call site, with no reflection. The message gives the path of each member that differs, with the expected and the found value. It lists up to 10 differences and counts the rest.
+`VerifyEquivalent(actual, expected)` compares two values member by member. The generator writes a comparer for each compared type, with no reflection, and an interceptor at each call that sends it to the comparer. The message gives the path of each member that differs, with the expected and the found value. It lists up to 10 differences and counts the rest.
 
 The comparer walks the public fields and properties of classes, structs and records, including those of base types. An array or a list compares its items in order, and the path gives the index of each item that differs. A dictionary compares its entries by key, and a set compares its items without order. Primitives, strings, enums, and types that implement `IEquatable<T>` and are not records compare with `Equals`. So do other collections, interfaces, types in `System` and `Microsoft` namespaces, types with no public field or property, and types the generated code cannot name, such as a private nested type. Null on one side is a difference at that path. The comparer does not follow a value that refers back to a value on its own path, and a cycle on one side only is a difference. [Compare two values with VerifyEquivalent](verify-equivalent.md) shows the messages for arrays, lists, dictionaries and sets.
 
-<!-- snippet: message-tier2-equivalent -->
-<a id='snippet-message-tier2-equivalent'></a>
+<!-- snippet: message-equivalent -->
+<a id='snippet-message-equivalent'></a>
 ```cs
 var parsed = new Shipment(7, new Address("Ada", "London"), ShipmentStatus.Packed, null);
 var expected = new Shipment(7, new Address("Ada", "Paris"), ShipmentStatus.Sent, new Address("Ada", "Paris"));
 VerifyEquivalent(parsed, expected);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L11-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-equivalent' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L11-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-equivalent' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-equivalent -->
+<!-- message: equivalent -->
 ```text
 VerifyEquivalent failed: parsed is not equivalent to expected
   To.City: expected "Paris", found "London"
@@ -283,17 +297,17 @@ VerifyEquivalent failed: parsed is not equivalent to expected
 
 A dictionary names the key of each value that differs, and lists each entry whose key only one side has as missing or extra. A set lists each item that only one side has:
 
-<!-- snippet: message-tier2-equivalent-maps -->
-<a id='snippet-message-tier2-equivalent-maps'></a>
+<!-- snippet: message-equivalent-maps -->
+<a id='snippet-message-equivalent-maps'></a>
 ```cs
 var parsed = new Stock(new() { ["gift"] = 3, ["wrap"] = 1 }, ["fragile", "gift"]);
 var expected = new Stock(new() { ["gift"] = 5, ["card"] = 2 }, ["gift", "express"]);
 VerifyEquivalent(parsed, expected);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L38-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier2-equivalent-maps' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L38-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-equivalent-maps' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: tier2-equivalent-maps -->
+<!-- message: equivalent-maps -->
 ```text
 VerifyEquivalent failed: parsed is not equivalent to expected
   Levels["gift"]: expected 5, found 3
@@ -824,7 +838,7 @@ Items print the way values do, and a list of items stops after 10 with `…`. Ea
 
 `Check` records each failure, and the scope lists them all when it ends. The [Check guide](check.md) shows how to open a scope.
 
-### Tier 2
+### Tier 1
 
 <!-- snippet: check-scope -->
 <a id='snippet-check-scope'></a>
@@ -841,16 +855,14 @@ using (VerifyScope.Begin())
 <sup><a href='/samples/Messages/CheckMessages.cs#L11-L20' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-scope' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: check-tier2 -->
+<!-- message: check-tier1 -->
 ```text
 2 checks failed
 
 Check failed: order.Total == 40
-  expected order.Total to equal 40
   at CheckMessages.cs:16
 
 Check failed: order.Shipping == "express"
-  expected order.Shipping to equal "express"
   at CheckMessages.cs:17
 ```
 <!-- endMessage -->
@@ -916,7 +928,6 @@ CheckEquivalent failed: parsed is not equivalent to expected
   at EquivalentMessages.cs:107
 
 Check failed: parsed.Lines.Count == 2
-  expected parsed.Lines.Count to equal 2
   at EquivalentMessages.cs:109
 ```
 <!-- endMessage -->
@@ -949,23 +960,22 @@ Verify failed: Allocated(() => input.ToCharArray()) == 0
 ```
 <!-- endMessage -->
 
-### Tier 2
+### Tier 1
 
-In a method that tier 3 does not rewrite, the message gives the shape of the condition and not the bytes:
+In a method that tier 3 does not rewrite, the message gives the condition and not the bytes:
 
-<!-- snippet: message-allocated-tier2 -->
-<a id='snippet-message-allocated-tier2'></a>
+<!-- snippet: message-allocated-tier1 -->
+<a id='snippet-message-allocated-tier1'></a>
 ```cs
 var input = "12345";
 Verify(Allocated(() => input.ToCharArray()) == 0);
 ```
-<sup><a href='/samples/Messages/AllocationMessages.cs#L21-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-tier2' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/AllocationMessages.cs#L21-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-allocated-tier1' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-<!-- message: allocated-tier2 -->
+<!-- message: allocated-tier1 -->
 ```text
 Verify failed: Allocated(() => input.ToCharArray()) == 0
-  expected Allocated(() => input.ToCharArray()) to equal 0
   at AllocationMessages.cs:23
 ```
 <!-- endMessage -->
@@ -1068,7 +1078,7 @@ Verify failed: placed.Count == 1
 
 ## Helpers: the lines that called them
 
-A failure inside a method marked `[VerifyHelper]` gives the line of the failed call after `at`, then each line that called the helper after `called from`, the innermost first. The generator adds the lines at each call, so they appear on the JIT and under Native AOT, at tier 2 and in a tier 3 copy. The helper can be private. [VG0012](../diagnostics/VG0012.md) reports a call whose line the generator cannot add, such as a helper passed as a delegate.
+A failure inside a method marked `[VerifyHelper]` gives the line of the failed call after `at`, then each line that called the helper after `called from`, the innermost first. The generator writes an interceptor at each call of the helper that adds its line, so the lines appear on the JIT and under Native AOT, with tier 3 off and in a tier 3 copy. The checks inside the helper need no generated code. The helper can be private. [VG0012](../diagnostics/VG0012.md) reports a call whose line the generator cannot add, such as a helper passed as a delegate.
 
 In a tier 3 copy, a call whose value is used, such as `var total = Checked(35);`, adds no line when the call awaits, assigns, increments, declares a variable, passes an argument by `ref`, `out` or `in`, reads a ref local or a `ref struct`, or calls a local function that assigns a variable declared outside it. The copy keeps such a call as written, so it means the same as in the original.
 
@@ -1095,7 +1105,6 @@ internal static void VerifyTotal(Order order, int expected)
 <!-- message: helper-direct -->
 ```text
 Verify failed: order.Total == expected
-  expected order.Total to equal expected
   at HelperMessages.cs:19
   called from HelperMessages.cs:13
 ```
@@ -1121,7 +1130,6 @@ internal static void VerifyOrder(Order order)
 <!-- message: helper-nested -->
 ```text
 Verify failed: order.Total == expected
-  expected order.Total to equal expected
   at HelperMessages.cs:19
   called from HelperMessages.cs:30
   called from HelperMessages.cs:24
@@ -1150,7 +1158,6 @@ internal static async Task VerifySavedAsync(Order order)
 <!-- message: helper-async -->
 ```text
 Verify failed: order.Shipping == "express"
-  expected order.Shipping to equal "express"
   at HelperMessages.cs:41
   called from HelperMessages.cs:35
 ```
@@ -1175,7 +1182,6 @@ public static void Lambda()
 <!-- message: helper-lambda -->
 ```text
 Verify failed: order.Total == expected
-  expected order.Total to equal expected
   at HelperMessages.cs:19
   called from HelperMessages.cs:49
 ```

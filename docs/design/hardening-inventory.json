@@ -117,25 +117,25 @@
     },
     {
       "id": "VERIFY-003",
-      "contract": "With the generator, a failure gives the shape line for the condition and the call's file, relative to the project, and line.",
+      "contract": "With the generator, a call outside a tier 3 copy gets no interceptor, and its failure gives the condition's source text, the file name and the line that the compiler passes.",
       "source": "docs/guide/getting-started-verify.md#read-a-failure",
       "support": "supported",
-      "dimensions": ["expression shape: each row of the shape table", "execution path: interceptor"],
+      "dimensions": ["expression shape: each row of the table of replaced shapes", "execution path: library method with the generator"],
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.Each_shape_reports_its_message_file_and_line",
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.Paths_are_relative_to_the_project",
-        "test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#GeneratedCodeSpecs.Interceptors_for_the_xunit_sample",
-        "samples/VerifyInXunit/OrderTests.cs#OrderTests.A_failure_names_the_shape_file_and_line"
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Each_call_reports_its_text_file_and_line",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.No_call_gets_an_interceptor_with_tier_3_off_or_on",
+        "test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#GeneratedCodeSpecs.No_interceptor_for_the_xunit_sample",
+        "samples/VerifyInXunit/OrderTests.cs#OrderTests.A_failure_names_the_text_file_and_line"
       ]
     },
     {
       "id": "VERIFY-004",
-      "contract": "A call written on several lines reports the line where it starts, and an operand written on several lines gives no shape line.",
+      "contract": "A call written on several lines reports the line where it starts, and an operand written on several lines is shown as written.",
       "source": "docs/guide/getting-started-verify.md#read-a-failure",
       "support": "supported",
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.A_multi_line_call_reports_the_line_where_it_starts",
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.An_operand_on_several_lines_gives_no_shape_line"
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.A_multi_line_call_reports_the_line_where_it_starts",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.An_operand_on_several_lines_is_shown_as_written"
       ]
     },
     {
@@ -143,10 +143,10 @@
       "contract": "A passing call neither throws nor formats its message, and the holes of an interpolated message run only when the condition is false.",
       "source": "docs/guide/getting-started-verify.md#write-checks",
       "support": "supported",
-      "dimensions": ["outcome: pass, failure", "execution path: generator absent, interceptor, tier 3 copy"],
+      "dimensions": ["outcome: pass, failure", "execution path: generator absent, library method with the generator, tier 3 copy"],
       "evidence": [
         "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Message_holes_run_only_on_failure",
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.Passing_calls_do_not_throw_or_format_the_message",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Passing_calls_do_not_throw_or_format_the_message",
         "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Message_holes_run_only_on_failure"
       ]
     },
@@ -166,17 +166,17 @@
       "source": "docs/guide/getting-started-verify.md#write-checks",
       "support": "supported",
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.A_method_of_another_type_named_Verify_is_not_intercepted",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.A_method_of_another_type_named_Verify_is_not_intercepted",
         "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.Another_method_named_Verify_reports_nothing"
       ]
     },
     {
       "id": "VERIFY-008",
-      "contract": "Verify at tiers 1 and 2 keeps C# evaluation: each part of the condition runs once, in order, with short-circuiting, and an exception from the condition propagates unchanged.",
+      "contract": "Verify at tier 1 keeps C# evaluation: each part of the condition runs once, in order, with short-circuiting, and an exception from the condition propagates unchanged.",
       "source": "docs/design/hardening.md#assertion-conformance",
       "support": "supported",
       "dimensions": ["expression shape", "values", "effects", "placement", "outcome: pass, failure, expression exception, cancellation"],
-      "constraints": "Tier 2 runs in the fixed-seed run. Tier 1 runs in the run with the generator off, which must match plain C# in everything but the tier.",
+      "constraints": "Tier 1 runs in the fixed-seed run with the generator on, and in the run with the generator off, which must match plain C# in everything but the tier.",
       "evidence": [
         "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.A_fixed_seed_run_keeps_plain_CSharp_behavior",
         "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.With_the_generator_off_every_case_that_requires_rewriting_fails",
@@ -274,7 +274,7 @@
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_failures_are_reported_together_when_the_scope_ends",
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.A_check_in_a_scope_is_reported_when_the_scope_ends",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.A_check_in_a_scope_is_reported_when_the_scope_ends",
         "test/Docs.Specs/MessagePageSpecs.cs#MessagePageSpecs.Every_message_on_the_page_matches_a_fresh_run"
       ]
     },
@@ -433,21 +433,21 @@
     },
     {
       "id": "THROWS-006",
-      "contract": "A Throws or ThrowsAsync failure reports the shape line 'expected call to throw T' with the file and line, and a type parameter T names the type at run time.",
+      "contract": "A Throws or ThrowsAsync failure reports 'expected T' and what happened, with the file and line, and a type parameter T names the type at run time.",
       "source": "docs/guide/messages.md#throws",
       "support": "supported",
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.ThrowsAsync_reports_its_message_file_and_line",
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.Throws_with_a_type_parameter_names_the_type_at_run_time",
-        "test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs#InterceptorSpecs.Each_shape_reports_its_message_file_and_line"
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.ThrowsAsync_reports_its_text_file_and_line",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Throws_with_a_type_parameter_names_the_type_at_run_time",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Each_call_reports_its_text_file_and_line"
       ]
     },
     {
       "id": "THROWS-007",
-      "contract": "Throws in a method that tier 3 rewrites keeps its tier 2 message.",
+      "contract": "Throws in a method that tier 3 rewrites gives its tier 1 message, with the path from the project directory.",
       "source": "docs/guide/tiers.md#what-tier-3-does",
       "support": "supported",
-      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Throws_in_a_copy_keeps_its_tier_2_message"]
+      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Throws_in_a_copy_reports_its_text_file_and_line"]
     },
     {
       "id": "REWRITE-001",
@@ -566,7 +566,7 @@
       "contract": "A [Verify] method in a type that is not partial is not rewritten.",
       "source": "docs/diagnostics/VG0005.md",
       "support": "unsupported",
-      "outcome": { "kind": "diagnostic", "detail": "VG0005 warns, with a code fix that makes each containing type partial. The method keeps tier 2 messages." },
+      "outcome": { "kind": "diagnostic", "detail": "VG0005 warns, with a code fix that makes each containing type partial. The method keeps tier 1 messages." },
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0005_reports_a_Verify_method_in_a_type_that_is_not_partial",
         "test/VerificationGlue.Generator.Specs/MakePartialCodeFixSpecs.cs#MakePartialCodeFixSpecs.The_fix_adds_partial_to_a_type_with_no_modifiers",
@@ -578,7 +578,7 @@
       "contract": "A [Verify] method whose file declares a file type is not rewritten.",
       "source": "docs/diagnostics/VG0008.md",
       "support": "unsupported",
-      "outcome": { "kind": "diagnostic", "detail": "VG0008 warns. The method keeps tier 2 messages." },
+      "outcome": { "kind": "diagnostic", "detail": "VG0008 warns. The method keeps tier 1 messages." },
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0008_reports_a_Verify_method_whose_file_declares_a_file_type",
         "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_method_whose_file_declares_a_file_type_is_not_rewritten"
@@ -589,7 +589,7 @@
       "contract": "A [Verify] method with syntax errors is not copied.",
       "source": "docs/guide/tiers.md#when-a-method-gets-tier-3",
       "support": "unsupported",
-      "outcome": { "kind": "fallback", "detail": "No copy is written and the method keeps tier 2 messages. Other generators see WillRewrite as false." },
+      "outcome": { "kind": "fallback", "detail": "No copy is written and the method keeps tier 1 messages. Other generators see WillRewrite as false." },
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_method_with_syntax_errors_is_not_copied",
         "test/Contract.Specs/WillRewriteContractSpecs.cs#WillRewriteContractSpecs.A_test_with_syntax_errors_is_neither_copied_nor_called_through_a_copy"
@@ -600,29 +600,29 @@
       "contract": "A [Verify] method that is generic, virtual, abstract, override or extern, returns by reference, is an instance method of a struct, has #if directives, sits in a generic, private or protected type, or uses a private nested, pointer or dynamic type in its signature is not rewritten.",
       "source": "docs/guide/tiers.md#when-a-method-gets-tier-3",
       "support": "unsupported",
-      "outcome": { "kind": "fallback", "detail": "No copy is written, no diagnostic is reported, and the method keeps tier 2 messages." },
+      "outcome": { "kind": "fallback", "detail": "No copy is written, no diagnostic is reported, and the method keeps tier 1 messages." },
       "dimensions": ["member shape: each eligibility rule"],
-      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_method_that_breaks_an_eligibility_rule_is_not_rewritten_and_keeps_tier_2"]
+      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_method_that_breaks_an_eligibility_rule_is_not_rewritten"]
     },
     {
       "id": "REWRITE-015",
-      "contract": "A Verify or Check inside a lambda or a local function in a copy keeps its tier 2 message.",
+      "contract": "A Verify or Check inside a lambda or a local function in a copy gives a tier 1 message.",
       "source": "docs/guide/tiers.md#when-a-method-gets-tier-3",
       "support": "unsupported",
-      "outcome": { "kind": "fallback", "detail": "The call keeps its tier 2 message." },
+      "outcome": { "kind": "fallback", "detail": "The call gives its text, the path from the project directory and the line, with no values." },
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_lambda_keeps_its_tier_2_message",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_local_function_keeps_its_tier_2_message"
+        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_lambda_reports_its_text_file_and_line",
+        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_local_function_reports_its_text_file_and_line"
       ]
     },
     {
       "id": "REWRITE-016",
-      "contract": "The original method still gives tier 2 messages, so a framework that calls a [Verify] test through reflection gets tier 2.",
+      "contract": "The original method still gives tier 1 messages, so a framework that calls a [Verify] test through reflection gets tier 1.",
       "source": "docs/guide/tiers.md#when-the-copy-runs",
       "support": "supported",
       "dimensions": ["framework: xunit, NUnit, MSTest, TUnit"],
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.The_original_method_still_gives_tier_2_messages",
+        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.The_original_method_still_reports_its_text_file_and_line",
         "samples/VerifyInXunit/CheckAndTierTests.cs#CheckAndTierTests.A_test_xunit_calls_runs_the_original",
         "samples/VerifyInXunit/CheckAndTierTests.cs#CheckAndTierTests.A_direct_call_to_a_Verify_helper_runs_the_copy",
         "samples/VerifyInNUnit/CheckAndTierTests.cs#CheckAndTierTests.A_test_NUnit_calls_runs_the_original",
@@ -647,13 +647,13 @@
     },
     {
       "id": "REWRITE-018",
-      "contract": "With VerificationGlueRewrite set to false, no copy or redirect is written.",
+      "contract": "With VerificationGlueRewrite set to false, no copy, redirect or check interceptor is written.",
       "source": "docs/guide/tiers.md#turn-tier-3-off",
       "support": "supported",
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.With_rewriting_off_no_copy_or_redirect_is_written",
-        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_the_tier_2_message",
-        "test/Docs.Specs/TierSettingSpecs.cs#TierSettingSpecs.A_project_that_sets_false_gets_no_copy_and_the_tier_2_message"
+        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.With_rewriting_off_no_copy_redirect_or_interceptor_is_written",
+        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_no_values",
+        "test/Docs.Specs/TierSettingSpecs.cs#TierSettingSpecs.A_project_that_sets_false_gets_no_copy_and_no_values"
       ]
     },
     {
@@ -674,13 +674,13 @@
       "evidence": [
         "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Each_registration_calls_the_copy_only_when_WillRewrite_is_true",
         "test/VerificationGlue.Tests.Specs/RunnerSpecs.cs#RunnerSpecs.Calls_the_rewritten_copy_when_WillRewrite_is_true",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_method_the_runner_calls_through_its_copy_gets_no_interceptor"
+        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_VerifyEquivalent_call_in_a_method_the_runner_calls_through_its_copy_gets_no_interceptor"
       ]
     },
     {
       "id": "REWRITE-021",
       "contract": "Tier 3 is on unless VerificationGlueRewrite is false, so a project that sets nothing gets a copy of each eligible method and values from a failed Verify.",
-      "source": "docs/guide/tiers.md#the-three-tiers",
+      "source": "docs/guide/tiers.md#the-tiers",
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.Without_the_property_an_eligible_method_gets_a_copy_and_a_failure_lists_values",

@@ -17,7 +17,7 @@ The tests stay xunit tests. `[Fact]` and `[Theory]` do not change. The [getting 
 
 ## The rule
 
-`Assert` has a method per kind of comparison. `Verify` takes one `bool` condition written in C#. The generator reads the condition and writes the message, so `Verify(order.Total == 40)` fails with `expected order.Total to equal 40` and the file and line. The [messages page](messages.md) shows each message.
+`Assert` has a method per kind of comparison. `Verify` takes one `bool` condition written in C#. The compiler passes the condition's text, so `Verify(order.Total == 40)` fails with `Verify failed: order.Total == 40` and the file and line. In a `[Verify]` method that tier 3 rewrites, the message also lists the value of each part. The [messages page](messages.md) shows each message.
 
 ## Equality
 
@@ -127,12 +127,11 @@ Verify(_order.Lines.All(line => line > 0));
 <sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L63-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-In an xunit test body the check gives the shape of the condition. With a line of 0 at index 1, it fails with this message:
+In an xunit test body the check gives the source text of the condition. With a line of 0 at index 1, it fails with this message:
 
 <!-- message: xunit-assert-all -->
 ```text
 Verify failed: _order.Lines.All(line => line > 0)
-  expected _order.Lines.All(line => line > 0) to return true
   at XunitAssertMessages.cs:30
 ```
 <!-- endMessage -->
@@ -247,7 +246,6 @@ The count check fails first when the count is wrong, so no index is read past th
 <!-- message: xunit-assert-collection -->
 ```text
 Verify failed: _order.Lines[1] == 30
-  expected _order.Lines[1] to equal 30
   at XunitAssertMessages.cs:62
 ```
 <!-- endMessage -->
@@ -561,4 +559,4 @@ Fail: no shipping option named pickup
 
 ## Get captured values
 
-An xunit test method runs through reflection, so its checks give tier 2 messages. To see the value of each part of a condition, move the checks into a `[Verify]` method in a `partial` class and call the method from the test. The [tiers guide](tiers.md) explains why.
+An xunit test method runs through reflection, so its checks give tier 1 messages. To see the value of each part of a condition, move the checks into a `[Verify]` method in a `partial` class and call the method from the test. The [tiers guide](tiers.md) explains why.

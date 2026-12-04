@@ -21,7 +21,7 @@ public sealed record BudgetCheck(Tier Tier, string Measure, double Limit, double
 /// The approved cold-build budget, read from <c>budgets.json</c>. The figures and where they come
 /// from are in <c>docs/design/verification-glue.md</c>, Performance.
 /// </summary>
-public sealed record Budgets(TierBudget Tier2, TierBudget Tier3)
+public sealed record Budgets(TierBudget Tier3Off, TierBudget Tier3)
 {
     public static Budgets Load(string path) =>
         JsonSerializer.Deserialize<Budgets>(File.ReadAllText(path)) ?? throw new InvalidOperationException($"{path} holds no budget.");
@@ -29,7 +29,7 @@ public sealed record Budgets(TierBudget Tier2, TierBudget Tier3)
     public IReadOnlyList<BudgetCheck> Check(Report report) =>
         report.Results.Where(result => result.Tier != Tier.GeneratorOff).SelectMany(result =>
         {
-            var budget = result.Tier == Tier.Tier2 ? Tier2 : Tier3;
+            var budget = result.Tier == Tier.Tier3Off ? Tier3Off : Tier3;
             return new[]
             {
                 new BudgetCheck(result.Tier, "Added seconds at 100,000 calls", budget.MaxAddedSecondsAt100000Calls, result.AddedSecondsAt100000Calls),

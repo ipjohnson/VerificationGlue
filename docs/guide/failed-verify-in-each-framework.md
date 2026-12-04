@@ -43,11 +43,9 @@ VerifyFailureReports.Xunit.FailureTests.Failed_checks_in_a_VerifyScope [FAIL]
   VerificationGlue.VerifyException : 2 checks failed
 
   Check failed: order.Id == 8
-    expected order.Id to equal 8
     at FailureTests.cs:39
 
   Check failed: order.Total == 30
-    expected order.Total to equal 30
     at FailureTests.cs:40
 ```
 
@@ -85,7 +83,6 @@ The run reports:
 ```text
 VerifyFailureReports.Xunit.FailureTests.A_failed_Verify [FAIL]
   VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    expected order.Total to equal 30
     at FailureTests.cs:16
 
 VerifyFailureReports.Xunit.FailureTests.A_failed_Verify_in_Assert_Multiple [FAIL]
@@ -94,7 +91,6 @@ VerifyFailureReports.Xunit.FailureTests.A_failed_Verify_in_Assert_Multiple [FAIL
   Expected: 8
   Actual:   7
   ---- VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    expected order.Total to equal 30
     at FailureTests.cs:26
   ---- Assert.Equal() Failure: Values differ
   Expected: 30
@@ -135,7 +131,6 @@ public void A_failed_Verify_in_EnterMultipleScope()
 ```text
 failed A_failed_Verify
   VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    expected order.Total to equal 30
     at FailureTests.cs:17
 
 failed A_failed_Verify_in_EnterMultipleScope
@@ -145,7 +140,6 @@ failed A_failed_Verify_in_EnterMultipleScope
     But was:  7
 
     2) VerificationGlue.VerifyException : Verify failed: order.Total == 30
-    expected order.Total to equal 30
     at FailureTests.cs:28
 ```
 
@@ -184,7 +178,6 @@ public void A_failed_Verify_in_Assert_Scope()
 failed A_failed_Verify
   Test method VerifyFailureReports.MSTest.FailureTests.A_failed_Verify threw exception:
   VerificationGlue.VerifyException: Verify failed: order.Total == 30
-    expected order.Total to equal 30
     at FailureTests.cs:17
 
 failed A_failed_Verify_in_Assert_Scope
@@ -234,7 +227,6 @@ The run reports:
 ```text
 failed A_failed_Verify
   TUnit.Engine.Exceptions.TestFailedException: [Test Failure] VerifyException: Verify failed: order.Total == 30
-    expected order.Total to equal 30
     at FailureTests.cs:15
 
 failed A_failed_Verify_in_Assert_Multiple

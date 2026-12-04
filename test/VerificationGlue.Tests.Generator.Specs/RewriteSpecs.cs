@@ -79,15 +79,15 @@ public class RewriteSpecs
         {
             ["Shop.OrderTests.Instance()"] = rewrite
                 ? (true, "Verify failed: Total(quantity) == 5\n  Total(quantity) → 3\n  quantity        → 2\n")
-                : (false, "Verify failed: Total(quantity) == 5\n  expected Total(quantity) to equal 5\n"),
+                : (false, "Verify failed: Total(quantity) == 5\n  at "),
             ["Shop.OrderTests.Awaits(System.Threading.CancellationToken)"] = rewrite
                 ? (true, "Verify failed: Total(4) == 1\n  Total(4) → 5\n")
-                : (false, "Verify failed: Total(4) == 1\n  expected Total(4) to equal 1\n"),
+                : (false, "Verify failed: Total(4) == 1\n  at "),
             ["Shop.OrderTests.Static()"] = rewrite
                 ? (true, "Verify failed: Total(0) == 2\n  Total(0) → 1\n")
-                : (false, "Verify failed: Total(0) == 2\n  expected Total(0) to equal 2\n"),
-            ["Shop.OrderTests.Virtual()"] = (false, "Verify failed: Total(1) == 0\n  expected Total(1) to equal 0\n"),
-            ["Shop.NotPartialTests.Not_partial()"] = (false, "Verify failed: Value() == 3\n  expected Value() to equal 3\n"),
+                : (false, "Verify failed: Total(0) == 2\n  at "),
+            ["Shop.OrderTests.Virtual()"] = (false, "Verify failed: Total(1) == 0\n  at "),
+            ["Shop.NotPartialTests.Not_partial()"] = (false, "Verify failed: Value() == 3\n  at "),
         };
 
         Assert.Equal(expected.Keys.Order(), registry.Keys.Order());

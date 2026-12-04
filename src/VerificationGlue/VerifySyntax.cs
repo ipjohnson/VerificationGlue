@@ -13,10 +13,8 @@ namespace VerificationGlue;
 /// <remarks>
 /// Each method here gives a message from the source text of its argument, the name of the calling
 /// file and the line of the call. The compiler fills in all three, so the message has them under
-/// Native AOT and without the generator. With the generator running, an interceptor replaces each
-/// call, names the file by its path from the project directory and adds a message for the shape of
-/// the condition. In a method that tier 3 rewrites, the message also lists the values of the
-/// condition's parts.
+/// Native AOT and without the generator. In a method that tier 3 rewrites, the message also lists
+/// the values of the condition's parts and names the file by its path from the project directory.
 /// </remarks>
 public static class VerifySyntax
 {
@@ -39,7 +37,7 @@ public static class VerifySyntax
     {
         if (!condition)
         {
-            throw VerifyFailure.Static(expression, null, VerifyFailure.FileName(file), line, message);
+            throw VerifyFailure.Static(expression, VerifyFailure.FileName(file), line, message);
         }
 
         return default;
@@ -64,7 +62,7 @@ public static class VerifySyntax
     {
         if (!condition)
         {
-            throw VerifyFailure.Static(expression, null, VerifyFailure.FileName(file), line, ref message);
+            throw VerifyFailure.Static(expression, VerifyFailure.FileName(file), line, ref message);
         }
 
         return default;
@@ -90,7 +88,7 @@ public static class VerifySyntax
     {
         if (!condition)
         {
-            VerifyFailure.CheckFailed(expression, null, VerifyFailure.FileName(file), line, message);
+            VerifyFailure.CheckFailed(expression, VerifyFailure.FileName(file), line, message);
         }
     }
 
@@ -110,7 +108,7 @@ public static class VerifySyntax
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
         where T : Exception =>
-        VerifyFailure.Throws<T>(action, expression, null, VerifyFailure.FileName(file), line);
+        VerifyFailure.Throws<T>(action, expression, VerifyFailure.FileName(file), line);
 
     /// <summary>
     /// Awaits <paramref name="action"/> and returns the exception it throws. Throws a
@@ -128,7 +126,7 @@ public static class VerifySyntax
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
         where T : Exception =>
-        VerifyFailure.ThrowsAsync<T>(action, expression, null, VerifyFailure.FileName(file), line);
+        VerifyFailure.ThrowsAsync<T>(action, expression, VerifyFailure.FileName(file), line);
 
     /// <summary>
     /// Runs <paramref name="action"/> and returns the exception it throws. Throws a
@@ -146,7 +144,7 @@ public static class VerifySyntax
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
         where T : Exception =>
-        VerifyFailure.ThrowsExactly<T>(action, expression, null, VerifyFailure.FileName(file), line);
+        VerifyFailure.ThrowsExactly<T>(action, expression, VerifyFailure.FileName(file), line);
 
     /// <summary>
     /// Awaits <paramref name="action"/> and returns the exception it throws. Throws a
@@ -164,7 +162,7 @@ public static class VerifySyntax
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
         where T : Exception =>
-        VerifyFailure.ThrowsExactlyAsync<T>(action, expression, null, VerifyFailure.FileName(file), line);
+        VerifyFailure.ThrowsExactlyAsync<T>(action, expression, VerifyFailure.FileName(file), line);
 
     /// <summary>
     /// Returns the only item of <paramref name="items"/>. Throws a <see cref="VerifyException"/>

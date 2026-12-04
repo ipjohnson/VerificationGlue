@@ -2,17 +2,18 @@
 
 This guide explains which message a failed check gives and why. After reading it you can get captured values for a method, tell why a method still gives a message without them, make the build fail when a check gets none, and turn tier 3 off.
 
-## The three tiers
+## The tiers
 
 Each call gets the best message its call site allows. The [messages page](messages.md) shows an example of each.
 
 | Tier | Applies to | Message |
 |---|---|---|
-| 1 | Every call when the generator does not run | The source text of the condition, with the file name and line |
-| 2 | Every call when the generator runs | A message for the shape of the condition, with the path from the project directory and the line |
-| 3 | A `[Verify]` method that tier 3 rewrites, when its copy runs | The value of each part of the condition, with the file and line |
+| 1 | Every call that tier 3 does not rewrite, with or without the generator | The source text of the condition, with the file name and line |
+| 3 | A `[Verify]` method that tier 3 rewrites, when its copy runs | The value of each part of the condition, with the path from the project directory and the line |
 
 Each tier needs nothing beyond the package. Tier 3 is on unless the project sets `VerificationGlueRewrite` to `false`.
+
+There is no tier 2 any more. It was an interceptor that the generator wrote for each call, which added a line for the shape of the condition, such as `x can not be null`. The compiler now passes each check its text, file and line, so a tier 1 message needs no generated code. The [messages page](messages.md#what-replaced-the-tier-2-shapes) shows what each shape gives now.
 
 ## Get values with tier 3
 
@@ -49,7 +50,7 @@ The [generated code page](generated/rewritten-methods.md) shows a copy.
 
 ## When a method gets tier 3
 
-The method must meet all of these. Otherwise it keeps tier 2 messages.
+The method must meet all of these. Otherwise it keeps tier 1 messages.
 
 - It has `[Verify]`, or an attribute marked `[VerifyRewrite]` such as `[VerifyTest]` from `VerificationGlue.Tests`.
 - Every type that contains it is `partial`, not generic, and not `private` or `protected`. Analyzer [VG0005](../diagnostics/VG0005.md) reports a type that is not `partial` and has a fix that adds it.
@@ -58,7 +59,7 @@ The method must meet all of these. Otherwise it keeps tier 2 messages.
 - Its body has no syntax errors and no `#if` directives.
 - Its file declares no `file` type. Analyzer [VG0008](../diagnostics/VG0008.md) reports this.
 
-The checks in the copy that get values are `Verify` and `Check` statements. A call inside a lambda or a local function keeps its tier 2 message, because the copy cannot store values across that boundary.
+The checks in the copy that get values are `Verify` and `Check` statements. A call inside a lambda or a local function gives a tier 1 message, because the copy cannot store values across that boundary.
 
 ## When the copy runs
 
@@ -68,11 +69,11 @@ The copy runs only when something calls it.
 |---|---|
 | A direct call from your code to an eligible `[Verify]` method | The copy, through the redirect |
 | A call to an eligible method from inside another copy | The copy |
-| An xunit, NUnit or MSTest test method marked `[Verify]` | The original, because the framework calls it through reflection. Its checks give tier 2 messages. |
-| A TUnit test method marked `[Verify]` | The original, because TUnit calls it from code that its own generator writes, and the VerificationGlue generator cannot see that code. Its checks give tier 2 messages. |
+| An xunit, NUnit or MSTest test method marked `[Verify]` | The original, because the framework calls it through reflection. Its checks give tier 1 messages. |
+| A TUnit test method marked `[Verify]` | The original, because TUnit calls it from code that its own generator writes, and the VerificationGlue generator cannot see that code. Its checks give tier 1 messages. |
 | A `[VerifyTest]` method in `VerificationGlue.Tests` | The copy, because the runner calls it directly |
 
-In xunit, NUnit, MSTest and TUnit, put the checks that need values in a `[Verify]` helper and call it from the test. A `Verify(condition)` in the test body itself gets tier 2. `CheckAndTierTests.cs` in each of `samples/VerifyInXunit`, `samples/VerifyInNUnit`, `samples/VerifyInMSTest` and `samples/VerifyInTUnit` checks both cases.
+In xunit, NUnit, MSTest and TUnit, put the checks that need values in a `[Verify]` helper and call it from the test. A `Verify(condition)` in the test body itself gets tier 1. `CheckAndTierTests.cs` in each of `samples/VerifyInXunit`, `samples/VerifyInNUnit`, `samples/VerifyInMSTest` and `samples/VerifyInTUnit` checks both cases.
 
 ## Values that are not captured
 
@@ -115,7 +116,7 @@ Set `VerificationGlueRewrite` to `false` in the project:
 <sup><a href='/samples/RewriteOff/RewriteOff.csproj#L6-L10' title='Snippet source file'>snippet source</a> | <a href='#snippet-turn-off-tier-3' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The generator then writes no `__Verified` copy, and every check gives its tier 2 message. `samples/RewriteOff` sets the property, and `test/Docs.Specs/TierSettingSpecs.cs` checks that its `[Verify]` method gets no copy and a tier 2 message.
+The generator then writes no `__Verified` copy, and every check gives its tier 1 message. `samples/RewriteOff` sets the property, and `test/Docs.Specs/TierSettingSpecs.cs` checks that its `[Verify]` method gets no copy and a message with no values.
 
 ## Turn tier 3 off for one IDE
 

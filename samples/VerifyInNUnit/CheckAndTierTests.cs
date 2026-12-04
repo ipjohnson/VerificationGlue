@@ -24,16 +24,14 @@ public partial class CheckAndTierTests
             2 checks failed
 
             Check failed: order.Total == 30
-              expected order.Total to equal 30
               at CheckAndTierTests.cs:18
 
             Check failed: order.Id == 8
-              expected order.Id to equal 8
               at CheckAndTierTests.cs:20
             """);
     }
 
-    // NUnit calls the test through reflection, so the original runs and the Check gets tier 2.
+    // NUnit calls the test through reflection, so the original runs and the Check lists no values.
     [Test]
     [Verify]
     public void A_test_NUnit_calls_runs_the_original()
@@ -48,8 +46,7 @@ public partial class CheckAndTierTests
             1 check failed
 
             Check failed: order.Total == 30
-              expected order.Total to equal 30
-              at CheckAndTierTests.cs:44
+              at CheckAndTierTests.cs:42
             """);
     }
 
@@ -65,7 +62,7 @@ public partial class CheckAndTierTests
               order.Total → 40
               order       → Order { Id = 7, Total = 40 }
               expected    → 30
-              at CheckAndTierTests.cs:75
+              at CheckAndTierTests.cs:72
             """);
     }
 

@@ -29,7 +29,7 @@ public class OrderTests
 
     #region failure-in-mstest
     [TestMethod]
-    public void A_failure_names_the_shape_file_and_line()
+    public void A_failure_names_the_text_file_and_line()
     {
         var order = new Order(Id: 7, Total: 40);
 
@@ -37,7 +37,6 @@ public class OrderTests
 
         Verify(failure.Message == """
             Verify failed: order.Total == 30
-              expected order.Total to equal 30
               at OrderTests.cs:36
             """);
     }

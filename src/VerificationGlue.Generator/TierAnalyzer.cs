@@ -177,7 +177,7 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
         return $"'{method.Name}' is not rewritten, because it is not eligible for a tier 3 copy";
     }
 
-    /// <summary>Why the copy of a method keeps the tier 2 form of a call, when <see cref="CopyBuilder.Tier3Statement"/> returns null.</summary>
+    /// <summary>Why the copy of a method keeps a call in its direct form, when <see cref="CopyBuilder.Tier3Statement"/> returns null.</summary>
     private static string StatementReason(InvocationExpressionSyntax call, CallKind kind, SyntaxNode body)
     {
         if (VerifyCalls.RewritableStatement(call, body) is not { } statement)

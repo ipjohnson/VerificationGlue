@@ -3,8 +3,8 @@ using System.Reflection;
 namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
-/// <c>Fail</c> at tier 2, where an interceptor gives the path from the project directory, and in a
-/// tier 3 copy, where no interceptor reaches the call.
+/// <c>Fail</c> outside a tier 3 copy, where the library method gives the file name from caller
+/// info, and in a tier 3 copy, which gives the path from the project directory.
 /// </summary>
 public class FailSpecs
 {
@@ -65,11 +65,11 @@ public class FailSpecs
         }
         """;
 
-    private static readonly Lazy<Type> Tier2 = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.FailCases", throwOnError: true)!);
+    private static readonly Lazy<Type> Direct = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.FailCases", throwOnError: true)!);
 
     private static readonly Lazy<Type> Tier3 = new(() => GeneratorHarness.Load(rewrite: true, (Path, Source)).GetType("Sample.FailCases", throwOnError: true)!);
 
-    public static IEnumerable<(string Method, string? Argument, string Call, string Expected)> Tier2Cases =>
+    public static IEnumerable<(string Method, string? Argument, string Call, string Expected)> DirectCases =>
     [
         ("Statement", null, "Fail(\"no order has id 7\")", "Fail: no order has id 7"),
         ("Discount", "unknown", "throw Fail($\"no discount", "Fail: no discount for unknown"),
@@ -79,32 +79,34 @@ public class FailSpecs
     ];
 
     [VerifyTest]
-    [RowSource(nameof(Tier2Cases))]
-    public void Fail_reports_its_message_and_the_path_from_the_project(string method, string? argument, string call, string expected)
+    [RowSource(nameof(DirectCases))]
+    public void Fail_reports_its_message_file_and_line(string method, string? argument, string call, string expected)
     {
-        var failure = Throw(Tier2.Value, method, argument);
+        var failure = Throw(Direct.Value, method, argument);
 
-        Assert.Equal($"{expected}\n  at Tests/Fail.cs:{LineOf(call)}", failure.Message);
+        Assert.Equal($"{expected}\n  at Fail.cs:{LineOf(call)}", failure.Message);
     }
 
     [VerifyTest]
     public void A_method_that_ends_in_Fail_returns_its_value_on_the_other_path()
     {
-        Assert.Equal(1, Tier2.Value.GetMethod("Discount")!.Invoke(null, ["gold"]));
-        Assert.Equal(1, Tier2.Value.GetMethod("Rate")!.Invoke(null, ["gold"]));
+        Assert.Equal(1, Direct.Value.GetMethod("Discount")!.Invoke(null, ["gold"]));
+        Assert.Equal(1, Direct.Value.GetMethod("Rate")!.Invoke(null, ["gold"]));
     }
 
     [VerifyTest]
-    public void Fail_with_a_file_and_line_reports_them_and_is_not_intercepted()
+    public void Fail_with_a_file_and_line_reports_them()
     {
-        Assert.Equal("Fail: from a helper\n  at OrderChecks.cs:12", Throw(Tier2.Value, "Forwarded", null).Message);
-        Assert.Equal("Fail: line by name\n  at Fail.cs:5", Throw(Tier2.Value, "LineByName", null).Message);
+        Assert.Equal("Fail: from a helper\n  at OrderChecks.cs:12", Throw(Direct.Value, "Forwarded", null).Message);
+        Assert.Equal("Fail: line by name\n  at Fail.cs:5", Throw(Direct.Value, "LineByName", null).Message);
+    }
 
+    [VerifyTest]
+    public void No_Fail_call_gets_an_interceptor()
+    {
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
-        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal)).ToString();
-        Assert.DoesNotContain($"Fail_{LineOf("Forwarded() => Fail(")}_", interceptors);
-        Assert.DoesNotContain($"Fail_{LineOf("LineByName() => Fail(")}_", interceptors);
-        Assert.Contains($"Fail_{LineOf("Statement() => Fail(")}_", interceptors);
+
+        Assert.Empty(result.GeneratedTrees);
     }
 
     public static IEnumerable<(string Method, object? Argument, string Call, string Expected)> Tier3Cases =>

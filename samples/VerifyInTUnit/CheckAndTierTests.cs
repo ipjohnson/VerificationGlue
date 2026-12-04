@@ -24,17 +24,15 @@ public partial class CheckAndTierTests
             2 checks failed
 
             Check failed: order.Total == 30
-              expected order.Total to equal 30
               at CheckAndTierTests.cs:18
 
             Check failed: order.Id == 8
-              expected order.Id to equal 8
               at CheckAndTierTests.cs:20
             """);
     }
 
     // TUnit calls the test from code its own generator writes. The VerificationGlue generator cannot see
-    // that code, so it cannot send the call to the copy. The original runs and the Check gets tier 2.
+    // that code, so it cannot send the call to the copy. The original runs and the Check lists no values.
     [Test]
     [Verify]
     public void A_test_TUnit_calls_runs_the_original()
@@ -49,8 +47,7 @@ public partial class CheckAndTierTests
             1 check failed
 
             Check failed: order.Total == 30
-              expected order.Total to equal 30
-              at CheckAndTierTests.cs:45
+              at CheckAndTierTests.cs:43
             """);
     }
 
@@ -66,7 +63,7 @@ public partial class CheckAndTierTests
               order.Total → 40
               order       → Order { Id = 7, Total = 40 }
               expected    → 30
-              at CheckAndTierTests.cs:76
+              at CheckAndTierTests.cs:73
             """);
     }
 

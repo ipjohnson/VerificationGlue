@@ -215,7 +215,7 @@ public class RunnerSpecs
         Assert.Contains("Fails_in_the_rewritten_copy__Verified", rewritten.StackTrace);
 
         var original = results["Fails_in_the_original"];
-        Assert.Contains("expected Total(quantity) to equal 5", original.Message);
+        Assert.StartsWith("Verify failed: Total(quantity) == 5\n  at ", original.Message);
         Assert.DoesNotContain("__Verified", original.StackTrace);
     }
 

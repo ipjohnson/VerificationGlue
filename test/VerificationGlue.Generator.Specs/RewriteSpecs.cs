@@ -621,10 +621,10 @@ public class RewriteSpecs
     }
 
     [VerifyTest]
-    public void A_plain_string_message_in_a_lambda_keeps_its_tier_2_message()
+    public void A_plain_string_message_in_a_lambda_is_kept()
     {
         Assert.Equal(
-            Lines("Verify failed: x == 1", "  expected x to equal 1", "  x is wrong", $"  at Tests/Rewrite.cs:{LineOf("() => Verify(x == 1, \"x is wrong\")")}"),
+            Lines("Verify failed: x == 1", "  x is wrong", $"  at Tests/Rewrite.cs:{LineOf("() => Verify(x == 1, \"x is wrong\")")}"),
             Fail("PlainMessageInLambda", 2).Message);
     }
 
@@ -667,26 +667,26 @@ public class RewriteSpecs
     }
 
     [VerifyTest]
-    public void A_call_in_a_lambda_keeps_its_tier_2_message()
+    public void A_call_in_a_lambda_reports_its_text_file_and_line()
     {
         Assert.Equal(
-            Lines("Verify failed: x == 1", "  expected x to equal 1", $"  at Tests/Rewrite.cs:{LineOf("() => Verify(x == 1)")}"),
+            Lines("Verify failed: x == 1", $"  at Tests/Rewrite.cs:{LineOf("() => Verify(x == 1)")}"),
             Fail("InLambda", 2).Message);
     }
 
     [VerifyTest]
-    public void A_call_in_a_local_function_keeps_its_tier_2_message()
+    public void A_call_in_a_local_function_reports_its_text_file_and_line()
     {
         Assert.Equal(
-            Lines("Verify failed: x == 1", "  expected x to equal 1", $"  at Tests/Rewrite.cs:{LineOf("void Run() => Verify(x == 1)")}"),
+            Lines("Verify failed: x == 1", $"  at Tests/Rewrite.cs:{LineOf("void Run() => Verify(x == 1)")}"),
             Fail("InLocalFunction", 2).Message);
     }
 
     [VerifyTest]
-    public void Throws_in_a_copy_keeps_its_tier_2_message()
+    public void Throws_in_a_copy_reports_its_text_file_and_line()
     {
         Assert.Equal(
-            Lines("Throws failed: () => { }", "  expected () => { } to throw InvalidOperationException", "  no exception was thrown", $"  at Tests/Rewrite.cs:{LineOf("Throws<InvalidOperationException>(() => { })")}"),
+            Lines("Throws failed: () => { }", "  expected InvalidOperationException", "  no exception was thrown", $"  at Tests/Rewrite.cs:{LineOf("Throws<InvalidOperationException>(() => { })")}"),
             Fail("ThrowsInCopy").Message);
     }
 
@@ -702,7 +702,7 @@ public class RewriteSpecs
 
     [VerifyTest]
     [RowSource(nameof(ValueChecksInCopies))]
-    public void Single_Is_and_NotNull_in_a_copy_keep_their_tier_2_message(string method, object? argument, string call, string expected)
+    public void Single_Is_and_NotNull_in_a_copy_report_their_text_file_and_line(string method, object? argument, string call, string expected)
     {
         Assert.Equal(expected + $"\n  at Tests/Rewrite.cs:{LineOf(call)}", Fail(method, [argument], copy: true).Message);
     }
@@ -779,20 +779,19 @@ public class RewriteSpecs
     }
 
     [VerifyTest]
-    public void The_original_method_still_gives_tier_2_messages()
+    public void The_original_method_still_reports_its_text_file_and_line()
     {
         Assert.Equal(
-            Lines("Verify failed: x == 1", "  expected x to equal 1", $"  at Tests/Rewrite.cs:{LineOf("Helper(int x) => Verify(x == 1)")}"),
+            Lines("Verify failed: x == 1", $"  at Rewrite.cs:{LineOf("Helper(int x) => Verify(x == 1)")}"),
             Fail("Helper", 2, copy: false).Message);
     }
 
     [VerifyTest]
-    public void With_rewriting_off_no_copy_or_redirect_is_written()
+    public void With_rewriting_off_no_copy_redirect_or_interceptor_is_written()
     {
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
 
-        Assert.Equal(["Rewrite."], result.GeneratedTrees.Select(tree => System.IO.Path.GetFileName(tree.FilePath)[..8]).Distinct());
-        Assert.All(result.GeneratedTrees, tree => Assert.EndsWith(".Interceptors.g.cs", tree.FilePath));
+        Assert.Empty(result.GeneratedTrees);
     }
 
     [VerifyTest]
@@ -831,22 +830,18 @@ public class RewriteSpecs
     [Row("private nested type in the signature", "public static partial class T { private sealed class Hidden { } [Verify] private static void M(int x, Hidden hidden) => Verify(x == 1); }")]
     [Row("pointer type in the signature", "public static unsafe partial class T { [Verify] public static void M(int x, int* p) => Verify(x == 1); }")]
     [Row("dynamic type in the signature", "public static partial class T { [Verify] public static void M(int x, dynamic d) => Verify(x == 1); }")]
-    public void A_method_that_breaks_an_eligibility_rule_is_not_rewritten_and_keeps_tier_2(string rule, string declaration)
+    public void A_method_that_breaks_an_eligibility_rule_is_not_rewritten(string rule, string declaration)
     {
         const string Control = "public static partial class Control { [Verify] public static void M(int x) => Verify(x == 1); }";
         var source = "using VerificationGlue;\nusing static VerificationGlue.VerifySyntax;\n\n" + declaration + "\n" + Control;
-        var calls = declaration.Split("Verify(x == 1)").Length;
 
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation(("/repo/Project/Rule.cs", source)), new VerificationGlueGenerator(), out _, rewrite: true);
 
         Assert.Empty(result.Diagnostics);
         Assert.Empty(GeneratorHarness.Analyze(source, rewrite: true));
-        var copy = Assert.Single(result.GeneratedTrees, tree => tree.FilePath.EndsWith(".Verified.g.cs", StringComparison.Ordinal));
+        var copy = Assert.Single(result.GeneratedTrees);
+        Assert.EndsWith(".Verified.g.cs", copy.FilePath, StringComparison.Ordinal);
         Assert.Contains("Control", copy.FilePath, StringComparison.Ordinal);
-        Assert.Equal(
-            calls,
-            result.GeneratedTrees.Where(tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal))
-                .Sum(tree => tree.ToString().Split("[global::System.Runtime.CompilerServices.InterceptsLocation(").Length - 1));
     }
 
     [VerifyTest]
@@ -869,7 +864,7 @@ public class RewriteSpecs
     }
 
     [VerifyTest]
-    public void A_call_in_a_method_the_runner_calls_through_its_copy_gets_no_interceptor()
+    public void A_VerifyEquivalent_call_in_a_method_the_runner_calls_through_its_copy_gets_no_interceptor()
     {
         var source = """
             using VerificationGlue;
@@ -882,9 +877,9 @@ public class RewriteSpecs
             public partial class RunnerTests
             {
                 [RunnerTest]
-                public void Test(int x) => Verify(x == 1);
+                public void Test(int x) => VerifyEquivalent(x, 1);
 
-                public void NotATest(int x) => Verify(x == 1);
+                public void NotATest(int x) => VerifyEquivalent(x, 1);
             }
             """;
         var compilation = GeneratorHarness.Compilation(("/repo/Project/RunnerTests.cs", source));

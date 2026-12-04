@@ -9,7 +9,7 @@ namespace VerificationGlue.Generator.Specs;
 public class GeneratedCodeSpecs
 {
     [VerifyTest]
-    public void Interceptors_for_the_xunit_sample(CancellationToken cancellationToken)
+    public void No_interceptor_for_the_xunit_sample()
     {
         var samples = Path.Combine(RepositoryRoot(), "samples");
         var compilation = GeneratorHarness.Compilation(
@@ -19,11 +19,39 @@ public class GeneratedCodeSpecs
 
         var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _);
 
-        var generated = result.GeneratedTrees
-            .OrderBy(tree => tree.FilePath, StringComparer.Ordinal)
-            .Select(tree => $"// {Path.GetFileName(tree.FilePath)}\n{tree.GetText(cancellationToken)}");
-        Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Interceptors_for_the_xunit_sample), string.Join("\n", generated));
+        Assert.Empty(result.GeneratedTrees);
     }
+
+    [VerifyTest]
+    public void Interceptors_for_the_helper_sample(CancellationToken cancellationToken)
+    {
+        var interceptors = Single(GenerateMessages("HelperMessages.cs", "Order.cs"), ".Redirects.g.cs");
+
+        Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Interceptors_for_the_helper_sample), interceptors.GetText(cancellationToken).ToString());
+    }
+
+    [VerifyTest]
+    public void Interceptors_for_the_VerifyEquivalent_sample(CancellationToken cancellationToken)
+    {
+        var interceptors = Single(GenerateMessages("EquivalentMessages.cs"), ".Interceptors.g.cs");
+
+        Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Interceptors_for_the_VerifyEquivalent_sample), interceptors.GetText(cancellationToken).ToString());
+    }
+
+    private static Microsoft.CodeAnalysis.GeneratorDriverRunResult GenerateMessages(params string[] files)
+    {
+        var messages = Path.Combine(RepositoryRoot(), "samples", "Messages");
+        var compilation = GeneratorHarness.Compilation(
+            [
+                .. files.Select(file => (GeneratorHarness.ProjectDirectory + file, File.ReadAllText(Path.Combine(messages, file)))),
+                ("/repo/Project/ImplicitUsings.cs", "global using System; global using System.Collections.Generic; global using System.Threading.Tasks;"),
+            ]);
+
+        return GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _);
+    }
+
+    private static Microsoft.CodeAnalysis.SyntaxTree Single(Microsoft.CodeAnalysis.GeneratorDriverRunResult result, string suffix) =>
+        result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(suffix, StringComparison.Ordinal));
 
     [VerifyTest]
     public void Rewritten_method_for_the_messages_sample(CancellationToken cancellationToken)

@@ -8,7 +8,7 @@ namespace VerificationGlue.Generator;
 /// <summary>
 /// Writes the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> comparers of a compilation into
 /// one internal class, which the interceptors and the tier 3 copies call, and the interceptors of
-/// those calls in one file.
+/// those calls in one file for each source file.
 /// </summary>
 internal static class EquivalenceEmitter
 {
@@ -356,20 +356,15 @@ internal static class EquivalenceEmitter
 
     private static string TypeArgument(string? type) => type is null ? "" : "<" + type + ">";
 
-    /// <summary>The interceptors of the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> calls of one file, or an empty string when it has none.</summary>
+    /// <summary>The file of the interceptors of the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> calls of one source file.</summary>
     public static string Interceptors(FileCalls file)
     {
-        var calls = file.Calls.Where(call => call.Equivalence is not null).ToList();
-        if (calls.Count == 0)
-        {
-            return "";
-        }
-
-        var text = new StringBuilder("namespace VerificationGlue.Generated\n{\n    file static class EquivalentInterceptors\n    {\n");
+        var text = new StringBuilder(GeneratedFiles.Header).Append(GeneratedFiles.InterceptsLocationDeclaration)
+            .Append("namespace ").Append(GeneratedFiles.GeneratedNamespace).Append("\n{\n    file static class EquivalentInterceptors\n    {\n");
         var first = true;
-        foreach (var call in calls)
+        foreach (var call in file.Calls)
         {
-            var model = call.Equivalence!;
+            var model = call.Equivalence;
             var passing = model.Arity == 2 ? "in " : "";
             text.Append(first ? "" : "\n")
                 .Append("        [global::System.Runtime.CompilerServices.InterceptsLocation(")
@@ -387,7 +382,7 @@ internal static class EquivalenceEmitter
                     "options",
                     "actualExpression",
                     "expectedExpression",
-                    CopyBuilder.Literal(InterceptorEmitter.DisplayPath(call.MappedPath, file.ProjectDirectory)),
+                    CopyBuilder.Literal(GeneratedFiles.DisplayPath(call.MappedPath, file.ProjectDirectory)),
                     call.MappedLine.ToString(CultureInfo.InvariantCulture),
                     model.Generic))
                 .Append(";\n        }\n");

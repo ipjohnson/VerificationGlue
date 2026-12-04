@@ -18,7 +18,7 @@ internal static class GeneratorHarness
     public const string ProjectDirectory = "/repo/Project/";
 
     public static readonly CSharpParseOptions ParseOptions = new CSharpParseOptions(LanguageVersion.Latest)
-        .WithFeatures([new("InterceptorsNamespaces", InterceptorEmitter.GeneratedNamespace)]);
+        .WithFeatures([new("InterceptorsNamespaces", GeneratedFiles.GeneratedNamespace)]);
 
     public static IReadOnlyList<MetadataReference> References { get; } =
         [.. PlatformReferences.All, MetadataReference.CreateFromFile(typeof(VerifySyntax).Assembly.Location)];

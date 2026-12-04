@@ -18,7 +18,7 @@ namespace VerificationGlue.Generator;
 /// Writes the tier 3 copy of one method. The body is the original text with these changes:
 /// each <c>Verify</c> or <c>Check</c> statement becomes an <c>if</c> that captures values; a
 /// <c>Verify</c> or <c>Check</c> call that cannot be rewritten, such as one in a lambda, and every
-/// other <c>VerifySyntax</c> call, such as <c>Throws</c> or <c>Single</c>, calls its tier 2 form; a direct call to a method that tier 3 rewrites
+/// other <c>VerifySyntax</c> call, such as <c>Throws</c> or <c>Single</c>, calls the <c>VerifyFailure</c> method that takes its file and line; a direct call to a method that tier 3 rewrites
 /// calls that method's copy; a call to a <c>[VerifyHelper]</c> method enters a
 /// <c>VerifyHelperCall</c> with its line; and a call that leaves out a <c>[CallerMemberName]</c>
 /// argument passes the original method name. <c>#line</c> directives map the text to the original file.
@@ -77,7 +77,7 @@ internal sealed class CopyBuilder
         var signature = builder.Signature(declaration, method);
         var bodyText = builder.Body(declaration, body, method);
         var line = declaration.Identifier.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-        var hint = InterceptorEmitter.HintName(path).Replace(".Interceptors.g.cs", "") + "." +
+        var hint = GeneratedFiles.HintName(path, "") +
                    string.Join(".", types.Select(type => type.Name)) + "." + method.Name + "." + line.ToString(CultureInfo.InvariantCulture) + ".Verified.g.cs";
         return new MethodModel(hint, new EquatableArray<NamespaceShell>(namespaces.ToArray()), new EquatableArray<TypeShell>(types.ToArray()), signature, bodyText);
     }
@@ -444,12 +444,12 @@ internal sealed class CopyBuilder
             return;
         }
 
-        _edits.Add(new Edit(invocation.Span, () => Tier2(invocation, target, kind)));
+        _edits.Add(new Edit(invocation.Span, () => Direct(invocation, target, kind)));
     }
 
     /// <summary>
     /// The statement that tier 3 replaces for a call in a copied body, or null when the call keeps
-    /// its tier 2 form. The call must be a <c>Verify</c> or <c>Check</c> statement outside lambdas
+    /// its direct form. The call must be a <c>Verify</c> or <c>Check</c> statement outside lambdas
     /// and local functions, with its source text, file and line left to the compiler and, for a
     /// message, an interpolated string.
     /// </summary>
@@ -536,8 +536,8 @@ internal sealed class CopyBuilder
         return text.ToString();
     }
 
-    /// <summary>The tier 2 form of a call that tier 3 cannot rewrite, with its message fixed at compile time.</summary>
-    private string Tier2(InvocationExpressionSyntax call, IMethodSymbol target, CallKind kind)
+    /// <summary>The call of a <c>VerifyFailure</c> method, with the file and line, for a call that tier 3 cannot rewrite.</summary>
+    private string Direct(InvocationExpressionSyntax call, IMethodSymbol target, CallKind kind)
     {
         var mapped = call.GetLocation().GetMappedLineSpan();
         var where = PathPlaceholder(mapped.HasMappedPath ? mapped.Path : call.SyntaxTree.FilePath) + ", " +
@@ -554,9 +554,8 @@ internal sealed class CopyBuilder
                     MemberAccessExpressionSyntax { Name: GenericNameSyntax generic } => Render(generic.TypeArgumentList.Span),
                     _ => "<" + target.TypeArguments[0].ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + ">",
                 };
-                var message = Shapes.Throws(action, target.TypeArguments[0], kind is CallKind.ThrowsExactly or CallKind.ThrowsExactlyAsync);
                 return $"{Runtime}.{kind}{typeArguments}({Render(action.Span)}, " +
-                       $"{(expression is null ? Literal(action.ToString()) : Render(expression.Span))}, {LiteralOrNull(message)}, {where})";
+                       $"{(expression is null ? Literal(action.ToString()) : Render(expression.Span))}, {where})";
             }
 
             case CallKind.VerifyEquivalent or CallKind.CheckEquivalent:
@@ -612,16 +611,13 @@ internal sealed class CopyBuilder
                 var condition = VerifyCalls.Argument(call, VerifyCalls.ConditionParameter)!;
                 var expression = VerifyCalls.Argument(call, VerifyCalls.ExpressionParameter, 2);
                 var userMessage = VerifyCalls.Argument(call, VerifyCalls.MessageParameter, 1);
-                var message = Shapes.Condition(condition, _model, _token);
                 var userArgument = userMessage is not null ? Render(userMessage.Span) + ", " : "";
                 return $"{Runtime}.{(VerifyCalls.IsCheck(kind) ? "Check" : "Verify")}({Render(condition.Span)}, " +
                        userArgument +
-                       $"{(expression is null ? Literal(condition.ToString()) : Render(expression.Span))}, {LiteralOrNull(message)}, {where})";
+                       $"{(expression is null ? Literal(condition.ToString()) : Render(expression.Span))}, {where})";
             }
         }
     }
-
-    private static string LiteralOrNull(string? text) => text is null ? "null" : Literal(text);
 
     private string RenderForCondition(SyntaxNode node) => Render(node.Span);
 

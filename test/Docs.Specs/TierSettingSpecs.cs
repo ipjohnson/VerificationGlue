@@ -23,12 +23,12 @@ public class TierSettingSpecs
     }
 
     [VerifyTest]
-    public void A_project_that_sets_false_gets_no_copy_and_the_tier_2_message()
+    public void A_project_that_sets_false_gets_no_copy_and_no_values()
     {
         Assert.Null(typeof(OrderChecks).GetMethod(nameof(OrderChecks.VerifyTotal) + "__Verified"));
 
         var failure = Assert.Throws<VerifyException>(() => OrderChecks.VerifyTotal(new RewriteOff.Order(7, 30)));
 
-        Assert.StartsWith("Verify failed: order.Total == 40\n  expected order.Total to equal 40\n", failure.Message);
+        Assert.StartsWith("Verify failed: order.Total == 40\n  at OrderChecks.cs:", failure.Message);
     }
 }

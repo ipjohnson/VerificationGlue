@@ -12,7 +12,7 @@ using System.Text.Json;
 namespace ColdBuild;
 
 /// <summary>
-/// Writes the benchmark assemblies, rebuilds each one cold with the generator off, with tier 2 alone
+/// Writes the benchmark assemblies, rebuilds each one cold with the generator off, with tier 3 off
 /// and with tier 3, and reports the added seconds and the ratio to the generator-off build. With
 /// <c>--budget</c>, it exits with 1 when a configuration is over a limit in the budget file.
 /// </summary>
@@ -169,7 +169,7 @@ public static class Program
             foreach (var handle in metadata.MethodDefinitions)
             {
                 var method = metadata.GetString(metadata.GetMethodDefinition(handle).Name);
-                interceptors += method.StartsWith("Verify_", StringComparison.Ordinal) || method.StartsWith("VerifyEquivalent_", StringComparison.Ordinal) ? 1 : 0;
+                interceptors += method.StartsWith("VerifyEquivalent_", StringComparison.Ordinal) ? 1 : 0;
                 copies += method.EndsWith("__Verified", StringComparison.Ordinal) ? 1 : 0;
                 redirects += method.StartsWith("Redirect_", StringComparison.Ordinal) ? 1 : 0;
             }
@@ -187,8 +187,8 @@ public static class Program
             var expected = result.Tier switch
             {
                 Tier.GeneratorOff => generated is { Interceptors: 0, Copies: 0, Redirects: 0 },
-                Tier.Tier2 => generated.Interceptors == report.Calls && generated is { Copies: 0, Redirects: 0 },
-                _ => generated.Copies > 0 && generated.Redirects > 0 && generated.Interceptors < report.Calls,
+                Tier.Tier3Off => generated.Interceptors == report.EquivalentCalls && generated is { Copies: 0, Redirects: 0 },
+                _ => generated.Copies > 0 && generated.Redirects > 0 && generated.Interceptors < report.EquivalentCalls,
             };
             if (!expected)
             {

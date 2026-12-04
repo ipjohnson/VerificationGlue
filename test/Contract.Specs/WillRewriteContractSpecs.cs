@@ -128,22 +128,22 @@ public class WillRewriteContractSpecs
         {
             ["Contract.CalculatorTests.Counts_calls"] = rewrite
                 ? ("Counts_calls__Verified", "Verify failed: calc.Calls().Add(1, 2) == 2\n  calc.Calls().Add(1, 2) → 1\n")
-                : ("Counts_calls", "Verify failed: calc.Calls().Add(1, 2) == 2\n  expected calc.Calls().Add(1, 2) to equal 2\n"),
+                : ("Counts_calls", "Verify failed: calc.Calls().Add(1, 2) == 2\n  at "),
             ["Contract.CalculatorTests.Counts_every_call"] = rewrite
                 ? ("Counts_every_call__Verified", "Verify failed: calc.Calls().Count() == 2\n  calc.Calls().Count() → 1\n")
-                : ("Counts_every_call", "Verify failed: calc.Calls().Count() == 2\n  expected calc.Calls().Count() to equal 2\n"),
+                : ("Counts_every_call", "Verify failed: calc.Calls().Count() == 2\n  at "),
             ["Contract.CalculatorTests.Awaits"] = rewrite
                 ? ("Awaits__Verified", "Verify failed: Total(2) == 5\n  Total(2) → 3\n")
-                : ("Awaits", "Verify failed: Total(2) == 5\n  expected Total(2) to equal 5\n"),
+                : ("Awaits", "Verify failed: Total(2) == 5\n  at "),
             ["Contract.CalculatorTests.Calls_a_helper"] = rewrite
                 ? ("Calls_a_helper__Verified", "Verify failed: Total(1) == expected\n  Total(1) → 2\n  expected → 3\n")
-                : ("Calls_a_helper", "Verify failed: Total(1) == expected\n  expected Total(1) to equal expected\n"),
-            ["Contract.CalculatorTests.Virtual"] = ("Virtual", "Verify failed: Total(1) == 0\n  expected Total(1) to equal 0\n"),
+                : ("Calls_a_helper", "Verify failed: Total(1) == expected\n  at "),
+            ["Contract.CalculatorTests.Virtual"] = ("Virtual", "Verify failed: Total(1) == 0\n  at "),
             ["Contract.CalculatorTests.Static"] = rewrite
                 ? ("Static__Verified", "Verify failed: Total(1) == 0\n  Total(1) → 2\n")
-                : ("Static", "Verify failed: Total(1) == 0\n  expected Total(1) to equal 0\n"),
-            ["Contract.NotPartialTests.Not_partial"] = ("Not_partial", "Verify failed: Value() == 3\n  expected Value() to equal 3\n"),
-            ["Contract.FileTypeTests.In_a_file_with_a_file_type"] = ("In_a_file_with_a_file_type", "Verify failed: new Hidden() is null\n  expected new Hidden() to be null\n"),
+                : ("Static", "Verify failed: Total(1) == 0\n  at "),
+            ["Contract.NotPartialTests.Not_partial"] = ("Not_partial", "Verify failed: Value() == 3\n  at "),
+            ["Contract.FileTypeTests.In_a_file_with_a_file_type"] = ("In_a_file_with_a_file_type", "Verify failed: new Hidden() is null\n  at "),
         };
 
         Assert.Equal(expected.Keys.Order(), runner.Keys.Order());

@@ -1,8 +1,13 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace VerificationGlue.Generator.Specs;
 
-public class InterceptorSpecs
+/// <summary>
+/// Outside a tier 3 copy, a <c>VerifySyntax</c> call gets no interceptor. The library method runs
+/// and reports the source text, the file name and the line that the compiler passes it.
+/// </summary>
+public class DirectCallSpecs
 {
     private const string Path = "/repo/Project/Tests/Shapes.cs";
 
@@ -115,38 +120,38 @@ public class InterceptorSpecs
 
     private static readonly Lazy<Type> Cases = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.Cases", throwOnError: true)!);
 
-    public static IEnumerable<(string Method, string Expected)> Shapes =>
+    public static IEnumerable<(string Method, string Expected)> Calls =>
     [
-        ("NotNullOperator", "Verify failed: missing != null\n  missing can not be null"),
-        ("NullOnTheLeft", "Verify failed: null != missing\n  missing can not be null"),
-        ("NotNullPattern", "Verify failed: missing is not null\n  missing can not be null"),
-        ("EmptyPropertyPattern", "Verify failed: missing is { }\n  missing can not be null"),
-        ("NullOperator", "Verify failed: present == null\n  expected present to be null"),
-        ("NullPattern", "Verify failed: present is null\n  expected present to be null"),
-        ("Equal", "Verify failed: order.Total == 40\n  expected order.Total to equal 40"),
-        ("NotEqual", "Verify failed: order.Total != 30\n  expected order.Total to not equal 30"),
-        ("LessThan", "Verify failed: order.Total < 10\n  expected order.Total to be less than 10"),
-        ("AtMost", "Verify failed: order.Total <= 10\n  expected order.Total to be at most 10"),
-        ("GreaterThan", "Verify failed: order.Total > 50\n  expected order.Total to be greater than 50"),
-        ("AtLeast", "Verify failed: order.Total >= 50\n  expected order.Total to be at least 50"),
-        ("IsType", "Verify failed: boxed is int\n  expected boxed to be of type int"),
-        ("DeclarationPattern", "Verify failed: boxed is int number\n  expected boxed to be of type int"),
-        ("PropertyPattern", "Verify failed: order is { Total: > 50 }\n  expected order to match { Total: > 50 }"),
-        ("RelationalPattern", "Verify failed: order.Total is > 50 and < 60\n  expected order.Total to match > 50 and < 60"),
-        ("Not", "Verify failed: !present.StartsWith(\"x\")\n  expected present.StartsWith(\"x\") to be false"),
-        ("BoolCall", "Verify failed: present.StartsWith(\"y\")\n  expected present.StartsWith(\"y\") to return true"),
+        ("NotNullOperator", "Verify failed: missing != null"),
+        ("NullOnTheLeft", "Verify failed: null != missing"),
+        ("NotNullPattern", "Verify failed: missing is not null"),
+        ("EmptyPropertyPattern", "Verify failed: missing is { }"),
+        ("NullOperator", "Verify failed: present == null"),
+        ("NullPattern", "Verify failed: present is null"),
+        ("Equal", "Verify failed: order.Total == 40"),
+        ("NotEqual", "Verify failed: order.Total != 30"),
+        ("LessThan", "Verify failed: order.Total < 10"),
+        ("AtMost", "Verify failed: order.Total <= 10"),
+        ("GreaterThan", "Verify failed: order.Total > 50"),
+        ("AtLeast", "Verify failed: order.Total >= 50"),
+        ("IsType", "Verify failed: boxed is int"),
+        ("DeclarationPattern", "Verify failed: boxed is int number"),
+        ("PropertyPattern", "Verify failed: order is { Total: > 50 }"),
+        ("RelationalPattern", "Verify failed: order.Total is > 50 and < 60"),
+        ("Not", "Verify failed: !present.StartsWith(\"x\")"),
+        ("BoolCall", "Verify failed: present.StartsWith(\"y\")"),
         ("NoShape", "Verify failed: order.Total > 0 && present.Length > 5"),
-        ("Parenthesized", "Verify failed: order.Total == 40\n  expected order.Total to equal 40"),
-        ("Qualified", "Verify failed: order.Total == 40\n  expected order.Total to equal 40"),
-        ("NamedArguments", "Verify failed: the total\n  expected order.Total to equal 40"),
-        ("WithMessage", "Verify failed: order.Total == 40\n  expected order.Total to equal 40\n  order total 30"),
-        ("PlainMessage", "Verify failed: order.Total == 40\n  expected order.Total to equal 40\n  the total is wrong"),
-        ("ConstMessage", "Verify failed: order.Total == 40\n  expected order.Total to equal 40\n  the total is wrong"),
-        ("LocalMessage", "Verify failed: order.Total == 40\n  expected order.Total to equal 40\n  the total is wrong"),
-        ("CheckPlainMessage", "Check failed: order.Total == 40\n  expected order.Total to equal 40\n  the total is wrong"),
-        ("CheckWithoutScope", "Check failed: order.Total == 40\n  expected order.Total to equal 40"),
-        ("ThrowsNothing", "Throws failed: () => order.ToString()\n  expected order.ToString() to throw InvalidOperationException\n  no exception was thrown"),
-        ("ThrowsOther", "Throws failed: () => throw new FormatException(\"bad digit\")\n  expected throw new FormatException(\"bad digit\") to throw InvalidOperationException\n  it threw System.FormatException: bad digit"),
+        ("Parenthesized", "Verify failed: order.Total == 40"),
+        ("Qualified", "Verify failed: order.Total == 40"),
+        ("NamedArguments", "Verify failed: the total"),
+        ("WithMessage", "Verify failed: order.Total == 40\n  order total 30"),
+        ("PlainMessage", "Verify failed: order.Total == 40\n  the total is wrong"),
+        ("ConstMessage", "Verify failed: order.Total == 40\n  the total is wrong"),
+        ("LocalMessage", "Verify failed: order.Total == 40\n  the total is wrong"),
+        ("CheckPlainMessage", "Check failed: order.Total == 40\n  the total is wrong"),
+        ("CheckWithoutScope", "Check failed: order.Total == 40"),
+        ("ThrowsNothing", "Throws failed: () => order.ToString()\n  expected InvalidOperationException\n  no exception was thrown"),
+        ("ThrowsOther", "Throws failed: () => throw new FormatException(\"bad digit\")\n  expected InvalidOperationException\n  it threw System.FormatException: bad digit"),
         ("SingleOfTwo", "Single failed: order.Lines\n  expected one item, but found 2: [1, 2]"),
         ("SingleMatchNone", "Single failed: order.Lines, line => line > 5\n  expected one match, but found 0"),
         ("IsWrongType", "Is failed: boxed\n  expected Int32, but it was String"),
@@ -154,17 +159,29 @@ public class InterceptorSpecs
         ("IsExactlyBoxedValue", "IsExactly failed: boxedNumber\n  expected exactly Int64, but it was Int32"),
         ("NotNullReference", "NotNull failed: missing"),
         ("NotNullValue", "NotNull failed: noCount"),
-        ("ThrowsBlock", "Throws failed: () => { order.ToString(); }\n  expected () => { order.ToString(); } to throw InvalidOperationException\n  no exception was thrown"),
+        ("ThrowsBlock", "Throws failed: () => { order.ToString(); }\n  expected InvalidOperationException\n  no exception was thrown"),
     ];
 
     [VerifyTest]
-    [RowSource(nameof(Shapes))]
-    public Task Each_shape_reports_its_message_file_and_line(string method, string expected) => OutsideTheRunnersScope(() =>
+    [RowSource(nameof(Calls))]
+    public Task Each_call_reports_its_text_file_and_line(string method, string expected) => OutsideTheRunnersScope(() =>
     {
         var failure = Fail(method);
 
-        Assert.Equal(expected + $"\n  at Tests/Shapes.cs:{LineOf(method)}", failure.Message);
+        Assert.Equal(expected + $"\n  at Shapes.cs:{LineOf(method)}", failure.Message);
     });
+
+    [VerifyTest]
+    public void No_call_gets_an_interceptor_with_tier_3_off_or_on()
+    {
+        foreach (var rewrite in new bool?[] { false, null })
+        {
+            var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _, rewrite);
+
+            Assert.Null(Assert.Single(result.Results).Exception);
+            Assert.Empty(result.GeneratedTrees);
+        }
+    }
 
     [VerifyTest]
     public void A_check_in_a_scope_is_reported_when_the_scope_ends()
@@ -174,7 +191,7 @@ public class InterceptorSpecs
 
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
 
-        Assert.Equal($"1 check failed\n\nCheck failed: order.Total == 40\n  expected order.Total to equal 40\n  at Tests/Shapes.cs:{LineOf("CheckWithoutScope")}", failure.Message);
+        Assert.Equal($"1 check failed\n\nCheck failed: order.Total == 40\n  at Shapes.cs:{LineOf("CheckWithoutScope")}", failure.Message);
     }
 
     [VerifyTest]
@@ -182,15 +199,15 @@ public class InterceptorSpecs
     {
         var failure = Fail("MultiLine");
 
-        Assert.EndsWith($"\n  expected order.Total to equal 40\n  at Tests/Shapes.cs:{LineOf("MultiLine")}", failure.Message);
+        Assert.EndsWith($"\n  at Shapes.cs:{LineOf("MultiLine")}", failure.Message);
     }
 
     [VerifyTest]
-    public void An_operand_on_several_lines_gives_no_shape_line()
+    public void An_operand_on_several_lines_is_shown_as_written()
     {
         var failure = Fail("MultiLineOperand");
 
-        Assert.Equal($"Verify failed: present == @\"y\nz\"\n  at Tests/Shapes.cs:{LineOf("MultiLineOperand")}", failure.Message);
+        Assert.Equal($"Verify failed: present == @\"y\nz\"\n  at Shapes.cs:{LineOf("MultiLineOperand")}", failure.Message);
     }
 
     [VerifyTest]
@@ -199,18 +216,18 @@ public class InterceptorSpecs
         var failure = Fail("ThrowsTypeParameter");
 
         var line = Array.FindIndex(Source.Split('\n'), line => line.Contains("Throws<TException>", StringComparison.Ordinal)) + 1;
-        Assert.Equal($"Throws failed: () => {{ }}\n  expected InvalidOperationException\n  no exception was thrown\n  at Tests/Shapes.cs:{line}", failure.Message);
+        Assert.Equal($"Throws failed: () => {{ }}\n  expected InvalidOperationException\n  no exception was thrown\n  at Shapes.cs:{line}", failure.Message);
     }
 
     [VerifyTest]
-    public async Task ThrowsAsync_reports_its_message_file_and_line()
+    public async Task ThrowsAsync_reports_its_text_file_and_line()
     {
         var task = (Task)Cases.Value.GetMethod("ThrowsAsyncNothing")!.Invoke(null, null)!;
 
         var failure = await Assert.ThrowsAsync<VerifyException>(() => task);
 
         Assert.Equal(
-            $"ThrowsAsync failed: () => Task.Delay(1)\n  expected Task.Delay(1) to throw TimeoutException\n  no exception was thrown\n  at Tests/Shapes.cs:{LineOf("ThrowsAsyncNothing")}",
+            $"ThrowsAsync failed: () => Task.Delay(1)\n  expected TimeoutException\n  no exception was thrown\n  at Shapes.cs:{LineOf("ThrowsAsyncNothing")}",
             failure.Message);
     }
 
@@ -228,19 +245,26 @@ public class InterceptorSpecs
     }
 
     [VerifyTest]
-    public void Each_file_gets_one_interceptor_file()
+    public void Each_file_with_a_VerifyEquivalent_call_gets_one_interceptor_file()
     {
-        var other = """
+        var first = """
             using static VerificationGlue.VerifySyntax;
-            static class Other { static void M() => Verify(1 + 1 == 2); }
+            static class First { static void M() { VerifyEquivalent(1, 1); CheckEquivalent(2, 2); Verify(1 + 1 == 2); } }
             """;
-        var compilation = GeneratorHarness.Compilation((Path, Source), ("/repo/Project/Other.cs", other), ("/repo/Project/None.cs", "class None { }"));
+        var second = """
+            using static VerificationGlue.VerifySyntax;
+            static class Second { static void M() => VerifyEquivalent("a", "a"); }
+            """;
+        var compilation = GeneratorHarness.Compilation(
+            (Path, Source), ("/repo/Project/First.cs", first), ("/repo/Project/Second.cs", second), ("/repo/Project/None.cs", "class None { }"));
 
         var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _);
 
         Assert.Equal(
-            ["Other.", "Shapes."],
-            result.GeneratedTrees.Select(tree => System.IO.Path.GetFileName(tree.FilePath)).Select(name => name[..(name.IndexOf('.') + 1)]).Order());
+            ["First.Interceptors.g.cs", "Second.Interceptors.g.cs"],
+            result.GeneratedTrees.Select(tree => System.IO.Path.GetFileName(tree.FilePath)).Select(name => Regex.Replace(name, @"\.[0-9a-f]{8}\.", ".")).Order());
+        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.Contains("First.", StringComparison.Ordinal)).ToString();
+        Assert.Equal(2, interceptors.Split("[global::System.Runtime.CompilerServices.InterceptsLocation(").Length - 1);
     }
 
     [VerifyTest]
@@ -312,7 +336,7 @@ public class InterceptorSpecs
     [Row("/repo/Project/A.cs", "", "A.cs")]
     public void Paths_are_relative_to_the_project(string path, string projectDirectory, string expected)
     {
-        Assert.Equal(expected, InterceptorEmitter.DisplayPath(path, projectDirectory));
+        Assert.Equal(expected, GeneratedFiles.DisplayPath(path, projectDirectory));
     }
 
     // VerificationGlue.Tests runs each test inside a VerifyScope, and CheckWithoutScope needs none.

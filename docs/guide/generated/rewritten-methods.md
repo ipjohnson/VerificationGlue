@@ -121,4 +121,4 @@ namespace VerificationGlue.Generated
 <sup><a href='/test/VerificationGlue.Generator.Specs/Snapshots/GeneratedCodeSpecs.Redirects_for_the_messages_sample.verified.txt#L1-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Redirects_for_the_messages_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs` runs the generator on the sample file and fails when its output differs from these snapshots. The [tier 2 page](interceptors.md) shows the interceptors that every other call gets.
+`test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs` runs the generator on the sample file and fails when its output differs from these snapshots. The [interceptors page](interceptors.md) shows the other interceptors the generator writes.

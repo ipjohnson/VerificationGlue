@@ -246,7 +246,7 @@ This test makes a check fail on purpose and checks its message:
 <a id='snippet-failure-in-xunit'></a>
 ```cs
 [Fact]
-public void A_failure_names_the_shape_file_and_line()
+public void A_failure_names_the_text_file_and_line()
 {
     var order = new Order(Id: 7, Total: 40);
 
@@ -254,40 +254,22 @@ public void A_failure_names_the_shape_file_and_line()
 
     Verify(failure.Message == """
         Verify failed: order.Total == 30
-          expected order.Total to equal 30
           at OrderTests.cs:35
         """);
 }
 ```
-<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L29-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-failure-in-xunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L29-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-failure-in-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The first line names the call and shows the source text of its argument. The next line describes the failure from the shape of the condition. The last line gives the file, relative to the project directory, and the line of the call. A `Verify` call with a message adds the message before the file and line.
+The first line names the call and shows the source text of its argument. The last line gives the file name and the line of the call. A `Verify` call with a message adds the message before the file and line. A call written on several lines reports the line where it starts. The compiler passes the text, the file and the line through `[CallerArgumentExpression]`, `[CallerFilePath]` and `[CallerLineNumber]`, so no code is generated for the call.
 
-The generator picks the second line from the shape of the condition:
+A `Throws`, `ThrowsAsync`, `ThrowsExactly` or `ThrowsExactlyAsync` failure adds the expected type, such as `expected InvalidOperationException`, and a line that says what happened: `no exception was thrown`, or the type and message of the exception that was thrown. That exception is also the `InnerException` of the `VerifyException`. `ThrowsExactly<T>` names both types when the call throws a type derived from `T`: `expected exactly T, but U was thrown`.
 
-| Condition | Second line |
-|---|---|
-| `x != null`, `x is not null`, `x is { }` | `x can not be null` |
-| `x == null`, `x is null` | `expected x to be null` |
-| `a == b` | `expected a to equal b` |
-| `a != b` | `expected a to not equal b` |
-| `a < b`, `a <= b`, `a > b`, `a >= b` | `expected a to be less than b`, `to be at most b`, `to be greater than b`, `to be at least b` |
-| `x is T`, `x is T name` | `expected x to be of type T` |
-| `x is { Total: > 50 }` and other patterns | `expected x to match { Total: > 50 }` |
-| `!x` | `expected x to be false` |
-| A call that returns `bool` | `expected call to return true` |
-| `Throws<T>(() => call)`, `ThrowsAsync<T>(() => call)` | `expected call to throw T` |
-| `ThrowsExactly<T>(() => call)`, `ThrowsExactlyAsync<T>(() => call)` | `expected call to throw exactly T`, or `expected exactly T, but U was thrown` when the call throws a type `U` derived from `T` |
-| Any other condition, or an operand written on several lines | No second line. The first line already shows the source text. |
-
-A `Throws`, `ThrowsAsync`, `ThrowsExactly` or `ThrowsExactlyAsync` failure adds a line that says what happened: `no exception was thrown`, or the type and message of the exception that was thrown. That exception is also the `InnerException` of the `VerifyException`.
-
-[`InterceptorSpecs.cs`](../../test/VerificationGlue.Generator.Specs/InterceptorSpecs.cs) runs every row of the table. [Generated interceptors](generated/interceptors.md) shows the code the generator writes for the xunit sample.
+[`DirectCallSpecs.cs`](../../test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs) checks the message of each kind of call. The [messages page](messages.md#what-replaced-the-tier-2-shapes) lists the lines that earlier versions added for the shape of a condition, and what replaced each one.
 
 ## Native AOT
 
-The file, the line and the second line are fixed at compile time, so a Native AOT build reports the same message. This holds even though stack traces under Native AOT carry no file or line.
+The compiler fixes the text, the file and the line at compile time, so a Native AOT build reports the same message. This holds even though stack traces under Native AOT carry no file or line.
 
 <!-- snippet: verify-under-native-aot -->
 <a id='snippet-verify-under-native-aot'></a>
@@ -303,7 +285,7 @@ Console.WriteLine(failure.Message);
 
 ## Without the generator
 
-When the generator does not run, `Verify` still fails with the source text of the condition, the file name and the line. The compiler passes the file and line, so they are there under Native AOT too. The message has no line for the shape of the condition:
+When the generator does not run, `Verify` gives the same message as with it, because the message needs no generated code:
 
 <!-- snippet: tier-1-message -->
 <a id='snippet-tier-1-message'></a>

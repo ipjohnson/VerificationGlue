@@ -2,7 +2,7 @@
 
 # VerificationGlue
 
-Checks for .NET tests whose failure messages name the file, the line and the shape of the condition, and with tier 3 on, the value of each part. They work under xunit, NUnit, MSTest, TUnit and plain application code, and give the same message under Native AOT.
+Checks for .NET tests whose failure messages name the condition, the file and the line, and with tier 3 on, the value of each part. They work under xunit, NUnit, MSTest, TUnit and plain application code, and give the same message under Native AOT.
 
 ## Install
 
@@ -43,11 +43,10 @@ public async Task Checkout_reports_an_empty_cart()
 <sup><a href='/samples/VerifyInXunit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A failed `Verify(order.Total == 30)` in a test gives the shape of the condition, in any test framework:
+A failed `Verify(order.Total == 30)` in a test gives the condition, the file and the line, in any test framework:
 
 ```text
 Verify failed: order.Total == 30
-  expected order.Total to equal 30
   at OrderTests.cs:35
 ```
 

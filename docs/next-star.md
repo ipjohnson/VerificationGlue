@@ -143,7 +143,7 @@ Each part is one thing a user or an agent can do.
 
 These go when the fluent checks and the record replace them. Open decision 3 holds the timing.
 
-- The tier 2 interceptor for each call, and the tier 3 copy of each method with its redirects.
+- The tier 2 interceptor for each call, which is gone, and the tier 3 copy of each method with its redirects.
 - The rule that a class must be `partial` to get values, and the table of which host gets which tier.
 - `__Verified` in stack frames, and the IDE debugging checks that tier 3 needed.
 - Most of `src/VerificationGlue.Generator` and the analyzers that repeat its rewrite. The comparers for `VerifyEquivalent` stay, because they are written for each type.
@@ -378,7 +378,7 @@ Goal 1 overlaps the open Verify plan. Its phases for comparisons, for the migrat
 
 1. **Ship 1.0.0 on MTP 2.5, and 2.0.0 on MTP 3?** Recommended: yes. The product builds and passes on MTP 2.5.3 with no source change. The other choices are to wait for MTP 3, or to give `VerificationGlue` and `VerificationGlue.Mocks` their own version and release them alone.
 2. **Whose names do the fluent checks take?** Decided by the owner on 2026-12-03: FluentAssertions' names, `Should()` and its calls. It is the fluent style with the most downloads, 834 million against 147 million for Shouldly on 2026-12-02, and agents already write it. The mocks took NSubstitute's syntax for the same reason. The checks match names only and copy no FluentAssertions code or documentation, as [Names, not code](design/fluent-checks.md#names-not-code) sets out. On the same day the owner removed `Verify(() => ...)` and `Check(() => ...)`.
-3. **When does per-call generation go?** Recommended: tier 2 moves to caller-info attributes as soon as the record of step 3 exists. Tier 3 returns to opt-in at the same time and is removed in the major version that ships the fluent checks. The other choice is to keep tier 3 as an opt-in feature for good.
+3. **When does per-call generation go?** The owner decided the tier 2 part on 2026-12-03: tier 2 is replaced by caller-info attributes, and the generator writes no interceptor for each check. Recommended for the rest: tier 3 returns to opt-in and is removed in the major version that ships the fluent checks. The other choice is to keep tier 3 as an opt-in feature for good.
 4. **Does `Verify(condition)` ever get automatic values again?** Recommended: not in this star. Two ways exist if users ask. Rewriting the compiled assembly cost 1.5 CPU seconds in a probe and is not source generation. Copies written only for failed tests, on a second build, reuse today's code and lose a failure that does not repeat.
 5. **What does `Track` do with no test running?** Recommended: throw, with a message that says so. A call that does nothing hides a missing value until the failure where it was wanted.
 6. **Build the search engine or adopt one?** Recommended: decide after the spike of step 9, with the surface ours in either case.

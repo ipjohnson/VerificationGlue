@@ -27,11 +27,9 @@ The test fails with:
 2 checks failed
 
 Check failed: order.Total == 40
-  expected order.Total to equal 40
   at CheckMessages.cs:16
 
 Check failed: order.Shipping == "express"
-  expected order.Shipping to equal "express"
   at CheckMessages.cs:17
 ```
 

@@ -19,58 +19,52 @@ public sealed partial class HelperChecks
 
         Verify(direct?.Message == """
             Verify failed: total == 40
-              expected total to equal 40
-              at HelperChecks.cs:86
+              at HelperChecks.cs:80
               called from HelperChecks.cs:13
             """);
 
         var nested = Throws<VerifyException>(() => CheckOrder(35));
         Verify(nested.Message == """
             Verify failed: total == 40
-              expected total to equal 40
-              at HelperChecks.cs:86
-              called from HelperChecks.cs:92
-              called from HelperChecks.cs:27
+              at HelperChecks.cs:80
+              called from HelperChecks.cs:86
+              called from HelperChecks.cs:26
             """);
 
         var later = await ThrowsAsync<VerifyException>(() => CheckLaterAsync(35));
         Verify(later.Message == """
             Verify failed: total == 40
-              expected total to equal 40
-              at HelperChecks.cs:99
-              called from HelperChecks.cs:36
+              at HelperChecks.cs:93
+              called from HelperChecks.cs:34
             """);
 
         var each = Throws<VerifyException>(() => new List<int> { 40, 35 }.ForEach(total => CheckTotal(total)));
         Verify(each.Message == """
             Verify failed: total == 40
-              expected total to equal 40
-              at HelperChecks.cs:86
-              called from HelperChecks.cs:44
+              at HelperChecks.cs:80
+              called from HelperChecks.cs:41
             """);
 
         var own = Throws<VerifyException>(() => new HelperChecks().CheckOwnTotal(35));
         Verify(own.Message == """
             Verify failed: total == 40
-              expected total to equal 40
-              at HelperChecks.cs:103
-              called from HelperChecks.cs:52
+              at HelperChecks.cs:97
+              called from HelperChecks.cs:48
             """);
 
         // Tier 3: the call runs the rewritten copy of CallFromCopy, which no interceptor reaches.
         var copied = Throws<VerifyException>(() => CallFromCopy());
         Verify(copied.Message == """
             Verify failed: total == 40
-              expected total to equal 40
-              at HelperChecks.cs:86
-              called from HelperChecks.cs:80
+              at HelperChecks.cs:80
+              called from HelperChecks.cs:74
             """);
 
         // A helper call that ended adds no line to a later failure.
         var after = Throws<VerifyException>(() => Fail("after the helpers"));
         Verify(after.Message == """
             Fail: after the helpers
-              at HelperChecks.cs:70
+              at HelperChecks.cs:64
             """);
     }
 

@@ -17,8 +17,8 @@
 #      gives two rows. The Native AOT binary runs every test, lists them, runs one test and one of those
 #      rows by UID and writes TRX, and the script records how long the runs take;
 #   3. samples/VerifyAot, which references only VerificationGlue, publishes under Native AOT with
-#      warnings as errors and runs. It checks that each message has its shape, file and line, at tier 2
-#      and, for its [Verify] methods, at tier 3. The JIT build then runs the same checks.
+#      warnings as errors and runs. It checks that each message has its text, file and line at tier 1
+#      and, for its [Verify] methods, its values at tier 3. The JIT build then runs the same checks.
 #      samples/VerifyAotWithoutGenerator removes the VerificationGlue generator, publishes and runs the
 #      same way, and checks that each failure still names its file and line, on Native AOT and the JIT;
 #   4. samples/MocksAot, which references VerificationGlue.Mocks and Microsoft.Extensions.Logging.Abstractions,

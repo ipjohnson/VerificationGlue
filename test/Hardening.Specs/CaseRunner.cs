@@ -15,7 +15,7 @@ public enum Classification
     /// <summary>The form kept plain C# behavior under the tier it expects.</summary>
     Passed,
 
-    /// <summary>The form kept plain C# behavior under the tier 2 fallback that a documented rule gives it.</summary>
+    /// <summary>The form kept plain C# behavior under the tier 1 fallback that a documented rule gives it.</summary>
     Fallback,
 
     Mismatch,
@@ -129,7 +129,7 @@ public static class CaseRunner
         var actual = Observe(expression, probe, Outcome(thrown, failures));
         var expected = Forms.Expect(form, expression);
         var site = batch.Source.Site(expression.Name, form);
-        var ran = TierOf(probe.Evaluator, batch.IsIntercepted(site));
+        var ran = TierOf(probe.Evaluator);
         var (kind, detail) = Compare(baseline, actual, expected, ran, message, check, asserted, site.Line);
         if (kind == "tier")
         {
@@ -183,7 +183,7 @@ public static class CaseRunner
             return $"the first line is '{lines[0]}', not '{first}'";
         }
 
-        // Tier 1 and tier 2 both end with the location, so only the values tell tier 3 apart.
+        // Both tiers end with the location, so only the values tell tier 3 apart.
         var location = $"  at Cases.cs:{line}";
         var values = lines.Any(text => text.Contains(" → ", StringComparison.Ordinal));
         if (values != (ran == Tier.Tier3))
@@ -196,10 +196,9 @@ public static class CaseRunner
 
     /// <summary>
     /// The tier that ran, from the frame that made the first probe call. A tier 3 copy is a method named
-    /// <c>{Name}__Verified</c>, and a lambda or local function inside it gives tier 2 messages. Elsewhere
-    /// the call gives tier 2 when an interceptor replaced it, and tier 1 when none did.
+    /// <c>{Name}__Verified</c>. A lambda or local function inside it, and any other method, gives tier 1.
     /// </summary>
-    public static Tier? TierOf((string Type, string Method)? evaluator, bool intercepted)
+    public static Tier? TierOf((string Type, string Method)? evaluator)
     {
         if (evaluator is not var (type, method))
         {
@@ -214,12 +213,7 @@ public static class CaseRunner
             name = stateMachine.Success ? stateMachine.Groups[1].Value : nested;
         }
 
-        if (Regex.IsMatch(name, @"^\w+__Verified$"))
-        {
-            return Tier.Tier3;
-        }
-
-        return name.Contains("__Verified", StringComparison.Ordinal) || intercepted ? Tier.Tier2 : Tier.Tier1;
+        return Regex.IsMatch(name, @"^\w+__Verified$") ? Tier.Tier3 : Tier.Tier1;
     }
 
     private static Observation Observe(ExpressionCase expression, Probe probe, string outcome)
