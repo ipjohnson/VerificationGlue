@@ -72,7 +72,8 @@ public interface ITestDataSource
 
 /// <summary>
 /// One row from an <see cref="ITestDataSource"/>. A row whose values are all primitives, strings or enums
-/// takes its test ID from its values. Set <see cref="Key"/> for any other row.
+/// takes its test ID from its values. Set <see cref="Key"/> for any other row. <see cref="DisplayName"/>,
+/// <see cref="Skip"/> and <see cref="Traits"/> apply to this row and no other, and never change its ID.
 /// </summary>
 public sealed class TestRow
 {
@@ -88,6 +89,24 @@ public sealed class TestRow
     /// removes or reorders rows. When it is set, the test ID comes from it rather than from the values.
     /// </summary>
     public string? Key { get; init; }
+
+    /// <summary>
+    /// The name a test explorer shows for this row, in place of the name that the test's
+    /// <see cref="ITestNameFormatter"/> writes. Null for that name.
+    /// </summary>
+    public string? DisplayName { get; init; }
+
+    /// <summary>
+    /// Why this row is skipped, or null when it runs. A skipped row is reported as skipped with this
+    /// reason before the runner creates any scope for it. The other rows of the test run.
+    /// </summary>
+    public string? Skip { get; init; }
+
+    /// <summary>
+    /// Traits of this row. They add to the <c>[Trait]</c> attributes of the class and the method for this
+    /// row only, so a trait filter can select one row.
+    /// </summary>
+    public IReadOnlyList<KeyValuePair<string, string>> Traits { get; init; } = [];
 }
 
 /// <summary>The test method whose rows an <see cref="ITestDataSource"/> returns.</summary>
@@ -168,6 +187,7 @@ internal static class RowExpansion
         var rows = new List<TestDescriptor>();
         var keys = new HashSet<string>(StringComparer.Ordinal);
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
+        var firsts = new Dictionary<string, TestRow>(StringComparer.Ordinal);
         for (var position = 0; position < sources.Count; position++)
         {
             var source = sources[position];
@@ -195,6 +215,14 @@ internal static class RowExpansion
                     }
                     else if (ValueIdentity(row.Values) is { } values)
                     {
+                        if (firsts.TryGetValue(values, out var first) && !SameMetadata(first, row))
+                        {
+                            throw new TestDataSourceException(
+                                $"Row {index} of the data source {name} of {test.Uid} has the values of an earlier row but a different DisplayName, Skip or Traits. " +
+                                "Identical rows are told apart by their order, so their test IDs would not always select the same row. Give each row a TestRow.Key, or keep one of them.");
+                        }
+
+                        firsts.TryAdd(values, row);
                         var occurrence = occurrences.TryGetValue(values, out var count) ? count + 1 : 1;
                         occurrences[values] = occurrence;
                         identity = values + (occurrence > 1 ? "#" + occurrence.ToString(CultureInfo.InvariantCulture) : "");
@@ -210,7 +238,7 @@ internal static class RowExpansion
                             "Give each row a key, or declare that the source returns the same rows in the same order in every process (DeterministicReplay), so that a test ID always selects the same row.");
                     }
 
-                    rows.Add(test.WithRow(test.Uid + identity, row.Values.ToArray()));
+                    rows.Add(test.WithRow(test.Uid + identity, row.Values.ToArray(), row.DisplayName, row.Skip, [.. row.Traits ?? []]));
                     index++;
                 }
             }
@@ -251,7 +279,21 @@ internal static class RowExpansion
                     $"Row {index} of the data source {name} of {test.Uid} gives {DefaultNameFormatter.FormatValue(value)} ({value?.GetType().FullName ?? "null"}) for the parameter '{parameters[i].Name}' of type {parameters[i].TypeName}.");
             }
         }
+
+        foreach (var trait in row.Traits ?? [])
+        {
+            if (string.IsNullOrEmpty(trait.Key) || trait.Value is null)
+            {
+                throw new TestDataSourceException(
+                    $"Row {index} of the data source {name} of {test.Uid} has a trait with {(string.IsNullOrEmpty(trait.Key) ? "no name" : "a null value")}. Each trait of a TestRow needs a name and a value.");
+            }
+        }
     }
+
+    private static bool SameMetadata(TestRow first, TestRow second) =>
+        first.DisplayName == second.DisplayName &&
+        first.Skip == second.Skip &&
+        (first.Traits ?? []).SequenceEqual(second.Traits ?? []);
 
     private static string Name(ITestDataSource source) => source is IRowSourceName named ? named.Name : source.GetType().Name;
 

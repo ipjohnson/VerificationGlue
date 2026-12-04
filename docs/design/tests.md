@@ -57,7 +57,7 @@ The MTP 3 previews are published only on the dnceng `test-tools` feed. The repos
 | Attribute | Placement | Meaning |
 |---|---|---|
 | `[VerifyTest]` | Method | A test. Carries `[VerifyRewrite]`, making eligible bodies candidates for rewriting when tier 3 is enabled. |
-| `[Row(params object?[])]` | Method, many | One data row. Types are checked at compile time. |
+| `[Row(params object?[])]` | Method, many | One data row. Types are checked at compile time. `DisplayName`, `Skip` and `Traits` apply to that row only. |
 | `[RowSource(nameof(Member), arguments...)]` | Method | A static member returning rows, of the test class or of `MemberType`. A method gets the arguments. The call is generated and typed. |
 | `[Container<T>]` | Assembly, class, method | The container for these tests. `Scope = Test` (default), `Class` or `Assembly`. The generator writes `T.BuildAsync` into the test's `TestContainerBinding` when `T` implements `ITestContainerBootstrap`. |
 | `[NameFormatter<T>] where T : ITestNameFormatter` | Assembly, class, method | Display names |
@@ -269,7 +269,7 @@ A provider or the container that throws while it resolves a parameter fails the 
 
 ## Data rows
 
-- `[Row(...)]` emits one descriptor per row with literal arguments. A type mismatch is build error VGT0002.
+- `[Row(...)]` emits one descriptor per row with literal arguments. A type mismatch is build error VGT0002. A row's `DisplayName` goes to the descriptor's `displayName`, its `Traits` follow the test's traits, and its `Skip` is the first skip condition. A `TestRow` from a runtime source carries the same through `TestDescriptor.WithRow`.
 - `[RowSource(nameof(X))]` emits a typed call to `X`, of the test class or of `MemberType`, with the attribute's arguments each cast to its parameter type. `X` returns `IEnumerable<(T1, T2, ...)>` or `IAsyncEnumerable<...>`. Rows are expanded at discovery and use the stable-key or explicit deterministic-replay identity contract above.
 - Any attribute implementing `ITestDataSource` works the same way.
 - A source that yields zero rows fails the test. It does not pass silently.

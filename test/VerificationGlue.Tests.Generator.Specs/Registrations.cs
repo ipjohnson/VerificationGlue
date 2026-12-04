@@ -120,6 +120,18 @@ internal static class Registrations
             .ToArray();
     }
 
+    /// <summary>The ID of each emitted test and its traits, each as <c>Name=Value</c> and joined with <c>", "</c>, in registration order.</summary>
+    public static (string Uid, string Traits)[] Traits(string source)
+    {
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
+        var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
+        return Expand(assembly)
+            .Select(descriptor => (
+                (string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!,
+                string.Join(", ", ((IEnumerable<KeyValuePair<string, string>>)descriptorType.GetProperty("Traits")!.GetValue(descriptor)!).Select(trait => trait.Key + "=" + trait.Value))))
+            .ToArray();
+    }
+
     /// <summary>The ID of each emitted test and its <c>IsExplicit</c>, in registration order.</summary>
     public static (string Uid, bool IsExplicit)[] Explicit(string source)
     {

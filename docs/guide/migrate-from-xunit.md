@@ -75,6 +75,8 @@ The package makes the project a test application, so the project needs no `Outpu
 |---|---|
 | `[Fact]` | `[VerifyTest]` |
 | `[Theory]` with `[InlineData]` | `[VerifyTest]` with `[Row]` |
+| `[InlineData(..., Skip = reason, TestDisplayName = name, Traits = ["Name", "Value"])]` | `[Row(..., Skip = reason, DisplayName = name, Traits = new[] { "Name=Value" })]` |
+| `TheoryDataRow` with `Skip`, `TestDisplayName` or `Traits` | `TestRow` with `Skip`, `DisplayName` or `Traits`, from an `ITestDataSource` |
 | `[MemberData]` returning `TheoryData` | `[RowSource]` returning tuples |
 | `[MemberData(nameof(X.Cases), MemberType = typeof(X))]` | `[RowSource(nameof(X.Cases), MemberType = typeof(X))]` |
 | `[MemberData(nameof(Cases), 10, "a")]` | `[RowSource(nameof(Cases), 10, "a")]` |

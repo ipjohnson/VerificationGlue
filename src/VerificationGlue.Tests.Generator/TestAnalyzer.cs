@@ -74,10 +74,14 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 var compilation = symbol.Compilation;
                 foreach (var row in RowReader.Read(method, compilation))
                 {
+                    var rowLocation = row.Attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
                     if (row.Error is not null)
                     {
-                        var rowLocation = row.Attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
                         symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.RowMismatch, rowLocation, method.Name, row.Error));
+                    }
+                    else if (row.SharedUid is { } sharedUid)
+                    {
+                        uids.Add((sharedUid, rowLocation));
                     }
                 }
 

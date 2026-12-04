@@ -318,6 +318,42 @@ public class AnalyzerSpecs
     }
 
     [VerifyTest]
+    public async Task Identical_rows_with_a_different_display_name_skip_or_traits_report_VGT0001(CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                [Row(2, 10)]
+                [Row(2, 10, DisplayName = "a small order")]
+                [Row(3, 10, Skip = "not decided")]
+                [Row(3, 10, Skip = "not decided")]
+                [Row(4, 10, Traits = new[] { "Size=Small" })]
+                [Row(4, 10, Traits = new[] { "Size=Large" })]
+                public void Totals(int qty, int price) { }
+            }
+            """);
+
+        Assert.Equal(
+            [
+                ("[Row(2, 10)]", "OrderTests.Totals(System.Int32,System.Int32)#row(System.Int32:2,System.Int32:10)"),
+                ("[Row(2, 10, DisplayName = \"a small order\")]", "OrderTests.Totals(System.Int32,System.Int32)#row(System.Int32:2,System.Int32:10)"),
+                ("[Row(4, 10, Traits = new[] { \"Size=Small\" })]", "OrderTests.Totals(System.Int32,System.Int32)#row(System.Int32:4,System.Int32:10)"),
+                ("[Row(4, 10, Traits = new[] { \"Size=Large\" })]", "OrderTests.Totals(System.Int32,System.Int32)#row(System.Int32:4,System.Int32:10)"),
+            ],
+            diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).Select(diagnostic =>
+            {
+                Assert.Equal("VGT0001", diagnostic.Id);
+                var message = diagnostic.GetMessage();
+                return (
+                    "[" + diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan) + "]",
+                    message.Substring("The test ID '".Length, message.IndexOf("' is also", StringComparison.Ordinal) - "The test ID '".Length));
+            }));
+    }
+
+    [VerifyTest]
     [Row("[Row(\"two\", 10)]", "gives \"two\" (string) for the parameter 'qty' of type int")]
     [Row("[Row(2.5, 10)]", "gives 2.5 (double) for the parameter 'qty' of type int")]
     [Row("[Row(2, 10L)]", "gives 10 (long) for the parameter 'price' of type int")]
@@ -325,6 +361,9 @@ public class AnalyzerSpecs
     [Row("[Row(2, 10, \"note\", 4)]", "has 4 values, but the method has 3 parameters")]
     [Row("[Row]", "has no values")]
     [Row("[Row(300, 10)]", "gives 300 (int) for the parameter 'qty' of type byte")]
+    [Row("[Row(2, 10, Traits = new[] { \"Slow\" })]", "has the trait \"Slow\", which is not written \"Name=Value\"")]
+    [Row("[Row(2, 10, Traits = new[] { \"=Slow\" })]", "has the trait \"=Slow\", which is not written \"Name=Value\"")]
+    [Row("[Row(2, 10, Traits = new string?[] { null })]", "has the trait null, which is not written \"Name=Value\"")]
     public async Task A_row_that_does_not_match_its_parameters_reports_VGT0002(string row, string reason, CancellationToken cancellationToken)
     {
         var type = row.Contains("300", StringComparison.Ordinal) ? "byte" : "int";

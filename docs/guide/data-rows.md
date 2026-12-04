@@ -42,7 +42,7 @@ public void Discounts(string code, int expected, ITestOutput output)
     Verify(Pricing.Discounted(100, code) == expected);
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L27-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-and-other-parameters' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L39-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-and-other-parameters' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The display name lists only the values from the row: `Discounts(code: "SAVE10", expected: 90)`.
@@ -75,6 +75,49 @@ dotnet run --project TestsDataRows -- --filter-uid "TestsDataRows.PricingTests.T
 
 Only that row runs. Its container is built and disposed, and the other rows build nothing.
 
+## A row's own name, skip reason and traits
+
+A `[Row]` takes three named properties. Each applies to that row only, and the other rows of the test are not affected:
+
+<!-- snippet: tests-row-metadata -->
+<a id='snippet-tests-row-metadata'></a>
+```cs
+[VerifyTest]
+[Row(2, 10, DisplayName = "a small order")]
+[Row(0, 10, Skip = "zero quantity is not decided yet")]
+[Row(500, 10, Traits = new[] { "Size=Bulk" })]
+public void Charges(int qty, int price) => Verify(Pricing.Total(qty, price) > 0);
+```
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L27-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-metadata' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+- `DisplayName` is the name a test explorer and the TRX report show for the row. It replaces the name that the test's name formatter writes, so the first row shows as `a small order`.
+- `Skip` is the reason the row is skipped. The runner reports the row as skipped with this reason before it creates any scope or container for it. The other rows run.
+- `Traits` adds traits to the row, each written `"Name=Value"`. They add to the `[Trait]` attributes of the class and the method, so a trait filter can select one row. `--vg-filter "trait:Size=Bulk"` or `--filter "Size=Bulk"` runs only the third row. A trait without `=` or without a name fails the build with [VGT0002](../diagnostics/VGT0002.md).
+
+None of the three is part of the test ID. A row keeps its ID when you add, change or remove its display name, skip reason or traits. Two rows with the same values and a different display name, skip reason or traits fail the build with [VGT0001](../diagnostics/VGT0001.md), because only their order would tell their IDs apart. Keep one of the rows.
+
+A `TestRow` from a [data source attribute](#rows-from-a-data-source-attribute) has the same three properties. Its `Traits` is a list of name and value pairs:
+
+<!-- snippet: tests-test-row-metadata -->
+<a id='snippet-tests-test-row-metadata'></a>
+```cs
+/// <summary>Gives one row per region. Each row sets one of DisplayName, Skip and Traits.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class RegionsAttribute : Attribute, ITestDataSource
+{
+    public async IAsyncEnumerable<TestRow> GetRowsAsync(TestDataContext context)
+    {
+        await Task.Yield();
+        yield return new TestRow("eu") { DisplayName = "ships to Europe" };
+        yield return new TestRow("mars") { Skip = "no route to mars yet" };
+        yield return new TestRow("us") { Traits = [new("Market", "Home")] };
+    }
+}
+```
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L117-L130' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-test-row-metadata' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
 ## Rows from a member
 
 `[RowSource(nameof(Member))]` takes the rows from a static member of the test class. The member is a method, a property or a field. A method takes no arguments unless the attribute passes them, as [the next section](#rows-from-another-type-with-arguments) shows. The member returns `IEnumerable<T>` or `IAsyncEnumerable<T>`, where `T` is a tuple of the values of the method's first parameters:
@@ -92,7 +135,7 @@ public static IEnumerable<(int Qty, int Price, int Expected)> Orders() =>
 [RowSource(nameof(Orders))]
 public void Order_totals(int qty, int price, int expected) => Verify(Pricing.Total(qty, price) == expected);
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L38-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L50-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The runner reads the member at discovery, and each row is its own test, as with `[Row]`. The generator writes a typed call to the member, so the call needs no reflection. A member with a single value per row can return `IEnumerable<int>` or any other element type instead of a tuple.
@@ -129,7 +172,7 @@ public partial class WarehouseTests
     public void Splits_bulk_orders(int qty, int price) => Verify(qty > 100);
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L57-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-shared' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L69-L92' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-shared' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Each class gets its own rows: `Bills_large_orders` runs with `Above(10)`, and `Splits_bulk_orders` runs with `Above(100)`. The type can be a static class. The generator writes a typed call such as `OrderCases.Above(10)`, so the call needs no reflection and works under Native AOT.
@@ -140,7 +183,7 @@ The arguments are not part of a row's test ID, which comes from the row's values
 
 ## Rows from a data source attribute
 
-An attribute that implements `ITestDataSource` gives rows to the method it is placed on. `GetRowsAsync` returns a `TestRow` for each row. A `TestRow` holds the values of the method's first parameters and an optional `Key`:
+An attribute that implements `ITestDataSource` gives rows to the method it is placed on. `GetRowsAsync` returns a `TestRow` for each row. A `TestRow` holds the values of the method's first parameters, an optional `Key`, and the optional [display name, skip reason and traits](#a-rows-own-name-skip-reason-and-traits) of the row:
 
 <!-- snippet: tests-data-source -->
 <a id='snippet-tests-data-source'></a>
@@ -159,7 +202,7 @@ public sealed class CustomersAttribute : Attribute, ITestDataSource
     }
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L89-L103' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L101-L115' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Put the attribute on a test method:
@@ -171,7 +214,7 @@ Put the attribute on a test method:
 [Customers]
 public void Earns_points(Customer customer) => Verify(customer.Points >= 0);
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L50-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source-usage' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L62-L66' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source-usage' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `TestDataContext` names the test method and its parameters, and carries a cancellation token. [Extending VerificationGlue.Tests](extending.md#data-sources) describes the interface.
@@ -195,6 +238,8 @@ The runner never selects different data in place of a row it cannot find. A sour
 - Two of its rows have the same key.
 - A row has no key, its values are not all primitives, strings or enums, and the source does not declare deterministic replay.
 - A row has more values than the method has parameters, or a value that its parameter cannot take.
+- A row has the values of an earlier row of the test but a different `DisplayName`, `Skip` or `Traits`, and neither has a key.
+- A row has a trait with no name or a null value.
 
 The test method is then reported once, under its own test ID, as failed with the reason. `--list-tests` exits with code 2. A run selects this failed result when it filters on any of the method's row IDs, so a retry whose source fails in the fresh process reports the failure and runs no row.
 
@@ -202,7 +247,7 @@ The test method is then reported once, under its own test ID, as failed with the
 
 The default name is the method name followed by each row value with its parameter name. Strings and characters are in quotes, enums have their type name, and numbers use the invariant culture. A test without rows shows the method name.
 
-To write other names, add an `ITestNameFormatter` with `[NameFormatter<T>]`. [Extending VerificationGlue.Tests](extending.md#name-formatters) shows one. The display name never changes the test ID.
+To write other names, add an `ITestNameFormatter` with `[NameFormatter<T>]`. [Extending VerificationGlue.Tests](extending.md#name-formatters) shows one. A row's `DisplayName` wins over the formatter for that row. The display name never changes the test ID.
 
 ## Next
 

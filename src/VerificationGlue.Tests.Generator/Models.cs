@@ -62,8 +62,11 @@ internal enum ReturnKind
     Awaitable,
 }
 
-/// <summary>One <c>[Row]</c> that matches its parameters: its test ID and its values as C# expressions of type <c>object?</c>.</summary>
-internal sealed record RowModel(string Uid, EquatableArray<string> Arguments);
+/// <summary>
+/// One <c>[Row]</c> that matches its parameters: its test ID, its values as C# expressions of type <c>object?</c>,
+/// and its <c>DisplayName</c>, <c>Skip</c> and <c>Traits</c>.
+/// </summary>
+internal sealed record RowModel(string Uid, EquatableArray<string> Arguments, string? DisplayName, string? Skip, EquatableArray<TraitModel> Traits);
 
 /// <summary>
 /// One <c>[VerifyTest]</c> method that the runner can call. A method with <c>[Row]</c> attributes
