@@ -159,6 +159,8 @@ The scheduler starts a test only when its schedule group has room, its `[Resourc
 
 When an instance fails to start, the test that needed it and each later test that leases from the pool fail with the failure. When the run is cancelled, the runner puts each instance back without a reset.
 
+[Lease a database for each app test](lease-a-database-for-each-app-test.md) shows a pool of databases whose connection strings reach the app of each test.
+
 ## When a fixture fails
 
 - When `StartAsync` throws, each test under the fixture's scope fails with the exception, and the runner does not start the fixture again.
