@@ -1,3 +1,4 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using static VerificationGlue.VerifySyntax;
 
@@ -30,6 +31,18 @@ public partial class AttemptTests
     {
         Log.Write($"Fails_each_attempt attempt {context.Attempt} of {context.MaxAttempts}");
         throw new InvalidOperationException($"Attempt {context.Attempt} failed.");
+    }
+
+    [VerifyTest]
+    [Retry(1)]
+    public void Fails_fluent_checks_on_each_attempt(TestContext context)
+    {
+        var attempt = context.Attempt;
+        attempt.Should().Be(0);
+        if (attempt == 1)
+        {
+            "first".Should().Be("only on attempt 1");
+        }
     }
 
     [VerifyTest]

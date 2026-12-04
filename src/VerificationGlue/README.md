@@ -59,7 +59,7 @@ A source generator in the package writes the code that records the values at com
 ## Learn more
 
 - [Getting started with Verify](../../docs/guide/getting-started-verify.md), with a section per test framework and every message shape.
-- [How tiers work and how to get values](../../docs/guide/tiers.md) and [Soft checks with Check](../../docs/guide/check.md).
+- [How tiers work and how to get values](../../docs/guide/tiers.md) and [Soft checks in a VerifyScope](../../docs/guide/check.md).
 - [Failure messages](../../docs/guide/messages.md), the real output of each kind of failure, including a failure inside a `[VerifyHelper]` method, which names each line that called it.
 - [Check values with Should()](../../docs/guide/fluent-checks.md), with failures that show the actual and the expected value.
 - [Compare two values with VerifyEquivalent](../../docs/guide/verify-equivalent.md), including arrays, lists, dictionaries and sets.

@@ -285,7 +285,7 @@ using (VerifyScope.Begin())
 
 The scope lists the failure of the first call and of the `Check`. The second call finds no difference, so it records nothing. The [messages page](messages.md#checkequivalent) shows the output from a real run.
 
-With no open scope, `CheckEquivalent` throws at once, as `VerifyEquivalent` does. [Soft checks with Check](check.md) shows how to open a scope in each test framework.
+With no open scope, `CheckEquivalent` throws at once, as `VerifyEquivalent` does. [Soft checks in a VerifyScope](check.md) shows how to open a scope in each test framework.
 
 ## Without the generator
 

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
@@ -37,29 +36,28 @@ internal readonly struct ShouldSite
 
 /// <summary>
 /// Builds the <see cref="VerifyException"/> of a failed fluent check. Its message is the <c>check</c>
-/// section of the failure record: one labelled line for each part.
+/// section of the failure record: one labelled line for each part. Each <c>Fail</c> method records the
+/// failure in the current <see cref="VerifyScope"/> and returns, or throws it when no scope is open.
+/// A check that returns after a failure gives a default <c>Which</c>.
 /// </summary>
 internal static class FluentFailure
 {
     private const int LabelWidth = 10;
 
-    /// <summary>Throws the failure of a check whose actual value is the subject.</summary>
-    [DoesNotReturn]
-    public static void Throw(ShouldSite site, string call, string actual, string expected, string because, object[]? becauseArgs, string? detail = null) =>
-        throw Create(site, call, site.Text, actual, expected, because, becauseArgs, detail, null);
+    /// <summary>Fails a check whose actual value is the subject.</summary>
+    public static void Fail(ShouldSite site, string call, string actual, string expected, string because, object[]? becauseArgs, string? detail = null) =>
+        VerifyScope.Report(Create(site, call, site.Text, actual, expected, because, becauseArgs, detail, null));
 
     /// <summary>
-    /// Throws the failure of a check whose actual value describes something other than the subject's
-    /// value, such as the exception a delegate threw.
+    /// Fails a check whose actual value describes something other than the subject's value, such as
+    /// the exception a delegate threw.
     /// </summary>
-    [DoesNotReturn]
-    public static void ThrowOther(ShouldSite site, string call, string actual, string expected, string because, object[]? becauseArgs, string? detail = null, Exception? innerException = null) =>
-        throw Create(site, call, null, actual, expected, because, becauseArgs, detail, innerException);
+    public static void FailOther(ShouldSite site, string call, string actual, string expected, string because, object[]? becauseArgs, string? detail = null, Exception? innerException = null) =>
+        VerifyScope.Report(Create(site, call, null, actual, expected, because, becauseArgs, detail, innerException));
 
-    /// <summary>Throws the failure of a check whose actual value belongs to <paramref name="subjectText"/>, such as the keys of a dictionary.</summary>
-    [DoesNotReturn]
-    public static void ThrowFor(ShouldSite site, string call, string? subjectText, string actual, string expected, string because, object[]? becauseArgs) =>
-        throw Create(site, call, subjectText, actual, expected, because, becauseArgs, null, null);
+    /// <summary>Fails a check whose actual value belongs to <paramref name="subjectText"/>, such as the keys of a dictionary.</summary>
+    public static void FailFor(ShouldSite site, string call, string? subjectText, string actual, string expected, string because, object[]? becauseArgs) =>
+        VerifyScope.Report(Create(site, call, subjectText, actual, expected, because, becauseArgs, null, null));
 
     /// <summary>The value as a failure shows it.</summary>
     public static string Value<T>(T value) => VerifyFailureBuilder.Format(value);

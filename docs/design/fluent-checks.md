@@ -4,6 +4,8 @@ Status: design, 2026-12-03. Parent: [Goal 1 of the next star](../next-star.md#go
 
 A fluent check shows its actual value, its expected value, its source text, its file and its line, with no code generated for it. The checks take the names of FluentAssertions, `Should()` and its calls, as the owner decided on 2026-12-03. `Verify(condition)` stays for a condition that has no fluent call. `Verify(() => ...)` and `Check(() => ...)` are removed, by the owner's decision of the same day.
 
+Inside a `VerifyScope`, a failed fluent check records its failure and the test goes on, and the scope fails the test with every failure when it ends, as `AssertionScope` does in FluentAssertions. This replaces `Check(condition)` as the soft form, by the owner's decision of 2026-12-04. [Soft checks in a scope](#soft-checks-in-a-scope) gives the rules.
+
 This page also replaces three parts of [verification-glue.md](verification-glue.md) whose plan was cancelled on 2026-12-03 because the generator bound them to each call site: `[VerifyFormatter]`, `Eventually` and `VerifyOutcome`. Formatting is in [failure-record.md](failure-record.md#values-the-json-writers). `Eventually` and custom checks are below.
 
 ## What the user gets
@@ -21,7 +23,7 @@ await Eventually(() => queue.Count.Should().Be(3), TimeSpan.FromSeconds(2));
 Verify(order.Lines.All(line => line.Quantity > 0));                         // no fluent call fits, so the plain form
 ```
 
-Under any test framework, a failed check throws a `VerifyException` whose message is the `check` section of the record:
+Under any test framework, a failed check gives a `VerifyException` whose message is the `check` section of the record. With no open scope the check throws it:
 
 ```text
 check     order.Total.Should().Be(30)
@@ -56,7 +58,7 @@ public static NumericShould<int> Should(
     [CallerLineNumber] int line = 0)
 ```
 
-It returns a `readonly struct` that holds the subject, its source text, the file and the line. Each check method on the struct compares the subject with its argument. When the comparison fails, it builds a `CheckFailure` from the subject, the argument and the caller info it holds, and throws.
+It returns a `readonly struct` that holds the subject, its source text, the file and the line. Each check method on the struct compares the subject with its argument. When the comparison fails, it builds a `CheckFailure` from the subject, the argument and the caller info it holds. It records the failure in the current `VerifyScope`, or throws it when no scope is open.
 
 - **The actual value** is the subject. **The expected value** is the argument of the check, or a description such as `greater than 0` for a check that names a relation. [The first set of calls](#the-first-set-of-calls) gives each one.
 - **The source text** of the subject comes from `[CallerArgumentExpression]` on `Should()`. The check's text, such as `order.Total.Should().Be(30)`, is built from the subject's text, the check's name and its written arguments.
@@ -68,7 +70,7 @@ A passing check allocates nothing. The struct lives on the stack, `Be` compares 
 
 The surface is typed. `Be` on a `NumericShould<int>` takes an `int`, so `count.Should().Be("3")` is error CS1503 at build time.
 
-### The failure a check throws
+### The failure a check gives
 
 `VerifyException` gets a `Check` property of type `CheckFailure`, null for an exception that did not come from a check. `CheckFailure` holds:
 
@@ -110,19 +112,44 @@ A subject whose static type is a collection type not in the table, such as `Immu
 |---|---|
 | `BeEquivalentTo` and `NotBeEquivalentTo` | They need the comparers of `VerifyEquivalent`, which are written for each type. Today the generator finds those types through an interceptor on each call. The calls join when the comparers are found by type alone. |
 | `Match`, `OnlyContain`, `AllSatisfy`, `Satisfy`, `Contain(predicate)` | They take a predicate. A `params` parameter comes last, so the predicate's source text cannot be captured, and its failure would show no text for the rule that failed. |
-| `AssertionScope` | Soft fluent checks. Inside a `VerifyScope`, a fluent check throws, as `Verify` does. `Check(condition)` is the soft form for now. |
 | Date and time checks, order checks, `Monitor` and `Raise`, execution time, XML and JSON checks | The sweep decides. Events already have `MonitorEvent`. |
+
+`AssertionScope` itself is not a call of ours. `VerifyScope` takes its place, as [Soft checks in a scope](#soft-checks-in-a-scope) sets out.
+
+## Soft checks in a scope
+
+A failed fluent check passes its `VerifyException` to `VerifyScope`. When a scope is open in the current async flow, the scope records the failure and the check returns, so the code after it runs. When the scope ends, it throws one `VerifyException` whose message gives the count and the `check` section of each failure, and whose `Failures` holds each failure in the order the checks failed. With no open scope, the check throws its failure at once, as before.
+
+The scope is the one that `Check(condition)` reports to today, so the rules of `VerifyScope` hold unchanged:
+
+- The scope flows with `async` and `await`, and with the tasks and threads that start inside it.
+- A scope begun inside another reports its own failures when it ends, by throwing, and the outer scope becomes current again. The inner scope's failures do not move to the outer one.
+- When the code in the scope throws after a failure was recorded, the scope's exception keeps that exception as its `InnerException`, except under Native AOT.
+- `VerificationGlue.Tests` opens one scope for each attempt of a test and ends it after the attempt's cleanup. A test with `[Retry]` or `[Repeat]` gets a new scope for each attempt, so an attempt reports only its own failures. The failure record reads the checks from the scope's `Failures`, so a soft failure gets the same `check` section as a thrown one.
+
+A check that returns after a failure must leave the chain usable:
+
+| Check | After a failure that a scope recorded |
+|---|---|
+| Any check that returns `ShouldResult<TShould>` | `And` continues with the same subject. |
+| `ContainSingle`, `BeOfType`, `BeAssignableTo` | `And` continues with the same subject. `Which` is the default of its type, null for a class, so code that reads a member of it throws `NullReferenceException`. FluentAssertions does the same. |
+| `Throw`, `ThrowExactly`, `ThrowAsync`, `ThrowExactlyAsync`, `WithInnerException` | `Which` is null. `WithMessage` and `WithInnerException` on it pass without looking, so one missing exception gives one failure. |
+| A check on a null `Action` or `Func<Task>` | One failure with the actual value `null`. |
+
+`Verify(condition)`, `Throws`, `ThrowsAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail` and `VerifyEquivalent` still throw inside a scope. Each of them is either the plain form a test writes to stop at the first failure, or returns a value that the test uses next.
+
+`Check(condition)` is removed by the owner's decision of 2026-12-04, because a fluent check is now the soft form. [What Verify(condition) keeps](#what-verifycondition-keeps) lists it with the calls that go. Until the removal ships, it records in the scope as before. `CheckEquivalent` stays until `BeEquivalentTo` joins the fluent checks.
 
 ## What Verify(condition) keeps
 
 | | Calls |
 |---|---|
-| **Stays** | `Verify(bool, string? message)` and its interpolated message form, with `[DoesNotReturnIf(false)]`. `Check(bool, string? message)`. `Throws`, `ThrowsAsync`, `ThrowsExactly`, `ThrowsExactlyAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail`, `VerifyEquivalent`, `CheckEquivalent`, `Allocated`, `AllocatedAsync`, `MonitorEvent` and `VerifyScope`. |
+| **Stays** | `Verify(bool, string? message)` and its interpolated message form, with `[DoesNotReturnIf(false)]`. `Throws`, `ThrowsAsync`, `ThrowsExactly`, `ThrowsExactlyAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail`, `VerifyEquivalent`, `CheckEquivalent`, `Allocated`, `AllocatedAsync`, `MonitorEvent` and `VerifyScope`. |
 | **Gains** | `[CallerFilePath]` and `[CallerLineNumber]` on each of them, after the parameters they have today, so the file and line are in the message under every host with no generated code. |
 | **Shows** | The condition's source text, the file, the line and the message, as the `check` section of the record. No values. Under `VerificationGlue.Tests` the record around it holds the tracked objects, the class state and the parameters. |
 | **Goes with tier 3** | `.Because` and `.WithMessage` on `VerifyResult`, which work only in a method that tier 3 rewrites. Open decision 3 of the next star holds the timing. |
 | **Went with tier 2** | The message for the shape of a condition, such as `x can not be null`, which an interceptor on each call wrote. Removed with tier 2 by the owner's decision of 2026-12-03. [The messages page](../guide/messages.md#what-replaced-the-tier-2-shapes) gives what replaced each shape. |
-| **Removed** | `Verify(Func<bool>)` and `Check(Func<bool>)`, by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. VG0009, which suggests the lambda form, and the lambda code fix of VG0013 go with them. |
+| **Removed** | `Verify(Func<bool>)` and `Check(Func<bool>)`, by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. VG0009, which suggests the lambda form, and the lambda code fix of VG0013 go with them. `Check(bool, string? message)`, by the owner's decision of 2026-12-04, because a fluent check inside a `VerifyScope` is now the soft form. |
 
 `Approx` of verification-glue.md was never built. `BeApproximately` takes its place.
 
@@ -139,7 +166,7 @@ A subject whose static type is a collection type not in the table, such as `Immu
 Rules:
 
 1. Only a `VerifyException` starts another attempt. Any other exception ends the poll at once and surfaces unchanged, because an error in the code under test does not go away by waiting.
-2. Each attempt runs in its own `VerifyScope`, so a `Check` that fails inside it fails that attempt and does not reach the test's scope.
+2. Each attempt runs in its own `VerifyScope`. A fluent check that fails inside it records its failure there and does not reach the test's scope. The attempt fails when its scope ends with a failure, which throws the `VerifyException` that rule 1 waits for.
 3. When the limit passes, `Eventually` throws the last attempt's failure with one more line, `polled    for 2 s; first attempt: queue.Count = 0`. That line holds the actual value of the first failed attempt, so a reader sees whether the value moved. It does not hold the number of attempts, which changes between runs.
 4. Time comes from `time`, or from `TimeProvider.System` when it is null. A test with `[Fake<TimeProvider>]` that wants the poll on fake time passes the fake and advances it.
 5. `cancellationToken` ends the poll with `OperationCanceledException`.
@@ -163,6 +190,7 @@ public static class PriceChecks
             if (prices[index] < prices[index - 1])
             {
                 should.Fail("in ascending order", $"item {index} is less than item {index - 1}", because, becauseArgs);
+                break;
             }
         }
 
@@ -171,7 +199,7 @@ public static class PriceChecks
 }
 ```
 
-`Fail(string expected, string? detail = null, string because = "", object[]? becauseArgs = null, [CallerMemberName] string check = "")` is a member of every struct that `Should()` returns. It is marked `[DoesNotReturn]`. It throws a `VerifyException` whose `CheckFailure` has the subject's text, file and line from `Should()`, the subject as the actual value, and `expected` and `detail` as given. The check's text is the subject's text and the name of the calling method, from `[CallerMemberName]`, such as `prices.Should().BeInAscendingPriceOrder()`.
+`Fail(string expected, string? detail = null, string because = "", object[]? becauseArgs = null, [CallerMemberName] string check = "")` is a member of every struct that `Should()` returns. It gives a `VerifyException` as a built-in check does: it records it in the open `VerifyScope` and returns, or throws it when no scope is open. So it is not marked `[DoesNotReturn]`, and a custom check stops itself after a failure, as the `break` above does. The `CheckFailure` of the exception has the subject's text, file and line from `Should()`, the subject as the actual value, and `expected` and `detail` as given. The check's text is the subject's text and the name of the calling method, from `[CallerMemberName]`, such as `prices.Should().BeInAscendingPriceOrder()`.
 
 The caller info was taken at the user's `Should()` call and travels in the struct, so a custom check reports the test's line, not a line inside the check.
 

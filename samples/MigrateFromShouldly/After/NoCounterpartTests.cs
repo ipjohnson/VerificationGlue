@@ -56,8 +56,8 @@ public class NoCounterpartTests
         #region shouldly-all-conditions-after
         using (VerifyScope.Begin())
         {
-            Check(_order.Total == 40);
-            Check(_order.Shipping == "express");
+            _order.Total.Should().Be(40);
+            _order.Shipping.Should().Be("express");
         }
         #endregion
     }

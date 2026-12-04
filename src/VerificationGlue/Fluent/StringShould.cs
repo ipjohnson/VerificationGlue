@@ -242,7 +242,7 @@ public readonly struct StringShould
     }
 
     private void Fail(string call, string expected, string because, object[] becauseArgs, string? detail = null) =>
-        FluentFailure.Throw(_site, call, Shown(Subject), expected, because, becauseArgs, detail);
+        FluentFailure.Fail(_site, call, Shown(Subject), expected, because, becauseArgs, detail);
 
     private static string Shown(string? text) => FluentFailure.Value(text);
 

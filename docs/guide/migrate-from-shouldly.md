@@ -261,7 +261,7 @@ The code fix leaves these calls alone. Each row gives the form to write by hand.
 | `ShouldBe(expected, ignoreOrder: true)` | `Equal` on the two sequences in order | [Sequences in any order](#sequences-in-any-order) |
 | `ShouldContain(item)` and `ShouldNotContain(item)` on a collection typed as an interface | `Should().Contain(item)` when the collection compares with `Equals` | [Collections typed as an interface](#collections-typed-as-an-interface) |
 | `ShouldAllBe`, `ShouldContain(predicate)`, `ShouldBeOneOf`, `ShouldMatch` | `Verify` with `All`, `Any`, a pattern or `Regex.IsMatch` | [Predicates](#predicates) |
-| `ShouldSatisfyAllConditions` | `VerifyScope` with `Check` | [Several checks at once](#several-checks-at-once) |
+| `ShouldSatisfyAllConditions` | Fluent checks inside a `VerifyScope` | [Several checks at once](#several-checks-at-once) |
 | `ShouldBe(expected, tolerance)` on a `DateTime`, `DateTimeOffset` or `TimeSpan` | `Verify` with a difference and `Duration()` | [Dates and times](#dates-and-times) |
 | `Should.NotThrow` | `NotThrow()` on an `Action` | [Nothing thrown](#nothing-thrown) |
 | `ShouldBeEquivalentTo` | `VerifyEquivalent(actual, expected)` | [Compare two values with VerifyEquivalent](verify-equivalent.md) |
@@ -374,14 +374,14 @@ _order.ShouldSatisfyAllConditions(
 ```cs
 using (VerifyScope.Begin())
 {
-    Check(_order.Total == 40);
-    Check(_order.Shipping == "express");
+    _order.Total.Should().Be(40);
+    _order.Shipping.Should().Be("express");
 }
 ```
 <sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L56-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-all-conditions-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Check` records each failure, and the scope reports them all when it ends. The [Check guide](check.md) explains scopes.
+Inside a `VerifyScope` a failed fluent check records its failure and the test goes on, and the scope reports every failure when it ends. `VerificationGlue.Tests` opens a scope for each test, so a test there needs no `using` block. [Soft checks in a VerifyScope](check.md) explains scopes.
 
 ### Dates and times
 
