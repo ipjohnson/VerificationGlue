@@ -59,6 +59,6 @@ public class ReportSpecs
     {
         var budgets = Budgets.Load(Path.Combine(AppContext.BaseDirectory, "budgets.json"));
 
-        Assert.Equal(new Budgets(new TierBudget(35, 2.7), new TierBudget(120, 7.0)), budgets);
+        Assert.Equal(new Budgets(new TierBudget(72, 3.2), new TierBudget(120, 7.0)), budgets);
     }
 }

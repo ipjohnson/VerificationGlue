@@ -273,7 +273,9 @@ Before the change, the `cold-build` job on main at `afb9cc3` measured 114.6 s ad
 | Tier 3 off | 117.1 | 42.3 |
 | Tier 3 with redirects | 73.1 | 73.2 |
 
-With tier 3 off, the generator now adds 18.8 CPU seconds where it added 93.8, a fifth of the cost. Tier 3 does not change, because its test bodies already had no interceptor. Scaled to the CI figure, tier 3 off adds about 23 s at 100,000 calls with a ratio near 1.8. The budget for it keeps the rule of 50% above the figure: at most 35 s added at 100,000 calls and a ratio of 2.7. The tier 3 budget stays at 120 s and 7.0. The first `cold-build` run with this change gives the measured CI figure, and the budget is set again from it if the estimate was wrong.
+With tier 3 off, the generator now adds 18.8 CPU seconds where it added 93.8, a fifth of the cost. Tier 3 does not change, because its test bodies already had no interceptor. Scaled to the CI figure, that estimated about 23 s at 100,000 calls with a ratio near 1.8.
+
+The first `cold-build` run with this change measured more. Tier 3 off added 47.9 s at 100,000 calls with a ratio of 2.15. In the same run tier 3 added 99.4 s with a ratio of 3.39, against 81.9 s and 3.68 on main, and the build without the generator took 46.6 s. So that runner was slower than the one main ran on, and the ratios moved less than the seconds. The budget for tier 3 off keeps the rule of 50% above the CI figure: at most 72 s added at 100,000 calls and a ratio of 3.2. The tier 3 budget stays at 120 s and 7.0.
 
 On this Mac the product generator's generated code is the same size as the stand-in's for tier 2, 16.5 MB per assembly, and smaller for tier 3, 22.8 MB against 25.0 MB. Its single-assembly timings matched the stand-in's within the run-to-run noise of a shared machine.
 
