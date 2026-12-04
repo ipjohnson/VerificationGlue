@@ -387,6 +387,88 @@ public class AnalyzerSpecs
     }
 
     [VerifyTest]
+    [Row("[Values(1, \"two\")] int qty, [Values(10)] int price, string note", "[Values(1, \"two\")]", "gives \"two\" (string) for the parameter 'qty' of type int")]
+    [Row("[Values(1)] int qty, [Values(10, null)] int price, string note", "[Values(10, null)]", "gives null for the parameter 'price' of type int")]
+    [Row("[Values(1)] int qty, [Values(300)] byte price, string note", "[Values(300)]", "gives 300 (int) for the parameter 'price' of type byte")]
+    [Row("[Values(1)] int qty, [Values] int price, string note", "[Values]", "has no values for the parameter 'price' of type int")]
+    [Row("[Values(1)] int qty, int price, [Values(\"a\")] string note", "[Values(\"a\")]", "gives values to the parameter 'note', but the parameter 'price' before it has none")]
+    [Row("int qty, [Values(10)] int price, string note", "[Values(10)]", "gives values to the parameter 'price', but the parameter 'qty' before it has none")]
+    public async Task A_values_list_that_does_not_match_its_parameter_reports_VGT0002(string parameters, string values, string reason, CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze($$"""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                public void Totals({{parameters}}) { }
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0002", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal($"The [Values] on 'Totals' {reason}, so no combination is registered", diagnostic.GetMessage());
+        Assert.Equal(values, "[" + diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan) + "]");
+    }
+
+    [VerifyTest]
+    public async Task A_combination_equal_to_a_row_with_a_display_name_reports_VGT0001(CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                [Row(2, 10, DisplayName = "a small order")]
+                public void Totals([Values(2, 3)] int qty, [Values(10)] int price) { }
+            }
+            """);
+
+        Assert.Equal(
+            ["[Row(2, 10, DisplayName = \"a small order\")]", "[Values(2, 3)]"],
+            diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).Select(diagnostic =>
+            {
+                Assert.Equal("VGT0001", diagnostic.Id);
+                Assert.Contains("'OrderTests.Totals(System.Int32,System.Int32)#row(System.Int32:2,System.Int32:10)'", diagnostic.GetMessage(), StringComparison.Ordinal);
+                return "[" + diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan) + "]";
+            }));
+    }
+
+    [VerifyTest]
+    [Row(10, 10, 10, null)]
+    [Row(11, 10, 10, "1,100")]
+    public async Task More_than_1000_combinations_report_VGT0019_and_register_each_one(int first, int second, int third, string? count)
+    {
+        static string Values(int count) => "[Values(" + string.Join(", ", Enumerable.Range(0, count)) + ")]";
+        var source = $$"""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                public void Rounds({{Values(first)}} int units, {{Values(second)}} int tenths, {{Values(third)}} int hundredths) { }
+            }
+            """;
+        var diagnostics = await Analyze(source);
+
+        if (count is null)
+        {
+            Assert.Empty(diagnostics);
+        }
+        else
+        {
+            var diagnostic = Assert.Single(diagnostics);
+            Assert.Equal("VGT0019", diagnostic.Id);
+            Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+            Assert.Equal($"The [Values] on 'Rounds' give {count} combinations, which is more than 1,000. Each one is registered as a test.", diagnostic.GetMessage());
+        }
+
+        Assert.Equal(first * second * third, Registrations.Names(source).Length);
+    }
+
+    [VerifyTest]
     [Row("[RowSource(\"Missing\")]", "names 'Missing', which is not a method, property or field of OrderTests")]
     [Row("[RowSource(\"\")]", "names no member")]
     [Row("[RowSource(nameof(Instance))]", "names 'Instance', which is not static")]

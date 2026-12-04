@@ -401,9 +401,7 @@ internal static class AttributeMaterializer
                 return constant.Value is ITypeSymbol target && CanName(target, compilation) ? $"typeof({TypeOfName(target)})" : null;
 
             case TypedConstantKind.Enum:
-                return CanName(type, compilation) && constant.Value is { } value
-                    ? $"({Name(type)})({Convert.ToString(value, CultureInfo.InvariantCulture)})"
-                    : null;
+                return constant.Value is { } value ? WriteEnum(type, value, compilation) : null;
 
             case TypedConstantKind.Primitive:
                 return Primitive(constant.Value!, type.SpecialType);
@@ -412,6 +410,10 @@ internal static class AttributeMaterializer
                 return null;
         }
     }
+
+    /// <summary>The underlying <paramref name="value"/> of the enum <paramref name="type"/> written as a C# expression of that type, or null when the generated file cannot name it.</summary>
+    public static string? WriteEnum(ITypeSymbol type, object value, Compilation compilation) =>
+        CanName(type, compilation) ? $"({Name(type)})({Convert.ToString(value, CultureInfo.InvariantCulture)})" : null;
 
     /// <summary>A constant of a built-in type written as a C# expression of that type, or null for other types.</summary>
     public static string? Primitive(object value, SpecialType type) => type switch

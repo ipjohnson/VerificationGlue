@@ -12,6 +12,7 @@ public class RunnerSpecs
         .. UnusedSetupSpecs.Passing,
         .. FixtureSpecs.Passing,
         .. PoolSpecs.Passing,
+        .. ValuesSpecs.Passing,
         "A_creates_an_instance",
         "B_sees_the_first_instance_disposed",
         "Gets_the_cancellation_token",

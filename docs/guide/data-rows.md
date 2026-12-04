@@ -1,6 +1,6 @@
 # Data rows
 
-At the end of this page you can run one test method with several sets of values, from literal rows or from a source that the runner reads at discovery. You can find each row's result, run one row on its own, and retry it in a fresh process.
+At the end of this page you can run one test method with several sets of values, from literal rows, from every combination of listed values, or from a source that the runner reads at discovery. You can find each row's result, run one row on its own, and retry it in a fresh process.
 
 ## One test per row
 
@@ -14,7 +14,7 @@ Put a `[Row]` attribute on a `[VerifyTest]` method for each set of values. The g
 [Row(3, 5, 15)]
 public void Totals(int qty, int price, int expected) => Verify(Pricing.Total(qty, price) == expected);
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L20-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-literal-rows' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L22-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-literal-rows' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A test explorer and the TRX report show two results:
@@ -42,7 +42,7 @@ public void Discounts(string code, int expected, ITestOutput output)
     Verify(Pricing.Discounted(100, code) == expected);
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L39-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-and-other-parameters' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L47-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-and-other-parameters' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The display name lists only the values from the row: `Discounts(code: "SAVE10", expected: 90)`.
@@ -88,7 +88,7 @@ A `[Row]` takes three named properties. Each applies to that row only, and the o
 [Row(500, 10, Traits = new[] { "Size=Bulk" })]
 public void Charges(int qty, int price) => Verify(Pricing.Total(qty, price) > 0);
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L27-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-metadata' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L29-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-metadata' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 - `DisplayName` is the name a test explorer and the TRX report show for the row. It replaces the name that the test's name formatter writes, so the first row shows as `a small order`.
@@ -115,8 +115,45 @@ public sealed class RegionsAttribute : Attribute, ITestDataSource
     }
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L117-L130' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-test-row-metadata' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L125-L138' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-test-row-metadata' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+## Every combination of values
+
+Put `[Values]` on a parameter to list its values. The generator registers one test for each combination of the values of the parameters that have `[Values]`:
+
+<!-- snippet: tests-values -->
+<a id='snippet-tests-values'></a>
+```cs
+[VerifyTest]
+public void Labels([Values(1, 100)] int amount, [Values("EUR", "USD")] string currency) =>
+    Verify(Pricing.Label(amount, currency).EndsWith(currency));
+```
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L37-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-values' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Two parameters with two values each give four results:
+
+```text
+Labels(amount: 1, currency: "EUR")
+Labels(amount: 1, currency: "USD")
+Labels(amount: 100, currency: "EUR")
+Labels(amount: 100, currency: "USD")
+```
+
+A combination is a row. It has the test ID and the display name that a `[Row]` with the same values has, so `Labels(amount: 100, currency: "USD")` has this ID:
+
+```text
+TestsDataRows.PricingTests.Labels(System.Int32,System.String)#row(System.Int32:100,System.String:"USD")
+```
+
+Adding a value, removing one or reordering a list keeps the ID of every other combination. A value must fit its parameter by the rules of [Value types](#value-types). A value that does not fit fails the build with [VGT0002](../diagnostics/VGT0002.md), and none of the method's combinations is registered.
+
+`[Values]` with no values works on a `bool` and on an enum. A `bool` takes `false` and `true`. An enum takes the value of each member, in declaration order, and a member that has the value of an earlier member adds no combination. A nullable `bool` or enum also takes `null`. On a parameter of another type, `[Values]` with no values is VGT0002.
+
+The parameters with `[Values]` come first, because the values of a row go to the method's first parameters. The parameters after them come from the usual sources. A parameter without `[Values]` before one with it is VGT0002.
+
+`[Values]` and `[Row]` can be on the same method, and the test runs the rows of both. A combination with the values of a `[Row]` is an identical row, so it gets `#2`. Write single cases that matter as `[Row]` attributes, and use `[Values]` when every combination is worth a test. More than 1,000 combinations for one method is warning [VGT0019](../diagnostics/VGT0019.md). The build still registers each one.
 
 ## Rows from a member
 
@@ -135,7 +172,7 @@ public static IEnumerable<(int Qty, int Price, int Expected)> Orders() =>
 [RowSource(nameof(Orders))]
 public void Order_totals(int qty, int price, int expected) => Verify(Pricing.Total(qty, price) == expected);
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L50-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L58-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The runner reads the member at discovery, and each row is its own test, as with `[Row]`. The generator writes a typed call to the member, so the call needs no reflection. A member with a single value per row can return `IEnumerable<int>` or any other element type instead of a tuple.
@@ -172,7 +209,7 @@ public partial class WarehouseTests
     public void Splits_bulk_orders(int qty, int price) => Verify(qty > 100);
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L69-L92' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-shared' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L77-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-shared' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Each class gets its own rows: `Bills_large_orders` runs with `Above(10)`, and `Splits_bulk_orders` runs with `Above(100)`. The type can be a static class. The generator writes a typed call such as `OrderCases.Above(10)`, so the call needs no reflection and works under Native AOT.
@@ -202,7 +239,7 @@ public sealed class CustomersAttribute : Attribute, ITestDataSource
     }
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L101-L115' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L109-L123' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Put the attribute on a test method:
@@ -214,7 +251,7 @@ Put the attribute on a test method:
 [Customers]
 public void Earns_points(Customer customer) => Verify(customer.Points >= 0);
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L62-L66' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source-usage' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L70-L74' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source-usage' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `TestDataContext` names the test method and its parameters, and carries a cancellation token. [Extending VerificationGlue.Tests](extending.md#data-sources) describes the interface.

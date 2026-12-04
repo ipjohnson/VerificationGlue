@@ -20,8 +20,8 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor RowMismatch = new(
         id: "VGT0002",
-        title: "A [Row] does not match the test method's parameters",
-        messageFormat: "The [Row] on '{0}' {1}, so the row is not registered",
+        title: "A [Row] or a [Values] does not match the test method's parameters",
+        messageFormat: "The {0} on '{1}' {2}, so {3}",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
@@ -162,6 +162,15 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0018.md");
+
+    public static readonly DiagnosticDescriptor ManyCombinations = new(
+        id: "VGT0019",
+        title: "The [Values] of a test give more than 1,000 combinations",
+        messageFormat: "The [Values] on '{0}' give {1} combinations, which is more than 1,000. Each one is registered as a test.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0019.md");
 
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",

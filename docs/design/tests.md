@@ -58,6 +58,7 @@ The MTP 3 previews are published only on the dnceng `test-tools` feed. The repos
 |---|---|---|
 | `[VerifyTest]` | Method | A test. Carries `[VerifyRewrite]`, making eligible bodies candidates for rewriting when tier 3 is enabled. |
 | `[Row(params object?[])]` | Method, many | One data row. Types are checked at compile time. `DisplayName`, `Skip` and `Traits` apply to that row only. |
+| `[Values(params object?[])]` | Parameter | The values of one of the method's first parameters. Each combination of the lists is a row with the ID of a `[Row]` with its values. |
 | `[RowSource(nameof(Member), arguments...)]` | Method | A static member returning rows, of the test class or of `MemberType`. A method gets the arguments. The call is generated and typed. |
 | `[Container<T>]` | Assembly, class, method | The container for these tests. `Scope = Test` (default), `Class` or `Assembly`. The generator writes `T.BuildAsync` into the test's `TestContainerBinding` when `T` implements `ITestContainerBootstrap`. |
 | `[NameFormatter<T>] where T : ITestNameFormatter` | Assembly, class, method | Display names |
@@ -270,6 +271,7 @@ A provider or the container that throws while it resolves a parameter fails the 
 ## Data rows
 
 - `[Row(...)]` emits one descriptor per row with literal arguments. A type mismatch is build error VGT0002. A row's `DisplayName` goes to the descriptor's `displayName`, its `Traits` follow the test's traits, and its `Skip` is the first skip condition. A `TestRow` from a runtime source carries the same through `TestDescriptor.WithRow`.
+- `[Values(...)]` on the method's first parameters emits one descriptor per combination, as the `[Row]` with those values would. `RowReader` expands the combinations at build time, after the `[Row]` attributes.
 - `[RowSource(nameof(X))]` emits a typed call to `X`, of the test class or of `MemberType`, with the attribute's arguments each cast to its parameter type. `X` returns `IEnumerable<(T1, T2, ...)>` or `IAsyncEnumerable<...>`. Rows are expanded at discovery and use the stable-key or explicit deterministic-replay identity contract above.
 - Any attribute implementing `ITestDataSource` works the same way.
 - A source that yields zero rows fails the test. It does not pass silently.
@@ -331,7 +333,7 @@ Every interface is public and versioned with the package. A breaking change to a
 | ID | Severity | Reports |
 |---|---|---|
 | VGT0001 | Error | Duplicate test UID |
-| VGT0002 | Error | A `[Row]` value that does not match its parameter type |
+| VGT0002 | Error | A `[Row]` or `[Values]` value that does not match its parameter type |
 | VGT0003 | Error | A cycle in `[RunAfter]`, including a group that runs after an exclusive group |
 | VGT0004 | Warning | A `[VerifyTest]` method that is not public, or is generic with no rows to close it |
 | VGT0005 | Error | A `[RowSource]` member that is missing or returns the wrong shape |

@@ -391,7 +391,7 @@ internal static class TestDiscovery
 
     /// <summary>
     /// The number of leading method parameters that every row gives a value: the fewest values of a
-    /// <c>[Row]</c>, or 0 when the method has no rows or reads rows at discovery.
+    /// <c>[Row]</c> or a combination of <c>[Values]</c>, or 0 when the method has no rows or reads rows at discovery.
     /// </summary>
     private static int RowWidth(IMethodSymbol method)
     {
@@ -405,6 +405,11 @@ internal static class TestDiscovery
             .Where(attribute => RowReader.IsRow(attribute) && attribute.ConstructorArguments.Length == 1 && attribute.ConstructorArguments[0].Kind == TypedConstantKind.Array)
             .Select(attribute => attribute.ConstructorArguments[0].IsNull ? 1 : attribute.ConstructorArguments[0].Values.Length)
             .ToList();
+        if (RowReader.ValuesWidth(method) is > 0 and var combined)
+        {
+            widths.Add(combined);
+        }
+
         return widths.Count == 0 ? 0 : widths.Min();
     }
 
@@ -957,7 +962,7 @@ internal static class TestDiscovery
             IsMock(parameter) && fake is null,
             serviceKey,
             defaultValue,
-            AttributeMaterializer.Materialize(parameter.GetAttributes(), compilation),
+            AttributeMaterializer.Materialize(parameter.GetAttributes().Where(attribute => !RowReader.IsValues(attribute)).ToImmutableArray(), compilation),
             IsUnresolved(parameter.Type) ? Scope(parameter) : null,
             serviceKey is null && defaultValue is null && !IsMock(parameter) && fake is null && !IsBuiltIn(parameter) ? Construct(parameter.Type, compilation, names) : null,
             fake);
