@@ -2,15 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CSharpAuthor.Collections;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// One <c>[Row]</c> attribute: the row to register, or why it does not match the method (VGT0002).
+/// One <c>[Row]</c> attribute: the row to register, or why it does not match the method (VGT0002). A row
+/// with the values of another row and a different <c>DisplayName</c>, <c>Skip</c> or <c>Traits</c> is not
+/// registered, and <see cref="SharedUid"/> holds the test ID that the rows share (VGT0001).
 /// </summary>
-internal sealed record RowResult(AttributeData Attribute, RowModel? Row, string? Error);
+internal sealed record RowResult(AttributeData Attribute, RowModel? Row, string? Error, string? SharedUid = null);
 
 /// <summary>
 /// Reads the <c>[Row]</c> attributes of a test method. The generator and <see cref="TestAnalyzer"/>
@@ -23,12 +26,15 @@ internal static class RowReader
     /// <summary>
     /// Each <c>[Row]</c> of <paramref name="method"/> in source order. A row's test ID is the method's ID
     /// followed by its values converted to their parameter types, so it does not depend on the row's
-    /// position. The second and later copies of an identical row get <c>#2</c>, <c>#3</c> and so on.
+    /// position, its <c>DisplayName</c>, its <c>Skip</c> or its <c>Traits</c>. The second and later copies of
+    /// an identical row get <c>#2</c>, <c>#3</c> and so on. Rows with the same values and different
+    /// metadata get a <see cref="RowResult.SharedUid"/> instead, because their order alone would tell them apart.
     /// </summary>
     public static IReadOnlyList<RowResult> Read(IMethodSymbol method, Compilation compilation)
     {
         var results = new List<RowResult>();
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
+        var metadata = new Dictionary<string, List<RowModel>>(StringComparer.Ordinal);
         var methodUid = TestDiscovery.Uid(method);
         foreach (var attribute in method.GetAttributes())
         {
@@ -39,7 +45,8 @@ internal static class RowReader
 
             var array = attribute.ConstructorArguments[0];
             IReadOnlyList<TypedConstant?> values = array.IsNull ? [null] : array.Values.Select(value => (TypedConstant?)value).ToArray();
-            var error = Check(method, values, compilation, out var keys, out var arguments);
+            var metadataError = ReadMetadata(attribute, out var displayName, out var skip, out var traits);
+            var error = Check(method, values, compilation, out var keys, out var arguments) ?? metadataError;
             if (error is not null)
             {
                 results.Add(new RowResult(attribute, null, error));
@@ -50,10 +57,76 @@ internal static class RowReader
             var occurrence = occurrences.TryGetValue(key, out var count) ? count + 1 : 1;
             occurrences[key] = occurrence;
             var uid = methodUid + key + (occurrence > 1 ? "#" + occurrence.ToString(CultureInfo.InvariantCulture) : "");
-            results.Add(new RowResult(attribute, new RowModel(uid, arguments.ToArray()), null));
+            var row = new RowModel(uid, arguments.ToArray(), displayName, skip, traits);
+            results.Add(new RowResult(attribute, row, null));
+            if (!metadata.TryGetValue(methodUid + key, out var identical))
+            {
+                metadata[methodUid + key] = identical = [];
+            }
+
+            identical.Add(row);
+        }
+
+        foreach (var pair in metadata.Where(pair => pair.Value.Skip(1).Any(row => !SameMetadata(row, pair.Value[0]))))
+        {
+            for (var i = 0; i < results.Count; i++)
+            {
+                if (results[i].Row is { } row && pair.Value.Contains(row))
+                {
+                    results[i] = new RowResult(results[i].Attribute, null, null, pair.Key);
+                }
+            }
         }
 
         return results;
+    }
+
+    private static bool SameMetadata(RowModel first, RowModel second) =>
+        first.DisplayName == second.DisplayName && first.Skip == second.Skip && first.Traits.Equals(second.Traits);
+
+    /// <summary>
+    /// Reads the <c>DisplayName</c>, <c>Skip</c> and <c>Traits</c> of a <c>[Row]</c>. Returns why a trait is not
+    /// written <c>"Name=Value"</c>, or null.
+    /// </summary>
+    private static string? ReadMetadata(AttributeData attribute, out string? displayName, out string? skip, out EquatableArray<TraitModel> traits)
+    {
+        displayName = null;
+        skip = null;
+        traits = [];
+        var read = new List<TraitModel>();
+        foreach (var named in attribute.NamedArguments)
+        {
+            switch (named.Key)
+            {
+                case "DisplayName":
+                    displayName = named.Value.Value as string;
+                    break;
+                case "Skip":
+                    skip = named.Value.Value as string;
+                    break;
+                case "Traits" when named.Value.Kind == TypedConstantKind.Array && !named.Value.IsNull:
+                    foreach (var item in named.Value.Values)
+                    {
+                        var text = item.Value as string;
+                        var separator = text?.IndexOf('=') ?? -1;
+                        if (separator <= 0)
+                        {
+                            return $"has the trait {(text is null ? "null" : SymbolDisplay.FormatLiteral(text, quote: true))}, which is not written \"Name=Value\"";
+                        }
+
+                        var trait = new TraitModel(text!.Substring(0, separator), text.Substring(separator + 1));
+                        if (!read.Contains(trait))
+                        {
+                            read.Add(trait);
+                        }
+                    }
+
+                    break;
+            }
+        }
+
+        traits = read.ToArray();
+        return null;
     }
 
     private static string? Check(IMethodSymbol method, IReadOnlyList<TypedConstant?> values, Compilation compilation, out List<string> keys, out List<string> arguments)

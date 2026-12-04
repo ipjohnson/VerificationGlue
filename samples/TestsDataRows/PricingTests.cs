@@ -24,6 +24,18 @@ public partial class PricingTests
     public void Totals(int qty, int price, int expected) => Verify(Pricing.Total(qty, price) == expected);
     #endregion
 
+    #region tests-row-metadata
+    [VerifyTest]
+    [Row(2, 10, DisplayName = "a small order")]
+    [Row(0, 10, Skip = "zero quantity is not decided yet")]
+    [Row(500, 10, Traits = new[] { "Size=Bulk" })]
+    public void Charges(int qty, int price) => Verify(Pricing.Total(qty, price) > 0);
+    #endregion
+
+    [VerifyTest]
+    [Regions]
+    public void Ships_to(string region) => Verify(region != "mars");
+
     #region tests-row-and-other-parameters
     [VerifyTest]
     [Row("SAVE10", 90)]
@@ -98,6 +110,21 @@ public sealed class CustomersAttribute : Attribute, ITestDataSource
         {
             yield return new TestRow(customer) { Key = customer.Name };
         }
+    }
+}
+#endregion
+
+#region tests-test-row-metadata
+/// <summary>Gives one row per region. Each row sets one of DisplayName, Skip and Traits.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class RegionsAttribute : Attribute, ITestDataSource
+{
+    public async IAsyncEnumerable<TestRow> GetRowsAsync(TestDataContext context)
+    {
+        await Task.Yield();
+        yield return new TestRow("eu") { DisplayName = "ships to Europe" };
+        yield return new TestRow("mars") { Skip = "no route to mars yet" };
+        yield return new TestRow("us") { Traits = [new("Market", "Home")] };
     }
 }
 #endregion

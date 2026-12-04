@@ -78,12 +78,12 @@ internal static partial class TestEmitter
         {
             foreach (var row in method.Rows)
             {
-                register.AddIndentedStatement(Descriptor(testClass, method, row.Uid, Ex.NewArray(Object, row.Arguments.Select(Code).ToArray()), rewrite, null));
+                register.AddIndentedStatement(Descriptor(testClass, method, row.Uid, Ex.NewArray(Object, row.Arguments.Select(Code).ToArray()), rewrite, null, row));
             }
 
             if (method.IsPlain || method.ExpandsAtDiscovery)
             {
-                register.AddIndentedStatement(Descriptor(testClass, method, method.Uid, NoRow, rewrite, method.ExpandsAtDiscovery ? DataSources(method) : null));
+                register.AddIndentedStatement(Descriptor(testClass, method, method.Uid, NoRow, rewrite, method.ExpandsAtDiscovery ? DataSources(method) : null, null));
             }
         }
 
@@ -203,8 +203,15 @@ internal static partial class TestEmitter
             Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".With", new ArgumentLines([Ex.Id("test")], members.ToArray())));
     }
 
-    private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, bool rewrite, Ex? dataSources)
+    private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, bool rewrite, Ex? dataSources, RowModel? rowModel)
     {
+        var traits = rowModel is null ? method.Traits.ToList() : method.Traits.Concat(rowModel.Traits).Distinct().ToList();
+        var skips = method.Skips.Select(SkipCondition).ToList();
+        if (rowModel?.Skip is { } rowSkip)
+        {
+            skips.Insert(0, Ex.NewTargetTyped(Ex.Str(rowSkip)));
+        }
+
         var arguments = new List<Ex>
         {
             TypeNameText(uid),
@@ -231,9 +238,9 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("createDataSources", dataSources));
         }
 
-        if (method.Traits.Count > 0)
+        if (traits.Count > 0)
         {
-            arguments.Add(Ex.Named("traits", Ex.NewArray(Trait, method.Traits.Select(trait => Ex.New(Trait, Ex.Str(trait.Name), Ex.Str(trait.Value))).ToArray())));
+            arguments.Add(Ex.Named("traits", Ex.NewArray(Trait, traits.Select(trait => Ex.New(Trait, Ex.Str(trait.Name), Ex.Str(trait.Value))).ToArray())));
         }
 
         if (method.MethodLookup is { } lookup)
@@ -259,9 +266,9 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("takesNoContainer", Ex.True));
         }
 
-        if (method.Skips.Count > 0)
+        if (skips.Count > 0)
         {
-            arguments.Add(Ex.Named("skipConditions", Ex.NewArrayMultiLine(KnownTypes.TestSkipCondition, method.Skips.Select(SkipCondition).ToArray())));
+            arguments.Add(Ex.Named("skipConditions", Ex.NewArrayMultiLine(KnownTypes.TestSkipCondition, skips.ToArray())));
         }
 
         if (method.IsExplicit)
@@ -291,6 +298,11 @@ internal static partial class TestEmitter
         if (method.Leases.Count > 0)
         {
             arguments.Add(Ex.Named("leases", Ex.NewArray(KnownTypes.TestLease, method.Leases.Select(lease => Ex.New(KnownTypes.TestLease, TypeOf(lease.Type), Ex.Int(lease.Count))).ToArray())));
+        }
+
+        if (rowModel?.DisplayName is { } displayName)
+        {
+            arguments.Add(Ex.Named("displayName", Ex.Str(displayName)));
         }
 
         return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));

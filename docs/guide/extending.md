@@ -188,10 +188,10 @@ public sealed class CustomersAttribute : Attribute, ITestDataSource
     }
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L89-L103' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L101-L115' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The `Values` of a `TestRow` go to the method's first parameters, in order. The other parameters resolve as usual. The runner checks each value against its parameter type at discovery, because the attribute's values are not known at compile time.
+The `Values` of a `TestRow` go to the method's first parameters, in order. The other parameters resolve as usual. The runner checks each value against its parameter type at discovery, because the attribute's values are not known at compile time. A `TestRow` can also set the row's `DisplayName`, `Skip` and `Traits`, as [the Data rows guide](data-rows.md#a-rows-own-name-skip-reason-and-traits) shows.
 
 A row's test ID must select the same data in a fresh process, such as a retry. Give each row a `Key` that no other row of the test has, and that stays the same when the source adds, removes or reorders rows. A row whose values are all primitives, strings or enums can leave `Key` unset, and takes its ID from its values. When the source gives the same rows in the same order in every process, it can declare that instead by returning `true` from `DeterministicReplay`. Its unkeyed rows then take their IDs from their positions. [Data rows](data-rows.md#test-ids-of-runtime-rows) gives the full rules.
 
@@ -221,7 +221,7 @@ public sealed class ValuesOnlyNameFormatter : ITestNameFormatter
             : context.MethodName + " " + string.Join(" / ", context.Arguments.Select(DefaultNameFormatter.FormatValue));
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L105-L114' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L132-L141' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `[NameFormatter<T>]` names the formatter. It can go on the assembly, a class or a method, and the narrowest one applies:
@@ -238,7 +238,7 @@ public partial class ShippingTests
     public void Ships(int days, string speed) => Verify(days > 0 && speed.Length > 0);
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L116-L125' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter-usage' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L143-L152' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter-usage' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The two rows show as `Ships 1 / "standard"` and `Ships 5 / "express"`. Without the attribute, `DefaultNameFormatter` writes `Ships(days: 1, speed: "standard")`.

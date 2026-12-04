@@ -236,6 +236,7 @@ An ID is a function of the test's own data, and every ID carries all of that dat
 - **An explicit row.** The property is `Explicit` on `[Row]` and `TestRow`. What it does follows ipjohnson/VerificationGlue#267, which decides what counts as selected.
 - **A time limit for one row.** The property is `TimeLimit`, in milliseconds, on `[Row]` and `TestRow`. It is narrower than the method's limit, as [time-limits-and-attempts.md](time-limits-and-attempts.md) expects.
 - **Class rows.** A class `[Row]` takes the same properties. Its `DisplayName` replaces the square brackets' contents, its `Skip` skips every test of that class row, and its traits add to every test of that class row.
+- **Delivered.** `DisplayName`, `Skip` and `Traits` on `[Row]` and `TestRow`, with VGT0001 for identical literal rows whose metadata differs and a discovery failure for such runtime rows. A trait in `[Row]` that is not `"Name=Value"` is VGT0002. `[VerifyTest(DisplayName = ...)]`, `Explicit` and `TimeLimit` on a row, and class rows are not delivered yet. A `[RowSource]` member cannot return `TestRow` elements, so a row with metadata comes from `[Row]` or an `ITestDataSource`.
 
 ### ipjohnson/VerificationGlue#272: combined values
 

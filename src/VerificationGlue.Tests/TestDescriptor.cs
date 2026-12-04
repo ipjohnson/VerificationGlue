@@ -18,6 +18,7 @@ public sealed class TestDescriptor
 {
     private readonly Func<TestNameContext, string> _formatName;
     private readonly Func<MethodInfo>? _method;
+    private readonly string? _rowDisplayName;
     private string? _displayName;
     private MethodInfo? _methodInfo;
 
@@ -49,7 +50,7 @@ public sealed class TestDescriptor
     /// Creates the method's data sources, or is null when its rows are literal or it has none. Discovery
     /// replaces a descriptor that has them with one descriptor per row.
     /// </param>
-    /// <param name="traits">The <c>[Trait]</c> names and values of the class and the method.</param>
+    /// <param name="traits">The <c>[Trait]</c> names and values of the class and the method, then the row's traits.</param>
     /// <param name="method">
     /// Looks up the test method, or is null. The generator writes it only where a <see cref="MethodInfo"/>
     /// is needed, as a typed <c>typeof(X).GetMethod(...)</c> call.
@@ -61,8 +62,8 @@ public sealed class TestDescriptor
     /// </param>
     /// <param name="exclusive">The <c>Exclusive</c> of the narrowest <c>[ScheduleGroup]</c>.</param>
     /// <param name="skipConditions">
-    /// The <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes of the class and the method, in the order
-    /// the runner asks them: the cheapest first.
+    /// The row's <c>Skip</c>, then the <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes of the class and the
+    /// method, in the order the runner asks them: the cheapest first.
     /// </param>
     /// <param name="isExplicit">True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</param>
     /// <param name="timeLimit">The milliseconds of the narrowest <c>[TimeLimit]</c>, or 0 for no limit.</param>
@@ -73,6 +74,9 @@ public sealed class TestDescriptor
     /// <param name="leases">
     /// The pools the test leases from: each <c>[Lease&lt;T&gt;]</c> of the method, then each of the class that the
     /// method does not replace, then a lease of 1 for each parameter whose type has a <c>[Pool&lt;T&gt;]</c>.
+    /// </param>
+    /// <param name="displayName">
+    /// The row's <c>DisplayName</c>, which replaces the name that <paramref name="formatName"/> writes, or null.
     /// </param>
     public TestDescriptor(
         string uid,
@@ -108,8 +112,10 @@ public sealed class TestDescriptor
         int retry = 0,
         int retryDelay = 0,
         int repeat = 0,
-        TestLease[]? leases = null)
+        TestLease[]? leases = null,
+        string? displayName = null)
     {
+        _rowDisplayName = displayName;
         Leases = leases ?? [];
         Retry = retry;
         RetryDelay = retryDelay;
@@ -153,10 +159,10 @@ public sealed class TestDescriptor
     public string Uid { get; }
 
     /// <summary>
-    /// The name a test explorer shows, from the test's <see cref="ITestNameFormatter"/>. When the
-    /// formatter throws, the name comes from <see cref="DefaultNameFormatter"/>.
+    /// The name a test explorer shows: the row's <c>DisplayName</c>, or else the name from the test's
+    /// <see cref="ITestNameFormatter"/>. When the formatter throws, the name comes from <see cref="DefaultNameFormatter"/>.
     /// </summary>
-    public string DisplayName => _displayName ??= FormatName();
+    public string DisplayName => _displayName ??= _rowDisplayName ?? FormatName();
 
     /// <summary>The row values, which go to the first parameters in order. Empty when the test has no rows.</summary>
     public IReadOnlyList<object?> Arguments { get; }
@@ -221,7 +227,7 @@ public sealed class TestDescriptor
     /// <summary>The pools the test leases from, and how many instances of each it holds while it runs.</summary>
     public IReadOnlyList<TestLease> Leases { get; }
 
-    /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first.</summary>
+    /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first, then the row's traits.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Traits { get; }
 
     /// <summary>True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</summary>
@@ -260,7 +266,7 @@ public sealed class TestDescriptor
     /// <summary>True when the test takes nothing from the container of its class or assembly, so it builds none.</summary>
     internal bool TakesNoContainer { get; }
 
-    /// <summary>The test's <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> conditions, cheapest first.</summary>
+    /// <summary>The row's <c>Skip</c> and the test's <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> conditions, cheapest first.</summary>
     internal IReadOnlyList<TestSkipCondition> SkipConditions { get; }
 
     /// <summary>The test method from the descriptor's <c>method:</c> lookup, or null when it has none.</summary>
@@ -269,21 +275,28 @@ public sealed class TestDescriptor
     /// <summary>Why the method's data sources gave no rows to run. The test fails with it and runs nothing.</summary>
     internal Exception? SourceFailure { get; private init; }
 
-    /// <summary>One row of this test, with its own ID and values.</summary>
-    internal TestDescriptor WithRow(string uid, object?[] arguments) => Copy(uid, arguments, null, [.. Leases]);
+    /// <summary>
+    /// One row of this test, with its own ID and values. The row's traits follow the test's, and its skip
+    /// reason is asked before the test's skip conditions.
+    /// </summary>
+    internal TestDescriptor WithRow(string uid, object?[] arguments, string? displayName, string? skip, KeyValuePair<string, string>[] traits) =>
+        Copy(
+            uid, arguments, null, [.. Leases], displayName, [.. Traits.Concat(traits).Distinct()],
+            skip is null ? [.. SkipConditions] : [new TestSkipCondition(skip), .. SkipConditions]);
 
     /// <summary>This test under its own ID, failing with <paramref name="failure"/> instead of running. It leases nothing, so it waits for no pool.</summary>
-    internal TestDescriptor WithSourceFailure(Exception failure) => Copy(Uid, [], failure, []);
+    internal TestDescriptor WithSourceFailure(Exception failure) => Copy(Uid, [], failure, [], null, [.. Traits], [.. SkipConditions]);
 
     /// <summary>This test with no leases.</summary>
-    internal TestDescriptor WithoutLeases() => Copy(Uid, [.. Arguments], SourceFailure, []);
+    internal TestDescriptor WithoutLeases() => Copy(Uid, [.. Arguments], SourceFailure, [], _rowDisplayName, [.. Traits], [.. SkipConditions]);
 
-    private TestDescriptor Copy(string uid, object?[] arguments, Exception? failure, TestLease[] leases) =>
+    private TestDescriptor Copy(
+        string uid, object?[] arguments, Exception? failure, TestLease[] leases, string? displayName, KeyValuePair<string, string>[] traits, TestSkipCondition[] skipConditions) =>
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
-            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions], IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases)
+            ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, traits, _method, Container, TakesNoContainer, Exclusive, skipConditions, IsExplicit,
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName)
         {
             SourceFailure = failure,
         };

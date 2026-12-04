@@ -17,11 +17,17 @@ public class DataRowsSampleSpecs
         var run = Fixture.Dotnet(output, Path.Combine(output, "TestsDataRows.dll"), "--list-tests");
 
         Assert.True(run.ExitCode == 0, run.Output);
-        Assert.Contains("found 14 test(s)", run.Output);
+        Assert.Contains("found 20 test(s)", run.Output);
         Assert.All(
             [
                 "Totals(qty: 2, price: 10, expected: 20)",
                 "Totals(qty: 3, price: 5, expected: 15)",
+                "a small order",
+                "Charges(qty: 0, price: 10)",
+                "Charges(qty: 500, price: 10)",
+                "ships to Europe",
+                "Ships_to(region: \"mars\")",
+                "Ships_to(region: \"us\")",
                 "Discounts(code: \"SAVE10\", expected: 90)",
                 "Discounts(code: \"HALF\", expected: 50)",
                 "Order_totals(qty: 1, price: 4, expected: 4)",
