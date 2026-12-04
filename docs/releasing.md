@@ -26,7 +26,9 @@ A new policy is active for 7 days. The first successful push makes it permanent.
    git push origin v0.8.0-preview.1
    ```
 
-The workflow fails when the tag's version prefix differs from `VersionPrefix`. It first runs the release candidate matrix in `.github/workflows/release-candidate.yml`, which builds the solution, runs the specs and runs `eng/pack-and-consume.sh` on the JIT on macOS arm64 and Windows x64. It then runs `eng/pack-and-consume.sh` on Linux x64 with the label as `VersionSuffix`, and pushes the six packages and their `.snupkg` symbol packages to nuget.org only if the matrix and the script pass. The symbol packages hold the PDBs with Source Link, so a debugger steps into the source at the released commit. It then creates a GitHub prerelease for the tag, with the packages attached.
+The workflow fails when the tag's version prefix differs from `VersionPrefix`. It first runs the release candidate matrix in `.github/workflows/release-candidate.yml`, which builds the solution, runs the specs and runs `eng/pack-and-consume.sh` on the JIT on macOS arm64 and Windows x64. It then runs `eng/pack-and-consume.sh` on Linux x64 with the label as `VersionSuffix`, and pushes the six packages and their `.snupkg` symbol packages to nuget.org only if the matrix and the script pass. The symbol packages hold the PDBs with Source Link, so a debugger steps into the source at the released commit. It then creates a GitHub prerelease for the tag, with the packages attached. Its notes list the titles of the pull requests merged since the last release.
+
+4. Add the entries under [Notes for the next release](#notes-for-the-next-release) to the top of the GitHub release's notes. Then remove them from this page in a pull request.
 
 To release without a tag, run the workflow from the Actions tab and enter the label, such as `preview.2`. The workflow then creates the tag with the GitHub release.
 
@@ -43,3 +45,11 @@ A version on nuget.org cannot be deleted or replaced. A bad release is unlisted 
   The packages are in `artifacts/pack-and-consume/feed`. Another project can use that folder as a package source to try them before the release.
 
 - A project that references `VerificationGlue.Tests` also needs the `test-tools` feed for the MTP 3 previews. [Getting started with VerificationGlue.Tests](guide/getting-started-tests.md) shows the `NuGet.config`.
+
+## Notes for the next release
+
+A pull request with a breaking change adds an entry here. The next release copies the entries into its GitHub release notes.
+
+### Breaking changes
+
+- `Verify` and `Check` take a `bool` and no longer take a `Func<bool>`. `Verify(() => cond)` becomes `Verify(cond)`, and `Check(() => cond)` becomes `Check(cond)`. A call that passes a lambda fails to build with CS1660. The message of a failed `Verify(cond)` shows the same text as the lambda's body did, and in a method that tier 3 rewrites it also lists the values of the condition's parts.
