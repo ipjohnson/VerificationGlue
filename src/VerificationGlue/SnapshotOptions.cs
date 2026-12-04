@@ -250,6 +250,7 @@ internal static class Snapshots
 {
     internal static void Compare(string kind, string actual, Func<SnapshotOptions, SnapshotOptions>? configure, string? name, string? file, string? member, int line)
     {
+        CheckReports.Ran(file, line);
         ArgumentNullException.ThrowIfNull(actual);
         var options = new SnapshotOptions();
         if (name is not null)

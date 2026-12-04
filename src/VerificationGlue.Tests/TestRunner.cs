@@ -940,6 +940,16 @@ internal sealed class TestRunner
             first = limit.Failure(stillRunning: false);
         }
 
+        // Reading the state on every passing test would cost run time, so only a failed body reads it.
+        if (first is not null and not SkipException || VerifyScope.Current is { Failures.Count: > 0 })
+        {
+            context.State = FailureRecord.ReadState(context, instance);
+        }
+        else if (first is null)
+        {
+            context.BodyPassed = true;
+        }
+
         if (owned)
         {
             try

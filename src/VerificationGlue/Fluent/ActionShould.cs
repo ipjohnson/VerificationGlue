@@ -56,6 +56,10 @@ public readonly struct ActionShould
         {
             return thrown;
         }
+        finally
+        {
+            _site.Report();
+        }
     }
 }
 
@@ -122,6 +126,10 @@ public readonly struct AsyncActionShould
         catch (Exception thrown)
         {
             return thrown;
+        }
+        finally
+        {
+            site.Report();
         }
     }
 }

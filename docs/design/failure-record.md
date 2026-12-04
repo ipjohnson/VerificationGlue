@@ -201,25 +201,28 @@ A failed attempt that another attempt follows is superseded, as [time-limits-and
 
 Rules:
 
-1. With no test running, both throw `InvalidOperationException` with a message that names the call and says no test is running. This follows the recommendation of open decision 5 of the next star, which the owner has not decided. A call on a flow the test started, such as in a task it awaits, sees the test as `TestContext.Current` does.
+1. With no test running, both throw `InvalidOperationException` with a message that names the call and says no test is running, such as `Track(total) adds to the record of the running test, and no test is running on this flow.` This follows the recommendation of open decision 5 of the next star, which the owner has not decided. A call on a flow the test started, such as in a task it awaits, sees the test as `TestContext.Current` does.
 2. A reference type is read when the record is built. A value type is copied when it is tracked, so the record shows a struct as it was at the `Track` call. The `(line 9)` before the value says when that was.
 3. Tracking the same reference again under the same source text keeps one entry with the latest line. A different source text is another entry.
 4. `TrackFully` keeps the first snapshot and the latest 19 for each object. It costs one write of each of its objects for each check, which is why a test asks for it by name.
-5. Our checks report each run through a hook in `VerificationGlue` that the runner sets for each test. With no runner, the hook costs one `AsyncLocal` read per check. Checks of other libraries do not call it, so they take no snapshot. Goal 3 of the next star uses the same hook to mark a test that ran no check.
+5. Our checks report each run through a hook in `VerificationGlue` that the runner sets for each test. With no runner, the hook costs one `AsyncLocal` read per check. Checks of other libraries do not call it, so they take no snapshot. Goal 3 of the next star uses the same hook to mark a test that ran no check. The hook is `CheckReports.Listener`. A fluent check reports when `Should()` is called, because the calls after it only read the subject. A check that runs code, such as `Throws` or `Should().Throw()`, reports after the code ran. A `Verify` that tier 3 rewrote reports only when it fails.
 6. Inside `Eventually`, only the last attempt reports to the hook, so a poll does not fill the history.
+7. A snapshot is written with the console limits. When a snapshot left out a member because it was null or default, `history` shows the default of the kind of the member's other values: `0` for a number, `false` for a boolean and `null` for anything else. An array item that a snapshot does not have is shown as `(none)`.
+8. The runner reads the tracked values and the class state when the test body ends with a failure, or when `Check` recorded one, before it disposes the test class.
 
 ## The state of the test class
 
 The registration generator of `VerificationGlue.Tests` already visits each test class. It writes one method for each test class that writes the class's fields as JSON, with no reflection and no annotation.
 
-- A `partial` class gets the method as an explicit implementation of an interface in `VerificationGlue.Tests`.
-- A class that is not `partial` gets a static method in a generated class. It reads each field through an `[UnsafeAccessor(UnsafeAccessorKind.Field)]` method, and each auto-property through an `[UnsafeAccessor(UnsafeAccessorKind.Method)]` call of its getter.
-- The method writes the instance fields and auto-properties that the class and its base classes declare in source, in declaration order. Static fields follow under `"$shared"`.
+- A `partial` class gets the method as an explicit implementation of `ITestClassState` in `VerificationGlue.Tests`. It reads the members it can reach directly. It reads a private member of a base class, and a member that a derived class hides, through the accessors of the next rule.
+- A class that is not `partial` gets a static method in a generated class, which its registration passes to `TestDescriptor` as `writeState`. It reads a public or internal member directly, each other field through an `[UnsafeAccessor(UnsafeAccessorKind.Field)]` method, and each other auto-property through an `[UnsafeAccessor(UnsafeAccessorKind.Method)]` call of its getter. A member whose type only the class can name, such as a private nested type, cannot appear in an accessor's signature, so the section lists it as not readable.
+- The method writes the instance fields and auto-properties that the class and its base classes declare in source, in declaration order, those of the furthest base class first. Static fields follow. The console marks each as `(shared)`, as in `s_currency (shared) = "EUR"`. The JSON file puts them under `"$shared"`.
 - A field that is null or default is left out, by rule 6 of the JSON writers. The section then names the fields it left out in one line, such as `null      _logger, _cache`, because a null field is often the cause of a failure.
-- A field that holds a mock is written as `mock of IClock`, and the `mocks` section shows its calls.
-- A primary constructor parameter that the class captures has no field name a generated method can use. A `partial` class writes it by its parameter name. A class that is not `partial` lists it as `not readable: <name>`.
-- On net8.0, `[UnsafeAccessor]` cannot reach a field of a generic type, so a generic test class that is not `partial` lists its state as not readable there. net10.0 has no such limit.
-- A class with no fields gets no method.
+- A field that holds a mock is written as `mock of IClock`, and the `mocks` section shows its calls after those of the mock parameters.
+- A primary constructor parameter that a member body of the class names is kept in a field that has no name a generated method can use. A `partial` class writes it by its parameter name. A class that is not `partial` lists it as `not readable: <name>`. A parameter that only an initializer names is not state.
+- `[UnsafeAccessor]` reaches a member of a generic type from .NET 9, through an accessor declared in a class with the type's type parameters. A test class is never generic, but its base class can be. On net8.0 a member of a generic base class that the method cannot reach directly is listed as not readable.
+- A class with no fields gets no method. A static class gets none either, and a static test of a `partial` class has no instance to read, so its record has no `class` section.
+- When the test body passed and only its cleanup failed, the record has the line `state     not read: the test passed and its cleanup failed` in place of the `tracked` and `class` sections.
 
 The method is per class and not per call. It works under Native AOT, as the probe in [section 7 of the build-cost report](../research/verify-build-cost.md#private-fields-as-json-without-reflection) showed for both kinds of class.
 
@@ -327,7 +330,7 @@ To turn these estimates into measurements, `test/ColdBuild` gets a configuration
 The parts land in the steps of the next star's [order of work](../next-star.md#order-of-work).
 
 - **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `error`, `params`, `mocks`, `fakes`, `http`, `rerun` and `hint`, with the console limits and the rules for attempts. Checks get their file and line from caller-info attributes. `http` is work in `VerificationGlue.Tests.AspNetCore`. Until step 4, a value is written by steps 3 to 5 of [How a value appears in a failure](#how-a-value-appears-in-a-failure), and until step 6 the first `hint` names `--show-failure`, which does not exist yet.
-- **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them.
+- **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them. From this step a record with a `tracked` or `class` section and nothing cut has no `hint` line.
 - **With [monitoring.md](monitoring.md).** The `log` and `values` sections read the attribution and the named values of that design, which is not built. They land with it.
 - **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent.
 

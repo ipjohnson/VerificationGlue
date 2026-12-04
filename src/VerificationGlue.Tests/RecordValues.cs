@@ -30,8 +30,11 @@ internal sealed class RecordValues
     /// <param name="path">The name of the value, which a later <c>$ref</c> to an object inside it names.</param>
     public string Compact(object? value, string path = "value") => Render(Write(value, path), indent: null);
 
-    /// <summary>The value as compact JSON, or as indented lines when the compact form is longer than <paramref name="width"/>.</summary>
-    public IReadOnlyList<string> Lines(object? value, int width, string path = "value")
+    /// <summary>
+    /// The value as compact JSON, or as indented lines when the compact form is longer than <paramref name="width"/>.
+    /// A writer for <typeparamref name="T"/> applies when none exists for the value's run-time type.
+    /// </summary>
+    public IReadOnlyList<string> Lines<T>(T value, int width, string path = "value")
     {
         var node = Write(value, path);
         var compact = Render(node, indent: null);
@@ -62,7 +65,7 @@ internal sealed class RecordValues
     /// The value as the writers write it. A value that is written as its bare type name, because nothing else
     /// applies to it, is shown without quotes.
     /// </summary>
-    private Node Write(object? value, string path)
+    private Node Write<T>(T value, string path)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer, ValueWriters.WriterOptions))

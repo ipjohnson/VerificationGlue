@@ -91,6 +91,10 @@ public sealed class TestDescriptor
     /// The type arguments of a generic test method's closed form, as the display name writes them, such as <c>Int32</c>,
     /// or null for a method that is not generic.
     /// </param>
+    /// <param name="writeState">
+    /// Writes the fields of a test class that is not <c>partial</c> to the record, through <c>[UnsafeAccessor]</c>
+    /// methods, or is null.
+    /// </param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -130,8 +134,10 @@ public sealed class TestDescriptor
         object?[]? classArguments = null,
         string? classData = null,
         string? classDisplayName = null,
-        string[]? methodTypeArguments = null)
+        string[]? methodTypeArguments = null,
+        Action<object?, TestClassState>? writeState = null)
     {
+        WriteState = writeState;
         MethodTypeArguments = methodTypeArguments ?? [];
         _rowDisplayName = displayName;
         ClassArguments = classArguments ?? [];
@@ -249,6 +255,12 @@ public sealed class TestDescriptor
     /// <summary>Runs the test on the instance, which is null for a static test.</summary>
     public Func<TestContext, object?, ValueTask> Invoke { get; }
 
+    /// <summary>
+    /// Writes the fields of a test class that is not <c>partial</c> to the record, or is null. It writes the static
+    /// fields when the instance is null. A <c>partial</c> class implements <see cref="ITestClassState"/> instead.
+    /// </summary>
+    public Action<object?, TestClassState>? WriteState { get; }
+
     /// <summary>The schedule group, from the narrowest <c>[ScheduleGroup]</c>.</summary>
     public string ScheduleGroup { get; }
 
@@ -336,7 +348,7 @@ public sealed class TestDescriptor
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, traits, _method, Container, TakesNoContainer, Exclusive, skipConditions, IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments])
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments], WriteState)
         {
             SourceFailure = failure,
         };
