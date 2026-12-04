@@ -20,7 +20,7 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor RowMismatch = new(
         id: "VGT0002",
-        title: "A [Row] or a [Values] does not match the test method's parameters",
+        title: "A [Row] or a [Values] does not match the parameters it gives values to",
         messageFormat: "The {0} on '{1}' {2}, so {3}",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,

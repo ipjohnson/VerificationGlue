@@ -17,7 +17,7 @@ public class DataRowsSampleSpecs
         var run = Fixture.Dotnet(output, Path.Combine(output, "TestsDataRows.dll"), "--list-tests");
 
         Assert.True(run.ExitCode == 0, run.Output);
-        Assert.Contains("found 24 test(s)", run.Output);
+        Assert.Contains("found 30 test(s)", run.Output);
         Assert.All(
             [
                 "Totals(qty: 2, price: 10, expected: 20)",
@@ -44,6 +44,12 @@ public class DataRowsSampleSpecs
                 "Earns_points(customer: Customer { Name = bob, Points = 0 })",
                 "Ships 1 / \"standard\"",
                 "Ships 5 / \"express\"",
+                "Ends_with_the_currency [currency: \"EUR\"]",
+                "Ends_with_the_currency [currency: \"USD\"]",
+                "Starts_with_the_amount(amount: 1) [currency: \"EUR\"]",
+                "Starts_with_the_amount(amount: 100) [currency: \"EUR\"]",
+                "Starts_with_the_amount(amount: 1) [currency: \"USD\"]",
+                "Starts_with_the_amount(amount: 100) [currency: \"USD\"]",
             ],
             name => Assert.Contains("  " + name + "\n", run.Output.Replace("\r\n", "\n")));
     }

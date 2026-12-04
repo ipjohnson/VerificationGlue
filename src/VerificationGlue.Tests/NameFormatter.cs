@@ -17,20 +17,46 @@ public interface ITestNameFormatter
     static abstract string Format(in TestNameContext context);
 }
 
-/// <summary>What a name formatter knows about a test: its method, its parameters and its row values.</summary>
+/// <summary>
+/// What a name formatter knows about a test: its method, its parameters and its row values, and the constructor's
+/// parameters and the class row values when its class has class rows.
+/// </summary>
 public readonly struct TestNameContext
 {
-    /// <summary>Creates a context.</summary>
+    /// <summary>Creates a context for a test whose class has no class rows.</summary>
     /// <param name="typeName">The full name of the test class, with <c>+</c> between nested types.</param>
     /// <param name="methodName">The test method's name.</param>
     /// <param name="parameters">The parameters of the test method.</param>
     /// <param name="arguments">The row values, or an empty list when the test has no rows.</param>
     public TestNameContext(string typeName, string methodName, IReadOnlyList<TestParameter> parameters, IReadOnlyList<object?> arguments)
+        : this(typeName, methodName, parameters, arguments, [], [], null)
+    {
+    }
+
+    /// <summary>Creates a context.</summary>
+    /// <param name="typeName">The full name of the test class, with <c>+</c> between nested types.</param>
+    /// <param name="methodName">The test method's name.</param>
+    /// <param name="parameters">The parameters of the test method.</param>
+    /// <param name="arguments">The row values, or an empty list when the test has no rows.</param>
+    /// <param name="constructorParameters">The parameters of the constructor that the runner calls.</param>
+    /// <param name="classArguments">The class row values, or an empty list when the class has no class rows.</param>
+    /// <param name="classDisplayName">The class row's <c>DisplayName</c>, or null.</param>
+    public TestNameContext(
+        string typeName,
+        string methodName,
+        IReadOnlyList<TestParameter> parameters,
+        IReadOnlyList<object?> arguments,
+        IReadOnlyList<TestParameter> constructorParameters,
+        IReadOnlyList<object?> classArguments,
+        string? classDisplayName)
     {
         TypeName = typeName;
         MethodName = methodName;
         Parameters = parameters;
         Arguments = arguments;
+        ConstructorParameters = constructorParameters;
+        ClassArguments = classArguments;
+        ClassDisplayName = classDisplayName;
     }
 
     /// <summary>The full name of the test class, with <c>+</c> between nested types.</summary>
@@ -46,6 +72,19 @@ public readonly struct TestNameContext
     /// The row values, which go to the first parameters in order. Empty when the test has no rows.
     /// </summary>
     public IReadOnlyList<object?> Arguments { get; }
+
+    /// <summary>The parameters of the constructor that the runner calls. Empty for a static test.</summary>
+    public IReadOnlyList<TestParameter> ConstructorParameters { get; }
+
+    /// <summary>
+    /// The class row values, which go to the first constructor parameters in order. Empty when the class has no
+    /// class rows. Two class rows have different test IDs, so a formatter that leaves these out gives their tests
+    /// the same display name and nothing else.
+    /// </summary>
+    public IReadOnlyList<object?> ClassArguments { get; }
+
+    /// <summary>The class row's <c>DisplayName</c>, or null when it has none.</summary>
+    public string? ClassDisplayName { get; }
 }
 
 /// <summary>The base of <see cref="NameFormatterAttribute{T}"/>.</summary>
@@ -69,35 +108,63 @@ public class NameFormatterAttribute<T> : NameFormatterAttribute
 
 /// <summary>
 /// The display name when no <c>[NameFormatter&lt;T&gt;]</c> applies: the method name, followed by each row
-/// value with its parameter name, such as <c>Totals(qty: 2, price: 10)</c>.
+/// value with its parameter name, such as <c>Totals(qty: 2, price: 10)</c>. A class row follows in square
+/// brackets, such as <c>Totals(qty: 2, price: 10) [database: "SqlServer"]</c>.
 /// </summary>
 public sealed class DefaultNameFormatter : ITestNameFormatter
 {
     /// <inheritdoc/>
     public static string Format(in TestNameContext context)
     {
-        if (context.Arguments.Count == 0)
+        var text = new StringBuilder(context.MethodName);
+        if (context.Arguments.Count > 0)
         {
-            return context.MethodName;
+            text.Append('(');
+            AppendValues(text, context.Parameters, context.Arguments);
+            text.Append(')');
         }
 
-        var text = new StringBuilder(context.MethodName).Append('(');
-        for (var i = 0; i < context.Arguments.Count; i++)
+        return text.Append(FormatClassRow(context)).ToString();
+    }
+
+    /// <summary>
+    /// The class row as the default name writes it after the method part: a space and, in square brackets, the class
+    /// row's <c>DisplayName</c> or each value with its constructor parameter name. Empty when the class has no class rows.
+    /// </summary>
+    /// <param name="context">The test.</param>
+    public static string FormatClassRow(in TestNameContext context)
+    {
+        if (context.ClassDisplayName is { } name)
+        {
+            return " [" + name + "]";
+        }
+
+        if (context.ClassArguments is not { Count: > 0 } arguments)
+        {
+            return "";
+        }
+
+        var text = new StringBuilder(" [");
+        AppendValues(text, context.ConstructorParameters, arguments);
+        return text.Append(']').ToString();
+    }
+
+    private static void AppendValues(StringBuilder text, IReadOnlyList<TestParameter> parameters, IReadOnlyList<object?> arguments)
+    {
+        for (var i = 0; i < arguments.Count; i++)
         {
             if (i > 0)
             {
                 text.Append(", ");
             }
 
-            if (i < context.Parameters.Count)
+            if (i < parameters.Count)
             {
-                text.Append(context.Parameters[i].Name).Append(": ");
+                text.Append(parameters[i].Name).Append(": ");
             }
 
-            text.Append(FormatValue(context.Arguments[i]));
+            text.Append(FormatValue(arguments[i]));
         }
-
-        return text.Append(')').ToString();
     }
 
     /// <summary>

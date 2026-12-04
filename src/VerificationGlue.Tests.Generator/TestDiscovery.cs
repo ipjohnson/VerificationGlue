@@ -386,7 +386,8 @@ internal static class TestDiscovery
             }
         }
 
-        return Constructor(method, compilation) is not { } constructor || constructor.Parameters.All(IsBuiltIn);
+        return Constructor(method, compilation) is not { } constructor ||
+            constructor.Parameters.Skip(RowReader.ClassRowWidth(method.ContainingType)).All(IsBuiltIn);
     }
 
     /// <summary>
@@ -700,21 +701,25 @@ internal static class TestDiscovery
         var type = method.ContainingType;
         var names = new TypeNames(compilation);
         var parameters = method.Parameters.Select(parameter => Parameter(parameter, compilation, names)).ToArray();
-        var constructor = Constructor(method, compilation);
-
         var location = method.Locations.FirstOrDefault(candidate => candidate.IsInSource);
         var span = location?.GetLineSpan();
         var rows = RowReader.Read(method, compilation);
+        var classRows = RowReader.ReadClass(type, compilation);
         var sources = RowSourceReader.Read(method, compilation, names);
         var nameFormatter = NameFormatter(method, compilation, names);
+
+        // The class model is shared by every test of the class, so a static test gives it the constructor too.
+        var classConstructor = type.IsStatic ? null : Constructor(type, compilation);
         var testClass = new TestClassModel(
             MetadataName(type),
             type.GetTypeDefinition(),
             type.ContainingNamespace.IsGlobalNamespace ? "" : type.ContainingNamespace.ToDisplayString(),
             NestedName(type, '+'),
-            constructor is not null,
-            constructor?.Parameters.Select(parameter => Parameter(parameter, compilation, names)).ToArray() ?? [],
-            AttributeMaterializer.Materialize(type.GetAttributes(), compilation, ConstructsUnresolved(type, compilation)));
+            classConstructor is not null,
+            classConstructor?.Parameters.Select(parameter => Parameter(parameter, compilation, names)).ToArray() ?? [],
+            AttributeMaterializer.Materialize(type.GetAttributes().Where(attribute => !RowReader.IsRow(attribute)).ToImmutableArray(), compilation, ConstructsUnresolved(type, compilation)),
+            classRows.Count > 0,
+            classRows.Where(row => row.Row is not null).Select(row => row.Row!).ToArray());
 
         var fromSyntax = ConstructsUnresolved(method, compilation);
         var wiring = Wiring(method, compilation);

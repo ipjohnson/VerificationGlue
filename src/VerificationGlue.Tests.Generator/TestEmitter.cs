@@ -74,16 +74,22 @@ internal static partial class TestEmitter
 
         type.Modifiers = ComponentModifier.File | ComponentModifier.Static;
         var register = AddRegister(type);
+        var classRows = testClass.HasClassRows ? testClass.ClassRows.Select(row => (RowModel?)row).ToArray() : new RowModel?[] { null };
         foreach (var method in file.Methods)
         {
-            foreach (var row in method.Rows)
+            foreach (var classRow in classRows)
             {
-                register.AddIndentedStatement(Descriptor(testClass, method, row.Uid, Ex.NewArray(Object, row.Arguments.Select(Code).ToArray()), rewrite, null, row));
-            }
+                var uid = method.Uid + classRow?.Segment;
+                foreach (var row in method.Rows)
+                {
+                    register.AddIndentedStatement(Descriptor(
+                        testClass, method, uid + row.Segment, Ex.NewArray(Object, row.Arguments.Select(Code).ToArray()), rewrite, null, classRow, row));
+                }
 
-            if (method.IsPlain || method.ExpandsAtDiscovery)
-            {
-                register.AddIndentedStatement(Descriptor(testClass, method, method.Uid, NoRow, rewrite, method.ExpandsAtDiscovery ? DataSources(method) : null, null));
+                if (method.IsPlain || method.ExpandsAtDiscovery)
+                {
+                    register.AddIndentedStatement(Descriptor(testClass, method, uid, NoRow, rewrite, method.ExpandsAtDiscovery ? DataSources(method) : null, classRow, null));
+                }
             }
         }
 
@@ -203,13 +209,18 @@ internal static partial class TestEmitter
             Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".With", new ArgumentLines([Ex.Id("test")], members.ToArray())));
     }
 
-    private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, bool rewrite, Ex? dataSources, RowModel? rowModel)
+    private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, bool rewrite, Ex? dataSources, RowModel? classRow, RowModel? rowModel)
     {
-        var traits = rowModel is null ? method.Traits.ToList() : method.Traits.Concat(rowModel.Traits).Distinct().ToList();
+        var traits = method.Traits.Concat(classRow?.Traits ?? []).Concat(rowModel?.Traits ?? []).Distinct().ToList();
         var skips = method.Skips.Select(SkipCondition).ToList();
         if (rowModel?.Skip is { } rowSkip)
         {
             skips.Insert(0, Ex.NewTargetTyped(Ex.Str(rowSkip)));
+        }
+
+        if (classRow?.Skip is { } classSkip)
+        {
+            skips.Insert(0, Ex.NewTargetTyped(Ex.Str(classSkip)));
         }
 
         var arguments = new List<Ex>
@@ -303,6 +314,16 @@ internal static partial class TestEmitter
         if (rowModel?.DisplayName is { } displayName)
         {
             arguments.Add(Ex.Named("displayName", Ex.Str(displayName)));
+        }
+
+        if (classRow is not null)
+        {
+            arguments.Add(Ex.Named("classArguments", Ex.NewArray(Object, classRow.Arguments.Select(Code).ToArray())));
+            arguments.Add(Ex.Named("classData", TypeNameText(classRow.Segment)));
+            if (classRow.DisplayName is { } classDisplayName)
+            {
+                arguments.Add(Ex.Named("classDisplayName", Ex.Str(classDisplayName)));
+            }
         }
 
         return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));

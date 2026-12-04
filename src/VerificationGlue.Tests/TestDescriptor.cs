@@ -24,8 +24,8 @@ public sealed class TestDescriptor
 
     /// <summary>Creates a descriptor. Generated code calls this.</summary>
     /// <param name="uid">
-    /// The stable test ID: the containing type, the method name and the parameter types, and for a row
-    /// its typed values.
+    /// The stable test ID: the containing type, the method name and the parameter types, then the typed values
+    /// of the class row and of the row.
     /// </param>
     /// <param name="formatName">Calls the test's <see cref="ITestNameFormatter"/>.</param>
     /// <param name="arguments">The row values, or an empty array when the test has no rows.</param>
@@ -78,6 +78,15 @@ public sealed class TestDescriptor
     /// <param name="displayName">
     /// The row's <c>DisplayName</c>, which replaces the name that <paramref name="formatName"/> writes, or null.
     /// </param>
+    /// <param name="classArguments">
+    /// The values of the class row, which go to the first constructor parameters in order, or null when the class
+    /// has no class rows.
+    /// </param>
+    /// <param name="classData">
+    /// The class row's segment of <paramref name="uid"/>, such as <c>#class-row(System.String:"SqlServer")</c>, or null.
+    /// The runner keys the test's class scope by the class and this segment.
+    /// </param>
+    /// <param name="classDisplayName">The class row's <c>DisplayName</c>, which replaces its values in the display name, or null.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -113,9 +122,15 @@ public sealed class TestDescriptor
         int retryDelay = 0,
         int repeat = 0,
         TestLease[]? leases = null,
-        string? displayName = null)
+        string? displayName = null,
+        object?[]? classArguments = null,
+        string? classData = null,
+        string? classDisplayName = null)
     {
         _rowDisplayName = displayName;
+        ClassArguments = classArguments ?? [];
+        ClassData = classData ?? "";
+        ClassDisplayName = classDisplayName;
         Leases = leases ?? [];
         Retry = retry;
         RetryDelay = retryDelay;
@@ -153,19 +168,32 @@ public sealed class TestDescriptor
     }
 
     /// <summary>
-    /// The stable test ID: the containing type, the method name and the parameter types, and for a row
-    /// its typed values.
+    /// The stable test ID: the containing type, the method name and the parameter types, then the typed values
+    /// of the class row and of the row.
     /// </summary>
     public string Uid { get; }
 
     /// <summary>
-    /// The name a test explorer shows: the row's <c>DisplayName</c>, or else the name from the test's
-    /// <see cref="ITestNameFormatter"/>. When the formatter throws, the name comes from <see cref="DefaultNameFormatter"/>.
+    /// The name a test explorer shows: the row's <c>DisplayName</c> followed by the class row in square brackets, or
+    /// else the name from the test's <see cref="ITestNameFormatter"/>. When the formatter throws, the name comes from
+    /// <see cref="DefaultNameFormatter"/>.
     /// </summary>
-    public string DisplayName => _displayName ??= _rowDisplayName ?? FormatName();
+    public string DisplayName => _displayName ??= _rowDisplayName is null ? FormatName() : _rowDisplayName + DefaultNameFormatter.FormatClassRow(NameContext());
 
     /// <summary>The row values, which go to the first parameters in order. Empty when the test has no rows.</summary>
     public IReadOnlyList<object?> Arguments { get; }
+
+    /// <summary>The class row values, which go to the first constructor parameters in order. Empty when the class has no class rows.</summary>
+    public IReadOnlyList<object?> ClassArguments { get; }
+
+    /// <summary>The class row's segment of <see cref="Uid"/>, or an empty string when the class has no class rows.</summary>
+    internal string ClassData { get; }
+
+    /// <summary>The class row's <c>DisplayName</c>, or null.</summary>
+    internal string? ClassDisplayName { get; }
+
+    /// <summary>The ID of the test's class scope: the class's full name followed by <see cref="ClassData"/>.</summary>
+    internal string ClassScopeUid => FullTypeName + ClassData;
 
     /// <summary>The type that declares the test method.</summary>
     public Type TestClass { get; }
@@ -296,14 +324,17 @@ public sealed class TestDescriptor
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, traits, _method, Container, TakesNoContainer, Exclusive, skipConditions, IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName)
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName)
         {
             SourceFailure = failure,
         };
 
+    private TestNameContext NameContext() =>
+        new(FullTypeName, MethodName, Parameters, Arguments, ConstructorParameters, ClassArguments, ClassDisplayName);
+
     private string FormatName()
     {
-        var context = new TestNameContext(FullTypeName, MethodName, Parameters, Arguments);
+        var context = NameContext();
         try
         {
             return _formatName(context);
