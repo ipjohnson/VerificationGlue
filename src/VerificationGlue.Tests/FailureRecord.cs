@@ -70,7 +70,6 @@ internal static class FailureRecord
     private static string Compose(TestDescriptor test, IReadOnlyList<Exception> failures, RecordState? state, bool superseded)
     {
         var paths = RecordPaths.For(test.TestClass.Assembly);
-        var values = new RecordValues();
         var header = new StringBuilder(superseded ? "RETRIED " : "FAILED  ").Append(test.DisplayName);
         if (test.MaxAttempts > 1)
         {
@@ -88,7 +87,7 @@ internal static class FailureRecord
             sections.AddRange(state.Sections);
         }
 
-        var cut = values.Cut || (state?.Cut ?? false) || sections.Any(section => section.Cut);
+        var cut = (state?.Cut ?? false) || sections.Any(section => section.Cut);
         var lines = new List<string> { header.ToString() };
         var dropped = new List<string>();
         foreach (var section in sections)

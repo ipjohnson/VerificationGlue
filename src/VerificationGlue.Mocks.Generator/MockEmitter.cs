@@ -194,10 +194,6 @@ internal static class MockEmitter
     }
 
     /// <summary>
-    /// Adds the map the adapter of a mock of several interfaces uses to answer the <c>Setup()</c> and
-    /// <c>Calls()</c> surface of each interface, which carries the member IDs of the interface's own mock.
-    /// </summary>
-    /// <summary>
     /// Adds the parameter names of each member ID, joined with commas, in the order of the recorded
     /// arguments. A setter's value and an event accessor's handler are named <c>value</c>.
     /// </summary>
@@ -233,6 +229,10 @@ internal static class MockEmitter
         }
     }
 
+    /// <summary>
+    /// Adds the map the adapter of a mock of several interfaces uses to answer the <c>Setup()</c> and
+    /// <c>Calls()</c> surface of each interface, which carries the member IDs of the interface's own mock.
+    /// </summary>
     private static void AddSurfaceIds(ClassDefinition type, MockModel model)
     {
         var dictionary = "global::System.Collections.Generic.Dictionary<string, int[]>";
