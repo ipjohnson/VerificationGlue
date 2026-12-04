@@ -14,10 +14,11 @@ namespace VerificationGlue.Tests;
 
 /// <summary>
 /// The console form of the failure record of docs/design/failure-record.md: the sections <c>FAILED</c>,
-/// <c>check</c>, <c>message</c> or <c>error</c>, <c>params</c>, <c>mocks</c>, <c>fakes</c>, <c>http</c>,
-/// <c>rerun</c> and <c>hint</c>, in that order, with the console limits. A section with nothing to show is left out.
+/// <c>check</c>, <c>message</c> or <c>error</c>, <c>history</c>, <c>tracked</c>, <c>class</c>, <c>params</c>,
+/// <c>mocks</c>, <c>fakes</c>, <c>http</c>, <c>rerun</c> and <c>hint</c>, in that order, with the console limits.
+/// A section with nothing to show is left out.
 /// </summary>
-internal static class FailureRecord
+internal static partial class FailureRecord
 {
     public const int LineLimit = 120;
     public const int CheckLimit = 5;
@@ -41,8 +42,19 @@ internal static class FailureRecord
     public static async Task<RecordState> ReadAsync(TestContext context, int attempt, bool stillRunning)
     {
         var paths = RecordPaths.For(context.TestClass.Assembly);
-        var values = new RecordValues();
+        var values = context.State?.Values ?? new RecordValues();
         var state = new RecordState(attempt, stillRunning);
+        if (context.State is { } read)
+        {
+            state.Sections.AddRange(read.Sections);
+        }
+        else if (context.BodyPassed)
+        {
+            var notRead = new Section("state");
+            notRead.Lines.Add(Label("state") + "not read: the test passed and its cleanup failed");
+            state.Sections.Add(notRead);
+        }
+
         try
         {
             state.Sections.Add(Parameters(context, paths, values));
@@ -138,11 +150,15 @@ internal static class FailureRecord
         var uid = Quote(test.Uid);
         lines.Add(Label("rerun") + "dotnet run" + (project is null ? "" : " --project " + project) + " -- --filter-uid " + uid);
 
-        // The tracked and class sections arrive with Track and the generated writers, so until then
-        // every record that nothing cut gets the second hint.
-        lines.Add(Label("hint") + (cut
-            ? "print the full record: dotnet run" + (project is null ? "" : " --project " + project) + " -- --show-failure " + uid
-            : "add Track(...) for a local you want to see here"));
+        if (cut)
+        {
+            lines.Add(Label("hint") + "print the full record: dotnet run" + (project is null ? "" : " --project " + project) + " -- --show-failure " + uid);
+        }
+        else if (!sections.Exists(section => section.Name is "tracked" or "class" && section.Lines.Count > 0))
+        {
+            lines.Add(Label("hint") + "add Track(...) for a local you want to see here");
+        }
+
         return string.Join("\n", lines);
     }
 
@@ -361,18 +377,29 @@ internal static class FailureRecord
     private static bool IsRowValue(TestDescriptor test, TestParameter parameter) =>
         !parameter.IsConstructorParameter && parameter.Position < test.Arguments.Count;
 
-    /// <summary>The <c>mocks</c> section: for each mock parameter, each member it received calls on, and each call.</summary>
+    /// <summary>
+    /// The <c>mocks</c> section: for each mock parameter, then each mock a field of the test class holds, each member
+    /// it received calls on, and each call.
+    /// </summary>
     private static Section Mocks(TestContext context, RecordValues values)
     {
         var section = new Section("mocks");
         var test = context.Test;
         var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
-        var mocks = new List<(TestParameter Parameter, MockAdapter Adapter)>();
+        var mocks = new List<(string Name, Type Type, MockAdapter Adapter)>();
         foreach (var parameter in test.Parameters.Concat(test.ConstructorParameters))
         {
             if (parameter.IsMock && context.OverrideOf(parameter) is { } mock && seen.Add(mock))
             {
-                mocks.Add((parameter, MockAdapter.Of(mock)));
+                mocks.Add((parameter.Name, parameter.Type, MockAdapter.Of(mock)));
+            }
+        }
+
+        foreach (var (name, type, mock) in context.State?.Mocks ?? [])
+        {
+            if (seen.Add(mock))
+            {
+                mocks.Add((name, type, MockAdapter.Of(mock)));
             }
         }
 
@@ -385,13 +412,13 @@ internal static class FailureRecord
                 break;
             }
 
-            var (parameter, adapter) = mocks[m];
-            var type = TestRuntime.ShortName(parameter.Type);
+            var (mockName, mockType, adapter) = mocks[m];
+            var type = TestRuntime.ShortName(mockType);
             var calls = adapter.ReceivedCalls();
             var label = section.Lines.Count == 0 ? "mocks" : "";
             if (calls.Count == 0)
             {
-                section.Lines.Add(Label(label) + parameter.Name + "  " + type + "  no calls");
+                section.Lines.Add(Label(label) + mockName + "  " + type + "  no calls");
                 continue;
             }
 
@@ -414,13 +441,13 @@ internal static class FailureRecord
             {
                 if (i == MemberLimit)
                 {
-                    section.Lines.Add(Indent + "... " + MoreLeftOut(members.Count - MemberLimit, "member", "members") + " of " + parameter.Name);
+                    section.Lines.Add(Indent + "... " + MoreLeftOut(members.Count - MemberLimit, "member", "members") + " of " + mockName);
                     section.Cut = true;
                     break;
                 }
 
                 var (name, received) = members[i];
-                section.Lines.Add(Label(section.Lines.Count == 0 ? "mocks" : "") + parameter.Name + "  " + type + "." + name + "  " + More(received.Count, "call", "calls"));
+                section.Lines.Add(Label(section.Lines.Count == 0 ? "mocks" : "") + mockName + "  " + type + "." + name + "  " + More(received.Count, "call", "calls"));
                 for (var c = 0; c < received.Count; c++)
                 {
                     if (received.Count > CallLimit && c == 1)

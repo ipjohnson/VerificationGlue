@@ -181,10 +181,10 @@ public static class ShouldExtensions
     /// <summary>Starts the checks of what an <see cref="Action"/> throws.</summary>
     /// <inheritdoc cref="Should{T}(T, string, string, int)"/>
     public static ActionShould Should(this Action subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
-        new(subject, new ShouldSite(subjectText, file, line));
+        new(subject, new ShouldSite(subjectText, file, line, report: false));
 
     /// <summary>Starts the checks of what the task of a <see cref="Func{Task}"/> throws.</summary>
     /// <inheritdoc cref="Should{T}(T, string, string, int)"/>
     public static AsyncActionShould Should(this Func<Task> subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
-        new(subject, new ShouldSite(subjectText, file, line));
+        new(subject, new ShouldSite(subjectText, file, line, report: false));
 }

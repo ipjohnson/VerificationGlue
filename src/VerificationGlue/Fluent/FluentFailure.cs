@@ -9,12 +9,23 @@ namespace VerificationGlue.Fluent;
 /// <summary>The caller info that a <c>Should()</c> call took, which each check on its result reports.</summary>
 internal readonly struct ShouldSite
 {
-    public ShouldSite(string? text, string? file, int line)
+    /// <summary>
+    /// Creates the site and reports the check to <see cref="CheckReports"/>, unless <paramref name="report"/>
+    /// is false for a subject that runs code, which reports after the code ran.
+    /// </summary>
+    public ShouldSite(string? text, string? file, int line, bool report = true)
     {
         Text = text;
         File = string.IsNullOrEmpty(file) ? null : file;
         Line = line;
+        if (report)
+        {
+            CheckReports.Ran(File, line);
+        }
     }
+
+    /// <summary>Reports the check to <see cref="CheckReports"/>.</summary>
+    public void Report() => CheckReports.Ran(File, Line);
 
     /// <summary>The subject's source text, or null when the compiler gave none.</summary>
     public string? Text { get; }

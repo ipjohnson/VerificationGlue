@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using CSharpAuthor;
 using CSharpAuthor.Collections;
 using CSharpAuthor.Roslyn;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace VerificationGlue.Tests.Generator;
 
@@ -45,6 +47,7 @@ internal static class ValueWriterDiscovery
     private const string DoNotWriteAttribute = "VerificationGlue.DoNotWriteAttribute";
     private const string RedactAttribute = "VerificationGlue.RedactAttribute";
     private const string IValueWriter = "VerificationGlue.IValueWriter<T>";
+    private const string TrackSyntax = "VerificationGlue.Tests.TrackSyntax";
 
     /// <summary>The writers for the parameters of <paramref name="method"/> and the fields of <paramref name="testClass"/>.</summary>
     public static EquatableArray<WriterModel> ForTest(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
@@ -61,6 +64,32 @@ internal static class ValueWriterDiscovery
             roots.AddRange(type.GetMembers().OfType<IFieldSymbol>().Where(field => !field.IsConst).Select(field => field.Type));
         }
 
+        return Walked(roots, compilation);
+    }
+
+    /// <summary>True for a call named <c>Track</c> or <c>TrackFully</c>, before binding says whose it is.</summary>
+    public static bool IsTrackCall(InvocationExpressionSyntax invocation) =>
+        (invocation.Expression switch
+        {
+            SimpleNameSyntax name => name.Identifier.ValueText,
+            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+            _ => null,
+        }) is "Track" or "TrackFully";
+
+    /// <summary>The writers for the type argument of a call to <c>TrackSyntax.Track</c> or <c>TrackSyntax.TrackFully</c>.</summary>
+    public static EquatableArray<WriterModel> ForTrack(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken)
+    {
+        if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol { TypeArguments.Length: 1 } method ||
+            method.ContainingType?.ToDisplayString() != TrackSyntax)
+        {
+            return System.Array.Empty<WriterModel>();
+        }
+
+        return Walked([method.TypeArguments[0]], model.Compilation);
+    }
+
+    private static EquatableArray<WriterModel> Walked(IEnumerable<ITypeSymbol> roots, Compilation compilation)
+    {
         var walk = new Walk(compilation);
         foreach (var root in roots)
         {

@@ -10,6 +10,11 @@
     <Using Include="VerificationGlue.Mocks.MockAttribute" Alias="MockAttribute" />
   </ItemGroup>
 
+  <!-- Track and TrackFully, which a test calls with no using directive. -->
+  <ItemGroup>
+    <Using Include="VerificationGlue.Tests.TrackSyntax" Static="true" />
+  </ItemGroup>
+
   <!--
     The failure record writes file paths relative to VerificationGlueRecordRoot. It defaults to the nearest
     directory above the project that holds a .git entry: a .git file in a worktree, or a .git directory.

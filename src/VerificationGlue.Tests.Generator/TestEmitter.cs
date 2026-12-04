@@ -321,6 +321,11 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("methodTypeArguments", Strings(method.TypeArgumentNames)));
         }
 
+        if (testClass.State is { Partial: null } state)
+        {
+            arguments.Add(Ex.Named("writeState", Code(ClassStateEmitter.WriteMethod(state))));
+        }
+
         if (classRow is not null)
         {
             arguments.Add(Ex.Named("classArguments", Ex.NewArray(Object, classRow.Arguments.Select(Code).ToArray())));
