@@ -8,8 +8,8 @@ Each call gets the best message its call site allows. The [messages page](messag
 
 | Tier | Applies to | Message |
 |---|---|---|
-| 1 | Every call when the generator does not run | The source text of the condition |
-| 2 | Every call when the generator runs | A message for the shape of the condition, with the file and line |
+| 1 | Every call when the generator does not run | The source text of the condition, with the file name and line |
+| 2 | Every call when the generator runs | A message for the shape of the condition, with the path from the project directory and the line |
 | 3 | A `[Verify]` method that tier 3 rewrites, when its copy runs | The value of each part of the condition, with the file and line |
 
 Each tier needs nothing beyond the package. Tier 3 is on unless the project sets `VerificationGlueRewrite` to `false`.

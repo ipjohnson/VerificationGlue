@@ -18,7 +18,9 @@
 #      rows by UID and writes TRX, and the script records how long the runs take;
 #   3. samples/VerifyAot, which references only VerificationGlue, publishes under Native AOT with
 #      warnings as errors and runs. It checks that each message has its shape, file and line, at tier 2
-#      and, for its [Verify] methods, at tier 3. The JIT build then runs the same checks;
+#      and, for its [Verify] methods, at tier 3. The JIT build then runs the same checks.
+#      samples/VerifyAotWithoutGenerator removes the VerificationGlue generator, publishes and runs the
+#      same way, and checks that each failure still names its file and line, on Native AOT and the JIT;
 #   4. samples/MocksAot, which references VerificationGlue.Mocks and Microsoft.Extensions.Logging.Abstractions,
 #      publishes under Native AOT with warnings as errors and runs. It checks each part of the NSubstitute-style
 #      setup and the typed surface, a check of an ILogger<T> with Arg.AnyType, and class mocks with
@@ -40,7 +42,7 @@
 #      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
 #      as the verified file once the CI variables are removed;
 #   8. all six packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
-#      TestHost of each framework, and the six samples above build with warnings as errors and run on
+#      TestHost of each framework, and the seven samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
 #   9. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
 #  10. samples/SourceLinkConsumer, which references only VerificationGlue, finds the PDB of the assembly it
@@ -295,6 +297,19 @@ fi
 dotnet build "$aot/VerifyAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$aot/bin/Release/net10.0/VerifyAot" || fail "VerifyAot reported a wrong message on the JIT"
 
+echo "== Verify messages without the generator"
+off="$work/verify-aot-without-generator"
+write_sample "$off" VerifyAotWithoutGenerator
+if [ "$native_aot" = true ]; then
+  dotnet publish "$off/VerifyAotWithoutGenerator.csproj" -c Release -warnaserror \
+    -p:VerificationGlueVersion="$version" -o "$off/publish"
+  [ -x "$off/publish/VerifyAotWithoutGenerator" ] || [ -f "$off/publish/VerifyAotWithoutGenerator.exe" ] \
+    || fail "the Native AOT publish of VerifyAotWithoutGenerator produced no executable"
+  "$off/publish/VerifyAotWithoutGenerator" || fail "VerifyAotWithoutGenerator reported a message without its file and line under Native AOT"
+fi
+dotnet build "$off/VerifyAotWithoutGenerator.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
+"$off/bin/Release/net10.0/VerifyAotWithoutGenerator" || fail "VerifyAotWithoutGenerator reported a message without its file and line on the JIT"
+
 echo "== Source Link"
 # On CI the checkout is the commit, so the file in the root is the file the Source Link URL serves.
 source_link="$work/source-link"
@@ -413,7 +428,7 @@ app_tests "$work/app-tests-aot" net10.0
 echo "== net8.0"
 # Each sample gets its own copy, so the net8.0 restore does not replace the net10.0 one above.
 # Without the repository's Directory.Build.props a net8.0 build compiles with C# 12, the default for .NET 8.
-for name in PackageConsumer VerifyAot MocksAot ModulesConsumer; do
+for name in PackageConsumer VerifyAot VerifyAotWithoutGenerator MocksAot ModulesConsumer; do
   net8="$work/net8/$name"
   write_sample "$net8" "$name"
   # Restore ignores a TargetFramework given on the command line, so the copy's project file names net8.0.

@@ -50,7 +50,7 @@ internal static class VerifyCalls
             "ThrowsAsync" => CallKind.ThrowsAsync,
             "ThrowsExactly" => CallKind.ThrowsExactly,
             "ThrowsExactlyAsync" => CallKind.ThrowsExactlyAsync,
-            "Single" => method.Parameters.Length == 2 ? CallKind.Single : CallKind.SingleWhere,
+            "Single" => method.Parameters[1].Name == PredicateParameter ? CallKind.SingleWhere : CallKind.Single,
             "Is" => CallKind.Is,
             "IsExactly" => CallKind.IsExactly,
             "NotNull" => method.OriginalDefinition.TypeParameters[0].HasValueTypeConstraint ? CallKind.NotNullValue : CallKind.NotNull,
@@ -61,9 +61,26 @@ internal static class VerifyCalls
         };
     }
 
-    /// <summary>Whether a <c>Fail</c> call passes its file or line itself, so the compiler does not fill them in.</summary>
-    public static bool PassesLocation(InvocationExpressionSyntax invocation) =>
-        Argument(invocation, FileParameter, 1) is not null || Argument(invocation, LineParameter, 2) is not null;
+    /// <summary>
+    /// Whether a call passes its file or line itself, so the compiler does not fill them in. Such a
+    /// call gets no interceptor and no tier 3 rewrite, so its failure names the location it passed.
+    /// </summary>
+    public static bool PassesLocation(InvocationExpressionSyntax invocation, IMethodSymbol method)
+    {
+        for (var index = 0; index < method.Parameters.Length; index++)
+        {
+            if (method.Parameters[index].Name == FileParameter)
+            {
+                return PassesLocation(invocation, index);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a call passes its file at <paramref name="filePosition"/>, or its line after it.</summary>
+    public static bool PassesLocation(InvocationExpressionSyntax invocation, int filePosition) =>
+        Argument(invocation, FileParameter, filePosition) is not null || Argument(invocation, LineParameter, filePosition + 1) is not null;
 
     /// <summary>Whether the kind is a <c>Check</c>, which records its failure in the current scope.</summary>
     public static bool IsCheck(CallKind kind) => kind is CallKind.Check or CallKind.CheckEquivalent;

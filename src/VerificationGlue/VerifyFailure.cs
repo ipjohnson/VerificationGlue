@@ -466,7 +466,7 @@ public static class VerifyFailure
     /// The <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> of a project without the generator,
     /// which compares with <see cref="EqualityComparer{T}.Default"/>.
     /// </summary>
-    internal static void EquivalentWithoutGenerator<T>(string kind, T actual, T expected, string? actualExpression, string? expectedExpression)
+    internal static void EquivalentWithoutGenerator<T>(string kind, T actual, T expected, string? actualExpression, string? expectedExpression, string? file, int line)
     {
         var differences = EqualsDifferences(actual, expected);
         if (differences.Count == 0)
@@ -474,7 +474,7 @@ public static class VerifyFailure
             return;
         }
 
-        var failure = NotEquivalent(kind, differences, actualExpression, expectedExpression, "compared with Equals, because the VerificationGlue generator did not run", null, 0);
+        var failure = NotEquivalent(kind, differences, actualExpression, expectedExpression, "compared with Equals, because the VerificationGlue generator did not run", file, line);
         if (kind == "CheckEquivalent")
         {
             VerifyScope.Report(failure);

@@ -192,6 +192,11 @@ public sealed class TierAnalyzer : DiagnosticAnalyzer
             return "The call is not rewritten, because it passes its own expression argument";
         }
 
+        if (VerifyCalls.PassesLocation(call, 3))
+        {
+            return "The call is not rewritten, because it passes its own file or line";
+        }
+
         if (kind == CallKind.VerifyWithMessage && VerifyCalls.Argument(call, VerifyCalls.MessageParameter, 1) is not InterpolatedStringExpressionSyntax)
         {
             return "The call is not rewritten, because its message is not an interpolated string";

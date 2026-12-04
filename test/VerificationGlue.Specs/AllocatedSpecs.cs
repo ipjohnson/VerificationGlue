@@ -114,10 +114,13 @@ public class AllocatedSpecs
     [VerifyTest]
     public void Allocated_fails_a_verify_with_the_bytes()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Verify(Allocated(static () => Keep(new byte[1000])) == 0));
 
-        Assert.Equal("Verify failed: Allocated(static () => Keep(new byte[1000])) == 0", failure.Message);
+        Assert.Equal($"Verify failed: Allocated(static () => Keep(new byte[1000])) == 0\n  at AllocatedSpecs.cs:{line}", failure.Message);
     }
+
+    private static int NextLine([CallerLineNumber] int line = 0) => line + 1;
 
     // A call the JIT cannot inline, so the value counts as used and its allocation stays.
     [MethodImpl(MethodImplOptions.NoInlining)]

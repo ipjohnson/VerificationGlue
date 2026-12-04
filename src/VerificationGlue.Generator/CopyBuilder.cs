@@ -430,7 +430,7 @@ internal sealed class CopyBuilder
 
     private void AddVerifyEdit(InvocationExpressionSyntax invocation, IMethodSymbol target, CallKind kind, SyntaxNode body, IMethodSymbol method)
     {
-        if (kind == CallKind.Fail && VerifyCalls.PassesLocation(invocation))
+        if (VerifyCalls.PassesLocation(invocation, target))
         {
             return;
         }
@@ -450,8 +450,8 @@ internal sealed class CopyBuilder
     /// <summary>
     /// The statement that tier 3 replaces for a call in a copied body, or null when the call keeps
     /// its tier 2 form. The call must be a <c>Verify</c> or <c>Check</c> statement outside lambdas
-    /// and local functions, with its source text left to the compiler and, for a message, an
-    /// interpolated string.
+    /// and local functions, with its source text, file and line left to the compiler and, for a
+    /// message, an interpolated string.
     /// </summary>
     public static SyntaxNode? Tier3Statement(InvocationExpressionSyntax invocation, CallKind kind, SyntaxNode body, IMethodSymbol method, out ExpressionSyntax condition)
     {
@@ -461,6 +461,7 @@ internal sealed class CopyBuilder
             (statement is not ArrowExpressionClauseSyntax || ReturnsNothing(method)) &&
             VerifyCalls.Argument(invocation, VerifyCalls.ConditionParameter) is { } found &&
             VerifyCalls.Argument(invocation, VerifyCalls.ExpressionParameter, 2) is null &&
+            !VerifyCalls.PassesLocation(invocation, 3) &&
             (kind != CallKind.VerifyWithMessage || VerifyCalls.Argument(invocation, VerifyCalls.MessageParameter, 1) is InterpolatedStringExpressionSyntax))
         {
             condition = found;
@@ -563,7 +564,7 @@ internal sealed class CopyBuilder
                 var actual = VerifyCalls.Argument(call, VerifyCalls.ActualParameter, 0)!;
                 var expected = VerifyCalls.Argument(call, VerifyCalls.ExpectedParameter, 1)!;
                 var options = VerifyCalls.Options(call, target);
-                var first = target.Parameters.Length == 5 ? 3 : 2;
+                var first = options is null ? 2 : 3;
                 var actualExpression = VerifyCalls.Argument(call, VerifyCalls.ActualExpressionParameter, first);
                 var expectedExpression = VerifyCalls.Argument(call, VerifyCalls.ExpectedExpressionParameter, first + 1);
                 return EquivalenceEmitter.Call(

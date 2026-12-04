@@ -71,6 +71,8 @@ public class TierAnalyzerSpecs
         "The call is not rewritten, because the method returns its result")]
     [Row("public static partial class Helpers { [Verify] public static void M(Order order) { Verify(order.Total == 40, expression: \"total\"); } }",
         "The call is not rewritten, because it passes its own expression argument")]
+    [Row("public static partial class Helpers { [Verify] public static void M(Order order) { Verify(order.Total == 40, line: 3); } }",
+        "The call is not rewritten, because it passes its own file or line")]
     public void VG0013_names_why_tier_3_does_not_rewrite_the_call(string source, string reason)
     {
         var diagnostic = Assert.Single(Analyze(Header + source));

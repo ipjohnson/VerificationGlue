@@ -4,7 +4,7 @@ This page shows the code the generator writes for each `Verify`, `Throws` and `T
 
 ## One interceptor per call
 
-The generator writes one file per source file that has calls. The file holds one method per call. Each method carries `[InterceptsLocation]`, so the compiler calls it in place of the `VerifySyntax` method at that location. The method takes the same parameters as the method it replaces.
+The generator writes one file per source file that has calls. The file holds one method per call. Each method carries `[InterceptsLocation]`, so the compiler calls it in place of the `VerifySyntax` method at that location. The method takes the same parameters as the method it replaces. It ignores the `file` and `line` that the compiler passes, and names the path from the project directory instead. A call that passes its own `file` or `line` gets no interceptor.
 
 The method checks the condition and, when it fails, passes the message for the shape, the file and the line to `VerifyFailure`. All three are string and number literals, so nothing is looked up at run time. A `Throws` or `ThrowsAsync` interceptor is generic in the exception type and passes it through.
 
@@ -59,7 +59,7 @@ namespace VerificationGlue.Generated
     {
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeCcBAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_15_9(bool condition, string? message = null, string? expression = null)
+        public static global::VerificationGlue.VerifyResult Verify_15_9(bool condition, string? message = null, string? expression = null, string? file = null, int line = 0)
         {
             if (!condition)
             {
@@ -69,7 +69,7 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeEoBAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_16_9(bool condition, ref global::VerificationGlue.VerifyMessageHandler message, string? expression = null)
+        public static global::VerificationGlue.VerifyResult Verify_16_9(bool condition, ref global::VerificationGlue.VerifyMessageHandler message, string? expression = null, string? file = null, int line = 0)
         {
             if (!condition)
             {
@@ -79,13 +79,13 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeJwBAABPcmRlclRlc3RzLmNz")]
-        public static T Throws_18_21<T>(global::System.Action action, string? expression = null) where T : global::System.Exception
+        public static T Throws_18_21<T>(global::System.Action action, string? expression = null, string? file = null, int line = 0) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.Throws<T>(action, expression, "expected new Cart().Checkout() to throw InvalidOperationException", "OrderTests.cs", 18);
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeNwBAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_19_9(bool condition, string? message = null, string? expression = null)
+        public static global::VerificationGlue.VerifyResult Verify_19_9(bool condition, string? message = null, string? expression = null, string? file = null, int line = 0)
         {
             if (!condition)
             {
@@ -95,13 +95,13 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeCgCAABPcmRlclRlc3RzLmNz")]
-        public static T ThrowsExactly_21_21<T>(global::System.Action action, string? expression = null) where T : global::System.Exception
+        public static T ThrowsExactly_21_21<T>(global::System.Action action, string? expression = null, string? file = null, int line = 0) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.ThrowsExactly<T>(action, expression, "expected new Cart().Checkout() to throw exactly InvalidOperationException", "OrderTests.cs", 21);
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeG8CAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_22_9(bool condition, string? message = null, string? expression = null)
+        public static global::VerificationGlue.VerifyResult Verify_22_9(bool condition, string? message = null, string? expression = null, string? file = null, int line = 0)
         {
             if (!condition)
             {
@@ -111,13 +111,13 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeMMCAABPcmRlclRlc3RzLmNz")]
-        public static global::System.Threading.Tasks.Task<T> ThrowsAsync_24_29<T>(global::System.Func<global::System.Threading.Tasks.Task> action, string? expression = null) where T : global::System.Exception
+        public static global::System.Threading.Tasks.Task<T> ThrowsAsync_24_29<T>(global::System.Func<global::System.Threading.Tasks.Task> action, string? expression = null, string? file = null, int line = 0) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.ThrowsAsync<T>(action, expression, "expected new Client().GetAsync(\"/orders/7\") to throw TimeoutException", "OrderTests.cs", 24);
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeAwDAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_25_9(bool condition, string? message = null, string? expression = null)
+        public static global::VerificationGlue.VerifyResult Verify_25_9(bool condition, string? message = null, string? expression = null, string? file = null, int line = 0)
         {
             if (!condition)
             {
@@ -127,13 +127,13 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeAkEAABPcmRlclRlc3RzLmNz")]
-        public static T Throws_35_23<T>(global::System.Action action, string? expression = null) where T : global::System.Exception
+        public static T Throws_35_23<T>(global::System.Action action, string? expression = null, string? file = null, int line = 0) where T : global::System.Exception
         {
             return global::VerificationGlue.VerifyFailure.Throws<T>(action, expression, "expected Verify(order.Total == 30) to throw VerifyException", "OrderTests.cs", 35);
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeCcEAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_35_53(bool condition, string? message = null, string? expression = null)
+        public static global::VerificationGlue.VerifyResult Verify_35_53(bool condition, string? message = null, string? expression = null, string? file = null, int line = 0)
         {
             if (!condition)
             {
@@ -143,7 +143,7 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "/Lxt3Nnf79UQBPFrnlKoeEMEAABPcmRlclRlc3RzLmNz")]
-        public static global::VerificationGlue.VerifyResult Verify_37_9(bool condition, string? message = null, string? expression = null)
+        public static global::VerificationGlue.VerifyResult Verify_37_9(bool condition, string? message = null, string? expression = null, string? file = null, int line = 0)
         {
             if (!condition)
             {

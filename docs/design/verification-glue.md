@@ -6,7 +6,7 @@ The next star replaces parts of this page. [The failure record](failure-record.m
 
 ## What the user gets
 
-- `Verify(list.Count > 3)` fails with a message that names the expression, the file and line with the generator enabled, and captured sub-expression values when eligible tier 3 rewriting is enabled. Nobody writes the message by hand.
+- `Verify(list.Count > 3)` fails with a message that names the expression, the file and the line, and captured sub-expression values when eligible tier 3 rewriting is enabled. The compiler passes the file and line through `[CallerFilePath]` and `[CallerLineNumber]`, so the message has them with the generator off too. Nobody writes the message by hand.
 - The message is the same under Native AOT, where stack traces carry no file or line.
 - `Check(cond)` records a failure and lets the test continue. The test then fails with every recorded failure listed.
 - The package works in xunit, NUnit, MSTest, TUnit and plain application code. `VerificationGlue.Tests` adds nothing the user has to learn.
@@ -24,7 +24,7 @@ Tier 3 is on by default, by the owner's decision of 2026-12-02, which overrides 
 | Eligible `[VerifyTest]` method invoked by `VerificationGlue.Tests` | Tier 3 when rewriting is enabled and the runner calls the generated copy |
 | Helper called from a rewritten body | Tier 3 only when that call is explicitly redirected to an eligible generated copy; copying the original call alone is insufficient |
 | Rewriting disabled, a non-partial type chain, or an unsupported method | Original method with tier 2 when the generator is enabled |
-| Generator disabled or not running | Tier 1 source text only |
+| Generator disabled or not running | Tier 1 source text, the file name and the line |
 | An individual value cannot be captured without changing behavior | Its text with the value marked unavailable; skipped expressions say `<not evaluated>` |
 
 Phase 0 validates the advertised IDE support and the default; it does not remove these call-site restrictions.
@@ -55,7 +55,7 @@ Verify(await repo.CountAsync() == 3);                    // await works inside V
 
 | Member | Behaviour |
 |---|---|
-| `Verify(bool, string? message = null, [CallerArgumentExpression] string? expression = null)` | Marked `[DoesNotReturnIf(false)]`, so nullable flow analysis knows the condition after the call. Throws `VerifyException` on failure. A plain string as the second argument is the message. The message comes before the expression so that the string never binds to the expression and replaces the condition's text. |
+| `Verify(bool, string? message = null, [CallerArgumentExpression] string? expression = null, [CallerFilePath] string? file = null, [CallerLineNumber] int line = 0)` | Every check takes the two caller-info parameters last. An interceptor ignores them and names the path from the project directory. A call that passes its own file or line gets no interceptor and no tier 3 rewrite. Marked `[DoesNotReturnIf(false)]`, so nullable flow analysis knows the condition after the call. Throws `VerifyException` on failure. A plain string as the second argument is the message. The message comes before the expression so that the string never binds to the expression and replaces the condition's text. |
 | `Verify(bool, ref VerifyMessageHandler)` | Interpolated message. `[InterpolatedStringHandlerArgument]` makes the holes run only on failure. Verified in the spike. A hole whose value throws while it is formatted shows `<ToString threw FormatException>`, naming the exception's type, and the `VerifyException` still surfaces (`CD-01`). A hole expression that throws, such as `{Load()}`, runs at the call site as C# evaluates it, so its own exception surfaces in every tier. |
 | `.Because(string)`, `.WithMessage(string)` on a `Verify` call | Add text to the failure message. They work only in methods that tier 3 rewrites, because in tiers 1 and 2 `Verify` throws before the chained call runs. VG0001 reports them anywhere else. |
 | `Check(bool, string? message = null, ...)` | Adds a failure to the current `VerifyScope`. With no scope it throws like `Verify`, so a failure is never lost. |

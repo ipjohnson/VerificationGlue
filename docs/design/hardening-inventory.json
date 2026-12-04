@@ -104,11 +104,16 @@
     },
     {
       "id": "VERIFY-002",
-      "contract": "Without the generator, a false condition throws VerifyException with 'Verify failed: ' and the condition's source text, and no shape line, file or line.",
+      "contract": "Without the generator, a false condition throws VerifyException with 'Verify failed: ' and the condition's source text, no shape line, and the file name and line that the compiler passes, also under Native AOT.",
       "source": "docs/guide/getting-started-verify.md#without-the-generator",
       "support": "supported",
-      "dimensions": ["execution path: generator absent"],
-      "evidence": ["test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Verify_reports_the_source_text"]
+      "dimensions": ["execution path: generator absent", "runtime: JIT, Native AOT"],
+      "constraints": "Native AOT is checked on linux-x64 only, in the build job.",
+      "evidence": [
+        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Verify_reports_the_source_text_and_the_file_name_and_line",
+        "eng/pack-and-consume.sh",
+        "samples/VerifyAotWithoutGenerator/Program.cs"
+      ]
     },
     {
       "id": "VERIFY-003",

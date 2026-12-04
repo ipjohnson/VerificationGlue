@@ -899,7 +899,7 @@ public class EquivalenceSpecs
         var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal)).ToString();
         var comparers = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(EquivalenceEmitter.HintName, StringComparison.Ordinal)).ToString();
         Assert.Contains("VerifyEquivalent_", interceptors);
-        Assert.Contains("(global::Sample.Invoice actual, global::Sample.Invoice expected, string? actualExpression = null, string? expectedExpression = null)", interceptors);
+        Assert.Contains("(global::Sample.Invoice actual, global::Sample.Invoice expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)", interceptors);
         Assert.Contains("global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_", interceptors);
         Assert.Contains("public static void CheckEquivalent_", interceptors);
         Assert.Contains("global::VerificationGlue.VerifyFailure.CheckEquivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_", interceptors);
@@ -1135,10 +1135,10 @@ public class EquivalenceSpecs
 
         var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal)).ToString();
         var comparers = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(EquivalenceEmitter.HintName, StringComparison.Ordinal)).ToString();
-        Assert.Contains("<TActual, TExpected>(in TActual actual, in TExpected expected, string? actualExpression = null, string? expectedExpression = null)", interceptors);
+        Assert.Contains("<TActual, TExpected>(in TActual actual, in TExpected expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)", interceptors);
         Assert.Contains("((global::Sample.OrderDto)(object)actual, expected)", interceptors);
         Assert.Contains("(in global::System.Collections.Generic.List<global::Sample.LineDto> actual, in global::Sample.LineView[] expected, ", interceptors);
-        Assert.Contains("(in int actual, in long expected, string? actualExpression = null, string? expectedExpression = null)", interceptors);
+        Assert.Contains("(in int actual, in long expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)", interceptors);
         Assert.Contains("global::VerificationGlue.VerifyFailure.EqualsDifferences<long>(actual, expected)", interceptors);
         Assert.Contains("var expected = As(expectedValue, static () => new { Id = default(int), Customer = default(string), Lines = new[] { new { Sku = default(string), Quantity = default(int) } } });", comparers);
         Assert.Contains("private static T As<T>(object value, global::System.Func<T> example) => (T)value;", comparers);

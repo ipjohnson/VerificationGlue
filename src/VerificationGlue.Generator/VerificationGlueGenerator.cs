@@ -117,7 +117,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
         var invocation = (InvocationExpressionSyntax)syntax.Node;
         if (syntax.SemanticModel.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol method ||
             VerifyCalls.KindOf(method) is not { } kind ||
-            (kind == CallKind.Fail && VerifyCalls.PassesLocation(invocation)) ||
+            VerifyCalls.PassesLocation(invocation, method) ||
             syntax.SemanticModel.GetInterceptableLocation(invocation, token) is not { } location)
         {
             return null;
