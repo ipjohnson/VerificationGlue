@@ -28,7 +28,20 @@ public static class Log
         {
             lock (s_lock)
             {
-                File.AppendAllText(s_path, line + "\n");
+                // A child process and its runner append to the same file. On Windows the other's append
+                // holds the file for a moment, and the write fails with a sharing violation.
+                for (var attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        File.AppendAllText(s_path, line + "\n");
+                        return;
+                    }
+                    catch (IOException) when (attempt < 50)
+                    {
+                        Thread.Sleep(20);
+                    }
+                }
             }
         }
     }
