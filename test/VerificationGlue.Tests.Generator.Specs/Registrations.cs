@@ -142,6 +142,16 @@ internal static class Registrations
             .ToArray();
     }
 
+    /// <summary>The ID of each emitted test and its <c>OwnProcess</c>, in registration order.</summary>
+    public static (string Uid, bool OwnProcess)[] OwnProcess(string source)
+    {
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], rewrite: false, [new TestGenerator()], [], []);
+        var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
+        return Expand(assembly)
+            .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (bool)descriptorType.GetProperty("OwnProcess")!.GetValue(descriptor)!))
+            .ToArray();
+    }
+
     /// <summary>The ID of each emitted test with its <c>TimeLimit</c> and <c>TimeLimitSource</c>, in registration order.</summary>
     public static (string Uid, int TimeLimit, string Source)[] TimeLimits(string source)
     {

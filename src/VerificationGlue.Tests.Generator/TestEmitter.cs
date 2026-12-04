@@ -287,6 +287,11 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("isExplicit", Ex.True));
         }
 
+        if (method.OwnProcess)
+        {
+            arguments.Add(Ex.Named("ownProcess", Ex.True));
+        }
+
         if (method.TimeLimit is { } limit)
         {
             arguments.Add(Ex.Named("timeLimit", Ex.Int(limit.Milliseconds)));

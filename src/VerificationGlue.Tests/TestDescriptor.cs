@@ -91,6 +91,7 @@ public sealed class TestDescriptor
     /// The type arguments of a generic test method's closed form, as the display name writes them, such as <c>Int32</c>,
     /// or null for a method that is not generic.
     /// </param>
+    /// <param name="ownProcess">True when <c>[OwnProcess]</c> is on the method or the class, so the test runs in a child process.</param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -130,8 +131,10 @@ public sealed class TestDescriptor
         object?[]? classArguments = null,
         string? classData = null,
         string? classDisplayName = null,
-        string[]? methodTypeArguments = null)
+        string[]? methodTypeArguments = null,
+        bool ownProcess = false)
     {
+        OwnProcess = ownProcess;
         MethodTypeArguments = methodTypeArguments ?? [];
         _rowDisplayName = displayName;
         ClassArguments = classArguments ?? [];
@@ -273,6 +276,9 @@ public sealed class TestDescriptor
     /// <summary>True when <c>[Explicit]</c> is on the method or the class, so the test runs only when a filter names it.</summary>
     public bool IsExplicit { get; }
 
+    /// <summary>True when <c>[OwnProcess]</c> is on the method or the class, so the test runs in a child process.</summary>
+    public bool OwnProcess { get; }
+
     /// <summary>The milliseconds of the narrowest <c>[TimeLimit]</c>, or 0 for no limit.</summary>
     public int TimeLimit { get; }
 
@@ -336,7 +342,7 @@ public sealed class TestDescriptor
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, traits, _method, Container, TakesNoContainer, Exclusive, skipConditions, IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments])
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments], OwnProcess)
         {
             SourceFailure = failure,
         };

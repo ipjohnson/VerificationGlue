@@ -55,6 +55,7 @@
     <Project Path="samples/TestsModuleContainers/TestsModuleContainers.csproj" />
     <Project Path="samples/TestsModuleContainersRuntime/TestsModuleContainersRuntime.csproj" />
     <Project Path="samples/TestsMutation/TestsMutation.csproj" />
+    <Project Path="samples/TestsOwnProcess/TestsOwnProcess.csproj" />
     <Project Path="samples/TestsPartitions/TestsPartitions.csproj" />
     <Project Path="samples/TestsPools/TestsPools.csproj" />
     <Project Path="samples/TestsScheduling/TestsScheduling.csproj" />

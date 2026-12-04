@@ -1022,7 +1022,9 @@ internal static class TestDiscovery
             Leases(method, type, compilation, names),
             method.TypeArguments.Select(names.Write).ToArray(),
             method.TypeArguments.Select(DisplayTypeName).ToArray(),
-            SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition());
+            SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition(),
+            method.GetAttributes().Concat(ClassAttributes(type))
+                .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.OwnProcessAttribute));
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }

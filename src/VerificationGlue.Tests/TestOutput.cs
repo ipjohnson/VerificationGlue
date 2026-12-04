@@ -14,6 +14,7 @@ namespace VerificationGlue.Tests;
 internal sealed class TestOutput : ITestOutput
 {
     private static readonly AsyncLocal<TestOutput?> s_current = new();
+    private static TestOutput? s_process;
 
     private readonly StringBuilder _text = new();
     private readonly StringBuilder _error = new();
@@ -22,9 +23,13 @@ internal sealed class TestOutput : ITestOutput
 
     /// <summary>
     /// The output of the test whose code runs on this flow, or null. A flow the test started, such as the
-    /// build of a shared container, keeps it. It is null once the test has ended.
+    /// build of a shared container, keeps it. It is null once the test has ended. In a child process every
+    /// flow has the output of the child's test.
     /// </summary>
-    public static TestOutput? Current => s_current.Value is { _ended: false } current ? current : null;
+    public static TestOutput? Current => (s_current.Value ?? s_process) is { _ended: false } current ? current : null;
+
+    /// <summary>Receives each write as it is made, or is null. A child process writes it to its record file.</summary>
+    public ITestOutputSink? Sink { get; init; }
 
     /// <summary>The text written to standard output and through <see cref="ITestOutput"/>.</summary>
     public string Text
@@ -65,6 +70,9 @@ internal sealed class TestOutput : ITestOutput
     /// <summary>Makes this output <see cref="Current"/> on the calling flow.</summary>
     public void Enter() => s_current.Value = this;
 
+    /// <summary>Makes this output <see cref="Current"/> on every flow that has no output of its own, until it ends.</summary>
+    public void EnterProcess() => s_process = this;
+
     /// <summary>Stops collecting, and clears <see cref="Current"/> on the calling flow.</summary>
     public void End()
     {
@@ -79,6 +87,7 @@ internal sealed class TestOutput : ITestOutput
             if (!_ended)
             {
                 _text.Append(message).Append('\n');
+                Sink?.Write(message + "\n", false);
             }
         }
     }
@@ -90,6 +99,7 @@ internal sealed class TestOutput : ITestOutput
             if (!_ended)
             {
                 (error ? _error : _text).Append(text);
+                Sink?.Write(text.ToString(), error);
             }
         }
     }
@@ -99,6 +109,7 @@ internal sealed class TestOutput : ITestOutput
         lock (_text)
         {
             _files.Add(file);
+            Sink?.Add(file);
         }
     }
 }
