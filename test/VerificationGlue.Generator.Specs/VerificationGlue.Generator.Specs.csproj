@@ -4,6 +4,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <!-- ShouldlyRewriteComparisonSpecs compiles and runs Shouldly calls and their rewrites. -->
     <PackageReference Include="Shouldly" />
+    <!-- ShouldlyCodeFixSpecs applies the fix to samples/MigrateFromShouldly/Before, whose tests use Store. -->
+    <ProjectReference Include="../../samples/MigrateFromXunitAssert/Store/Store.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.CodeFixes/VerificationGlue.CodeFixes.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />

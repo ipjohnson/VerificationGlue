@@ -246,6 +246,55 @@ public class ShouldlyCodeFixSpecs
             fixedSource);
     }
 
+    [VerifyTest]
+    public async Task Fix_all_writes_the_Before_sample_of_the_guide_as_its_After_sample(CancellationToken cancellationToken)
+    {
+        var sample = Path.Combine(RepositoryRoot(), "samples", "MigrateFromShouldly");
+        const string project = """
+            global using System;
+            global using System.Collections.Generic;
+            global using System.Linq;
+            global using System.Threading.Tasks;
+
+            namespace Xunit
+            {
+                public sealed class FactAttribute : System.Attribute
+                {
+                }
+            }
+            """;
+
+        var fixedSource = await ShouldlyFix.FixAll(
+            File.ReadAllText(Path.Combine(sample, "Before", "OrderTests.cs")),
+            cancellationToken,
+            project,
+            [MetadataReference.CreateFromFile(typeof(Store.Order).Assembly.Location)]);
+
+        Assert.Contains("using VerificationGlue.Fluent;", fixedSource);
+        Assert.Contains("using static VerificationGlue.VerifySyntax;", fixedSource);
+        Assert.Equal(Code(File.ReadAllText(Path.Combine(sample, "After", "OrderTests.cs"))), Code(fixedSource));
+    }
+
+    /// <summary>The lines of a sample without its using directives and snippet regions, which differ between the two sides.</summary>
+    private static IReadOnlyList<string> Code(string source) =>
+        source.Split('\n')
+            .Select(line => line.TrimEnd())
+            .Where(line => !line.StartsWith("using ", StringComparison.Ordinal) && !line.TrimStart().StartsWith("#region", StringComparison.Ordinal) && !line.TrimStart().StartsWith("#endregion", StringComparison.Ordinal))
+            .ToList();
+
+    private static string RepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "VerificationGlue.slnx")))
+            {
+                return directory.FullName;
+            }
+        }
+
+        throw new DirectoryNotFoundException("No VerificationGlue.slnx above " + AppContext.BaseDirectory);
+    }
+
     /// <summary>The types the bodies use. <c>Ranked</c> compares with IComparable, which Shouldly prefers to Equals.</summary>
     internal const string Types = """
 
@@ -315,9 +364,9 @@ internal static class ShouldlyFix
         return (await solution.GetDocument(document.Id)!.GetTextAsync(cancellationToken)).ToString();
     }
 
-    public static async Task<string> FixAll(string source, CancellationToken cancellationToken, string? globalUsings = null)
+    public static async Task<string> FixAll(string source, CancellationToken cancellationToken, string? globalUsings = null, IReadOnlyList<MetadataReference>? references = null)
     {
-        var document = Document(source, globalUsings: globalUsings);
+        var document = Document(source, globalUsings: globalUsings, references: references);
         var diagnostics = await Diagnostics(document, cancellationToken);
         Assert.NotEmpty(diagnostics);
         var fix = new ShouldlyCodeFix();
@@ -343,7 +392,7 @@ internal static class ShouldlyFix
         return await compilation.WithAnalyzers([new ShouldlyAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
     }
 
-    public static Document Document(string source, bool withVerificationGlue = true, string? globalUsings = null)
+    public static Document Document(string source, bool withVerificationGlue = true, string? globalUsings = null, IReadOnlyList<MetadataReference>? references = null)
     {
         if (!withVerificationGlue)
         {
@@ -359,7 +408,7 @@ internal static class ShouldlyFix
             LanguageNames.CSharp,
             compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),
             parseOptions: GeneratorHarness.ParseOptions,
-            metadataReferences: withVerificationGlue ? References : [.. PlatformReferences.All, Shouldly]));
+            metadataReferences: [.. withVerificationGlue ? References : [.. PlatformReferences.All, Shouldly], .. references ?? []]));
         if (globalUsings is not null)
         {
             project = workspace.AddDocument(project.Id, "GlobalUsings.cs", Microsoft.CodeAnalysis.Text.SourceText.From(globalUsings)).Project;
