@@ -1,0 +1,70 @@
+using VerificationGlue;
+using static VerificationGlue.VerifySyntax;
+
+namespace VerificationGlue.Specs;
+
+/// <summary>
+/// The <see cref="CheckFailure"/> each failed call puts on its <see cref="VerifyException"/>, which the
+/// failure record of VerificationGlue.Tests reads. The message keeps the file name, and the check keeps
+/// the path the compiler passed.
+/// </summary>
+public class CheckFailureSpecs
+{
+    [VerifyTest]
+    public void A_failed_Verify_holds_its_text_its_path_its_line_and_its_message()
+    {
+        var count = 2;
+
+        var failure = Assert.Throws<VerifyException>(() => Verify(count == 3, "the count is three", file: "/src/Tests/OrderTests.cs", line: 12));
+
+        Assert.Equal("Verify failed: count == 3\n  the count is three\n  at OrderTests.cs:12", failure.Message);
+        var check = Assert.IsType<CheckFailure>(failure.Check);
+        Assert.Equal("Verify(count == 3)", check.Text);
+        Assert.Equal("/src/Tests/OrderTests.cs", check.File);
+        Assert.Equal(12, check.Line);
+        Assert.Equal("the count is three", check.Because);
+        Assert.Empty(check.Detail);
+    }
+
+    [VerifyTest]
+    public void A_failed_Throws_holds_the_lines_that_explain_it()
+    {
+        var failure = Assert.Throws<VerifyException>(() => Throws<InvalidOperationException>(() => { }, file: "/src/Tests/OrderTests.cs", line: 7));
+
+        Assert.Equal("Throws(() => { })", failure.Check!.Text);
+        Assert.Equal(["expected InvalidOperationException", "no exception was thrown"], failure.Check.Detail);
+        Assert.Null(failure.Check.Because);
+    }
+
+    [VerifyTest]
+    public void A_scope_holds_each_failed_check_in_order_and_no_check_of_its_own()
+    {
+        var scope = VerifyScope.Begin();
+        Check(1 == 2, file: "/src/Tests/A.cs", line: 1);
+        Check(3 == 4, file: "/src/Tests/A.cs", line: 2);
+
+        var failure = Assert.Throws<VerifyException>(scope.Dispose);
+
+        Assert.Null(failure.Check);
+        Assert.Equal(["Check(1 == 2)", "Check(3 == 4)"], failure.Failures.Select(inner => inner.Check!.Text));
+    }
+
+    [VerifyTest]
+    public void A_call_with_no_file_has_no_file_and_line_zero()
+    {
+        var failure = Assert.Throws<VerifyException>(() => Verify(false, file: "", line: 5));
+
+        Assert.Equal("Verify failed: false", failure.Message);
+        Assert.Null(failure.Check!.File);
+        Assert.Equal(0, failure.Check.Line);
+    }
+
+    [VerifyTest]
+    public void An_exception_a_user_creates_has_no_check()
+    {
+        var failure = new VerifyException("made by hand");
+
+        Assert.Null(failure.Check);
+        Assert.Empty(failure.Failures);
+    }
+}

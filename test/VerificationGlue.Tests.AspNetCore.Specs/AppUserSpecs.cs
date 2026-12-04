@@ -87,7 +87,7 @@ public class AppUserSpecs
         var result = Fixture.Results[test];
 
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("The test states a user with [AppUser], but VoidApp registers no authentication.", result.Message);
+        Assert.Equal("The test states a user with [AppUser], but VoidApp registers no authentication.", result.Thrown);
     }
 
     private static void AssertPassed(string test)

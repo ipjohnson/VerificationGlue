@@ -165,6 +165,10 @@ internal static class Fixture
     }
 }
 
-internal sealed record TrxResult(string Outcome, string Message, string StackTrace, string Output);
+internal sealed record TrxResult(string Outcome, string Message, string StackTrace, string Output)
+{
+    /// <summary>The message of the first exception in the failure record, without its type.</summary>
+    public string Thrown => VerificationGlue.Tests.Specs.Record.Thrown(Message);
+}
 
 internal sealed record FixtureRun(Dictionary<string, TrxResult> Results, string[] Log);

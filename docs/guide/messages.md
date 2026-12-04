@@ -1,6 +1,6 @@
 # Failure messages
 
-This page shows the message each kind of failure gives. After reading it you can tell from a message which tier produced it, and read the values a tier 3 message lists.
+This page shows the message each kind of failure gives. After reading it you can tell from a message which tier produced it, and read the values a tier 3 message lists. Under `VerificationGlue.Tests` a failed test also gets [a failure record](#the-failure-record-in-verificationgluetests) around the message.
 
 Every message here is the real output of a check in [`samples/Messages`](../../samples/Messages) that fails on purpose. `test/Docs.Specs/MessagePageSpecs.cs` runs them and fails when this page differs from a fresh run. The [tiers guide](tiers.md) explains when each tier applies.
 
@@ -1186,3 +1186,104 @@ Verify failed: order.Total == expected
   called from HelperMessages.cs:49
 ```
 <!-- endMessage -->
+
+## The failure record in VerificationGlue.Tests
+
+Under `VerificationGlue.Tests`, a failed test gets one record. The terminal, the TRX report and an IDE show it as the test's message. The exception stays on the result for its stack trace. [The failure record design](../design/failure-record.md) sets out every section and limit.
+
+A record has fixed sections in a fixed order, so a coding agent can read it as data:
+
+| Label | What it holds |
+|---|---|
+| `FAILED` | The test's name, and its attempt when it has `[Retry]` or `[Repeat]` |
+| `check` | Each failed check: its text, then `at` with the file and line from the record root, then `because` and `detail` |
+| `message` | An assertion of another library, with the first frame in the test project |
+| `error` | Any other exception, with each frame in your code from the frame that threw to the test method, and each inner exception |
+| `params` | The test method's parameters, then the class constructor's. A service from a project the test project references is marked `(under test)` with the folder of that project. |
+| `mocks` | Each `[Mock]` parameter: each member it received calls on, and each call with its arguments and what it returned or threw |
+| `fakes` | Each service that a `[Fake<TService>]` parameter replaced. A `TimeProvider` shows its current time. |
+| `cut` | The sections left out when the record reached 120 lines |
+| `rerun` | The command that runs this test again |
+| `hint` | One line of advice |
+
+Paths are relative to the record root, the MSBuild property `VerificationGlueRecordRoot`. It defaults to the nearest folder above the test project that holds a `.git` entry.
+
+The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. Each cut says what it left out. When anything was cut, the hint names the command that prints the whole record. That command and the `tracked` and `class` sections are not built yet.
+
+A test that fails and then passes on a `[Retry]` attempt gets no `FAILED` record. The terminal prints its failed attempt as `failed (try 1)`, and that record starts with `RETRIED`, because the attempt is not the test's result.
+
+### A failed check
+
+The test runs `OrderService` from the `Orders` project with a mock clock:
+
+<!-- snippet: record-check -->
+<a id='snippet-record-check'></a>
+```cs
+[VerifyTest]
+public void A_refund_restores_the_total(OrderService orders, [Mock] IClock clock)
+{
+    clock.Now.Returns(Nine);
+    var cart = new Cart();
+    cart.Prices.AddRange([10, 20]);
+
+    var order = orders.Create(cart);
+    orders.ApplyDiscount(order, 0.1m);
+    orders.RefundDiscount(order);
+
+    Verify(order.Total == 30, "a refund restores the total");
+}
+```
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderTests.cs#L12-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-check' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- record: A_refund_restores_the_total -->
+```text
+FAILED  A_refund_restores_the_total
+  check     Verify(order.Total == 30)
+  at        samples/FailureRecords/Orders.Tests/OrderTests.cs:24
+  because   a refund restores the total
+  detail    order.Total → 27.0
+            order       → Orders.Order
+  params    orders = OrderService (under test)    project samples/FailureRecords/Orders
+            clock = mock of IClock
+  mocks     clock  IClock.Now  2 calls
+              1  returned "2026-11-17T09:00:00.0000000+00:00"
+              2  returned "2026-11-17T09:00:00.0000000+00:00"
+  rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderTests.A_refund_restores_the_total(Orders.OrderService,Orders.IClock)"
+  hint      add Track(...) for a local you want to see here
+```
+<!-- endRecord -->
+
+### An exception in the code under test
+
+The `error` section keeps the frame in `OrderService`, where the exception was thrown, and the frame of the test that called it:
+
+<!-- snippet: record-error -->
+<a id='snippet-record-error'></a>
+```cs
+[VerifyTest]
+public void An_empty_cart_cannot_be_ordered(OrderService orders, [Mock] IClock clock)
+{
+    var order = orders.Create(new Cart());
+
+    Verify(order.Total == 0);
+}
+```
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderTests.cs#L28-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-error' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- record: An_empty_cart_cannot_be_ordered -->
+```text
+FAILED  An_empty_cart_cannot_be_ordered
+  error     System.InvalidOperationException: An order needs at least one price.
+  at        samples/FailureRecords/Orders/OrderService.cs:32  Orders.OrderService.Create
+  at        samples/FailureRecords/Orders.Tests/OrderTests.cs:32  Orders.Tests.OrderTests.An_empty_cart_cannot_be_ordered
+  params    orders = OrderService (under test)    project samples/FailureRecords/Orders
+            clock = mock of IClock
+  mocks     clock  IClock  no calls
+  rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderTests.An_empty_cart_cannot_be_ordered(Orders.OrderService,Orders.IClock)"
+  hint      add Track(...) for a local you want to see here
+```
+<!-- endRecord -->
+
+Both records are the real output of [`samples/FailureRecords`](../../samples/FailureRecords), whose tests fail on purpose. `test/Docs.Specs/FailureRecordPageSpecs.cs` runs them and fails when this page differs from a fresh run.

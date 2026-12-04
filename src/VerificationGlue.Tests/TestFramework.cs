@@ -303,10 +303,12 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
     /// <summary>
     /// Passed with no failures. Otherwise timed out when the first failure is a <see cref="TestTimeLimitException"/>,
-    /// failed when it is a <see cref="VerifyException"/> and an error for any other exception. More than one
-    /// failure is reported as one, with every message.
+    /// failed when it is a <see cref="VerifyException"/> or the test has a failure record, and an error for
+    /// any other exception. More than one failure is reported as one, with every message. The explanation
+    /// is the record when there is one, because the terminal prints the explanation of a failed test and
+    /// puts the exception's type before the explanation of an error.
     /// </summary>
-    private static (TestNodeStateProperty State, Exception? Failure) State(IReadOnlyList<Exception> failures)
+    private static (TestNodeStateProperty State, Exception? Failure) State(IReadOnlyList<Exception> failures, string? record = null)
     {
         if (failures.Count == 0)
         {
@@ -314,14 +316,15 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         }
 
         var failure = failures.Count == 1 ? failures[0] : new TestFailuresException(failures);
+        var explanation = record ?? failure.Message;
         if (failures[0] is TestTimeLimitException timeout)
         {
-            return (new TimeoutTestNodeStateProperty(failure, failure.Message) { Timeout = timeout.Limit }, failure);
+            return (new TimeoutTestNodeStateProperty(failure, explanation) { Timeout = timeout.Limit }, failure);
         }
 
-        return failures[0] is VerifyException
-            ? (new FailedTestNodeStateProperty(failure, failure.Message), failure)
-            : (new ErrorTestNodeStateProperty(failure, failure.Message), failure);
+        return record is not null || failures[0] is VerifyException
+            ? (new FailedTestNodeStateProperty(failure, explanation), failure)
+            : (new ErrorTestNodeStateProperty(failure, explanation), failure);
     }
 
     /// <summary>
@@ -331,11 +334,14 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private Task PublishOutcome(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestOutcome outcome)
     {
         var timing = new TimingProperty(new TimingInfo(outcome.Start, outcome.Start + outcome.Duration, outcome.Duration));
+        var record = outcome.SkipReason is null && outcome.Failures.Count > 0
+            ? FailureRecord.Write(test, outcome.Failures, outcome.Record, outcome.IsSuperseded)
+            : null;
         var (state, failure) = outcome.SkipReason is { } reason
             ? (new SkippedTestNodeStateProperty(reason), null)
-            : State(outcome.Failures);
+            : State(outcome.Failures, record);
         var attempt = outcome.Attempt > 0 ? new RetryAttemptProperty(outcome.Attempt, outcome.IsSuperseded) : null;
-        return Publish(context, session, test, state, failure, timing, outcome.Output, attempt);
+        return Publish(context, session, test, state, failure, timing, outcome.Output, attempt, record);
     }
 
     /// <summary>Publishes a failed node for a class or assembly scope whose disposal failed.</summary>
@@ -389,7 +395,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         Exception? failure,
         TimingProperty? timing = null,
         TestOutput? testOutput = null,
-        RetryAttemptProperty? attempt = null)
+        RetryAttemptProperty? attempt = null,
+        string? record = null)
     {
         var output = testOutput?.Text;
         var error = testOutput?.Error;
@@ -441,7 +448,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             properties.Add(new TrxFullyQualifiedTypeNameProperty(test.FullTypeName));
             if (failure is not null)
             {
-                properties.Add(new TrxExceptionProperty(failure.Message, failure.StackTrace));
+                properties.Add(new TrxExceptionProperty(record ?? failure.Message, failure.StackTrace));
             }
             else if (state is SkippedTestNodeStateProperty { Explanation: { } reason })
             {

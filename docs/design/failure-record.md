@@ -186,7 +186,7 @@ A failed attempt that another attempt follows is superseded, as [time-limits-and
 - Every failed attempt gets a record in the JSON file, superseded or not.
 - A test whose last attempt failed gets one `FAILED` record on the console, for that attempt, with `attempt 3 of 3` in its first line. The earlier attempts are in the JSON file.
 - A test that failed and then passed gets no `FAILED` record. In the output for a coding agent it gets one line, `FLAKY   <test>  passed on attempt 2 of 3`, and the summary line counts it as flaky and not as failed.
-- In the terminal of Microsoft.Testing.Platform, a superseded attempt prints as `failed (try 1)` with its record, because the runner publishes each attempt. That label says the attempt is not the result.
+- In the terminal of Microsoft.Testing.Platform, a superseded attempt prints as `failed (try 1)` with its record, because the runner publishes each attempt. That label says the attempt is not the result. The record of a superseded attempt starts with `RETRIED` in place of `FAILED`.
 
 `dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
 
@@ -291,12 +291,12 @@ Nothing binds to a call site, so a writer added or changed causes no work at eac
 
 ## What the runner already holds
 
-- **Parameters.** Each parameter is written by name with the value writers. A mock is written as `mock of IClock`. A service whose type comes from a project the test project references is marked `(under test)`, followed by `project` and the path of that project's folder relative to the record root, such as `project src/Shop`. The package's targets pass the name and the path of each project reference to the generator. The JSON file holds both the assembly name and the project path. A type declared in the test project itself also gets its file and line. A type from a referenced project gets no file and line, because a compiled reference has no source location the generator can read.
+- **Parameters.** Each parameter is written by name with the value writers. A mock is written as `mock of IClock`. A service whose type comes from a project the test project references is marked `(under test)`, followed by `project` and the path of that project's folder relative to the record root, such as `project src/Shop`. The package's targets write the name and the path of each project reference into the test assembly's `AssemblyMetadata`, with the record root and the test project's folder, and the runner reads them there. The JSON file holds both the assembly name and the project path. A type declared in the test project itself also gets its file and line. Step 3 does not write that file and line. A type from a referenced project gets no file and line, because a compiled reference has no source location the generator can read.
 - **Mocks.** `VerificationGlue.Mocks` already records each call for its call checks. The record reads that list. It shows the members in the order of their first call, and under each member its calls in the order they were received, each with its arguments by parameter name and what it returned or threw. Two calls with different arguments are two lines, so a reader sees which arguments got which answer.
 - **Fakes.** Each service that `[Fake<T>]` replaced, written with the value writers. `FakeTimeProvider` is written as its current time.
 - **HTTP.** `VerificationGlue.Tests.AspNetCore` records each request the test's `HttpClient` sent: the method, the path and query, the status, the content type and the start of each body.
 - **Log.** The app's log entries at `Information` or above that the attribution of [monitoring.md](monitoring.md#attribution) gives to the test.
-- **Rerun.** `dotnet run --project <project> -- --filter-uid "<uid>"`. The generator records the project's path relative to the record root at build time.
+- **Rerun.** `dotnet run --project <project> -- --filter-uid "<uid>"`. The project's folder comes from the same metadata, written relative to the record root.
 
 ## Other assertion libraries
 
@@ -326,7 +326,7 @@ To turn these estimates into measurements, `test/ColdBuild` gets a configuration
 
 The parts land in the steps of the next star's [order of work](../next-star.md#order-of-work).
 
-- **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `error`, `params`, `mocks`, `fakes`, `http`, `rerun` and `hint`, with the console limits and the rules for attempts. Checks get their file and line from caller-info attributes. `http` is work in `VerificationGlue.Tests.AspNetCore`.
+- **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `error`, `params`, `mocks`, `fakes`, `http`, `rerun` and `hint`, with the console limits and the rules for attempts. Checks get their file and line from caller-info attributes. `http` is work in `VerificationGlue.Tests.AspNetCore`. Until step 4, a value is written by steps 3 to 5 of [How a value appears in a failure](#how-a-value-appears-in-a-failure), and until step 6 the first `hint` names `--show-failure`, which does not exist yet.
 - **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them.
 - **With [monitoring.md](monitoring.md).** The `log` and `values` sections read the attribution and the named values of that design, which is not built. They land with it.
 - **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent.

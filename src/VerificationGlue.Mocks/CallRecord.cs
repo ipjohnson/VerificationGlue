@@ -16,6 +16,37 @@ public sealed record CallRecord(int MemberId, string MemberName, IReadOnlyList<T
     /// </summary>
     internal long Sequence { get; init; }
 
+    /// <summary>True when the mock returned a value for this call, which <see cref="Returned"/> holds.</summary>
+    public bool HasReturned { get; private set; }
+
+    /// <summary>The value the mock returned for this call, such as a response, an auto-value or a task.</summary>
+    public object? Returned { get; private set; }
+
+    /// <summary>The exception a response or a callback threw for this call, or null.</summary>
+    public Exception? Threw { get; internal set; }
+
+    /// <summary>
+    /// True when <see cref="Returned"/> is a <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c> that had run to
+    /// completion when the mock returned it, so <see cref="TaskResult"/> holds its result.
+    /// </summary>
+    public bool HasTaskResult { get; private set; }
+
+    /// <summary>The result of the task in <see cref="Returned"/>, when <see cref="HasTaskResult"/> is true.</summary>
+    public object? TaskResult { get; private set; }
+
+    internal void Return(object? value)
+    {
+        Returned = value;
+        HasReturned = true;
+    }
+
+    internal void Return(object? value, object? taskResult)
+    {
+        Return(value);
+        TaskResult = taskResult;
+        HasTaskResult = true;
+    }
+
     /// <inheritdoc />
     public override string ToString()
     {

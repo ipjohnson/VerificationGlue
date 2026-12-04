@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace VerificationGlue;
 
@@ -19,4 +20,25 @@ public sealed class VerifyException : Exception, IAssertionException
         : base(message, innerException)
     {
     }
+
+    internal VerifyException(string message, CheckFailure check, Exception? innerException = null)
+        : base(message, innerException)
+    {
+        Check = check;
+    }
+
+    internal VerifyException(string message, IReadOnlyList<VerifyException> failures, Exception? innerException)
+        : base(message, innerException)
+    {
+        Failures = failures;
+    }
+
+    /// <summary>The failed check, or null for an exception that a check did not throw, such as the one a <see cref="VerifyScope"/> throws.</summary>
+    public CheckFailure? Check { get; }
+
+    /// <summary>
+    /// The failures a <see cref="VerifyScope"/> recorded, in the order they happened, when the scope
+    /// threw this exception. Empty otherwise.
+    /// </summary>
+    public IReadOnlyList<VerifyException> Failures { get; } = Array.Empty<VerifyException>();
 }

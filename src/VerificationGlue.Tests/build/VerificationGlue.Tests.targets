@@ -11,6 +11,32 @@
   </ItemGroup>
 
   <!--
+    The failure record writes file paths relative to VerificationGlueRecordRoot. It defaults to the nearest
+    directory above the project that holds a .git entry: a .git file in a worktree, or a .git directory.
+    The record also names the test project and each referenced project by folder, so the runner reads
+    these from the assembly's metadata.
+  -->
+  <PropertyGroup Condition="'$(VerificationGlueRecordRoot)' == ''">
+    <_VerificationGlueGitFile>$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), '.git'))</_VerificationGlueGitFile>
+    <_VerificationGlueGitDirectory>$([MSBuild]::GetDirectoryNameOfFileAbove($(MSBuildProjectDirectory), '.git/HEAD'))</_VerificationGlueGitDirectory>
+    <VerificationGlueRecordRoot Condition="$(_VerificationGlueGitFile.Length) &gt;= $(_VerificationGlueGitDirectory.Length)">$(_VerificationGlueGitFile)</VerificationGlueRecordRoot>
+    <VerificationGlueRecordRoot Condition="$(_VerificationGlueGitFile.Length) &lt; $(_VerificationGlueGitDirectory.Length)">$(_VerificationGlueGitDirectory)</VerificationGlueRecordRoot>
+  </PropertyGroup>
+
+  <Target Name="_VerificationGlueRecordMetadata"
+          BeforeTargets="GetAssemblyAttributes"
+          DependsOnTargets="ResolveProjectReferences"
+          Condition="'$(IsTestingPlatformApplication)' == 'true'">
+    <ItemGroup>
+      <AssemblyMetadata Include="VerificationGlue.Record.Root" Value="$(VerificationGlueRecordRoot)" />
+      <AssemblyMetadata Include="VerificationGlue.Record.Project" Value="$(MSBuildProjectDirectory)" />
+      <AssemblyMetadata Include="VerificationGlue.Record.ProjectReference"
+                        Value="%(_ResolvedProjectReferencePaths.Filename)|%(_ResolvedProjectReferencePaths.MSBuildSourceProjectFile)"
+                        Condition="'@(_ResolvedProjectReferencePaths)' != ''" />
+    </ItemGroup>
+  </Target>
+
+  <!--
     dotnet test runs the VSTest target only when global.json does not select the Microsoft.Testing.Platform
     runner. The CLI reads global.json before it evaluates a project, so a package cannot set it. This target
     runs before MTP's own _MTPBeforeVSTest check and prints the line to add. dotnet build, dotnet run and

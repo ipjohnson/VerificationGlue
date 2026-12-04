@@ -1,0 +1,12 @@
+FAILED  A_check_fails
+  check     Verify(total == 30)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:20
+  because   the rates add up
+  detail    total → 20
+  params    ledger = Ledger (under test)    project test/VerificationGlue.Tests.FixtureLedger
+            rates = mock of IRates
+  mocks     rates  IRates.RateOf  2 calls
+              1  currency = "EUR"  returned 2
+              2  currency = "USD"  returned 0
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.A_check_fails(FixtureLedger.Ledger,FixtureLedger.IRates)"
+  hint      add Track(...) for a local you want to see here

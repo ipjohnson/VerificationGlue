@@ -189,6 +189,9 @@ internal sealed class TestRunner
             }
         }
 
+        // The record reads the parameters, mocks and fakes before the scope and the container are disposed.
+        var record = failures.Exists(failure => failure is not SkipException) && context is not null ? FailureRecord.Read(context, attempt, run!.IsStillRunning) : null;
+
         if (scope is not null)
         {
             await NotifyDisposingAsync(scope, failures, timeLimit, run!);
@@ -264,11 +267,17 @@ internal sealed class TestRunner
 
         var skip = failures.OfType<SkipException>().FirstOrDefault();
         failures.RemoveAll(failure => failure is SkipException);
+        if (failures.Count > 0 && record is null && context is not null)
+        {
+            record = FailureRecord.Read(context, attempt, run!.IsStillRunning);
+        }
+
         return new TestOutcome(failures, output, failures.Count == 0 ? skip?.Reason : null)
         {
             Start = start,
             Duration = watch.Elapsed,
             IsStillRunning = run?.IsStillRunning ?? false,
+            Record = failures.Count > 0 ? record : null,
         };
     }
 
@@ -1006,6 +1015,9 @@ internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput
 
     /// <summary>True when the runner left part of the test's code running after its time limit.</summary>
     public bool IsStillRunning { get; init; }
+
+    /// <summary>What the runner held for the failure record, or null when the test passed or failed before it had a context.</summary>
+    public RecordState? Record { get; init; }
 }
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A project that test/VerificationGlue.Tests.Fixture references, so a failure record has a class under
+    test from another project and a stack frame inside it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>$(VerificationGlueTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>FixtureLedger</AssemblyName>
+    <RootNamespace>FixtureLedger</RootNamespace>
+  </PropertyGroup>
+</Project>

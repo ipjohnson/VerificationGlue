@@ -168,7 +168,7 @@ public class SkipWhenSpecs
         Assert.Equal(2, result.ExitCode);
         Assert.Empty(log);
         Assert.Equal("Failed", Results.Value["Fails_when_the_condition_throws"].Outcome);
-        Assert.Equal("The condition failed.", Results.Value["Fails_when_the_condition_throws"].Message);
+        Assert.Equal("The condition failed.", Results.Value["Fails_when_the_condition_throws"].Thrown);
     }
 
     [Fact]

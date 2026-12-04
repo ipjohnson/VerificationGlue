@@ -268,14 +268,14 @@ internal static class Snapshots
         }
         catch (JsonException error)
         {
-            Report(kind, new VerifyException(VerifyFailure.Compose(kind, snapshot, "the text is not JSON: " + error.Message, null, null, VerifyFailure.FileName(file), line)));
+            Report(kind, VerifyFailure.Failed(kind, snapshot, "the text is not JSON: " + error.Message, null, null, file, line));
             return;
         }
 
         var result = SnapshotFile.Compare(directory, snapshot, options.ExtensionValue, text);
         if (!result.Passed)
         {
-            Report(kind, new VerifyException(VerifyFailure.Compose(kind, snapshot, result.Problem, string.Join("\n  ", result.Details), null, VerifyFailure.FileName(file), line)));
+            Report(kind, VerifyFailure.Failed(kind, snapshot, result.Problem, string.Join("\n  ", result.Details), null, file, line));
         }
     }
 

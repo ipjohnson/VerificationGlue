@@ -1,0 +1,24 @@
+FAILED  Six_checks_fail
+  check 1 of 6  Check(i == 0)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:81
+  because   check 1
+  detail    i → 1
+  check 2 of 6  Check(i == 0)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:81
+  because   check 2
+  detail    i → 2
+  check 3 of 6  Check(i == 0)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:81
+  because   check 3
+  detail    i → 3
+  check 4 of 6  Check(i == 0)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:81
+  because   check 4
+  detail    i → 4
+  check 5 of 6  Check(i == 0)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:81
+  because   check 5
+  detail    i → 5
+            ... 1 more check
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.Six_checks_fail()"
+  hint      print the full record: dotnet run --project test/VerificationGlue.Tests.Fixture -- --show-failure "Fixture.RecordTests.Six_checks_fail()"

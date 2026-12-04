@@ -1,0 +1,545 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text;
+using VerificationGlue.Mocks;
+
+namespace VerificationGlue.Tests;
+
+/// <summary>
+/// The console form of the failure record of docs/design/failure-record.md: the sections <c>FAILED</c>,
+/// <c>check</c>, <c>message</c> or <c>error</c>, <c>params</c>, <c>mocks</c>, <c>fakes</c>, <c>rerun</c> and
+/// <c>hint</c>, in that order, with the console limits. A section with nothing to show is left out.
+/// </summary>
+internal static class FailureRecord
+{
+    public const int LineLimit = 120;
+    public const int CheckLimit = 5;
+    public const int FrameLimit = 8;
+    public const int MockLimit = 5;
+    public const int MemberLimit = 3;
+    public const int CallLimit = 4;
+
+    private const string Indent = "            ";
+    private const string CallIndent = "              ";
+
+    /// <summary>
+    /// Reads what the runner holds for the record from <paramref name="context"/>: the parameters, the
+    /// calls of each mock and the state of each fake. The runner calls it before it disposes the test's
+    /// scope, so the values are read as the failure left them.
+    /// </summary>
+    public static RecordState Read(TestContext context, int attempt, bool stillRunning)
+    {
+        var paths = RecordPaths.For(context.TestClass.Assembly);
+        var values = new RecordValues();
+        var state = new RecordState(attempt, stillRunning);
+        try
+        {
+            state.Sections.Add(Parameters(context, paths, values));
+            state.Sections.Add(Mocks(context, values));
+            state.Sections.Add(Fakes(context, values));
+        }
+        catch (Exception thrown)
+        {
+            state.ReadFailure = thrown;
+        }
+
+        state.Cut = values.Cut;
+        return state;
+    }
+
+    /// <summary>
+    /// The record of a failed test or attempt. A superseded attempt starts with <c>RETRIED</c> and not
+    /// <c>FAILED</c>, because it is not the test's result. When writing the record throws, the record is
+    /// one line that says so.
+    /// </summary>
+    public static string Write(TestDescriptor test, IReadOnlyList<Exception> failures, RecordState? state, bool superseded)
+    {
+        try
+        {
+            return Compose(test, failures, state, superseded);
+        }
+        catch (Exception thrown)
+        {
+            return "record    not built: " + thrown.GetType().FullName + ": " + thrown.Message;
+        }
+    }
+
+    private static string Compose(TestDescriptor test, IReadOnlyList<Exception> failures, RecordState? state, bool superseded)
+    {
+        var paths = RecordPaths.For(test.TestClass.Assembly);
+        var values = new RecordValues();
+        var header = new StringBuilder(superseded ? "RETRIED " : "FAILED  ").Append(test.DisplayName);
+        if (test.MaxAttempts > 1)
+        {
+            header.Append("  attempt ").Append(state?.Attempt ?? 1).Append(" of ").Append(test.MaxAttempts);
+        }
+
+        if (state is { StillRunning: true })
+        {
+            header.Append("  state read while the test still ran");
+        }
+
+        var sections = new List<Section> { Checks(failures, paths), Exceptions(failures, test, paths) };
+        if (state is not null)
+        {
+            sections.AddRange(state.Sections);
+        }
+
+        var cut = values.Cut || (state?.Cut ?? false) || sections.Any(section => section.Cut);
+        var lines = new List<string> { header.ToString() };
+        var dropped = new List<string>();
+        foreach (var section in sections)
+        {
+            if (section.Lines.Count == 0)
+            {
+                continue;
+            }
+
+            // The cut line, rerun and hint always follow. A section that reaches the limit keeps the
+            // lines that fit and is named in the cut line with the sections after it.
+            var room = LineLimit - 3 - lines.Count;
+            if (dropped.Count == 0 && section.Lines.Count <= room)
+            {
+                lines.AddRange(section.Lines);
+                continue;
+            }
+
+            if (dropped.Count == 0)
+            {
+                lines.AddRange(section.Lines.Take(room));
+            }
+
+            dropped.Add(section.Name);
+        }
+
+        if (state?.ReadFailure is { } readFailure)
+        {
+            lines.Add(Label("record") + "not read: " + readFailure.GetType().FullName + ": " + readFailure.Message);
+        }
+
+        if (dropped.Count > 0)
+        {
+            cut = true;
+            lines.Add(Label("cut") + string.Join(", ", dropped));
+        }
+
+        var project = paths.Project;
+        var uid = Quote(test.Uid);
+        lines.Add(Label("rerun") + "dotnet run" + (project is null ? "" : " --project " + project) + " -- --filter-uid " + uid);
+
+        // The tracked and class sections arrive with Track and the generated writers, so until then
+        // every record that nothing cut gets the second hint.
+        lines.Add(Label("hint") + (cut
+            ? "print the full record: dotnet run" + (project is null ? "" : " --project " + project) + " -- --show-failure " + uid
+            : "add Track(...) for a local you want to see here"));
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>The <c>check</c> section: each failure of our checks, in the order they failed.</summary>
+    private static Section Checks(IReadOnlyList<Exception> failures, RecordPaths paths)
+    {
+        var checks = new List<CheckFailure>();
+        foreach (var failure in failures)
+        {
+            AddChecks(failure, checks);
+        }
+
+        var section = new Section("check");
+        for (var i = 0; i < checks.Count; i++)
+        {
+            if (i == CheckLimit)
+            {
+                section.Lines.Add(Indent + "... " + MoreLeftOut(checks.Count - CheckLimit, "check", "checks"));
+                section.Cut = true;
+                break;
+            }
+
+            var check = checks[i];
+            var label = checks.Count == 1 ? "check" : $"check {i + 1} of {checks.Count}";
+            Add(section.Lines, label, check.Text);
+            if (check.File is { } file)
+            {
+                section.Lines.Add(Label("at") + paths.Relative(file) + ":" + check.Line.ToString(CultureInfo.InvariantCulture));
+            }
+
+            if (check.Because is { } because)
+            {
+                Add(section.Lines, "because", because);
+            }
+
+            if (check.Detail.Count > 0)
+            {
+                Add(section.Lines, "detail", string.Join("\n", check.Detail));
+            }
+        }
+
+        return section;
+    }
+
+    private static void AddChecks(Exception failure, List<CheckFailure> checks)
+    {
+        if (failure is not VerifyException verify)
+        {
+            return;
+        }
+
+        if (verify.Check is { } check)
+        {
+            checks.Add(check);
+        }
+
+        foreach (var inner in verify.Failures)
+        {
+            AddChecks(inner, checks);
+        }
+    }
+
+    /// <summary>
+    /// The <c>message</c> and <c>error</c> sections: each failure that is not one of our checks. An
+    /// assertion of another library is a <c>message</c> with the first frame in the test project, and
+    /// any other exception is an <c>error</c> with its frames in the user's code.
+    /// </summary>
+    private static Section Exceptions(IReadOnlyList<Exception> failures, TestDescriptor test, RecordPaths paths)
+    {
+        var section = new Section("error");
+        var noLines = false;
+        foreach (var failure in failures)
+        {
+            if (failure is VerifyException { Check: not null } or VerifyException { Failures.Count: > 0 })
+            {
+                continue;
+            }
+
+            var isMessage = IsAssertion(failure);
+            if (isMessage && section.Lines.Count == 0)
+            {
+                section.Name = "message";
+            }
+
+            Add(section.Lines, isMessage ? "message" : "error", Describe(failure));
+            noLines |= AddFrames(section, failure, test, paths, isMessage);
+            foreach (var inner in Inner(failure))
+            {
+                Add(section.Lines, "inner", Describe(inner));
+                noLines |= AddFrames(section, inner, test, paths, isMessage);
+            }
+        }
+
+        if (noLines && !RuntimeFeature.IsDynamicCodeSupported)
+        {
+            section.Lines.Add(Label("frames") + "have no file and line under Native AOT");
+        }
+
+        return section;
+    }
+
+    /// <summary>Adds the kept frames of <paramref name="exception"/>, and returns true when a kept frame has no file and line.</summary>
+    private static bool AddFrames(Section section, Exception exception, TestDescriptor test, RecordPaths paths, bool firstTestFrameOnly)
+    {
+        var frames = FailureFrames.Of(exception, test);
+        if (firstTestFrameOnly)
+        {
+            var first = frames.FindIndex(frame => frame.InTestAssembly && frame.File is not null);
+            frames = first < 0 ? frames.FindAll(frame => frame.InTestAssembly).Take(1).ToList() : [frames[first]];
+        }
+
+        for (var i = 0; i < frames.Count; i++)
+        {
+            if (i == FrameLimit)
+            {
+                section.Lines.Add(Indent + "... " + MoreLeftOut(frames.Count - FrameLimit, "frame", "frames"));
+                section.Cut = true;
+                break;
+            }
+
+            section.Lines.Add(Label("at") + FailureFrames.Text(frames[i], paths));
+        }
+
+        return frames.Exists(frame => frame.File is null);
+    }
+
+    /// <summary>The inner exceptions in order: each of an <see cref="AggregateException"/>, and each <see cref="Exception.InnerException"/> after it.</summary>
+    private static IEnumerable<Exception> Inner(Exception failure)
+    {
+        var roots = failure is AggregateException aggregate ? aggregate.InnerExceptions : failure.InnerException is { } single ? [single] : (IReadOnlyList<Exception>)[];
+        foreach (var root in roots)
+        {
+            for (var inner = root; inner is not null; inner = inner.InnerException)
+            {
+                yield return inner;
+            }
+        }
+    }
+
+    private static string Describe(Exception exception) => (exception.GetType().FullName ?? exception.GetType().Name) + ": " + exception.Message;
+
+    /// <summary>
+    /// An assertion of a test library: its type, or a base type, is named <c>...AssertionException</c>
+    /// or implements an interface named <c>IAssertionException</c>, as xunit's are.
+    /// </summary>
+    private static bool IsAssertion(Exception exception)
+    {
+        for (var type = exception.GetType(); type is not null && type != typeof(Exception); type = type.BaseType)
+        {
+            if (type.Name.EndsWith("AssertionException", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        foreach (var contract in Interfaces(exception))
+        {
+            if (contract.Name == "IAssertionException")
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "An interface the trimmer removed cannot be the one this looks for, since the type is cast to it nowhere.")]
+    private static Type[] Interfaces(Exception exception) => exception.GetType().GetInterfaces();
+
+    /// <summary>The <c>params</c> section: the test method's parameters, then the class constructor's.</summary>
+    private static Section Parameters(TestContext context, RecordPaths paths, RecordValues values)
+    {
+        var section = new Section("params");
+        var test = context.Test;
+        foreach (var parameter in test.Parameters.Concat(test.ConstructorParameters))
+        {
+            string text;
+            if (parameter.IsMock)
+            {
+                text = "mock of " + TestRuntime.ShortName(parameter.Type);
+            }
+            else if (parameter.IsFake)
+            {
+                text = "fake of " + TestRuntime.ShortName(parameter.FakeService!);
+            }
+            else if (!context.TryGetValue(parameter, out var value))
+            {
+                text = "not supplied";
+            }
+            else if (value is not null && !IsRowValue(test, parameter) && paths.ProjectOf(value.GetType()) is { } project)
+            {
+                text = TestRuntime.ShortName(value.GetType()) + " (under test)    project " + project;
+            }
+            else
+            {
+                AddValue(section.Lines, section.Lines.Count == 0 ? "params" : "", parameter.Name + " = ", value, values);
+                continue;
+            }
+
+            section.Lines.Add(Label(section.Lines.Count == 0 ? "params" : "") + parameter.Name + " = " + text);
+        }
+
+        return section;
+    }
+
+    private static bool IsRowValue(TestDescriptor test, TestParameter parameter) =>
+        !parameter.IsConstructorParameter && parameter.Position < test.Arguments.Count;
+
+    /// <summary>The <c>mocks</c> section: for each mock parameter, each member it received calls on, and each call.</summary>
+    private static Section Mocks(TestContext context, RecordValues values)
+    {
+        var section = new Section("mocks");
+        var test = context.Test;
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var mocks = new List<(TestParameter Parameter, MockAdapter Adapter)>();
+        foreach (var parameter in test.Parameters.Concat(test.ConstructorParameters))
+        {
+            if (parameter.IsMock && context.OverrideOf(parameter) is { } mock && seen.Add(mock))
+            {
+                mocks.Add((parameter, MockAdapter.Of(mock)));
+            }
+        }
+
+        for (var m = 0; m < mocks.Count; m++)
+        {
+            if (m == MockLimit)
+            {
+                section.Lines.Add(Indent + "... " + MoreLeftOut(mocks.Count - MockLimit, "mock", "mocks"));
+                section.Cut = true;
+                break;
+            }
+
+            var (parameter, adapter) = mocks[m];
+            var type = TestRuntime.ShortName(parameter.Type);
+            var calls = adapter.ReceivedCalls();
+            var label = section.Lines.Count == 0 ? "mocks" : "";
+            if (calls.Count == 0)
+            {
+                section.Lines.Add(Label(label) + parameter.Name + "  " + type + "  no calls");
+                continue;
+            }
+
+            var members = new List<(string Name, List<CallRecord> Calls)>();
+            foreach (var call in calls)
+            {
+                var name = MemberName(call);
+                var index = members.FindIndex(member => member.Name == name);
+                if (index < 0)
+                {
+                    members.Add((name, [call]));
+                }
+                else
+                {
+                    members[index].Calls.Add(call);
+                }
+            }
+
+            for (var i = 0; i < members.Count; i++)
+            {
+                if (i == MemberLimit)
+                {
+                    section.Lines.Add(Indent + "... " + MoreLeftOut(members.Count - MemberLimit, "member", "members") + " of " + parameter.Name);
+                    section.Cut = true;
+                    break;
+                }
+
+                var (name, received) = members[i];
+                section.Lines.Add(Label(section.Lines.Count == 0 ? "mocks" : "") + parameter.Name + "  " + type + "." + name + "  " + More(received.Count, "call", "calls"));
+                for (var c = 0; c < received.Count; c++)
+                {
+                    if (received.Count > CallLimit && c == 1)
+                    {
+                        section.Lines.Add(CallIndent + "... " + MoreLeftOut(received.Count - 2, "call", "calls"));
+                        section.Cut = true;
+                        c = received.Count - 1;
+                    }
+
+                    section.Lines.Add(CallIndent + (c + 1).ToString(CultureInfo.InvariantCulture) + "  " + Call(received[c], adapter, values));
+                }
+            }
+        }
+
+        return section;
+    }
+
+    /// <summary>A member as the call list names it: a property by its name, a setter or an event accessor with what it does.</summary>
+    private static string MemberName(CallRecord call)
+    {
+        var name = call.MemberName;
+        var typeArguments = call.TypeArguments.Count == 0 ? "" : "<" + string.Join(",", call.TypeArguments.Select(TestRuntime.ShortName)) + ">";
+        return name switch
+        {
+            _ when name.StartsWith("get_", StringComparison.Ordinal) => name.Substring(4),
+            _ when name.StartsWith("set_", StringComparison.Ordinal) => name.Substring(4) + " (set)",
+            _ when name.StartsWith("add_", StringComparison.Ordinal) => name.Substring(4) + " (add)",
+            _ when name.StartsWith("remove_", StringComparison.Ordinal) => name.Substring(7) + " (remove)",
+            _ => name + typeArguments,
+        };
+    }
+
+    /// <summary>One call: its arguments by parameter name, then what it returned or threw.</summary>
+    private static string Call(CallRecord call, MockAdapter adapter, RecordValues values)
+    {
+        var names = adapter.ParameterNames(call);
+        var parts = new List<string>();
+        for (var i = 0; i < call.Arguments.Count; i++)
+        {
+            parts.Add((names.Count > i ? names[i] + " = " : "") + values.Compact(call.Arguments[i]));
+        }
+
+        var text = string.Join(", ", parts);
+        var outcome = call.Threw is { } thrown
+            ? "threw " + Describe(thrown)
+            : call.HasReturned
+                ? "returned " + (call.HasTaskResult || call.Returned is System.Threading.Tasks.Task
+                    ? values.Task(call.Returned!, call.HasTaskResult, call.TaskResult)
+                    : values.Compact(call.Returned))
+                : "";
+        return text.Length == 0 && outcome.Length == 0 ? "called" : text.Length == 0 ? outcome : outcome.Length == 0 ? text : text + "  " + outcome;
+    }
+
+    /// <summary>The <c>fakes</c> section: each service that a <c>[Fake&lt;TService&gt;]</c> parameter replaced, with its state.</summary>
+    private static Section Fakes(TestContext context, RecordValues values)
+    {
+        var section = new Section("fakes");
+        var test = context.Test;
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var parameter in test.Parameters.Concat(test.ConstructorParameters))
+        {
+            if (!parameter.IsFake || context.OverrideOf(parameter) is not { } fake || !seen.Add(fake))
+            {
+                continue;
+            }
+
+            object? state = fake is TimeProvider time ? time.GetUtcNow() : fake;
+            AddValue(section.Lines, section.Lines.Count == 0 ? "fakes" : "", parameter.Name + "  " + TestRuntime.ShortName(fake.GetType()) + " = ", state, values);
+        }
+
+        return section;
+    }
+
+    /// <summary>Adds <paramref name="prefix"/> and a value, on the same line or, when it is long, on indented lines below.</summary>
+    private static void AddValue(List<string> lines, string label, string prefix, object? value, RecordValues values)
+    {
+        var written = values.Lines(value, RecordValues.LineWidth - Indent.Length - prefix.Length);
+        if (written.Count == 1)
+        {
+            lines.Add(Label(label) + prefix + written[0]);
+            return;
+        }
+
+        lines.Add(Label(label) + prefix.TrimEnd());
+        foreach (var line in written)
+        {
+            lines.Add(CallIndent + line);
+        }
+    }
+
+    /// <summary>Adds a labelled value whose later lines are indented under the first.</summary>
+    private static void Add(List<string> lines, string label, string value)
+    {
+        var parts = value.Replace("\r\n", "\n").Split('\n');
+        lines.Add(Label(label) + parts[0]);
+        for (var i = 1; i < parts.Length; i++)
+        {
+            lines.Add(Indent + parts[i]);
+        }
+    }
+
+    /// <summary>A label padded to ten columns after the two-space indent. A longer label is followed by two spaces.</summary>
+    private static string Label(string label) => "  " + (label.Length < 10 ? label.PadRight(10) : label + "  ");
+
+    private static string More(int count, string one, string many) =>
+        count.ToString("N0", CultureInfo.InvariantCulture) + " " + (count == 1 ? one : many);
+
+    /// <summary>The count of the entries a section left out, such as <c>3 more calls</c>.</summary>
+    private static string MoreLeftOut(int count, string one, string many) =>
+        count.ToString("N0", CultureInfo.InvariantCulture) + " more " + (count == 1 ? one : many);
+
+    private static string Quote(string text) => "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+
+    /// <summary>One section of the record: its console label and its lines.</summary>
+    internal sealed class Section(string name)
+    {
+        public string Name { get; set; } = name;
+
+        public List<string> Lines { get; } = [];
+
+        /// <summary>True when the section left out entries or cut a value.</summary>
+        public bool Cut { get; set; }
+    }
+}
+
+/// <summary>What the runner held for the record when the test failed, read before it disposed the test's scope.</summary>
+internal sealed class RecordState(int attempt, bool stillRunning)
+{
+    public int Attempt { get; } = attempt;
+
+    public bool StillRunning { get; } = stillRunning;
+
+    public List<FailureRecord.Section> Sections { get; } = [];
+
+    /// <summary>True when a value of the sections was cut.</summary>
+    public bool Cut { get; set; }
+
+    /// <summary>The exception that reading the sections threw, or null.</summary>
+    public Exception? ReadFailure { get; set; }
+}

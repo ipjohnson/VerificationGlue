@@ -57,6 +57,9 @@ public sealed class VerifyFailureBuilder
     /// </summary>
     private readonly List<(string? Listed, string Text)> _explanations = new();
     private readonly List<string> _notes = new();
+
+    /// <summary>The messages and reasons among <see cref="_notes"/>, which a check's <see cref="CheckFailure.Because"/> holds.</summary>
+    private readonly List<string> _reasons = new();
     private List<string>? _difference;
 
     internal VerifyFailureBuilder(string kind, string expression, string file, int line)
@@ -354,6 +357,7 @@ public sealed class VerifyFailureBuilder
         if (!string.IsNullOrEmpty(message))
         {
             _notes.Add(message!);
+            _reasons.Add(message!);
         }
 
         return this;
@@ -373,6 +377,7 @@ public sealed class VerifyFailureBuilder
     public VerifyFailureBuilder Because(string reason)
     {
         _notes.Add("because " + reason);
+        _reasons.Add(reason);
         return this;
     }
 
@@ -383,7 +388,28 @@ public sealed class VerifyFailureBuilder
 
     /// <summary>The exception for a failed <c>Verify</c>, which the copy throws.</summary>
     /// <returns>The exception.</returns>
-    public VerifyException Build() => new(ToString());
+    public VerifyException Build()
+    {
+        var message = ToString();
+        var notes = new List<string>(_notes);
+        _notes.Clear();
+        var withoutNotes = ToString();
+        _notes.AddRange(notes);
+
+        var at = "  at " + _file + ":" + _line.ToString(CultureInfo.InvariantCulture);
+        var lines = new List<string>();
+        var all = withoutNotes.Split('\n');
+        for (var i = 1; i < all.Length; i++)
+        {
+            if (all[i] != at)
+            {
+                lines.Add(all[i].StartsWith("  ", StringComparison.Ordinal) ? all[i].Substring(2) : all[i]);
+            }
+        }
+
+        var because = _reasons.Count == 0 ? null : string.Join("\n", _reasons);
+        return new(message, new CheckFailure(_kind + "(" + _expression + ")", _file, _line, because, lines));
+    }
 
     /// <summary>
     /// Records a failed <c>Check</c> in the current <see cref="VerifyScope"/>, or throws it when no

@@ -76,9 +76,10 @@ internal static class MockEmitter
         adapter.Modifiers = ComponentModifier.Private | ComponentModifier.Readonly;
         adapter.InitializeValue = new CodeOutputComponent(
             model.IsClass
-                ? Render(KnownTypes.MockAdapter) + ".ForClass(" + Literal(model.MockName) + ")"
-                : "new " + Render(KnownTypes.MockAdapter) + "(" + Literal(model.MockName) + (model.IsCombined ? ", s_surfaceIds" : "") + ")") { Indented = false };
+                ? Render(KnownTypes.MockAdapter) + ".ForClass(" + Literal(model.MockName) + ", s_parameterNames)"
+                : "new " + Render(KnownTypes.MockAdapter) + "(" + Literal(model.MockName) + (model.IsCombined ? ", s_surfaceIds" : "") + ", s_parameterNames)") { Indented = false };
 
+        AddParameterNames(type, model);
         if (model.IsCombined)
         {
             AddSurfaceIds(type, model);
@@ -196,6 +197,42 @@ internal static class MockEmitter
     /// Adds the map the adapter of a mock of several interfaces uses to answer the <c>Setup()</c> and
     /// <c>Calls()</c> surface of each interface, which carries the member IDs of the interface's own mock.
     /// </summary>
+    /// <summary>
+    /// Adds the parameter names of each member ID, joined with commas, in the order of the recorded
+    /// arguments. A setter's value and an event accessor's handler are named <c>value</c>.
+    /// </summary>
+    private static void AddParameterNames(ClassDefinition type, MockModel model)
+    {
+        var names = new List<string>();
+        foreach (var member in model.Members)
+        {
+            var parameters = string.Join(",", member.Parameters.Select(parameter => parameter.Name));
+            Set(member.Id, member.Kind == MemberKind.Event ? "value" : parameters);
+            if (member.Kind is MemberKind.Property or MemberKind.Indexer)
+            {
+                Set(member.Id + 1, parameters.Length == 0 ? "value" : parameters + ",value");
+            }
+            else if (member.Kind == MemberKind.Event)
+            {
+                Set(member.Id + 1, "value");
+            }
+        }
+
+        var field = type.AddField(typeof(string[]), "s_parameterNames");
+        field.Modifiers = ComponentModifier.Private | ComponentModifier.Static | ComponentModifier.Readonly;
+        field.InitializeValue = new CodeOutputComponent("new string[] { " + string.Join(", ", names.Select(Literal)) + " }") { Indented = false };
+
+        void Set(int id, string value)
+        {
+            while (names.Count <= id)
+            {
+                names.Add("");
+            }
+
+            names[id] = value;
+        }
+    }
+
     private static void AddSurfaceIds(ClassDefinition type, MockModel model)
     {
         var dictionary = "global::System.Collections.Generic.Dictionary<string, int[]>";

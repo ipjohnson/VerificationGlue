@@ -36,11 +36,13 @@ internal static class TestAttempts
         var max = test.MaxAttempts;
         var number = last.Attempt;
         var failures = last.Failures;
+        var record = last.Record;
         var skip = last.SkipReason;
         string summary;
         if (skip is not null && attempts.LastOrDefault(attempt => attempt.Failures.Count > 0) is { } failed)
         {
             failures = failed.Failures;
+            record = failed.Record;
             skip = null;
             summary = $"Failed on attempt {failed.Attempt} of {max}. Attempt {number} skipped, so no other attempt started.";
         }
@@ -108,7 +110,7 @@ internal static class TestAttempts
             output.Write(error.Append('\n').ToString(), error: true);
         }
 
-        return last with { Failures = failures, SkipReason = skip, Output = output };
+        return last with { Failures = failures, SkipReason = skip, Output = output, Record = record };
     }
 
     /// <summary>The failures of one attempt as its result's message gives them.</summary>

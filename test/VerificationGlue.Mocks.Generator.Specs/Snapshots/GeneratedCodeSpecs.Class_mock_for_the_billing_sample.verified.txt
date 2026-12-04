@@ -5,7 +5,8 @@ namespace VerificationGlue.Mocks.Generated
 {
     internal sealed class Billing_TaxTable_Mock : global::Billing.TaxTable, global::VerificationGlue.Mocks.IMock
     {
-        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = global::VerificationGlue.Mocks.MockAdapter.ForClass("Billing_TaxTable_Mock");
+        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = global::VerificationGlue.Mocks.MockAdapter.ForClass("Billing_TaxTable_Mock", s_parameterNames);
+        private static readonly string[] s_parameterNames = new string[] { "amount" };
 
         public Billing_TaxTable_Mock(decimal rate)
             : base(rate)

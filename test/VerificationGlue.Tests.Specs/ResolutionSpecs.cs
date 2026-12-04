@@ -24,7 +24,7 @@ public class ResolutionSpecs
         var result = Results.Value[test];
 
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal(message, result.Message);
+        Assert.Equal(message, result.Thrown);
     }
 
     [Fact]

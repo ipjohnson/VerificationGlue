@@ -165,7 +165,7 @@ public class WebAppSpecs
         var result = Fixture.Results["Fails_with_the_exception_of_the_app"];
 
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("The connection string 'Shop' is missing.", result.Message);
+        Assert.Equal("The connection string 'Shop' is missing.", result.Thrown);
         Assert.Contains("ThrowApp/Program.cs:line 4", result.StackTrace.Replace('\\', '/'));
     }
 

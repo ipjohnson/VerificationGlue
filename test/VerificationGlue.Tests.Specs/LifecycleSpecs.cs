@@ -45,7 +45,7 @@ public class LifecycleSpecs
         Assert.DoesNotContain("Times_out_in_its_setup ran", run.Log);
         var result = run.Results["Times_out_in_its_setup"];
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitSetupTests.Times_out_in_its_setup.", result.Message);
+        Assert.Equal("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitSetupTests.Times_out_in_its_setup.", result.Thrown);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class LifecycleSpecs
         Assert.True(run.Result.ExitCode == 2, run.Result.Output);
         var result = run.Results["Is_cancelled_at_its_limit"];
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitTests.Is_cancelled_at_its_limit.", result.Message);
+        Assert.Equal("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitTests.Is_cancelled_at_its_limit.", result.Thrown);
         Assert.True(result.Duration < TimeSpan.FromSeconds(2), result.Duration.ToString());
         LifecycleLog.AssertInOrder(run.Log, "limit 300 ms, same token True", "token cancelled");
         Assert.Contains("next test ran", run.Log);
@@ -83,7 +83,7 @@ public class LifecycleSpecs
 
         var result = run.Results["Blocks_past_its_limit"];
         Assert.Equal("Failed", result.Outcome);
-        Assert.StartsWith("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitTests.Blocks_past_its_limit.", result.Message);
+        Assert.StartsWith("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitTests.Blocks_past_its_limit.", result.Thrown);
         Assert.Contains("Its code did not stop within 2 s of the limit, so it is still running.", result.Message);
         Assert.Contains("blocked test woke", run.Log);
         Assert.Contains(
@@ -116,21 +116,20 @@ public class LifecycleSpecs
 
         var result = run.Results["Fails_at_its_limit_and_cleans_up"];
         Assert.Equal("Failed", result.Outcome);
+        // The record puts the failed check first, then each other failure in the order it happened.
         var positions = new[]
         {
-            "The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitCleanupTests.Fails_at_its_limit_and_cleans_up.",
+            "  check     Check(total == 3)",
+            "  error     VerificationGlue.Tests.TestTimeLimitException: The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitCleanupTests.Fails_at_its_limit_and_cleans_up.",
             "InvalidOperationException: The test instance failed to dispose.",
             "InvalidOperationException: The middleware failed on leaving.",
             "InvalidOperationException: The listener failed on disposing.",
             "InvalidOperationException: The container failed to dispose.",
-            "VerifyException: 1 check failed",
-            "total == 3",
         }.Select(text => result.Message.IndexOf(text, StringComparison.Ordinal)).ToArray();
 
-        Assert.True(positions[0] == 0, result.Message);
+        Assert.StartsWith("FAILED  Fails_at_its_limit_and_cleans_up\n", result.Message);
         Assert.True(positions.All(position => position >= 0), result.Message);
         Assert.Equal(positions.Order().ToArray(), positions);
-        Assert.Contains("5 more failures after it:", result.Message);
         Assert.DoesNotContain("TaskCanceledException", result.Message);
     }
 
@@ -147,7 +146,7 @@ public class LifecycleSpecs
             "Class scope disposing: Fixture.TimeLimitHangingCleanupTests");
         var result = run.Results["Hangs_in_its_cleanup"];
         Assert.Equal("Failed", result.Outcome);
-        Assert.StartsWith("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitHangingCleanupTests.Hangs_in_its_cleanup.", result.Message);
+        Assert.StartsWith("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitHangingCleanupTests.Hangs_in_its_cleanup.", result.Thrown);
         Assert.Contains(
             "TestCleanupTimeoutException: Disposing the test class instance did not finish within 2000 ms after the test's time limit, so it is still running. The runner went on with the next cleanup step.",
             result.Message);
@@ -213,20 +212,19 @@ public class LifecycleSpecs
         var result = Results.Value["Keeps_every_failure"];
 
         Assert.Equal("Failed", result.Outcome);
+        // The record puts the failed check first, then each other failure in the order it happened.
         var positions = new[]
         {
+            "  check     Check(total == 3)",
             "The test threw after a failed check.",
             "InvalidOperationException: The test instance failed to dispose.",
             "InvalidOperationException: The middleware failed on leaving.",
             "InvalidOperationException: The container failed to dispose.",
-            "VerifyException: 1 check failed",
-            "total == 3",
         }.Select(text => result.Message.IndexOf(text, StringComparison.Ordinal)).ToArray();
 
-        Assert.True(positions[0] == 0, result.Message);
+        Assert.StartsWith("FAILED  Keeps_every_failure\n", result.Message);
         Assert.True(positions.All(position => position >= 0), result.Message);
         Assert.Equal(positions.Order().ToArray(), positions);
-        Assert.Contains("4 more failures after it:", result.Message);
     }
 
     [Fact]
@@ -294,7 +292,7 @@ public class LifecycleSpecs
 
         var trx = Results.Value["Fails_in_its_async_setup"];
         Assert.Equal("Failed", trx.Outcome);
-        Assert.StartsWith("The async setup failed.", trx.Message);
+        Assert.StartsWith("The async setup failed.", trx.Thrown);
         Assert.Contains("middleware leave", trx.Output);
     }
 
@@ -428,7 +426,8 @@ public class LifecycleSpecs
 
         var result = run.Results["Fails_each_attempt"];
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("Attempt 2 failed.", result.Message);
+        Assert.Equal("Attempt 2 failed.", result.Thrown);
+        Assert.StartsWith("FAILED  Fails_each_attempt  attempt 2 of 2\n", result.Message);
         Assert.StartsWith("Failed on each of 2 attempts.\n\nAttempt 1 failed:\nInvalidOperationException: Attempt 1 failed.\n", result.Output);
         Assert.Equal(["Fails_each_attempt attempt 1 of 2", "Fails_each_attempt attempt 2 of 2"], run.Log.Where(line => line.StartsWith("Fails_each_attempt", StringComparison.Ordinal)));
     }
@@ -439,7 +438,8 @@ public class LifecycleSpecs
         var result = Attempts.Value.Results["Skips_after_a_failed_attempt"];
 
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("The first attempt failed.", result.Message);
+        Assert.Equal("The first attempt failed.", result.Thrown);
+        Assert.StartsWith("FAILED  Skips_after_a_failed_attempt  attempt 1 of 3\n", result.Message);
         Assert.StartsWith("Failed on attempt 1 of 3. Attempt 2 skipped, so no other attempt started.\n", result.Output);
     }
 

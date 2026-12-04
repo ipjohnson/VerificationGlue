@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The failure records in docs/guide/messages.md. Each test fails on purpose, so this project is not in
+    VerificationGlue.slnx, where dotnet test runs every project. test/Docs.Specs/FailureRecordPageSpecs.cs
+    builds and runs it, and compares each record with the page. The import, the references and
+    UseVerificationGlueMocks add what the VerificationGlue.Tests package adds.
+  -->
+  <Import Project="../../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />
+
+  <PropertyGroup>
+    <UseVerificationGlueMocks>true</UseVerificationGlueMocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Orders/Orders.csproj" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+    <ProjectReference Include="../../../src/VerificationGlue.Tests/VerificationGlue.Tests.csproj" />
+    <ProjectReference Include="../../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Import Project="../../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" />
+</Project>

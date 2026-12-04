@@ -29,7 +29,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     /// <param name="userMessage">The message from the call, or null.</param>
     public static VerifyException Static(string? expression, string? file, int line, string? userMessage = null) =>
-        new(Compose("Verify", expression, null, null, userMessage, file, line));
+        Failed("Verify", expression, null, null, userMessage, file, line);
 
     /// <summary>The failure of a <c>Verify</c> call with an interpolated message.</summary>
     /// <param name="expression">The source text of the condition.</param>
@@ -37,7 +37,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     /// <param name="userMessage">The interpolated message from the call.</param>
     public static VerifyException Static(string? expression, string? file, int line, ref VerifyMessageHandler userMessage) =>
-        new(Compose("Verify", expression, null, null, userMessage.ToStringAndClear(), file, line));
+        Failed("Verify", expression, null, null, userMessage.ToStringAndClear(), file, line);
 
     /// <summary>
     /// Records the failure of a <c>Check</c> call with no values in the current
@@ -48,7 +48,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     /// <param name="userMessage">The message from the call, or null.</param>
     public static void CheckFailed(string? expression, string? file, int line, string? userMessage = null) =>
-        VerifyScope.Report(new VerifyException(Compose("Check", expression, null, null, userMessage, file, line)));
+        VerifyScope.Report(Failed("Check", expression, null, null, userMessage, file, line));
 
     /// <summary>
     /// A <c>Verify</c> inside a rewritten copy that tier 3 cannot rewrite, such as one in a lambda.
@@ -260,7 +260,7 @@ public static class VerifyFailure
     {
         if (items is null)
         {
-            throw new VerifyException(Compose("Single", expression, "expected one item, but the items were null", null, null, file, line));
+            throw Failed("Single", expression, "expected one item, but the items were null", null, null, file, line);
         }
 
         var found = new List<T>();
@@ -278,7 +278,7 @@ public static class VerifyFailure
             return found[0];
         }
 
-        throw new VerifyException(Compose("Single", expression, "expected one item, but found " + Found(found, count), null, null, file, line));
+        throw Failed("Single", expression, "expected one item, but found " + Found(found, count), null, null, file, line);
     }
 
     /// <summary>Returns the only item of <paramref name="items"/> that matches <paramref name="predicate"/>.</summary>
@@ -294,7 +294,7 @@ public static class VerifyFailure
         var text = predicateExpression is null ? expression : expression + ", " + predicateExpression;
         if (items is null)
         {
-            throw new VerifyException(Compose("Single", text, "expected one match, but the items were null", null, null, file, line));
+            throw Failed("Single", text, "expected one match, but the items were null", null, null, file, line);
         }
 
         var found = new List<T>();
@@ -312,7 +312,7 @@ public static class VerifyFailure
             return found[0];
         }
 
-        throw new VerifyException(Compose("Single", text, "expected one match, but found " + Found(found, count), null, null, file, line));
+        throw Failed("Single", text, "expected one match, but found " + Found(found, count), null, null, file, line);
     }
 
     /// <summary>Returns <paramref name="value"/> as a <typeparamref name="T"/>.</summary>
@@ -329,7 +329,7 @@ public static class VerifyFailure
         }
 
         var actual = value is null ? "null" : TypeName(value.GetType());
-        throw new VerifyException(Compose("Is", expression, $"expected {TypeName(typeof(T))}, but it was {actual}", null, null, file, line));
+        throw Failed("Is", expression, $"expected {TypeName(typeof(T))}, but it was {actual}", null, null, file, line);
     }
 
     /// <summary>Returns <paramref name="value"/> as a <typeparamref name="T"/> when its type is exactly <typeparamref name="T"/>.</summary>
@@ -346,7 +346,7 @@ public static class VerifyFailure
         }
 
         var actual = value is null ? "null" : TypeName(value.GetType());
-        throw new VerifyException(Compose("IsExactly", expression, $"expected exactly {TypeName(typeof(T))}, but it was {actual}", null, null, file, line));
+        throw Failed("IsExactly", expression, $"expected exactly {TypeName(typeof(T))}, but it was {actual}", null, null, file, line);
     }
 
     /// <summary>Returns <paramref name="value"/> when it is not null.</summary>
@@ -357,7 +357,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T NotNull<T>([NotNull] T? value, string? expression, string? file, int line)
         where T : class =>
-        value ?? throw new VerifyException(Compose("NotNull", expression, null, null, null, file, line));
+        value ?? throw Failed("NotNull", expression, null, null, null, file, line);
 
     /// <summary>Returns the value of <paramref name="value"/> when it has one.</summary>
     /// <typeparam name="T">The value type.</typeparam>
@@ -367,7 +367,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T NotNull<T>([NotNull] T? value, string? expression, string? file, int line)
         where T : struct =>
-        value ?? throw new VerifyException(Compose("NotNull", expression, null, null, null, file, line));
+        value ?? throw Failed("NotNull", expression, null, null, null, file, line);
 
     /// <summary>Throws the failure of a <c>Fail</c> call.</summary>
     /// <param name="message">The message from the call, or null.</param>
@@ -377,6 +377,7 @@ public static class VerifyFailure
     [DoesNotReturn]
     public static VerifyException Fail(string? message, string? file, int line)
     {
+        file = string.IsNullOrEmpty(file) ? null : file;
         var text = new StringBuilder("Fail");
         if (!string.IsNullOrEmpty(message))
         {
@@ -385,11 +386,12 @@ public static class VerifyFailure
 
         if (file is not null)
         {
-            AppendLine(text, $"at {file}:{line}");
+            AppendLine(text, $"at {Shown(file)}:{line}");
         }
 
-        VerifyHelperCall.AppendCallers(text);
-        throw new VerifyException(text.ToString());
+        var lines = new List<string>();
+        AppendCallers(text, lines);
+        throw new VerifyException(text.ToString(), new CheckFailure("Fail", file, file is null ? 0 : line, string.IsNullOrEmpty(message) ? null : message, lines));
     }
 
     /// <summary>The name of the file at <paramref name="path"/>, or null when the path is empty.</summary>
@@ -471,7 +473,7 @@ public static class VerifyFailure
     }
 
     private static VerifyException NotEquivalent(string kind, EquivalenceDifferences differences, string? actualExpression, string? expectedExpression, string? detail, string? file, int line) =>
-        new(Compose(kind, NotEquivalent(actualExpression, expectedExpression), differences.Describe(), detail, null, file, line));
+        Failed(kind, NotEquivalent(actualExpression, expectedExpression), differences.Describe(), detail, null, file, line);
 
     private static string NotEquivalent(string? actualExpression, string? expectedExpression) =>
         (actualExpression ?? "actual") + " is not equivalent to " + (expectedExpression ?? "expected");
@@ -508,30 +510,66 @@ public static class VerifyFailure
 
     private static VerifyException NotExactly<T>(string kind, Exception thrown, string? expression, string? file, int line) =>
         thrown is T
-            ? new(Compose(kind, expression, $"expected exactly {typeof(T).Name}, but {thrown.GetType().Name} was thrown", null, null, file, line), thrown)
+            ? Failed(kind, expression, $"expected exactly {typeof(T).Name}, but {thrown.GetType().Name} was thrown", null, null, file, line, thrown)
             : WrongException<T>(kind, thrown, expression, file, line);
 
     private static VerifyException NoException<T>(string kind, string? expression, string? file, int line) =>
-        new(Compose(kind, expression, Expected<T>(),"no exception was thrown", null, file, line));
+        Failed(kind, expression, Expected<T>(), "no exception was thrown", null, file, line);
 
     private static VerifyException WrongException<T>(string kind, Exception thrown, string? expression, string? file, int line) =>
-        new(Compose(kind, expression, Expected<T>(),$"it threw {thrown.GetType().FullName}: {thrown.Message}", null, file, line), thrown);
+        Failed(kind, expression, Expected<T>(), $"it threw {thrown.GetType().FullName}: {thrown.Message}", null, file, line, thrown);
 
     private static string Expected<T>() => "expected " + typeof(T).Name;
 
-    internal static string Compose(string kind, string? expression, string? message, string? detail, string? userMessage, string? file, int line)
+    /// <summary>
+    /// The exception of a failed call, with its message and its <see cref="CheckFailure"/>. The
+    /// message shows the file name of a rooted <paramref name="file"/>, and the check keeps the path.
+    /// </summary>
+    internal static VerifyException Failed(string kind, string? expression, string? message, string? detail, string? userMessage, string? file, int line, Exception? innerException = null)
     {
+        file = string.IsNullOrEmpty(file) ? null : file;
         var text = new StringBuilder(kind).Append(" failed: ").Append(expression);
+        var lines = new List<string>();
         AppendLine(text, message);
+        AddLines(lines, message);
         AppendLine(text, detail);
+        AddLines(lines, detail);
         AppendLine(text, userMessage);
         if (file is not null)
         {
-            AppendLine(text, $"at {file}:{line}");
+            AppendLine(text, $"at {Shown(file)}:{line}");
         }
 
-        VerifyHelperCall.AppendCallers(text);
-        return text.ToString();
+        AppendCallers(text, lines);
+        var check = new CheckFailure(kind + "(" + expression + ")", file, file is null ? 0 : line, string.IsNullOrEmpty(userMessage) ? null : userMessage, lines);
+        return new VerifyException(text.ToString(), check, innerException);
+    }
+
+    /// <summary>The file name of a rooted path, and a relative path as it is, since tier 3 gives a path from the project directory.</summary>
+    private static string Shown(string file) =>
+        file.Length > 0 && (file[0] is '/' or '\\' || (file.Length > 1 && file[1] == ':')) ? FileName(file)! : file;
+
+    /// <summary>Adds the <c>called from</c> line of each <c>[VerifyHelper]</c> call to the message and to the check's lines.</summary>
+    private static void AppendCallers(StringBuilder text, List<string> lines)
+    {
+        var callers = new StringBuilder();
+        VerifyHelperCall.AppendCallers(callers);
+        text.Append(callers);
+        AddLines(lines, callers.ToString().TrimStart('\n'));
+    }
+
+    /// <summary>Adds each line of <paramref name="text"/>, without the indent the message gives the lines after the first.</summary>
+    private static void AddLines(List<string> lines, string? text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            return;
+        }
+
+        foreach (var line in text!.Split('\n'))
+        {
+            lines.Add(line.StartsWith("  ", StringComparison.Ordinal) ? line.Substring(2) : line);
+        }
     }
 
     private static void AppendLine(StringBuilder text, string? line)
