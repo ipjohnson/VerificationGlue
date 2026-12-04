@@ -20,7 +20,8 @@
 #      warnings as errors and runs. It checks that each message has its text, file and line at tier 1
 #      and, for its [Verify] methods, its values at tier 3. The JIT build then runs the same checks.
 #      samples/VerifyAotWithoutGenerator removes the VerificationGlue generator, publishes and runs the
-#      same way, and checks that each failure still names its file and line, on Native AOT and the JIT;
+#      same way, and checks that each failure still names its file and line, and that each fluent check
+#      of the first set gives both values, on Native AOT and the JIT;
 #   4. samples/MocksAot, which references VerificationGlue.Mocks and Microsoft.Extensions.Logging.Abstractions,
 #      publishes under Native AOT with warnings as errors and runs. It checks each part of the NSubstitute-style
 #      setup and the typed surface, a check of an ILogger<T> with Arg.AnyType, and class mocks with

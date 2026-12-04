@@ -2,7 +2,8 @@
   <!--
     Built by eng/pack-and-consume.sh against the packed packages in a local feed. It removes the
     VerificationGlue generator, publishes with Native AOT and warnings as errors, then runs. Program.cs
-    checks that each failure names its file and line with no interceptor and no stack trace.
+    checks that each failure names its file and line with no interceptor and no stack trace, and
+    FluentChecks.cs checks that each fluent check also gives its actual and expected value.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

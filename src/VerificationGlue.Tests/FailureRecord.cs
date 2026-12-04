@@ -173,6 +173,16 @@ internal static class FailureRecord
                 section.Lines.Add(Label("at") + paths.Relative(file) + ":" + check.Line.ToString(CultureInfo.InvariantCulture));
             }
 
+            if (check.Actual is { } actual)
+            {
+                Add(section.Lines, "actual", check.SubjectText is { } subject && subject != actual ? subject + " = " + actual : actual);
+            }
+
+            if (check.Expected is { } expected)
+            {
+                Add(section.Lines, "expected", expected);
+            }
+
             if (check.Because is { } because)
             {
                 Add(section.Lines, "because", because);

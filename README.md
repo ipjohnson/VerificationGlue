@@ -19,7 +19,7 @@ Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
   at Tier3Messages.cs:29
 ```
 
-Use Verify in your existing test framework. The failure message also includes source information under Native AOT. [Write your first check](docs/guide/getting-started-verify.md) · [Read a failure message](docs/guide/messages.md)
+Use Verify in your existing test framework. The failure message also includes source information under Native AOT. [Write your first check](docs/guide/getting-started-verify.md) · [Read a failure message](docs/guide/messages.md) · [Check values with Should()](docs/guide/fluent-checks.md)
 
 ## Mock a dependency. Control what happens.
 
