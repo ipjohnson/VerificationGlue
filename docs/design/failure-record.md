@@ -313,14 +313,14 @@ The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tes
 | `TrackFully` | None beyond `Track` | 0 | Estimated. It compiles as `Track` does. Its cost is at run time, one write per object per check. |
 | Class state | One method for each test class | 0 on the benchmark, about 0.3 for 334 classes with fields | Estimated. The benchmark's test classes have no fields, so they get no method. Registration's generated code cost about 13 CPU seconds for 16,670 lambdas in the report, about 0.8 ms each, and one method per class is of that size. |
 | Finding the `Track` calls | None | 1.4 at most | Estimated. The report's `ToCall` transform took 62% of 25 generator seconds for 37,342 calls, about 0.4 ms a call with binding, and the benchmark has 3,334 `Track` calls. |
-| JSON writers | One writer for each type | under 0.1 | Estimated. The benchmark tracks one type, `Order`, whose members are an `int`, a `string` and an `IReadOnlyList<int>`. |
+| JSON writers | One writer for each type | about 0.3 wall-clock seconds | Measured on 2026-12-04 with `dotnet run --project test/ColdBuild -c Release -- --writers --tests 3334 --assemblies 1 --repeat 5`: a median of 5.4 seconds with the writers off and 5.7 with them on, on an 11-core Arm64 Mac with .NET SDK 10.0.403. Each of the 334 classes has a field of a nested `Order`, and each test takes a `Basket`, so the build has 4 writers. The difference is within the spread of the single runs, which is 5.1 to 6.1 seconds. The off build defines `VERIFICATIONGLUE_NO_VALUE_WRITERS`, which also skips the walk of the member types. This figure is wall-clock time and the others in this table are CPU seconds. |
 | A writer of the user's own | A registration line for each `[ValueWriter]` class | 0 on the benchmark | Estimated. The benchmark has none. |
 | What the runner already holds | None | 0 | Estimated. The runner reads parameters, mocks and fakes that registration and the mocks already describe. |
 | The record: sections, limits, JSON file, `--show-failure`, agent output | None. It is library code. | 0 | Estimated. |
 
 Beyond the 6 CPU seconds of the fluent checks and the `Track` calls, the record adds about 1.5 CPU seconds to one assembly, all estimated. Most of that is finding the `Track` calls. The fluent checks themselves are in [fluent-checks.md](fluent-checks.md#cold-build-cost).
 
-To turn these estimates into measurements, `test/ColdBuild` gets a configuration that writes the same tests with fluent checks, one `Track` call per test and one field per test class, built with the registration generator of `VerificationGlue.Tests`. That configuration and its budget come with step 5 of the next star's order of work, and the budget is set as open decision 8 says.
+To turn these estimates into measurements, `test/ColdBuild` gets a configuration that writes the same tests with fluent checks, one `Track` call per test and one field per test class, built with the registration generator of `VerificationGlue.Tests`. Its `--writers` option already builds one field per test class and one parameter per test, with the writers off and on. The rest of that configuration and its budget come with step 5 of the next star's order of work, and the budget is set as open decision 8 says.
 
 ## Delivery
 

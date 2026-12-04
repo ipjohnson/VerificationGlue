@@ -20,6 +20,10 @@ public sealed class TestGenerator : IIncrementalGenerator
     public const string TestsStep = "Tests";
     public const string InheritedStep = "InheritedTests";
     public const string ClassesStep = "Classes";
+    public const string WritersStep = "ValueWriters";
+
+    /// <summary>The preprocessor symbol that turns the generated JSON writers off.</summary>
+    public const string NoValueWritersSymbol = "VERIFICATIONGLUE_NO_VALUE_WRITERS";
 
     private const string VerificationGlueAssembly = "VerificationGlue";
     private const string InformationalVersionAttribute = "System.Reflection.AssemblyInformationalVersionAttribute";
@@ -46,7 +50,9 @@ public sealed class TestGenerator : IIncrementalGenerator
                 KnownTypes.VerifyTestAttribute,
                 static (node, _) => node is MethodDeclarationSyntax,
                 static (syntax, _) => syntax.TargetSymbol is IMethodSymbol method && TestDiscovery.WhyNotRunnable(method) is null && TestDiscovery.RunsOnDeclaringClass(method)
-                    ? TestDiscovery.Build(method, method.ContainingType, syntax.SemanticModel.Compilation)
+                    ? new DiscoveredTests(
+                        new[] { TestDiscovery.Build(method, method.ContainingType, syntax.SemanticModel.Compilation) },
+                        WritersFor(syntax.TargetNode, method, method.ContainingType, syntax.SemanticModel.Compilation))
                     : null)
             .Where(static entry => entry is not null)
             .Select(static (entry, _) => entry!)
@@ -60,15 +66,12 @@ public sealed class TestGenerator : IIncrementalGenerator
                     (node is RecordDeclarationSyntax { BaseList: not null } record && !record.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword)),
                 static (syntax, cancellationToken) =>
                     syntax.SemanticModel.GetDeclaredSymbol(syntax.Node, cancellationToken) is INamedTypeSymbol type
-                        ? (EquatableArray<TestEntry>)TestDiscovery.Inherited(type, syntax.SemanticModel.Compilation)
-                            .Select(method => TestDiscovery.Build(method, type, syntax.SemanticModel.Compilation))
-                            .ToArray()
-                        : (EquatableArray<TestEntry>)System.Array.Empty<TestEntry>())
-            .SelectMany(static (entries, _) => entries)
+                        ? Inherited(syntax.Node, type, syntax.SemanticModel.Compilation)
+                        : new DiscoveredTests(System.Array.Empty<TestEntry>(), System.Array.Empty<WriterModel>()))
             .WithTrackingName(InheritedStep);
 
-        var tests = declared.Collect()
-            .Combine(inherited.Collect())
+        var tests = declared.SelectMany(static (found, _) => found.Tests).Collect()
+            .Combine(inherited.SelectMany(static (found, _) => found.Tests).Collect())
             .SelectMany(static (pair, _) => pair.Left.Concat(pair.Right.Distinct()));
 
         var classes = tests.Collect()
@@ -105,6 +108,32 @@ public sealed class TestGenerator : IIncrementalGenerator
             }
         });
 
+        var userWriters = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
+                ValueWriterDiscovery.ValueWriterAttribute,
+                static (node, _) => node is ClassDeclarationSyntax,
+                static (syntax, _) => syntax.TargetSymbol is INamedTypeSymbol type ? ValueWriterDiscovery.UserWriter(type, syntax.SemanticModel.Compilation) : null)
+            .Where(static writer => writer is not null)
+            .Select(static (writer, _) => writer!)
+            .Collect();
+
+        var writers = declared.SelectMany(static (found, _) => found.Writers).Collect()
+            .Combine(inherited.SelectMany(static (found, _) => found.Writers).Collect())
+            .Select(static (pair, _) => (EquatableArray<WriterModel>)pair.Left.Concat(pair.Right)
+                .GroupBy(writer => writer.Key, System.StringComparer.Ordinal)
+                .Select(group => group.First())
+                .OrderBy(writer => writer.Key, System.StringComparer.Ordinal)
+                .ToArray())
+            .Combine(userWriters)
+            .WithTrackingName(WritersStep);
+        context.RegisterSourceOutput(writers, static (output, pair) =>
+        {
+            if (pair.Left.Count > 0 || pair.Right.Length > 0)
+            {
+                output.AddSource(ValueWriterEmitter.HintName, ValueWriterEmitter.Emit(pair.Left, pair.Right.Distinct().ToArray()));
+            }
+        });
+
         var assemblyAttributes = context.CompilationProvider
             .Combine(tests.Collect().Select(static (entries, _) => entries.Select(entry => entry.ConstructsUnresolved).DefaultIfEmpty().Max()))
             .Select(static (pair, _) => AttributeMaterializer.Materialize(pair.Left.Assembly.GetAttributes(), pair.Left, pair.Right));
@@ -133,6 +162,23 @@ public sealed class TestGenerator : IIncrementalGenerator
                 }
             });
     }
+
+    private static DiscoveredTests Inherited(SyntaxNode node, INamedTypeSymbol type, Compilation compilation)
+    {
+        var methods = TestDiscovery.Inherited(type, compilation).ToArray();
+        return new DiscoveredTests(
+            methods.Select(method => TestDiscovery.Build(method, type, compilation)).ToArray(),
+            methods.SelectMany(method => WritersFor(node, method, type, compilation)).ToArray());
+    }
+
+    /// <summary>
+    /// The writers for one test. A build that defines <see cref="NoValueWritersSymbol"/> gets none, so
+    /// test/ColdBuild can time the same sources without them.
+    /// </summary>
+    private static EquatableArray<WriterModel> WritersFor(SyntaxNode node, IMethodSymbol method, INamedTypeSymbol type, Compilation compilation) =>
+        node.SyntaxTree.Options.PreprocessorSymbolNames.Contains(NoValueWritersSymbol)
+            ? System.Array.Empty<WriterModel>()
+            : ValueWriterDiscovery.ForTest(method, type, compilation);
 
     internal static string? ReferencedVerificationGlueVersion(Compilation compilation)
     {

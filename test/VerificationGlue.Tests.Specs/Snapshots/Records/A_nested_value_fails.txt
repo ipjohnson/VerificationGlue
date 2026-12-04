@@ -1,0 +1,28 @@
+FAILED  A_nested_value_fails
+  check     Verify(basket.Lines.Count == 0)
+  at        test/VerificationGlue.Tests.Fixture/RecordValueTests.cs:14
+  detail    basket.Lines.Count → 1
+            basket.Lines       → 1 item
+                                   BasketLine { Sku = A-1, Quantity = 2 }
+            basket             → Fixture.Basket
+  params    basket =
+              {
+                "Owner": {
+                  "Name": "Ada",
+                  "Basket": {
+                    "$ref": "basket"
+                  },
+                  "Password": "<redacted>"
+                },
+                "Lines": [
+                  {
+                    "Sku": "A-1",
+                    "Quantity": 2
+                  }
+                ],
+                "Total": {
+                  "$threw": "InvalidOperationException"
+                }
+              }
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.A_nested_value_fails(Fixture.Basket)"
+  hint      add Track(...) for a local you want to see here

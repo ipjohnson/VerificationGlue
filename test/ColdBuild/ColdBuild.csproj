@@ -7,11 +7,18 @@
   <ItemGroup>
     <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildGenerator" />
+    <!-- The writers benchmark builds tests against VerificationGlue.Tests and its registration generator. -->
+    <ProjectReference Include="../../src/VerificationGlue.Tests/VerificationGlue.Tests.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildLibrary" SetTargetFramework="TargetFramework=net10.0" />
+    <ProjectReference Include="../../src/VerificationGlue.Mocks/VerificationGlue.Mocks.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildLibrary" SetTargetFramework="TargetFramework=net10.0" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildGenerator" />
   </ItemGroup>
   <ItemGroup>
     <None Include="budgets.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The benchmark projects sit outside central package management, so they get the platform's version from here. -->
+    <AssemblyMetadata Include="ColdBuild.TestingPlatformVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Platform')->'%(Version)')" />
   </ItemGroup>
   <Target Name="CopyColdBuildGenerator" AfterTargets="Build">
     <Copy SourceFiles="@(ColdBuildGenerator)" DestinationFolder="$(OutDir)generator" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ColdBuildLibrary)" DestinationFolder="$(OutDir)lib" SkipUnchangedFiles="true" />
   </Target>
 </Project>
