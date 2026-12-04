@@ -442,7 +442,8 @@ internal static partial class TestEmitter
 
     private static Ex Invoke(TestClassModel testClass, TestMethodModel method, bool rewrite)
     {
-        var target = method.IsStatic ? Ex.Type(testClass.Type) : Ex.Paren(Ex.Cast(testClass.Type, Ex.SuppressNullWarning(Ex.Id("instance"))));
+        var declaring = method.DeclaringType ?? testClass.Type;
+        var target = method.IsStatic ? Ex.Type(declaring) : Ex.Paren(Ex.Cast(declaring, Ex.SuppressNullWarning(Ex.Id("instance"))));
         var call = target.Call(method.Name + (rewrite && method.WillRewrite ? VerifyRewriteRules.Suffix : ""), Arguments(method.Parameters, "Argument"));
         return method.Return == ReturnKind.Awaitable ? Ex.Await(call) : call;
     }

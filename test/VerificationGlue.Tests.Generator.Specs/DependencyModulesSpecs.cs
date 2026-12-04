@@ -635,7 +635,7 @@ public class DependencyModulesSpecs
             .SelectMany(tree => tree.GetRoot().DescendantNodes().OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MethodDeclarationSyntax>()
                 .Select(syntax => compilation.GetSemanticModel(tree).GetDeclaredSymbol(syntax)!))
             .Where(method => method.GetAttributes().Any(attribute => attribute.AttributeClass?.Name == "VerifyTestAttribute"))
-            .Select(method => TestDiscovery.Container(method, compilation) is var decision
+            .Select(method => TestDiscovery.Container(method, method.ContainingType, compilation) is var decision
                 ? $"{TestDiscovery.Uid(method)} {decision.Kind?.ToString() ?? decision.Problem?.Id ?? "none"} {decision.Type?.ToDisplayString()}"
                 : "")
             .ToArray();

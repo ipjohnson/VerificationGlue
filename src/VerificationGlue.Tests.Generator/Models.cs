@@ -84,6 +84,9 @@ internal sealed record RowModel(string Segment, EquatableArray<string> Arguments
 /// <see cref="TimeLimit"/> is the narrowest <c>[TimeLimit]</c>, or null when none applies.
 /// <see cref="Attempts"/> is the narrowest <c>[Retry]</c> or <c>[Repeat]</c>, or null when none gives more than one attempt.
 /// <see cref="Leases"/> are the pools its tests lease from.
+/// <see cref="DeclaringType"/> is the class that declares the method when the test runs on a class that inherits
+/// it, and null when the test's class declares it. The registration calls the method through that type, so a
+/// method of the derived class that hides it with <c>new</c> is not called.
 /// </summary>
 internal sealed record TestMethodModel(
     string Name,
@@ -112,7 +115,8 @@ internal sealed record TestMethodModel(
     bool IsExplicit,
     TimeLimitModel? TimeLimit,
     AttemptsModel? Attempts,
-    EquatableArray<LeaseModel> Leases)
+    EquatableArray<LeaseModel> Leases,
+    ITypeDefinition? DeclaringType = null)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
     public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes;
