@@ -183,14 +183,15 @@ public static class CaseRunner
             return $"the first line is '{lines[0]}', not '{first}'";
         }
 
+        // Tier 1 and tier 2 both end with the location, so only the values tell tier 3 apart.
         var location = $"  at Cases.cs:{line}";
-        var shown = lines.Any(text => text.Contains(" → ", StringComparison.Ordinal)) ? Tier.Tier3 : lines[^1].StartsWith("  at ", StringComparison.Ordinal) ? Tier.Tier2 : Tier.Tier1;
-        if (shown != ran)
+        var values = lines.Any(text => text.Contains(" → ", StringComparison.Ordinal));
+        if (values != (ran == Tier.Tier3))
         {
-            return $"the message has the shape of {Forms.Describe(shown)}, but {Forms.Describe(ran)} ran: {message}";
+            return $"the message {(values ? "lists" : "does not list")} values, but {Forms.Describe(ran)} ran: {message}";
         }
 
-        return ran != Tier.Tier1 && lines[^1] != location ? $"the last line is '{lines[^1]}', not '{location}'" : null;
+        return lines[^1] != location ? $"the last line is '{lines[^1]}', not '{location}'" : null;
     }
 
     /// <summary>

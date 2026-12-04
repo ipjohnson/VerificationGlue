@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using VerificationGlue;
 using static VerificationGlue.VerifySyntax;
 
@@ -12,13 +13,15 @@ public class VerifyHelperCallSpecs
         var total = 35;
 
         VerifyException failure;
+        int line;
         using (VerifyHelperCall.Enter("Tests/OrderTests.cs", 12))
         using (VerifyHelperCall.Enter("Tests/OrderChecks.cs", 30))
         {
+            line = NextLine();
             failure = Assert.Throws<VerifyException>(() => Verify(total == 40));
         }
 
-        Assert.Equal("Verify failed: total == 40\n  called from Tests/OrderChecks.cs:30\n  called from Tests/OrderTests.cs:12", failure.Message);
+        Assert.Equal("Verify failed: total == 40" + At(line) + "\n  called from Tests/OrderChecks.cs:30\n  called from Tests/OrderTests.cs:12", failure.Message);
     }
 
     [VerifyTest]
@@ -33,7 +36,8 @@ public class VerifyHelperCallSpecs
         Assert.Equal(7, VerifyHelperCall.Run(VerifyHelperCall.Enter("Tests/OrderTests.cs", 14), () => 7));
         Assert.Throws<VerifyException>(() => VerifyHelperCall.Run(VerifyHelperCall.Enter("Tests/OrderTests.cs", 16), Checked));
 
-        Assert.Equal("Verify failed: total == 40", Assert.Throws<VerifyException>(() => Verify(total == 40)).Message);
+        var line = NextLine();
+        Assert.Equal("Verify failed: total == 40" + At(line), Assert.Throws<VerifyException>(() => Verify(total == 40)).Message);
     }
 
     [VerifyTest]
@@ -47,7 +51,7 @@ public class VerifyHelperCallSpecs
 
         var failure = await Assert.ThrowsAsync<VerifyException>(() => pending);
 
-        Assert.Equal("Verify failed: total == 40\n  called from Tests/OrderTests.cs:12", failure.Message);
+        Assert.Equal("Verify failed: total == 40" + At(CheckLaterLine) + "\n  called from Tests/OrderTests.cs:12", failure.Message);
     }
 
     [VerifyTest]
@@ -65,13 +69,19 @@ public class VerifyHelperCallSpecs
         Assert.EndsWith("\n  called from Tests/OrderTests.cs:12", stopped.Message);
 
         var scope = VerifyScope.Begin();
+        int line;
         using (VerifyHelperCall.Enter("Tests/OrderTests.cs", 20))
         {
+            line = NextLine();
             Check(total == 40);
         }
 
-        Assert.Equal("1 check failed\n\nCheck failed: total == 40\n  called from Tests/OrderTests.cs:20", Assert.Throws<VerifyException>(scope.Dispose).Message);
+        Assert.Equal("1 check failed\n\nCheck failed: total == 40" + At(line) + "\n  called from Tests/OrderTests.cs:20", Assert.Throws<VerifyException>(scope.Dispose).Message);
     }
+
+    private static int NextLine([CallerLineNumber] int line = 0) => line + 1;
+
+    private static string At(int line) => $"\n  at VerifyHelperCallSpecs.cs:{line}";
 
     private static int Checked()
     {
@@ -79,6 +89,8 @@ public class VerifyHelperCallSpecs
         Verify(total == 40);
         return total;
     }
+
+    private static readonly int CheckLaterLine = NextLine() + 4;
 
     private static async Task CheckLaterAsync(int total)
     {

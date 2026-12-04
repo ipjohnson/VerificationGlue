@@ -303,7 +303,7 @@ Console.WriteLine(failure.Message);
 
 ## Without the generator
 
-When the generator does not run, `Verify` still fails with the source text of the condition. The message has no second line and no file or line:
+When the generator does not run, `Verify` still fails with the source text of the condition, the file name and the line. The compiler passes the file and line, so they are there under Native AOT too. The message has no line for the shape of the condition:
 
 <!-- snippet: tier-1-message -->
 <a id='snippet-tier-1-message'></a>
@@ -312,7 +312,7 @@ var count = 2;
 
 var failure = Assert.Throws<VerifyException>(() => Verify(count == 3));
 
-Assert.Equal("Verify failed: count == 3", failure.Message);
+Assert.Equal("Verify failed: count == 3\n  at VerifySyntaxSpecs.cs:24", failure.Message);
 ```
 <sup><a href='/test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#L21-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-tier-1-message' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

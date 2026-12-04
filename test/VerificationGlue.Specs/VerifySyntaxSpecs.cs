@@ -16,15 +16,35 @@ public class VerifySyntaxSpecs
     }
 
     [VerifyTest]
-    public void Verify_reports_the_source_text()
+    public void Verify_reports_the_source_text_and_the_file_name_and_line()
     {
         #region tier-1-message
         var count = 2;
 
         var failure = Assert.Throws<VerifyException>(() => Verify(count == 3));
 
-        Assert.Equal("Verify failed: count == 3", failure.Message);
+        Assert.Equal("Verify failed: count == 3\n  at VerifySyntaxSpecs.cs:24", failure.Message);
         #endregion
+    }
+
+    [VerifyTest]
+    public void Verify_reports_a_file_and_line_passed_to_it()
+    {
+        var count = 2;
+
+        var failure = Assert.Throws<VerifyException>(() => Verify(count == 3, file: "/src/Tests/OrderTests.cs", line: 12));
+
+        Assert.Equal("Verify failed: count == 3\n  at OrderTests.cs:12", failure.Message);
+    }
+
+    [VerifyTest]
+    public void Verify_without_a_file_gives_no_location()
+    {
+        var count = 2;
+
+        var failure = Assert.Throws<VerifyException>(() => Verify(count == 3, file: "", line: 0));
+
+        Assert.Equal("Verify failed: count == 3", failure.Message);
     }
 
     [VerifyTest]
@@ -40,9 +60,10 @@ public class VerifySyntaxSpecs
     {
         var count = 2;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Verify(() => count == 3));
 
-        Assert.Equal("Verify failed: count == 3", failure.Message);
+        Assert.Equal("Verify failed: count == 3" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -51,10 +72,24 @@ public class VerifySyntaxSpecs
         var count = 2;
         var scope = VerifyScope.Begin();
 
+        var line = NextLine();
         Check(() => count == 3);
 
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
-        Assert.Equal("1 check failed\n\nCheck failed: count == 3", failure.Message);
+        Assert.Equal("1 check failed\n\nCheck failed: count == 3" + At(line), failure.Message);
+    }
+
+    [VerifyTest]
+    public void Check_records_its_file_and_line_in_the_scope()
+    {
+        var count = 2;
+        var scope = VerifyScope.Begin();
+
+        var line = NextLine();
+        Check(count == 3);
+
+        var failure = Assert.Throws<VerifyException>(scope.Dispose);
+        Assert.Equal("1 check failed\n\nCheck failed: count == 3" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -70,10 +105,11 @@ public class VerifySyntaxSpecs
         Verify(true, $"{Hole()}");
         Assert.Equal(0, runs);
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Verify(runs == 1, $"runs is {runs}, {Hole()} {3.5:F2}"));
 
         Assert.Equal(1, runs);
-        Assert.Equal("Verify failed: runs == 1\n  runs is 0, hole 3.50", failure.Message);
+        Assert.Equal("Verify failed: runs == 1\n  runs is 0, hole 3.50" + At(line), failure.Message);
     }
 
     private const string Reason = "the count is wrong";
@@ -84,13 +120,14 @@ public class VerifySyntaxSpecs
         var count = 2;
         var reason = "the count is wrong";
 
+        var line = NextLine();
         var literal = Assert.Throws<VerifyException>(() => Verify(count == 3, "the count is wrong"));
         var constant = Assert.Throws<VerifyException>(() => Verify(count == 3, Reason));
         var local = Assert.Throws<VerifyException>(() => Verify(count == 3, reason));
 
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong", literal.Message);
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong", constant.Message);
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong", local.Message);
+        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line), literal.Message);
+        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line + 1), constant.Message);
+        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line + 2), local.Message);
     }
 
     [VerifyTest]
@@ -99,10 +136,11 @@ public class VerifySyntaxSpecs
         var count = 2;
         var scope = VerifyScope.Begin();
 
+        var line = NextLine();
         Check(count == 3, "the count is wrong");
 
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
-        Assert.Equal("1 check failed\n\nCheck failed: count == 3\n  the count is wrong", failure.Message);
+        Assert.Equal("1 check failed\n\nCheck failed: count == 3\n  the count is wrong" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -111,13 +149,14 @@ public class VerifySyntaxSpecs
         var count = 2;
         var reason = "the count is wrong";
 
+        var line = NextLine();
         var literal = Assert.Throws<VerifyException>(() => Verify(() => count == 3, "the count is wrong"));
         var constant = Assert.Throws<VerifyException>(() => Verify(() => count == 3, Reason));
         var local = Assert.Throws<VerifyException>(() => Verify(() => count == 3, reason));
 
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong", literal.Message);
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong", constant.Message);
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong", local.Message);
+        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line), literal.Message);
+        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line + 1), constant.Message);
+        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line + 2), local.Message);
     }
 
     [VerifyTest]
@@ -127,6 +166,7 @@ public class VerifySyntaxSpecs
         var reason = "the count is wrong";
         var scope = VerifyScope.Begin();
 
+        var line = NextLine();
         Check(() => count == 3, "the count is wrong");
         Check(() => count == 3, Reason);
         Check(() => count == 3, reason);
@@ -134,9 +174,9 @@ public class VerifySyntaxSpecs
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
         Assert.Equal(
             "3 checks failed\n\n" +
-            "Check failed: count == 3\n  the count is wrong\n\n" +
-            "Check failed: count == 3\n  the count is wrong\n\n" +
-            "Check failed: count == 3\n  the count is wrong",
+            "Check failed: count == 3\n  the count is wrong" + At(line) + "\n\n" +
+            "Check failed: count == 3\n  the count is wrong" + At(line + 1) + "\n\n" +
+            "Check failed: count == 3\n  the count is wrong" + At(line + 2),
             failure.Message);
     }
 
@@ -145,9 +185,10 @@ public class VerifySyntaxSpecs
     {
         var count = 2;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Verify(() => count == 3, expression: "() => the count"));
 
-        Assert.Equal("Verify failed: the count", failure.Message);
+        Assert.Equal("Verify failed: the count" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -155,9 +196,10 @@ public class VerifySyntaxSpecs
     {
         var count = 2;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Verify(count == 3, expression: "the count"));
 
-        Assert.Equal("Verify failed: the count", failure.Message);
+        Assert.Equal("Verify failed: the count" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -166,10 +208,11 @@ public class VerifySyntaxSpecs
         var noisy = new Noisy();
 
         Verify(true, $"{noisy}");
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Verify(noisy.Ready, $"a {noisy} b {noisy,4} c {noisy:X} d {noisy,4:X} e"));
 
         Assert.Equal(
-            "Verify failed: noisy.Ready\n  a <ToString threw FormatException> b <ToString threw FormatException> c <ToString threw FormatException> d <ToString threw FormatException> e",
+            "Verify failed: noisy.Ready\n  a <ToString threw FormatException> b <ToString threw FormatException> c <ToString threw FormatException> d <ToString threw FormatException> e" + At(line),
             failure.Message);
         Assert.Equal(4, noisy.Formats);
     }
@@ -201,18 +244,20 @@ public class VerifySyntaxSpecs
     [VerifyTest]
     public void Throws_reports_no_exception()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Throws<InvalidOperationException>(() => { }));
 
-        Assert.Equal("Throws failed: () => { }\n  expected InvalidOperationException\n  no exception was thrown", failure.Message);
+        Assert.Equal("Throws failed: () => { }\n  expected InvalidOperationException\n  no exception was thrown" + At(line), failure.Message);
     }
 
     [VerifyTest]
     public void Throws_reports_a_different_exception()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Throws<InvalidOperationException>(() => throw new FormatException("bad digit")));
 
         Assert.Equal(
-            "Throws failed: () => throw new FormatException(\"bad digit\")\n  expected InvalidOperationException\n  it threw System.FormatException: bad digit",
+            "Throws failed: () => throw new FormatException(\"bad digit\")\n  expected InvalidOperationException\n  it threw System.FormatException: bad digit" + At(line),
             failure.Message);
         Assert.IsType<FormatException>(failure.InnerException);
     }
@@ -232,21 +277,23 @@ public class VerifySyntaxSpecs
     [VerifyTest]
     public async Task ThrowsAsync_reports_no_exception()
     {
+        var line = NextLine();
         var failure = await Assert.ThrowsAsync<VerifyException>(() => ThrowsAsync<TimeoutException>(() => Task.CompletedTask));
 
-        Assert.Equal("ThrowsAsync failed: () => Task.CompletedTask\n  expected TimeoutException\n  no exception was thrown", failure.Message);
+        Assert.Equal("ThrowsAsync failed: () => Task.CompletedTask\n  expected TimeoutException\n  no exception was thrown" + At(line), failure.Message);
     }
 
     [VerifyTest]
     public async Task ThrowsAsync_reports_a_different_exception()
     {
+        var line = NextLine();
         var failure = await Assert.ThrowsAsync<VerifyException>(() => ThrowsAsync<TimeoutException>(async () =>
         {
             await Task.Yield();
             throw new FormatException("bad digit");
         }));
 
-        Assert.EndsWith("\n  expected TimeoutException\n  it threw System.FormatException: bad digit", failure.Message);
+        Assert.EndsWith("\n  expected TimeoutException\n  it threw System.FormatException: bad digit" + At(line), failure.Message);
         Assert.IsType<FormatException>(failure.InnerException);
     }
 
@@ -254,11 +301,12 @@ public class VerifySyntaxSpecs
     public async Task ThrowsAsync_handles_a_throw_before_the_action_returns_a_task()
     {
         var thrown = await ThrowsAsync<TimeoutException>(() => throw new TimeoutException("slow"));
+        var line = NextLine();
         var failure = await Assert.ThrowsAsync<VerifyException>(() => ThrowsAsync<TimeoutException>(() => throw new FormatException("bad digit")));
 
         Assert.Equal("slow", thrown.Message);
         Assert.Equal(
-            "ThrowsAsync failed: () => throw new FormatException(\"bad digit\")\n  expected TimeoutException\n  it threw System.FormatException: bad digit",
+            "ThrowsAsync failed: () => throw new FormatException(\"bad digit\")\n  expected TimeoutException\n  it threw System.FormatException: bad digit" + At(line),
             failure.Message);
         Assert.IsType<FormatException>(failure.InnerException);
     }
@@ -269,11 +317,12 @@ public class VerifySyntaxSpecs
         var cancelled = new CancellationToken(canceled: true);
 
         var thrown = await ThrowsAsync<OperationCanceledException>(() => Task.FromCanceled(cancelled));
+        var line = NextLine();
         var failure = await Assert.ThrowsAsync<VerifyException>(() => ThrowsAsync<TimeoutException>(() => Task.FromCanceled(cancelled)));
 
         Assert.IsType<TaskCanceledException>(thrown);
         Assert.Equal(
-            "ThrowsAsync failed: () => Task.FromCanceled(cancelled)\n  expected TimeoutException\n  it threw System.Threading.Tasks.TaskCanceledException: A task was canceled.",
+            "ThrowsAsync failed: () => Task.FromCanceled(cancelled)\n  expected TimeoutException\n  it threw System.Threading.Tasks.TaskCanceledException: A task was canceled." + At(line),
             failure.Message);
         Assert.IsType<TaskCanceledException>(failure.InnerException);
     }
@@ -289,29 +338,32 @@ public class VerifySyntaxSpecs
     [VerifyTest]
     public void ThrowsExactly_names_a_derived_exception()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => ThrowsExactly<ArgumentException>(() => throw new ArgumentNullException("name")));
 
         Assert.Equal(
-            "ThrowsExactly failed: () => throw new ArgumentNullException(\"name\")\n  expected exactly ArgumentException, but ArgumentNullException was thrown",
+            "ThrowsExactly failed: () => throw new ArgumentNullException(\"name\")\n  expected exactly ArgumentException, but ArgumentNullException was thrown" + At(line),
             failure.Message);
     }
 
     [VerifyTest]
     public void ThrowsExactly_reports_an_unrelated_exception()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => ThrowsExactly<InvalidOperationException>(() => throw new FormatException("bad digit")));
 
         Assert.Equal(
-            "ThrowsExactly failed: () => throw new FormatException(\"bad digit\")\n  expected InvalidOperationException\n  it threw System.FormatException: bad digit",
+            "ThrowsExactly failed: () => throw new FormatException(\"bad digit\")\n  expected InvalidOperationException\n  it threw System.FormatException: bad digit" + At(line),
             failure.Message);
     }
 
     [VerifyTest]
     public void ThrowsExactly_reports_no_exception()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => ThrowsExactly<InvalidOperationException>(() => { }));
 
-        Assert.Equal("ThrowsExactly failed: () => { }\n  expected InvalidOperationException\n  no exception was thrown", failure.Message);
+        Assert.Equal("ThrowsExactly failed: () => { }\n  expected InvalidOperationException\n  no exception was thrown" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -325,29 +377,32 @@ public class VerifySyntaxSpecs
     [VerifyTest]
     public async Task ThrowsExactlyAsync_names_a_derived_exception()
     {
+        var line = NextLine();
         var failure = await Assert.ThrowsAsync<VerifyException>(() => ThrowsExactlyAsync<ArgumentException>(() => Task.FromException(new ArgumentNullException("name"))));
 
         Assert.Equal(
-            "ThrowsExactlyAsync failed: () => Task.FromException(new ArgumentNullException(\"name\"))\n  expected exactly ArgumentException, but ArgumentNullException was thrown",
+            "ThrowsExactlyAsync failed: () => Task.FromException(new ArgumentNullException(\"name\"))\n  expected exactly ArgumentException, but ArgumentNullException was thrown" + At(line),
             failure.Message);
     }
 
     [VerifyTest]
     public async Task ThrowsExactlyAsync_reports_an_unrelated_exception()
     {
+        var line = NextLine();
         var failure = await Assert.ThrowsAsync<VerifyException>(() => ThrowsExactlyAsync<TimeoutException>(() => Task.FromException(new FormatException("bad digit"))));
 
         Assert.Equal(
-            "ThrowsExactlyAsync failed: () => Task.FromException(new FormatException(\"bad digit\"))\n  expected TimeoutException\n  it threw System.FormatException: bad digit",
+            "ThrowsExactlyAsync failed: () => Task.FromException(new FormatException(\"bad digit\"))\n  expected TimeoutException\n  it threw System.FormatException: bad digit" + At(line),
             failure.Message);
     }
 
     [VerifyTest]
     public async Task ThrowsExactlyAsync_reports_no_exception()
     {
+        var line = NextLine();
         var failure = await Assert.ThrowsAsync<VerifyException>(() => ThrowsExactlyAsync<TimeoutException>(() => Task.CompletedTask));
 
-        Assert.Equal("ThrowsExactlyAsync failed: () => Task.CompletedTask\n  expected TimeoutException\n  no exception was thrown", failure.Message);
+        Assert.Equal("ThrowsExactlyAsync failed: () => Task.CompletedTask\n  expected TimeoutException\n  no exception was thrown" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -363,9 +418,10 @@ public class VerifySyntaxSpecs
     {
         List<int> numbers = [];
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(numbers));
 
-        Assert.Equal("Single failed: numbers\n  expected one item, but found 0", failure.Message);
+        Assert.Equal("Single failed: numbers\n  expected one item, but found 0" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -373,17 +429,19 @@ public class VerifySyntaxSpecs
     {
         List<string> names = ["a", "b"];
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(names));
 
-        Assert.Equal("Single failed: names\n  expected one item, but found 2: [\"a\", \"b\"]", failure.Message);
+        Assert.Equal("Single failed: names\n  expected one item, but found 2: [\"a\", \"b\"]" + At(line), failure.Message);
     }
 
     [VerifyTest]
     public void Single_lists_the_first_ten_items()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(Enumerable.Range(1, 12)));
 
-        Assert.Equal("Single failed: Enumerable.Range(1, 12)\n  expected one item, but found 12: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …]", failure.Message);
+        Assert.Equal("Single failed: Enumerable.Range(1, 12)\n  expected one item, but found 12: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, …]" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -391,9 +449,10 @@ public class VerifySyntaxSpecs
     {
         List<int>? numbers = null;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(numbers));
 
-        Assert.Equal("Single failed: numbers\n  expected one item, but the items were null", failure.Message);
+        Assert.Equal("Single failed: numbers\n  expected one item, but the items were null" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -409,9 +468,10 @@ public class VerifySyntaxSpecs
     {
         List<int> numbers = [1, 3];
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(numbers, n => n % 2 == 0));
 
-        Assert.Equal("Single failed: numbers, n => n % 2 == 0\n  expected one match, but found 0", failure.Message);
+        Assert.Equal("Single failed: numbers, n => n % 2 == 0\n  expected one match, but found 0" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -419,18 +479,20 @@ public class VerifySyntaxSpecs
     {
         List<int> numbers = [1, 2, 3, 4];
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(numbers, n => n % 2 == 0));
 
-        Assert.Equal("Single failed: numbers, n => n % 2 == 0\n  expected one match, but found 2: [2, 4]", failure.Message);
+        Assert.Equal("Single failed: numbers, n => n % 2 == 0\n  expected one match, but found 2: [2, 4]" + At(line), failure.Message);
     }
 
     [VerifyTest]
     public void Single_with_a_predicate_lists_the_first_ten_matches()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(Enumerable.Range(1, 30), n => n % 2 == 0));
 
         Assert.Equal(
-            "Single failed: Enumerable.Range(1, 30), n => n % 2 == 0\n  expected one match, but found 15: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, …]",
+            "Single failed: Enumerable.Range(1, 30), n => n % 2 == 0\n  expected one match, but found 15: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, …]" + At(line),
             failure.Message);
     }
 
@@ -439,9 +501,10 @@ public class VerifySyntaxSpecs
     {
         List<int>? numbers = null;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Single(numbers, n => n > 0));
 
-        Assert.Equal("Single failed: numbers, n => n > 0\n  expected one match, but the items were null", failure.Message);
+        Assert.Equal("Single failed: numbers, n => n > 0\n  expected one match, but the items were null" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -459,9 +522,10 @@ public class VerifySyntaxSpecs
     {
         object value = new List<int>();
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Is<Dictionary<string, int>>(value));
 
-        Assert.Equal("Is failed: value\n  expected Dictionary<String, Int32>, but it was List<Int32>", failure.Message);
+        Assert.Equal("Is failed: value\n  expected Dictionary<String, Int32>, but it was List<Int32>" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -469,9 +533,10 @@ public class VerifySyntaxSpecs
     {
         object? value = null;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Is<string>(value));
 
-        Assert.Equal("Is failed: value\n  expected String, but it was null", failure.Message);
+        Assert.Equal("Is failed: value\n  expected String, but it was null" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -499,9 +564,10 @@ public class VerifySyntaxSpecs
     {
         object error = new ArgumentNullException("name");
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => IsExactly<ArgumentException>(error));
 
-        Assert.Equal("IsExactly failed: error\n  expected exactly ArgumentException, but it was ArgumentNullException", failure.Message);
+        Assert.Equal("IsExactly failed: error\n  expected exactly ArgumentException, but it was ArgumentNullException" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -509,9 +575,10 @@ public class VerifySyntaxSpecs
     {
         object boxed = 42L;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => IsExactly<int>(boxed));
 
-        Assert.Equal("IsExactly failed: boxed\n  expected exactly Int32, but it was Int64", failure.Message);
+        Assert.Equal("IsExactly failed: boxed\n  expected exactly Int32, but it was Int64" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -519,9 +586,10 @@ public class VerifySyntaxSpecs
     {
         object? value = null;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => IsExactly<string>(value));
 
-        Assert.Equal("IsExactly failed: value\n  expected exactly String, but it was null", failure.Message);
+        Assert.Equal("IsExactly failed: value\n  expected exactly String, but it was null" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -541,9 +609,10 @@ public class VerifySyntaxSpecs
     {
         string? name = null;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => NotNull(name));
 
-        Assert.Equal("NotNull failed: name", failure.Message);
+        Assert.Equal("NotNull failed: name" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -562,9 +631,10 @@ public class VerifySyntaxSpecs
     {
         int? count = null;
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => NotNull(count));
 
-        Assert.Equal("NotNull failed: count", failure.Message);
+        Assert.Equal("NotNull failed: count" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -573,7 +643,7 @@ public class VerifySyntaxSpecs
         var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Fail("no order has id 7"));
 
-        Assert.Equal($"Fail: no order has id 7\n  at VerifySyntaxSpecs.cs:{line}", failure.Message);
+        Assert.Equal("Fail: no order has id 7" + At(line), failure.Message);
     }
 
     [VerifyTest]
@@ -592,7 +662,7 @@ public class VerifySyntaxSpecs
         var failure = Assert.Throws<VerifyException>(() => Discount("unknown"));
 
         Assert.Equal(1, Discount("gold"));
-        Assert.Equal($"Fail: no discount for unknown\n  at VerifySyntaxSpecs.cs:{_discountFailLine}", failure.Message);
+        Assert.Equal("Fail: no discount for unknown" + At(_discountFailLine), failure.Message);
     }
 
     [VerifyTest]
@@ -601,7 +671,7 @@ public class VerifySyntaxSpecs
         var failure = Assert.Throws<VerifyException>(() => Rate("unknown"));
 
         Assert.Equal(1, Rate("gold"));
-        Assert.Equal($"Fail: no rate for unknown\n  at VerifySyntaxSpecs.cs:{RateFailLine}", failure.Message);
+        Assert.Equal("Fail: no rate for unknown" + At(RateFailLine), failure.Message);
     }
 
     [VerifyTest]
@@ -621,6 +691,8 @@ public class VerifySyntaxSpecs
     }
 
     private static int NextLine([CallerLineNumber] int line = 0) => line + 1;
+
+    private static string At(int line) => $"\n  at VerifySyntaxSpecs.cs:{line}";
 
     private static int _discountFailLine;
 
@@ -649,12 +721,13 @@ public class VerifySyntaxSpecs
     {
         var actual = new Point(1, 2);
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => VerifyEquivalent(actual, new Point(1, 3)));
 
         Assert.Equal(
             "VerifyEquivalent failed: actual is not equivalent to new Point(1, 3)\n" +
             "  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run",
+            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
             failure.Message);
     }
 
@@ -663,12 +736,13 @@ public class VerifySyntaxSpecs
     {
         var actual = new Point(1, 2);
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => VerifyEquivalent(actual, new Point(1, 3), options => throw new InvalidOperationException("ran")));
 
         Assert.Equal(
             "VerifyEquivalent failed: actual is not equivalent to new Point(1, 3)\n" +
             "  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run",
+            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
             failure.Message);
     }
 
@@ -677,6 +751,7 @@ public class VerifySyntaxSpecs
     {
         var actual = new Point(1, 2);
 
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => VerifyEquivalent(actual, new { X = 1, Y = 2 }, options => throw new InvalidOperationException("ran")));
         var scope = VerifyScope.Begin();
         CheckEquivalent(actual, new { X = 1, Y = 2 });
@@ -684,20 +759,25 @@ public class VerifySyntaxSpecs
         Assert.Equal(
             "VerifyEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n" +
             "  expected { X = 1, Y = 2 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run",
+            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
             failure.Message);
-        Assert.StartsWith("1 check failed\n\nCheckEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n", Assert.Throws<VerifyException>(scope.Dispose).Message);
+        Assert.Equal(
+            "1 check failed\n\nCheckEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n" +
+            "  expected { X = 1, Y = 2 }, found Point { X = 1, Y = 2 }\n" +
+            "  compared with Equals, because the VerificationGlue generator did not run" + At(line + 2),
+            Assert.Throws<VerifyException>(scope.Dispose).Message);
     }
 
     [VerifyTest]
     public void VerifyEquivalent_of_two_types_that_convert_without_the_generator_compares_with_object_Equals()
     {
+        var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => VerifyEquivalent(1, 1L));
 
         Assert.Equal(
             "VerifyEquivalent failed: 1 is not equivalent to 1L\n" +
             "  expected 1, found 1\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run",
+            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
             failure.Message);
         VerifyEquivalent(1L, 1L);
     }

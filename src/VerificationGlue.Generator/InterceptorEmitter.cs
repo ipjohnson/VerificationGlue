@@ -96,7 +96,7 @@ internal static class InterceptorEmitter
                     method.SetReturnType(KnownTypes.VerifyResult);
                     method.AddParameter(typeof(bool), "condition");
                     AddUserMessage(method);
-                    AddExpression(method);
+                    AddCallerInfo(method);
                     method.If(Ex.Not(Condition)).AddIndentedStatement(Ex.Throw(
                         Ex.Call(KnownTypes.VerifyFailure, "Static", Expression, message, path, line, UserMessage)));
                     method.Return(Ex.Raw("default"));
@@ -105,7 +105,7 @@ internal static class InterceptorEmitter
                     method.SetReturnType(KnownTypes.VerifyResult);
                     method.AddParameter(typeof(bool), "condition");
                     method.AddParameter(KnownTypes.VerifyMessageHandler, "message").Modifier = ParameterModifier.Ref;
-                    AddExpression(method);
+                    AddCallerInfo(method);
                     method.If(Ex.Not(Condition)).AddIndentedStatement(Ex.Throw(
                         Ex.Call(KnownTypes.VerifyFailure, "Static", Expression, message, path, line, Ex.RefArg(Ex.Id("message")))));
                     method.Return(Ex.Raw("default"));
@@ -113,7 +113,7 @@ internal static class InterceptorEmitter
                 case CallKind.Check:
                     method.AddParameter(typeof(bool), "condition");
                     AddUserMessage(method);
-                    AddExpression(method);
+                    AddCallerInfo(method);
                     method.If(Ex.Not(Condition)).AddIndentedStatement(
                         Ex.Call(KnownTypes.VerifyFailure, "CheckFailed", Expression, message, path, line, UserMessage));
                     break;
@@ -127,7 +127,7 @@ internal static class InterceptorEmitter
                     method.AddConstraint("T").Implements(KnownTypes.Exception);
                     method.SetReturnType(async ? new GenericTypeDefinition(TypeDefinitionEnum.ClassDefinition, "System.Threading.Tasks", "Task", new ITypeDefinition[] { exception }) : exception);
                     method.AddParameter(async ? KnownTypes.FuncOfTask : KnownTypes.Action, "action");
-                    AddExpression(method);
+                    AddCallerInfo(method);
                     method.Return(Ex.CallGeneric(KnownTypes.VerifyFailure, call.Kind.ToString(), new ITypeDefinition[] { exception }, Ex.Id("action"), Expression, message, path, line));
                     break;
                 case CallKind.Single:
@@ -138,14 +138,13 @@ internal static class InterceptorEmitter
                     method.AddParameter(new GenericTypeDefinition(TypeDefinitionEnum.InterfaceDefinition, "System.Collections.Generic", "IEnumerable", new ITypeDefinition[] { item }).MakeNullable(), "items");
                     if (call.Kind == CallKind.Single)
                     {
-                        AddExpression(method);
+                        AddCallerInfo(method);
                         method.Return(Ex.Call(KnownTypes.VerifyFailure, "Single", Ex.Id("items"), Expression, path, line));
                         break;
                     }
 
                     method.AddParameter(new GenericTypeDefinition(TypeDefinitionEnum.ClassDefinition, "System", "Func", new ITypeDefinition[] { item, KnownTypes.Bool }), "predicate");
-                    AddExpression(method);
-                    method.AddParameter(KnownTypes.String.MakeNullable(), "predicateExpression").DefaultValue = Ex.Null;
+                    AddCallerInfo(method, "predicateExpression");
                     method.Return(Ex.Call(KnownTypes.VerifyFailure, "Single", Ex.Id("items"), Ex.Id("predicate"), Expression, Ex.Id("predicateExpression"), path, line));
                     break;
                 case CallKind.Is:
@@ -154,7 +153,7 @@ internal static class InterceptorEmitter
                     method.AddGenericParameter(target);
                     method.SetReturnType(target);
                     method.AddParameter(KnownTypes.Object.MakeNullable(), "value");
-                    AddExpression(method);
+                    AddCallerInfo(method);
                     method.Return(Ex.CallGeneric(KnownTypes.VerifyFailure, call.Kind == CallKind.Is ? "Is" : "IsExactly", new ITypeDefinition[] { target }, Ex.Id("value"), Expression, path, line));
                     break;
                 case CallKind.NotNull:
@@ -173,14 +172,13 @@ internal static class InterceptorEmitter
 
                     method.SetReturnType(value);
                     method.AddParameter(value.MakeNullable(), "value");
-                    AddExpression(method);
+                    AddCallerInfo(method);
                     method.Return(Ex.Call(KnownTypes.VerifyFailure, "NotNull", Ex.Id("value"), Expression, path, line));
                     break;
                 case CallKind.Fail:
                     method.SetReturnType(KnownTypes.VerifyException);
                     method.AddParameter(KnownTypes.String, "message");
-                    method.AddParameter(KnownTypes.String.MakeNullable(), "file").DefaultValue = Ex.Null;
-                    method.AddParameter(typeof(int), "line").DefaultValue = Ex.Int(0);
+                    AddLocation(method);
                     method.Return(Ex.Call(KnownTypes.VerifyFailure, "Fail", Ex.Id("message"), path, line));
                     break;
             }
@@ -200,6 +198,24 @@ internal static class InterceptorEmitter
     private static void AddUserMessage(MethodDefinition method) =>
         method.AddParameter(KnownTypes.String.MakeNullable(), "message").DefaultValue = Ex.Null;
 
-    private static void AddExpression(MethodDefinition method) =>
+    /// <summary>
+    /// The parameters that the compiler fills in, in the order of the intercepted method. The
+    /// interceptor ignores the file and line, because its own location names the path from the project directory.
+    /// </summary>
+    private static void AddCallerInfo(MethodDefinition method, string? secondExpression = null)
+    {
         method.AddParameter(KnownTypes.String.MakeNullable(), "expression").DefaultValue = Ex.Null;
+        if (secondExpression is not null)
+        {
+            method.AddParameter(KnownTypes.String.MakeNullable(), secondExpression).DefaultValue = Ex.Null;
+        }
+
+        AddLocation(method);
+    }
+
+    private static void AddLocation(MethodDefinition method)
+    {
+        method.AddParameter(KnownTypes.String.MakeNullable(), "file").DefaultValue = Ex.Null;
+        method.AddParameter(typeof(int), "line").DefaultValue = Ex.Int(0);
+    }
 }

@@ -115,7 +115,7 @@ jobs:
             args+=(--step specs "$profile" "$SPECS" "$OUT/specs")
           done
           args+=(--step nunit nunit-tier2 "$NUNIT" - --step nunit nunit-tier3 "$NUNIT" -)
-          args+=(--step pack packed-tests "$PACK" - --step pack packed-verify "$PACK" - --step pack packed-mocks "$PACK" -)
+          args+=(--step pack packed-tests "$PACK" - --step pack packed-verify "$PACK" - --step pack packed-verify-tier1 "$PACK" - --step pack packed-mocks "$PACK" -)
           dotnet run --project test/Hardening.Reports -c Release -- --output "$OUT" "${args[@]}"
 
       - name: Upload the run report

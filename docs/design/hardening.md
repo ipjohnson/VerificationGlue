@@ -140,7 +140,7 @@ Each batch of expressions compiles twice. The plain C# baseline compiles with no
 | `Verify` and `Check` in an ordinary method | 2 |
 | `Verify` in a local function of a `[Verify]` method | 2 as a fallback |
 
-Each form must match its baseline in outcome, trace, final state and skipped calls. The outcome is the result, the exception type and message, or the number of false results. Then the tier it ran under must be the tier it expects. The tier comes from the frame that made the first probe call: a `__Verified` copy is tier 3, and elsewhere an interceptor at the call site makes it tier 2. A failure message must start with the condition's text, end with its file and line from tier 2 up, and have the shape of the tier that ran. A form that falls back on purpose counts as fallback, not as a pass. With the generator off, every form that requires rewriting fails its tier check, and every form still matches plain C#.
+Each form must match its baseline in outcome, trace, final state and skipped calls. The outcome is the result, the exception type and message, or the number of false results. Then the tier it ran under must be the tier it expects. The tier comes from the frame that made the first probe call: a `__Verified` copy is tier 3, and elsewhere an interceptor at the call site makes it tier 2. A failure message must start with the condition's text and end with its file and line at every tier. It must list values when tier 3 ran, and only then. A form that falls back on purpose counts as fallback, not as a pass. With the generator off, every form that requires rewriting fails its tier check, and every form still matches plain C#.
 
 A mismatch prints the seed, the case and a replay command such as `HARDENING_SEED=20261119 HARDENING_CASES=300 HARDENING_CASE=57 dotnet test --project test/Hardening.Specs -c Release --vg-filter "name:A_fixed_seed_run_keeps_plain_CSharp_behavior"`. The harness shrinks the expression to one where no smaller expression gives the same kind of mismatch in the same form. It prints the `[Row(...)]` to add to [`RegressionSpecs`](../../test/Hardening.Specs/RegressionSpecs.cs). With `HARDENING_OUTPUT` set, it writes a report and, for each mismatch, the source, compiler configuration, environment and observations. The CI job keeps them for 30 days.
 
@@ -400,6 +400,7 @@ A run is incomplete when a step was cancelled or skipped, wrote no TRX file, or 
 | `mstest-tier2`, `tunit-tier2`, `nunit-tier2` | `samples/MocksIn<Framework>` | `jit`, `project-reference`, the framework, tier 2 | linux-x64 |
 | `packed-tests` | `eng/pack-and-consume.sh`, `samples/PackageConsumer` | `native-aot`, `package`, `VerificationGlue.Tests`, tier 3 | linux-x64 |
 | `packed-verify` | `samples/VerifyAot` | `native-aot`, `package`, `none`, tier 3 | linux-x64 |
+| `packed-verify-tier1` | `samples/VerifyAotWithoutGenerator` | `native-aot`, `package`, `none`, tier 1 | linux-x64 |
 | `packed-mocks` | `samples/MocksAot` | `native-aot`, `package`, `none`, tier 1 | linux-x64 |
 | `mock-sweep` | `test/MockSweep`, `test/MockSweep.Packages` | `jit`, `project-reference`, `none`, tier 1 | linux-x64 |
 | `release-candidate` | `.github/workflows/release-candidate.yml` | `jit`, `package`, `VerificationGlue.Tests`, tier 3 | macos-arm64, windows-x64 |

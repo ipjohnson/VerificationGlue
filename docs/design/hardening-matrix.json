@@ -122,6 +122,12 @@
       "os": ["linux-x64"]
     },
     {
+      "name": "packed-verify-tier1",
+      "projects": ["samples/VerifyAotWithoutGenerator"],
+      "values": { "runtime": "native-aot", "consumption": "package", "host": "none", "tier": "1" },
+      "os": ["linux-x64"]
+    },
+    {
       "name": "packed-mocks",
       "projects": ["samples/MocksAot"],
       "values": { "runtime": "native-aot", "consumption": "package", "host": "none", "tier": "1" },

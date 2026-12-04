@@ -53,7 +53,7 @@ Verify failed: order.Total == 30
 
 In a `[Verify]` method in a `partial` type, the failure lists the value of each part of the condition instead. Put the checks that need values in a `[Verify]` helper and call it from the test.
 
-A source generator in the package writes the code that records the values, and the file and line, at compile time. Nothing is looked up at run time, so the message is the same under Native AOT.
+A source generator in the package writes the code that records the values at compile time. The compiler passes the file and line to each check, so a failure names them also when the generator does not run. Nothing is looked up at run time, so the message is the same under Native AOT.
 
 `Check` records a failure and lets the test continue. A `VerifyScope` reports every recorded failure when it ends.
 

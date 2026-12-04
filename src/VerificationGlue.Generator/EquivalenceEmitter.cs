@@ -378,7 +378,7 @@ internal static class EquivalenceEmitter
                 .Append(model.Generic ? (model.Arity == 1 ? "<T>" : "<TActual, TExpected>") : "")
                 .Append('(').Append(passing).Append(model.ActualType).Append(" actual, ").Append(passing).Append(model.ExpectedType)
                 .Append(" expected, ").Append(model.OptionsType is null ? "" : model.OptionsType + " options, ")
-                .Append("string? actualExpression = null, string? expectedExpression = null)\n        {\n            ")
+                .Append("string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)\n        {\n            ")
                 .Append(Call(
                     model,
                     call.Kind,
