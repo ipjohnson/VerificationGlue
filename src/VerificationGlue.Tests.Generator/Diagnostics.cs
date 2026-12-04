@@ -145,6 +145,24 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0016.md");
 
+    public static readonly DiagnosticDescriptor LeaseWithoutPool = new(
+        id: "VGT0017",
+        title: "A [Lease<T>] names a type that has no [Pool<T>]",
+        messageFormat: "The [Lease<{0}>] on {1} names no pool, because the assembly declares no [assembly: Pool<{0}>]. Add [assembly: Pool<{0}>(Size = n)].",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0017.md");
+
+    public static readonly DiagnosticDescriptor InvalidPoolSize = new(
+        id: "VGT0018",
+        title: "A pool holds fewer instances than a lease asks for",
+        messageFormat: "{0}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0018.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

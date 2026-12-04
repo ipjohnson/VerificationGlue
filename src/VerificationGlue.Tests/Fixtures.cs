@@ -36,14 +36,24 @@ public sealed class TestFixtureContext
     private static readonly string s_processToken = Guid.NewGuid().ToString("N").Substring(0, 8);
     private static int s_started;
 
-    internal TestFixtureContext(TestScope scope)
+    internal TestFixtureContext(TestScope scope, int slot = 0)
     {
         Scope = scope;
+        Slot = slot;
         InstanceName = s_processToken + "_" + Interlocked.Increment(ref s_started).ToString(CultureInfo.InvariantCulture);
     }
 
-    /// <summary>The scope that owns the fixture. It reads the values of fixtures declared before this one.</summary>
+    /// <summary>
+    /// The scope that owns the fixture. It reads the values of fixtures declared before this one. For an
+    /// instance of a <see cref="PoolAttribute{T}"/>, it is the assembly scope.
+    /// </summary>
     public TestScope Scope { get; }
+
+    /// <summary>
+    /// The slot of an instance of a <see cref="PoolAttribute{T}"/>, from 0 to its size minus 1. A replaced
+    /// instance starts in the slot of the one it replaces. 0 for a fixture.
+    /// </summary>
+    public int Slot { get; }
 
     /// <summary>
     /// A name that no other fixture of this process or of another test process has, such as the name of a

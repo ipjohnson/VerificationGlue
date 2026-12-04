@@ -21,8 +21,9 @@ namespace VerificationGlue.Tests.Generator;
 /// DependencyModules.Testing attributes that the test's container does not apply (VGT0011), VerificationGlue
 /// <c>[Mock]</c> attributes on parameters that the runner does not supply (VGT0012), and skip condition types
 /// that do not fit the shape the generated code calls (VGT0013), negative <c>[TimeLimit]</c> values (VGT0014), and
-/// <c>[Retry]</c> and <c>[Repeat]</c> attributes that are not valid (VGT0015), and <c>[Fake&lt;TService&gt;]</c> parameters whose
-/// fake the runner cannot create (VGT0016).
+/// <c>[Retry]</c> and <c>[Repeat]</c> attributes that are not valid (VGT0015), <c>[Fake&lt;TService&gt;]</c> parameters whose
+/// fake the runner cannot create (VGT0016), <c>[Lease&lt;T&gt;]</c> attributes whose <c>T</c> has no pool (VGT0017), and
+/// leases and pools whose counts no pool can grant (VGT0018).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
@@ -30,7 +31,8 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
             Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock,
-            Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit, Diagnostics.InvalidAttempts, Diagnostics.FakeNotCreated];
+            Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit, Diagnostics.InvalidAttempts, Diagnostics.FakeNotCreated,
+            Diagnostics.LeaseWithoutPool, Diagnostics.InvalidPoolSize];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -49,6 +51,8 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             var reported = new ConcurrentDictionary<SyntaxReference, byte>();
             var unappliedTesting = new ConcurrentDictionary<SyntaxReference, byte>();
             var reportedSkips = new ConcurrentDictionary<SyntaxReference, byte>();
+            var reportedLeases = new ConcurrentDictionary<SyntaxReference, byte>();
+            var pools = TestDiscovery.Pools(start.Compilation).ToList();
             var assemblyChecked = 0;
 
             start.RegisterSymbolAction(symbol =>
@@ -146,11 +150,14 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 ReportNegativeTimeLimits(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), reported, symbol);
                 ReportInvalidAttempts(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, reported, symbol);
                 ReportInvalidAttempts(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), reported, symbol);
+                ReportLeases(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, pools, reportedLeases, symbol);
+                ReportLeases(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), pools, reportedLeases, symbol);
                 if (Interlocked.Exchange(ref assemblyChecked, 1) == 0)
                 {
                     Check(compilation.Assembly.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(compilation));
                     ReportNegativeTimeLimits(compilation.Assembly.GetAttributes(), "the assembly " + compilation.AssemblyName, reported, symbol);
                     ReportInvalidAttempts(compilation.Assembly.GetAttributes(), "the assembly " + compilation.AssemblyName, reported, symbol);
+                    ReportPoolSizes(pools, symbol);
                 }
             }, SymbolKind.Method);
 
@@ -204,6 +211,66 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             {
                 symbol.ReportDiagnostic(Diagnostic.Create(
                     Diagnostics.NegativeTimeLimit, syntax.GetSyntax(symbol.CancellationToken).GetLocation(), target, attribute.ConstructorArguments[0].Value));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reports each <c>[Lease&lt;T&gt;]</c> in <paramref name="attributes"/> whose <c>T</c> has no pool (VGT0017), or
+    /// whose <c>Count</c> is below 1 or above its pool's <c>Size</c> (VGT0018), once.
+    /// </summary>
+    private static void ReportLeases(
+        IEnumerable<AttributeData> attributes,
+        string target,
+        List<(AttributeData Attribute, ITypeSymbol Type, int Size)> pools,
+        ConcurrentDictionary<SyntaxReference, byte> reported,
+        SymbolAnalysisContext symbol)
+    {
+        var seen = new List<ITypeSymbol>();
+        foreach (var (attribute, type, count) in TestDiscovery.LeaseAttributes(attributes))
+        {
+            if (type.TypeKind == TypeKind.Error || attribute.ApplicationSyntaxReference is not { } syntax)
+            {
+                continue;
+            }
+
+            var name = type.Name;
+            var twice = seen.Any(earlier => SymbolEqualityComparer.Default.Equals(earlier, type));
+            seen.Add(type);
+            var pool = pools.FirstOrDefault(candidate => SymbolEqualityComparer.Default.Equals(candidate.Type, type));
+            var diagnostic =
+                twice ? Diagnostic.Create(
+                    Diagnostics.InvalidPoolSize, syntax.GetSyntax(symbol.CancellationToken).GetLocation(),
+                    $"{target} has more than one [Lease<{name}>]. Keep one, with the Count of instances that each test holds.")
+                : pool.Attribute is null ? Diagnostic.Create(Diagnostics.LeaseWithoutPool, syntax.GetSyntax(symbol.CancellationToken).GetLocation(), name, target)
+                : count < 1 ? Diagnostic.Create(
+                    Diagnostics.InvalidPoolSize, syntax.GetSyntax(symbol.CancellationToken).GetLocation(),
+                    $"The [Lease<{name}>] on {target} has Count = {count}. A lease takes at least 1 instance.")
+                : pool.Size >= 1 && count > pool.Size ? Diagnostic.Create(
+                    Diagnostics.InvalidPoolSize, syntax.GetSyntax(symbol.CancellationToken).GetLocation(),
+                    $"The [Lease<{name}>] on {target} has Count = {count}, but the [Pool<{name}>] of the assembly holds {pool.Size}, so the test could never start. Lower the Count or raise the pool's Size.")
+                : null;
+            if (diagnostic is not null && reported.TryAdd(syntax, 0))
+            {
+                symbol.ReportDiagnostic(diagnostic);
+            }
+        }
+    }
+
+    /// <summary>Reports each <c>[assembly: Pool&lt;T&gt;]</c> whose <c>Size</c> is below 1, and each after the first of one <c>T</c> (VGT0018).</summary>
+    private static void ReportPoolSizes(List<(AttributeData Attribute, ITypeSymbol Type, int Size)> pools, SymbolAnalysisContext symbol)
+    {
+        for (var i = 0; i < pools.Count; i++)
+        {
+            var (attribute, type, size) = pools[i];
+            var message =
+                pools.Take(i).Any(earlier => SymbolEqualityComparer.Default.Equals(earlier.Type, type))
+                    ? $"The assembly declares more than one [Pool<{type.Name}>]. Declare one pool for each type."
+                : size < 1 ? $"The [Pool<{type.Name}>] of the assembly has Size = {size}. A pool holds at least 1 instance."
+                : null;
+            if (message is not null && attribute.ApplicationSyntaxReference is { } syntax)
+            {
+                symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.InvalidPoolSize, syntax.GetSyntax(symbol.CancellationToken).GetLocation(), message));
             }
         }
     }

@@ -52,7 +52,9 @@ public class ContainerSpecs
 
         Assert.Equal(database, DatabaseOf("Other_class_shares_the_assembly_database"));
         Assert.Single(log, "container built: VerificationGlue.Tests.Fixture");
-        Assert.Equal([$"database {database} disposed", "container disposed: VerificationGlue.Tests.Fixture"], log[^2..]);
+        // The assembly scope disposes the instances of its pools after its containers, so they are left out.
+        var containers = log.Where(line => !line.StartsWith("leased database ", StringComparison.Ordinal)).ToArray();
+        Assert.Equal([$"database {database} disposed", "container disposed: VerificationGlue.Tests.Fixture"], containers[^2..]);
     }
 
     [Fact]
@@ -90,7 +92,8 @@ public class ContainerSpecs
         Assert.Equal("Passed", results["Narrowest_provider_wins"].Outcome);
         Assert.Equal("Passed", results["Class_provider_supplies_the_parameter"].Outcome);
         Assert.Contains(
-            "Test parameter 'clock' of type Fixture.IClock has no value. The providers tried were: FixtureAttribute<AssemblyServer>, the container (none, because no [Container<T>] applies), " +
+            "Test parameter 'clock' of type Fixture.IClock has no value. The providers tried were: PoolAttribute<LeasedDatabase>, FixtureAttribute<AssemblyServer>, " +
+            "the container (none, because no [Container<T>] applies), " +
             "built-in values (CancellationToken, TestContext, ITestOutput). It has no default value.",
             results["Needs_a_service"].Message);
     }

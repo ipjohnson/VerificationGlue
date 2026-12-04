@@ -745,7 +745,8 @@ internal static class TestDiscovery
             method.GetAttributes().Concat(method.ContainingType.GetAttributes())
                 .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.ExplicitAttribute),
             TimeLimit(method, compilation),
-            Attempts(method, compilation));
+            Attempts(method, compilation),
+            Leases(method, compilation, names));
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }
@@ -861,6 +862,55 @@ internal static class TestDiscovery
             .Where(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RunAfterAttribute)
             .Select(attribute => (attribute, StringArgument(attribute)!))
             .Where(pair => pair.Item2 is not null);
+
+    /// <summary>Each <c>[assembly: Pool&lt;T&gt;]</c> with its <c>T</c> and its <c>Size</c>, which is 1 when it is not set.</summary>
+    public static IEnumerable<(AttributeData Attribute, ITypeSymbol Type, int Size)> Pools(Compilation compilation) =>
+        compilation.Assembly.GetAttributes()
+            .Where(attribute => attribute.AttributeClass is { TypeArguments.Length: 1 } type && type.OriginalDefinition.ToDisplayString() == KnownTypes.PoolAttribute)
+            .Select(attribute => (attribute, attribute.AttributeClass!.TypeArguments[0], NamedInt(attribute, "Size") ?? 1));
+
+    /// <summary>Each <c>[Lease&lt;T&gt;]</c> in <paramref name="attributes"/> with its <c>T</c> and its <c>Count</c>, which is 1 when it is not set.</summary>
+    public static IEnumerable<(AttributeData Attribute, ITypeSymbol Type, int Count)> LeaseAttributes(IEnumerable<AttributeData> attributes) =>
+        attributes
+            .Where(attribute => attribute.AttributeClass is { TypeArguments.Length: 1 } type && type.OriginalDefinition.ToDisplayString() == KnownTypes.LeaseAttribute)
+            .Select(attribute => (attribute, attribute.AttributeClass!.TypeArguments[0], NamedInt(attribute, "Count") ?? 1));
+
+    /// <summary>
+    /// The pools that each test of <paramref name="method"/> leases from: each <c>[Lease&lt;T&gt;]</c> of the
+    /// method, then each of the class for a <c>T</c> that the method does not name, then a lease of 1 for each
+    /// parameter of the method or the constructor whose type has a <c>[Pool&lt;T&gt;]</c> and no lease yet.
+    /// A <c>T</c> that the registration cannot name is left out, and VGT0017 reports it.
+    /// </summary>
+    public static LeaseModel[] Leases(IMethodSymbol method, Compilation compilation, TypeNames names)
+    {
+        var leases = new List<(ITypeSymbol Type, int Count)>();
+        foreach (var (_, type, count) in LeaseAttributes(method.GetAttributes()).Concat(LeaseAttributes(method.ContainingType.GetAttributes())))
+        {
+            if (!leases.Any(lease => SymbolEqualityComparer.Default.Equals(lease.Type, type)))
+            {
+                leases.Add((type, count));
+            }
+        }
+
+        var pooled = Pools(compilation).Select(pool => pool.Type).ToList();
+        var parameters = method.Parameters.Concat(Constructor(method, compilation)?.Parameters ?? []);
+        foreach (var parameter in parameters)
+        {
+            if (pooled.Any(type => SymbolEqualityComparer.Default.Equals(type, parameter.Type)) &&
+                !leases.Any(lease => SymbolEqualityComparer.Default.Equals(lease.Type, parameter.Type)))
+            {
+                leases.Add((parameter.Type, 1));
+            }
+        }
+
+        return leases
+            .Where(lease => lease.Type.TypeKind != TypeKind.Error && compilation.IsSymbolAccessibleWithin(lease.Type, compilation.Assembly))
+            .Select(lease => new LeaseModel(names.Write(lease.Type), lease.Count))
+            .ToArray();
+    }
+
+    private static int? NamedInt(AttributeData attribute, string name) =>
+        attribute.NamedArguments.FirstOrDefault(pair => pair.Key == name).Value.Value is int value ? value : null;
 
     private static AttributeData? FindLast(IEnumerable<AttributeData> attributes, string name) =>
         attributes.LastOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == name);

@@ -234,6 +234,19 @@ internal sealed class TestRunner
             failures.Add(failure);
         }
 
+        // The scheduler releases the test's leases when its run returns, so the reset finishes first.
+        foreach (var lease in run?.Leases ?? [])
+        {
+            await lease.ReturnAsync(
+                failures.Any(failure => failure is not SkipException),
+                _cancellationToken.IsCancellationRequested,
+                run!.IsStillRunning,
+                output,
+                _cancellationToken,
+                failures,
+                (step, cleanup) => TestTimeLimit.CleanupAsync(timeLimit, run, step, cleanup));
+        }
+
         // A flow that waits for IsRunning to turn false must find the output already closed.
         output.End();
         context?.End();
@@ -313,6 +326,15 @@ internal sealed class TestRunner
                 throw new SkipException(reason);
             }
 
+            if (descriptor.Leases.Count > 0)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!await TakeLeasesAsync(run, scope))
+                {
+                    return;
+                }
+            }
+
             await NotifyCreatedAsync(scope);
             AddOverrides(context);
             scope.CloseOverrides();
@@ -340,6 +362,51 @@ internal sealed class TestRunner
                 run.Add(failure);
             }
         }
+    }
+
+    /// <summary>
+    /// Takes the test's instances from the pools on the assembly scope, which starts each pool the first time
+    /// a test leases from it, and holds them on the test scope. The time limit does not run while an instance
+    /// starts. False when the runner has already gone on to cleanup, so the test must stop.
+    /// </summary>
+    private static async ValueTask<bool> TakeLeasesAsync(TimedRun run, TestScope scope)
+    {
+        var assembly = scope;
+        while (assembly.Parent is { } parent)
+        {
+            assembly = parent;
+        }
+
+        var taken = new List<TestPoolLease>();
+        run.Limit?.Pause();
+        try
+        {
+            foreach (var lease in run.Test.Leases)
+            {
+                var attribute = scope.Attributes.OfType<PoolAttribute>().FirstOrDefault(pool => pool.Type == lease.Type)
+                    ?? throw new InvalidOperationException(TestLeases.NoPool(lease.Type));
+                var pool = await assembly.GetOrStartAsync<TestPool>(lease.Type, owner => new ValueTask<TestPool>(attribute.Create(owner)));
+                var instances = await pool.TakeAsync(lease.Count);
+                if (!run.Accept(instances))
+                {
+                    await instances.ReturnAsync(true, false, true, run.Output, CancellationToken.None, [], static (_, cleanup) => cleanup());
+                    return false;
+                }
+
+                taken.Add(instances);
+            }
+        }
+        finally
+        {
+            run.Limit?.Resume();
+        }
+
+        foreach (var instances in taken)
+        {
+            instances.Configure(scope);
+        }
+
+        return true;
     }
 
     /// <summary>
