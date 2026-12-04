@@ -127,6 +127,8 @@ public sealed class LogMiddleware : ITestMiddleware
 
 A test that calls `Skip` throws `SkipException`, and the exception passes through middleware as any other exception does. A middleware that catches exceptions should let `SkipException` through. When it throws another exception in its place, such as one that wraps it, the test is reported as failed and not as skipped. A middleware can also call `Skip` before it calls `next`, to skip the test. [Skip a test](test-lifecycle.md#skip-a-test) gives the rules.
 
+For a test with `[OwnProcess]`, `ITestMiddleware` runs inside the child process. An attribute that implements `IOwnProcessMiddleware` runs in the runner's process around the child instead, as [Run code in the runner around each child](run-a-test-in-its-own-process.md#run-code-in-the-runner-around-each-child) shows.
+
 ## Scope listeners
 
 An attribute that implements `ITestScopeListener` is told when each scope it applies to is created and before it is disposed. An assembly attribute hears about the assembly scope, each class scope and each test scope. A class attribute hears about its class scope and its test scopes.

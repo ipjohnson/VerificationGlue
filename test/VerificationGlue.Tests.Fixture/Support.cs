@@ -17,18 +17,43 @@ public static class Log
         {
             lock (s_lock)
             {
-                return s_path is not null && File.Exists(s_path) ? File.ReadAllLines(s_path) : [];
+                return s_path is not null && File.Exists(s_path) ? WhileLocked(() => File.ReadAllLines(s_path)) : [];
             }
         }
     }
 
+    /// <summary>
+    /// Appends the line with the file opened for this process alone, because the child processes of
+    /// <c>[OwnProcess]</c> tests write to the same file, and two appends at once can overwrite each other.
+    /// </summary>
     public static void Write(string line)
     {
         if (s_path is not null)
         {
             lock (s_lock)
             {
-                File.AppendAllText(s_path, line + "\n");
+                WhileLocked(() =>
+                {
+                    using var stream = new FileStream(s_path, FileMode.Append, FileAccess.Write, FileShare.None);
+                    stream.Write(System.Text.Encoding.UTF8.GetBytes(line + "\n"));
+                    return true;
+                });
+            }
+        }
+    }
+
+    /// <summary>Runs <paramref name="action"/> again while another process holds the file.</summary>
+    private static T WhileLocked<T>(Func<T> action)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return action();
+            }
+            catch (IOException) when (attempt < 500)
+            {
+                Thread.Sleep(10);
             }
         }
     }
