@@ -259,7 +259,7 @@ echo "dotnet test without the runner setting failed with VGT1001"
 if [ "$native_aot" = true ]; then
   echo "== Run the tests under Native AOT"
   "$sample/publish/PackageConsumer" || fail "the tests failed under Native AOT"
-  "$sample/publish/PackageConsumer" --list-tests | grep -q "found 19 test(s)" || fail "the Native AOT binary did not list 19 tests"
+  "$sample/publish/PackageConsumer" --list-tests | grep -q "found 20 test(s)" || fail "the Native AOT binary did not list 20 tests"
   "$sample/publish/PackageConsumer" --filter-uid "PackageConsumer.AotTests.Runs_a_test()" | grep -q "total: 1" \
     || fail "--filter-uid did not select exactly one test under Native AOT"
   "$sample/publish/PackageConsumer" --filter-uid 'PackageConsumer.AotRowSourceTests.Reads_rows_from_another_type(System.Int32,System.String)#row(System.Int32:12,System.String:"jug")' \
@@ -271,8 +271,8 @@ if [ "$native_aot" = true ]; then
   "$sample/publish/PackageConsumer" --filter-uid "PackageConsumer.AotClosedGenericTests.Runs_a_test_of_a_generic_class()" | grep -q "total: 1" \
     || fail "--filter-uid did not select the test that a closed class inherits from a generic class under Native AOT"
   "$sample/publish/PackageConsumer" --report-trx --report-trx-filename aot.trx --results-directory "$sample/results" > /dev/null
-  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "17" ] \
-    || fail "the TRX report from the Native AOT binary does not show 17 passed tests"
+  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "18" ] \
+    || fail "the TRX report from the Native AOT binary does not show 18 passed tests"
   # [Skip] and [SkipWhen<NativeAot>] skip under Native AOT, and [SkipWhen<Not<NativeAot>>] runs.
   [ "$(grep -o 'outcome="NotExecuted"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "2" ] \
     || fail "the TRX report from the Native AOT binary does not show 2 skipped tests"
@@ -283,7 +283,7 @@ if [ "$native_aot" = true ]; then
   "$sample/bin/Release/net10.0/PackageConsumer" > /dev/null || fail "the tests failed before the Native AOT publish"
   jit_ms="$(run_ms "$sample/bin/Release/net10.0/PackageConsumer")" || fail "the timed JIT run of PackageConsumer failed"
   aot_ms="$(run_ms "$sample/publish/PackageConsumer")" || fail "the timed Native AOT run of PackageConsumer failed"
-  summarize "Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 19 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
+  summarize "Native AOT test run of samples/PackageConsumer: ${aot_ms} ms for 20 tests, from process start to exit. The same tests on the JIT took ${jit_ms} ms."
 fi
 
 echo "== dotnet test with the runner setting"

@@ -23,6 +23,7 @@ public class RecordSpecs
         "A_fake_replaced_the_time",
         "A_mock_received_many_calls",
         "A_row_fails",
+        "A_nested_value_fails",
         "Fails_each_attempt",
         "Fills_the_line_limit",
     ];
@@ -97,6 +98,18 @@ public class RecordSpecs
             "  hint      print the full record: dotnet run --project test/VerificationGlue.Tests.Fixture -- --show-failure \"Fixture.RecordTests.A_mock_received_many_calls(FixtureLedger.Ledger,FixtureLedger.IRates)\"",
             Results.Value["A_mock_received_many_calls"].Message);
         Assert.EndsWith("  hint      add Track(...) for a local you want to see here", Results.Value["A_check_fails"].Message);
+    }
+
+    [Fact]
+    public void A_parameter_is_written_by_its_generated_writer()
+    {
+        var record = Results.Value["A_nested_value_fails"].Message;
+
+        Assert.Contains("  params    basket =\n              {\n                \"Owner\": {\n", record);
+        Assert.Contains("\"Basket\": {\n                    \"$ref\": \"basket\"\n", record);
+        Assert.Contains("\"Password\": \"<redacted>\"", record);
+        Assert.Contains("\"Total\": {\n                  \"$threw\": \"InvalidOperationException\"\n", record);
+        Assert.DoesNotContain("secret", record);
     }
 
     [Fact]

@@ -196,6 +196,9 @@ internal sealed record TestClassModel(
 /// </summary>
 internal sealed record TestEntry(TestClassModel Class, TestMethodModel Method, UnresolvedAttributes ConstructsUnresolved);
 
+/// <summary>The tests one declaration registers, and the JSON writers for their parameters and their class's fields.</summary>
+internal sealed record DiscoveredTests(EquatableArray<TestEntry> Tests, EquatableArray<WriterModel> Writers);
+
 /// <summary>
 /// Which unresolved attributes a registration writes from their syntax, as <c>new XAttribute(args)</c>.
 /// A larger value writes more. <see cref="Modules"/> writes an attribute whose name finds a class marked

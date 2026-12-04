@@ -1,36 +1,39 @@
 using System;
-using System.Collections;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace VerificationGlue.Tests;
 
 /// <summary>
-/// Writes a value of a failure record as JSON with the console limits of docs/design/failure-record.md,
-/// before the generated JSON writers exist: the built-in writing of a primitive, a string, a date, a
-/// collection or a framework type, then <c>ToString()</c> when the type overrides it, then the type name.
+/// Writes the values of one failure record with the value writers of <c>VerificationGlue</c> and the console
+/// limits of docs/design/failure-record.md, and lays the JSON out as the console shows it. The values of one
+/// record share one <see cref="ValueWriteContext"/>, so an object written twice is a <c>$ref</c> the second time.
 /// </summary>
 internal sealed class RecordValues
 {
     public const int StringLimit = 200;
-    public const int ItemLimit = 10;
-    public const int DepthLimit = 3;
 
     /// <summary>The width past which a value moves to indented lines below its label.</summary>
     public const int LineWidth = 100;
 
+    private readonly ValueWriteContext _context = new(ValueWriteLimits.Console);
+
     /// <summary>True once a value was cut by a limit.</summary>
-    public bool Cut { get; private set; }
+    public bool Cut => _context.Cut;
 
     /// <summary>The value as compact JSON on one line.</summary>
-    public string Compact(object? value) => Render(Write(value, 1), indent: null);
+    /// <param name="value">The value.</param>
+    /// <param name="path">The name of the value, which a later <c>$ref</c> to an object inside it names.</param>
+    public string Compact(object? value, string path = "value") => Render(Write(value, path), indent: null);
 
     /// <summary>The value as compact JSON, or as indented lines when the compact form is longer than <paramref name="width"/>.</summary>
-    public IReadOnlyList<string> Lines(object? value, int width)
+    public IReadOnlyList<string> Lines(object? value, int width, string path = "value")
     {
-        var node = Write(value, 1);
+        var node = Write(value, path);
         var compact = Render(node, indent: null);
         return compact.Length <= width || node.Kind == NodeKind.Text
             ? [compact]
@@ -49,149 +52,67 @@ internal sealed class RecordValues
         var members = new List<(string, Node)> { ("Status", Node.Raw(Quote(status))) };
         if (hasResult)
         {
-            members.Add(("Result", Write(result, 2)));
+            members.Add(("Result", Write(result, "Result")));
         }
 
         return Render(Node.Object(members), indent: null);
     }
 
-    private Node Write(object? value, int depth)
+    /// <summary>
+    /// The value as the writers write it. A value that is written as its bare type name, because nothing else
+    /// applies to it, is shown without quotes.
+    /// </summary>
+    private Node Write(object? value, string path)
     {
-        switch (value)
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(buffer, ValueWriters.WriterOptions))
         {
-            case null:
-                return Node.Raw("null");
-            case string written:
-                return Node.Raw(Quote(written));
-            case char character:
-                return Node.Raw(Quote(character.ToString()));
-            case bool flag:
-                return Node.Raw(flag ? "true" : "false");
-            case Enum:
-                return Node.Raw(Quote(value.ToString()!));
-            case double number:
-                return double.IsFinite(number) ? Node.Raw(number.ToString("R", CultureInfo.InvariantCulture)) : Node.Raw(Quote(number.ToString(CultureInfo.InvariantCulture)));
-            case float number:
-                return float.IsFinite(number) ? Node.Raw(number.ToString("R", CultureInfo.InvariantCulture)) : Node.Raw(Quote(number.ToString(CultureInfo.InvariantCulture)));
-            case sbyte or byte or short or ushort or int or uint or long or ulong or decimal:
-                return Node.Raw(((IFormattable)value).ToString(null, CultureInfo.InvariantCulture));
-            case DateTime date:
-                return Node.Raw(Quote(date.ToString("O", CultureInfo.InvariantCulture)));
-            case DateTimeOffset date:
-                return Node.Raw(Quote(date.ToString("O", CultureInfo.InvariantCulture)));
-            case DateOnly date:
-                return Node.Raw(Quote(date.ToString("O", CultureInfo.InvariantCulture)));
-            case TimeOnly time:
-                return Node.Raw(Quote(time.ToString("O", CultureInfo.InvariantCulture)));
-            case TimeSpan span:
-                return Node.Raw(Quote(span.ToString("c", CultureInfo.InvariantCulture)));
-            case Guid guid:
-                return Node.Raw(Quote(guid.ToString("D")));
-            case Uri uri:
-                return Node.Raw(Quote(uri.ToString()));
-            case Task task:
-                return Node.Object([("Status", Node.Raw(Quote(task.Status.ToString())))]);
-            case ValueTask task:
-                return Node.Object([("Status", Node.Raw(Quote(Status(task))))]);            case IDictionary dictionary:
-                return depth > DepthLimit ? DepthCut(value) : Dictionary(dictionary, depth);
-            case ICollection collection:
-                return depth > DepthLimit ? DepthCut(value) : Collection(collection, depth);
+            _context.WriteRoot(writer, path, value);
         }
 
-        var type = value.GetType();
-        string? text;
-        try
+        using var document = JsonDocument.Parse(buffer.WrittenMemory);
+        var root = document.RootElement;
+        if (value is not null and not string && root.ValueKind == JsonValueKind.String && root.GetString() == ValueWriteContext.ShortName(value.GetType()))
         {
-            text = value.ToString();
-        }
-        catch (Exception thrown)
-        {
-            return Node.Object([("$threw", Node.Raw(Quote(thrown.GetType().Name)))]);
+            return Node.Text(root.GetString()!);
         }
 
-        if (text is not null && text != type.ToString())
-        {
-            return IsFramework(type)
-                ? Node.Object([("$type", Node.Raw(Quote(type.FullName ?? type.Name))), ("$text", Node.Raw(Quote(text)))])
-                : Node.Raw(Quote(text));
-        }
-
-        return Node.Text(TestRuntime.ShortName(type));
+        return Convert(root);
     }
 
-    private Node Collection(ICollection collection, int depth)
+    private static Node Convert(JsonElement element)
     {
-        var items = new List<Node>();
-        foreach (var item in collection)
+        switch (element.ValueKind)
         {
-            if (items.Count == ItemLimit)
-            {
-                Cut = true;
-                items.Add(Node.Object([("$cut", Node.Raw((collection.Count - ItemLimit).ToString(CultureInfo.InvariantCulture)))]));
-                break;
-            }
+            case JsonValueKind.Object:
+                var members = new List<(string, Node)>();
+                foreach (var property in element.EnumerateObject())
+                {
+                    members.Add((property.Name, Convert(property.Value)));
+                }
 
-            items.Add(Write(item, depth + 1));
+                return Node.Object(members);
+            case JsonValueKind.Array:
+                var items = new List<Node>();
+                foreach (var item in element.EnumerateArray())
+                {
+                    items.Add(Convert(item));
+                }
+
+                return Node.Array(items);
+            case JsonValueKind.String:
+                return Node.Raw(Quote(element.GetString()!));
+            default:
+                return Node.Raw(element.GetRawText());
         }
-
-        return Node.Array(items);
-    }
-
-    private Node Dictionary(IDictionary dictionary, int depth)
-    {
-        var stringKeys = true;
-        foreach (var key in dictionary.Keys)
-        {
-            stringKeys &= key is string;
-        }
-
-        var entries = new List<(string? Key, Node Value)>();
-        foreach (DictionaryEntry entry in dictionary)
-        {
-            if (entries.Count == ItemLimit)
-            {
-                Cut = true;
-                var more = Node.Raw((dictionary.Count - ItemLimit).ToString(CultureInfo.InvariantCulture));
-                entries.Add(("$cut", stringKeys ? more : Node.Object([("$cut", more)])));
-                break;
-            }
-
-            entries.Add(stringKeys
-                ? ((string)entry.Key, Write(entry.Value, depth + 1))
-                : (null, Node.Object([("Key", Write(entry.Key, depth + 1)), ("Value", Write(entry.Value, depth + 1))])));
-        }
-
-        if (stringKeys)
-        {
-            return Node.Object(entries.ConvertAll(entry => (entry.Key!, entry.Value)));
-        }
-
-        return Node.Array(entries.ConvertAll(entry => entry.Value));
-    }
-
-    private Node DepthCut(object value)
-    {
-        Cut = true;
-        return Node.Object([("$cut", Node.Raw(Quote("depth"))), ("$type", Node.Raw(Quote(value.GetType().FullName ?? value.GetType().Name)))]);
     }
 
     private static string Status(ValueTask task) =>
         task.IsCompletedSuccessfully ? "RanToCompletion" : task.IsFaulted ? "Faulted" : task.IsCanceled ? "Canceled" : "Pending";
 
-    /// <summary>The type belongs to the .NET shared framework, by the rule of <see cref="FailureFrames.IsFramework"/>.</summary>
-    private static bool IsFramework(Type type) => type.Assembly.GetName().Name is { } name && FailureFrames.IsFramework(name);
-
-    /// <summary>A JSON string, cut at <see cref="StringLimit"/> characters with the count of the rest.</summary>
-    public string Quote(string text)
+    /// <summary>A JSON string with the escapes the console record uses. The writers already cut it to its limit.</summary>
+    private static string Quote(string text)
     {
-        var rest = 0;
-        if (text.Length > StringLimit)
-        {
-            Cut = true;
-            rest = text.Length - StringLimit;
-            text = text.Substring(0, StringLimit);
-        }
-
         var quoted = new StringBuilder("\"");
         foreach (var character in text)
         {
@@ -219,11 +140,6 @@ internal sealed class RecordValues
                     quoted.Append(character);
                     break;
             }
-        }
-
-        if (rest > 0)
-        {
-            quoted.Append("... ").Append(rest.ToString("N0", CultureInfo.InvariantCulture)).Append(" more characters");
         }
 
         return quoted.Append('"').ToString();
@@ -262,7 +178,7 @@ internal sealed class RecordValues
             if (node.Kind == NodeKind.Object)
             {
                 var (name, value) = node.Members![i];
-                text.Append(new RecordValues().Quote(name)).Append(": ");
+                text.Append(Quote(name)).Append(": ");
                 Render(value, inner, text);
             }
             else

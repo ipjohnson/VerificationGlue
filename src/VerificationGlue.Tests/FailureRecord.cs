@@ -348,7 +348,7 @@ internal static class FailureRecord
             }
             else
             {
-                AddValue(section.Lines, section.Lines.Count == 0 ? "params" : "", parameter.Name + " = ", value, values);
+                AddValue(section.Lines, section.Lines.Count == 0 ? "params" : "", parameter.Name + " = ", value, values, parameter.Name);
                 continue;
             }
 
@@ -631,9 +631,9 @@ internal static class FailureRecord
     }
 
     /// <summary>Adds <paramref name="prefix"/> and a value, on the same line or, when it is long, on indented lines below.</summary>
-    private static void AddValue(List<string> lines, string label, string prefix, object? value, RecordValues values)
+    private static void AddValue(List<string> lines, string label, string prefix, object? value, RecordValues values, string path = "value")
     {
-        var written = values.Lines(value, RecordValues.LineWidth - Indent.Length - prefix.Length);
+        var written = values.Lines(value, RecordValues.LineWidth - Indent.Length - prefix.Length, path);
         if (written.Count == 1)
         {
             lines.Add(Label(label) + prefix + written[0]);

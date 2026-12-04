@@ -18,7 +18,9 @@ namespace ColdBuild;
 /// </summary>
 /// <remarks>
 /// Options: <c>--tests</c> (10000), <c>--calls-per-test</c> (10), <c>--assemblies</c> (3),
-/// <c>--repeat</c> (3), <c>--output</c> (artifacts/cold-build) and <c>--budget</c> (none).
+/// <c>--repeat</c> (3), <c>--output</c> (artifacts/cold-build) and <c>--budget</c> (none). <c>--writers</c>,
+/// which takes no value, runs <see cref="WritersBenchmark"/> in place of the tiers, with <c>--tests</c>,
+/// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>.
 /// </remarks>
 public static class Program
 {
@@ -42,6 +44,11 @@ public static class Program
         foreach (var name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
         {
             File.WriteAllText(Path.Combine(work, name), "<Project />\n");
+        }
+
+        if (options.Writers)
+        {
+            return WritersBenchmark.Run(options.Tests, options.Assemblies, options.Repeat, output, work, lib);
         }
 
         var projects = new List<string>();
@@ -197,10 +204,10 @@ public static class Program
         }
     }
 
-    private static string Describe() =>
+    internal static string Describe() =>
         $"Machine: {RuntimeInformation.OSDescription.Trim()}, {RuntimeInformation.OSArchitecture}, {System.Environment.ProcessorCount} logical processors, .NET SDK {Capture("--version").Trim()}.";
 
-    private static void Dotnet(params string[] args)
+    internal static void Dotnet(params string[] args)
     {
         var info = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in args)
@@ -227,13 +234,20 @@ public static class Program
         return text;
     }
 
-    private sealed record Options(int Tests, int CallsPerTest, int Assemblies, int Repeat, string Output, string? Budget)
+    private sealed record Options(int Tests, int CallsPerTest, int Assemblies, int Repeat, string Output, string? Budget, bool Writers)
     {
         public static Options Parse(string[] args)
         {
-            var options = new Options(10_000, 10, 3, 3, Path.Combine("artifacts", "cold-build"), null);
+            var options = new Options(10_000, 10, 3, 3, Path.Combine("artifacts", "cold-build"), null, false);
             for (var index = 0; index < args.Length; index += 2)
             {
+                if (args[index] == "--writers")
+                {
+                    options = options with { Writers = true };
+                    index--;
+                    continue;
+                }
+
                 if (index + 1 >= args.Length)
                 {
                     throw new ArgumentException($"{args[index]} needs a value.");

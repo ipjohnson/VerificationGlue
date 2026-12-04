@@ -938,20 +938,20 @@ internal static class TestDiscovery
     /// <summary>
     /// The registrations of <paramref name="method"/> on <paramref name="type"/>: one for a method that is not
     /// generic, and for a generic method one for each closed form that its rows give it, in the order of each
-    /// form's first row.
+    /// form's first row. Each comes with the closed method it registers.
     /// </summary>
-    public static TestEntry[] BuildAll(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
+    public static (IMethodSymbol Method, TestEntry Entry)[] BuildAll(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
     {
         var rows = RowReader.Read(method, type, compilation);
         if (!method.IsGenericMethod)
         {
-            return [Build(method, type, compilation, rows)];
+            return [(method, Build(method, type, compilation, rows))];
         }
 
         return rows
             .Where(row => row.Closed is not null)
             .GroupBy(row => row.Closed!, SymbolEqualityComparer.Default)
-            .Select(form => Build((IMethodSymbol)form.Key!, type, compilation, form.ToList()))
+            .Select(form => ((IMethodSymbol)form.Key!, Build((IMethodSymbol)form.Key!, type, compilation, form.ToList())))
             .ToArray();
     }
 
