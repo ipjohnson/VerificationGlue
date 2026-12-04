@@ -229,6 +229,26 @@ Check(MockRegistry.Create(typeof(Func<int, string>)) is Func<int, string>, "Mock
 object?[] delegateArguments = [1];
 Fails<ArgumentException>(() => Mock.Of<Action<string>>(delegateArguments), "A delegate mock refuses constructor arguments");
 
+var store = Mock.Of<IOrderStore, IAuditLog>();
+var audit = (IAuditLog)store;
+Check(ReferenceEquals(store, audit) && ReferenceEquals((IOrderStore)audit, store), "A cast between the interfaces of Mock.Of<T1, T2>() returns the same mock");
+store.Count("ana").Returns(2);
+audit.Last.Returns("saved");
+audit.Name.Returns("orders");
+Check(((IOrderStore)audit).Count("ana") == 2 && ((IAuditLog)store).Last == "saved", "A setup made through either interface answers calls made through either");
+Check(store.Name == "orders", "A member of a base interface both share is one member");
+audit.Write("line");
+((IAuditLog)store).Received(1).Write("line");
+Fails<ReceivedCallsException>(() => store.Received().Count("bo"), "Received on Mock.Of<T1, T2>() for a call that was not made");
+audit.Setup().Count(Arg<string>.Any()).Returns(5);
+store.Setup().SaveAsync(Arg<string>.Any()).Throws(new TimeoutException());
+Check(audit.Count("ana") == 5 && store.Count("ana") == 2, "The typed surface of each interface sets up its own member");
+Fails<TimeoutException>(() => store.SaveAsync("7").GetAwaiter().GetResult(), "Setup() through the first interface of Mock.Of<T1, T2>()");
+Check(audit.Calls().Write(Arg<string>.Any()) == 1 && store.Calls().Count("ana") == 2, "Calls() through either interface of Mock.Of<T1, T2>()");
+var flushable = (IFlushable)Mock.Of<IOrderStore, IAuditLog, IFlushable>();
+flushable.Flush();
+Check(flushable.Calls().Flush() == 1 && ((IAuditLog)flushable).Last == "", "Mock.Of<T1, T2, T3>() implements each interface");
+
 foreach (var failure in failures)
 {
     Console.Error.WriteLine("MocksAot failed: " + failure);
@@ -286,6 +306,32 @@ public interface IClock
 }
 
 public delegate int ParseNumber(string text, out int consumed);
+
+public interface INamedService
+{
+    string Name { get; }
+}
+
+public interface IOrderStore : INamedService
+{
+    int Count(string customer);
+
+    Task SaveAsync(string id);
+}
+
+public interface IAuditLog : INamedService
+{
+    string Last { get; }
+
+    int Count(string customer);
+
+    void Write(string line);
+}
+
+public interface IFlushable
+{
+    void Flush();
+}
 
 public class TaxTable(decimal rate)
 {

@@ -134,4 +134,18 @@ public class InvoiceTests
         Assert.True(receipts.Calls().Send("ana", 4) == 1);
         #endregion
     }
+
+    [Fact]
+    public void Bill_with_one_mock_of_two_interfaces()
+    {
+        #region nsubstitute-several-after
+        var prices = Mock.Of<IPriceList, IReceipts>();
+        var receipts = (IReceipts)prices;
+        prices.PriceOf("apple").Returns(3);
+        #endregion
+
+        new Invoice(prices, receipts).Bill("ana", "apple");
+
+        receipts.Received(1).Send("ana", 3);
+    }
 }

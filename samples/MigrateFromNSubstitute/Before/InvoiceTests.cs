@@ -121,4 +121,18 @@ public class InvoiceTests
 
         Assert.Equal([4], totals);
     }
+
+    [Fact]
+    public void Bill_with_one_mock_of_two_interfaces()
+    {
+        #region nsubstitute-several-before
+        var prices = Substitute.For<IPriceList, IReceipts>();
+        var receipts = (IReceipts)prices;
+        prices.PriceOf("apple").Returns(3);
+        #endregion
+
+        new Invoice(prices, receipts).Bill("ana", "apple");
+
+        receipts.Received(1).Send("ana", 3);
+    }
 }

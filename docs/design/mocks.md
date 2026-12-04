@@ -265,6 +265,7 @@ A class mock calls the base member for every virtual member that has not been se
 | `ClearReceivedCalls` | Yes. It keeps every setup. |
 | `Received.InOrder` | Yes, in Phase 3 |
 | Delegate types, such as `Func<int, string>`, `Action<string>` and a declared delegate | Yes. The mock is a delegate bound to a generated `Invoke` method. See [Mock a delegate](../guide/mock-a-delegate.md). |
+| One mock of several interfaces, `Mock.Of<T1, T2>()` and `Mock.Of<T1, T2, T3>()` | Yes. One class implements each interface, and a member of a shared base interface once. The `Setup()` and `Calls()` surface of each interface keeps its own member IDs, and the adapter maps them. A class or delegate among the types is error VGM0001. See [Migrate from NSubstitute](../guide/migrate-from-nsubstitute.md#mock-several-interfaces). |
 | Strict mode | Later |
 
 ## Use from other frameworks

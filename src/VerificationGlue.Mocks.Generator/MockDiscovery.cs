@@ -53,13 +53,13 @@ internal static class MockDiscovery
             null => null,
         };
 
-    /// <summary>A syntax check for <c>Mock.Of&lt;T&gt;(...)</c>, written with or without the class name.</summary>
+    /// <summary>A syntax check for <c>Mock.Of&lt;T&gt;(...)</c> and <c>Mock.Of&lt;T1, T2&gt;()</c>, written with or without the class name.</summary>
     public static bool IsMockOfSyntax(SyntaxNode node) =>
         node is InvocationExpressionSyntax invocation &&
         invocation.Expression switch
         {
-            MemberAccessExpressionSyntax { Name: GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: 1 } } => true,
-            GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: 1 } => true,
+            MemberAccessExpressionSyntax { Name: GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: >= 1 and <= 3 } } => true,
+            GenericNameSyntax { Identifier.ValueText: "Of", TypeArgumentList.Arguments.Count: >= 1 and <= 3 } => true,
             _ => false,
         };
 
@@ -76,6 +76,10 @@ internal static class MockDiscovery
     /// <summary>True for <c>Mock.Of&lt;T&gt;()</c> and its overloads that take options and constructor arguments.</summary>
     public static bool IsMockOf(IMethodSymbol method) =>
         method is { Name: "Of", TypeArguments.Length: 1 } && IsRuntimeType(method.ContainingType, "Mock");
+
+    /// <summary>True for <c>Mock.Of&lt;T1, T2&gt;()</c> and <c>Mock.Of&lt;T1, T2, T3&gt;()</c>, which create one mock of several interfaces.</summary>
+    public static bool IsMockOfSeveral(IMethodSymbol method) =>
+        method is { Name: "Of", TypeArguments.Length: 2 or 3 } && IsRuntimeType(method.ContainingType, "Mock");
 
     public static ArgKind? ArgKindOf(IMethodSymbol method)
     {

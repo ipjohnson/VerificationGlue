@@ -21,7 +21,11 @@ internal sealed class MockModelBuilder
     private readonly Compilation _compilation;
     private readonly TypeConversion _types;
     private readonly List<MockMemberModel> _members = new();
+
+    /// <summary>The interface that declares each member of <see cref="_members"/>, or null for a member of a class or a delegate.</summary>
+    private readonly List<INamedTypeSymbol?> _contracts = new();
     private readonly List<DiagnosticModel> _diagnostics = new();
+    private INamedTypeSymbol? _contract;
     private string _typeName = "";
     private int _nextId;
     private bool _needsUnsafe;
@@ -86,16 +90,7 @@ internal sealed class MockModelBuilder
             }
         }
 
-        if (refusal == null && _types.Unwritable is { } unwritable)
-        {
-            refusal = $"'{unwritable.ToDisplayString(MessageFormat)}' is nested in a generic type whose type arguments come from an extern-aliased assembly, and the generator cannot write its name";
-        }
-
-        if (refusal == null && _needsUnsafe && _compilation.Options is CSharpCompilationOptions { AllowUnsafe: false })
-        {
-            refusal = "it has members with pointer types, which need AllowUnsafeBlocks in the project";
-        }
-
+        refusal ??= WritingRefusal();
         if (refusal != null)
         {
             return new MockModel(
@@ -134,6 +129,172 @@ internal sealed class MockModelBuilder
             isClass && HasRequiredMembers(type),
             isDelegate);
     }
+
+    /// <summary>The reason the generated file cannot be written, found after the members are added, or null.</summary>
+    private string? WritingRefusal()
+    {
+        if (_types.Unwritable is { } unwritable)
+        {
+            return $"'{unwritable.ToDisplayString(MessageFormat)}' is nested in a generic type whose type arguments come from an extern-aliased assembly, and the generator cannot write its name";
+        }
+
+        return _needsUnsafe && _compilation.Options is CSharpCompilationOptions { AllowUnsafe: false }
+            ? "it has members with pointer types, which need AllowUnsafeBlocks in the project"
+            : null;
+    }
+
+    /// <summary>
+    /// Builds the model of one mock that implements each of <paramref name="types"/>, for
+    /// <c>Mock.Of&lt;T1, T2&gt;()</c> and <c>Mock.Of&lt;T1, T2, T3&gt;()</c>. The mock implements each
+    /// member of the interfaces and their base interfaces once. It is refused when a type is not an
+    /// interface or when the mock of one of the types alone is refused.
+    /// </summary>
+    public static MockModel BuildCombined(IReadOnlyList<INamedTypeSymbol> types, Compilation compilation) =>
+        new MockModelBuilder(compilation).RunCombined(types);
+
+    /// <summary>
+    /// The reason <paramref name="types"/> cannot share one mock because one of them is not an
+    /// interface, or null. A type that could not be found is left to the refusal of its own mock.
+    /// </summary>
+    public static string? CombinationRefusal(IEnumerable<INamedTypeSymbol> types)
+    {
+        foreach (var type in types)
+        {
+            var kind = type.TypeKind switch
+            {
+                TypeKind.Interface or TypeKind.Error => null,
+                TypeKind.Class => "a class",
+                TypeKind.Delegate => "a delegate",
+                TypeKind.Struct => "a struct",
+                _ => "not an interface",
+            };
+            if (kind != null)
+            {
+                return $"one mock of several types implements only interfaces, and '{type.ToDisplayString(MessageFormat)}' is {kind}";
+            }
+        }
+
+        return null;
+    }
+
+    private MockModel RunCombined(IReadOnlyList<INamedTypeSymbol> types)
+    {
+        _typeName = string.Join(", ", types.Select(type => type.ToDisplayString(MessageFormat)));
+        var mockName = string.Join("_And_", types.Select(type => BaseName(MockName(type)))) + "_Mock";
+        var typeDefinition = _types.Convert(types[0]);
+        var otherTypes = types.Skip(1).Select(_types.Convert).ToArray();
+
+        var refusal = CombinationRefusal(types);
+        var singles = new List<MockModelBuilder>();
+        foreach (var type in types)
+        {
+            if (refusal != null)
+            {
+                break;
+            }
+
+            var single = new MockModelBuilder(_compilation);
+            var model = single.Run(type);
+            refusal = model.IsRefused ? model.Diagnostics[0].Arguments[1] : null;
+            singles.Add(single);
+        }
+
+        var contracts = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        foreach (var contract in types.SelectMany(type => new[] { type }.Concat(type.AllInterfaces)))
+        {
+            if (refusal != null)
+            {
+                break;
+            }
+
+            if (contracts.Add(contract))
+            {
+                refusal = AddMembers(contract);
+            }
+        }
+
+        refusal ??= WritingRefusal();
+        if (refusal != null)
+        {
+            return new MockModel(
+                _typeName,
+                mockName,
+                typeDefinition,
+                default,
+                default,
+                default,
+                new[] { new DiagnosticModel(MockDiagnostics.TypeCannotBeMocked.Id, new[] { _typeName, refusal }) },
+                OtherTypes: otherTypes);
+        }
+
+        foreach (var contract in contracts)
+        {
+            Track(contract);
+        }
+
+        var surfaceIds = new List<SurfaceIdsModel>();
+        for (var i = 0; i < types.Count; i++)
+        {
+            var name = MockName(types[i]);
+            if (surfaceIds.All(surface => surface.MockName != name))
+            {
+                surfaceIds.Add(new SurfaceIdsModel(name, SurfaceIds(singles[i])));
+            }
+        }
+
+        return new MockModel(
+            _typeName,
+            mockName,
+            typeDefinition,
+            default,
+            _types.UsedAliases.ToArray(),
+            _members.ToArray(),
+            _diagnostics.ToArray(),
+            _obsolete,
+            OtherTypes: otherTypes,
+            SurfaceIds: surfaceIds.ToArray());
+    }
+
+    /// <summary>
+    /// At each member ID of the mock <paramref name="single"/> built, the ID of the same member in
+    /// this mock. Both add the members of one interface in the same order, so the member at the same
+    /// position among those its interface declares is the same member.
+    /// </summary>
+    private EquatableArray<int> SurfaceIds(MockModelBuilder single)
+    {
+        var byContract = new Dictionary<INamedTypeSymbol, List<MockMemberModel>>(SymbolEqualityComparer.Default);
+        for (var i = 0; i < _members.Count; i++)
+        {
+            if (!byContract.TryGetValue(_contracts[i]!, out var list))
+            {
+                byContract[_contracts[i]!] = list = new List<MockMemberModel>();
+            }
+
+            list.Add(_members[i]);
+        }
+
+        var ids = new int[single._nextId];
+        var positions = new Dictionary<INamedTypeSymbol, int>(SymbolEqualityComparer.Default);
+        for (var i = 0; i < single._members.Count; i++)
+        {
+            var contract = single._contracts[i]!;
+            positions.TryGetValue(contract, out var position);
+            positions[contract] = position + 1;
+
+            var member = single._members[i];
+            var same = byContract[contract][position];
+            ids[member.Id] = same.Id;
+            if (member.Kind != MemberKind.Method)
+            {
+                ids[member.Id + 1] = same.Id + 1;
+            }
+        }
+
+        return ids;
+    }
+
+    private static string BaseName(string mockName) =>
+        mockName.EndsWith("_Mock", System.StringComparison.Ordinal) ? mockName.Substring(0, mockName.Length - "_Mock".Length) : mockName;
 
     /// <summary>
     /// Adds the members a class mock overrides: each instance member of the class and its base classes
@@ -389,6 +550,7 @@ internal sealed class MockModelBuilder
     private string? AddMembers(INamedTypeSymbol contract)
     {
         var contractDefinition = _types.Convert(contract);
+        _contract = contract;
 
         foreach (var member in contract.GetMembers())
         {
@@ -580,6 +742,7 @@ internal sealed class MockModelBuilder
 
         _needsUnsafe |= member.IsUnsafe;
         _members.Add(member);
+        _contracts.Add(_contract);
         if (member.Unsupported != null)
         {
             _diagnostics.Add(new DiagnosticModel(
