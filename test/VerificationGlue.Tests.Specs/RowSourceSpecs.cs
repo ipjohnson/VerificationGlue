@@ -12,6 +12,7 @@ public class RowSourceSpecs
     private const string Bills = "Fixture.RowSourceTests.Bills(Fixture.Customer)";
     private const string Pays = "Fixture.RowSourceTests.Pays(Fixture.Payment)";
     private const string Packs = "Fixture.RowSourceTests.Packs(System.String)";
+    private const string Stocks = "Fixture.RowSourceTests.Stocks(System.Int32,System.String)";
 
     /// <summary>The row IDs of each test, the first row first. The fixture fails the first row on its first attempt.</summary>
     private static readonly Dictionary<string, string[]> Rows = new()
@@ -20,6 +21,7 @@ public class RowSourceSpecs
         ["customers"] = [Bills + "#key(\"ann\")", Bills + "#key(\"bob\")", Bills + "#key(\"cy\")"],
         ["payments"] = [Pays + "#index(0)", Pays + "#index(1)"],
         ["literal"] = [Packs + "#row(System.String:\"gift\")", Packs + "#row(System.String:\"box\")"],
+        ["shared"] = [Stocks + "#row(System.Int32:11,System.String:\"cup\")", Stocks + "#row(System.Int32:12,System.String:\"jug\")"],
     };
 
     /// <summary>The value each test logs for its first row.</summary>
@@ -29,11 +31,13 @@ public class RowSourceSpecs
         ["customers"] = "ann",
         ["payments"] = "card",
         ["literal"] = "gift",
+        ["shared"] = "11 cup",
     };
 
     [Theory]
     [InlineData("orders")]
     [InlineData("customers")]
+    [InlineData("shared")]
     public void A_uid_filter_selects_the_same_row_after_the_source_reorders(string source)
     {
         var (result, log) = Run(source + "=reorder", from: 1, failFirst: false, "--filter-uid", Rows[source][0]);
@@ -48,6 +52,7 @@ public class RowSourceSpecs
     [InlineData("customers", "reorder")]
     [InlineData("payments", null)]
     [InlineData("literal", null)]
+    [InlineData("shared", "reorder")]
     public void A_fresh_process_retry_runs_the_intended_row(string source, string? mode)
     {
         var (result, log) = Run(mode is null ? null : source + "=" + mode, from: 2, failFirst: true, [.. Filter(source), "--retry-failed-tests", "2"]);
@@ -96,6 +101,7 @@ public class RowSourceSpecs
         { "customers", "unkeyed", $"Row 0 of the data source CustomersAttribute of {Bills} has a value that is not a primitive, a string or an enum, and the row has no TestRow.Key." },
         { "orders", "throw", $"The data source [RowSource(\"Orders\")] of {Ships} threw while it listed its rows: The orders source is offline." },
         { "orders", "empty", $"The data source [RowSource(\"Orders\")] of {Ships} gave no rows." },
+        { "shared", "throw", $"The data source [RowSource(\"Above\", 10, MemberType = typeof(Fixture.SharedSources))] of {Stocks} threw while it listed its rows: The shared source is offline." },
     };
 
     private static (ProcessResult Result, string[] Log) Run(string? mode, int from, bool failFirst, params string[] arguments)

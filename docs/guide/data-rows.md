@@ -77,7 +77,7 @@ Only that row runs. Its container is built and disposed, and the other rows buil
 
 ## Rows from a member
 
-`[RowSource(nameof(Member))]` takes the rows from a static member of the test class. The member is a method without parameters, a property or a field. It returns `IEnumerable<T>` or `IAsyncEnumerable<T>`, where `T` is a tuple of the values of the method's first parameters:
+`[RowSource(nameof(Member))]` takes the rows from a static member of the test class. The member is a method, a property or a field. A method takes no arguments unless the attribute passes them, as [the next section](#rows-from-another-type-with-arguments) shows. The member returns `IEnumerable<T>` or `IAsyncEnumerable<T>`, where `T` is a tuple of the values of the method's first parameters:
 
 <!-- snippet: tests-row-source -->
 <a id='snippet-tests-row-source'></a>
@@ -98,6 +98,45 @@ public void Order_totals(int qty, int price, int expected) => Verify(Pricing.Tot
 The runner reads the member at discovery, and each row is its own test, as with `[Row]`. The generator writes a typed call to the member, so the call needs no reflection. A member with a single value per row can return `IEnumerable<int>` or any other element type instead of a tuple.
 
 Each tuple value must convert to its parameter type without a cast. A member that is missing, is not static, is private, or returns rows that do not fit the method fails the build with [VGT0005](../diagnostics/VGT0005.md).
+
+## Rows from another type, with arguments
+
+Set `MemberType` to take the rows from a static member of another type, so several test classes can share one set of rows. Arguments after the member name go to the member, which must then be a method:
+
+<!-- snippet: tests-row-source-shared -->
+<a id='snippet-tests-row-source-shared'></a>
+```cs
+public static class OrderCases
+{
+    public static IEnumerable<(int Qty, int Price)> Above(int minimum) =>
+    [
+        (minimum + 1, 3),
+        (minimum * 2, 2),
+    ];
+}
+
+public partial class InvoiceTests
+{
+    [VerifyTest]
+    [RowSource(nameof(OrderCases.Above), 10, MemberType = typeof(OrderCases))]
+    public void Bills_large_orders(int qty, int price) => Verify(Pricing.Total(qty, price) > 30);
+}
+
+public partial class WarehouseTests
+{
+    [VerifyTest]
+    [RowSource(nameof(OrderCases.Above), 100, MemberType = typeof(OrderCases))]
+    public void Splits_bulk_orders(int qty, int price) => Verify(qty > 100);
+}
+```
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L57-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-shared' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Each class gets its own rows: `Bills_large_orders` runs with `Above(10)`, and `Splits_bulk_orders` runs with `Above(100)`. The type can be a static class. The generator writes a typed call such as `OrderCases.Above(10)`, so the call needs no reflection and works under Native AOT.
+
+The rules for the member are those of a member of the test class. The generated code must be able to call it, so a member of another type is `public` or `internal`, and a member of another assembly is `public`. Each argument must convert to its parameter without a cast, as a `[Row]` value does. A method with optional parameters can take fewer arguments, and the generator picks the first overload that takes the arguments. Arguments are constants, because C# accepts nothing else in an attribute. A source that needs other values is a [data source attribute](#rows-from-a-data-source-attribute).
+
+The arguments are not part of a row's test ID, which comes from the row's values or key as [Test IDs of runtime rows](#test-ids-of-runtime-rows) describes. Two sources of one method that give equal rows give identical rows, which get `#2`. A message about a failing source names the attribute with its arguments and its type, such as `[RowSource("Above", 10, MemberType = typeof(TestsDataRows.OrderCases))]`.
 
 ## Rows from a data source attribute
 
@@ -120,7 +159,7 @@ public sealed class CustomersAttribute : Attribute, ITestDataSource
     }
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L64-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L89-L103' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Put the attribute on a test method:

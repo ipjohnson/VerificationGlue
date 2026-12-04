@@ -10,21 +10,38 @@ using System.Threading.Tasks;
 namespace VerificationGlue.Tests;
 
 /// <summary>
-/// Takes the rows of a <c>[VerifyTest]</c> method from a static member of the test class. The member is a
-/// method without parameters, a property or a field that returns <c>IEnumerable&lt;T&gt;</c> or
-/// <c>IAsyncEnumerable&lt;T&gt;</c>, where <c>T</c> is a tuple of the values of the method's first
-/// parameters, or the value of the first parameter. The rows are read at discovery, and each row is its
-/// own test. A missing member, or one with the wrong shape, fails the build with VGT0005.
+/// Takes the rows of a <c>[VerifyTest]</c> method from a static member of the test class, or of
+/// <see cref="MemberType"/> when it is set. The member is a method, a property or a field that returns
+/// <c>IEnumerable&lt;T&gt;</c> or <c>IAsyncEnumerable&lt;T&gt;</c>, where <c>T</c> is a tuple of the values
+/// of the method's first parameters, or the value of the first parameter. A method receives the
+/// attribute's arguments. The generator writes a typed call to the member, so the member must be one
+/// that the generated code can call. The rows are read at discovery, and each row is its own test. A
+/// missing member, one with the wrong shape, or arguments that the member does not take fail the build
+/// with VGT0005.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
 public sealed class RowSourceAttribute : Attribute
 {
-    /// <summary>Takes the rows from <paramref name="memberName"/>.</summary>
+    /// <summary>Takes the rows from <paramref name="memberName"/>, called with <paramref name="arguments"/>.</summary>
     /// <param name="memberName">The member, written as <c>nameof(Member)</c>.</param>
-    public RowSourceAttribute(string memberName) => MemberName = memberName;
+    /// <param name="arguments">The arguments of the member, which must then be a method.</param>
+    public RowSourceAttribute(string memberName, params object?[]? arguments)
+    {
+        MemberName = memberName;
+        Arguments = arguments ?? [null];
+    }
 
     /// <summary>The static member that returns the rows.</summary>
     public string MemberName { get; }
+
+    /// <summary>The arguments that the generated call passes to the member. Empty for a property or a field.</summary>
+    public IReadOnlyList<object?> Arguments { get; }
+
+    /// <summary>
+    /// The type that declares <see cref="MemberName"/>, so several test classes can share one set of rows.
+    /// Null for the test class.
+    /// </summary>
+    public Type? MemberType { get; set; }
 
     /// <summary>
     /// Declares that the member returns the same rows in the same order in every process. A row whose
@@ -350,20 +367,20 @@ internal sealed class MemberRowSource<T>(string name, Func<IAsyncEnumerable<T>> 
 public static class TestDataSources
 {
     /// <summary>The rows of a <c>[RowSource]</c> member that returns <c>IEnumerable&lt;T&gt;</c>.</summary>
-    /// <param name="memberName">The member's name.</param>
+    /// <param name="name">The attribute as messages show it, such as <c>[RowSource("Orders")]</c>.</param>
     /// <param name="rows">Reads the member.</param>
     /// <param name="values">Converts a row to the values of the method's first parameters.</param>
     /// <param name="deterministicReplay">The <c>DeterministicReplay</c> of the attribute.</param>
-    public static ITestDataSource Member<T>(string memberName, Func<IEnumerable<T>> rows, Func<T, object?[]> values, bool deterministicReplay) =>
-        new MemberRowSource<T>(Name(memberName), () => ToAsync(rows()), values, deterministicReplay);
+    public static ITestDataSource Member<T>(string name, Func<IEnumerable<T>> rows, Func<T, object?[]> values, bool deterministicReplay) =>
+        new MemberRowSource<T>(name, () => ToAsync(rows()), values, deterministicReplay);
 
     /// <summary>The rows of a <c>[RowSource]</c> member that returns <c>IAsyncEnumerable&lt;T&gt;</c>.</summary>
-    /// <param name="memberName">The member's name.</param>
+    /// <param name="name">The attribute as messages show it, such as <c>[RowSource("Orders")]</c>.</param>
     /// <param name="rows">Reads the member.</param>
     /// <param name="values">Converts a row to the values of the method's first parameters.</param>
     /// <param name="deterministicReplay">The <c>DeterministicReplay</c> of the attribute.</param>
-    public static ITestDataSource AsyncMember<T>(string memberName, Func<IAsyncEnumerable<T>> rows, Func<T, object?[]> values, bool deterministicReplay) =>
-        new MemberRowSource<T>(Name(memberName), rows, values, deterministicReplay);
+    public static ITestDataSource AsyncMember<T>(string name, Func<IAsyncEnumerable<T>> rows, Func<T, object?[]> values, bool deterministicReplay) =>
+        new MemberRowSource<T>(name, rows, values, deterministicReplay);
 
     /// <summary>
     /// <paramref name="members"/>, then the attributes of <paramref name="test"/>'s method that implement
@@ -373,8 +390,6 @@ public static class TestDataSources
     /// <param name="members">The <c>[RowSource]</c> members.</param>
     public static IReadOnlyList<ITestDataSource> With(TestDescriptor test, params ITestDataSource[] members) =>
         [.. members, .. test.CreateMethodAttributes().OfType<ITestDataSource>()];
-
-    private static string Name(string memberName) => "[RowSource(\"" + memberName + "\")]";
 
     private static async IAsyncEnumerable<T> ToAsync<T>(IEnumerable<T> rows, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {

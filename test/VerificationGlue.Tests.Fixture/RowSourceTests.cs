@@ -71,6 +71,12 @@ public sealed class CustomersAttribute : Attribute, ITestDataSource
     }
 }
 
+/// <summary>Rows that a test class reads with <c>MemberType</c>, from a method that takes the attribute's arguments.</summary>
+public static class SharedSources
+{
+    public static IEnumerable<(int Qty, string Item)> Above(int minimum) => Sources.Read("shared", [(minimum + 1, "cup"), (minimum + 2, "jug")], out _);
+}
+
 public partial class RowSourceTests
 {
     public static IEnumerable<(int Qty, string Item)> Orders() => Sources.Read("orders", [(1, "pen"), (2, "ink"), (3, "pad")], out _);
@@ -88,6 +94,10 @@ public partial class RowSourceTests
     [VerifyTest]
     [RowSource(nameof(Payments), DeterministicReplay = true)]
     public void Pays(Payment payment) => Sources.Ran("payments", payment.Method, payment.Method == "card");
+
+    [VerifyTest]
+    [RowSource(nameof(SharedSources.Above), 10, MemberType = typeof(SharedSources))]
+    public void Stocks(int qty, string item) => Sources.Ran("shared", $"{qty} {item}", qty == 11);
 
     [VerifyTest]
     [Row("gift")]

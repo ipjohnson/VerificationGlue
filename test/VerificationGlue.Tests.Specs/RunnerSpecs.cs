@@ -51,6 +51,8 @@ public class RunnerSpecs
         "Bills(customer: Customer { Name = cy, Total = 9 })",
         "Pays(payment: Payment { Method = card, Amount = 10 })",
         "Pays(payment: Payment { Method = cash, Amount = 20 })",
+        "Stocks(qty: 11, item: \"cup\")",
+        "Stocks(qty: 12, item: \"jug\")",
         "Packs(label: \"gift\")",
         "Packs(label: \"box\")",
         "Database_first",

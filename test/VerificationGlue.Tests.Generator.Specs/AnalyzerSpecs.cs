@@ -352,21 +352,51 @@ public class AnalyzerSpecs
     [Row("[RowSource(\"\")]", "names no member")]
     [Row("[RowSource(nameof(Instance))]", "names 'Instance', which is not static")]
     [Row("[RowSource(nameof(Hidden))]", "names 'Hidden', which is private, so the generated registration cannot read it")]
-    [Row("[RowSource(nameof(Filtered))]", "names the method 'Filtered', which has parameters or type parameters")]
+    [Row("[RowSource(nameof(Filtered))]", "names the method 'Filtered', which needs 1 argument, but the [RowSource] gives 0")]
+    [Row("[RowSource(nameof(Filtered), 1, 2)]", "names the method 'Filtered', which takes 1 argument, but the [RowSource] gives 2")]
+    [Row("[RowSource(nameof(Filtered), \"a\")]", "names the method 'Filtered', but the [RowSource] gives \"a\" (string) for the parameter 'min' of type int")]
+    [Row("[RowSource(nameof(Generic))]", "names the method 'Generic', which has type parameters")]
+    [Row("[RowSource(nameof(Counted), 1)]", "names the method 'Counted', which has a ref, out or in parameter")]
+    [Row("[RowSource(nameof(Between), 1.5)]", "names the method 'Between', which has no overload that takes (1.5)")]
+    [Row("[RowSource(nameof(Words), 1)]", "names the field 'Words' and gives it arguments, which only a method takes")]
     [Row("[RowSource(nameof(Count))]", "names 'Count', which returns int, not IEnumerable<T> or IAsyncEnumerable<T> of the row values")]
     [Row("[RowSource(nameof(Words))]", "names 'Words', whose rows give string for the parameter 'qty' of type int")]
     [Row("[RowSource(nameof(Longs))]", "names 'Longs', whose rows give long for the parameter 'qty' of type int")]
     [Row("[RowSource(nameof(Triples))]", "names 'Triples', whose rows have 3 values, but the method has 2 parameters")]
+    [Row("[RowSource(\"Missing\", MemberType = typeof(OrderCases))]", "names 'Missing', which is not a method, property or field of OrderCases")]
+    [Row("[RowSource(\"Hidden\", MemberType = typeof(OrderCases))]", "names 'Hidden', which is private, so the generated registration cannot read it")]
+    [Row("[RowSource(\"Guarded\", MemberType = typeof(OrderCases))]", "names 'Guarded', which is protected, so the generated registration cannot read it")]
+    [Row("[RowSource(nameof(OrderCases.Reader), MemberType = typeof(OrderCases))]", "names 'Reader', which is private, so the generated registration cannot read it")]
+    [Row("[RowSource(nameof(OrderCases.Above), \"a\", MemberType = typeof(OrderCases))]", "names the method 'Above', but the [RowSource] gives \"a\" (string) for the parameter 'min' of type int")]
+    [Row("[RowSource(\"Length\", MemberType = typeof(int[]))]", "names a member of int[], which is not a class, struct or interface")]
+    [Row("[RowSource(\"Rows\", MemberType = typeof(Cases<>))]", "names a member of Cases<>, which is an open generic type")]
     public async Task A_row_source_that_is_missing_or_has_the_wrong_shape_reports_VGT0005(string source, string reason, CancellationToken cancellationToken)
     {
         var diagnostics = await Analyze($$"""
             using VerificationGlue.Tests;
+
+            public class OrderCases
+            {
+                private static IEnumerable<int> Hidden => [1];
+                protected static IEnumerable<int> Guarded => [1];
+                public static IEnumerable<int> Reader { private get => [1]; set { } }
+                public static IEnumerable<int> Above(int min) => [min];
+            }
+
+            public static class Cases<T>
+            {
+                public static IEnumerable<T> Rows => [];
+            }
 
             public partial class OrderTests
             {
                 public IEnumerable<int> Instance => [1];
                 private static IEnumerable<int> Hidden => [1];
                 public static IEnumerable<int> Filtered(int min) => [min];
+                public static IEnumerable<T> Generic<T>() => [];
+                public static IEnumerable<int> Counted(ref int count) => [count];
+                public static IEnumerable<int> Between(int low, int high) => [low, high];
+                public static IEnumerable<int> Between(string range) => [range.Length];
                 public static int Count => 1;
                 public static string[] Words = ["a"];
                 public static IEnumerable<long> Longs() => [1L];
@@ -386,6 +416,56 @@ public class AnalyzerSpecs
     }
 
     [VerifyTest]
+    public async Task A_row_source_in_a_type_that_the_registration_cannot_reach_reports_VGT0005()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                private static class Secret
+                {
+                    public static IEnumerable<int> Rows => [1];
+                }
+
+                [VerifyTest]
+                [RowSource(nameof(Secret.Rows), MemberType = typeof(Secret))]
+                public void Totals(int qty) { }
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "VGT0005");
+        Assert.Equal("The [RowSource] on 'Totals' names a member of OrderTests.Secret, which the generated registration cannot reach, so its rows are not registered", diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public async Task A_row_source_that_is_internal_to_another_assembly_reports_VGT0005()
+    {
+        var library = Library("""
+            namespace Catalog;
+
+            public static class Rows
+            {
+                internal static System.Collections.Generic.IEnumerable<int> Sizes => new[] { 1 };
+            }
+            """, "Catalog");
+
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                [RowSource("Sizes", MemberType = typeof(Catalog.Rows))]
+                public void Totals(int qty) { }
+            }
+            """, library);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("The [RowSource] on 'Totals' names 'Sizes', which is not a method, property or field of Catalog.Rows, so its rows are not registered", diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
     public async Task Row_sources_with_rows_that_match_their_parameters_report_nothing()
     {
         var diagnostics = await Analyze("""
@@ -396,17 +476,37 @@ public class AnalyzerSpecs
                 public static IEnumerable<int> Inherited() => [1];
             }
 
+            public class SharedRows : Rows
+            {
+                public static IEnumerable<(int, long)> Orders => [(1, 2)];
+                internal static IEnumerable<int> Above(int min, string label = "") => [min + 1];
+                public static IEnumerable<int> Above(string min) => [min.Length];
+            }
+
+            public static class StaticRows
+            {
+                public static IEnumerable<int> Sizes => [1];
+            }
+
             public partial class OrderTests : Rows
             {
                 public static (int, long)[] Pairs = [(1, 2)];
                 internal static IEnumerable<(short Qty, int Price)> Narrow => [(1, 2)];
                 public static async IAsyncEnumerable<(int, long)> Later() { await Task.Yield(); yield return (1, 2); }
+                public static IEnumerable<int> Between(long low, decimal high) => [(int)low];
 
                 [VerifyTest]
                 [RowSource(nameof(Pairs))]
                 [RowSource(nameof(Narrow), DeterministicReplay = true)]
                 [RowSource(nameof(Later))]
                 [RowSource(nameof(Inherited))]
+                [RowSource(nameof(Between), 1, 2)]
+                [RowSource(nameof(SharedRows.Orders), MemberType = typeof(SharedRows))]
+                [RowSource(nameof(SharedRows.Inherited), MemberType = typeof(SharedRows))]
+                [RowSource(nameof(SharedRows.Above), 1, MemberType = typeof(SharedRows))]
+                [RowSource(nameof(SharedRows.Above), "a", MemberType = typeof(SharedRows))]
+                [RowSource(nameof(SharedRows.Above), 1, null, MemberType = typeof(SharedRows))]
+                [RowSource(nameof(StaticRows.Sizes), MemberType = typeof(StaticRows))]
                 public void Totals(int qty, long price) { }
             }
             """);
