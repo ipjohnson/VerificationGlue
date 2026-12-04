@@ -39,6 +39,7 @@
     <Project Path="samples/MocksInXunit/MocksInXunit.csproj" />
     <Project Path="samples/ModulesShop/ModulesShop.csproj" />
     <Project Path="samples/MutationShop/MutationShop.csproj" />
+    <Project Path="samples/OrdersApi/OrdersApi.csproj" />
     <Project Path="samples/RewriteOff/RewriteOff.csproj" />
     <Project Path="samples/Shop/Shop.csproj" />
     <Project Path="samples/ShopApi/ShopApi.csproj" />
@@ -54,6 +55,7 @@
     <Project Path="samples/TestsModuleContainers/TestsModuleContainers.csproj" />
     <Project Path="samples/TestsModuleContainersRuntime/TestsModuleContainersRuntime.csproj" />
     <Project Path="samples/TestsMutation/TestsMutation.csproj" />
+    <Project Path="samples/TestsPools/TestsPools.csproj" />
     <Project Path="samples/TestsScheduling/TestsScheduling.csproj" />
     <Project Path="samples/TestsSkipping/TestsSkipping.csproj" />
     <Project Path="samples/TestsSkippingConditions/TestsSkippingConditions.csproj" />

@@ -39,6 +39,7 @@
 - [Parameters and where they come from](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-parameters.md): the order the runner resolves parameters in.
 - [Containers and scopes](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/containers-and-scopes.md): `[Container<T>]`, scopes and mocks that replace services.
 - [Share a fixture across tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/share-a-fixture-across-tests.md): `ITestFixture<TSelf>`, `[Fixture<T>]`, its scopes, how a bootstrap or an app reads it, and `[Pool<T>]` with `[Lease<T>]`.
+- [Lease a database for each app test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/lease-a-database-for-each-app-test.md): a pool of databases whose `Configure` points the app or container of each test at the one it leased, with a setting or an override.
 - [Control time in a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/control-time-in-a-test.md): `[Fake<TService>]`, `FakeTimeProvider` in an app, and what a fake clock does not reach.
 - [Data rows](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/data-rows.md): `[Row]`, `[RowSource]`, `ITestDataSource` and row IDs.
 - [Scheduling groups and resources](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/scheduling-groups-and-resources.md): `[ScheduleGroup]`, `[Resource]`, `[RunAfter]` and `--vg-max-parallel`.

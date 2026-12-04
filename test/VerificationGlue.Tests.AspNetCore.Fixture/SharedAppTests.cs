@@ -97,7 +97,8 @@ public partial class OtherSharedAssemblyTests
 
 /// <summary>
 /// Writes which app and which client each test reached, and when each app stopped, to the file that
-/// VG_ASPNET_FIXTURE_LOG names. Apps and clients get a number the first time a test sees them.
+/// VG_ASPNET_FIXTURE_LOG names. Apps and clients get a number the first time a test sees them. The tests in
+/// LeaseTests.cs write when they begin and end with a leased instance.
 /// </summary>
 public static class AppLog
 {
@@ -132,7 +133,7 @@ public static class AppLog
         }
     }
 
-    private static void Write(string line)
+    public static void Write(string line)
     {
         if (s_path is not null)
         {
