@@ -329,9 +329,58 @@ The runner never selects different data in place of a row it cannot find. A sour
 
 The test method is then reported once, under its own test ID, as failed with the reason. `--list-tests` exits with code 2. A run selects this failed result when it filters on any of the method's row IDs, so a retry whose source fails in the fresh process reports the failure and runs no row.
 
+## Generic tests
+
+A generic test method runs once for each set of type arguments its rows give it. The generator infers the type arguments of each `[Row]` from its values, as C# infers them for a call with those values:
+
+<!-- snippet: tests-generic-method -->
+<a id='snippet-tests-generic-method'></a>
+```cs
+[VerifyTest]
+[Row(1, 2)]
+[Row("a", "b")]
+public void Swaps<T>(T left, T right)
+{
+    var (first, second) = (right, left);
+    Verify(Equals(first, right) && Equals(second, left));
+}
+```
+<sup><a href='/samples/TestsDataRows/GenericTests.cs#L8-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-generic-method' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The two rows close the method twice, as `Swaps<int>` and `Swaps<string>`. Each closed form is its own test, with the type arguments in its ID and its display name:
+
+```text
+TestsDataRows.SwapTests.Swaps<System.Int32>(T,T)#row(System.Int32:1,System.Int32:2)
+TestsDataRows.SwapTests.Swaps<System.String>(T,T)#row(System.String:"a",System.String:"b")
+```
+
+The parameter types in the ID stay as declared, with `T`. The display names are `Swaps<Int32>(left: 1, right: 2)` and `Swaps<String>(left: "a", right: "b")`. The registration calls each closed form directly, so generic tests run under Native AOT.
+
+When the values give several types for one type parameter, the generator picks the one that each of them converts to: `[Row(1, 2L)]` closes `Swaps<long>`. A row that infers no type argument, such as `[Row(null)]` for a `T` parameter, or that infers one that breaks a constraint, fails the build with [VGT0002](../diagnostics/VGT0002.md). The generator takes type arguments only from `[Row]` values. A generic method with `[Values]`, a `[RowSource]` or a data source attribute, or with a type parameter that no parameter uses, is not registered, and [VGT0004](../diagnostics/VGT0004.md) says why.
+
+A test of a generic class runs through each closed class that derives from it:
+
+<!-- snippet: tests-generic-class -->
+<a id='snippet-tests-generic-class'></a>
+```cs
+public abstract partial class ParserTests<T>
+    where T : IParsable<T>
+{
+    [VerifyTest]
+    public void Parses_seven() => Verify(T.Parse("7", null).ToString() == "7");
+}
+
+public partial class Int32ParserTests : ParserTests<int>;
+```
+<sup><a href='/samples/TestsDataRows/GenericTests.cs#L20-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-generic-class' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Int32ParserTests` runs `Parses_seven` with `T` as `int`, under its own test ID `TestsDataRows.Int32ParserTests.Parses_seven()`. A generic class that no closed class derives from reports VGT0004. Checks in a generic method or in a generic class give [tier 2](tiers.md) messages, because tier 3 does not copy generic code.
+
 ## Display names
 
-The default name is the method name followed by each row value with its parameter name. Strings and characters are in quotes, enums have their type name, and numbers use the invariant culture. A test without rows shows the method name. A class row follows in square brackets, with the constructor's parameter names.
+The default name is the method name followed by each row value with its parameter name. A generic method's type arguments follow its name. Strings and characters are in quotes, enums have their type name, and numbers use the invariant culture. A test without rows shows the method name. A class row follows in square brackets, with the constructor's parameter names.
 
 To write other names, add an `ITestNameFormatter` with `[NameFormatter<T>]`. [Extending VerificationGlue.Tests](extending.md#name-formatters) shows one. A row's `DisplayName` wins over the formatter for that row. A formatter gets the class row in `TestNameContext.ClassArguments`, `ConstructorParameters` and `ClassDisplayName`, and `DefaultNameFormatter.FormatClassRow` writes the square brackets. A formatter that leaves the class row out gives the tests of two class rows the same display name. The display name never changes the test ID.
 

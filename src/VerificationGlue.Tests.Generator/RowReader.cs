@@ -13,9 +13,10 @@ namespace VerificationGlue.Tests.Generator;
 /// match the method (VGT0002). A row with the values of another row and a different <c>DisplayName</c>,
 /// <c>Skip</c> or <c>Traits</c> is not registered, and <see cref="SharedUid"/> holds the test ID that the rows
 /// share (VGT0001). <see cref="Attribute"/> is the <c>[Row]</c>, the <c>[Values]</c> that does not match, or
-/// the first <c>[Values]</c> of the method for a combination.
+/// the first <c>[Values]</c> of the method for a combination. <see cref="Closed"/> is the closed form of a generic
+/// method that the row's values give it, and null for a method that is not generic or a row that does not match.
 /// </summary>
-internal sealed record RowResult(AttributeData Attribute, RowModel? Row, string? Error, string? SharedUid = null);
+internal sealed record RowResult(AttributeData Attribute, RowModel? Row, string? Error, string? SharedUid = null, IMethodSymbol? Closed = null);
 
 /// <summary>
 /// Reads the <c>[Row]</c> attributes and the <c>[Values]</c> parameter attributes of a test method, and the
@@ -48,14 +49,28 @@ internal static class RowReader
     /// does not depend on the row's position, its <c>DisplayName</c>, its <c>Skip</c> or its <c>Traits</c>, and a
     /// combination has the ID of a <c>[Row]</c> with its values. The second and later copies of an identical row get
     /// <c>#2</c>, <c>#3</c> and so on. Rows with the same values and different metadata get a
-    /// <see cref="RowResult.SharedUid"/> instead, because their order alone would tell them apart.
+    /// <see cref="RowResult.SharedUid"/> instead, because their order alone would tell them apart. Each row of a
+    /// generic method closes it with the type arguments that its values infer, and its values convert to the
+    /// parameter types of that closed form.
     /// </summary>
     public static IReadOnlyList<RowResult> Read(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
         var rows = new RowCollector(TestDiscovery.Uid(method, testClass), "row");
         foreach (var attribute in method.GetAttributes().Where(IsLiteralRow))
         {
-            rows.Add(attribute, method.Parameters, "the method", compilation);
+            if (!method.IsGenericMethod)
+            {
+                rows.Add(attribute, method.Parameters, "the method", compilation);
+                continue;
+            }
+
+            if (Close(method, RowValues(attribute), compilation, out var closed) is { } error)
+            {
+                rows.Results.Add(new RowResult(attribute, null, error));
+                continue;
+            }
+
+            rows.Add(attribute, closed!.Parameters, "the method", compilation, closed, TestDiscovery.Uid(closed, testClass));
         }
 
         foreach (var (attribute, keys, arguments) in Combinations(method, compilation, rows.Results))
@@ -102,9 +117,134 @@ internal static class RowReader
     private static bool IsLiteralRow(AttributeData attribute) =>
         IsRow(attribute) && attribute.ConstructorArguments.Length == 1 && attribute.ConstructorArguments[0].Kind == TypedConstantKind.Array;
 
+    /// <summary>The values of a literal <c>[Row]</c>. A null array is one null value.</summary>
+    private static IReadOnlyList<TypedConstant?> RowValues(AttributeData attribute)
+    {
+        var array = attribute.ConstructorArguments[0];
+        return array.IsNull ? [null] : array.Values.Select(value => (TypedConstant?)value).ToArray();
+    }
+
     /// <summary>
-    /// The rows of one method or one class, with the occurrence count of each segment and the rows that share it.
-    /// <see cref="Prefix"/> is the test ID part that the segments follow, which a <see cref="RowResult.SharedUid"/> starts with.
+    /// The closed form of the generic <paramref name="method"/> that the values of one row give it. Each type
+    /// argument is inferred as C# infers it for a call with those values: from the type of each value whose
+    /// parameter's type uses the type parameter, and when the values give several types, the one type that each of
+    /// them converts to. A parameter of type <c>T?</c> takes <c>T</c> from a value type, and one of type <c>T[]</c>
+    /// takes it from the elements of an array. Returns why the values infer no type argument, or one that breaks a
+    /// constraint, or null.
+    /// </summary>
+    private static string? Close(IMethodSymbol method, IReadOnlyList<TypedConstant?> values, Compilation compilation, out IMethodSymbol? closed)
+    {
+        closed = null;
+        var candidates = method.TypeParameters.Select(_ => new List<ITypeSymbol>()).ToArray();
+        for (var i = 0; i < values.Count && i < method.Parameters.Length; i++)
+        {
+            if (values[i] is { IsNull: false, Kind: not TypedConstantKind.Error, Type: { } type })
+            {
+                Infer(method.Parameters[i].Type, type, candidates);
+            }
+        }
+
+        var arguments = new ITypeSymbol[candidates.Length];
+        foreach (var typeParameter in method.TypeParameters)
+        {
+            var found = candidates[typeParameter.Ordinal].Distinct<ITypeSymbol>(SymbolEqualityComparer.Default).ToList();
+            if (found.Count == 0)
+            {
+                return $"gives no value from which to infer the type argument {typeParameter.Name}";
+            }
+
+            var best = found.Where(candidate => found.All(other => compilation.ClassifyConversion(other, candidate) is { IsImplicit: true, IsUserDefined: false })).ToList();
+            if (best.Count != 1)
+            {
+                return $"gives values of the types {string.Join(" and ", found.Select(Display))} for the type argument {typeParameter.Name}, and none of these types takes the others";
+            }
+
+            arguments[typeParameter.Ordinal] = best[0];
+        }
+
+        foreach (var typeParameter in method.TypeParameters)
+        {
+            if (Unsatisfied(typeParameter, arguments, compilation) is { } constraint)
+            {
+                return $"infers {Display(arguments[typeParameter.Ordinal])} for the type argument {typeParameter.Name}, which breaks the constraint 'where {typeParameter.Name} : {constraint}'";
+            }
+        }
+
+        closed = method.Construct(arguments);
+        return null;
+    }
+
+    /// <summary>Adds <paramref name="value"/> to the candidates of each method type parameter that <paramref name="parameter"/> takes from it.</summary>
+    private static void Infer(ITypeSymbol parameter, ITypeSymbol value, List<ITypeSymbol>[] candidates)
+    {
+        switch (parameter)
+        {
+            case ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } typeParameter:
+                candidates[typeParameter.Ordinal].Add(value);
+                break;
+            case INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable when value.IsValueType:
+                Infer(nullable.TypeArguments[0], value, candidates);
+                break;
+            case IArrayTypeSymbol array when value is IArrayTypeSymbol valueArray && valueArray.Rank == array.Rank:
+                Infer(array.ElementType, valueArray.ElementType, candidates);
+                break;
+        }
+    }
+
+    /// <summary>The constraint of <paramref name="typeParameter"/> that its argument in <paramref name="arguments"/> breaks, as C# writes it, or null.</summary>
+    private static string? Unsatisfied(ITypeParameterSymbol typeParameter, ITypeSymbol[] arguments, Compilation compilation)
+    {
+        var argument = arguments[typeParameter.Ordinal];
+        var isNullable = argument is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T };
+        if (typeParameter.HasReferenceTypeConstraint && !argument.IsReferenceType)
+        {
+            return "class";
+        }
+
+        if (typeParameter.HasUnmanagedTypeConstraint && (!argument.IsUnmanagedType || isNullable))
+        {
+            return "unmanaged";
+        }
+
+        if (typeParameter.HasValueTypeConstraint && (!argument.IsValueType || isNullable))
+        {
+            return "struct";
+        }
+
+        if (typeParameter.HasConstructorConstraint && !argument.IsValueType &&
+            !(argument is INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false } type &&
+              type.InstanceConstructors.Any(constructor => constructor.Parameters.Length == 0 && constructor.DeclaredAccessibility == Accessibility.Public)))
+        {
+            return "new()";
+        }
+
+        foreach (var constraint in typeParameter.ConstraintTypes)
+        {
+            var conversion = compilation.ClassifyConversion(argument, Substitute(constraint, arguments, compilation));
+            if (!conversion.IsIdentity && !(conversion.IsImplicit && (conversion.IsReference || conversion.IsBoxing)))
+            {
+                return constraint.ToDisplayString();
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary><paramref name="type"/> with each method type parameter replaced by its argument in <paramref name="arguments"/>.</summary>
+    private static ITypeSymbol Substitute(ITypeSymbol type, ITypeSymbol[] arguments, Compilation compilation) =>
+        type switch
+        {
+            ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } typeParameter => arguments[typeParameter.Ordinal],
+            IArrayTypeSymbol array => compilation.CreateArrayTypeSymbol(Substitute(array.ElementType, arguments, compilation), array.Rank),
+            INamedTypeSymbol { IsGenericType: true } named =>
+                named.ConstructedFrom.Construct(named.TypeArguments.Select(argument => Substitute(argument, arguments, compilation)).ToArray()),
+            _ => type,
+        };
+
+    /// <summary>
+    /// The rows of one method or one class, with the occurrence count of each test ID and the rows that share it.
+    /// <c>prefix</c> is the test ID part that the segments follow, which a <see cref="RowResult.SharedUid"/> starts
+    /// with. A row of a generic method gives the test ID of its closed form instead.
     /// </summary>
     private sealed class RowCollector(string prefix, string segment)
     {
@@ -113,39 +253,41 @@ internal static class RowReader
 
         public List<RowResult> Results { get; } = [];
 
-        public string Prefix => prefix;
-
-        /// <summary>Adds the <c>[Row]</c> <paramref name="attribute"/>, whose values go to the first of <paramref name="parameters"/>.</summary>
-        public void Add(AttributeData attribute, IReadOnlyList<IParameterSymbol> parameters, string owner, Compilation compilation)
+        /// <summary>
+        /// Adds the <c>[Row]</c> <paramref name="attribute"/>, whose values go to the first of <paramref name="parameters"/>.
+        /// For a generic method, <paramref name="closed"/> is the closed form that the row runs and <paramref name="uid"/> its test ID.
+        /// </summary>
+        public void Add(AttributeData attribute, IReadOnlyList<IParameterSymbol> parameters, string owner, Compilation compilation, IMethodSymbol? closed = null, string? uid = null)
         {
-            var array = attribute.ConstructorArguments[0];
-            IReadOnlyList<TypedConstant?> values = array.IsNull ? [null] : array.Values.Select(value => (TypedConstant?)value).ToArray();
             var metadataError = ReadMetadata(attribute, out var displayName, out var skip, out var traits);
-            var error = Check(parameters, owner, values, compilation, out var keys, out var arguments) ?? metadataError;
+            var error = Check(parameters, owner, RowValues(attribute), compilation, out var keys, out var arguments) ?? metadataError;
             if (error is not null)
             {
                 Results.Add(new RowResult(attribute, null, error));
                 return;
             }
 
-            Add(attribute, keys, arguments, displayName, skip, traits);
+            Add(attribute, keys, arguments, displayName, skip, traits, closed, uid);
         }
 
-        public void Add(AttributeData attribute, IReadOnlyList<string> keys, IReadOnlyList<string> arguments, string? displayName, string? skip, EquatableArray<TraitModel> traits)
+        public void Add(
+            AttributeData attribute, IReadOnlyList<string> keys, IReadOnlyList<string> arguments, string? displayName, string? skip, EquatableArray<TraitModel> traits,
+            IMethodSymbol? closed = null, string? uid = null)
         {
             var key = "#" + segment + "(" + string.Join(",", keys) + ")";
-            var occurrence = _occurrences.TryGetValue(key, out var count) ? count + 1 : 1;
-            _occurrences[key] = occurrence;
+            var fullKey = (uid ?? prefix) + key;
+            var occurrence = _occurrences.TryGetValue(fullKey, out var count) ? count + 1 : 1;
+            _occurrences[fullKey] = occurrence;
             var row = new RowModel(
                 key + (occurrence > 1 ? "#" + occurrence.ToString(CultureInfo.InvariantCulture) : ""),
                 arguments.Select(argument => "(object?)(" + argument + ")").ToArray(),
                 displayName,
                 skip,
                 traits);
-            Results.Add(new RowResult(attribute, row, null));
-            if (!_identical.TryGetValue(key, out var identical))
+            Results.Add(new RowResult(attribute, row, null, null, closed));
+            if (!_identical.TryGetValue(fullKey, out var identical))
             {
-                _identical[key] = identical = [];
+                _identical[fullKey] = identical = [];
             }
 
             identical.Add(row);
@@ -160,7 +302,7 @@ internal static class RowReader
                 {
                     if (Results[i].Row is { } row && pair.Value.Contains(row))
                     {
-                        Results[i] = new RowResult(Results[i].Attribute, null, null, Prefix + pair.Key);
+                        Results[i] = new RowResult(Results[i].Attribute, null, null, pair.Key);
                     }
                 }
             }

@@ -46,10 +46,9 @@ public sealed class TestGenerator : IIncrementalGenerator
                 KnownTypes.VerifyTestAttribute,
                 static (node, _) => node is MethodDeclarationSyntax,
                 static (syntax, _) => syntax.TargetSymbol is IMethodSymbol method && TestDiscovery.WhyNotRunnable(method) is null && TestDiscovery.RunsOnDeclaringClass(method)
-                    ? TestDiscovery.Build(method, method.ContainingType, syntax.SemanticModel.Compilation)
-                    : null)
-            .Where(static entry => entry is not null)
-            .Select(static (entry, _) => entry!)
+                    ? (EquatableArray<TestEntry>)TestDiscovery.BuildAll(method, method.ContainingType, syntax.SemanticModel.Compilation)
+                    : (EquatableArray<TestEntry>)System.Array.Empty<TestEntry>())
+            .SelectMany(static (entries, _) => entries)
             .WithTrackingName(TestsStep);
 
         // A class whose base list names a class with tests registers them under its own name. Two parts of a
@@ -61,7 +60,7 @@ public sealed class TestGenerator : IIncrementalGenerator
                 static (syntax, cancellationToken) =>
                     syntax.SemanticModel.GetDeclaredSymbol(syntax.Node, cancellationToken) is INamedTypeSymbol type
                         ? (EquatableArray<TestEntry>)TestDiscovery.Inherited(type, syntax.SemanticModel.Compilation)
-                            .Select(method => TestDiscovery.Build(method, type, syntax.SemanticModel.Compilation))
+                            .SelectMany(method => TestDiscovery.BuildAll(method, type, syntax.SemanticModel.Compilation))
                             .ToArray()
                         : (EquatableArray<TestEntry>)System.Array.Empty<TestEntry>())
             .SelectMany(static (entries, _) => entries)

@@ -50,6 +50,10 @@ public class AnalyzerSpecs
     [VerifyTest]
     [Row("internal void M() { }", "is not public")]
     [Row("public void M<T>() { }", "is generic, and a test needs data rows to close it")]
+    [Row("[Row(1)] public void M<T, U>(T value) { }", "is generic, and no parameter's type uses its type parameter U, so the row values cannot fix it")]
+    [Row("[RowSource(nameof(Cases))] public void M<T>(T value) { } public static IEnumerable<int> Cases => [1];", "is generic, and the generator takes its type arguments only from [Row] values, not from a [RowSource]")]
+    [Row("public void M<T>([Values(1, 2)] T value) { }", "is generic, and the generator takes its type arguments only from [Row] values, not from [Values]")]
+    [Row("[Cases] public void M<T>(T value) { } public sealed class CasesAttribute : Attribute, ITestDataSource { public IAsyncEnumerable<TestRow> GetRowsAsync(TestDataContext context) => throw null!; }", "is generic, and its data source attribute gives values whose types are known only at run time")]
     [Row("public async void M() { await Task.Yield(); }", "is async void, so the runner cannot wait for it")]
     [Row("public int M() => 1;", "does not return void, Task or ValueTask")]
     [Row("public void M(ref int value) { }", "has a ref, out or in parameter")]
@@ -75,7 +79,10 @@ public class AnalyzerSpecs
     [VerifyTest]
     [Row("internal abstract class OrderTests { [VerifyTest] public void M() { } }", "is in the abstract class OrderTests, and no concrete test class derives from it")]
     [Row("public class Outer { internal abstract class OrderTests { [VerifyTest] public void M() { } } public abstract class Other : OrderTests; }", "is in the abstract class OrderTests, and no concrete test class derives from it")]
-    [Row("public class OrderTests<T> { [VerifyTest] public void M() { } }", "is in the generic type OrderTests")]
+    [Row("public class OrderTests<T> { [VerifyTest] public void M() { } }", "is in the generic type OrderTests, and no closed test class derives from it")]
+    [Row("public class OrderTests<T> { [VerifyTest] public void M() { } } public class MemoryOrderTests<T> : OrderTests<T>;", "is in the generic type OrderTests, and no closed test class derives from it")]
+    [Row("public class OrderTests<T> { [VerifyTest] public static void M() { } } public class MemoryOrderTests : OrderTests<int>;", "is in the generic type OrderTests, and a static test is not inherited, so no closed class runs it")]
+    [Row("public class Outer<T> { public class OrderTests { [VerifyTest] public void M() { } } }", "is in the generic type Outer, and no closed test class derives from it")]
     [Row("public class Outer { private class OrderTests { [VerifyTest] public void M() { } } }", "is in OrderTests, which generated code cannot reach")]
     [Row("public interface IOrderTests { [VerifyTest] void M(); }", "is not declared in a class or a struct")]
     [Row("public interface IOrderTests { [VerifyTest] public void M() { } }", "is not declared in a class or a struct")]
@@ -96,6 +103,62 @@ public class AnalyzerSpecs
     public async Task A_test_of_an_abstract_class_reports_nothing_when_a_class_can_derive_from_it(string types)
     {
         Assert.Empty(await Analyze("using VerificationGlue.Tests;\n" + types));
+    }
+
+    [VerifyTest]
+    [Row("public class OrderTests<T> { [VerifyTest] public void M() { } } public sealed class MemoryOrderTests : OrderTests<int>;")]
+    [Row("internal abstract class OrderTests<T> { [VerifyTest] public void M(T value) { } } internal class Middle<T> : OrderTests<T>; internal sealed class MemoryOrderTests : Middle<string>;")]
+    [Row("public class Outer<T> { public class OrderTests { [VerifyTest] public void M() { } } } public sealed class MemoryOrderTests : Outer<int>.OrderTests;")]
+    [Row("public class OrderTests { [VerifyTest] [Row(1)] [Row(\"a\")] public void M<T>(T value) { } }")]
+    public async Task A_generic_test_reports_nothing_when_a_closed_class_or_its_rows_close_it(string types)
+    {
+        Assert.Empty(await Analyze("using VerificationGlue.Tests;\n" + types));
+    }
+
+    [VerifyTest]
+    [Row("[Row(null)]", "public void M<T>(T value) { }", "gives no value from which to infer the type argument T")]
+    [Row("[Row(1)]", "public void M<T>(int count, T value) { }", "gives no value from which to infer the type argument T")]
+    [Row("[Row(1, \"a\")]", "public void M<T>(T left, T right) { }", "gives values of the types int and string for the type argument T, and none of these types takes the others")]
+    [Row("[Row(\"a\")]", "public void M<T>(T value) where T : struct { }", "infers string for the type argument T, which breaks the constraint 'where T : struct'")]
+    [Row("[Row(1)]", "public void M<T>(T value) where T : class { }", "infers int for the type argument T, which breaks the constraint 'where T : class'")]
+    [Row("[Row(1)]", "public void M<T>(T value) where T : System.IDisposable { }", "infers int for the type argument T, which breaks the constraint 'where T : System.IDisposable'")]
+    [Row("[Row(null, 1)]", "public void M<T>(T first, T second) { }", "gives null for the parameter 'first' of type int")]
+    public async Task A_row_that_cannot_close_a_generic_method_reports_VGT0002(string row, string method, string reason)
+    {
+        var diagnostics = await Analyze($$"""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                {{row}}
+                {{method}}
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0002", diagnostic.Id);
+        Assert.Equal($"The [Row] on 'M' {reason}, so the row is not registered", diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public async Task Identical_rows_of_a_generic_method_with_different_metadata_report_VGT0001()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                [Row(1, DisplayName = "one")]
+                [Row(1, DisplayName = "uno")]
+                [Row(1L)]
+                public void M<T>(T value) { }
+            }
+            """);
+
+        Assert.Equal(["VGT0001", "VGT0001"], diagnostics.Select(diagnostic => diagnostic.Id));
+        Assert.All(diagnostics, diagnostic => Assert.Contains("OrderTests.M<System.Int32>(T)#row(System.Int32:1)", diagnostic.GetMessage()));
     }
 
     [VerifyTest]

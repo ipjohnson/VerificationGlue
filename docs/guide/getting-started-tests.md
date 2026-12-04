@@ -104,7 +104,7 @@ A test method returns `void`, `Task` or `ValueTask`. It can be static. For an in
 
 A test can take a `CancellationToken`, which is cancelled when the run is cancelled, and a `TestContext`, which holds the test ID and the attributes of the test. With a container, it can also take services and `[Mock]` parameters. [Containers and scopes](containers-and-scopes.md) shows how, and [Parameters and where they come from](test-parameters.md) lists every source. A parameter that no source supplies fails the test with a message that names the parameter.
 
-A method the runner cannot call, such as a non-public or generic method, reports [VGT0004](../diagnostics/VGT0004.md) and is not registered.
+A method the runner cannot call, such as a non-public method or a generic method that no `[Row]` closes, reports [VGT0004](../diagnostics/VGT0004.md) and is not registered.
 
 ## Run the tests
 

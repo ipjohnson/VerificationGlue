@@ -15,6 +15,7 @@ public class RunnerSpecs
         .. ValuesSpecs.Passing,
         .. ClassRowSpecs.Passing,
         .. InheritedSpecs.Passing,
+        .. GenericSpecs.Passing,
         "A_creates_an_instance",
         "B_sees_the_first_instance_disposed",
         "Gets_the_cancellation_token",
