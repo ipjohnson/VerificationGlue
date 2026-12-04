@@ -242,6 +242,7 @@ public partial class ReportTests
 | `OnMacOS` | the test runs on macOS |
 | `NativeAot` | the test runs in a Native AOT binary, where `RuntimeFeature.IsDynamicCodeSupported` is false |
 | `EnvironmentVariableCondition` | the variable is set, or equals the given value. It is abstract, so derive a condition from it |
+| `RunParameterCondition` | the run parameter from `--test-parameter` is set, or equals the given value. It is abstract, so derive a condition from it. [Pass values to a run](pass-values-to-a-run.md#skip-a-test-on-a-run-parameter) shows it |
 
 <!-- snippet: skip-when-shipped -->
 <a id='snippet-skip-when-shipped'></a>
@@ -348,5 +349,6 @@ Within each step, the class's attributes come before the method's, in source ord
 ## Next
 
 - [Test lifecycle](test-lifecycle.md)
+- [Pass values to a run with --test-parameter](pass-values-to-a-run.md)
 - [Migrate from xunit](migrate-from-xunit.md#skipped-tests)
 - [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#skipped-tests)

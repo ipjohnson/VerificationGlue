@@ -188,10 +188,16 @@ public static class TestRuntime
         {
             if (attribute is ITestParameterProvider provider)
             {
-                tried.Add(ShortName(provider.GetType()) + " on the parameter");
+                var run = provider as RunParameterAttribute;
+                tried.Add(run?.Source ?? ShortName(provider.GetType()) + " on the parameter");
                 if (TryProvide(provider, context, parameter, tried[^1], out var value))
                 {
                     return value;
+                }
+
+                if (run is not null)
+                {
+                    tried[^1] = run.NotSet;
                 }
             }
         }
