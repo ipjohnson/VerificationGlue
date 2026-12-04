@@ -160,7 +160,7 @@ These FluentAssertions calls have no fluent check. Each row gives the form to wr
 | --- | --- | --- |
 | `BeEquivalentTo` and `NotBeEquivalentTo` on an object or a collection | `VerifyEquivalent(actual, expected)` | [Equivalence](#equivalence) |
 | `OnlyContain`, `Contain(predicate)`, `AllSatisfy`, `Match`, `Satisfy` | `Verify` with `All` or `Any`, or a fluent check in a `foreach` | [Predicates](#predicates) |
-| `AssertionScope` | `VerifyScope` with `Check` | [Several checks at once](#several-checks-at-once) |
+| `new AssertionScope()` | `VerifyScope.Begin()`, with the same fluent checks inside | [Several checks at once](#several-checks-at-once) |
 | `BeCloseTo`, `BeAfter`, `BeBefore` and the other date and time checks | `Verify` with a difference and `Duration()` | [Dates and times](#dates-and-times) |
 | `BeEquivalentTo`, `StartWithEquivalentOf` and the other string checks that ignore case | `Verify` with `StringComparison.OrdinalIgnoreCase` | [Strings without case](#strings-without-case) |
 | `BeInAscendingOrder` and the other order checks | `Verify(items.SequenceEqual(items.Order()))` | |
@@ -237,14 +237,14 @@ using (new AssertionScope())
 ```cs
 using (VerifyScope.Begin())
 {
-    Check(_order.Total == 40);
-    Check(_order.Shipping == "express");
+    _order.Total.Should().Be(40);
+    _order.Shipping.Should().Be("express");
 }
 ```
 <sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L41-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-scope-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Inside a `VerifyScope` a fluent check throws at once. `Check` records the failure and the scope reports every failure when it ends. The [Check guide](check.md) explains scopes.
+Inside a `VerifyScope` a failed fluent check records its failure and the test goes on, and the scope reports every failure when it ends. `VerificationGlue.Tests` opens a scope for each test, so a test there needs no `using` block. [Soft checks in a VerifyScope](check.md) explains scopes.
 
 ### Dates and times
 

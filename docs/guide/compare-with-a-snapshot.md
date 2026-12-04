@@ -123,7 +123,7 @@ public void Renders_the_header_and_the_footer()
 
 The names come after the test's name: `InvoiceTests.Renders_the_header_and_the_footer.header.verified.txt` and `InvoiceTests.Renders_the_header_and_the_footer.footer.verified.txt`. When two calls in one run give one file different text, the failure tells you to give each call its own name, and `VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1` does not overwrite the file that the first call wrote.
 
-`VerifySnapshot` throws at the first file that differs, so the next snapshot of the test is not compared. Use `CheckSnapshot` in a `VerifyScope` to compare each one and write each received file. The scope reports every failure when it ends, as [Soft checks with Check](check.md) describes.
+`VerifySnapshot` throws at the first file that differs, so the next snapshot of the test is not compared. Use `CheckSnapshot` in a `VerifyScope` to compare each one and write each received file. The scope reports every failure when it ends, as [Soft checks in a VerifyScope](check.md) describes.
 
 ## Compare serialized output
 

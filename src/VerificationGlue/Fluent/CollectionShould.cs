@@ -102,7 +102,7 @@ public readonly struct CollectionShould<T>
     /// <summary>Checks that the subject has exactly one item.</summary>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
-    /// <returns>A result whose <c>Which</c> is the one item.</returns>
+    /// <returns>A result whose <c>Which</c> is the one item, or default after a failure that a scope recorded.</returns>
     public ShouldResult<CollectionShould<T>, T> ContainSingle(string because = "", params object[] becauseArgs)
     {
         var items = Read();
@@ -112,7 +112,7 @@ public readonly struct CollectionShould<T>
         }
 
         Fail(items, "ContainSingle()", "one item", because, becauseArgs, items is null ? null : Count(items));
-        return default;
+        return new(this, default!);
     }
 
     /// <summary>
@@ -167,11 +167,11 @@ public readonly struct CollectionShould<T>
     /// <summary>The items as a list, read once when the subject is not a list, or null.</summary>
     private IReadOnlyList<T>? Read() => Subject is null ? null : AsList(Subject);
 
-    /// <summary>Throws the failure. A dictionary is shown with its keys and values, and any other subject by the list it was read into.</summary>
+    /// <summary>Fails the check. A dictionary is shown with its keys and values, and any other subject by the list it was read into.</summary>
     private void Fail(IReadOnlyList<T>? items, string call, string expected, string because, object[] becauseArgs, string? detail = null)
     {
         var actual = items is null ? "null" : Subject is System.Collections.IDictionary ? FluentFailure.Value(Subject) : Listed(items);
-        FluentFailure.Throw(_site, call, actual, expected, because, becauseArgs, detail);
+        FluentFailure.Fail(_site, call, actual, expected, because, becauseArgs, detail);
     }
 
     /// <summary>
@@ -300,7 +300,7 @@ public readonly struct DictionaryShould<TKey, TValue>
         if (detail is not null)
         {
             var shown = Shown(expected);
-            FluentFailure.Throw(_site, "Equal(" + shown + ")", Subject is null ? "null" : Shown(Subject), shown, because, becauseArgs, detail.Length == 0 ? null : detail);
+            FluentFailure.Fail(_site, "Equal(" + shown + ")", Subject is null ? "null" : Shown(Subject), shown, because, becauseArgs, detail.Length == 0 ? null : detail);
         }
 
         return new(this);
@@ -444,7 +444,7 @@ public readonly struct DictionaryShould<TKey, TValue>
         return "[" + string.Join(", ", shown) + (more ? ", …" : "") + "]";
     }
 
-    /// <summary>Throws a failure whose actual value is the dictionary's keys, up to the limit of a failure.</summary>
+    /// <summary>Fails the check with an actual value that is the dictionary's keys, up to the limit of a failure.</summary>
     private void FailOnKeys(string call, string expected, string because, object[] becauseArgs)
     {
         string actual;
@@ -463,6 +463,6 @@ public readonly struct DictionaryShould<TKey, TValue>
             actual = CollectionShould<TKey>.Listed(keys);
         }
 
-        FluentFailure.ThrowFor(_site, call, _site.Text is null ? null : _site.Text + ".Keys", actual, expected, because, becauseArgs);
+        FluentFailure.FailFor(_site, call, _site.Text is null ? null : _site.Text + ".Keys", actual, expected, because, becauseArgs);
     }
 }

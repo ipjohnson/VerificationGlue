@@ -263,14 +263,14 @@
     {
       "id": "CHECK-001",
       "contract": "A failed Check records the failure in the current scope and lets the code after it run.",
-      "source": "docs/guide/check.md#check-records-a-failure-and-continues",
+      "source": "docs/guide/check.md#check-and-checkequivalent",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_lets_the_code_after_it_run"]
     },
     {
       "id": "CHECK-002",
       "contract": "When the scope ends, it throws one VerifyException that gives the count and lists every failed Check in order.",
-      "source": "docs/guide/check.md#check-records-a-failure-and-continues",
+      "source": "docs/guide/check.md#a-failed-check-records-its-failure-and-the-test-goes-on",
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_failures_are_reported_together_when_the_scope_ends",
@@ -281,7 +281,7 @@
     {
       "id": "CHECK-003",
       "contract": "With no open scope, Check throws at once, as Verify does.",
-      "source": "docs/guide/check.md#check-with-no-scope",
+      "source": "docs/guide/check.md#check-and-checkequivalent",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_with_no_scope_throws_like_Verify"]
     },
@@ -299,7 +299,7 @@
     {
       "id": "CHECK-005",
       "contract": "In a method that tier 3 rewrites, each failed Check lists its values.",
-      "source": "docs/guide/check.md#values-in-a-check",
+      "source": "docs/guide/check.md#check-and-checkequivalent",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Check_failures_are_reported_when_the_scope_ends"]
     },
@@ -355,7 +355,7 @@
     {
       "id": "SCOPE-005",
       "contract": "Verify inside a scope still throws at the first failure.",
-      "source": "docs/guide/check.md#check-records-a-failure-and-continues",
+      "source": "docs/guide/check.md#checks-that-give-a-value",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Verify_still_throws_inside_a_scope"]
     },
@@ -384,6 +384,47 @@
         "test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_failures_from_parallel_children_are_all_kept",
         "test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_failures_from_child_tasks_awaited_together_are_all_kept"
       ]
+    },
+    {
+      "id": "SCOPE-008",
+      "contract": "Inside a scope, a failed fluent check records its failure and the code after it runs. When the scope ends, its VerifyException lists every failed fluent check in order, each with both values, its file and its line.",
+      "source": "docs/guide/check.md#a-failed-check-records-its-failure-and-the-test-goes-on",
+      "support": "supported",
+      "evidence": [
+        "test/VerificationGlue.Specs/FluentCheckSpecs.cs#FluentCheckSpecs.Failed_checks_inside_a_scope_are_recorded_and_reported_together_when_it_ends",
+        "test/Docs.Specs/MessagePageSpecs.cs#MessagePageSpecs.Every_message_on_the_page_matches_a_fresh_run"
+      ]
+    },
+    {
+      "id": "SCOPE-009",
+      "contract": "With no open scope, a fluent check throws at once and the code after it does not run.",
+      "source": "docs/guide/check.md#a-check-with-no-scope",
+      "support": "supported",
+      "evidence": ["test/VerificationGlue.Specs/FluentCheckSpecs.cs#FluentCheckSpecs.A_check_with_no_scope_throws"]
+    },
+    {
+      "id": "SCOPE-010",
+      "contract": "A scope begun inside another reports its own fluent check failures when it ends, and a fluent check after that reports to the outer scope.",
+      "source": "docs/guide/check.md#open-a-scope",
+      "support": "supported",
+      "evidence": ["test/VerificationGlue.Specs/FluentCheckSpecs.cs#FluentCheckSpecs.An_inner_scope_reports_its_own_checks_and_restores_the_outer_scope"]
+    },
+    {
+      "id": "SCOPE-011",
+      "contract": "After a fluent check that gives a value fails inside a scope, Which is default and And continues with the same subject. The checks on the exception of a failed Throw record nothing more.",
+      "source": "docs/guide/check.md#checks-that-give-a-value",
+      "support": "supported",
+      "evidence": [
+        "test/VerificationGlue.Specs/FluentCheckSpecs.cs#FluentCheckSpecs.A_failed_check_inside_a_scope_continues_the_chain_on_the_same_subject",
+        "test/VerificationGlue.Specs/FluentCheckSpecs.cs#FluentCheckSpecs.A_failed_Throw_inside_a_scope_records_one_failure_and_skips_the_checks_of_its_exception"
+      ]
+    },
+    {
+      "id": "SCOPE-012",
+      "contract": "In VerificationGlue.Tests, each attempt of a test with [Retry] has its own scope, so an attempt reports only the fluent check failures it recorded.",
+      "source": "docs/guide/check.md#open-a-scope",
+      "support": "supported",
+      "evidence": ["test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs#LifecycleSpecs.Each_attempt_records_its_own_fluent_check_failures"]
     },
     {
       "id": "THROWS-001",

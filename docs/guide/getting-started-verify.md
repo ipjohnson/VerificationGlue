@@ -2,7 +2,7 @@
 
 At the end of this page you can write checks with `Verify`, `Throws`, `ThrowsExactly` and `ThrowsAsync` in xunit, NUnit, MSTest or TUnit. You can also read the message a failed check gives, including under Native AOT.
 
-This page covers messages built from the source text and the shape of each check. [Soft checks with Check](check.md) covers `Check`, and [How tiers work](tiers.md) covers messages with captured values.
+This page covers messages built from the source text and the shape of each check. [Soft checks in a VerifyScope](check.md) covers `Check` and the soft form of fluent checks, and [How tiers work](tiers.md) covers messages with captured values.
 
 ## Install
 
@@ -236,7 +236,7 @@ The `Verify` samples run in CI with the framework's own runner. The `Check` samp
 
 [A failed Verify in each test framework](failed-verify-in-each-framework.md) shows what each framework reports when a `Verify` or a `Check` fails, alone and inside the framework's multiple-assertion scope. TUnit counts the failure as an error, and the other three count it as a failed assertion.
 
-[Soft checks with Check](check.md) covers `Check` and `VerifyScope` in detail.
+[Soft checks in a VerifyScope](check.md) covers `VerifyScope` in detail.
 
 ## Read a failure
 

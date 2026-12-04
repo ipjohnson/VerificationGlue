@@ -2,7 +2,8 @@ namespace Messages;
 
 /// <summary>
 /// Every case in <c>docs/guide/messages.md</c>, <c>docs/guide/verify-equivalent.md</c>,
-/// <c>docs/guide/migrate-from-xunit-assert.md</c> and <c>docs/guide/observe-events.md</c>, by the name its block uses. Each case fails on
+/// <c>docs/guide/migrate-from-xunit-assert.md</c>, <c>docs/guide/observe-events.md</c>, <c>docs/guide/fluent-checks.md</c>
+/// and <c>docs/guide/check.md</c>, by the name its block uses. Each case fails on
 /// purpose. <c>test/Docs.Specs/MessagePageSpecs.cs</c> runs them and compares the messages.
 /// </summary>
 public static class Gallery
@@ -81,5 +82,6 @@ public static class Gallery
         ("fluent-key", FluentMessages.Key),
         ("fluent-throw", FluentMessages.Thrown),
         ("fluent-with-message", FluentMessages.Message),
+        ("check-fluent-scope", FluentMessages.Scope),
     ];
 }
