@@ -91,7 +91,7 @@ public class RewriteAnalyzerSpecs
         var diagnostic = Assert.Single(Analyze("file sealed class Hidden { } public static partial class Tests { [Verify] public static void M(int x) => Verify(x == 1); }"));
 
         Assert.Equal("VG0008", diagnostic.Id);
-        Assert.Equal("'M' is not rewritten, because its file declares the file type 'Hidden', which a copy in another file cannot see. It gets tier 2 messages.", diagnostic.GetMessage());
+        Assert.Equal("'M' is not rewritten, because its file declares the file type 'Hidden', which a copy in another file cannot see. Its failures show no values.", diagnostic.GetMessage());
     }
 
     private static IReadOnlyList<Diagnostic> Analyze(string source, bool rewrite = false) =>

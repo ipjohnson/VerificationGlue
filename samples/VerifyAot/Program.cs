@@ -9,7 +9,6 @@ Console.WriteLine(failure.Message);
 
 Verify(failure.Message == """
     Verify failed: total == 30
-      expected total to equal 30
       total is 40
       at Program.cs:6
     """);
@@ -17,31 +16,31 @@ Verify(failure.Message == """
 var wrong = Throws<VerifyException>(() => Throws<InvalidOperationException>(() => throw new FormatException("bad digit")));
 Verify(wrong.Message == """
     Throws failed: () => throw new FormatException("bad digit")
-      expected throw new FormatException("bad digit") to throw InvalidOperationException
+      expected InvalidOperationException
       it threw System.FormatException: bad digit
-      at Program.cs:17
+      at Program.cs:16
     """);
 
 var none = await ThrowsAsync<VerifyException>(() => ThrowsAsync<TimeoutException>(() => Task.CompletedTask));
 Verify(none.Message == """
     ThrowsAsync failed: () => Task.CompletedTask
-      expected Task.CompletedTask to throw TimeoutException
+      expected TimeoutException
       no exception was thrown
-      at Program.cs:25
+      at Program.cs:24
     """);
 
 var derived = Throws<VerifyException>(() => ThrowsExactly<ArgumentException>(() => throw new ArgumentNullException("name")));
 Verify(derived.Message == """
     ThrowsExactly failed: () => throw new ArgumentNullException("name")
       expected exactly ArgumentException, but ArgumentNullException was thrown
-      at Program.cs:33
+      at Program.cs:32
     """);
 
 var derivedAsync = await ThrowsAsync<VerifyException>(() => ThrowsExactlyAsync<ArgumentException>(() => Task.FromException(new ArgumentNullException("name"))));
 Verify(derivedAsync.Message == """
     ThrowsExactlyAsync failed: () => Task.FromException(new ArgumentNullException("name"))
       expected exactly ArgumentException, but ArgumentNullException was thrown
-      at Program.cs:40
+      at Program.cs:39
     """);
 
 List<string> names = ["Ann", "Bo"];
@@ -49,14 +48,14 @@ var several = Throws<VerifyException>(() => Single(names));
 Verify(several.Message == """
     Single failed: names
       expected one item, but found 2: ["Ann", "Bo"]
-      at Program.cs:48
+      at Program.cs:47
     """);
 
 var noMatch = Throws<VerifyException>(() => Single(names, n => n.Length > 5));
 Verify(noMatch.Message == """
     Single failed: names, n => n.Length > 5
       expected one match, but found 0
-      at Program.cs:55
+      at Program.cs:54
     """);
 
 object shape = new List<int>();
@@ -64,21 +63,21 @@ var wrongType = Throws<VerifyException>(() => Is<Dictionary<string, int>>(shape)
 Verify(wrongType.Message == """
     Is failed: shape
       expected Dictionary<String, Int32>, but it was List<Int32>
-      at Program.cs:63
+      at Program.cs:62
     """);
 
 string? label = null;
 var missing = Throws<VerifyException>(() => NotNull(label));
 Verify(missing.Message == """
     NotNull failed: label
-      at Program.cs:71
+      at Program.cs:70
     """);
 
 int? count = null;
 var noValue = Throws<VerifyException>(() => NotNull(count));
 Verify(noValue.Message == """
     NotNull failed: count
-      at Program.cs:78
+      at Program.cs:77
     """);
 
 // Tier 3: the rewritten copy of a [Verify] method adds the tolerance line before the values.
@@ -90,7 +89,7 @@ Verify(apart.Message == """
       box.X - 120.5           → 0.0625
       box.X                   → 120.5625
       box                     → Box { X = 120.5625, Y = 40 }
-      at Program.cs:301
+      at Program.cs:299
     """);
 
 // Tier 3: a failed == on two strings shows where they first differ.
@@ -105,7 +104,7 @@ Verify(differ.Message == """
       - 2   b\r
       + 2   b
         3   c
-      at Program.cs:310
+      at Program.cs:308
     """);
 
 // Tier 3: a failed SequenceEqual or SetEquals says which items differ.
@@ -117,7 +116,7 @@ Verify(sequence.Message == """
       expected has 1 item past the end of lines: 40
       lines    → 3 items: 10, 20, 25
       expected → 4 items: 10, 20, 30, 40
-      at Program.cs:319
+      at Program.cs:317
     """);
 
 var set = Throws<VerifyException>(() => CollectionChecks.VerifyTags(["gift", "fragile", "express"], ["gift", "priority"]));
@@ -127,7 +126,7 @@ Verify(set.Message == """
       tags has 2 items that expected does not: "fragile", "express"
       tags     → 3 items: "gift", "fragile", "express"
       expected → 2 items: "gift", "priority"
-      at Program.cs:325
+      at Program.cs:323
     """);
 
 // Tier 3: a failed count, Any or Contains lists the items, and a failed All names the first item that fails.
@@ -136,7 +135,7 @@ Verify(counted.Message == """
     Verify failed: lines.Count == 3
       lines.Count → 2
       lines       → 2 items: 10, 20
-      at Program.cs:331
+      at Program.cs:329
     """);
 
 var every = Throws<VerifyException>(() => CollectionChecks.VerifyQuantities([2, 5, 0, 3]));
@@ -144,21 +143,21 @@ Verify(every.Message == """
     Verify failed: quantities.All(quantity => quantity > 0)
       first item that fails at index 2: 0
       quantities → 4 items: 2, 5, 0, 3
-      at Program.cs:337
+      at Program.cs:335
     """);
 
 var some = Throws<VerifyException>(() => CollectionChecks.VerifyBackorder([2, 5, 3]));
 Verify(some.Message == """
     Verify failed: quantities.Any(quantity => quantity > 10)
       quantities → 3 items: 2, 5, 3
-      at Program.cs:343
+      at Program.cs:341
     """);
 
 var contained = Throws<VerifyException>(() => CollectionChecks.VerifyExpress(["gift", "fragile"]));
 Verify(contained.Message == """
     Verify failed: tags.Contains("express")
       tags → 2 items: "gift", "fragile"
-      at Program.cs:349
+      at Program.cs:347
     """);
 
 Verify(Single(names, n => n.Length == 2) == "Bo");
@@ -172,7 +171,7 @@ Verify(captured.Message == """
       total + 10 → 50
       total      → 40
       expected   → 60
-      at Program.cs:376
+      at Program.cs:374
     """);
 
 var queue = new Queue<int>([1, 2, 3]);
@@ -184,7 +183,7 @@ var members = Throws<VerifyException>(() => new Counter().Check());
 Verify(members.Message == """
     Verify failed: _count == 3
       _count → 2
-      at Program.cs:393
+      at Program.cs:391
     """);
 
 // Tier 3: a collection value shows its count and items. A lazy sequence shows its type and is not read again.
@@ -195,7 +194,7 @@ Verify(listed.Message == """
       problems       → 2 items
                          "flowchart/a: box differs"
                          "pie/b: missing label"
-      at Program.cs:355
+      at Program.cs:353
     """);
 
 var kinds = Throws<VerifyException>(() => CollectionChecks.VerifyNoStock(new() { ["gift"] = 3 }, [1, 2]));
@@ -206,7 +205,7 @@ Verify(kinds.Message == """
       stock            → 1 item: "gift": 3
       ids.Contains(3)  → false
       ids              → 2 items: 1, 2
-      at Program.cs:361
+      at Program.cs:359
     """);
 
 // The runtime picks the type of a LINQ iterator, and Native AOT picks a different one, so only the note is checked.
@@ -223,7 +222,7 @@ Verify(notEquivalent.Message == """
       Lines: expected 2 items, found 1 item
       Lines[0].Quantity: expected 2, found 1
       Tags: expected 1 item, found 2 items
-      at Program.cs:220
+      at Program.cs:219
     """);
 
 // A dictionary compares by key and a set compares without order. docs/guide/messages.md has the same lines.
@@ -237,14 +236,14 @@ Verify(notEquivalentStock.Message == """
       Levels: extra "wrap": 1
       Tags: missing "express"
       Tags: extra "fragile"
-      at Program.cs:232
+      at Program.cs:231
     """);
 
 // Fail throws with its message, file and line, in a lambda and at the end of a method that returns a value.
 var stopped = Throws<VerifyException>(() => Fail("stop here"));
 Verify(stopped.Message == """
     Fail: stop here
-      at Program.cs:244
+      at Program.cs:243
     """);
 
 var failed = Throws<VerifyException>(() => FailChecks.Discount("unknown"));
@@ -270,14 +269,13 @@ Verify(collected.Message == """
       at EquivalentChecks.cs:14
 
     Check failed: parsed.Lines.Count == 2
-      expected parsed.Lines.Count to equal 2
       at EquivalentChecks.cs:16
     """);
 
 // IgnoreEach skips a member of each item of one list, and Unordered still counts duplicates. EquivalentChecks.cs has the checks.
 EquivalentChecks.IgnoreEachLine();
 
-// A DTO against anonymous objects, with a tolerance for one member, at tier 2 and tier 3. EquivalentChecks.cs has the checks.
+// A DTO against anonymous objects, with a tolerance for one member, with tier 3 off and on. EquivalentChecks.cs has the checks.
 OtherTypeChecks.Run();
 
 // A failure inside a [VerifyHelper] method names each line that called it. HelperChecks.cs has the checks.

@@ -38,12 +38,12 @@ public class RewriteDefaultSpecs
     }
 
     [VerifyTest]
-    public void With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_the_tier_2_message()
+    public void With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_no_values()
     {
         var checks = Load(rewrite: false);
 
         Assert.Null(checks.GetMethod("VerifyTotal__Verified"));
-        Assert.StartsWith("Verify failed: total == 40\n  expected total to equal 40\n", Run(checks).Message);
+        Assert.StartsWith("Verify failed: total == 40\n  at Checks.cs:", Run(checks).Message);
     }
 
     [VerifyTest]

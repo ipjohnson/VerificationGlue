@@ -18,12 +18,12 @@ Tier 3 is on by default, by the owner's decision of 2026-12-02, which overrides 
 
 | Host or call site | Message capability |
 |---|---|
-| xunit or NUnit test body invoked through reflection | Tier 2 with the generator enabled, even if the body has `[Verify]` |
-| MSTest, TUnit or another host invoking the original body without redirection | Tier 2 with the generator enabled; no automatic tier 3 promise |
+| xunit or NUnit test body invoked through reflection | Tier 1, even if the body has `[Verify]` |
+| MSTest, TUnit or another host invoking the original body without redirection | Tier 1; no automatic tier 3 promise |
 | Direct call from user source to an eligible non-virtual `[Verify]` helper in a `partial` type chain | Tier 3 when rewriting is enabled and the call is redirected |
 | Eligible `[VerifyTest]` method invoked by `VerificationGlue.Tests` | Tier 3 when rewriting is enabled and the runner calls the generated copy |
 | Helper called from a rewritten body | Tier 3 only when that call is explicitly redirected to an eligible generated copy; copying the original call alone is insufficient |
-| Rewriting disabled, a non-partial type chain, or an unsupported method | Original method with tier 2 when the generator is enabled |
+| Rewriting disabled, a non-partial type chain, or an unsupported method | Original method with tier 1 |
 | Generator disabled or not running | Tier 1 source text, the file name and the line |
 | An individual value cannot be captured without changing behavior | Its text with the value marked unavailable; skipped expressions say `<not evaluated>` |
 
@@ -55,9 +55,9 @@ Verify(await repo.CountAsync() == 3);                    // await works inside V
 
 | Member | Behaviour |
 |---|---|
-| `Verify(bool, string? message = null, [CallerArgumentExpression] string? expression = null, [CallerFilePath] string? file = null, [CallerLineNumber] int line = 0)` | Every check takes the two caller-info parameters last. An interceptor ignores them and names the path from the project directory. A call that passes its own file or line gets no interceptor and no tier 3 rewrite. Marked `[DoesNotReturnIf(false)]`, so nullable flow analysis knows the condition after the call. Throws `VerifyException` on failure. A plain string as the second argument is the message. The message comes before the expression so that the string never binds to the expression and replaces the condition's text. |
+| `Verify(bool, string? message = null, [CallerArgumentExpression] string? expression = null, [CallerFilePath] string? file = null, [CallerLineNumber] int line = 0)` | Every check takes the two caller-info parameters last. A tier 3 copy ignores them and names the path from the project directory. A call that passes its own file or line gets no tier 3 rewrite. Marked `[DoesNotReturnIf(false)]`, so nullable flow analysis knows the condition after the call. Throws `VerifyException` on failure. A plain string as the second argument is the message. The message comes before the expression so that the string never binds to the expression and replaces the condition's text. |
 | `Verify(bool, ref VerifyMessageHandler)` | Interpolated message. `[InterpolatedStringHandlerArgument]` makes the holes run only on failure. Verified in the spike. A hole whose value throws while it is formatted shows `<ToString threw FormatException>`, naming the exception's type, and the `VerifyException` still surfaces (`CD-01`). A hole expression that throws, such as `{Load()}`, runs at the call site as C# evaluates it, so its own exception surfaces in every tier. |
-| `.Because(string)`, `.WithMessage(string)` on a `Verify` call | Add text to the failure message. They work only in methods that tier 3 rewrites, because in tiers 1 and 2 `Verify` throws before the chained call runs. VG0001 reports them anywhere else. |
+| `.Because(string)`, `.WithMessage(string)` on a `Verify` call | Add text to the failure message. They work only in methods that tier 3 rewrites, because in tier 1 `Verify` throws before the chained call runs. VG0001 reports them anywhere else. |
 | `Check(bool, string? message = null, ...)` | Adds a failure to the current `VerifyScope`. With no scope it throws like `Verify`, so a failure is never lost. |
 | `Throws<T>(Action)`, `ThrowsAsync<T>(Func<Task>)` | Return the exception. A different exception type fails with that exception's type and message. `ThrowsAsync` treats an exception the action throws before it returns a task like one the task throws. A cancelled task throws `TaskCanceledException`, which passes for `T` of `OperationCanceledException` and fails otherwise. |
 | `Approx(double expected, double tolerance)` | A value whose `==` uses the tolerance. The explanation reports the difference. |
@@ -66,36 +66,28 @@ Verify(await repo.CountAsync() == 3);                    // await works inside V
 
 `Verify.Throws<T>` is not offered. A type named `Verify` cannot coexist with a `using static` method named `Verify` (CS0119, seen in the spike).
 
-## Three tiers
+## Tiers
 
-The package gives the best message each call site allows. Tier 3 is on by default. The owner decided this on 2026-12-02, before the debugging and performance gates below passed. `VerificationGlueRewrite` set to `false` turns tier 3 off, and tiers 1 and 2 do not depend on it.
+The package gives the best message each call site allows. Tier 3 is on by default. The owner decided this on 2026-12-02, before the debugging and performance gates below passed. `VerificationGlueRewrite` set to `false` turns tier 3 off, and tier 1 does not depend on it.
 
 | Tier | Applies to | Message | Mechanism |
 |---|---|---|---|
-| 1 | Every call, generator disabled or not running | Source text of the condition | `[CallerArgumentExpression]` |
-| 2 | Every `Verify` and `Check` call in the project, except inside a method whose copy the runner always calls | Shape-specific text, for example "x can not be null", plus file and line embedded at compile time | One interceptor per call site |
+| 1 | Every call that tier 3 does not rewrite, with or without the generator | Source text of the condition, the file name and the line | `[CallerArgumentExpression]`, `[CallerFilePath]` and `[CallerLineNumber]` |
 | 3 | Eligible methods with `[Verify]` or a `[VerifyRewrite]` attribute, when rewriting is enabled and the copy runs | Captured values, with unavailable and skipped values identified | A rewritten copy of the method |
 
 `[VerifyTest]` from `VerificationGlue.Tests` carries `[VerifyRewrite]`, so eligible test methods can get tier 3 when rewriting is enabled. Any other library can mark its own attribute the same way.
 
-### Tier 2: interceptors
+### No interceptor for each call
 
-For each `Verify` or `Check` invocation, the generator emits a method with `[InterceptsLocation(1, data)]`, where `data` comes from `SemanticModel.GetInterceptableLocation`. The interceptor takes the same parameters, checks the boolean, and on failure throws a message built at compile time.
+Tier 2 was one interceptor for each `Verify`, `Check`, `Throws`, `Single`, `Is`, `NotNull` and `Fail` call, which added a line for the shape of the condition, such as `x can not be null`, and the path from the project directory. The owner replaced it with caller info on 2026-12-03. One interceptor per call was the largest cost of a cold build with tier 3 off, as [Performance](#performance) shows. The generator now writes none for these calls. The library method runs and reports the text, the file name and the line that the compiler passes it. [The messages page](../guide/messages.md#what-replaced-the-tier-2-shapes) gives the message that replaced each shape.
 
-```csharp
-[InterceptsLocation(1, "...")]
-public static VerifyResult Verify_15_9(bool condition, string? message = null, string? expression = null)
-{
-    if (!condition)
-    {
-        throw VerifyFailure.Static(expression, "x can not be null", "OrderTests.cs", 15, message);
-    }
-}
-```
+The generator still writes an interceptor for three kinds of call. Each is written with `[InterceptsLocation(1, data)]`, where `data` comes from `SemanticModel.GetInterceptableLocation`:
 
-The shape-specific text covers null checks, `==` and `!=`, relational operators, `is` type and property patterns, `!`, and calls returning `bool`. Anything else uses the source text.
+- A `VerifyEquivalent` or `CheckEquivalent` call, which the interceptor sends to the comparer written for its type. Without it the call compares with `Equals`. The comparers move to a lookup by type when the fluent checks need them, as [fluent-checks.md](fluent-checks.md#not-in-the-first-set) says.
+- A call of a `[VerifyHelper]` method, which the interceptor wraps in `VerifyHelperCall.Enter` with the call's path and line. A failure inside the helper then names each line that called it. This is one interceptor for each call of a helper, not for each check. The design that needs none is the helper that takes `[CallerFilePath]` and `[CallerLineNumber]` and calls `VerifyHelperCall.Enter` itself, as [fluent-checks.md](fluent-checks.md#custom-checks) describes. That asks each helper author to change the helper's signature, so the interceptor stays until the fluent checks ship.
+- A direct call of a method that tier 3 rewrites, which the interceptor sends to the copy.
 
-A call inside a method gets no interceptor when tier 3 is enabled, `WillRewrite` is true for the method, and its attribute carries `[VerifyRewrite]`. The runner always calls that method's copy, so an interceptor on the original body would never run.
+A `VerifyEquivalent` call inside a method gets no interceptor when tier 3 is enabled, `WillRewrite` is true for the method, and its attribute carries `[VerifyRewrite]`. The runner always calls that method's copy, so an interceptor on the original body would never run.
 
 The package's `buildTransitive/VerificationGlue.props` adds `VerificationGlue.Generated` to `InterceptorsNamespaces`. Without it the build fails with CS9137. Props in `build/` do not reach a project that gets this package through `VerificationGlue.Tests`, so this file is in `buildTransitive/`.
 
@@ -103,7 +95,7 @@ The package's `buildTransitive/VerificationGlue.props` adds `VerificationGlue.Ge
 
 Tier 3 is enabled unless the MSBuild property `VerificationGlueRewrite` is `false`, compared without case and surrounding spaces. A missing or empty value enables it. `VerifyRewriteRules.IsEnabled` makes this decision for every generator. When tier 3 is enabled, for each qualifying method in a `partial` type chain, the generator emits `{Name}__Verified` in the same type with the same signature. Its body is the original body with each `Verify` or `Check` statement replaced. Every other statement is copied as text, with the call changes below, and with `#line` directives that map it to the original file. Interceptors redirect direct calls of the original method to the copy. The test runner in `VerificationGlue.Tests` calls the copy directly.
 
-Interceptors cannot reach a call inside generated code, because `InterceptsLocation` needs a location in a source file of the compilation the generators receive. The rewriter therefore handles calls in copied text itself. A direct call to a method for which `WillRewrite` is true becomes a call to its `{Name}__Verified` copy. A `Verify` or `Check` call that the rewriter cannot rewrite, such as one inside a lambda or a local function, is emitted inline in its tier 2 form. Each copy carries a generated marker attribute with the contract version, and a call into another assembly is redirected only to a copy that carries that marker.
+Interceptors cannot reach a call inside generated code, because `InterceptsLocation` needs a location in a source file of the compilation the generators receive. The rewriter therefore handles calls in copied text itself. A direct call to a method for which `WillRewrite` is true becomes a call to its `{Name}__Verified` copy. A `Verify` or `Check` call that the rewriter cannot rewrite, such as one inside a lambda or a local function, becomes a call of the `VerifyFailure` method that takes its text, path and line. Its failure gives the tier 1 message with the path from the project directory. Each copy carries a generated marker attribute with the contract version, and a call into another assembly is redirected only to a copy that carries that marker.
 
 Copied text must bind the way it did in its own file:
 
@@ -215,7 +207,7 @@ The generator has three independent pipelines. Neither model holds a Roslyn obje
 
 | Pipeline | Discovered with | Model | Output |
 |---|---|---|---|
-| Call sites | `CreateSyntaxProvider` on invocations named `Verify` or `Check`, then a semantic check of the target | `VerifyCallModel`: file path, line, interceptable location data, condition shape (kind, operator, operand texts) | One file per source file holding all its interceptors |
+| Equivalence calls | `CreateSyntaxProvider` on invocations named `VerifyEquivalent` or `CheckEquivalent`, then a semantic check of the target | `CallModel`: file path, line, interceptable location data, and the comparer of the call's type | One file per source file holding its interceptors, and one file of comparers |
 | Methods | `ForAttributeWithMetadataName` on `[Verify]`, plus a second provider for attributes marked `[VerifyRewrite]` | `VerifyMethodModel`: containing type chain, signature, body statements (text, line, and for `Verify` statements a capture tree of `ITypeDefinition` and texts) | One file per rewritten method |
 | Redirects | `CreateSyntaxProvider` on invocations whose name matches a rewritten method, then a semantic check of the target | The call's file path, interceptable location data, and the copy it calls | One file per source file holding all its redirects |
 
@@ -227,7 +219,6 @@ Why it is split this way:
 
 CSharpAuthor use:
 
-- `KnownTypes` holds `static readonly` definitions for `VerifyFailure`, `VerifyException`, `VerifyScope`, `VerifyOutcome` and `InterceptsLocationAttribute`.
 - Shared `Ex` nodes for `VerifyFailure.Start`, `.Value`, `.Build` and `throw`.
 - The capture tree in the model is turned into `Ex` nodes in the output step. Copied statements are `Raw` nodes preceded by `LineDirectiveComponent.At(line, file)`. The copy has `#pragma warning disable` around it so warnings are not reported twice.
 
@@ -283,7 +274,7 @@ This package owns these pages. The rules for producing and checking them are in 
 - Guides: "How tiers work and how to get values", "Soft checks with `Check`", "Write a formatter", "Write a custom verifier with `VerifyOutcome`".
 - Migration guides from xunit `Assert`, FluentAssertions and Shouldly. The xunit `Assert` guide ships with the first release. The other two ship with Phase 3, which delivers the explanations they compare against.
 - `docs/diagnostics/VG0001.md` to `VG0013.md`.
-- A generated-code page showing a tier 2 interceptor and a tier 3 rewritten method.
+- A generated-code page showing the interceptors and a tier 3 rewritten method.
 
 ## Delivery
 
@@ -325,6 +316,8 @@ Needs: "Repository foundation" in the north star. Nothing from the other package
 - [x] Sample tests in xunit, NUnit, MSTest and TUnit in CI: `samples/VerifyIn*`, run with the specs.
 - [x] Pages: README, `docs/guide/getting-started-verify.md` with a section per host framework, `docs/diagnostics/VG0002.md` to `VG0004.md`, and the tier 2 part of the generated-code page, `docs/guide/generated/interceptors.md`.
 
+Tier 2 was removed by the owner's decision of 2026-12-03. [No interceptor for each call](#no-interceptor-for-each-call) gives what replaced it.
+
 ### Phase 2: values
 
 When done, a `Verify` in an eligible `[Verify]` method whose copy runs reports original captured values or explicit unavailable markers, preserving evaluation semantics. `Check` collects failures and reports them when its `VerifyScope` ends.
@@ -355,7 +348,7 @@ Needs: Phase 2.
 ## Risks and open questions
 
 - Breakpoints and Hot Reload in the copy are untested. Phase 0 answers this.
-- A copy of a virtual method would skip overrides when called through the redirect. Only non-virtual methods are redirected. Overrides get tier 2.
+- A copy of a virtual method would skip overrides when called through the redirect. Only non-virtual methods are redirected. Overrides get tier 1.
 - Each rewritten body compiles twice. The budget above bounds the cost.
 - Stack frames show `{Name}__Verified`. A runner can strip the suffix when it reports a stack trace. Other frameworks will show it.
-- xunit and NUnit call test methods through reflection, so their test bodies get tier 2. Eligible `[Verify]` helpers directly called from those tests get tier 3 only when rewriting is enabled and the call redirects to the copy.
+- xunit and NUnit call test methods through reflection, so their test bodies get tier 1. Eligible `[Verify]` helpers directly called from those tests get tier 3 only when rewriting is enabled and the call redirects to the copy.

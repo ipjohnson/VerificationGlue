@@ -74,7 +74,7 @@ public static class CaseCompiler
         var context = new AssemblyLoadContext("Hardening", isCollectible: true);
         var cases = Load(context, output, "the cases");
         var plain = Load(context, baseline, "the baseline");
-        return new CompiledBatch(source, cases, plain, context, Intercepted(cases));
+        return new CompiledBatch(source, cases, plain, context);
     }
 
     private static Assembly Load(AssemblyLoadContext context, Compilation compilation, string what)
@@ -96,17 +96,6 @@ public static class CaseCompiler
                     $"{error} in: {error.Location.SourceTree?.GetText().Lines.GetLineFromPosition(error.Location.SourceSpan.Start)}")));
         }
     }
-
-    // An interceptor's name ends with the line and column of the call it replaces, such as Verify_16_9.
-    // The case methods' names end in no number.
-    private static HashSet<(int, int)> Intercepted(Assembly assembly) =>
-    [
-        .. assembly.GetTypes()
-            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .Select(method => Regex.Match(method.Name, @"_(\d+)_(\d+)$"))
-            .Where(match => match.Success)
-            .Select(match => (int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture), int.Parse(match.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture))),
-    ];
 
     private sealed class ProjectOptions(bool rewrite) : AnalyzerConfigOptionsProvider
     {
@@ -135,11 +124,9 @@ public static class CaseCompiler
 }
 
 /// <summary>The loaded cases and baseline of one batch. Disposing unloads them.</summary>
-public sealed class CompiledBatch(CaseSource source, Assembly cases, Assembly baseline, AssemblyLoadContext context, HashSet<(int, int)> intercepted) : IDisposable
+public sealed class CompiledBatch(CaseSource source, Assembly cases, Assembly baseline, AssemblyLoadContext context) : IDisposable
 {
     public CaseSource Source => source;
-
-    public bool IsIntercepted((int Line, int Column) site) => intercepted.Contains(site);
 
     public Delegate Form(string name, Form form, bool async)
     {

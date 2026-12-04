@@ -56,7 +56,7 @@ public class GeneratedExpressionSpecs
 
         var tier3 = results.Where(result => result.Expected.Tier == Tier.Tier3).ToList();
         Assert.NotEmpty(tier3);
-        Assert.All(tier3, result => Assert.Equal(("tier", Tier.Tier2), (result.MismatchKind, result.Ran)));
+        Assert.All(tier3, result => Assert.Equal(("tier", Tier.Tier1), (result.MismatchKind, result.Ran)));
         Assert.All(results.Except(tier3), result => Assert.NotEqual(Classification.Mismatch, result.Classification));
     }
 
@@ -68,9 +68,9 @@ public class GeneratedExpressionSpecs
         (Classification, Tier?) Of(string name, Form form) =>
             results.Single(result => result.Case.Name == name && result.Form == form) is var result ? (result.Classification, result.Ran) : default;
 
-        Assert.Equal((Classification.Fallback, Tier.Tier2), Of("Reads", Form.VerifyLocalFunction));
+        Assert.Equal((Classification.Fallback, Tier.Tier1), Of("Reads", Form.VerifyLocalFunction));
         Assert.Equal((Classification.Passed, Tier.Tier3), Of("Writes", Form.VerifyRewritten));
-        Assert.Equal((Classification.Passed, Tier.Tier2), Of("Reads", Form.VerifyPlain));
+        Assert.Equal((Classification.Passed, Tier.Tier1), Of("Reads", Form.VerifyPlain));
     }
 
     [VerifyTest]

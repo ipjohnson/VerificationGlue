@@ -16,9 +16,9 @@ public static partial class AllocationMessages
     }
     #endregion
 
-    public static void Tier2()
+    public static void Tier1()
     {
-        #region message-allocated-tier2
+        #region message-allocated-tier1
         var input = "12345";
         Verify(Allocated(() => input.ToCharArray()) == 0);
         #endregion

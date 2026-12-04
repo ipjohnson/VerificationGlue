@@ -2,8 +2,7 @@ using System.Runtime.CompilerServices;
 using VerificationGlue;
 using static VerificationGlue.VerifySyntax;
 
-// The project removes the VerificationGlue generator, so no interceptor replaces these calls and no
-// message has a line for the shape of its condition. Each message still ends with the file and line,
+// The project removes the VerificationGlue generator. Each message still ends with the file and line,
 // which the compiler passes to the call.
 var wrong = 0;
 

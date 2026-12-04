@@ -94,14 +94,14 @@ An assertion must preserve the evaluated expression's result, side effects, and 
 | Effects | Getters, increments, method calls, `ref` and `out`, callbacks, enumeration, exceptions, and awaits |
 | Placement | Consecutive assertions, branches, loops, helpers, lambdas, local functions, and async methods |
 | Assertion API | `Verify`, interpolated messages, `.Because`, `Check`, nested scopes, `Throws`, and `ThrowsAsync` |
-| Execution path | Generator absent, interceptors, eligible rewritten methods, and documented fallback paths |
+| Execution path | Generator absent, the library method with the generator, eligible rewritten methods, and documented fallback paths |
 | Outcome | Pass, assertion failure, expression exception, and cancellation where applicable |
 
 Include interactions between statements. For example, an assertion that assigns an `out` variable affects a later assertion. A failed `Check` must allow subsequent checks to run within a scope. A failed `Verify` must stop execution according to its contract.
 
 ### Rewrite tier
 
-Each generated assertion case records the [rewrite tier](../guide/tiers.md) it actually ran under. The case checks that tier against the tier it expects. A case that expects tier 3 and runs under tier 2 fails, even when its result matches.
+Each generated assertion case records the [rewrite tier](../guide/tiers.md) it actually ran under. The case checks that tier against the tier it expects. A case that expects tier 3 and runs under tier 1 fails, even when its result matches.
 
 Include a negative check. With the generator disabled, a case that requires rewriting must fail. This shows the tier check can detect a missing rewrite.
 
@@ -140,7 +140,7 @@ Each batch of expressions compiles twice. The plain C# baseline compiles with no
 | `Verify` and `Check` in an ordinary method | 2 |
 | `Verify` in a local function of a `[Verify]` method | 2 as a fallback |
 
-Each form must match its baseline in outcome, trace, final state and skipped calls. The outcome is the result, the exception type and message, or the number of false results. Then the tier it ran under must be the tier it expects. The tier comes from the frame that made the first probe call: a `__Verified` copy is tier 3, and elsewhere an interceptor at the call site makes it tier 2. A failure message must start with the condition's text and end with its file and line at every tier. It must list values when tier 3 ran, and only then. A form that falls back on purpose counts as fallback, not as a pass. With the generator off, every form that requires rewriting fails its tier check, and every form still matches plain C#.
+Each form must match its baseline in outcome, trace, final state and skipped calls. The outcome is the result, the exception type and message, or the number of false results. Then the tier it ran under must be the tier it expects. The tier comes from the frame that made the first probe call: a `__Verified` copy is tier 3, and any other frame, including a lambda or local function inside a copy, is tier 1. A failure message must start with the condition's text and end with its file and line at every tier. It must list values when tier 3 ran, and only then. A form that falls back on purpose counts as fallback, not as a pass. With the generator off, every form that requires rewriting fails its tier check, and every form still matches plain C#.
 
 A mismatch prints the seed, the case and a replay command such as `HARDENING_SEED=20261119 HARDENING_CASES=300 HARDENING_CASE=57 dotnet test --project test/Hardening.Specs -c Release --vg-filter "name:A_fixed_seed_run_keeps_plain_CSharp_behavior"`. The harness shrinks the expression to one where no smaller expression gives the same kind of mismatch in the same form. It prints the `[Row(...)]` to add to [`RegressionSpecs`](../../test/Hardening.Specs/RegressionSpecs.cs). With `HARDENING_OUTPUT` set, it writes a report and, for each mismatch, the source, compiler configuration, environment and observations. The CI job keeps them for 30 days.
 
@@ -385,7 +385,7 @@ A run is incomplete when a step was cancelled or skipped, wrote no TRX file, or 
 | `runtime` | `jit`, `native-aot` |
 | `consumption` | `project-reference`, `package` |
 | `host` | `none`, `VerificationGlue.Tests`, `xunit.v3`, `NUnit`, `MSTest`, `TUnit` |
-| `tier` | `1`, `2`, `3`, the highest [rewrite tier](../guide/tiers.md) the project turns on |
+| `tier` | `1`, `2`, `3`, the highest [rewrite tier](../guide/tiers.md) the project turns on. `2` is a project with the generator and tier 3 off. Its checks give tier 1 messages since tier 2 was removed, and only its `VerifyEquivalent` and `[VerifyHelper]` calls get generated code. |
 
 | Profile | Projects | Values | OS |
 |---|---|---|---|

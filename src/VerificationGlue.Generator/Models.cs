@@ -23,19 +23,19 @@ internal enum CallKind
 }
 
 /// <summary>
-/// One call to a <c>VerifySyntax</c> method.
+/// One call to <c>VerifyEquivalent</c> or <c>CheckEquivalent</c>, which an interceptor sends to the
+/// comparer of its type.
 /// </summary>
 /// <param name="Line">The 1-based line of the call in its source file, used in the interceptor name.</param>
 /// <param name="Column">The 1-based column of the call in its source file, used in the interceptor name.</param>
 /// <param name="MappedPath">The file a <c>#line</c> directive maps the call to, or the source file.</param>
 /// <param name="MappedLine">The 1-based line that the message reports.</param>
-/// <param name="Message">The message for the shape of the call, or null when the shape has none.</param>
 /// <param name="InRunnerCopy">
 /// True when the call is in a method that tier 3 rewrites and whose attribute carries
 /// <c>[VerifyRewrite]</c>. The runner always calls that method's copy, so with tier 3 enabled the
 /// call gets no interceptor.
 /// </param>
-/// <param name="Equivalence">For <c>VerifyEquivalent</c> and <c>CheckEquivalent</c>, the comparer of its type; otherwise null.</param>
+/// <param name="Equivalence">The comparer of the call's type.</param>
 internal sealed record CallModel(
     string FilePath,
     int Line,
@@ -45,9 +45,8 @@ internal sealed record CallModel(
     int LocationVersion,
     string LocationData,
     CallKind Kind,
-    string? Message,
     bool InRunnerCopy,
-    EquivalenceModel? Equivalence = null);
+    EquivalenceModel Equivalence);
 
 /// <summary>The comparer of one <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> call.</summary>
 /// <param name="Arity">The number of type parameters of the called method: 1 when both values have one type, 2 when they have two.</param>
@@ -152,7 +151,7 @@ internal sealed record ComparedMember(string Name, string Access, string? Type, 
 /// <param name="ParameterType">The type of the tolerance parameter of <c>Near</c>: the compare type for a number or a <c>TimeSpan</c>, and <c>TimeSpan</c> for a date.</param>
 internal sealed record ComparedTolerance(int Index, string CompareType, string ReadType, string ParameterType);
 
-/// <summary>The calls of one source file. <see cref="ProjectDirectory"/> makes the reported paths relative.</summary>
+/// <summary>The <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> calls of one source file. <see cref="ProjectDirectory"/> makes the reported paths relative.</summary>
 internal sealed record FileCalls(string FilePath, string ProjectDirectory, EquatableArray<CallModel> Calls);
 
 /// <summary>One type around a copied method, written as <c>partial</c>.</summary>

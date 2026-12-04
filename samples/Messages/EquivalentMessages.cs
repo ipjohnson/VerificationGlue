@@ -3,12 +3,12 @@ using static VerificationGlue.VerifySyntax;
 
 namespace Messages;
 
-/// <summary>Tier 2: <c>VerifyEquivalent</c> and <c>CheckEquivalent</c>, which compare two values member by member.</summary>
+/// <summary><c>VerifyEquivalent</c> and <c>CheckEquivalent</c>, which compare two values member by member.</summary>
 public static class EquivalentMessages
 {
     public static void Members()
     {
-        #region message-tier2-equivalent
+        #region message-equivalent
         var parsed = new Shipment(7, new Address("Ada", "London"), ShipmentStatus.Packed, null);
         var expected = new Shipment(7, new Address("Ada", "Paris"), ShipmentStatus.Sent, new Address("Ada", "Paris"));
         VerifyEquivalent(parsed, expected);
@@ -35,7 +35,7 @@ public static class EquivalentMessages
 
     public static void Maps()
     {
-        #region message-tier2-equivalent-maps
+        #region message-equivalent-maps
         var parsed = new Stock(new() { ["gift"] = 3, ["wrap"] = 1 }, ["fragile", "gift"]);
         var expected = new Stock(new() { ["gift"] = 5, ["card"] = 2 }, ["gift", "express"]);
         VerifyEquivalent(parsed, expected);

@@ -121,7 +121,7 @@ A subject whose static type is a collection type not in the table, such as `Immu
 | **Gains** | `[CallerFilePath]` and `[CallerLineNumber]` on each of them, after the parameters they have today, so the file and line are in the message under every host with no generated code. |
 | **Shows** | The condition's source text, the file, the line and the message, as the `check` section of the record. No values. Under `VerificationGlue.Tests` the record around it holds the tracked objects, the class state and the parameters. |
 | **Goes with tier 3** | `.Because` and `.WithMessage` on `VerifyResult`, which work only in a method that tier 3 rewrites. Open decision 3 of the next star holds the timing. |
-| **Goes with tier 2** | The message for the shape of a condition, such as `x can not be null`, which an interceptor on each call writes. |
+| **Went with tier 2** | The message for the shape of a condition, such as `x can not be null`, which an interceptor on each call wrote. Removed with tier 2 by the owner's decision of 2026-12-03. [The messages page](../guide/messages.md#what-replaced-the-tier-2-shapes) gives what replaced each shape. |
 | **Removed** | `Verify(Func<bool>)` and `Check(Func<bool>)`, by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. VG0009, which suggests the lambda form, and the lambda code fix of VG0013 go with them. |
 
 `Approx` of verification-glue.md was never built. `BeApproximately` takes its place.
@@ -215,4 +215,4 @@ Acceptance, beyond the next star's list for Goal 1:
 
 - The namespace `VerificationGlue.Fluent` and the names of the structs, `ObjectShould<T>`, `NumericShould<T>`, `StringShould`, `CollectionShould<T>`, `ShouldResult<TShould>` and the others, are proposals of this page.
 - Whether `VerificationGlue.Tests` adds `VerificationGlue.Fluent` as a global using. It would save a line in each file. It would also make `Should()` ambiguous in a file that still uses FluentAssertions during a move.
-- When open decision 3 removes tier 2, whether `Verify(condition)` keeps a message for the shape of its condition, built from the condition's text when it fails. The build-cost report notes that this needs no generated code.
+- Tier 2 is removed, and `Verify(condition)` gives no message for the shape of its condition. Whether it gets one again, built from the condition's text when it fails, is open. The build-cost report notes that this needs no generated code.

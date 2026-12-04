@@ -9,12 +9,13 @@ using VerificationGlue.Shared;
 namespace VerificationGlue.Generator;
 
 /// <summary>
-/// Tier 2: one interceptor per call to a <c>VerifySyntax</c> method, such as <c>Verify</c>,
-/// <c>Check</c>, <c>Throws</c> or <c>Single</c>, reporting the file, the line and a message for the shape of the call, all
-/// fixed at compile time. Tier 3, unless the <c>VerificationGlueRewrite</c> property is false: a
-/// <c>__Verified</c> copy of each eligible method that reports captured values, and interceptors
-/// that send direct calls of those methods to their copies. At either tier: an interceptor for each
-/// direct call of a <c>[VerifyHelper]</c> method that adds the call's line to failures inside it.
+/// A <c>Verify</c>, <c>Check</c> or other <c>VerifySyntax</c> call gets no interceptor: the library
+/// method reports the text, file and line that the compiler passes it. A <c>VerifyEquivalent</c> or
+/// <c>CheckEquivalent</c> call gets an interceptor that calls the comparer written for its type.
+/// Tier 3, unless the <c>VerificationGlueRewrite</c> property is false: a <c>__Verified</c> copy of
+/// each eligible method that reports captured values, and interceptors that send direct calls of
+/// those methods to their copies. At either setting: an interceptor for each direct call of a
+/// <c>[VerifyHelper]</c> method that adds the call's line to failures inside it.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class VerificationGlueGenerator : IIncrementalGenerator
@@ -31,7 +32,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
         var rewrite = context.AnalyzerConfigOptionsProvider.Select(static (options, _) => VerifyRewriteRules.IsEnabled(options.GlobalOptions));
 
         var calls = context.SyntaxProvider
-            .CreateSyntaxProvider(static (node, _) => VerifyCalls.IsCandidate(node), static (syntax, token) => ToCall(syntax, token))
+            .CreateSyntaxProvider(static (node, _) => VerifyCalls.IsEquivalentCandidate(node), static (syntax, token) => ToCall(syntax, token))
             .Where(static call => call is not null)
             .Select(static (call, _) => call!)
             .WithTrackingName(CallsStep);
@@ -39,8 +40,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
         // A tier 3 copy calls the comparer of each VerifyEquivalent call in it, so the comparers
         // come from every call, including those that get no interceptor.
         var equivalence = calls
-            .Where(static call => call.Equivalence is not null)
-            .Select(static (call, _) => call.Equivalence!)
+            .Select(static (call, _) => call.Equivalence)
             .Collect();
         context.RegisterSourceOutput(equivalence, static (output, models) =>
         {
@@ -60,7 +60,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
                     new EquatableArray<CallModel>(group.OrderBy(call => call.Line).ThenBy(call => call.Column).ToArray()))));
 
         context.RegisterSourceOutput(files, static (output, file) =>
-            output.AddSource(InterceptorEmitter.HintName(file.FilePath), InterceptorEmitter.Emit(file)));
+            output.AddSource(GeneratedFiles.HintName(file.FilePath, "Interceptors.g.cs"), EquivalenceEmitter.Interceptors(file)));
 
         var verifyMethods = context.SyntaxProvider.ForAttributeWithMetadataName(
             "VerificationGlue.VerifyAttribute",
@@ -90,7 +90,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
                     new EquatableArray<Redirect>(group.OrderBy(redirect => redirect.Line).ThenBy(redirect => redirect.Column).ToArray()))));
 
         context.RegisterSourceOutput(redirectFiles, static (output, file) =>
-            output.AddSource(InterceptorEmitter.HintName(file.FilePath).Replace(".Interceptors.g.cs", ".Redirects.g.cs"), CopyEmitter.Redirects(file)));
+            output.AddSource(GeneratedFiles.HintName(file.FilePath, "Redirects.g.cs"), CopyEmitter.Redirects(file)));
     }
 
     private static void RegisterMethods(
@@ -117,6 +117,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
         var invocation = (InvocationExpressionSyntax)syntax.Node;
         if (syntax.SemanticModel.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol method ||
             VerifyCalls.KindOf(method) is not { } kind ||
+            !VerifyCalls.IsEquivalent(kind) ||
             VerifyCalls.PassesLocation(invocation, method) ||
             syntax.SemanticModel.GetInterceptableLocation(invocation, token) is not { } location)
         {
@@ -124,25 +125,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
         }
 
         var span = invocation.GetLocation().GetLineSpan();
-        string? message = null;
-        EquivalenceModel? equivalence = null;
-        if (VerifyCalls.IsEquivalent(kind))
-        {
-            equivalence = EquivalenceBuilder.Build(method, syntax.SemanticModel.Compilation, VerifyCalls.Options(invocation, method), syntax.SemanticModel);
-        }
-        else if (kind is CallKind.Verify or CallKind.VerifyWithMessage or CallKind.Check)
-        {
-            if (VerifyCalls.Argument(invocation, VerifyCalls.ConditionParameter) is { } condition)
-            {
-                message = Shapes.Condition(condition, syntax.SemanticModel, token);
-            }
-        }
-        else if (kind is CallKind.Throws or CallKind.ThrowsAsync or CallKind.ThrowsExactly or CallKind.ThrowsExactlyAsync &&
-                 VerifyCalls.Argument(invocation, VerifyCalls.ActionParameter) is { } action)
-        {
-            message = Shapes.Throws(action, method.TypeArguments[0], kind is CallKind.ThrowsExactly or CallKind.ThrowsExactlyAsync);
-        }
-
+        var equivalence = EquivalenceBuilder.Build(method, syntax.SemanticModel.Compilation, VerifyCalls.Options(invocation, method), syntax.SemanticModel);
         var inRunnerCopy = invocation.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } declaration &&
             syntax.SemanticModel.GetDeclaredSymbol(declaration, token) is { } enclosing &&
             VerifyRewriteRules.HasRewriteAttribute(enclosing, out var runnerCallsCopy) && runnerCallsCopy &&
@@ -158,7 +141,6 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             location.Version,
             location.Data,
             kind,
-            message,
             inRunnerCopy,
             equivalence);
     }

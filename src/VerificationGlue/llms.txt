@@ -5,7 +5,7 @@
 ## Rules
 
 - Import the methods with `using static VerificationGlue.VerifySyntax;`. Add `using VerificationGlue;` for `[Verify]`, `VerifyScope` and `VerifyException`.
-- Write every check as one `bool` condition: `Verify(order.Total == 40)`, `Verify(items.Contains(3))`, `Check(order.Total == 40)`. A failure gives the source text, a message for the shape of the condition, and the file and line. Do not write a message for what the condition already says.
+- Write every check as one `bool` condition: `Verify(order.Total == 40)`, `Verify(items.Contains(3))`, `Check(order.Total == 40)`. A failure gives the source text, the file and the line, and in a method that tier 3 rewrites, the value of each part. Do not write a message for what the condition already says.
 - `Verify(condition)` tells the compiler that the condition holds afterwards, so `Verify(name is not null);` lets the next line read `name.Length`. `NotNull(value)` does too, and returns the value.
 - Set `<VerificationGlueTierSeverity>warning</VerificationGlueTierSeverity>` to make analyzer VG0013 report each `Verify` or `Check` call whose failure will not list values, with the reason. With `TreatWarningsAsErrors`, the build fails until each call lists values or carries `#pragma warning disable VG0013`. Fix a call in an xunit, NUnit, MSTest or TUnit test method by moving it into a `[Verify]` helper that the test calls.
 - Add context with a message as the second argument: `Verify(order.Total == 40, $"order {order.Id}")` or `Check(order.Total == 40, "total after discount")`. The holes of an interpolated message run only on failure.

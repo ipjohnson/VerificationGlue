@@ -9,7 +9,7 @@ namespace ColdBuild;
 public enum Tier
 {
     GeneratorOff,
-    Tier2,
+    Tier3Off,
     Tier3,
 }
 
@@ -70,7 +70,7 @@ public sealed class Report
     public static string Name(Tier tier) => tier switch
     {
         Tier.GeneratorOff => "Generator off",
-        Tier.Tier2 => "Tier 2 alone",
+        Tier.Tier3Off => "Tier 3 off",
         _ => "Tier 3 with redirects",
     };
 

@@ -32,13 +32,12 @@ public enum Form
 public enum Tier
 {
     Tier1 = 1,
-    Tier2 = 2,
     Tier3 = 3,
 }
 
 /// <summary>
 /// The tier a form should run under with the generator and tier 3 on. <see cref="Fallback"/> names the
-/// documented rule when the form falls back to tier 2 on purpose.
+/// documented rule when the form falls back to tier 1 on purpose.
 /// </summary>
 public sealed record Expectation(Tier Tier, string? Fallback)
 {
@@ -66,8 +65,8 @@ public static class Forms
     public static Expectation Expect(Form form, ExpressionCase expression) => form switch
     {
         Form.VerifyRewritten or Form.CheckRewritten or Form.VerifyLoop or Form.CheckLoop => new(Tier.Tier3, null),
-        Form.VerifyPlain or Form.CheckPlain => new(Tier.Tier2, null),
-        Form.VerifyLocalFunction => new(Tier.Tier2, "a call in a local function keeps its tier 2 message"),
+        Form.VerifyPlain or Form.CheckPlain => new(Tier.Tier1, null),
+        Form.VerifyLocalFunction => new(Tier.Tier1, "a call in a local function is not rewritten and lists no values"),
         _ => throw new ArgumentOutOfRangeException(nameof(form)),
     };
 
@@ -140,7 +139,7 @@ public sealed class CaseSource
 
     public string Baseline { get; }
 
-    /// <summary>The line and column of the <c>Verify</c> or <c>Check</c> call, which name its interceptor.</summary>
+    /// <summary>The line and column of the <c>Verify</c> or <c>Check</c> call. The message names the line.</summary>
     public (int Line, int Column) Site(string name, Form form) => _sites[(name, form)];
 
     /// <summary>The source of one case's class, for a failure report.</summary>

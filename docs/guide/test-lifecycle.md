@@ -367,7 +367,7 @@ Passed on attempt 2 of 3.
 
 Attempt 1 failed:
 VerifyException: Verify failed: await SandboxRates.RateAsync("GBP") > 0m
-  expected await SandboxRates.RateAsync("GBP") to be greater than 0m
+  await SandboxRates.RateAsync("GBP") → 0
   at RateTests.cs:30
 
 Output of attempt 1:

@@ -74,7 +74,7 @@ internal static class Diagnostics
     public static readonly DiagnosticDescriptor FileTypeInFile = new(
         id: "VG0008",
         title: "A [Verify] method is not rewritten because its file declares a file type",
-        messageFormat: "'{0}' is not rewritten, because its file declares the file type '{1}', which a copy in another file cannot see. It gets tier 2 messages.",
+        messageFormat: "'{0}' is not rewritten, because its file declares the file type '{1}', which a copy in another file cannot see. Its failures show no values.",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Info,
         isEnabledByDefault: true,

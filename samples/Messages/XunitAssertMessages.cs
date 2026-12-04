@@ -7,7 +7,7 @@ namespace Messages;
 /// The replacements for <c>Assert.All</c>, <c>Assert.Collection</c> and <c>Assert.Fail</c> in
 /// <c>docs/guide/migrate-from-xunit-assert.md</c>, with the same conditions as
 /// <c>samples/MigrateFromXunitAssert/After</c> and lines that fail. A method without <c>[Verify]</c> runs at
-/// tier 2, as in an xunit test body. A <c>[Verify]</c> method runs at tier 3, as a helper that a test calls.
+/// tier 1, as in an xunit test body. A <c>[Verify]</c> method runs at tier 3, as a helper that a test calls.
 /// </summary>
 public sealed partial class XunitAssertMessages(params int[] lines)
 {

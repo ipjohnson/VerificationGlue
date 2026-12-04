@@ -54,7 +54,7 @@ public partial class AotTests
     {
         var total = 40;
         var failure = Throws<VerifyException>(() => Verify(total == 30));
-        Verify(failure.Message.StartsWith("Verify failed: total == 30\n  expected total to equal 30\n", StringComparison.Ordinal));
+        Verify(failure.Message.StartsWith("Verify failed: total == 30\n  at AotTests.cs:", StringComparison.Ordinal));
     }
 }
 #endregion

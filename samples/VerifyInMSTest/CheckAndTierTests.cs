@@ -25,16 +25,14 @@ public partial class CheckAndTierTests
             2 checks failed
 
             Check failed: order.Total == 30
-              expected order.Total to equal 30
               at CheckAndTierTests.cs:19
 
             Check failed: order.Id == 8
-              expected order.Id to equal 8
               at CheckAndTierTests.cs:21
             """);
     }
 
-    // MSTest calls the test through reflection, so the original runs and the Check gets tier 2.
+    // MSTest calls the test through reflection, so the original runs and the Check lists no values.
     [TestMethod]
     [Verify]
     public void A_test_MSTest_calls_runs_the_original()
@@ -49,8 +47,7 @@ public partial class CheckAndTierTests
             1 check failed
 
             Check failed: order.Total == 30
-              expected order.Total to equal 30
-              at CheckAndTierTests.cs:45
+              at CheckAndTierTests.cs:43
             """);
     }
 
@@ -66,7 +63,7 @@ public partial class CheckAndTierTests
               order.Total → 40
               order       → Order { Id = 7, Total = 40 }
               expected    → 30
-              at CheckAndTierTests.cs:76
+              at CheckAndTierTests.cs:73
             """);
     }
 

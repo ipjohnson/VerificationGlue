@@ -27,10 +27,9 @@ internal static class VerifyCalls
     public static ExpressionSyntax? Options(InvocationExpressionSyntax invocation, IMethodSymbol method) =>
         method.Parameters.Length > 2 && method.Parameters[2].Name == OptionsParameter ? Argument(invocation, OptionsParameter, 2) : null;
 
-    /// <summary>A cheap syntax test: an invocation whose method name is one of ours.</summary>
-    public static bool IsCandidate(SyntaxNode node) =>
-        node is InvocationExpressionSyntax invocation && MethodName(invocation.Expression) is
-            "Verify" or "Check" or "Throws" or "ThrowsAsync" or "ThrowsExactly" or "ThrowsExactlyAsync" or "Single" or "Is" or "IsExactly" or "NotNull" or "VerifyEquivalent" or "CheckEquivalent" or "Fail";
+    /// <summary>A cheap syntax test: an invocation named <c>VerifyEquivalent</c> or <c>CheckEquivalent</c>.</summary>
+    public static bool IsEquivalentCandidate(SyntaxNode node) =>
+        node is InvocationExpressionSyntax invocation && MethodName(invocation.Expression) is "VerifyEquivalent" or "CheckEquivalent";
 
     public static CallKind? KindOf(IMethodSymbol method)
     {

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     A project that turns tier 3 off. test/Docs.Specs checks that its [Verify] method gets no
-    __Verified copy and that a failed Verify in it gives the tier 2 message.
+    __Verified copy and that a failed Verify in it lists no values.
   -->
   <!-- begin-snippet: turn-off-tier-3 -->
   <PropertyGroup>

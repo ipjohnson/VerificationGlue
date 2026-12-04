@@ -6,7 +6,7 @@ namespace Messages;
 /// <summary><c>Check</c> records each failure, and the scope reports them all when it ends.</summary>
 public static partial class CheckMessages
 {
-    public static void Tier2()
+    public static void Tier1()
     {
         #region check-scope
         var order = new Order(7, 30, "standard");

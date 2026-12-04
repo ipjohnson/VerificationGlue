@@ -12,11 +12,11 @@ Value capture requires an eligible method in a `partial` containing-type chain. 
 
 | Host or call site | Capability with the generator enabled |
 |---|---|
-| xunit/NUnit test body invoked through reflection, or another host invoking the original body | Tier 2 shape text and source location |
+| xunit/NUnit test body invoked through reflection, or another host invoking the original body | Tier 1 condition text, file and line |
 | Direct user-source call to an eligible non-virtual `[Verify]` helper | Tier 3 captured values when rewriting is enabled and the call redirects |
 | Eligible `[VerifyTest]` method | Tier 3 captured values when rewriting is enabled and the runner calls the copy |
-| Rewriting disabled, non-partial type chain or unsupported method | Tier 2 in the original body |
-| Generator disabled or not running | Tier 1 condition text only |
+| Rewriting disabled, non-partial type chain or unsupported method | Tier 1 in the original body |
+| Generator disabled or not running | Tier 1 condition text, file and line |
 
 Unavailable values are identified rather than re-evaluated. The [full call-site matrix](design/verification-glue.md#host-and-call-site-capabilities) also covers helpers called from rewritten bodies.
 
@@ -304,7 +304,7 @@ A phase that ships before its package's first public release ships as a preview.
 
 | Package | Previews | First public release | Feature set | Acceptance checks |
 |---|---|---|---|---|
-| `VerificationGlue` | Phase 1 | Phases 1 and 2, as 0.x | `Verify`, `Check`, `VerifyScope`, `Throws`, `ThrowsAsync` and the interpolated message form. Tier 2 messages for every listed shape. Tier 3 values in `[Verify]` methods. | A Native AOT sample in CI with no warnings. Sample tests in xunit, NUnit, MSTest and TUnit pass in CI. A test for each tier 3 rule. The contract test in `test/Contract.Specs`. The cold-build budget met in CI. |
+| `VerificationGlue` | Phase 1 | Phases 1 and 2, as 0.x | `Verify`, `Check`, `VerifyScope`, `Throws`, `ThrowsAsync` and the interpolated message form. The source text, file and line of every check from caller info. Tier 3 values in `[Verify]` methods. | A Native AOT sample in CI with no warnings. Sample tests in xunit, NUnit, MSTest and TUnit pass in CI. A test for each tier 3 rule. The contract test in `test/Contract.Specs`. The cold-build budget met in CI. |
 | `VerificationGlue.Mocks` | The three previews inside Phase 1 | Phase 1, as 0.x | `Mock.Of<T>()` for interfaces, NSubstitute-style setup, the typed `Setup()` and `Calls()` surface, recursive mocks, and analyzers VGM0001 to VGM0005 and VGM0007. | The pipeline layer of the conformance suite, with the stale-model regression test. The bounded NSubstitute comparison suite, with every difference recorded. The framework hook snippets tested in CI. Generator time and compile time budgets enforced in CI. |
 | `VerificationGlue.Tests` | Phase 1, then Phase 2 | Phases 1 to 3, as 1.0.0 | `[VerifyTest]` on MTP with UID filtering and TRX. Scopes and per-test containers. `[Mock]` parameters. Data rows, pluggable names and scheduling. | A Native AOT test project in CI. The Phase 0 IDE results recorded in `docs/research/ide-report.md`. The lifecycle acceptance cases of Phase 2. The data-row identity cases of Phase 3. |
 | `VerificationGlue.Tests.AspNetCore` | Phase 1, then Phase 2 | Phases 1 and 2, as 1.0.0 or a later 1.x minor | An app per test on TestServer with `HttpClient`, `IHost`, the app's services and `[Mock]` parameters. The generated entry type. Configuration values, the environment name and Kestrel by attribute. Class and assembly scoped apps. | A Native AOT test project in CI that runs app tests with no warnings. The entry generator's tests for every shape in `docs/research/aspnet-report.md`. The IDE cost of the entry generator measured and recorded in `docs/design/aspnet.md`. |

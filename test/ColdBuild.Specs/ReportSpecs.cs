@@ -10,9 +10,9 @@ public class ReportSpecs
             new(Tier.GeneratorOff, 0, [10, 10]),
             new(Tier.GeneratorOff, 1, [12, 12]),
             new(Tier.GeneratorOff, 2, [11, 11]),
-            new(Tier.Tier2, 0, [15, 15]),
-            new(Tier.Tier2, 1, [16, 16]),
-            new(Tier.Tier2, 2, [40, 40]),
+            new(Tier.Tier3Off, 0, [15, 15]),
+            new(Tier.Tier3Off, 1, [16, 16]),
+            new(Tier.Tier3Off, 2, [40, 40]),
             new(Tier.Tier3, 0, [20, 20]),
             new(Tier.Tier3, 1, [22, 22]),
             new(Tier.Tier3, 2, [21, 21]),
@@ -21,11 +21,11 @@ public class ReportSpecs
 
         var report = new Report(2, 1_000, 50_000, 1_100, runs, generated, "");
 
-        var tier2 = report.Results.Single(result => result.Tier == Tier.Tier2);
-        Assert.Equal(32, tier2.MedianSeconds);
-        Assert.Equal(10, tier2.AddedSeconds);
-        Assert.Equal(20, tier2.AddedSecondsAt100000Calls);
-        Assert.Equal(32.0 / 22, tier2.RatioToGeneratorOff, 6);
+        var tier3Off = report.Results.Single(result => result.Tier == Tier.Tier3Off);
+        Assert.Equal(32, tier3Off.MedianSeconds);
+        Assert.Equal(10, tier3Off.AddedSeconds);
+        Assert.Equal(20, tier3Off.AddedSecondsAt100000Calls);
+        Assert.Equal(32.0 / 22, tier3Off.RatioToGeneratorOff, 6);
 
         var tier3 = report.Results.Single(result => result.Tier == Tier.Tier3);
         Assert.Equal(40, tier3.AddedSecondsAt100000Calls);
@@ -39,7 +39,7 @@ public class ReportSpecs
         Run[] runs =
         [
             new(Tier.GeneratorOff, 0, [10]),
-            new(Tier.Tier2, 0, [60]),
+            new(Tier.Tier3Off, 0, [60]),
             new(Tier.Tier3, 0, [30]),
         ];
         var generated = Enum.GetValues<Tier>().ToDictionary(tier => tier, _ => new GeneratedCounts(0, 0, 0));
@@ -49,9 +49,9 @@ public class ReportSpecs
         var checks = budgets.Check(report);
 
         Assert.Equal(
-            [(Tier.Tier2, "Added seconds at 100,000 calls", true), (Tier.Tier2, "Ratio to generator off", false), (Tier.Tier3, "Added seconds at 100,000 calls", true), (Tier.Tier3, "Ratio to generator off", true)],
+            [(Tier.Tier3Off, "Added seconds at 100,000 calls", true), (Tier.Tier3Off, "Ratio to generator off", false), (Tier.Tier3, "Added seconds at 100,000 calls", true), (Tier.Tier3, "Ratio to generator off", true)],
             checks.Select(check => (check.Tier, check.Measure, check.Passed)));
-        Assert.Contains("| Tier 2 alone | Ratio to generator off | 5.00 | 6.00 | Over budget |", Budgets.ToMarkdown(checks), StringComparison.Ordinal);
+        Assert.Contains("| Tier 3 off | Ratio to generator off | 5.00 | 6.00 | Over budget |", Budgets.ToMarkdown(checks), StringComparison.Ordinal);
     }
 
     [VerifyTest]

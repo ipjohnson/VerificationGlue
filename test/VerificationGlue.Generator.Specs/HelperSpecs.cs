@@ -4,7 +4,9 @@ namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
 /// A failure inside a <c>[VerifyHelper]</c> method names each line that called it: from an
-/// interceptor at tier 2, and from the edits of a tier 3 copy, where no interceptor reaches.
+/// interceptor on each helper call in the user's source, and from the edits of a tier 3 copy,
+/// where no interceptor reaches. A check inside a helper that has no copy runs the library method,
+/// which names its own file and line from caller info.
 /// </summary>
 public class HelperSpecs
 {
@@ -266,13 +268,13 @@ public class HelperSpecs
         }
         """;
 
-    private static readonly Lazy<Type> Tier2 = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.HelperCases", throwOnError: true)!);
+    private static readonly Lazy<Type> Direct = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.HelperCases", throwOnError: true)!);
 
     private static readonly Lazy<Type> Tier3 = new(() => GeneratorHarness.Load(rewrite: true, (Path, Source)).GetType("Sample.HelperCases", throwOnError: true)!);
 
-    private const string TotalFailed = "Verify failed: total == 40\n  expected total to equal 40";
+    private const string TotalFailed = "Verify failed: total == 40";
 
-    private const string CheckedFailed = "Verify failed: total >= 40\n  expected total to be at least 40";
+    private const string CheckedFailed = "Verify failed: total >= 40";
 
     private const string InCheckTotal = "Verify(total == 40);|CheckTotal(int total)";
 
@@ -281,25 +283,25 @@ public class HelperSpecs
     private const string InCheckLater = "Verify(total == 40);|CheckLaterAsync(int total)";
 
     /// <summary>Each row gives the lines that called the helper as patterns joined by <c>#</c>, the innermost first.</summary>
-    public static IEnumerable<(string Method, string Failure, string At, string Callers)> Tier2Cases =>
+    public static IEnumerable<(string Method, string Failure, string At, string Callers)> DirectCases =>
     [
         ("Direct", TotalFailed, InCheckTotal, "Direct() => CheckTotal(35)"),
         ("Nested", TotalFailed, InCheckTotal, "CheckTotal(total);|CheckOrder(int total)#Nested() => CheckOrder(35)"),
         ("Async", TotalFailed, InCheckLater, "Async() => CheckLaterAsync"),
         ("Lambda", TotalFailed, InCheckTotal, "Lambda() => new List<int>"),
         ("Instance", TotalFailed, "CheckOwnTotal(int total) => Verify", "Instance() => new HelperCases()"),
-        ("Generic", "Verify failed: Equals(left, right)\n  expected Equals(left, right) to return true", "CheckSame<T>(T left, T right) => Verify", "Generic() => CheckSame(1, 2)"),
+        ("Generic", "Verify failed: Equals(left, right)", "CheckSame<T>(T left, T right) => Verify", "Generic() => CheckSame(1, 2)"),
         ("Value", CheckedFailed, InChecked, "Value() => Verify(Checked(35) == 35)"),
-        ("Internal", "Verify failed: count == 3\n  expected count to equal 3", "CheckCount(int count) => Verify", "Internal() => Checks.CheckCount(2)"),
-        ("Extension", "Verify failed: other > 0\n  expected other to be greater than 0", "CheckPositive(this int value", "Extension() => 2.CheckPositive(-1)"),
+        ("Internal", "Verify failed: count == 3", "CheckCount(int count) => Verify", "Internal() => Checks.CheckCount(2)"),
+        ("Extension", "Verify failed: other > 0", "CheckPositive(this int value", "Extension() => 2.CheckPositive(-1)"),
         ("Conditional", TotalFailed, "CheckOwnTotal(int total) => Verify", "Conditional() => new HelperCases()?.CheckOwnTotal(35)"),
     ];
 
     [VerifyTest]
-    [RowSource(nameof(Tier2Cases))]
+    [RowSource(nameof(DirectCases))]
     public void A_failure_in_a_helper_names_each_line_that_called_it(string method, string failure, string at, string callers)
     {
-        var thrown = Throw(Tier2.Value, method);
+        var thrown = Throw(Direct.Value, method);
 
         Assert.Equal(Expected(failure, at, callers), thrown.Message);
     }
@@ -327,7 +329,7 @@ public class HelperSpecs
     }
 
     [VerifyTest]
-    public void A_tier_2_helper_call_still_names_its_line_when_rewriting_is_on()
+    public void A_helper_call_outside_a_copy_still_names_its_line_when_rewriting_is_on()
     {
         var thrown = Throw(Tier3.Value, "Direct");
 
@@ -354,10 +356,10 @@ public class HelperSpecs
     public void A_helper_call_that_threw_adds_no_line_to_a_later_failure(string method)
     {
         var copy = method.EndsWith("__Verified", StringComparison.Ordinal);
-        var thrown = Throw(copy ? Tier3.Value : Tier2.Value, method);
+        var thrown = Throw(copy ? Tier3.Value : Direct.Value, method);
 
-        var detail = copy ? "after → 1" : "expected after to equal 2";
-        Assert.Equal($"Verify failed: after == 2\n  {detail}\n  at Tests/Helpers.cs:{LineOf("Verify(after == 2);", after: method.Replace("__Verified", "") + "()")}", thrown.Message);
+        var detail = copy ? "\n  after → 1\n  at Tests/" : "\n  at ";
+        Assert.Equal($"Verify failed: after == 2{detail}Helpers.cs:{LineOf("Verify(after == 2);", after: method.Replace("__Verified", "") + "()")}", thrown.Message);
     }
 
     [VerifyTest]
@@ -377,13 +379,13 @@ public class HelperSpecs
     [VerifyTest]
     public void A_check_in_a_helper_names_the_line_that_called_it_in_the_scope_message()
     {
-        var thrown = Throw(Tier2.Value, "Scoped");
+        var thrown = Throw(Direct.Value, "Scoped");
 
         var caller = $"\n  called from Tests/Helpers.cs:{LineOf("CheckBoth(35);")}";
         Assert.Equal(
             "2 checks failed\n\n" +
-            $"Check failed: total == 40\n  expected total to equal 40\n  at Tests/Helpers.cs:{LineOf("Check(total == 40);")}{caller}\n\n" +
-            $"Check failed: total > 50\n  expected total to be greater than 50\n  at Tests/Helpers.cs:{LineOf("Check(total > 50);")}{caller}",
+            $"Check failed: total == 40\n  at Helpers.cs:{LineOf("Check(total == 40);")}{caller}\n\n" +
+            $"Check failed: total > 50\n  at Helpers.cs:{LineOf("Check(total > 50);")}{caller}",
             thrown.Message);
     }
 
@@ -401,7 +403,7 @@ public class HelperSpecs
 
     private static string Expected(string failure, string at, string callers)
     {
-        var text = $"{failure}\n  at Tests/Helpers.cs:{Line(at)}";
+        var text = $"{failure}\n  at Helpers.cs:{Line(at)}";
         foreach (var caller in callers.Split('#'))
         {
             text += $"\n  called from Tests/Helpers.cs:{Line(caller)}";
