@@ -1,6 +1,6 @@
 # CI setup with TRX and retries
 
-At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process or in the same one, and selects tests by name, trait or schedule group with `--vg-filter`. You can also tell a skipped test from a passed one in the TRX report. You can also select tests with `--filter` and the VSTest filter syntax that xunit, NUnit and MSTest projects take.
+At the end of this page your CI job writes a TRX report, runs a failed test again in a fresh process or in the same one, and selects tests by name, trait or schedule group with `--vg-filter`. You can also tell a skipped test from a passed one in the TRX report. You can also select tests with `--filter` and the VSTest filter syntax that xunit, NUnit and MSTest projects take, and split the tests across the jobs of a matrix with `--partition`.
 
 ## Add the extensions
 
@@ -52,6 +52,90 @@ jobs:
 `--report-trx` writes a TRX report to the folder that `--results-directory` names. `--retry-failed-tests 2` runs the tests that failed again, at most two more times. `--vg-filter` selects the tests, as [Select tests with --vg-filter](#select-tests-with---vg-filter) shows. The repository's `global.json` must set the test runner to Microsoft.Testing.Platform, as [Getting started with VerificationGlue.Tests](getting-started-tests.md#install) shows.
 
 The job passes when every test passes in its last attempt. The run summary counts the tests that ran again, such as `total: 3 (+1 retried)`.
+
+## Split the tests across jobs
+
+`--partition <index>/<count>` runs one of `count` fixed parts of the tests. This workflow runs the tests in four jobs, one for each partition:
+
+<!-- snippet: tests-ci-matrix -->
+<a id='snippet-tests-ci-matrix'></a>
+```yml
+name: tests
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Test
+        run: dotnet test --project tests/Shop.Tests -c Release --report-trx --results-directory TestResults --retry-failed-tests 2 --partition ${{ matrix.partition }}/4
+      - name: Upload the TRX reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.partition }}
+          path: TestResults/**/*.trx
+```
+<sup><a href='/samples/TestsPartitions/ci.yml#L4-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-ci-matrix' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The jobs with `1/4` to `4/4` together run each test once. Each job builds the project and runs its part, and the jobs share nothing else. Under Native AOT each job runs the published test executable with the same option.
+
+The partition of a test does not depend on the order of discovery, on filters or on data rows, so every job computes the same split:
+
+- The runner assigns whole classes. Every test of a class is in one partition, and so is every data row of its methods.
+- Classes that share a `[Resource]` key, a schedule group with a `MaxParallel` limit or a `[RunAfter]` group stay in one partition, as [Scheduling groups and resources](scheduling-groups-and-resources.md#partitions-keep-linked-classes-together) describes. Such a set of classes is a unit.
+- The partition of a unit comes from a SHA-256 hash of its assembly name and the full names of its classes. Adding a class to a unit can move the whole unit.
+- `--vg-filter`, `--filter` and `--filter-uid` apply after the partition is chosen, so they narrow it.
+- The runner reads the rows of a `[RowSource]` or an `ITestDataSource` only in the partition that holds its class.
+
+The split does not balance the number of tests. A large unit, or a count close to the number of units, gives uneven partitions. A partition with no tests fails with exit code 8 and `Zero tests ran`, as any run that selects no test does, so keep the count well below the number of units.
+
+A value that does not parse, such as `0/4` or `5/4`, fails the run with exit code 5 before any test runs:
+
+```text
+Option '--partition' has invalid arguments: The --partition value '5/4' is not valid: it must be <index>/<count>, two whole numbers with 1 <= index <= count, such as 2/4.
+```
+
+### What each job reports
+
+Before the first test starts, the test executable writes how much of the run its partition holds:
+
+```text
+Partition 3/4 runs 4 of 8 units with 5 of 9 tests. The largest unit has 2 classes and 2 tests.
+```
+
+The counts are before filters. A method with a `[RowSource]` or an `ITestDataSource` counts as one test, because only its own partition reads its rows. `--list-tests --partition 3/4` lists the tests of that partition without running them.
+
+Each job writes its own TRX report. Nothing merges them, so the workflow uploads each job's reports under a name of its own.
+
+### Retries in a partition
+
+`--retry-failed-tests` starts the test executable again with the same command line and `--filter-uid`. The new process keeps `--partition`, computes the same split from every test of the assembly, and runs each failed test in its own partition. `[Retry]` and `[Repeat]` run again in the same process, so they stay in the partition too.
+
+### Scopes and pools in a partition
+
+Each partition is a process of its own:
+
+- A class is in one partition, so its class scope and a `Scope = Class` container are built once.
+- An assembly scope, a `Scope = Assembly` container and an assembly fixture are built once in each partition that runs a test that uses them.
+- Each partition has its own pools. With four partitions on one machine, `[Pool<T>(Size = 4)]` can start sixteen instances.
+- `--vg-max-parallel` and `Exclusive` apply inside each partition.
+- A custom `ITestScheduler` receives only the tests of its partition.
+
+### --shard-count
+
+MTP's `--shard-count`, which starts the partitions as child processes of one run, is not supported yet. A run that passes it fails with exit code 5 as an unknown option. To run several partitions on one machine, start one process for each.
+
+`test/VerificationGlue.Tests.Specs/CiSampleSpecs.cs` runs the command of each job on `samples/TestsPartitions` and checks that the four jobs run each test once. `test/VerificationGlue.Tests.Specs/PartitionSpecs.cs` checks the split, the linked classes and the retries against `test/VerificationGlue.Tests.Fixture`.
 
 ## Where the TRX reports go
 

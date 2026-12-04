@@ -299,6 +299,8 @@ public sealed class ShardScheduler : ITestScheduler
 
 Tests are ordered by UID, so every machine computes the same split. `test/VerificationGlue.Tests.Specs/SchedulerSpecs.cs` runs the sample with `VG_SHARD` set to `0/2` and `1/2`, and checks that each test runs on exactly one of them.
 
+The split by position moves tests between shards when a test is added, and it can put two tests that share a `[Resource]` key on different machines. For CI, use `--partition` instead, as [Split the tests across jobs](ci-setup-with-trx-and-retries.md#split-the-tests-across-jobs) shows.
+
 ## Next
 
 - [Containers and scopes](containers-and-scopes.md)

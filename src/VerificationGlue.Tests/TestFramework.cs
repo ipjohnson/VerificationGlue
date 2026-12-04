@@ -32,16 +32,25 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private readonly int _maxParallel;
     /// <summary>The value of <c>--results-directory</c>, or MTP's default.</summary>
     private readonly string _resultsDirectory;
+    /// <summary>The value of <c>--partition</c>, or null when it is not set.</summary>
+    private readonly TestPartition? _partition;
     private readonly LeftRunningTasks _leftRunning = new();
     private IReadOnlyList<TestDescriptor> _tests = [];
 
-    public TestFramework(TrxCapability trx, string resultsDirectory, TestSelection? selection = null, IOutputDevice? outputDevice = null, int maxParallel = 0)
+    public TestFramework(
+        TrxCapability trx,
+        string resultsDirectory,
+        TestSelection? selection = null,
+        IOutputDevice? outputDevice = null,
+        int maxParallel = 0,
+        TestPartition? partition = null)
     {
         _trx = trx;
         _resultsDirectory = resultsDirectory;
         _selection = selection;
         _outputDevice = outputDevice;
         _maxParallel = maxParallel;
+        _partition = partition;
         _leftRunning.OnFailure = (uid, failure) => _ = DisplayAsync(
             $"{uid} failed after its result was published, in code that ran past its time limit. The test run summary does not count this failure.\n  " +
             $"{failure.GetType().Name}: {failure.Message}\n{failure.StackTrace}");
@@ -85,13 +94,15 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     public Task<bool> IsEnabledAsync() => Task.FromResult(true);
 
     /// <summary>
-    /// Reads the registry and expands each test that has data sources into its rows. This runs in every
-    /// process, so a fresh process that a retry starts computes the same row IDs from the same data. A test
-    /// whose leases no pool of the assembly can grant fails at discovery and never reaches the scheduler.
+    /// Reads the registry, keeps the classes of the <c>--partition</c> when it is set, and expands each test
+    /// that has data sources into its rows. This runs in every process, so a fresh process that a retry
+    /// starts computes the same partition and the same row IDs from the same data. A test whose leases no
+    /// pool of the assembly can grant fails at discovery and never reaches the scheduler.
     /// </summary>
     public async Task<CreateTestSessionResult> CreateTestSessionAsync(CreateTestSessionContext context)
     {
-        var expanded = TestLeases.Check(await RowExpansion.ExpandAsync(TestRegistry.Tests, context.CancellationToken), TestRegistry.CreateAssemblyAttributes);
+        var registered = await SelectPartitionAsync(TestRegistry.Tests);
+        var expanded = TestLeases.Check(await RowExpansion.ExpandAsync(registered, context.CancellationToken), TestRegistry.CreateAssemblyAttributes);
         var tests = expanded.OrderBy(test => test.Uid, StringComparer.Ordinal).ToArray();
         var duplicates = tests.GroupBy(test => test.Uid, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToArray();
         if (duplicates.Length > 0)
@@ -105,6 +116,29 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
         _tests = tests;
         return new CreateTestSessionResult { IsSuccess = true };
+    }
+
+    /// <summary>
+    /// The tests of the classes in the <c>--partition</c>, or every test when it is not set. The units come
+    /// from the whole registry, before rows are expanded and before any filter, so every process computes
+    /// the same split and a retry finds each failed test in its own partition.
+    /// </summary>
+    private async Task<IReadOnlyList<TestDescriptor>> SelectPartitionAsync(IReadOnlyList<TestDescriptor> registered)
+    {
+        if (_partition is not { } partition)
+        {
+            return registered;
+        }
+
+        var units = PartitionUnit.Build(registered);
+        var selected = units.Where(unit => unit.Partition(partition.Count) == partition.Index).ToArray();
+        var classes = selected.SelectMany(unit => unit.Classes).ToHashSet(StringComparer.Ordinal);
+        if (_outputDevice is not null)
+        {
+            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(PartitionUnit.Describe(partition, units, selected)), CancellationToken.None);
+        }
+
+        return registered.Where(test => classes.Contains(test.FullTypeName)).ToArray();
     }
 
     /// <summary>Names the tests whose code ran past their time limit and has not stopped. It ends with the process.</summary>

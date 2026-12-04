@@ -32,6 +32,7 @@ public static class TestApplicationBuilderExtensions
         SnapshotNames.Register();
         builder.CommandLine.AddProvider(() => new TestFilterOption());
         builder.CommandLine.AddProvider(() => new MaxParallelOption());
+        builder.CommandLine.AddProvider(() => new PartitionOption());
         builder.RegisterTestFramework(
             _ => new TestFrameworkCapabilities(trx),
             (_, services) => new TestFramework(
@@ -39,6 +40,7 @@ public static class TestApplicationBuilderExtensions
                 services.GetConfiguration().GetTestResultDirectory(),
                 TestFramework.ReadSelection(services.GetCommandLineOptions()),
                 services.GetOutputDevice(),
-                MaxParallelOption.Read(services.GetCommandLineOptions())));
+                MaxParallelOption.Read(services.GetCommandLineOptions()),
+                TestPartition.Read(services.GetCommandLineOptions())));
     }
 }
