@@ -100,9 +100,10 @@ internal sealed class ChildRecordWriter : ITestOutputSink, IDisposable
 
     /// <summary>
     /// Writes the result. <paramref name="record"/> is the failure record that the published explanation
-    /// holds, or null when the explanation is the failure's message.
+    /// holds, or null when the explanation is the failure's message. <paramref name="failureRecord"/> is the
+    /// record of the JSON file, or null when the test did not fail.
     /// </summary>
-    public void Result(string state, DateTimeOffset start, TimeSpan duration, string? skipReason, string? record, TimeSpan? timeLimit, IReadOnlyList<Exception> failures) => Write(writer =>
+    public void Result(string state, DateTimeOffset start, TimeSpan duration, string? skipReason, string? record, TimeSpan? timeLimit, IReadOnlyList<Exception> failures, RecordNode? failureRecord = null) => Write(writer =>
     {
         writer.WriteString("record", "result");
         writer.WriteString("state", state);
@@ -116,6 +117,11 @@ internal sealed class ChildRecordWriter : ITestOutputSink, IDisposable
         }
 
         WriteFailures(writer, failures);
+        if (failureRecord is not null)
+        {
+            writer.WritePropertyName("failureRecord");
+            failureRecord.WriteTo(writer);
+        }
     });
 
     public void Scope(string kind, string uid, IReadOnlyList<Exception> failures) => Write(writer =>
@@ -318,7 +324,8 @@ internal sealed class ChildRecordReader(string path, TestOutput output)
                         root.GetProperty("skipReason").GetString(),
                         root.GetProperty("explanation").GetString(),
                         root.TryGetProperty("timeLimit", out var limit) ? TimeSpan.FromMilliseconds(limit.GetInt64()) : null,
-                        Failures(root, null));
+                        Failures(root, null),
+                        root.TryGetProperty("failureRecord", out var failureRecord) ? RecordNode.From(failureRecord) : null);
                     break;
                 case "scope":
                     ScopeFailures.AddRange(Failures(root, $"Disposing the {root.GetProperty("kind").GetString()} scope {root.GetProperty("uid").GetString()} in the child process failed: "));
@@ -349,14 +356,15 @@ internal sealed class ChildRecordReader(string path, TestOutput output)
 }
 
 /// <summary>The <c>result</c> record of a child process.</summary>
-internal sealed record ChildResult(string State, string? SkipReason, string? Explanation, TimeSpan? TimeLimit, IReadOnlyList<Exception> Failures);
+internal sealed record ChildResult(string State, string? SkipReason, string? Explanation, TimeSpan? TimeLimit, IReadOnlyList<Exception> Failures, RecordNode? FailureRecord);
 
 /// <summary>
 /// The state that a child process reported for its test, or that the runner decided when the child did
 /// not report one: <c>passed</c>, <c>failed</c>, <c>error</c>, <c>skipped</c> or <c>timedOut</c>.
 /// <see cref="Record"/> is the explanation to publish in place of the failure's message, or null.
+/// <see cref="FailureRecord"/> is the record of the JSON file that the child wrote, or null.
 /// </summary>
-internal sealed record ChildReport(string State, string? Record, TimeSpan? TimeLimit);
+internal sealed record ChildReport(string State, string? Record, TimeSpan? TimeLimit, RecordNode? FailureRecord = null);
 
 /// <summary>
 /// A failure that a child process read from its test. <see cref="TypeName"/> is the full name of the
@@ -692,7 +700,7 @@ internal sealed class ChildProcesses
             record += string.Concat(extra.Select(failure => "\n\n" + failure.FailureTypeName() + ": " + failure.Message));
         }
 
-        return (new ChildReport(state, record, stateLimit), failures, failures.Count == 0 ? result.SkipReason : null);
+        return (new ChildReport(state, record, stateLimit, result.FailureRecord), failures, failures.Count == 0 ? result.SkipReason : null);
     }
 
     /// <summary>The exit code, and on Windows also in hexadecimal, as an NTSTATUS such as 0xC00000FD reads.</summary>

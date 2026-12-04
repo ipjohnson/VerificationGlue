@@ -1,0 +1,45 @@
+[
+  {
+    "version": 1,
+    "test": {
+      "uid": "Fixture.RecordTests.Fails_each_attempt()",
+      "name": "Fails_each_attempt",
+      "attempt": 1,
+      "maxAttempts": 2,
+      "superseded": true
+    },
+    "checks": [
+      {
+        "text": "Verify(count == 2)",
+        "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
+        "line": 73,
+        "detail": [
+          "count → 1"
+        ]
+      }
+    ],
+    "rerun": "dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid \"Fixture.RecordTests.Fails_each_attempt()\"",
+    "cut": {}
+  },
+  {
+    "version": 1,
+    "test": {
+      "uid": "Fixture.RecordTests.Fails_each_attempt()",
+      "name": "Fails_each_attempt",
+      "attempt": 2,
+      "maxAttempts": 2
+    },
+    "checks": [
+      {
+        "text": "Verify(count == 2)",
+        "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
+        "line": 73,
+        "detail": [
+          "count → 1"
+        ]
+      }
+    ],
+    "rerun": "dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid \"Fixture.RecordTests.Fails_each_attempt()\"",
+    "cut": {}
+  }
+]

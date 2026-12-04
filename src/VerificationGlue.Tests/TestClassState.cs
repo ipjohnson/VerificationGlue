@@ -73,7 +73,7 @@ public sealed class TestClassState
             Mocks.Add((name, typeof(T), value));
         }
 
-        _members.Add(new ClassMember<T>(shown, name, value, value is IMock or Delegate { Target: IMock }));
+        _members.Add(new ClassMember<T>(name, shared, value, value is IMock or Delegate { Target: IMock }));
     }
 
     private static bool IsDefault<T>(T value)
@@ -95,13 +95,13 @@ public sealed class TestClassState
 }
 
 /// <summary>One member of the class state with a value.</summary>
-internal abstract class ClassMember(string shown, string name, bool isMock)
+internal abstract class ClassMember(string name, bool isShared, bool isMock)
 {
-    /// <summary>The name as the record shows it, with <c>(shared)</c> after a static member.</summary>
-    public string Shown { get; } = shown;
-
     /// <summary>The member's name, which a <c>$ref</c> to an object inside its value names.</summary>
     public string Name { get; } = name;
+
+    /// <summary>True for a static member, which the record marks as shared.</summary>
+    public bool IsShared { get; } = isShared;
 
     public bool IsMock { get; } = isMock;
 
@@ -109,25 +109,27 @@ internal abstract class ClassMember(string shown, string name, bool isMock)
     public abstract string TypeName { get; }
 
     /// <summary>The value as the record writes it, with the writer for the member's declared type.</summary>
-    public abstract IReadOnlyList<string> Lines(RecordValues values, int width);
+    public abstract RecordNode Write(RecordValues values);
 }
 
-internal sealed class ClassMember<T>(string shown, string name, T value, bool isMock) : ClassMember(shown, name, isMock)
+internal sealed class ClassMember<T>(string name, bool isShared, T value, bool isMock) : ClassMember(name, isShared, isMock)
 {
     public override string TypeName => TestRuntime.ShortName(typeof(T));
 
-    public override IReadOnlyList<string> Lines(RecordValues values, int width) => values.Lines(value, width, Name);
+    public override RecordNode Write(RecordValues values) => values.Write(value, Name);
 }
 
 /// <summary>
-/// What the runner read for the record when the test body failed, before it disposed the test class: the values
-/// of the record, which later sections share, and the <c>history</c>, <c>tracked</c> and <c>class</c> sections.
+/// What the runner read for the record when the test body failed, before it disposed the test class: the
+/// <c>history</c>, <c>tracked</c> and <c>class</c> sections of each form, whose values the later sections share.
 /// </summary>
-internal sealed class TestState(RecordValues values)
+internal sealed class TestState
 {
-    public RecordValues Values { get; } = values;
+    public RecordForm Console { get; } = new(RecordLimits.Console);
 
-    public List<FailureRecord.Section> Sections { get; } = [];
+    public RecordForm File { get; } = new(RecordLimits.File);
+
+    public RecordForm[] Forms => [Console, File];
 
     /// <summary>The mocks the test class's fields hold, for the <c>mocks</c> section.</summary>
     public List<(string Name, Type Type, object Mock)> Mocks { get; } = [];

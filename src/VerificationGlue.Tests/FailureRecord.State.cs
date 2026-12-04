@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 
 namespace VerificationGlue.Tests;
@@ -8,76 +7,66 @@ namespace VerificationGlue.Tests;
 /// <summary>The <c>history</c>, <c>tracked</c> and <c>class</c> sections, which the runner reads before it disposes the test class.</summary>
 internal static partial class FailureRecord
 {
-    public const int TrackedLimit = 5;
-    public const int FieldLimit = 20;
-    public const int HistoryLimit = 10;
-
     /// <summary>
-    /// Reads the tracked values and the state of <paramref name="instance"/> for the record. The runner calls it
-    /// when the test body failed, after the test's own <c>finally</c> blocks ran and before it disposes the class.
-    /// A section that throws becomes one line that says so.
+    /// Reads the tracked values and the state of <paramref name="instance"/> for the record, in each form. The runner
+    /// calls it when the test body failed, after the test's own <c>finally</c> blocks ran and before it disposes the class.
+    /// A section that throws holds <c>{ "$notRead": "&lt;type&gt;: &lt;message&gt;" }</c>.
     /// </summary>
     public static TestState ReadState(TestContext context, object? instance)
     {
-        var state = new TestState(new RecordValues());
+        var state = new TestState();
         var tracked = context.Tracker.Values;
-        state.Sections.Add(Guarded("history", () => History(tracked)));
-        state.Sections.Add(Guarded("tracked", () => Tracked(tracked, state.Values)));
-        state.Sections.Add(Guarded("class", () => ClassState(context.Test, instance, state)));
+        foreach (var form in state.Forms)
+        {
+            Guarded(form, "history", () => History(tracked, form));
+            Guarded(form, "tracked", () => Tracked(tracked, form));
+            Guarded(form, "class", () => ClassState(context.Test, instance, state, form));
+        }
+
         return state;
     }
 
-    private static Section Guarded(string name, Func<Section> read)
+    private static void Guarded(RecordForm form, string name, Func<RecordNode?> read)
     {
+        RecordNode? section;
         try
         {
-            return read();
+            section = read();
         }
         catch (Exception thrown)
         {
-            var section = new Section(name);
-            section.Lines.Add(Label(name) + "not read: " + Describe(thrown));
-            return section;
+            section = RecordNode.Object().Add("$notRead", Describe(thrown));
+        }
+
+        if (section is not null)
+        {
+            form.Add(name, section);
         }
     }
 
     /// <summary>
     /// The <c>history</c> section: for each <c>TrackFully</c> value, each path whose value changed between its kept
-    /// snapshots, with the value and the line of each snapshot.
+    /// snapshots, with the value and the line of each snapshot. A value that a snapshot does not have is left out.
     /// </summary>
-    private static Section History(IReadOnlyList<TrackedValue> tracked)
+    private static RecordNode? History(IReadOnlyList<TrackedValue> tracked, RecordForm form)
     {
-        var section = new Section("history");
-        var changed = new List<(string Path, string Values)>();
+        var changed = new List<RecordNode>();
         foreach (var entry in tracked)
         {
             if (entry.Fully && entry.Snapshots.Count > 1)
             {
-                changed.AddRange(Changes(entry.Snapshots));
+                changed.AddRange(Changes(entry.Expression, entry.Snapshots));
             }
         }
 
-        var width = changed.Take(HistoryLimit).Select(change => change.Path.Length).DefaultIfEmpty().Max();
-        for (var i = 0; i < changed.Count; i++)
-        {
-            if (i == HistoryLimit)
-            {
-                section.Lines.Add(Indent + "... " + MoreLeftOut(changed.Count - HistoryLimit, "changed path", "changed paths"));
-                section.Cut = true;
-                break;
-            }
-
-            section.Lines.Add(Label(i == 0 ? "history" : "") + changed[i].Path.PadRight(width) + "  " + changed[i].Values);
-        }
-
-        return section;
+        return changed.Count == 0 ? null : Limited(changed, form.Limits.History, form, "history");
     }
 
     /// <summary>
     /// The paths whose value is not the same in every snapshot, in the order they were first written. A member that a
     /// snapshot left out because it was null or default is shown as the default of the kind of its other values.
     /// </summary>
-    private static IEnumerable<(string Path, string Values)> Changes(IReadOnlyList<TrackSnapshot> snapshots)
+    private static IEnumerable<RecordNode> Changes(string expression, IReadOnlyList<TrackSnapshot> snapshots)
     {
         var paths = new List<string>();
         var found = new Dictionary<string, (string?[] Values, bool Member)>(StringComparer.Ordinal);
@@ -99,14 +88,27 @@ internal static partial class FailureRecord
         foreach (var path in paths)
         {
             var (values, member) = found[path];
-            var missing = member ? DefaultLike(values) : "(none)";
+            var missing = member ? DefaultLike(values) : null;
             var shown = values.Select(value => value ?? missing).ToArray();
             if (shown.Distinct(StringComparer.Ordinal).Count() < 2)
             {
                 continue;
             }
 
-            yield return (path, string.Join(", ", shown.Select((value, s) => value + " at line " + snapshots[s].Line.ToString(CultureInfo.InvariantCulture))));
+            var list = RecordNode.Array();
+            for (var s = 0; s < shown.Length; s++)
+            {
+                var item = RecordNode.Object().Add("line", snapshots[s].Line);
+                if (shown[s] is { } json)
+                {
+                    item.Add("value", RecordNode.Parse(System.Text.Encoding.UTF8.GetBytes(json)));
+                }
+
+                list.Add(item);
+            }
+
+            var rest = path.StartsWith(expression, StringComparison.Ordinal) ? path.Substring(expression.Length).TrimStart('.') : path;
+            yield return RecordNode.Object().Add("object", expression).Add("path", rest).Add("values", list);
         }
     }
 
@@ -123,34 +125,26 @@ internal static partial class FailureRecord
     }
 
     /// <summary>The <c>tracked</c> section: each tracked value, with the line that tracked it, as it is now.</summary>
-    private static Section Tracked(IReadOnlyList<TrackedValue> tracked, RecordValues values)
+    private static RecordNode? Tracked(IReadOnlyList<TrackedValue> tracked, RecordForm form)
     {
-        var section = new Section("tracked");
-        for (var i = 0; i < tracked.Count; i++)
+        if (tracked.Count == 0)
         {
-            if (i == TrackedLimit)
-            {
-                section.Lines.Add(Indent + "... " + MoreLeftOut(tracked.Count - TrackedLimit, "tracked object", "tracked objects"));
-                section.Cut = true;
-                break;
-            }
-
-            var entry = tracked[i];
-            var prefix = entry.Expression + " (line " + entry.Line.ToString(CultureInfo.InvariantCulture) + ") = ";
-            AddLines(section.Lines, i == 0 ? "tracked" : "", prefix, entry.Lines(values, RecordValues.LineWidth - Indent.Length - prefix.Length));
+            return null;
         }
 
-        return section;
+        var entries = tracked.Take(form.Limits.Tracked)
+            .Select(entry => RecordNode.Object().Add("expression", entry.Expression).Add("line", entry.Line).Add("value", entry.Write(form.Values)))
+            .ToList();
+        return Limited(entries, form.Limits.Tracked, form, "tracked", tracked.Count);
     }
 
     /// <summary>
     /// The <c>class</c> section: each field and auto-property of the test class with a value, then its static ones
-    /// marked as shared, then one line that names those that are null or default, and one that names those that
-    /// generated code cannot read.
+    /// under <c>$shared</c>, then <c>$cut</c> with the count of those left out, <c>$null</c> with the names of those
+    /// that are null or default, and <c>$notReadable</c> with those that generated code cannot read.
     /// </summary>
-    private static Section ClassState(TestDescriptor test, object? instance, TestState state)
+    private static RecordNode? ClassState(TestDescriptor test, object? instance, TestState state, RecordForm form)
     {
-        var section = new Section("class");
         var fields = new TestClassState();
         if (instance is ITestClassState own)
         {
@@ -162,58 +156,67 @@ internal static partial class FailureRecord
         }
         else
         {
-            return section;
+            return null;
         }
 
-        state.Mocks.AddRange(fields.Mocks);
-        var members = fields.Members;
-        for (var i = 0; i < members.Count; i++)
+        if (form == state.Console)
         {
-            if (i == FieldLimit)
-            {
-                section.Lines.Add(Indent + "... " + MoreLeftOut(members.Count - FieldLimit, "field", "fields"));
-                section.Cut = true;
-                break;
-            }
+            state.Mocks.AddRange(fields.Mocks);
+        }
 
+        var section = RecordNode.Object();
+        var shared = RecordNode.Object();
+        var members = fields.Members;
+        for (var i = 0; i < members.Count && i < form.Limits.Fields; i++)
+        {
             var member = members[i];
-            var label = i == 0 ? "class" : "";
-            if (member.IsMock)
-            {
-                section.Lines.Add(Label(label) + member.Shown + " = mock of " + member.TypeName);
-                continue;
-            }
+            var value = member.IsMock ? RecordNode.Object().Add("$mock", member.TypeName) : member.Write(form.Values);
+            (member.IsShared ? shared : section).Add(member.Name, value);
+        }
 
-            var prefix = member.Shown + " = ";
-            AddLines(section.Lines, label, prefix, member.Lines(state.Values, RecordValues.LineWidth - Indent.Length - prefix.Length));
+        if (shared.Members.Count > 0)
+        {
+            section.Add("$shared", shared);
+        }
+
+        if (members.Count > form.Limits.Fields)
+        {
+            section.Add("$cut", members.Count - form.Limits.Fields);
+            form.LeftOut("class", members.Count - form.Limits.Fields);
         }
 
         if (fields.Defaults.Count > 0)
         {
-            section.Lines.Add(Label("null") + string.Join(", ", fields.Defaults));
+            section.Add("$null", Strings(fields.Defaults));
         }
 
         if (fields.NotReadable.Count > 0)
         {
-            section.Lines.Add(Label(section.Lines.Count == 0 ? "class" : "") + "not readable: " + string.Join(", ", fields.NotReadable));
+            section.Add("$notReadable", Strings(fields.NotReadable));
         }
 
-        return section;
+        return section.Members.Count == 0 ? null : section;
     }
 
-    /// <summary>Adds <paramref name="prefix"/> and written lines, on one line or, when there are several, on indented lines below.</summary>
-    private static void AddLines(List<string> lines, string label, string prefix, IReadOnlyList<string> written)
+    /// <summary>
+    /// The first <paramref name="limit"/> of <paramref name="entries"/> as an array, with a last item <c>{ "$cut": n }</c>
+    /// when <paramref name="total"/> is more, and the count added to the form's <c>cut</c>.
+    /// </summary>
+    private static RecordNode Limited(IReadOnlyList<RecordNode> entries, int limit, RecordForm form, string section, int? total = null)
     {
-        if (written.Count == 1)
+        var array = RecordNode.Array();
+        foreach (var entry in entries.Take(limit))
         {
-            lines.Add(Label(label) + prefix + written[0]);
-            return;
+            array.Add(entry);
         }
 
-        lines.Add(Label(label) + prefix.TrimEnd());
-        foreach (var line in written)
+        var count = total ?? entries.Count;
+        if (count > limit)
         {
-            lines.Add(CallIndent + line);
+            array.Add(RecordNode.CutMarker(count - limit));
+            form.LeftOut(section, count - limit);
         }
+
+        return array;
     }
 }
