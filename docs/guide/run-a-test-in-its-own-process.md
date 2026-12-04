@@ -76,6 +76,8 @@ The runner treats the test as any other test when it schedules it. It holds the 
 
 Each child starts with the environment variables and the current directory that the runner had when the run started. A test that sets a variable in the runner's process therefore does not change a child that starts later.
 
+The runner passes each value of `--test-parameter` to the child, so `TestContext.RunParameters`, `TestRun.Parameters` and `[RunParameter]` read the same values there. [Pass values to a run](pass-values-to-a-run.md#a-test-in-its-own-process) shows it.
+
 `[Skip]`, `[SkipWhen<T>]` with a condition that needs no context, and a data source that fails are decided in the runner's process, and start no child.
 
 ## What it costs

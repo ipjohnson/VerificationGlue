@@ -93,3 +93,33 @@ public abstract class EnvironmentVariableCondition(string variable, string? valu
 
     string ISkipCondition.Description(TestContext context) => Description;
 }
+
+/// <summary>
+/// True when the run parameter <paramref name="name"/> from <c>--test-parameter</c> is set and not empty, or,
+/// when <paramref name="value"/> is given, when it equals <paramref name="value"/>. Derive a condition from it
+/// in one line, such as <c>public sealed class InEurope() : RunParameterCondition("region", "eu");</c>, and
+/// skip unless the run targets Europe with <c>[SkipWhen&lt;Not&lt;InEurope&gt;&gt;]</c>. It reads
+/// <see cref="TestRun.Parameters"/> and never an environment variable.
+/// </summary>
+/// <param name="name">The run parameter's key, compared with ordinal case.</param>
+/// <param name="value">The value the parameter must have, compared with ordinal case, or null for any value that is not empty.</param>
+public abstract class RunParameterCondition(string name, string? value = null) : ISkipCondition
+{
+    /// <summary>The run parameter's key.</summary>
+    public string Name { get; } = name ?? throw new ArgumentNullException(nameof(name));
+
+    /// <summary>The value the parameter must have, or null for any value that is not empty.</summary>
+    public string? Value { get; } = value;
+
+    /// <summary>True when the parameter is set and not empty, or equals <see cref="Value"/> when it is given.</summary>
+    public bool Skip =>
+        TestRun.Parameters.TryGetValue(Name, out var actual) && actual.Length > 0 &&
+        (Value is null || string.Equals(actual, Value, StringComparison.Ordinal));
+
+    /// <summary>The reason when <see cref="Skip"/> is true.</summary>
+    public string Description => Value is null ? $"Skipped because the run parameter {Name} is set." : $"Skipped because the run parameter {Name} is '{Value}'.";
+
+    bool ISkipCondition.Skip(TestContext context) => Skip;
+
+    string ISkipCondition.Description(TestContext context) => Description;
+}

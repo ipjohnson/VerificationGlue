@@ -172,6 +172,7 @@ With tier 3 on, a debugger that stops on a `Verify` line may highlight from the 
 
 - [Containers and scopes](containers-and-scopes.md)
 - [Parameters and where they come from](test-parameters.md)
+- [Pass values to a run with --test-parameter](pass-values-to-a-run.md)
 - [Test lifecycle](test-lifecycle.md)
 - [Skip a test](skip-a-test.md)
 - [Run a test under a culture](run-a-test-under-a-culture.md)
