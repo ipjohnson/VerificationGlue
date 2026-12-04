@@ -39,8 +39,32 @@ public static class MockSyntax
     /// <summary>Makes the member of the mock call before this one return a completed value task with <paramref name="value"/> for any arguments.</summary>
     public static ConfiguredCall ReturnsForAnyArgs<T>(this ValueTask<T> call, T value) => Bind(_ => new ValueTask<T>(value), anyArguments: true);
 
+    /// <summary>Makes the mock call before this one return a span over <paramref name="items"/>. Writes to the span reach the array.</summary>
+    public static ConfiguredCall Returns<T>(this Span<T> call, T[] items) => Bind(_ => items);
+
+    /// <summary>Makes the mock call before this one return a span over the array <paramref name="factory"/> returns.</summary>
+    public static ConfiguredCall Returns<T>(this Span<T> call, Func<CallInfo, T[]> factory) => Bind(info => factory(info));
+
+    /// <summary>Makes the mock call before this one return a span over <paramref name="items"/>.</summary>
+    public static ConfiguredCall Returns<T>(this ReadOnlySpan<T> call, T[] items) => Bind(_ => items);
+
+    /// <summary>Makes the mock call before this one return a span over the array <paramref name="factory"/> returns.</summary>
+    public static ConfiguredCall Returns<T>(this ReadOnlySpan<T> call, Func<CallInfo, T[]> factory) => Bind(info => factory(info));
+
+    /// <summary>Makes the member of the mock call before this one return a span over <paramref name="items"/> for any arguments.</summary>
+    public static ConfiguredCall ReturnsForAnyArgs<T>(this Span<T> call, T[] items) => Bind(_ => items, anyArguments: true);
+
+    /// <summary>Makes the member of the mock call before this one return a span over <paramref name="items"/> for any arguments.</summary>
+    public static ConfiguredCall ReturnsForAnyArgs<T>(this ReadOnlySpan<T> call, T[] items) => Bind(_ => items, anyArguments: true);
+
     /// <summary>Makes the mock call before this one throw <paramref name="exception"/>.</summary>
     public static ConfiguredCall Throws<T>(this T call, Exception exception) => Bind(_ => throw exception);
+
+    /// <summary>Makes the mock call before this one throw <paramref name="exception"/>.</summary>
+    public static ConfiguredCall Throws<T>(this Span<T> call, Exception exception) => Bind(_ => throw exception);
+
+    /// <summary>Makes the mock call before this one throw <paramref name="exception"/>.</summary>
+    public static ConfiguredCall Throws<T>(this ReadOnlySpan<T> call, Exception exception) => Bind(_ => throw exception);
 
     /// <summary>Makes the mock call before this one return a task faulted with <paramref name="exception"/>.</summary>
     public static ConfiguredCall ThrowsAsync(this Task call, Exception exception) => Bind(_ => new AsyncFault(exception));

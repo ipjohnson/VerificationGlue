@@ -8,38 +8,39 @@ namespace Hardening.Specs.ShapeConsumers;
 #pragma warning disable VGM0003
 
 /// <summary>
-/// RefStruct.cs and Pointers.cs: members with a ref struct or pointer in their signature. They report
-/// VGM0003 where the mock is named, and calling one throws NotSupportedException (SHAPE-007). An event
-/// whose delegate takes a ref struct accepts handlers, and raising it throws (SHAPE-008).
+/// RefStruct.cs and Pointers.cs: members with a ref struct other than <c>Span&lt;T&gt;</c> and
+/// <c>ReadOnlySpan&lt;T&gt;</c>, a span returned by reference, or a pointer in their signature. They
+/// report VGM0003 where the mock is named, and calling one throws NotSupportedException (SHAPE-007). An
+/// event whose delegate takes such a ref struct accepts handlers, and raising it throws (SHAPE-008).
 /// </summary>
 [Trait("Step", "3")]
 public unsafe class UnsupportedMemberConsumerSpecs
 {
     [VerifyTest]
-    public void Ref_struct_members_throw_and_the_event_accepts_handlers_but_cannot_be_raised([Mock] ISpans parameter) =>
-        Paths.Each(Mock.Of<ISpans>(), parameter, mock =>
+    public void Ref_struct_members_throw_and_the_event_accepts_handlers_but_cannot_be_raised([Mock] IRefStructs parameter) =>
+        Paths.Each(Mock.Of<IRefStructs>(), parameter, mock =>
         {
             var handled = 0;
-            SpanHandler handler = _ => handled++;
+            CursorHandler handler = _ => handled++;
 
             Assert.Equal(
-                "Parse cannot be mocked: parameter 'text' is the ref struct 'System.ReadOnlySpan<char>'.",
-                Assert.Throws<NotSupportedException>(() => mock.Parse("1")).Message);
-            Assert.Throws<NotSupportedException>(() => mock.Buffer(4));
-            Assert.Throws<NotSupportedException>(() => mock.TryWrite(new char[2], out _));
-            Assert.Throws<NotSupportedException>(() => mock.Values.Length);
-            Assert.Throws<NotSupportedException>(() => mock[new int[1]]);
-            mock.Text += handler;
-            var raise = Assert.Throws<NotSupportedException>(() => mock.Text += Raise.Event<SpanHandler>("text"));
-            mock.Text -= handler;
-            mock.Text += handler;
+                "Read cannot be mocked: parameter 'cursor' is the ref struct 'Shapes.RefStruct.Cursor'.",
+                Assert.Throws<NotSupportedException>(() => mock.Read(default)).Message);
+            Assert.Throws<NotSupportedException>(() => { _ = mock.Current; });
+            Assert.Equal(
+                "Slot cannot be mocked: it returns the ref struct 'System.Span<int>' by reference.",
+                Assert.Throws<NotSupportedException>(() => { mock.Slot(); }).Message);
+            mock.Moved += handler;
+            var raise = Assert.Throws<NotSupportedException>(() => mock.Moved += Raise.Event<CursorHandler>(0));
+            mock.Moved -= handler;
+            mock.Moved += handler;
 
-            Assert.Equal("Text cannot be raised, because its delegate takes a ref struct or a pointer.", raise.Message);
+            Assert.Equal("Moved cannot be raised, because its delegate takes a ref struct or a pointer.", raise.Message);
             Assert.Equal(0, handled);
 
             // The raise is not an added handler, and the add after it is an ordinary add.
             Assert.Equal(
-                ["add_Text", "remove_Text", "add_Text"],
+                ["add_Moved", "remove_Moved", "add_Moved"],
                 ((IMock)mock).Adapter.ReceivedCalls().Select(call => call.MemberName));
         });
 

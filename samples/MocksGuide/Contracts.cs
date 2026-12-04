@@ -43,6 +43,13 @@ public interface IEntry
     IEntry Next { get; }
 }
 
+public interface ITokenizer
+{
+    int Count(ReadOnlySpan<char> text);
+
+    bool TryWrite(Span<char> destination, out int written);
+}
+
 public interface IClock
 {
     DateTime Now { get; }

@@ -103,12 +103,13 @@ public interface ITestScheduler
 /// <summary>A selected test, with what a scheduler needs to know about it.</summary>
 public sealed class ScheduledTest
 {
-    internal ScheduledTest(TestDescriptor test, int maxParallel, bool exclusive, IReadOnlyList<string> runAfter)
+    internal ScheduledTest(TestDescriptor test, int maxParallel, bool exclusive, IReadOnlyList<string> runAfter, IReadOnlyList<ScheduledLease> leases)
     {
         Test = test;
         MaxParallel = maxParallel;
         Exclusive = exclusive;
         RunAfter = runAfter;
+        Leases = leases;
     }
 
     /// <summary>The test's UID.</summary>
@@ -138,15 +139,22 @@ public sealed class ScheduledTest
     /// <summary>The <c>[Resource]</c> keys the test holds while it runs.</summary>
     public IReadOnlyList<string> Resources => Test.Resources;
 
+    /// <summary>
+    /// The pool instances the test holds while it runs. Start the test only when each pool has
+    /// <see cref="ScheduledLease.Count"/> instances that no running test holds, or the test fails.
+    /// </summary>
+    public IReadOnlyList<ScheduledLease> Leases { get; }
+
     internal TestDescriptor Test { get; }
 
     /// <summary>
     /// The tests as a scheduler sees them. Each group takes the smallest limit its tests declare, with 0
     /// meaning the processor count, the union of the groups its classes run after, and is exclusive when
     /// any of its tests declares it so. A <paramref name="maxParallel"/> above 0, from
-    /// <c>--vg-max-parallel</c>, lowers each group's limit to it.
+    /// <c>--vg-max-parallel</c>, lowers each group's limit to it. <paramref name="poolSizes"/> gives the
+    /// size of each lease's pool, from <see cref="TestLeases.Sizes"/>.
     /// </summary>
-    internal static IReadOnlyList<ScheduledTest> From(IReadOnlyList<TestDescriptor> tests, int maxParallel = 0)
+    internal static IReadOnlyList<ScheduledTest> From(IReadOnlyList<TestDescriptor> tests, int maxParallel = 0, IReadOnlyDictionary<Type, int>? poolSizes = null)
     {
         var limits = new Dictionary<string, int>(StringComparer.Ordinal);
         var exclusive = new Dictionary<string, bool>(StringComparer.Ordinal);
@@ -176,19 +184,38 @@ public sealed class ScheduledTest
             }
         }
 
-        return tests.Select(test => new ScheduledTest(test, limits[test.ScheduleGroup], exclusive[test.ScheduleGroup], runAfter[test.ScheduleGroup])).ToArray();
+        return tests.Select(test => new ScheduledTest(
+            test,
+            limits[test.ScheduleGroup],
+            exclusive[test.ScheduleGroup],
+            runAfter[test.ScheduleGroup],
+            test.Leases.Select(lease => new ScheduledLease(lease.Type.FullName ?? lease.Type.Name, lease.Count, poolSizes?.GetValueOrDefault(lease.Type) ?? 0)).ToArray())).ToArray();
     }
 }
 
 /// <summary>
 /// The scheduler a test assembly uses unless <see cref="SchedulerAttribute{T}"/> names another. It runs
 /// each group's tests in the given order, at most <see cref="ScheduledTest.MaxParallel"/> at once, with the
-/// groups side by side. It holds a test while another running test holds one of its resource keys, and it
-/// starts a group only after the groups in its <see cref="ScheduledTest.RunAfter"/> have finished. A group
-/// that waits on a group with no selected tests does not wait. An <see cref="ScheduledTest.Exclusive"/>
-/// group also waits on every selected group that is not exclusive, and only one exclusive group runs at a
-/// time. With <c>--vg-max-parallel</c> it also runs no more than that many tests at once across groups.
+/// groups side by side. It starts a group only after the groups in its <see cref="ScheduledTest.RunAfter"/>
+/// have finished. A group that waits on a group with no selected tests does not wait. An
+/// <see cref="ScheduledTest.Exclusive"/> group also waits on every selected group that is not exclusive, and
+/// only one exclusive group runs at a time. With <c>--vg-max-parallel</c> it also runs no more than that many
+/// tests at once across groups.
 /// </summary>
+/// <remarks>
+/// <para>
+/// Each <see cref="ScheduledTest.Resources"/> key counts as a pool of one, and each of
+/// <see cref="ScheduledTest.Leases"/> as <see cref="ScheduledLease.Count"/> of <see cref="ScheduledLease.Size"/>.
+/// The scheduler starts a test only when every key and pool it needs has room, and takes all of them in the
+/// same step. A waiting test holds nothing, and a running test waits for no key, so no tests wait on each other.
+/// </para>
+/// <para>
+/// The first waiting test that does not fit only because of its keys and pools is the head. No other test
+/// takes what the head needs, so the head starts when the running tests that hold it finish, and a test with
+/// two pools does not wait forever while tests with one take its pools in turn. A test that needs more than
+/// a pool holds never starts, and is reported as not run.
+/// </para>
+/// </remarks>
 public sealed class DefaultTestScheduler : ITestScheduler
 {
     /// <summary>How many tests of any group run at once. <c>--vg-max-parallel</c> sets it.</summary>
@@ -208,7 +235,7 @@ public sealed class DefaultTestScheduler : ITestScheduler
                 groups.Add(group);
             }
 
-            group.Pending.Add(test);
+            group.Pending.Add(new Entry(test));
             group.Unfinished++;
         }
 
@@ -225,7 +252,8 @@ public sealed class DefaultTestScheduler : ITestScheduler
 
         var gate = new object();
         var finished = new SemaphoreSlim(0);
-        var held = new HashSet<string>(StringComparer.Ordinal);
+        var held = new Dictionary<string, int>(StringComparer.Ordinal);
+        var reserved = new Dictionary<string, int>(StringComparer.Ordinal);
         var failures = new List<Exception>();
         var running = 0;
         Group? alone = null;
@@ -235,17 +263,24 @@ public sealed class DefaultTestScheduler : ITestScheduler
             {
                 if (!cancellationToken.IsCancellationRequested)
                 {
+                    var head = Head(groups, held, alone);
+                    reserved.Clear();
+                    foreach (var need in head?.Needs ?? [])
+                    {
+                        reserved[need.Key] = need.Count;
+                    }
+
                     foreach (var group in groups)
                     {
-                        if (group.WaitsOn.Any(other => other.Unfinished > 0) || (group.Exclusive && alone is not null && alone != group))
+                        if (!MayStart(group, alone))
                         {
                             continue;
                         }
 
                         for (var i = 0; i < group.Pending.Count && group.Running < group.Limit && running < MaxRunning;)
                         {
-                            var test = group.Pending[i];
-                            if (test.Resources.Any(held.Contains))
+                            var entry = group.Pending[i];
+                            if (entry == head || !Fits(entry, held, reserved))
                             {
                                 i++;
                                 continue;
@@ -254,13 +289,17 @@ public sealed class DefaultTestScheduler : ITestScheduler
                             group.Pending.RemoveAt(i);
                             group.Running++;
                             running++;
-                            held.UnionWith(test.Resources);
+                            foreach (var need in entry.Needs)
+                            {
+                                held[need.Key] = held.GetValueOrDefault(need.Key) + need.Count;
+                            }
+
                             if (group.Exclusive)
                             {
                                 alone = group;
                             }
 
-                            _ = Task.Run(() => RunOneAsync(test, group));
+                            _ = Task.Run(() => RunOneAsync(entry, group));
                         }
                     }
                 }
@@ -279,11 +318,11 @@ public sealed class DefaultTestScheduler : ITestScheduler
             throw failures.Count == 1 ? failures[0] : new AggregateException(failures);
         }
 
-        async Task RunOneAsync(ScheduledTest test, Group group)
+        async Task RunOneAsync(Entry entry, Group group)
         {
             try
             {
-                await run(test).ConfigureAwait(false);
+                await run(entry.Test).ConfigureAwait(false);
             }
             catch (Exception failure)
             {
@@ -299,7 +338,11 @@ public sealed class DefaultTestScheduler : ITestScheduler
                     group.Running--;
                     group.Unfinished--;
                     running--;
-                    held.ExceptWith(test.Resources);
+                    foreach (var need in entry.Needs)
+                    {
+                        held[need.Key] -= need.Count;
+                    }
+
                     if (alone == group && group.Unfinished == 0)
                     {
                         alone = null;
@@ -344,6 +387,81 @@ public sealed class DefaultTestScheduler : ITestScheduler
         }
     }
 
+    /// <summary>True when the groups that <paramref name="group"/> waits on have finished and no other exclusive group runs alone.</summary>
+    private static bool MayStart(Group group, Group? alone) =>
+        !group.WaitsOn.Any(other => other.Unfinished > 0) && !(group.Exclusive && alone is not null && alone != group);
+
+    /// <summary>
+    /// The first waiting test, in the order of the groups and of each group's tests, whose group may start and
+    /// whose keys and pools do not have room now, though they would when nothing held them. Null when none waits so.
+    /// </summary>
+    private static Entry? Head(List<Group> groups, Dictionary<string, int> held, Group? alone)
+    {
+        foreach (var group in groups)
+        {
+            if (!MayStart(group, alone))
+            {
+                continue;
+            }
+
+            foreach (var entry in group.Pending)
+            {
+                if (entry.CanEverStart && !Fits(entry, held, null))
+                {
+                    return entry;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool Fits(Entry entry, Dictionary<string, int> held, Dictionary<string, int>? reserved)
+    {
+        foreach (var need in entry.Needs)
+        {
+            if (held.GetValueOrDefault(need.Key) + (reserved?.GetValueOrDefault(need.Key) ?? 0) + need.Count > need.Size)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// A waiting test with what it needs: one of each <c>[Resource]</c> key, which holds one, and the count of
+    /// each pool. Resource keys and pool keys are kept apart, so a key and a pool with one name do not meet.
+    /// </summary>
+    private sealed class Entry
+    {
+        public Entry(ScheduledTest test)
+        {
+            Test = test;
+            var needs = new Dictionary<string, (int Count, int Size)>(StringComparer.Ordinal);
+            foreach (var key in test.Resources)
+            {
+                needs["resource:" + key] = (1, 1);
+            }
+
+            foreach (var lease in test.Leases)
+            {
+                var key = "pool:" + lease.Key;
+                needs[key] = (needs.GetValueOrDefault(key).Count + lease.Count, lease.Size);
+            }
+
+            Needs = needs.Select(pair => (pair.Key, pair.Value.Count, pair.Value.Size)).ToArray();
+            CanEverStart = Needs.All(need => need.Count <= need.Size);
+        }
+
+        public ScheduledTest Test { get; }
+
+        public (string Key, int Count, int Size)[] Needs { get; }
+
+        /// <summary>False when the test needs more of a pool than it holds, so it could never start.</summary>
+        public bool CanEverStart { get; }
+    }
+
     private sealed class Group(string name, int limit, bool exclusive, IReadOnlyList<string> runAfter)
     {
         public string Name { get; } = name;
@@ -356,7 +474,7 @@ public sealed class DefaultTestScheduler : ITestScheduler
 
         public List<Group> WaitsOn { get; } = [];
 
-        public List<ScheduledTest> Pending { get; } = [];
+        public List<Entry> Pending { get; } = [];
 
         public int Running { get; set; }
 

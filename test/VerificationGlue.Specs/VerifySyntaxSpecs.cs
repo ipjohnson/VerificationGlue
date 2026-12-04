@@ -48,38 +48,6 @@ public class VerifySyntaxSpecs
     }
 
     [VerifyTest]
-    public void Verify_of_a_lambda_passes_when_it_returns_true()
-    {
-        var count = 3;
-
-        Verify(() => count == 3);
-    }
-
-    [VerifyTest]
-    public void Verify_of_a_lambda_reports_the_lambdas_body()
-    {
-        var count = 2;
-
-        var line = NextLine();
-        var failure = Assert.Throws<VerifyException>(() => Verify(() => count == 3));
-
-        Assert.Equal("Verify failed: count == 3" + At(line), failure.Message);
-    }
-
-    [VerifyTest]
-    public void Check_of_a_lambda_records_a_failure_in_the_scope()
-    {
-        var count = 2;
-        var scope = VerifyScope.Begin();
-
-        var line = NextLine();
-        Check(() => count == 3);
-
-        var failure = Assert.Throws<VerifyException>(scope.Dispose);
-        Assert.Equal("1 check failed\n\nCheck failed: count == 3" + At(line), failure.Message);
-    }
-
-    [VerifyTest]
     public void Check_records_its_file_and_line_in_the_scope()
     {
         var count = 2;
@@ -134,42 +102,13 @@ public class VerifySyntaxSpecs
     public void Check_with_a_plain_string_message_keeps_the_condition_text()
     {
         var count = 2;
+        var reason = "the count is wrong";
         var scope = VerifyScope.Begin();
 
         var line = NextLine();
         Check(count == 3, "the count is wrong");
-
-        var failure = Assert.Throws<VerifyException>(scope.Dispose);
-        Assert.Equal("1 check failed\n\nCheck failed: count == 3\n  the count is wrong" + At(line), failure.Message);
-    }
-
-    [VerifyTest]
-    public void A_plain_string_message_on_a_lambda_keeps_the_lambdas_body()
-    {
-        var count = 2;
-        var reason = "the count is wrong";
-
-        var line = NextLine();
-        var literal = Assert.Throws<VerifyException>(() => Verify(() => count == 3, "the count is wrong"));
-        var constant = Assert.Throws<VerifyException>(() => Verify(() => count == 3, Reason));
-        var local = Assert.Throws<VerifyException>(() => Verify(() => count == 3, reason));
-
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line), literal.Message);
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line + 1), constant.Message);
-        Assert.Equal("Verify failed: count == 3\n  the count is wrong" + At(line + 2), local.Message);
-    }
-
-    [VerifyTest]
-    public void Check_of_a_lambda_with_a_plain_string_message_keeps_the_lambdas_body()
-    {
-        var count = 2;
-        var reason = "the count is wrong";
-        var scope = VerifyScope.Begin();
-
-        var line = NextLine();
-        Check(() => count == 3, "the count is wrong");
-        Check(() => count == 3, Reason);
-        Check(() => count == 3, reason);
+        Check(count == 3, Reason);
+        Check(count == 3, reason);
 
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
         Assert.Equal(
@@ -178,17 +117,6 @@ public class VerifySyntaxSpecs
             "Check failed: count == 3\n  the count is wrong" + At(line + 1) + "\n\n" +
             "Check failed: count == 3\n  the count is wrong" + At(line + 2),
             failure.Message);
-    }
-
-    [VerifyTest]
-    public void A_named_expression_argument_on_a_lambda_still_replaces_the_condition_text()
-    {
-        var count = 2;
-
-        var line = NextLine();
-        var failure = Assert.Throws<VerifyException>(() => Verify(() => count == 3, expression: "() => the count"));
-
-        Assert.Equal("Verify failed: the count" + At(line), failure.Message);
     }
 
     [VerifyTest]

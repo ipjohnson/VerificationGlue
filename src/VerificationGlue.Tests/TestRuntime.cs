@@ -422,7 +422,7 @@ public static class TestRuntime
         $"{(parameter.IsConstructorParameter ? "Constructor" : "Test")} parameter '{parameter.Name}' of type {parameter.TypeName}";
 
     /// <summary><paramref name="type"/> without its namespace, such as <c>FixtureAttribute&lt;SqlServer&gt;</c>.</summary>
-    private static string ShortName(Type type)
+    internal static string ShortName(Type type)
     {
         if (!type.IsGenericType)
         {

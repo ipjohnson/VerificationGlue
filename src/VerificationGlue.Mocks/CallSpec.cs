@@ -24,7 +24,7 @@ internal sealed class EqualsMatcher(object? expected) : IArgMatcher
 
     public bool IsDefaultOfMatchedType(object? value) => false;
 
-    public override string ToString() => expected?.ToString() ?? "null";
+    public override string ToString() => CallRecord.Text(expected);
 }
 
 /// <summary>A matcher that also runs an action with the argument of each call it matches, such as <c>Arg.Do</c>.</summary>

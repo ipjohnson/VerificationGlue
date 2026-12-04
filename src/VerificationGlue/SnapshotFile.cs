@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 namespace VerificationGlue;
 
@@ -201,11 +202,32 @@ internal static class SnapshotFile
         try
         {
             File.WriteAllText(temporary, text);
-            File.Move(temporary, path, overwrite: true);
+            Replace(temporary, path);
         }
         finally
         {
             File.Delete(temporary);
+        }
+    }
+
+    private const int ReplaceAttempts = 20;
+
+    // Windows refuses to replace a file that another thread or process is replacing or reading at the
+    // same moment, with "Access to the path is denied" or a sharing violation. The other writer
+    // finishes within milliseconds, so the move is tried again.
+    private static void Replace(string temporary, string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                File.Move(temporary, path, overwrite: true);
+                return;
+            }
+            catch (Exception exception) when (exception is UnauthorizedAccessException or IOException && attempt < ReplaceAttempts)
+            {
+                Thread.Sleep(attempt * 5);
+            }
         }
     }
 

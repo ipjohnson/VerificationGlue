@@ -86,11 +86,12 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
     /// <summary>
     /// Reads the registry and expands each test that has data sources into its rows. This runs in every
-    /// process, so a fresh process that a retry starts computes the same row IDs from the same data.
+    /// process, so a fresh process that a retry starts computes the same row IDs from the same data. A test
+    /// whose leases no pool of the assembly can grant fails at discovery and never reaches the scheduler.
     /// </summary>
     public async Task<CreateTestSessionResult> CreateTestSessionAsync(CreateTestSessionContext context)
     {
-        var expanded = await RowExpansion.ExpandAsync(TestRegistry.Tests, context.CancellationToken);
+        var expanded = TestLeases.Check(await RowExpansion.ExpandAsync(TestRegistry.Tests, context.CancellationToken), TestRegistry.CreateAssemblyAttributes);
         var tests = expanded.OrderBy(test => test.Uid, StringComparer.Ordinal).ToArray();
         var duplicates = tests.GroupBy(test => test.Uid, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToArray();
         if (duplicates.Length > 0)
@@ -168,7 +169,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         {
             AttemptSuperseded = (test, outcome) => new ValueTask(PublishOutcome(context, session, test, outcome)),
         };
-        var scheduled = ScheduledTest.From(selected, _maxParallel);
+        var scheduled = ScheduledTest.From(selected, _maxParallel, PoolSizes(selected));
         var started = new HashSet<TestDescriptor>(ReferenceEqualityComparer.Instance);
         using var slots = _maxParallel > 0 ? new SemaphoreSlim(_maxParallel) : null;
         Exception? schedulerFailure = null;
@@ -253,6 +254,25 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             {
                 await PublishScope(context, session, classFailure);
             }
+        }
+    }
+
+    /// <summary>The size of each pool of the assembly, or none when no selected test leases or the attributes cannot be created.</summary>
+    private static Dictionary<Type, int>? PoolSizes(TestDescriptor[] selected)
+    {
+        if (Array.TrueForAll(selected, test => test.Leases.Count == 0))
+        {
+            return null;
+        }
+
+        try
+        {
+            return TestLeases.Sizes(TestRegistry.CreateAssemblyAttributes());
+        }
+        catch (Exception)
+        {
+            // The session dropped the leases of every test when the attributes failed, and the assembly scope reports the failure.
+            return null;
         }
     }
 

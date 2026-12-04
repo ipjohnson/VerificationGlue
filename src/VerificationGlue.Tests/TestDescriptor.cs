@@ -70,6 +70,10 @@ public sealed class TestDescriptor
     /// <param name="retry">The count of the narrowest <c>[Retry]</c>, or 0 when a <c>[Repeat]</c> or neither applies.</param>
     /// <param name="retryDelay">The <c>Delay</c> of that <c>[Retry]</c> in milliseconds.</param>
     /// <param name="repeat">The count of the narrowest <c>[Repeat]</c>, or 0 when a <c>[Retry]</c> or neither applies.</param>
+    /// <param name="leases">
+    /// The pools the test leases from: each <c>[Lease&lt;T&gt;]</c> of the method, then each of the class that the
+    /// method does not replace, then a lease of 1 for each parameter whose type has a <c>[Pool&lt;T&gt;]</c>.
+    /// </param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -103,8 +107,10 @@ public sealed class TestDescriptor
         string? timeLimitSource = null,
         int retry = 0,
         int retryDelay = 0,
-        int repeat = 0)
+        int repeat = 0,
+        TestLease[]? leases = null)
     {
+        Leases = leases ?? [];
         Retry = retry;
         RetryDelay = retryDelay;
         Repeat = repeat;
@@ -212,6 +218,9 @@ public sealed class TestDescriptor
     /// <summary>The <c>[Resource]</c> keys of the class and the method, widest first.</summary>
     public IReadOnlyList<string> Resources { get; }
 
+    /// <summary>The pools the test leases from, and how many instances of each it holds while it runs.</summary>
+    public IReadOnlyList<TestLease> Leases { get; }
+
     /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first.</summary>
     public IReadOnlyList<KeyValuePair<string, string>> Traits { get; }
 
@@ -261,17 +270,20 @@ public sealed class TestDescriptor
     internal Exception? SourceFailure { get; private init; }
 
     /// <summary>One row of this test, with its own ID and values.</summary>
-    internal TestDescriptor WithRow(string uid, object?[] arguments) => Copy(uid, arguments, null);
+    internal TestDescriptor WithRow(string uid, object?[] arguments) => Copy(uid, arguments, null, [.. Leases]);
 
-    /// <summary>This test under its own ID, failing with <paramref name="failure"/> instead of running.</summary>
-    internal TestDescriptor WithSourceFailure(Exception failure) => Copy(Uid, [], failure);
+    /// <summary>This test under its own ID, failing with <paramref name="failure"/> instead of running. It leases nothing, so it waits for no pool.</summary>
+    internal TestDescriptor WithSourceFailure(Exception failure) => Copy(Uid, [], failure, []);
 
-    private TestDescriptor Copy(string uid, object?[] arguments, Exception? failure) =>
+    /// <summary>This test with no leases.</summary>
+    internal TestDescriptor WithoutLeases() => Copy(Uid, [.. Arguments], SourceFailure, []);
+
+    private TestDescriptor Copy(string uid, object?[] arguments, Exception? failure, TestLease[] leases) =>
         new(
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, [.. Traits], _method, Container, TakesNoContainer, Exclusive, [.. SkipConditions], IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat)
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases)
         {
             SourceFailure = failure,
         };

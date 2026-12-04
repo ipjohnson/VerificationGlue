@@ -25,7 +25,8 @@
 #      setup and the typed surface, a check of an ILogger<T> with Arg.AnyType, and class mocks with
 #      their constructor arguments, base calls, calls from the base constructor, MockOptions.NoBase and
 #      the typed setup of protected members, mocks of Func<int, string>, Action<string> and a declared delegate,
-#      and one mock of two and of three interfaces.
+#      one mock of two and of three interfaces, and the span members of ISpanFormattable,
+#      IUtf8SpanFormattable and IBufferWriter<T>.
 #      The JIT build then runs the same checks;
 #   5. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as

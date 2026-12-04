@@ -1526,24 +1526,23 @@
     },
     {
       "id": "SHAPE-007",
-      "contract": "A member with a ref struct or pointer parameter, return value or property is implemented, and the rest of the mock works.",
+      "contract": "A member with a pointer, a ref struct other than Span<T> and ReadOnlySpan<T>, or a span returned by reference, as a parameter, return value or property, is implemented, and the rest of the mock works.",
       "source": "docs/diagnostics/VGM0003.md",
       "support": "unsupported",
       "outcome": { "kind": "throws", "detail": "VGM0003 warns where the mock is named. Calling the member throws NotSupportedException." },
       "evidence": [
         "test/VerificationGlue.Mocks.Generator.Specs/Shapes/RefStruct.cs",
         "test/VerificationGlue.Mocks.Generator.Specs/Shapes/Pointers.cs",
-        "test/VerificationGlue.Mocks.Generator.Specs/Shapes/Parameters.cs",
+        "test/VerificationGlue.Mocks.Generator.Specs/ShapeSpecs.cs#ShapeSpecs.Span_members_pass_copies_and_other_ref_structs_report_VGM0003",
         "test/VerificationGlue.Mocks.Generator.Specs/MockAnalyzerSpecs.cs#MockAnalyzerSpecs.A_member_that_cannot_be_mocked_reports_VGM0003_where_the_mock_is_named",
         "test/Hardening.Specs/ShapeConsumers/UnsupportedMemberConsumerSpecs.cs#UnsupportedMemberConsumerSpecs.Ref_struct_members_throw_and_the_event_accepts_handlers_but_cannot_be_raised",
         "test/Hardening.Specs/ShapeConsumers/UnsupportedMemberConsumerSpecs.cs#UnsupportedMemberConsumerSpecs.Pointer_members_throw_and_the_other_member_is_set_up_and_checked",
-        "test/Hardening.Specs/ShapeConsumers/ParameterConsumerSpecs.cs#ParameterConsumerSpecs.Each_supported_parameter_modifier_passes_its_value_and_writes_back_out_and_ref",
         "test/Hardening.Specs/ShapeConsumers/ConstraintConsumerSpecs.cs#ConstraintConsumerSpecs.Generic_methods_with_each_method_constraint_are_mocked"
       ]
     },
     {
       "id": "SHAPE-008",
-      "contract": "An event whose delegate takes a ref struct accepts handlers.",
+      "contract": "An event whose delegate takes a ref struct other than Span<T> and ReadOnlySpan<T> accepts handlers.",
       "source": "docs/design/mocks-shape-sweep.md#triage",
       "support": "unsupported",
       "outcome": { "kind": "throws", "detail": "Adding and removing handlers works. Raising the event throws NotSupportedException." },
@@ -1573,6 +1572,27 @@
         "test/VerificationGlue.Mocks.Generator.Specs/ShapeSpecs.cs#ShapeSpecs.Mocks_compile_and_report_the_expected_diagnostics",
         "test/VerificationGlue.Mocks.Generator.Specs/ShapeSpecs.cs#ShapeSpecs.A_type_nested_in_a_generic_type_with_extern_aliased_type_arguments_is_refused_with_its_own_reason",
         "test/Hardening.Specs/ShapeConsumers/ReferencedAssemblyConsumerSpecs.cs#ReferencedAssemblyConsumerSpecs.A_type_nested_in_an_aliased_generic_type_over_a_local_type_is_mocked"
+      ]
+    },
+    {
+      "id": "SHAPE-011",
+      "contract": "A member with a Span<T> or ReadOnlySpan<T> parameter, return value, property, indexer parameter or event argument is mocked. The mock passes each span as a copy in a T[], writes a Span<T> copy back into the caller's span after the call, and returns a span over the array a setup gives. SpanArg<T> matches a span by its items or by a SpanPredicate<T>, which compiles on net8.0 and net10.0.",
+      "source": "docs/guide/arguments-and-matchers.md#span-arguments",
+      "support": "supported",
+      "dimensions": ["member: ISpanFormattable, IUtf8SpanFormattable, IBufferWriter<T>, a declared interface, a class, a delegate, a mock of two interfaces", "framework: net10.0 and net8.0", "runtime: JIT and Native AOT"],
+      "evidence": [
+        "test/VerificationGlue.Mocks.Generator.Specs/Shapes/RefStruct.cs",
+        "test/VerificationGlue.Mocks.Generator.Specs/ShapeSpecs.cs#ShapeSpecs.Span_members_pass_copies_and_other_ref_structs_report_VGM0003",
+        "test/Hardening.Specs/ShapeConsumers/SpanMemberConsumerSpecs.cs#SpanMemberConsumerSpecs.Span_members_are_set_up_called_and_checked",
+        "test/Hardening.Specs/ShapeConsumers/SpanMemberConsumerSpecs.cs#SpanMemberConsumerSpecs.Span_arguments_with_each_modifier_are_written_back",
+        "test/Hardening.Specs/ShapeConsumers/SpanMemberConsumerSpecs.cs#SpanMemberConsumerSpecs.Events_with_span_arguments_are_raised",
+        "test/Hardening.Specs/ShapeConsumers/SpanMemberConsumerSpecs.cs#SpanMemberConsumerSpecs.A_generic_interface_closed_over_int_writes_into_the_callers_span",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Spans.cs#Spans.A_setup_writes_into_the_destination_of_ISpanFormattable_and_a_predicate_matches_the_format",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Spans.cs#Spans.A_ForAnyArgs_setup_answers_IUtf8SpanFormattable_and_a_check_counts_the_calls",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Spans.cs#Spans.GetSpan_of_IBufferWriter_returns_a_span_over_the_array_the_setup_holds",
+        "test/VerificationGlue.Mocks.Specs/Behaviour/Spans.cs#Spans.A_class_mock_calls_the_base_member_with_the_callers_span_unless_a_setup_answers",
+        "samples/MocksGuide/Matchers.cs#Matchers.Span_arguments",
+        "samples/MocksAot/Program.cs"
       ]
     },
     {

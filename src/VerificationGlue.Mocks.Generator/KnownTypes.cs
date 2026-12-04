@@ -23,13 +23,17 @@ internal static class KnownTypes
     public static readonly ITypeDefinition AttributeUsageAttribute = TypeDefinition.Get(typeof(System.AttributeUsageAttribute));
     public static readonly ITypeDefinition AttributeTargets = TypeDefinition.Get(typeof(System.AttributeTargets));
     public static readonly ITypeDefinition SetsRequiredMembersAttribute = TypeDefinition.Get("System.Diagnostics.CodeAnalysis", "SetsRequiredMembersAttribute");
-    public static readonly ITypeDefinition InterceptsLocationAttribute =TypeDefinition.Get("System.Runtime.CompilerServices", "InterceptsLocationAttribute");
+    public static readonly ITypeDefinition InterceptsLocationAttribute = TypeDefinition.Get("System.Runtime.CompilerServices", "InterceptsLocationAttribute");
+    public static readonly ITypeDefinition ModuleInitializerAttribute = TypeDefinition.Get("System.Runtime.CompilerServices", "ModuleInitializerAttribute");
 
     /// <summary><c>MockSetup&lt;T&gt;</c>, the setup of a member that returns a value.</summary>
     public static ITypeDefinition MockSetupOf(ITypeDefinition result) => Generic("MockSetup", result);
 
     /// <summary><c>Arg&lt;T&gt;</c>, the parameter type of every typed setup member.</summary>
     public static ITypeDefinition ArgOf(ITypeDefinition type) => Generic("Arg", type);
+
+    /// <summary><c>SpanArg&lt;T&gt;</c>, the typed setup parameter for a <c>Span&lt;T&gt;</c> or <c>ReadOnlySpan&lt;T&gt;</c>.</summary>
+    public static ITypeDefinition SpanArgOf(ITypeDefinition item) => Generic("SpanArg", item);
 
     public static ITypeDefinition FuncOf(ITypeDefinition argument, ITypeDefinition result) =>
         new GenericTypeDefinition(TypeDefinitionEnum.ClassDefinition, "System", "Func", new[] { argument, result });

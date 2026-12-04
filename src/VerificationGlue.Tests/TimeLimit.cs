@@ -161,6 +161,7 @@ internal sealed class TimedRun(TestDescriptor test, TestOutput output, TestTimeL
 {
     private readonly List<Exception> _failures = [];
     private readonly TaskCompletionSource _bodyEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly List<TestPoolLease> _leases = [];
     private bool _closed;
     private ITestContainer? _container;
     private volatile bool _bodyStarted;
@@ -221,6 +222,36 @@ internal sealed class TimedRun(TestDescriptor test, TestOutput output, TestTimeL
 
             _container = container;
             return true;
+        }
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="lease"/> for cleanup. False when the runner has already gone on to cleanup, so
+    /// the caller must return it.
+    /// </summary>
+    public bool Accept(TestPoolLease lease)
+    {
+        lock (_failures)
+        {
+            if (_closed)
+            {
+                return false;
+            }
+
+            _leases.Add(lease);
+            return true;
+        }
+    }
+
+    /// <summary>The pool instances that the test took and the runner must return.</summary>
+    public IReadOnlyList<TestPoolLease> Leases
+    {
+        get
+        {
+            lock (_failures)
+            {
+                return [.. _leases];
+            }
         }
     }
 

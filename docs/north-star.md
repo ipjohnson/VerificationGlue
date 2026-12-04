@@ -326,4 +326,4 @@ Each phase in the four package design documents carries a "Needs" line with the 
 
 ## Open questions
 
-1. Should `ref struct` parameters on mocked members get a typed path? See `docs/design/mocks.md`.
+No question is open. `docs/design/mocks.md` records the decision on `ref struct` parameters under [Span members](design/mocks.md#span-members).
