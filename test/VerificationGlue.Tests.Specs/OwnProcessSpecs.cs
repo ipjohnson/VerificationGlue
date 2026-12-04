@@ -8,13 +8,23 @@ namespace VerificationGlue.Tests.Specs;
 /// <c>[OwnProcess]</c> from docs/design/processes.md, run on the fixture's OwnProcessTests.cs. A test in a
 /// child process changes the environment and a static field and a later test sees neither, a crash fails
 /// only its own test, the deadline ends a child that does not end, and a cancelled or dead runner cancels
-/// its child, which still cleans up.
+/// its child, which still cleans up. <c>[EnvironmentVariable]</c> and <c>IOwnProcessMiddleware</c> run in the
+/// runner's process around each child.
 /// </summary>
 public class OwnProcessSpecs
 {
     /// <summary>The fixture's tests with <c>[OwnProcess]</c> and the tests that run beside them. All are explicit.</summary>
     internal static readonly string[] Explicit =
     [
+        "Reads_a_variable_in_a_static_field",
+        "Reads_the_narrowest_value",
+        "Does_not_see_a_removed_variable",
+        "Reads_a_value_from_its_middleware",
+        "Crashes_inside_its_middleware",
+        "Fails_its_first_attempt_inside_middleware",
+        "Never_starts_its_child",
+        "Passes_before_its_middleware_fails",
+        "Has_middleware_that_does_not_call_next",
         "Sets_the_region",
         "Fails_fast",
         "Fails_a_check_in_its_own_process",
@@ -35,7 +45,7 @@ public class OwnProcessSpecs
 
     /// <summary>Every test of <see cref="Explicit"/> but the one that waits for a cancellation, in one run.</summary>
     private static readonly Lazy<TrxRun> Run = new(() => TrxReport.RunLogged(
-        new Dictionary<string, string> { ["VG_FIXTURE_PROCESS_ROWS"] = "1" },
+        new Dictionary<string, string> { ["VG_FIXTURE_PROCESS_ROWS"] = "1", ["VG_FIXTURE_ENV_UNSET"] = "runner" },
         "--filter",
         string.Join('|', Explicit.Where(name => name != "Waits_in_its_own_process_for_the_run_to_be_cancelled").Select(name => "Name=" + (name.IndexOf('(') is > 0 and var open ? name[..open] : name)).Distinct())));
 
@@ -159,6 +169,133 @@ public class OwnProcessSpecs
     }
 
     [Fact]
+    public void A_static_field_in_the_child_reads_the_variable_that_EnvironmentVariable_sets_with_no_reset()
+    {
+        var run = Run.Value;
+
+        Assert.Equal("Passed", run.Results["Reads_a_variable_in_a_static_field"].Outcome);
+        var child = ProcessOf(run.Log, "Reads_a_variable_in_a_static_field ran in process ");
+        Assert.Contains($"Reads_a_variable_in_a_static_field ran in process {child}: eu-west", run.Log);
+        Assert.Null(Environment.GetEnvironmentVariable("VG_FIXTURE_ENV_REGION"));
+    }
+
+    [Fact]
+    public void A_method_value_replaces_a_class_value_and_a_class_value_replaces_an_assembly_value()
+    {
+        var run = Run.Value;
+
+        Assert.Equal("Passed", run.Results["Reads_the_narrowest_value"].Outcome);
+        Assert.Contains("Reads_the_narrowest_value read level method, class class, assembly assembly, runner runner", run.Log);
+    }
+
+    [Fact]
+    public void A_null_value_removes_a_variable_that_the_runner_has()
+    {
+        var run = Run.Value;
+
+        Assert.Equal("Passed", run.Results["Does_not_see_a_removed_variable"].Outcome);
+        Assert.Contains("Does_not_see_a_removed_variable read unset", run.Log);
+        Assert.Contains(run.Log, line => line.StartsWith("Reads_the_narrowest_value read ", StringComparison.Ordinal) && line.EndsWith(", runner runner", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Middleware_runs_in_the_runner_before_the_child_starts_and_after_it_exits_and_hands_the_child_a_value()
+    {
+        var run = Run.Value;
+
+        var result = run.Results["Reads_a_value_from_its_middleware"];
+        Assert.Equal("Passed", result.Outcome);
+        var runner = ProcessOf(run.Log, "middleware setup for Reads_a_value_from_its_middleware attempt 1 of 1 in process ");
+        var child = ProcessOf(run.Log, "Reads_a_value_from_its_middleware ran in process ");
+        Assert.NotEqual(runner, child);
+        Assert.Equal(runner, ProcessOf(run.Log, "Sees_neither_change ran in process "));
+        LifecycleLog.AssertInOrder(
+            run.Log,
+            $"middleware setup for Reads_a_value_from_its_middleware attempt 1 of 1 in process {runner}",
+            $"Reads_a_value_from_its_middleware ran in process {child}: set by process {runner}",
+            $"middleware teardown for Reads_a_value_from_its_middleware attempt 1 in process {runner}");
+        Assert.Equal("middleware wrote this before the child\nwritten by the child\nmiddleware wrote this after the child\n", result.Output);
+    }
+
+    [Fact]
+    public void Middleware_teardown_runs_after_a_child_that_crashes()
+    {
+        var run = Run.Value;
+
+        var result = run.Results["Crashes_inside_its_middleware"];
+        Assert.Equal("Failed", result.Outcome);
+        Assert.StartsWith("The child process for this test exited with code ", result.Message);
+        Assert.Contains("The fixture ended its own process inside middleware.", result.Message);
+        var runner = ProcessOf(run.Log, "middleware setup for Crashes_inside_its_middleware attempt 1 of 1 in process ");
+        var child = ProcessOf(run.Log, "Crashes_inside_its_middleware ran in process ");
+        LifecycleLog.AssertInOrder(
+            run.Log,
+            $"middleware setup for Crashes_inside_its_middleware attempt 1 of 1 in process {runner}",
+            $"Crashes_inside_its_middleware ran in process {child}",
+            $"middleware teardown for Crashes_inside_its_middleware attempt 1 in process {runner}");
+        Assert.Equal("middleware wrote this before the child\nmiddleware wrote this after the child\n", result.Output);
+    }
+
+    [Fact]
+    public void Middleware_that_throws_before_next_fails_the_test_with_its_message_and_starts_no_child()
+    {
+        var run = Run.Value;
+
+        var result = run.Results["Never_starts_its_child"];
+        Assert.Equal("Failed", result.Outcome);
+        Assert.Equal("The middleware failed before the child started.", result.Message);
+        Assert.DoesNotContain("Never_starts_its_child ran", run.Log);
+        var runner = ProcessOf(run.Log, "middleware setup for Never_starts_its_child attempt 1 of 1 in process ");
+        LifecycleLog.AssertInOrder(
+            run.Log,
+            $"middleware setup for Never_starts_its_child attempt 1 of 1 in process {runner}",
+            $"ThrowBeforeChild ran in process {runner}",
+            $"middleware teardown for Never_starts_its_child attempt 1 in process {runner}");
+    }
+
+    [Fact]
+    public void Middleware_that_throws_after_next_fails_a_test_that_passed_in_its_child()
+    {
+        var run = Run.Value;
+
+        var result = run.Results["Passes_before_its_middleware_fails"];
+        Assert.Equal("Failed", result.Outcome);
+        Assert.Equal("The middleware failed after the child exited.", result.Message);
+        Assert.Contains("Passes_before_its_middleware_fails ran", run.Log);
+    }
+
+    [Fact]
+    public void Middleware_that_returns_without_calling_next_fails_the_test()
+    {
+        var run = Run.Value;
+
+        var result = run.Results["Has_middleware_that_does_not_call_next"];
+        Assert.Equal("Failed", result.Outcome);
+        Assert.Equal("No child process started, because an IOwnProcessMiddleware returned without calling next.", result.Message);
+        Assert.DoesNotContain("Has_middleware_that_does_not_call_next ran", run.Log);
+    }
+
+    [Fact]
+    public void Each_attempt_runs_the_middleware_again_around_its_own_child()
+    {
+        var run = Run.Value;
+
+        Assert.Equal("Passed", run.Results["Fails_its_first_attempt_inside_middleware"].Outcome);
+        var runner = ProcessOf(run.Log, "middleware setup for Fails_its_first_attempt_inside_middleware attempt 1 of 2 in process ");
+        var first = ProcessOf(run.Log, "Fails_its_first_attempt_inside_middleware attempt 1 ran in process ");
+        var second = ProcessOf(run.Log, "Fails_its_first_attempt_inside_middleware attempt 2 ran in process ");
+        Assert.NotEqual(first, second);
+        LifecycleLog.AssertInOrder(
+            run.Log,
+            $"middleware setup for Fails_its_first_attempt_inside_middleware attempt 1 of 2 in process {runner}",
+            $"Fails_its_first_attempt_inside_middleware attempt 1 ran in process {first}",
+            $"middleware teardown for Fails_its_first_attempt_inside_middleware attempt 1 in process {runner}",
+            $"middleware setup for Fails_its_first_attempt_inside_middleware attempt 2 of 2 in process {runner}",
+            $"Fails_its_first_attempt_inside_middleware attempt 2 ran in process {second}",
+            $"middleware teardown for Fails_its_first_attempt_inside_middleware attempt 2 in process {runner}");
+    }
+
+    [Fact]
     public void A_child_that_does_not_end_by_the_deadline_is_ended_and_its_test_times_out()
     {
         var run = Run.Value;
@@ -170,6 +307,8 @@ public class OwnProcessSpecs
         Assert.Equal(1, run.Counters["timeout"]);
         var child = ProcessOf(run.Log, "Hangs_after_its_result ran in process ");
         Assert.False(IsRunning(child), $"The child process {child} still runs.");
+        var runner = ProcessOf(run.Log, "middleware setup for Hangs_after_its_result attempt 1 of 1 in process ");
+        LifecycleLog.AssertInOrder(run.Log, $"Hangs_after_its_result ran in process {child}", $"middleware teardown for Hangs_after_its_result attempt 1 in process {runner}");
     }
 
     [Fact]
@@ -191,13 +330,16 @@ public class OwnProcessSpecs
 
         Assert.True(result.ExitCode == 3, result.Output);
         var child = ProcessOf(log, "child waits in process ");
+        var runner = ProcessOf(log, "middleware setup for Waits_in_its_own_process_for_the_run_to_be_cancelled attempt 1 of 1 in process ");
+        Assert.NotEqual(runner, child);
         LifecycleLog.AssertInOrder(
             log,
             "Class scope created: Fixture.OwnProcessCancelTests",
             $"child waits in process {child}",
             "child token cancelled: True",
             "Test scope disposing: " + CancelTest,
-            "Class scope disposing: Fixture.OwnProcessCancelTests");
+            "Class scope disposing: Fixture.OwnProcessCancelTests",
+            $"middleware teardown for Waits_in_its_own_process_for_the_run_to_be_cancelled attempt 1 in process {runner}");
         Assert.Contains(
             CancelTest + " failed after the run was cancelled. The test run summary does not count this failure.\n  ChildProcessException: The child process was cancelled with the run.\n",
             result.Output.Replace("\r\n", "\n"));

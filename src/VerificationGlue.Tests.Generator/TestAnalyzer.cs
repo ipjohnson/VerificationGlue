@@ -23,7 +23,8 @@ namespace VerificationGlue.Tests.Generator;
 /// that do not fit the shape the generated code calls (VGT0013), negative <c>[TimeLimit]</c> values (VGT0014), and
 /// <c>[Retry]</c> and <c>[Repeat]</c> attributes that are not valid (VGT0015), <c>[Fake&lt;TService&gt;]</c> parameters whose
 /// fake the runner cannot create (VGT0016), <c>[Lease&lt;T&gt;]</c> attributes whose <c>T</c> has no pool (VGT0017), and
-/// leases and pools whose counts no pool can grant (VGT0018).
+/// leases and pools whose counts no pool can grant (VGT0018), and <c>[EnvironmentVariable]</c> and other
+/// <c>IOwnProcessMiddleware</c> attributes on a method or class none of whose tests has <c>[OwnProcess]</c> (VGT0020).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class TestAnalyzer : DiagnosticAnalyzer
@@ -32,7 +33,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         [Diagnostics.DuplicateUid, Diagnostics.RowMismatch, Diagnostics.RunAfterCycle, Diagnostics.RowSourceMismatch, Diagnostics.NotRunnable, Diagnostics.AttributeNotMaterialized,
             Diagnostics.SharedContainerWithoutChildOverrides, Diagnostics.ContainerNotWired, Diagnostics.ContainerWiredTwice, Diagnostics.TestingAttributeNotApplied, Diagnostics.UnreadMock,
             Diagnostics.SkipConditionMismatch, Diagnostics.NegativeTimeLimit, Diagnostics.InvalidAttempts, Diagnostics.FakeNotCreated,
-            Diagnostics.LeaseWithoutPool, Diagnostics.InvalidPoolSize, Diagnostics.ManyCombinations];
+            Diagnostics.LeaseWithoutPool, Diagnostics.InvalidPoolSize, Diagnostics.ManyCombinations, Diagnostics.OwnProcessMiddlewareNeverRuns];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -56,6 +57,8 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             var assemblyChecked = 0;
             var sent = new ConcurrentDictionary<(string Id, Location Location, string Message), byte>();
             var inherited = new System.Lazy<HashSet<IMethodSymbol>>(() => InheritedTests(start.Compilation), LazyThreadSafetyMode.ExecutionAndPublication);
+            var ownProcessMiddleware = start.Compilation.GetTypeByMetadataName(KnownTypes.IOwnProcessMiddleware);
+            var middlewareUses = new ConcurrentDictionary<Location, (string Name, string Target, bool Runs)>();
 
             start.RegisterSymbolAction(symbol =>
             {
@@ -262,6 +265,11 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     ReportLeases(type.GetAttributes(), type.ToDisplayString(), pools, reportedLeases, symbol);
                 }
 
+                if (ownProcessMiddleware is not null)
+                {
+                    RecordOwnProcessMiddleware(method, testClass, ownProcessMiddleware, middlewareUses, symbol.CancellationToken);
+                }
+
                 if (Interlocked.Exchange(ref assemblyChecked, 1) == 0)
                 {
                     Check(compilation.Assembly.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(compilation));
@@ -290,8 +298,60 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 }
 
                 ReportCycles(waits.Keys, groups, end.ReportDiagnostic);
+                foreach (var use in middlewareUses.Where(use => !use.Value.Runs)
+                    .OrderBy(use => use.Key.SourceTree?.FilePath, System.StringComparer.Ordinal).ThenBy(use => use.Key.SourceSpan.Start))
+                {
+                    end.ReportDiagnostic(Diagnostic.Create(Diagnostics.OwnProcessMiddlewareNeverRuns, use.Key, use.Value.Name, use.Value.Target));
+                }
             });
         });
+    }
+
+    /// <summary>
+    /// Records each <c>IOwnProcessMiddleware</c> attribute on <paramref name="method"/> and on the classes that
+    /// <paramref name="testClass"/> takes its class attributes from, and whether this test runs it. An attribute
+    /// runs when at least one test it applies to has <c>[OwnProcess]</c>. An assembly attribute is not recorded,
+    /// because it applies only to the tests with <c>[OwnProcess]</c> and a project may have none yet.
+    /// </summary>
+    private static void RecordOwnProcessMiddleware(
+        IMethodSymbol method,
+        INamedTypeSymbol testClass,
+        INamedTypeSymbol middleware,
+        ConcurrentDictionary<Location, (string Name, string Target, bool Runs)> uses,
+        CancellationToken cancellationToken)
+    {
+        var runs = TestDiscovery.OwnProcess(method, testClass);
+        foreach (var attribute in method.GetAttributes())
+        {
+            Record(attribute, method.ContainingType.ToDisplayString() + "." + method.Name);
+        }
+
+        var chain = new List<INamedTypeSymbol>();
+        for (var type = testClass; type is not null && type.SpecialType != SpecialType.System_Object; type = type.BaseType)
+        {
+            chain.Add(type);
+        }
+
+        foreach (var attribute in TestDiscovery.ClassAttributes(testClass))
+        {
+            if (attribute.ApplicationSyntaxReference is { } syntax)
+            {
+                var owner = chain.FirstOrDefault(type => type.GetAttributes().Any(candidate =>
+                    candidate.ApplicationSyntaxReference is { } reference && reference.SyntaxTree == syntax.SyntaxTree && reference.Span == syntax.Span)) ?? testClass;
+                Record(attribute, owner.ToDisplayString());
+            }
+        }
+
+        void Record(AttributeData attribute, string target)
+        {
+            if (attribute.AttributeClass is { } attributeClass &&
+                attributeClass.AllInterfaces.Contains(middleware, SymbolEqualityComparer.Default) &&
+                attribute.ApplicationSyntaxReference is { } syntax)
+            {
+                var name = attributeClass.Name.EndsWith("Attribute", System.StringComparison.Ordinal) ? attributeClass.Name.Substring(0, attributeClass.Name.Length - "Attribute".Length) : attributeClass.Name;
+                uses.AddOrUpdate(syntax.GetSyntax(cancellationToken).GetLocation(), (name, target, runs), (_, old) => old.Runs || !runs ? old : (old.Name, old.Target, true));
+            }
+        }
     }
 
     /// <summary>The original definitions of the methods that a class of <paramref name="compilation"/> inherits as tests.</summary>
