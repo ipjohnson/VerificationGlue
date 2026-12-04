@@ -9,6 +9,11 @@
     <!-- Only samples/MigrateFromDependencyModulesXunit/Before references these two. -->
     <PackageVersion Include="DependencyModules.NSubstitute" Version="1.8.0" />
     <PackageVersion Include="DependencyModules.xUnit4" Version="1.8.0" />
+    <!--
+      Only test/FluentAssertionsComparison.FluentAssertions references it. It stays on 7.x, which is under
+      the Apache 2.0 licence. docs/design/fluent-checks.md, Names, not code, gives the reason.
+    -->
+    <PackageVersion Include="FluentAssertions" Version="7.2.2" />
     <!-- The TestHost of the framework an app runs on. Each is the lowest patch of its major, so an app can take any later patch. -->
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="10.0.0" Condition="'$(TargetFramework)' != 'net8.0'" />
     <PackageVersion Include="Microsoft.AspNetCore.TestHost" Version="8.0.0" Condition="'$(TargetFramework)' == 'net8.0'" />

@@ -190,7 +190,8 @@ internal sealed record TestClassModel(
     EquatableArray<ParameterModel> ConstructorParameters,
     EquatableArray<AttributeModel> Attributes,
     bool HasClassRows,
-    EquatableArray<RowModel> ClassRows);
+    EquatableArray<RowModel> ClassRows,
+    ClassStateModel? State = null);
 
 /// <summary>
 /// A test method with its class, before the methods are grouped by class. <see cref="ConstructsUnresolved"/>

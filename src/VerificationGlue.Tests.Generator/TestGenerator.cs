@@ -22,6 +22,7 @@ public sealed class TestGenerator : IIncrementalGenerator
     public const string InheritedStep = "InheritedTests";
     public const string ClassesStep = "Classes";
     public const string WritersStep = "ValueWriters";
+    public const string TrackStep = "TrackCalls";
 
     /// <summary>The preprocessor symbol that turns the generated JSON writers off.</summary>
     public const string NoValueWritersSymbol = "VERIFICATIONGLUE_NO_VALUE_WRITERS";
@@ -83,6 +84,14 @@ public sealed class TestGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(classes.Combine(rewrite), static (output, pair) =>
             output.AddSource(TestEmitter.HintName(pair.Left.Class), TestEmitter.Emit(pair.Left, pair.Right)));
 
+        context.RegisterSourceOutput(classes, static (output, file) =>
+        {
+            if (file.Class.State is { } state)
+            {
+                output.AddSource(ClassStateEmitter.HintName(file.Class), ClassStateEmitter.Emit(state));
+            }
+        });
+
         var skipInvokers = tests.Collect()
             .SelectMany(static (entries, _) => entries
                 .SelectMany(entry => entry.Method.Skips)
@@ -116,9 +125,19 @@ public sealed class TestGenerator : IIncrementalGenerator
             .Select(static (writer, _) => writer!)
             .Collect();
 
+        // Finding the Track calls is the one place the generator looks at each call. It writes nothing for the call.
+        var tracked = context.SyntaxProvider
+            .CreateSyntaxProvider(
+                static (node, _) => node is InvocationExpressionSyntax invocation && ValueWriterDiscovery.IsTrackCall(invocation),
+                static (syntax, cancellationToken) => syntax.Node.SyntaxTree.Options.PreprocessorSymbolNames.Contains(NoValueWritersSymbol)
+                    ? (EquatableArray<WriterModel>)System.Array.Empty<WriterModel>()
+                    : ValueWriterDiscovery.ForTrack((InvocationExpressionSyntax)syntax.Node, syntax.SemanticModel, cancellationToken))
+            .WithTrackingName(TrackStep);
+
         var writers = declared.SelectMany(static (found, _) => found.Writers).Collect()
             .Combine(inherited.SelectMany(static (found, _) => found.Writers).Collect())
-            .Select(static (pair, _) => (EquatableArray<WriterModel>)pair.Left.Concat(pair.Right)
+            .Combine(tracked.SelectMany(static (found, _) => found).Collect())
+            .Select(static (pair, _) => (EquatableArray<WriterModel>)pair.Left.Left.Concat(pair.Left.Right).Concat(pair.Right)
                 .GroupBy(writer => writer.Key, System.StringComparer.Ordinal)
                 .Select(group => group.First())
                 .OrderBy(writer => writer.Key, System.StringComparer.Ordinal)

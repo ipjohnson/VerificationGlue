@@ -1,0 +1,22 @@
+FAILED  Track_shows_a_local
+  check     invoice.Total.Should().Be(30)
+  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:31
+  actual    invoice.Total = 40
+  expected  30
+  detail    10 more than expected
+  tracked   invoice (line 30) =
+              {
+                "Id": 7,
+                "Total": 40,
+                "Lines": [
+                  {
+                    "Sku": "A-1",
+                    "Quantity": 2
+                  }
+                ]
+              }
+  class     _draft = { "Id": 3, "Total": 10, "Lines": [] }
+            Attempts = 2
+            s_currency (shared) = "EUR"
+  null      _rates, _note
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordStateTests.Track_shows_a_local()"

@@ -44,7 +44,7 @@ export default defineConfig({
       group('Verify', [['Getting started', 'getting-started-verify'], ['Soft checks', 'check'], ['Read failure messages', 'messages'], ['How tiers work', 'tiers']]),
       group('Mocks', [['Getting started', 'getting-started-mocks'], ['Choose a setup style', 'choose-a-setup-style'], ['Arguments & matchers', 'arguments-and-matchers'], ['Async members', 'mock-async-members'], ['Recursive mocks', 'recursive-mocks'], ['Generic helpers', 'mock-a-type-from-a-generic-helper']]),
       group('Tests', [['Getting started', 'getting-started-tests'], ['Parameters', 'test-parameters'], ['Lifecycle', 'test-lifecycle'], ['Containers & scopes', 'containers-and-scopes'], ['Run with Native AOT', 'run-tests-under-native-aot']]),
-      group('Migration', [['From xunit assertions', 'migrate-from-xunit-assert'], ['From NSubstitute', 'migrate-from-nsubstitute'], ['From WebApplicationFactory', 'migrate-from-webapplicationfactory'],['NSubstitute differences', 'nsubstitute-differences']]),
+      group('Migration', [['From xunit assertions', 'migrate-from-xunit-assert'], ['From NSubstitute', 'migrate-from-nsubstitute'], ['From WebApplicationFactory', 'migrate-from-webapplicationfactory'],['NSubstitute differences', 'nsubstitute-differences'], ['FluentAssertions differences', 'fluentassertions-differences']]),
       { text: 'Reference', items: [{ text: 'Diagnostic catalog', link: '/diagnostics' }, { text: 'Generated code', link: '/docs/guide/generated/interceptors' }, { text: 'Extending Verify', link: '/docs/guide/extending' }] },
       { text: 'Design review', collapsed: true, items: [{ text: 'Site proposal', link: '/proposal' }, { text: 'README proposal', link: '/readme-proposal' }] }
     ],

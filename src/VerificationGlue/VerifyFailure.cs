@@ -60,6 +60,7 @@ public static class VerifyFailure
     /// <returns>A value whose <see cref="VerifyResult.Because"/> does nothing here.</returns>
     public static VerifyResult Verify([DoesNotReturnIf(false)] bool condition, string? expression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             throw Static(expression, file, line);
@@ -77,6 +78,7 @@ public static class VerifyFailure
     /// <returns>A value whose <see cref="VerifyResult.Because"/> does nothing here.</returns>
     public static VerifyResult Verify([DoesNotReturnIf(false)] bool condition, string? userMessage, string? expression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             throw Static(expression, file, line, userMessage);
@@ -99,6 +101,7 @@ public static class VerifyFailure
         string? file,
         int line)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             throw Static(expression, file, line, ref userMessage);
@@ -114,6 +117,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call.</param>
     public static void Check(bool condition, string? expression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             CheckFailed(expression, file, line);
@@ -128,6 +132,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call.</param>
     public static void Check(bool condition, string? userMessage, string? expression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             CheckFailed(expression, file, line, userMessage);
@@ -139,14 +144,22 @@ public static class VerifyFailure
     /// <param name="file">The file of the call.</param>
     /// <param name="line">The line of the call.</param>
     /// <returns>A builder that takes the captured values.</returns>
-    public static VerifyFailureBuilder Start(string expression, string file, int line) => new("Verify", expression, file, line);
+    public static VerifyFailureBuilder Start(string expression, string file, int line)
+    {
+        CheckReports.Ran(file, line);
+        return new("Verify", expression, file, line);
+    }
 
     /// <summary>Starts the tier 3 failure of a <c>Check</c> call. Only the failure path calls it.</summary>
     /// <param name="expression">The source text of the condition.</param>
     /// <param name="file">The file of the call.</param>
     /// <param name="line">The line of the call.</param>
     /// <returns>A builder that takes the captured values.</returns>
-    public static VerifyFailureBuilder StartCheck(string expression, string file, int line) => new("Check", expression, file, line);
+    public static VerifyFailureBuilder StartCheck(string expression, string file, int line)
+    {
+        CheckReports.Ran(file, line);
+        return new("Check", expression, file, line);
+    }
 
     /// <summary>Runs <paramref name="action"/> and returns the <typeparamref name="T"/> it throws.</summary>
     /// <typeparam name="T">The exception type, or a base type of it.</typeparam>
@@ -168,6 +181,10 @@ public static class VerifyFailure
         catch (Exception other)
         {
             throw WrongException<T>("Throws", other, expression, file, line);
+        }
+        finally
+        {
+            CheckReports.Ran(file, line);
         }
 
         throw NoException<T>("Throws", expression, file, line);
@@ -193,6 +210,10 @@ public static class VerifyFailure
         catch (Exception other)
         {
             throw WrongException<T>("ThrowsAsync", other, expression, file, line);
+        }
+        finally
+        {
+            CheckReports.Ran(file, line);
         }
 
         throw NoException<T>("ThrowsAsync", expression, file, line);
@@ -220,6 +241,10 @@ public static class VerifyFailure
 
             throw NotExactly<T>("ThrowsExactly", thrown, expression, file, line);
         }
+        finally
+        {
+            CheckReports.Ran(file, line);
+        }
 
         throw NoException<T>("ThrowsExactly", expression, file, line);
     }
@@ -246,6 +271,10 @@ public static class VerifyFailure
 
             throw NotExactly<T>("ThrowsExactlyAsync", thrown, expression, file, line);
         }
+        finally
+        {
+            CheckReports.Ran(file, line);
+        }
 
         throw NoException<T>("ThrowsExactlyAsync", expression, file, line);
     }
@@ -258,6 +287,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T Single<T>(IEnumerable<T>? items, string? expression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (items is null)
         {
             throw Failed("Single", expression, "expected one item, but the items were null", null, null, file, line);
@@ -291,6 +321,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T Single<T>(IEnumerable<T>? items, Func<T, bool> predicate, string? expression, string? predicateExpression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         var text = predicateExpression is null ? expression : expression + ", " + predicateExpression;
         if (items is null)
         {
@@ -323,6 +354,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T Is<T>(object? value, string? expression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (value is T typed)
         {
             return typed;
@@ -340,6 +372,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T IsExactly<T>(object? value, string? expression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (value is not null && value.GetType() == typeof(T))
         {
             return (T)value;
@@ -356,8 +389,11 @@ public static class VerifyFailure
     /// <param name="file">The file of the call, or null.</param>
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T NotNull<T>([NotNull] T? value, string? expression, string? file, int line)
-        where T : class =>
-        value ?? throw Failed("NotNull", expression, null, null, null, file, line);
+        where T : class
+    {
+        CheckReports.Ran(file, line);
+        return value ?? throw Failed("NotNull", expression, null, null, null, file, line);
+    }
 
     /// <summary>Returns the value of <paramref name="value"/> when it has one.</summary>
     /// <typeparam name="T">The value type.</typeparam>
@@ -366,8 +402,11 @@ public static class VerifyFailure
     /// <param name="file">The file of the call, or null.</param>
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static T NotNull<T>([NotNull] T? value, string? expression, string? file, int line)
-        where T : struct =>
-        value ?? throw Failed("NotNull", expression, null, null, null, file, line);
+        where T : struct
+    {
+        CheckReports.Ran(file, line);
+        return value ?? throw Failed("NotNull", expression, null, null, null, file, line);
+    }
 
     /// <summary>Throws the failure of a <c>Fail</c> call.</summary>
     /// <param name="message">The message from the call, or null.</param>
@@ -377,6 +416,7 @@ public static class VerifyFailure
     [DoesNotReturn]
     public static VerifyException Fail(string? message, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         file = string.IsNullOrEmpty(file) ? null : file;
         var text = new StringBuilder("Fail");
         if (!string.IsNullOrEmpty(message))
@@ -413,6 +453,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static void Equivalent(EquivalenceDifferences differences, string? actualExpression, string? expectedExpression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (differences.Count > 0)
         {
             throw NotEquivalent("VerifyEquivalent", differences, actualExpression, expectedExpression, null, file, line);
@@ -430,6 +471,7 @@ public static class VerifyFailure
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
     public static void CheckEquivalent(EquivalenceDifferences differences, string? actualExpression, string? expectedExpression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         if (differences.Count > 0)
         {
             VerifyScope.Report(NotEquivalent("CheckEquivalent", differences, actualExpression, expectedExpression, null, file, line));
@@ -456,6 +498,7 @@ public static class VerifyFailure
     /// </summary>
     internal static void EquivalentWithoutGenerator<T>(string kind, T actual, T expected, string? actualExpression, string? expectedExpression, string? file, int line)
     {
+        CheckReports.Ran(file, line);
         var differences = EqualsDifferences(actual, expected);
         if (differences.Count == 0)
         {

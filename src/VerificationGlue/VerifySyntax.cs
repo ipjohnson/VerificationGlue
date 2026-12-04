@@ -35,6 +35,7 @@ public static class VerifySyntax
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             throw VerifyFailure.Static(expression, file, line, message);
@@ -60,6 +61,7 @@ public static class VerifySyntax
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             throw VerifyFailure.Static(expression, file, line, ref message);
@@ -86,6 +88,7 @@ public static class VerifySyntax
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0)
     {
+        CheckReports.Ran(file, line);
         if (!condition)
         {
             VerifyFailure.CheckFailed(expression, file, line, message);

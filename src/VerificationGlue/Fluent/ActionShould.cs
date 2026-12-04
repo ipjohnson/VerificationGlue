@@ -24,7 +24,7 @@ public readonly struct ActionShould
     /// <returns>The checks of the exception.</returns>
     public ExceptionShould<TException> Throw<TException>(string because = "", params object[] becauseArgs)
         where TException : Exception =>
-        ThrowChecks.Expect<TException>(_site, Run(), "Throw", exactly: false, because, becauseArgs);
+        ThrowChecks.Expect<TException>(_site, Subject is null, Run(), "Throw", exactly: false, because, becauseArgs);
 
     /// <summary>Runs the subject and checks that it throws an exception whose type is exactly <typeparamref name="TException"/>.</summary>
     /// <typeparam name="TException">The type of the exception. A derived type fails.</typeparam>
@@ -33,28 +33,36 @@ public readonly struct ActionShould
     /// <returns>The checks of the exception.</returns>
     public ExceptionShould<TException> ThrowExactly<TException>(string because = "", params object[] becauseArgs)
         where TException : Exception =>
-        ThrowChecks.Expect<TException>(_site, Run(), "ThrowExactly", exactly: true, because, becauseArgs);
+        ThrowChecks.Expect<TException>(_site, Subject is null, Run(), "ThrowExactly", exactly: true, because, becauseArgs);
 
     /// <summary>Runs the subject and checks that it throws nothing.</summary>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public ShouldResult<ActionShould> NotThrow(string because = "", params object[] becauseArgs)
     {
-        ThrowChecks.ExpectNone(_site, Run(), "NotThrow", because, becauseArgs);
+        ThrowChecks.ExpectNone(_site, Subject is null, Run(), "NotThrow", because, becauseArgs);
         return new(this);
     }
 
     private Exception? Run()
     {
-        var action = Subject ?? throw new InvalidOperationException("The action of " + (_site.Text ?? "the check") + " is null.");
+        if (Subject is null)
+        {
+            return null;
+        }
+
         try
         {
-            action();
+            Subject();
             return null;
         }
         catch (Exception thrown)
         {
             return thrown;
+        }
+        finally
+        {
+            _site.Report();
         }
     }
 }
@@ -99,19 +107,19 @@ public readonly struct AsyncActionShould
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public async Task<ShouldResult<AsyncActionShould>> NotThrowAsync(string because = "", params object[] becauseArgs)
     {
-        ThrowChecks.ExpectNone(_site, await RunAsync(Subject, _site).ConfigureAwait(false), "NotThrowAsync", because, becauseArgs);
+        ThrowChecks.ExpectNone(_site, Subject is null, await RunAsync(Subject).ConfigureAwait(false), "NotThrowAsync", because, becauseArgs);
         return new(this);
     }
 
     private static async Task<ExceptionShould<TException>> Expect<TException>(Func<Task> action, ShouldSite site, string name, bool exactly, string because, object[] becauseArgs)
         where TException : Exception =>
-        ThrowChecks.Expect<TException>(site, await RunAsync(action, site).ConfigureAwait(false), name, exactly, because, becauseArgs);
+        ThrowChecks.Expect<TException>(site, action is null, await RunAsync(action).ConfigureAwait(false), name, exactly, because, becauseArgs);
 
-    private static async Task<Exception?> RunAsync(Func<Task> action, ShouldSite site)
+    private static async Task<Exception?> RunAsync(Func<Task>? action)
     {
         if (action is null)
         {
-            throw new InvalidOperationException("The function of " + (site.Text ?? "the check") + " is null.");
+            return null;
         }
 
         try
@@ -122,6 +130,10 @@ public readonly struct AsyncActionShould
         catch (Exception thrown)
         {
             return thrown;
+        }
+        finally
+        {
+            site.Report();
         }
     }
 }
@@ -154,7 +166,8 @@ public readonly struct ExceptionShould<TException>
 
     /// <summary>
     /// Checks that the exception's message matches <paramref name="pattern"/>, where <c>*</c> matches
-    /// any text and <c>?</c> one character. The match is ordinal.
+    /// any text and <c>?</c> one character. The match is ordinal, and a <c>\r\n</c> line break
+    /// matches a <c>\n</c>, so a message written with <see cref="Environment.NewLine"/> matches on every OS.
     /// </summary>
     /// <param name="pattern">The message, with wildcards.</param>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
@@ -163,7 +176,7 @@ public readonly struct ExceptionShould<TException>
     public ExceptionShould<TException> WithMessage(string pattern, string because = "", params object[] becauseArgs)
     {
         ArgumentNullException.ThrowIfNull(pattern);
-        if (!Wildcard.Matches(Which.Message, pattern))
+        if (!Wildcard.Matches(Which.Message.Replace("\r\n", "\n"), pattern.Replace("\r\n", "\n")))
         {
             var shown = FluentFailure.Value(pattern);
             FluentFailure.ThrowOther(_site, Text + ".WithMessage(" + shown + ")", FluentFailure.Value(Which.Message), shown, because, becauseArgs, null, Which);
@@ -212,7 +225,8 @@ public static class ExceptionShouldExtensions
 /// <summary>The checks that <see cref="ActionShould"/> and <see cref="AsyncActionShould"/> share.</summary>
 internal static class ThrowChecks
 {
-    public static ExceptionShould<TException> Expect<TException>(ShouldSite site, Exception? thrown, string name, bool exactly, string because, object[] becauseArgs)
+    /// <summary>Fails unless <paramref name="thrown"/> is a <typeparamref name="TException"/>. <paramref name="missing"/> is true when the subject is null, so nothing ran.</summary>
+    public static ExceptionShould<TException> Expect<TException>(ShouldSite site, bool missing, Exception? thrown, string name, bool exactly, string because, object[] becauseArgs)
         where TException : Exception
     {
         if (thrown is TException expected && (!exactly || expected.GetType() == typeof(TException)))
@@ -221,13 +235,25 @@ internal static class ThrowChecks
         }
 
         var type = FluentFailure.TypeName<TException>();
+        var call = name + "<" + type + ">()";
+        var wanted = exactly ? "exactly " + type : type;
+        if (missing)
+        {
+            FluentFailure.Throw(site, call, "null", wanted, because, becauseArgs);
+        }
+
         var actual = thrown is null ? "nothing thrown" : FluentFailure.Described(thrown);
-        FluentFailure.ThrowOther(site, name + "<" + type + ">()", actual, exactly ? "exactly " + type : type, because, becauseArgs, null, thrown);
+        FluentFailure.ThrowOther(site, call, actual, wanted, because, becauseArgs, null, thrown);
         return default;
     }
 
-    public static void ExpectNone(ShouldSite site, Exception? thrown, string name, string because, object[] becauseArgs)
+    public static void ExpectNone(ShouldSite site, bool missing, Exception? thrown, string name, string because, object[] becauseArgs)
     {
+        if (missing)
+        {
+            FluentFailure.Throw(site, name + "()", "null", "nothing thrown", because, becauseArgs);
+        }
+
         if (thrown is not null)
         {
             FluentFailure.ThrowOther(site, name + "()", FluentFailure.Described(thrown), "nothing thrown", because, becauseArgs, null, thrown);

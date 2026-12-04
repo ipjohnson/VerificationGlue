@@ -68,7 +68,7 @@ jobs:
       - name: Run the conformance suites on xunit v3
         run: |
           for suite in VerificationGlue.Specs VerificationGlue.Generator.Specs VerificationGlue.Mocks.Specs \
-                       VerificationGlue.Mocks.Generator.Specs NSubstituteComparison.Specs; do
+                       VerificationGlue.Mocks.Generator.Specs NSubstituteComparison.Specs FluentAssertionsComparison.Specs; do
             dotnet test --project "test/$suite" -c Release -p:SpecsRunner=xunit
           done
 

@@ -86,7 +86,7 @@ if (verifyUrl != sourceUrlPrefix + "src/VerificationGlue/VerifySyntax.cs")
 }
 var verifyLines = File.ReadAllLines(Path.Combine(repositoryRoot, "src/VerificationGlue/VerifySyntax.cs"));
 var stepLine = verifyLines[firstLine.StartLine - 1].Trim();
-if (!stepLine.Contains("if (!condition)", StringComparison.Ordinal))
+if (!stepLine.Contains("CheckReports.Ran(file, line);", StringComparison.Ordinal))
 {
     return Fail($"the first line of VerifySyntax.Verify in the PDB is line {firstLine.StartLine}, \"{stepLine}\", which is not in its body");
 }

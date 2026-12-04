@@ -982,7 +982,8 @@ internal static class TestDiscovery
             classConstructor?.Parameters.Select(parameter => Parameter(parameter, compilation, names)).ToArray() ?? [],
             AttributeMaterializer.Materialize(ClassAttributes(type).Where(attribute => !RowReader.IsRow(attribute)).ToImmutableArray(), compilation, ConstructsUnresolved(type, compilation)),
             classRows.Count > 0,
-            classRows.Where(row => row.Row is not null).Select(row => row.Row!).ToArray());
+            classRows.Where(row => row.Row is not null).Select(row => row.Row!).ToArray(),
+            ClassStateDiscovery.Read(type, compilation));
 
         var fromSyntax = ConstructsUnresolved(method, type, compilation);
         var wiring = Wiring(method, type, compilation);

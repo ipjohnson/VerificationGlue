@@ -27,6 +27,7 @@ The exercise does not block the open feature issues [#35](https://github.com/ipj
 | Generator contract | [Contract.Specs](../../test/Contract.Specs) | The will-rewrite contract between the assertion generator and other generators |
 | Mock behavior | [Behavior specs](../../test/VerificationGlue.Mocks.Specs/Behaviour) | Setup, matchers, callbacks, events, recursive mocks, verification, and async context isolation |
 | Mock compatibility | [Comparison specs](../../test/NSubstituteComparison.Specs/ComparisonSpecs.cs) | Comparisons with NSubstitute that require intentional differences to be recorded |
+| Fluent check compatibility | [Comparison specs](../../test/FluentAssertionsComparison.Specs/ComparisonSpecs.cs) | Comparisons with FluentAssertions 7.x that require intentional differences to be recorded |
 | Mock shapes | [Shape sweep](mocks-shape-sweep.md) and [shape specs](../../test/VerificationGlue.Mocks.Generator.Specs/ShapeSpecs.cs) | Compilation of real package interfaces and selected language shapes |
 | Test generator | [VerificationGlue.Tests.Generator.Specs](../../test/VerificationGlue.Tests.Generator.Specs) | Generated test code, parameter resolution, analyzers, tier 3 rewriting, and version mismatch diagnostics |
 | Generator snapshots | [Generator.Harness.Specs](../../test/Generator.Harness.Specs) | The snapshot harness that the generator specs use to describe and compare output |
@@ -391,7 +392,7 @@ A run is incomplete when a step was cancelled or skipped, wrote no TRX file, or 
 |---|---|---|---|
 | `hardening-specs` | `test/Hardening.Specs`, steps 2, 3 and 5 | `jit`, `project-reference`, `VerificationGlue.Tests`, tier 3 | linux-x64 |
 | `hardening-lifecycle` | `test/Hardening.Lifecycle.Specs`, step 4 | `jit`, `project-reference`, `VerificationGlue.Tests` in the fixture, tier 2 | linux-x64 |
-| `specs` | The `.Specs` projects on VerificationGlue.Tests without the generator, `test/NSubstituteComparison` and `samples/Messages` | `jit`, `project-reference`, `VerificationGlue.Tests`, tier 1 | linux-x64 |
+| `specs` | The `.Specs` projects on VerificationGlue.Tests without the generator, `test/NSubstituteComparison`, `test/FluentAssertionsComparison` and `samples/Messages` | `jit`, `project-reference`, `VerificationGlue.Tests`, tier 1 | linux-x64 |
 | `specs-tier3` | `test/VerificationGlue.Mocks.Specs` | `jit`, `project-reference`, `VerificationGlue.Tests`, tier 3 | linux-x64 |
 | `samples-tests` | `samples/TestsContainers`, `samples/TestsLifecycle` | `jit`, `project-reference`, `VerificationGlue.Tests`, tier 2 | linux-x64 |
 | `xunit` | `test/VerificationGlue.Tests.Specs`, `samples/MigrateFromNSubstitute/After` | `jit`, `project-reference`, `xunit.v3`, tier 1 | linux-x64 |

@@ -1199,17 +1199,20 @@ A record has fixed sections in a fixed order, so a coding agent can read it as d
 | `check` | Each failed check: its text, then `at` with the file and line from the record root, then `because` and `detail` |
 | `message` | An assertion of another library, with the first frame in the test project |
 | `error` | Any other exception, with each frame in your code from the frame that threw to the test method, and each inner exception |
+| `history` | For each value of a `TrackFully` call, each path whose value changed between checks, with the value and the line of each snapshot |
+| `tracked` | Each value of a `Track` or `TrackFully` call, as it is when the test fails, after the line that tracked it |
+| `class` | The fields and auto-properties of the test class, then its static ones marked `(shared)`. A `null` line names those that are null or default. |
 | `params` | The test method's parameters, then the class constructor's. A service from a project the test project references is marked `(under test)` with the folder of that project. |
-| `mocks` | Each `[Mock]` parameter: each member it received calls on, and each call with its arguments and what it returned or threw |
+| `mocks` | Each `[Mock]` parameter, then each mock a field of the test class holds: each member it received calls on, and each call with its arguments and what it returned or threw |
 | `fakes` | Each service that a `[Fake<TService>]` parameter replaced. A `TimeProvider` shows its current time. |
 | `http` | In an app test of `VerificationGlue.Tests.AspNetCore`, each request the test's `HttpClient` sent: its method, path and query, and status, then the content type and the start of the request body and the response body |
 | `cut` | The sections left out when the record reached 120 lines |
 | `rerun` | The command that runs this test again |
-| `hint` | One line of advice |
+| `hint` | One line of advice, when something was cut or the record has no `tracked` and no `class` section |
 
 Paths are relative to the record root, the MSBuild property `VerificationGlueRecordRoot`. It defaults to the nearest folder above the test project that holds a `.git` entry.
 
-The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. The `http` section shows the latest 3 requests and 200 characters of each body. Each cut says what it left out. When anything was cut, the hint names the command that prints the whole record. That command and the `tracked` and `class` sections are not built yet.
+The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. The `http` section shows the latest 3 requests and 200 characters of each body. Each cut says what it left out. The `tracked` section shows 5 values, the `class` section 20 fields and the `history` section 10 paths. When anything was cut, the hint names the command that prints the whole record. That command is not built yet.
 
 A test that fails and then passes on a `[Retry]` attempt gets no `FAILED` record. The terminal prints its failed attempt as `failed (try 1)`, and that record starts with `RETRIED`, because the attempt is not the test's result.
 
@@ -1245,13 +1248,13 @@ FAILED  A_refund_restores_the_total
   because   a refund restores the total
   detail    order.Total → 27.0
             order       → Orders.Order
+  class     Nine (shared) = "2026-11-17T09:00:00.0000000+00:00"
   params    orders = OrderService (under test)    project samples/FailureRecords/Orders
             clock = mock of IClock
   mocks     clock  IClock.Now  2 calls
               1  returned "2026-11-17T09:00:00.0000000+00:00"
               2  returned "2026-11-17T09:00:00.0000000+00:00"
   rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderTests.A_refund_restores_the_total(Orders.OrderService,Orders.IClock)"
-  hint      add Track(...) for a local you want to see here
 ```
 <!-- endRecord -->
 
@@ -1279,13 +1282,59 @@ FAILED  An_empty_cart_cannot_be_ordered
   error     System.InvalidOperationException: An order needs at least one price.
   at        samples/FailureRecords/Orders/OrderService.cs:32  Orders.OrderService.Create
   at        samples/FailureRecords/Orders.Tests/OrderTests.cs:32  Orders.Tests.OrderTests.An_empty_cart_cannot_be_ordered
+  class     Nine (shared) = "2026-11-17T09:00:00.0000000+00:00"
   params    orders = OrderService (under test)    project samples/FailureRecords/Orders
             clock = mock of IClock
   mocks     clock  IClock  no calls
   rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderTests.An_empty_cart_cannot_be_ordered(Orders.OrderService,Orders.IClock)"
-  hint      add Track(...) for a local you want to see here
 ```
 <!-- endRecord -->
+
+### A local that the test tracks
+
+`Track(order)` adds the order to the record, with the line that tracked it, and returns it. The record writes a reference type as it is when the test fails, and a value type as it was at the call. `TrackFully(order)` also writes the order after each of our checks, so the `history` section shows each path whose value changed and the line of the check that saw it. Each check writes each `TrackFully` value, so use it only for the values whose changes you need. A test calls both with no `using`, and both throw an `InvalidOperationException` when no test is running.
+
+<!-- snippet: record-track -->
+<a id='snippet-record-track'></a>
+```cs
+[VerifyTest]
+public void A_refund_restores_the_discounted_total(OrderService orders, [Mock] IClock clock)
+{
+    var cart = new Cart();
+    cart.Prices.AddRange([10, 20]);
+    var order = orders.Create(cart);
+    TrackFully(order);
+    order.Total.Should().Be(30);
+
+    orders.ApplyDiscount(order, 0.1m);
+    orders.RefundDiscount(order);
+    order.Total.Should().Be(30, "a refund restores the total");
+}
+```
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderHistoryTests.cs#L10-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-track' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- record: A_refund_restores_the_discounted_total -->
+```text
+FAILED  A_refund_restores_the_discounted_total
+  check     order.Total.Should().Be(30)
+  at        samples/FailureRecords/Orders.Tests/OrderHistoryTests.cs:22
+  actual    order.Total = 27.0
+  expected  30
+  because   a refund restores the total
+  detail    3.0 less than expected
+  history   order.Total  30 at line 17, 27.0 at line 22
+  tracked   order (line 17) = { "Id": 1, "Total": 27.0 }
+  params    orders = OrderService (under test)    project samples/FailureRecords/Orders
+            clock = mock of IClock
+  mocks     clock  IClock.Now  2 calls
+              1  returned "0001-01-01T00:00:00.0000000+00:00"
+              2  returned "0001-01-01T00:00:00.0000000+00:00"
+  rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderHistoryTests.A_refund_restores_the_discounted_total(Orders.OrderService,Orders.IClock)"
+```
+<!-- endRecord -->
+
+A failure shows the state of the test class with no annotation. A `partial` class gets a generated implementation that reads its fields directly, including a primary constructor parameter that a member uses. A class that is not `partial` is read through `[UnsafeAccessor]` methods. Such a class cannot show a primary constructor parameter, a field of a type that only the class can name, or, on .NET 8, a field of a generic base class. The `class` section names those as `not readable`. A field that holds a mock shows as `mock of IClock`, and the `mocks` section lists its calls.
 
 ### The requests of an app test
 

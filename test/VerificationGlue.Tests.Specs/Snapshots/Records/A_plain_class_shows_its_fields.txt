@@ -1,0 +1,12 @@
+FAILED  A_plain_class_shows_its_fields
+  check     _draft.Total.Should().Be(10)
+  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:91
+  actual    _draft.Total = 12
+  expected  10
+  detail    2 more than expected
+  class     _draft = { "Id": 4, "Total": 12, "Lines": [] }
+            _seen = [ "a", "b" ]
+            Attempts = 2
+            s_currency (shared) = "USD"
+  null      _note
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordPlainStateTests.A_plain_class_shows_its_fields()"

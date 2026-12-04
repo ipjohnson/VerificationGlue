@@ -38,7 +38,9 @@
         "test/Docs.Specs",
         "samples/Messages",
         "test/NSubstituteComparison.Specs",
-        "test/NSubstituteComparison"
+        "test/NSubstituteComparison",
+        "test/FluentAssertionsComparison.Specs",
+        "test/FluentAssertionsComparison"
       ],
       "values": { "runtime": "jit", "consumption": "project-reference", "host": "VerificationGlue.Tests", "tier": "1" },
       "os": ["linux-x64"]
