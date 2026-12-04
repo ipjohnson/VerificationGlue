@@ -6,5 +6,6 @@
   <ItemGroup>
     <AssemblyMetadata Include="VerificationGlue.Configuration" Value="$(Configuration)" />
     <AssemblyMetadata Include="VerificationGlue.TargetFramework" Value="$(TargetFramework)" />
+    <Compile Include="../VerificationGlue.Tests.Specs/Record.cs" Link="Record.cs" />
   </ItemGroup>
 </Project>

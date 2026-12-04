@@ -89,7 +89,7 @@ public sealed class VerifyScope : IDisposable
         var failures = Failures;
         if (failures.Count > 0)
         {
-            throw new VerifyException(Compose(failures), Unwinding() ? Volatile.Read(ref _thrown) : null);
+            throw new VerifyException(Compose(failures), failures, Unwinding() ? Volatile.Read(ref _thrown) : null);
         }
     }
 

@@ -16,7 +16,8 @@ namespace VerificationGlue.Mocks.Generated
 {
     internal sealed class Billing_IPriceList_Mock : global::Billing.IPriceList, global::VerificationGlue.Mocks.IMock
     {
-        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = new global::VerificationGlue.Mocks.MockAdapter("Billing_IPriceList_Mock");
+        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = new global::VerificationGlue.Mocks.MockAdapter("Billing_IPriceList_Mock", s_parameterNames);
+        private static readonly string[] s_parameterNames = new string[] { "sku", "sku" };
 
         global::VerificationGlue.Mocks.MockAdapter global::VerificationGlue.Mocks.IMock.Adapter => this._adapter;
 
@@ -82,7 +83,7 @@ namespace VerificationGlue.Mocks
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt#L1-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt#L1-L73' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Mock_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## The mock class
@@ -111,7 +112,8 @@ namespace VerificationGlue.Mocks.Generated
 {
     internal sealed class Billing_TaxTable_Mock : global::Billing.TaxTable, global::VerificationGlue.Mocks.IMock
     {
-        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = global::VerificationGlue.Mocks.MockAdapter.ForClass("Billing_TaxTable_Mock");
+        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = global::VerificationGlue.Mocks.MockAdapter.ForClass("Billing_TaxTable_Mock", s_parameterNames);
+        private static readonly string[] s_parameterNames = new string[] { "amount" };
 
         public Billing_TaxTable_Mock(decimal rate)
             : base(rate)
@@ -198,7 +200,7 @@ namespace VerificationGlue.Mocks
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Class_mock_for_the_billing_sample.verified.txt#L1-L93' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Class_mock_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Mocks.Generator.Specs/Snapshots/GeneratedCodeSpecs.Class_mock_for_the_billing_sample.verified.txt#L1-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Class_mock_for_the_billing_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The mock repeats each constructor of the class that it can call. `Construct` picks the one whose parameter types fit the arguments of `Mock.Of<T>()`, and the registry calls `Construct`.

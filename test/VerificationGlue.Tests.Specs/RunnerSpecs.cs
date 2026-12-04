@@ -170,6 +170,7 @@ public class RunnerSpecs
         "Repeats_in_place_of_the_class_setting",
         "Turns_off_the_class_setting",
         .. SnapshotSpecs.Explicit,
+        .. RecordSpecs.Explicit,
     ];
 
     [Fact]
@@ -216,7 +217,8 @@ public class RunnerSpecs
         Assert.Contains("Fails_in_the_rewritten_copy__Verified", rewritten.StackTrace);
 
         var original = results["Fails_in_the_original"];
-        Assert.StartsWith("Verify failed: Total(quantity) == 5\n  at ", original.Message);
+        Assert.Contains("\n  check     Verify(Total(quantity) == 5)\n  at        test/VerificationGlue.Tests.Fixture/", original.Message);
+        Assert.DoesNotContain("  detail", original.Message);
         Assert.DoesNotContain("__Verified", original.StackTrace);
     }
 

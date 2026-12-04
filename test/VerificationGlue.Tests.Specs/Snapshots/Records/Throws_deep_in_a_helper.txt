@@ -1,0 +1,13 @@
+FAILED  Throws_deep_in_a_helper
+  error     System.InvalidOperationException: The bottom was reached.
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:107  Fixture.Depth.Down
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:110  Fixture.Depth.Down
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:110  Fixture.Depth.Down
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:110  Fixture.Depth.Down
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:110  Fixture.Depth.Down
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:110  Fixture.Depth.Down
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:110  Fixture.Depth.Down
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:110  Fixture.Depth.Down
+            ... 6 more frames
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.Throws_deep_in_a_helper()"
+  hint      print the full record: dotnet run --project test/VerificationGlue.Tests.Fixture -- --show-failure "Fixture.RecordTests.Throws_deep_in_a_helper()"

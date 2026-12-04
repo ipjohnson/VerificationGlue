@@ -69,6 +69,13 @@ internal static class TrxReport
     }
 }
 
-internal sealed record TrxResult(string Outcome, string ClassName, string Message, string StackTrace, string Output, TimeSpan Duration);
+internal sealed record TrxResult(string Outcome, string ClassName, string Message, string StackTrace, string Output, TimeSpan Duration)
+{
+    /// <summary>
+    /// The message of the first exception in the failure record's <c>error</c> or <c>message</c>
+    /// section, without its type, or <see cref="Message"/> when the result has no record.
+    /// </summary>
+    public string Thrown => Record.Thrown(Message);
+}
 
 internal sealed record TrxRun(ProcessResult Result, string[] Log, Dictionary<string, TrxResult> Results, Dictionary<string, int> Counters);

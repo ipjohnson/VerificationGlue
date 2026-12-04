@@ -13,6 +13,9 @@ namespace Docs.Specs;
 /// </summary>
 public class FrameworkReportSpecs
 {
+    /// <summary>The key of the specs that build a sample solution, whose builds share the projects under src.</summary>
+    internal const string SampleBuild = "sample-build";
+
     private const string VerifyMessage = "Verify failed: order.Total == 30";
 
     private static readonly string[] CheckMessages = ["2 checks failed", "Check failed: order.Id == 8", "Check failed: order.Total == 30"];
@@ -26,6 +29,7 @@ public class FrameworkReportSpecs
     private static readonly Lazy<string> Built = new(Build, LazyThreadSafetyMode.ExecutionAndPublication);
 
     [VerifyTest]
+    [Resource(SampleBuild)]
     [Row("Xunit", true)]
     [Row("NUnit", true)]
     [Row("MSTest", false)]
@@ -54,7 +58,7 @@ public class FrameworkReportSpecs
         return SamplesDirectory;
     }
 
-    private static (int ExitCode, string Output) Run(string fileName, string directory, params string[] arguments)
+    internal static (int ExitCode, string Output) Run(string fileName, string directory, params string[] arguments)
     {
         var start = new ProcessStartInfo(fileName)
         {
@@ -93,6 +97,6 @@ public class FrameworkReportSpecs
         return (process.ExitCode, output.ToString());
     }
 
-    private static string Metadata(string key) =>
+    internal static string Metadata(string key) =>
         typeof(FrameworkReportSpecs).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == key).Value!;
 }

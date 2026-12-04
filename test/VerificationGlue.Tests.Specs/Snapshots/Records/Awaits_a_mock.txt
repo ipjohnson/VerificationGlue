@@ -1,0 +1,10 @@
+FAILED  Awaits_a_mock
+  check     Verify(total == 20)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:39
+  detail    total → 30
+  params    ledger = Ledger (under test)    project test/VerificationGlue.Tests.FixtureLedger
+            rates = mock of IRates
+  mocks     rates  IRates.RateOfAsync  1 call
+              1  currency = "EUR"  returned { "Status": "RanToCompletion", "Result": 3 }
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.Awaits_a_mock(FixtureLedger.Ledger,FixtureLedger.IRates)"
+  hint      add Track(...) for a local you want to see here

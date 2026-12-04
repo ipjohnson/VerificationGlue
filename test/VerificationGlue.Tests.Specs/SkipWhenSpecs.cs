@@ -168,7 +168,7 @@ public class SkipWhenSpecs
         Assert.Equal(2, result.ExitCode);
         Assert.Empty(log);
         Assert.Equal("Failed", Results.Value["Fails_when_the_condition_throws"].Outcome);
-        Assert.Equal("The condition failed.", Results.Value["Fails_when_the_condition_throws"].Message);
+        Assert.Equal("The condition failed.", Results.Value["Fails_when_the_condition_throws"].Thrown);
     }
 
     [Fact]
@@ -373,7 +373,7 @@ public class SkipWhenSpecs
         Assert.Equal("Failed", Results.Value["Fails_when_the_container_lacks_the_service"].Outcome);
         Assert.Equal(
             "The skip condition 'NeedsUnregisteredService' takes the parameter 'unregistered' of type Fixture.IUnregistered, and the test's container (FixtureContainer) does not resolve it.",
-            Results.Value["Fails_when_the_container_lacks_the_service"].Message);
+            Results.Value["Fails_when_the_container_lacks_the_service"].Thrown);
     }
 
     [Fact]
@@ -390,7 +390,7 @@ public class SkipWhenSpecs
         LifecycleLog.AssertInOrder(log, "container built: " + FailingUid, "container disposed: " + FailingUid);
         Assert.Equal("Disposal: the condition is disposed after it is asked.", Results.Value["Disposes_the_condition_after_asking_it"].Message);
         Assert.Equal("Failed", Results.Value["Fails_when_the_condition_fails_to_dispose"].Outcome);
-        Assert.Equal("The condition failed to dispose.", Results.Value["Fails_when_the_condition_fails_to_dispose"].Message);
+        Assert.Equal("The condition failed to dispose.", Results.Value["Fails_when_the_condition_fails_to_dispose"].Thrown);
     }
 
     [Fact]

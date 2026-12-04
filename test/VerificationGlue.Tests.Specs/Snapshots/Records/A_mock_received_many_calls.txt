@@ -1,0 +1,14 @@
+FAILED  A_mock_received_many_calls
+  check     Verify(rates is null)
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:61
+  detail    rates → VerificationGlue.Mocks.Generated.FixtureLedger_IRates_Mock
+  params    ledger = Ledger (under test)    project test/VerificationGlue.Tests.FixtureLedger
+            rates = mock of IRates
+  mocks     rates  IRates.RateOf  6 calls
+              1  currency = "EUR"  returned 0
+              ... 4 more calls
+              6  currency = "EUR"  returned 0
+            rates  IRates.Audit  1 call
+              1  entry = "post 1"
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.A_mock_received_many_calls(FixtureLedger.Ledger,FixtureLedger.IRates)"
+  hint      print the full record: dotnet run --project test/VerificationGlue.Tests.Fixture -- --show-failure "Fixture.RecordTests.A_mock_received_many_calls(FixtureLedger.Ledger,FixtureLedger.IRates)"

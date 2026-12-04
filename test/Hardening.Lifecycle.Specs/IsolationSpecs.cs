@@ -19,8 +19,9 @@ public class IsolationSpecs
         Assert.True(run.ExitCode == 2, run.ToString());
         var first = run.Results["Lifecycle.StaleState/A_leaves_pending_state"];
         Assert.Equal("Failed", first.Outcome);
-        Assert.StartsWith("A left pending state.", first.Message, StringComparison.Ordinal);
-        Assert.Contains("VerifyException: 1 check failed", first.Message, StringComparison.Ordinal);
+        Assert.StartsWith("FAILED  ", first.Message, StringComparison.Ordinal);
+        Assert.Contains("\n  check     ", first.Message, StringComparison.Ordinal);
+        Assert.Contains(": A left pending state.\n", first.Message, StringComparison.Ordinal);
         Assert.Contains("output of A", first.Output, StringComparison.Ordinal);
 
         var second = run.Results["Lifecycle.StaleState/B_sees_no_pending_state"];

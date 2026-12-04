@@ -1,0 +1,8 @@
+<!--
+  Every test in this solution fails on purpose, so it is not in VerificationGlue.slnx, where dotnet test
+  runs every project. test/Docs.Specs/FailureRecordPageSpecs.cs builds it and runs the tests.
+-->
+<Solution>
+  <Project Path="Orders/Orders.csproj" />
+  <Project Path="Orders.Tests/Orders.Tests.csproj" />
+</Solution>

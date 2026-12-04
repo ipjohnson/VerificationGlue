@@ -66,7 +66,7 @@ public class OutputSpecs
 
             var missing = run.Result("Adds_a_file_that_does_not_exist");
             Assert.Equal("Failed", missing.Attribute("outcome")!.Value);
-            Assert.EndsWith("missing.txt to the test's result, because the file does not exist.", Text(missing, "Message"));
+            Assert.EndsWith("missing.txt to the test's result, because the file does not exist.", Record.Thrown(Text(missing, "Message")));
         }
         finally
         {

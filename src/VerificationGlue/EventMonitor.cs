@@ -283,7 +283,7 @@ public sealed class EventMonitor<TArgs> : IDisposable
             listed = text.ToString();
         }
 
-        return new VerifyException(VerifyFailure.Compose(kind, expression, message, listed, null, VerifyFailure.FileName(file), line));
+        return VerifyFailure.Failed(kind, expression, message, listed, null, file, line);
     }
 
     private static string Describe(int index, EventDelivery<TArgs> delivery)

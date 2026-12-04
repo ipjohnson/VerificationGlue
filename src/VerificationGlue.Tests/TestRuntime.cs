@@ -15,12 +15,19 @@ public static class TestRuntime
     /// <summary>The value of the test method's parameter at <paramref name="position"/>.</summary>
     /// <param name="context">The running test.</param>
     /// <param name="position">The zero-based position.</param>
-    public static object? Argument(TestContext context, int position) => Resolve(context, context.Parameters[position]);
+    public static object? Argument(TestContext context, int position) => Supplied(context, context.Parameters[position]);
 
     /// <summary>The value of the test class constructor's parameter at <paramref name="position"/>.</summary>
     /// <param name="context">The running test.</param>
     /// <param name="position">The zero-based position.</param>
-    public static object? ConstructorArgument(TestContext context, int position) => Resolve(context, context.ConstructorParameters[position]);
+    public static object? ConstructorArgument(TestContext context, int position) => Supplied(context, context.ConstructorParameters[position]);
+
+    private static object? Supplied(TestContext context, TestParameter parameter)
+    {
+        var value = Resolve(context, parameter);
+        context.SetValue(parameter, value);
+        return value;
+    }
 
     /// <summary>
     /// The value of a skip condition's parameter that is not a built-in value, from the test's container, or its

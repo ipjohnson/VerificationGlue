@@ -14,6 +14,7 @@ public sealed class TestContext
     private readonly TestDescriptor _test;
     private readonly Dictionary<TestParameter, object> _mocks = [];
     private readonly Dictionary<TestParameter, object> _fakes = [];
+    private readonly Dictionary<TestParameter, object?> _values = [];
     private readonly TestOutput _output;
     private readonly string _resultsDirectory;
     private volatile bool _running = true;
@@ -136,6 +137,27 @@ public sealed class TestContext
         _running = false;
         s_current.Value = null;
     }
+
+    /// <summary>Keeps the value the runner supplied for <paramref name="parameter"/>, which a failure record shows.</summary>
+    internal void SetValue(TestParameter parameter, object? value)
+    {
+        lock (_values)
+        {
+            _values[parameter] = value;
+        }
+    }
+
+    /// <summary>The value the runner supplied for <paramref name="parameter"/>, or false when it supplied none.</summary>
+    internal bool TryGetValue(TestParameter parameter, out object? value)
+    {
+        lock (_values)
+        {
+            return _values.TryGetValue(parameter, out value);
+        }
+    }
+
+    /// <summary>The mock or the fake of <paramref name="parameter"/>, or null.</summary>
+    internal object? OverrideOf(TestParameter parameter) => TryGetOverride(parameter, out var instance) ? instance : null;
 
     internal void SetMock(TestParameter parameter, object mock) => _mocks[parameter] = mock;
 

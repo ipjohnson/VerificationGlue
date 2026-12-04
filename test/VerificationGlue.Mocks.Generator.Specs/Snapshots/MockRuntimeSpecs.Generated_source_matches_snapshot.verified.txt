@@ -5,7 +5,8 @@ namespace VerificationGlue.Mocks.Generated
 {
     internal sealed class VerificationGlue_Mocks_Generator_Specs_ICalculator_Mock : global::VerificationGlue.Mocks.Generator.Specs.ICalculator, global::VerificationGlue.Mocks.IMock
     {
-        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = new global::VerificationGlue.Mocks.MockAdapter("VerificationGlue_Mocks_Generator_Specs_ICalculator_Mock");
+        private readonly global::VerificationGlue.Mocks.MockAdapter _adapter = new global::VerificationGlue.Mocks.MockAdapter("VerificationGlue_Mocks_Generator_Specs_ICalculator_Mock", s_parameterNames);
+        private static readonly string[] s_parameterNames = new string[] { "a,b", "text,value", "", "value", "", "value", "index", "", "value", "index", "index,value", "value", "value" };
         private global::System.EventHandler<int>? __event_11;
 
         global::VerificationGlue.Mocks.MockAdapter global::VerificationGlue.Mocks.IMock.Adapter => this._adapter;
