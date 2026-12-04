@@ -186,9 +186,15 @@ public readonly struct StringShould
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="expected"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="expected"/> is empty. Every string contains it, so the check could not fail.</exception>
     public ShouldResult<StringShould> Contain(string expected, string because = "", params object[] becauseArgs)
     {
         ArgumentNullException.ThrowIfNull(expected);
+        if (expected.Length == 0)
+        {
+            throw new ArgumentException("Every string contains the empty string, so the check could not fail.", nameof(expected));
+        }
+
         if (Subject is null || Subject.IndexOf(expected, StringComparison.Ordinal) < 0)
         {
             Fail("Contain(" + Shown(expected) + ")", "contains " + Shown(expected), because, becauseArgs);
@@ -202,9 +208,15 @@ public readonly struct StringShould
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="unexpected"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="unexpected"/> is empty. Every string contains it, so the check could not pass.</exception>
     public ShouldResult<StringShould> NotContain(string unexpected, string because = "", params object[] becauseArgs)
     {
         ArgumentNullException.ThrowIfNull(unexpected);
+        if (unexpected.Length == 0)
+        {
+            throw new ArgumentException("Every string contains the empty string, so the check could not pass.", nameof(unexpected));
+        }
+
         var index = Subject?.IndexOf(unexpected, StringComparison.Ordinal) ?? -1;
         if (index >= 0)
         {

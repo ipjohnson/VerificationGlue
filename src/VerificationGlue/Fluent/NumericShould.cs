@@ -242,7 +242,11 @@ public readonly struct NullableNumericShould<T>
     }
 }
 
-/// <summary><c>BeApproximately</c> for <see cref="float"/>, <see cref="double"/> and <see cref="decimal"/>, and their nullable forms.</summary>
+/// <summary>
+/// <c>BeApproximately</c> for <see cref="float"/>, <see cref="double"/> and <see cref="decimal"/>, and their
+/// nullable forms. A subject equal to the expected value passes, so an infinity is approximately itself.
+/// An expected value of NaN throws <see cref="ArgumentException"/>, because no value is near it.
+/// </summary>
 public static class ApproximateShouldExtensions
 {
     /// <summary>Checks that the subject differs from <paramref name="expected"/> by at most <paramref name="precision"/>.</summary>
@@ -384,7 +388,12 @@ internal static class Numbers
             throw new ArgumentOutOfRangeException(nameof(precision), precision, "The precision must be 0 or more.");
         }
 
-        if (actual is { } value && T.Abs(value - expected) <= precision)
+        if (T.IsNaN(expected))
+        {
+            throw new ArgumentException("No value is near NaN. Check for NaN with Be.", nameof(expected));
+        }
+
+        if (actual is { } value && (value == expected || T.Abs(value - expected) <= precision))
         {
             return;
         }

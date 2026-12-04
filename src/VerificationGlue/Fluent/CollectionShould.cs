@@ -82,7 +82,7 @@ public readonly struct CollectionShould<T>
         return new(this);
     }
 
-    /// <summary>Checks that no item of the subject equals <paramref name="unexpected"/>. A null subject passes.</summary>
+    /// <summary>Checks that no item of the subject equals <paramref name="unexpected"/>. A null subject fails.</summary>
     /// <param name="unexpected">The item the subject must not hold.</param>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
@@ -90,10 +90,10 @@ public readonly struct CollectionShould<T>
     {
         var items = Read();
         var index = items is null ? -1 : IndexOf(items, unexpected);
-        if (index >= 0)
+        if (items is null || index >= 0)
         {
             var shown = FluentFailure.Value(unexpected);
-            Fail(items, "NotContain(" + shown + ")", "does not contain " + shown, because, becauseArgs, "found at index " + index.ToString(CultureInfo.InvariantCulture));
+            Fail(items, "NotContain(" + shown + ")", "does not contain " + shown, because, becauseArgs, items is null ? null : "found at index " + index.ToString(CultureInfo.InvariantCulture));
         }
 
         return new(this);
@@ -283,10 +283,26 @@ public readonly struct DictionaryShould<TKey, TValue>
     public ShouldResult<DictionaryShould<TKey, TValue>, KeyValuePair<TKey, TValue>> ContainSingle(string because = "", params object[] becauseArgs) =>
         new(this, Entries.ContainSingle(because, becauseArgs).Which);
 
-    /// <inheritdoc cref="CollectionShould{T}.Equal"/>
+    /// <summary>
+    /// Checks that the subject has the entries of <paramref name="expected"/> in any order: as many
+    /// entries, and each key found by the subject's own comparer with a value equal by
+    /// <see cref="EqualityComparer{T}.Default"/>. The failure gives the first key that is missing, has
+    /// another value, or is not expected.
+    /// </summary>
+    /// <param name="expected">The entries the subject must have.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="expected"/> is null.</exception>
     public ShouldResult<DictionaryShould<TKey, TValue>> Equal(IEnumerable<KeyValuePair<TKey, TValue>> expected, string because = "", params object[] becauseArgs)
     {
-        Entries.Equal(expected, because, becauseArgs);
+        ArgumentNullException.ThrowIfNull(expected);
+        var detail = Subject is null ? "" : Difference(Subject, expected);
+        if (detail is not null)
+        {
+            var shown = Shown(expected);
+            FluentFailure.Throw(_site, "Equal(" + shown + ")", Subject is null ? "null" : Shown(Subject), shown, because, becauseArgs, detail.Length == 0 ? null : detail);
+        }
+
         return new(this);
     }
 
@@ -319,13 +335,13 @@ public readonly struct DictionaryShould<TKey, TValue>
         return new(this);
     }
 
-    /// <summary>Checks that the subject does not have the key <paramref name="unexpected"/>. A null subject passes.</summary>
+    /// <summary>Checks that the subject does not have the key <paramref name="unexpected"/>. A null subject fails.</summary>
     /// <param name="unexpected">The key the subject must not have.</param>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public ShouldResult<DictionaryShould<TKey, TValue>> NotContainKey(TKey unexpected, string because = "", params object[] becauseArgs)
     {
-        if (Subject is not null && HasKey(Subject, unexpected))
+        if (Subject is null || HasKey(Subject, unexpected))
         {
             var shown = FluentFailure.Value(unexpected);
             FailOnKeys("NotContainKey(" + shown + ")", "does not contain key " + shown, because, becauseArgs);
@@ -334,14 +350,17 @@ public readonly struct DictionaryShould<TKey, TValue>
         return new(this);
     }
 
-    private static bool HasKey(IEnumerable<KeyValuePair<TKey, TValue>> entries, TKey key)
+    private static bool HasKey(IEnumerable<KeyValuePair<TKey, TValue>> entries, TKey key) => TryGetValue(entries, key, out _);
+
+    /// <summary>Finds <paramref name="key"/> by the dictionary's own comparer, or by <see cref="EqualityComparer{T}.Default"/> in other entries.</summary>
+    private static bool TryGetValue(IEnumerable<KeyValuePair<TKey, TValue>> entries, TKey key, out TValue value)
     {
         switch (entries)
         {
             case IDictionary<TKey, TValue> dictionary:
-                return dictionary.ContainsKey(key);
+                return dictionary.TryGetValue(key, out value!);
             case IReadOnlyDictionary<TKey, TValue> dictionary:
-                return dictionary.ContainsKey(key);
+                return dictionary.TryGetValue(key, out value!);
         }
 
         var comparer = EqualityComparer<TKey>.Default;
@@ -349,11 +368,80 @@ public readonly struct DictionaryShould<TKey, TValue>
         {
             if (comparer.Equals(entry.Key, key))
             {
+                value = entry.Value;
                 return true;
             }
         }
 
+        value = default!;
         return false;
+    }
+
+    /// <summary>The first key that differs between the two sets of entries, or null when they hold the same entries.</summary>
+    private static string? Difference(IEnumerable<KeyValuePair<TKey, TValue>> actual, IEnumerable<KeyValuePair<TKey, TValue>> expected)
+    {
+        var values = EqualityComparer<TValue>.Default;
+        var expectedCount = 0;
+        foreach (var entry in expected)
+        {
+            expectedCount++;
+            if (!TryGetValue(actual, entry.Key, out var value))
+            {
+                return "key " + FluentFailure.Value(entry.Key) + " is missing";
+            }
+
+            if (!values.Equals(value, entry.Value))
+            {
+                return "key " + FluentFailure.Value(entry.Key) + ": " + FluentFailure.Value(value) + " in actual, " + FluentFailure.Value(entry.Value) + " in expected";
+            }
+        }
+
+        var actualCount = 0;
+        foreach (var _ in actual)
+        {
+            actualCount++;
+        }
+
+        if (actualCount == expectedCount)
+        {
+            return null;
+        }
+
+        // With every expected key found, more entries in actual means a key it should not have. Fewer means expected repeats a key.
+        if (actualCount > expectedCount)
+        {
+            foreach (var entry in actual)
+            {
+                if (!HasKey(expected, entry.Key))
+                {
+                    return "key " + FluentFailure.Value(entry.Key) + " is not expected";
+                }
+            }
+        }
+
+        return "actual has " + EntryCount(actualCount) + ", expected has " + EntryCount(expectedCount);
+    }
+
+    private static string EntryCount(int count) => count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " entry" : " entries");
+
+    /// <summary>The entries as <c>[key: value, …]</c>, up to the limit of a failure.</summary>
+    private static string Shown(IEnumerable<KeyValuePair<TKey, TValue>> entries)
+    {
+        const int limit = 10;
+        var shown = new List<string>();
+        var more = false;
+        foreach (var entry in entries)
+        {
+            if (shown.Count == limit)
+            {
+                more = true;
+                break;
+            }
+
+            shown.Add(FluentFailure.Value(entry.Key) + ": " + FluentFailure.Value(entry.Value));
+        }
+
+        return "[" + string.Join(", ", shown) + (more ? ", …" : "") + "]";
     }
 
     /// <summary>Throws a failure whose actual value is the dictionary's keys, up to the limit of a failure.</summary>

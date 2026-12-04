@@ -18,7 +18,7 @@ using VerificationGlue.Fluent;
 <sup><a href='/samples/TestsGettingStarted/FluentCartTests.cs#L1-L3' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluent-using' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A test that uses FluentAssertions moves by changing its `using` from `FluentAssertions` to `VerificationGlue.Fluent`, for the calls this page lists.
+A test that uses FluentAssertions moves by changing its `using` from `FluentAssertions` to `VerificationGlue.Fluent`, for the calls this page lists. [Known differences from FluentAssertions](fluentassertions-differences.md) lists each case where a call behaves differently, and why.
 
 ## Check a value
 
@@ -241,7 +241,7 @@ detail    first difference at index 1: 20 in actual, 25 in expected
 ```
 <!-- endMessage -->
 
-`ContainKey` uses the dictionary's own comparer, and its failure shows the keys the dictionary holds:
+`Equal` on a dictionary compares the entries in any order, and its failure gives the first key that differs. `ContainKey` uses the dictionary's own comparer, and its failure shows the keys the dictionary holds:
 
 <!-- snippet: message-fluent-key -->
 <a id='snippet-message-fluent-key'></a>
@@ -262,7 +262,7 @@ expected  contains key "C-3"
 
 ## Check an exception
 
-`Throw<T>` runs an `Action` and passes when it throws a `T` or a type derived from it. `ThrowExactly<T>` passes only for a `T`. `WithMessage` matches the message with a pattern where `*` matches any text and `?` one character. `ThrowAsync<T>` awaits a `Func<Task>`, and an exception thrown before the task is returned counts as thrown by the task:
+`Throw<T>` runs an `Action` and passes when it throws a `T` or a type derived from it. `ThrowExactly<T>` passes only for a `T`. `WithMessage` matches the message with a pattern where `*` matches any text and `?` one character. The match is ordinal, and a `\r\n` line break matches a `\n`. `ThrowAsync<T>` awaits a `Func<Task>`, and an exception thrown before the task is returned counts as thrown by the task:
 
 <!-- snippet: fluent-exceptions -->
 <a id='snippet-fluent-exceptions'></a>

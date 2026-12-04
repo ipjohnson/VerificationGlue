@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The comparison cases compiled against the fluent checks of VerificationGlue. No generator runs for them. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../FluentAssertionsComparison/Cases/**/*.cs" LinkBase="Cases" />
+    <Using Include="FluentAssertionsComparison" />
+    <Using Include="VerificationGlue.Fluent" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../FluentAssertionsComparison/FluentAssertionsComparison.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
+  </ItemGroup>
+</Project>
