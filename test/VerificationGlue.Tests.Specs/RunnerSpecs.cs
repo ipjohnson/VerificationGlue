@@ -14,6 +14,7 @@ public class RunnerSpecs
         .. PoolSpecs.Passing,
         .. ValuesSpecs.Passing,
         .. ClassRowSpecs.Passing,
+        .. InheritedSpecs.Passing,
         "A_creates_an_instance",
         "B_sees_the_first_instance_disposed",
         "Gets_the_cancellation_token",
@@ -181,7 +182,7 @@ public class RunnerSpecs
 
         Assert.True(result.ExitCode == 0, result.Output);
         Assert.Contains($"found {Passing.Length + Failing.Length + Skipped.Length + Explicit.Length} test(s)", result.Output);
-        Assert.All(Passing.Concat(Failing).Concat(Skipped).Concat(Explicit), name => Assert.Contains("  " + name + "\n", result.Output.Replace("\r\n", "\n")));
+        Assert.All(Passing.Concat(Failing).Concat(Skipped).Concat(Explicit), name => Assert.Contains("  " + TrxReport.Name(name) + "\n", result.Output.Replace("\r\n", "\n")));
     }
 
     [Fact]

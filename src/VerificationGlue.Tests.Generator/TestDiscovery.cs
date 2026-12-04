@@ -34,27 +34,14 @@ internal static class TestDiscovery
             return "is generic, and a test needs data rows to close it";
         }
 
-        for (var type = method.ContainingType; type is not null; type = type.ContainingType)
+        if (WhyNotTestClass(method.ContainingType) is { } reason)
         {
-            if (type.IsGenericType)
-            {
-                return $"is in the generic type {type.Name}";
-            }
-
-            if (type.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected or Accessibility.ProtectedAndInternal || type.IsFileLocal)
-            {
-                return $"is in {type.Name}, which generated code cannot reach";
-            }
+            return reason;
         }
 
         if (method.ContainingType.TypeKind is not (TypeKind.Class or TypeKind.Struct))
         {
             return "is not declared in a class or a struct";
-        }
-
-        if (!method.IsStatic && method.ContainingType.IsAbstract)
-        {
-            return "is an instance method of an abstract class";
         }
 
         if (method.IsAsync && method.ReturnsVoid)
@@ -80,12 +67,142 @@ internal static class TestDiscovery
         return null;
     }
 
+    /// <summary>Why generated code cannot run tests on <paramref name="type"/>, or null when it can.</summary>
+    private static string? WhyNotTestClass(INamedTypeSymbol type)
+    {
+        for (var containing = type; containing is not null; containing = containing.ContainingType)
+        {
+            if (containing.IsGenericType)
+            {
+                return $"is in the generic type {containing.Name}";
+            }
+
+            if (containing.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected or Accessibility.ProtectedAndInternal || containing.IsFileLocal)
+            {
+                return $"is in {containing.Name}, which generated code cannot reach";
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>
-    /// The constructor the runner calls: the accessible one with the most parameters that it can
-    /// supply. Null when there is none, or the method is static and needs no instance.
+    /// True when the class that declares <paramref name="method"/> runs its tests. An instance method of an
+    /// abstract class runs only in the concrete classes that inherit it.
     /// </summary>
-    public static IMethodSymbol? Constructor(IMethodSymbol method, Compilation compilation) =>
-        method.IsStatic || method.ContainingType.IsStatic ? null : Constructor(method.ContainingType, compilation);
+    public static bool RunsOnDeclaringClass(IMethodSymbol method) => method.IsStatic || !method.ContainingType.IsAbstract;
+
+    /// <summary>
+    /// The runnable <c>[VerifyTest]</c> instance methods that the concrete class <paramref name="type"/> inherits
+    /// from its base classes, from the nearest base out. A base method is left out when a narrower class
+    /// overrides it with a <c>[VerifyTest]</c> method, which registers instead. A static method is not inherited.
+    /// </summary>
+    public static IReadOnlyList<IMethodSymbol> Inherited(INamedTypeSymbol type, Compilation compilation)
+    {
+        var tests = new List<IMethodSymbol>();
+        if (type is not { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } || WhyNotTestClass(type) is not null)
+        {
+            return tests;
+        }
+
+        var replaced = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+        for (var current = type; current is not null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
+        {
+            foreach (var method in current.GetMembers().OfType<IMethodSymbol>())
+            {
+                if (!IsTest(method))
+                {
+                    continue;
+                }
+
+                if (!ReferenceEquals(current, type) && !method.IsStatic && !replaced.Contains(method.OriginalDefinition) &&
+                    WhyNotRunnable(method) is null && compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
+                {
+                    tests.Add(method);
+                }
+
+                for (var overridden = method.OverriddenMethod; overridden is not null; overridden = overridden.OverriddenMethod)
+                {
+                    replaced.Add(overridden.OriginalDefinition);
+                }
+            }
+        }
+
+        return tests;
+    }
+
+    /// <summary>The <c>[VerifyTest]</c> methods that run on <paramref name="type"/>: its own, then the ones it inherits.</summary>
+    public static IEnumerable<IMethodSymbol> TestsOf(INamedTypeSymbol type, Compilation compilation) =>
+        type.GetMembers().OfType<IMethodSymbol>().Where(method => IsTest(method) && RunsOnDeclaringClass(method))
+            .Concat(Inherited(type, compilation));
+
+    /// <summary>
+    /// The class attributes of the tests that run on <paramref name="type"/>: those of its base classes, widest
+    /// first, then its own, so that a narrower class's attribute comes later and wins where one attribute applies.
+    /// A base class's attribute is left out when its <c>AttributeUsage</c> has <c>Inherited = false</c>, when it
+    /// has <c>AllowMultiple = false</c> and a narrower class has one of the same type, and when it is a <c>[Row]</c>,
+    /// which goes to the constructor of the class that declares it.
+    /// </summary>
+    public static ImmutableArray<AttributeData> ClassAttributes(INamedTypeSymbol type)
+    {
+        if (type.BaseType is not { SpecialType: not SpecialType.System_Object })
+        {
+            return type.GetAttributes();
+        }
+
+        var chain = new List<INamedTypeSymbol>();
+        for (var current = type; current is not null && current.SpecialType != SpecialType.System_Object; current = current.BaseType)
+        {
+            chain.Add(current);
+        }
+
+        var result = new List<AttributeData>(type.GetAttributes());
+        foreach (var baseType in chain.Skip(1))
+        {
+            var narrower = result.ToList();
+            var kept = baseType.GetAttributes().Where(attribute =>
+            {
+                if (RowReader.IsRow(attribute))
+                {
+                    return false;
+                }
+
+                if (attribute.AttributeClass is not { TypeKind: not TypeKind.Error } attributeClass)
+                {
+                    return true;
+                }
+
+                var (inherited, allowMultiple) = Usage(attributeClass);
+                return inherited && (allowMultiple || !narrower.Any(other => SymbolEqualityComparer.Default.Equals(other.AttributeClass, attributeClass)));
+            });
+            result.InsertRange(0, kept);
+        }
+
+        return result.ToImmutableArray();
+    }
+
+    /// <summary>The <c>Inherited</c> and <c>AllowMultiple</c> of the <c>AttributeUsage</c> that applies to <paramref name="attributeClass"/>.</summary>
+    private static (bool Inherited, bool AllowMultiple) Usage(INamedTypeSymbol attributeClass)
+    {
+        for (var current = attributeClass; current is not null; current = current.BaseType)
+        {
+            if (current.GetAttributes().FirstOrDefault(attribute => attribute.AttributeClass?.ToDisplayString() == "System.AttributeUsageAttribute") is { } usage)
+            {
+                return (
+                    usage.NamedArguments.FirstOrDefault(pair => pair.Key == "Inherited").Value.Value is not false,
+                    usage.NamedArguments.FirstOrDefault(pair => pair.Key == "AllowMultiple").Value.Value is true);
+            }
+        }
+
+        return (true, false);
+    }
+
+    /// <summary>
+    /// The constructor the runner calls on <paramref name="testClass"/>: the accessible one with the most parameters
+    /// that it can supply. Null when there is none, or the method is static and needs no instance.
+    /// </summary>
+    public static IMethodSymbol? Constructor(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation) =>
+        method.IsStatic || testClass.IsStatic ? null : Constructor(testClass, compilation);
 
     /// <summary>
     /// The constructor generated code calls to create <paramref name="type"/>: the accessible one with the most
@@ -176,10 +293,10 @@ internal static class TestDiscovery
     /// Null in every other case, including a <c>Scope</c> that a derived attribute sets in its own
     /// constructor, which only the runner can see.
     /// </summary>
-    public static (string Bootstrap, string Scope, string Parameters, string Instances)? SharedContainerWithoutChildOverrides(IMethodSymbol method, Compilation compilation)
+    public static (string Bootstrap, string Scope, string Parameters, string Instances)? SharedContainerWithoutChildOverrides(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
         var parameters = method.Parameters.AsEnumerable();
-        if (Constructor(method, compilation) is { } constructor)
+        if (Constructor(method, testClass, compilation) is { } constructor)
         {
             parameters = constructor.Parameters.Concat(parameters);
         }
@@ -191,7 +308,7 @@ internal static class TestDiscovery
             return null;
         }
 
-        var container = FindContainer(method.GetAttributes()) ?? FindContainer(method.ContainingType.GetAttributes()) ?? FindContainer(compilation.Assembly.GetAttributes());
+        var container = FindContainer(method.GetAttributes()) ?? FindContainer(ClassAttributes(testClass)) ?? FindContainer(compilation.Assembly.GetAttributes());
         if (container is null || Bootstrap(container.AttributeClass) is not { } bootstrap ||
             (ModuleDiscovery.HasModules(compilation) && ModuleDiscovery.IsModule(bootstrap)))
         {
@@ -219,24 +336,24 @@ internal static class TestDiscovery
     /// method, its class or the assembly writes each attribute whose name finds one type, and a test with a
     /// DependencyModules container writes each attribute whose name finds a module class.
     /// </summary>
-    public static UnresolvedAttributes ConstructsUnresolved(IMethodSymbol method, Compilation compilation)
+    public static UnresolvedAttributes ConstructsUnresolved(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
         if (!ReferencesDependencyModules(compilation))
         {
             return UnresolvedAttributes.None;
         }
 
-        if (HasServiceCollection(method.GetAttributes()) || HasServiceCollection(method.ContainingType.GetAttributes()) || HasServiceCollection(compilation.Assembly.GetAttributes()))
+        if (HasServiceCollection(method.GetAttributes()) || HasServiceCollection(ClassAttributes(testClass)) || HasServiceCollection(compilation.Assembly.GetAttributes()))
         {
             return UnresolvedAttributes.AnyType;
         }
 
-        return Wiring(method, compilation).Kind == ContainerKind.Modules ? UnresolvedAttributes.Modules : UnresolvedAttributes.None;
+        return Wiring(method, testClass, compilation).Kind == ContainerKind.Modules ? UnresolvedAttributes.Modules : UnresolvedAttributes.None;
     }
 
     /// <summary>
-    /// The same rule for the attributes of <paramref name="type"/>, which all of its tests share: the
-    /// largest value of its <c>[VerifyTest]</c> methods.
+    /// The same rule for the class attributes of <paramref name="type"/>, which all of its tests share: the
+    /// largest value of the <c>[VerifyTest]</c> methods that run on it.
     /// </summary>
     public static UnresolvedAttributes ConstructsUnresolved(INamedTypeSymbol type, Compilation compilation)
     {
@@ -246,9 +363,9 @@ internal static class TestDiscovery
         }
 
         var result = UnresolvedAttributes.None;
-        foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
+        foreach (var method in TestsOf(type, compilation))
         {
-            if (IsTest(method) && ConstructsUnresolved(method, compilation) is var mode && mode > result)
+            if (ConstructsUnresolved(method, type, compilation) is var mode && mode > result)
             {
                 result = mode;
             }
@@ -280,18 +397,26 @@ internal static class TestDiscovery
         {
             foreach (var member in types.Pop().GetMembers())
             {
-                if (member is INamespaceOrTypeSymbol container)
+                if (member is not INamespaceOrTypeSymbol container)
                 {
-                    types.Push(container);
+                    continue;
                 }
 
-                if (member is IMethodSymbol method && IsTest(method) && WhyNotRunnable(method) is null &&
-                    ConstructsUnresolved(method, compilation) is var mode && mode > result)
+                types.Push(container);
+                if (container is not INamedTypeSymbol type)
                 {
-                    result = mode;
-                    if (result == UnresolvedAttributes.AnyType)
+                    continue;
+                }
+
+                foreach (var method in TestsOf(type, compilation))
+                {
+                    if (WhyNotRunnable(method) is null && ConstructsUnresolved(method, type, compilation) is var mode && mode > result)
                     {
-                        return result;
+                        result = mode;
+                        if (result == UnresolvedAttributes.AnyType)
+                        {
+                            return result;
+                        }
                     }
                 }
             }
@@ -300,7 +425,7 @@ internal static class TestDiscovery
         return result;
     }
 
-    private static bool IsTest(IMethodSymbol method) =>
+    public static bool IsTest(IMethodSymbol method) =>
         method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.VerifyTestAttribute);
 
     private static bool ReferencesDependencyModules(Compilation compilation) =>
@@ -329,7 +454,7 @@ internal static class TestDiscovery
     /// The recognizers that give a test with no <c>[Container&lt;T&gt;]</c> a container. Each returns true
     /// when it claims the test. Two that claim one test are VGT0010.
     /// </summary>
-    private static readonly (string Name, System.Func<IMethodSymbol, Compilation, bool> Claims)[] Recognizers =
+    private static readonly (string Name, System.Func<IMethodSymbol, INamedTypeSymbol, Compilation, bool> Claims)[] Recognizers =
     [
         ("DependencyModules", ClaimsModules),
     ];
@@ -339,17 +464,17 @@ internal static class TestDiscovery
     /// and otherwise <see cref="Wiring"/>. VGT0009, VGT0010 and VGT0011 report from this decision, so a test
     /// that builds no container reports none of them.
     /// </summary>
-    public static ContainerDecision Container(IMethodSymbol method, Compilation compilation) =>
-        TakesNothingFromContainer(method, compilation) ? ContainerDecision.None : Wiring(method, compilation);
+    public static ContainerDecision Container(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation) =>
+        TakesNothingFromContainer(method, testClass, compilation) ? ContainerDecision.None : Wiring(method, testClass, compilation);
 
     /// <summary>
     /// True when the generator knows that <paramref name="method"/> has no container: nothing wires one, and no
     /// attribute of the method, its class or the assembly has a type the generator cannot resolve, which
     /// another generator may write as a <c>[Container&lt;T&gt;]</c>.
     /// </summary>
-    public static bool HasNoContainer(IMethodSymbol method, Compilation compilation) =>
-        Wiring(method, compilation) is { Kind: null, Problem: null } &&
-        !method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes())
+    public static bool HasNoContainer(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation) =>
+        Wiring(method, testClass, compilation) is { Kind: null, Problem: null } &&
+        !method.GetAttributes().Concat(ClassAttributes(testClass)).Concat(compilation.Assembly.GetAttributes())
             .Any(attribute => attribute.AttributeClass is null || IsUnresolved(attribute.AttributeClass));
 
     /// <summary>
@@ -360,7 +485,7 @@ internal static class TestDiscovery
     /// attribute, or a value from a <c>[RowSource]</c> or <c>ITestDataSource</c>, keeps the container. A skip
     /// condition of the method or the class that takes a service keeps it too.
     /// </summary>
-    public static bool TakesNothingFromContainer(IMethodSymbol method, Compilation compilation)
+    public static bool TakesNothingFromContainer(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
         var hasModules = ModuleDiscovery.HasModules(compilation);
         if (method.GetAttributes().Any(attribute =>
@@ -372,7 +497,7 @@ internal static class TestDiscovery
             return false;
         }
 
-        if (SkipConditionReader.ReadsContainer(method, compilation))
+        if (SkipConditionReader.ReadsContainer(method, testClass, compilation))
         {
             return false;
         }
@@ -386,8 +511,8 @@ internal static class TestDiscovery
             }
         }
 
-        return Constructor(method, compilation) is not { } constructor ||
-            constructor.Parameters.Skip(RowReader.ClassRowWidth(method.ContainingType)).All(IsBuiltIn);
+        return Constructor(method, testClass, compilation) is not { } constructor ||
+            constructor.Parameters.Skip(RowReader.ClassRowWidth(testClass)).All(IsBuiltIn);
     }
 
     /// <summary>
@@ -430,15 +555,15 @@ internal static class TestDiscovery
     /// container. Without one, the recognizers are asked. The decision holds a VGT0009 or VGT0010 reason
     /// when the container cannot be wired.
     /// </summary>
-    private static ContainerDecision Wiring(IMethodSymbol method, Compilation compilation)
+    private static ContainerDecision Wiring(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
-        var attribute = Created(method.GetAttributes()) ?? Created(method.ContainingType.GetAttributes()) ?? Created(compilation.Assembly.GetAttributes());
+        var attribute = Created(method.GetAttributes()) ?? Created(ClassAttributes(testClass)) ?? Created(compilation.Assembly.GetAttributes());
         if (attribute is not null)
         {
-            return Explicit(method, attribute, Bootstrap(attribute.AttributeClass)!, compilation);
+            return Explicit(method, testClass, attribute, Bootstrap(attribute.AttributeClass)!, compilation);
         }
 
-        var claims = Recognizers.Where(recognizer => recognizer.Claims(method, compilation)).Select(recognizer => recognizer.Name).ToList();
+        var claims = Recognizers.Where(recognizer => recognizer.Claims(method, testClass, compilation)).Select(recognizer => recognizer.Name).ToList();
         if (claims.Count > 1)
         {
             return ContainerDecision.Ambiguous(
@@ -459,7 +584,7 @@ internal static class TestDiscovery
                 AttributeMaterializer.WhyNotMaterialized(candidate, compilation) is null);
     }
 
-    private static ContainerDecision Explicit(IMethodSymbol method, AttributeData attribute, ITypeSymbol type, Compilation compilation)
+    private static ContainerDecision Explicit(IMethodSymbol method, INamedTypeSymbol testClass, AttributeData attribute, ITypeSymbol type, Compilation compilation)
     {
         var name = type.ToDisplayString();
         var contract = type.AllInterfaces.FirstOrDefault(candidate => candidate.ToDisplayString() == KnownTypes.ITestContainerBootstrap);
@@ -519,9 +644,9 @@ internal static class TestDiscovery
         // attribute must be on that scope.
         var inScope = scope switch
         {
-            1 => method.ContainingType.GetAttributes().Concat(compilation.Assembly.GetAttributes()),
+            1 => ClassAttributes(testClass).Concat(compilation.Assembly.GetAttributes()),
             2 => compilation.Assembly.GetAttributes(),
-            _ => method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes()),
+            _ => method.GetAttributes().Concat(ClassAttributes(testClass)).Concat(compilation.Assembly.GetAttributes()),
         };
         var places = scope switch
         {
@@ -551,7 +676,7 @@ internal static class TestDiscovery
     /// and a <c>[ServiceCollection]</c> container leave them out. <c>[Mock]</c> is not counted, because it is
     /// a VerificationGlue mock in every mode.
     /// </summary>
-    public static IEnumerable<AttributeData> UnappliedTestingAttributes(IMethodSymbol method, Compilation compilation, out string? reason)
+    public static IEnumerable<AttributeData> UnappliedTestingAttributes(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation, out string? reason)
     {
         reason = null;
         if (!ModuleDiscovery.HasModules(compilation))
@@ -559,7 +684,7 @@ internal static class TestDiscovery
             return [];
         }
 
-        var decision = Container(method, compilation);
+        var decision = Container(method, testClass, compilation);
         if (decision.Kind == ContainerKind.Modules && ModuleDiscovery.HasOldTesting(compilation))
         {
             reason = "the project references a DependencyModules.Testing older than 1.8.0, which has no ModuleTestComposition. " +
@@ -577,7 +702,7 @@ internal static class TestDiscovery
 
         return method.GetAttributes()
             .Concat(method.Parameters.SelectMany(parameter => parameter.GetAttributes()))
-            .Concat(method.ContainingType.GetAttributes())
+            .Concat(ClassAttributes(testClass))
             .Concat(compilation.Assembly.GetAttributes())
             .Where(IsTestingAttribute);
     }
@@ -589,9 +714,9 @@ internal static class TestDiscovery
         type.AllInterfaces.Any(candidate => candidate.ContainingNamespace?.ToDisplayString() == KnownTypes.TestingInterfacesNamespace);
 
     /// <summary>The DependencyModules recognizer:a module attribute is on the method, its class or the assembly (Part 1 of the design).</summary>
-    private static bool ClaimsModules(IMethodSymbol method, Compilation compilation) =>
+    private static bool ClaimsModules(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation) =>
         ModuleDiscovery.HasModules(compilation) &&
-        method.GetAttributes().Concat(method.ContainingType.GetAttributes()).Concat(compilation.Assembly.GetAttributes())
+        method.GetAttributes().Concat(ClassAttributes(testClass)).Concat(compilation.Assembly.GetAttributes())
             .Any(attribute => !AttributeMaterializer.IsSkipped(attribute) && ModuleDiscovery.IsModuleAttribute(attribute, compilation));
 
     /// <summary>
@@ -640,9 +765,9 @@ internal static class TestDiscovery
     /// The global type name of the <c>ITestNameFormatter</c> from the narrowest <c>[NameFormatter&lt;T&gt;]</c>:
     /// the method's, then the class's, then the assembly's. <c>DefaultNameFormatter</c> when none applies.
     /// </summary>
-    public static string NameFormatter(IMethodSymbol method, Compilation compilation, TypeNames names)
+    public static string NameFormatter(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation, TypeNames names)
     {
-        var formatter = Formatter(method.GetAttributes()) ?? Formatter(method.ContainingType.GetAttributes()) ?? Formatter(compilation.Assembly.GetAttributes());
+        var formatter = Formatter(method.GetAttributes()) ?? Formatter(ClassAttributes(testClass)) ?? Formatter(compilation.Assembly.GetAttributes());
         return formatter is null ? KnownTypes.DefaultNameFormatter : names.Write(formatter);
 
         static ITypeSymbol? Formatter(IEnumerable<AttributeData> attributes) =>
@@ -667,13 +792,19 @@ internal static class TestDiscovery
         type is not (IPointerTypeSymbol or IFunctionPointerTypeSymbol) && !type.IsRefLikeType && type.SpecialType != SpecialType.System_Void;
 
     /// <summary>
-    /// The test ID: the containing type, the method name and the parameter types, written with
-    /// framework type names. It does not depend on the display name or on the source position.
+    /// The test ID of <paramref name="method"/> in the class that declares it.
     /// </summary>
-    public static string Uid(IMethodSymbol method)
+    public static string Uid(IMethodSymbol method) => Uid(method, method.ContainingType);
+
+    /// <summary>
+    /// The test ID: the class the test runs on, the method name and the parameter types, written with
+    /// framework type names. It does not depend on the display name, on the source position, or on the class
+    /// that declares the method.
+    /// </summary>
+    public static string Uid(IMethodSymbol method, INamedTypeSymbol testClass)
     {
         var text = new StringBuilder();
-        AppendTypeName(text, method.ContainingType);
+        AppendTypeName(text, testClass);
         text.Append('.').Append(method.Name).Append('(');
         for (var i = 0; i < method.Parameters.Length; i++)
         {
@@ -696,17 +827,21 @@ internal static class TestDiscovery
         return text.ToString();
     }
 
-    public static TestEntry Build(IMethodSymbol method, Compilation compilation)
+    /// <summary>
+    /// The registration of <paramref name="method"/> on <paramref name="type"/>, the class the test runs on: the
+    /// class that declares the method, or a concrete class that inherits it. A method from another assembly has
+    /// no source location, so the test takes the location of <paramref name="type"/>.
+    /// </summary>
+    public static TestEntry Build(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
     {
-        var type = method.ContainingType;
         var names = new TypeNames(compilation);
         var parameters = method.Parameters.Select(parameter => Parameter(parameter, compilation, names)).ToArray();
-        var location = method.Locations.FirstOrDefault(candidate => candidate.IsInSource);
+        var location = method.Locations.FirstOrDefault(candidate => candidate.IsInSource) ?? type.Locations.FirstOrDefault(candidate => candidate.IsInSource);
         var span = location?.GetLineSpan();
-        var rows = RowReader.Read(method, compilation);
+        var rows = RowReader.Read(method, type, compilation);
         var classRows = RowReader.ReadClass(type, compilation);
         var sources = RowSourceReader.Read(method, compilation, names);
-        var nameFormatter = NameFormatter(method, compilation, names);
+        var nameFormatter = NameFormatter(method, type, compilation, names);
 
         // The class model is shared by every test of the class, so a static test gives it the constructor too.
         var classConstructor = type.IsStatic ? null : Constructor(type, compilation);
@@ -717,20 +852,20 @@ internal static class TestDiscovery
             NestedName(type, '+'),
             classConstructor is not null,
             classConstructor?.Parameters.Select(parameter => Parameter(parameter, compilation, names)).ToArray() ?? [],
-            AttributeMaterializer.Materialize(type.GetAttributes().Where(attribute => !RowReader.IsRow(attribute)).ToImmutableArray(), compilation, ConstructsUnresolved(type, compilation)),
+            AttributeMaterializer.Materialize(ClassAttributes(type).Where(attribute => !RowReader.IsRow(attribute)).ToImmutableArray(), compilation, ConstructsUnresolved(type, compilation)),
             classRows.Count > 0,
             classRows.Where(row => row.Row is not null).Select(row => row.Row!).ToArray());
 
-        var fromSyntax = ConstructsUnresolved(method, compilation);
-        var wiring = Wiring(method, compilation);
-        var takesNoContainer = wiring != ContainerDecision.None && TakesNothingFromContainer(method, compilation);
+        var fromSyntax = ConstructsUnresolved(method, type, compilation);
+        var wiring = Wiring(method, type, compilation);
+        var takesNoContainer = wiring != ContainerDecision.None && TakesNothingFromContainer(method, type, compilation);
         var decision = takesNoContainer ? ContainerDecision.None : wiring;
         var container = Binding(decision, names, compilation);
         var lookup = MethodLookup(method, decision, compilation, names, parameters);
 
         var testMethod = new TestMethodModel(
             method.Name,
-            Uid(method),
+            Uid(method, type),
             span?.Path ?? "",
             (span?.StartLinePosition.Line ?? -1) + 1,
             method.IsStatic,
@@ -742,21 +877,22 @@ internal static class TestDiscovery
             rows.Count > 0,
             rows.Where(row => row.Row is not null).Select(row => row.Row!).ToArray(),
             nameFormatter,
-            Schedule(method, compilation),
+            Schedule(method, type, compilation),
             sources.Count > 0,
             sources.Where(source => source.Source is not null).Select(source => source.Source!).ToArray(),
             method.GetAttributes().Any(RowSourceReader.IsDataSource),
-            Traits(method),
+            Traits(method, type),
             container,
             takesNoContainer,
             lookup,
             names.Aliases,
-            SkipConditionReader.Read(method, compilation).Select(result => result.Use).ToArray(),
-            method.GetAttributes().Concat(method.ContainingType.GetAttributes())
+            SkipConditionReader.Read(method, type, compilation).Select(result => result.Use).ToArray(),
+            method.GetAttributes().Concat(ClassAttributes(type))
                 .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.ExplicitAttribute),
-            TimeLimit(method, compilation),
-            Attempts(method, compilation),
-            Leases(method, compilation, names));
+            TimeLimit(method, type, compilation),
+            Attempts(method, type, compilation),
+            Leases(method, type, compilation, names),
+            SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition());
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }
@@ -768,25 +904,25 @@ internal static class TestDiscovery
     /// <c>[assembly: RunClassTestsOneAtATime]</c>, a test whose method and class name no group also holds
     /// the key of its class, before the others.
     /// </summary>
-    public static ScheduleModel Schedule(IMethodSymbol method, Compilation compilation)
+    public static ScheduleModel Schedule(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
     {
-        var type = method.ContainingType;
+        var classAttributes = ClassAttributes(type);
         var narrow = FindLast(method.GetAttributes(), KnownTypes.ScheduleGroupAttribute)
-            ?? FindLast(type.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
+            ?? FindLast(classAttributes, KnownTypes.ScheduleGroupAttribute);
         var group = narrow ?? FindLast(compilation.Assembly.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
         var name = group is null ? null : StringArgument(group);
         var maxParallel = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "MaxParallel").Value.Value is int limit ? limit : 0;
         var exclusive = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "Exclusive").Value.Value is true;
         var byClass = narrow is null && compilation.Assembly.GetAttributes()
             .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RunClassTestsOneAtATimeAttribute);
-        var resources = Strings(type.GetAttributes().Concat(method.GetAttributes()), KnownTypes.ResourceAttribute);
+        var resources = Strings(classAttributes.Concat(method.GetAttributes()), KnownTypes.ResourceAttribute);
         var classKey = ClassKeyPrefix + type.ToDisplayString();
 
         return new ScheduleModel(
             name ?? ScheduleModel.DefaultGroup,
             name is null ? 0 : maxParallel,
             name is not null && exclusive,
-            Strings(type.GetAttributes(), KnownTypes.RunAfterAttribute),
+            Strings(classAttributes, KnownTypes.RunAfterAttribute),
             byClass ? [classKey, .. resources.Where(key => key != classKey)] : resources);
     }
 
@@ -794,12 +930,11 @@ internal static class TestDiscovery
     /// The narrowest <c>[TimeLimit]</c> of <paramref name="method"/>: the method's, the class's, then the
     /// assembly's. Null when none applies, when the narrowest is 0, or when it is negative, which VGT0014 reports.
     /// </summary>
-    public static TimeLimitModel? TimeLimit(IMethodSymbol method, Compilation compilation)
+    public static TimeLimitModel? TimeLimit(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
     {
-        var type = method.ContainingType;
         var (attribute, source) =
-            FindLast(method.GetAttributes(), KnownTypes.TimeLimitAttribute) is { } onMethod ? (onMethod, type.ToDisplayString() + "." + method.Name)
-            : FindLast(type.GetAttributes(), KnownTypes.TimeLimitAttribute) is { } onClass ? (onClass, type.ToDisplayString())
+            FindLast(method.GetAttributes(), KnownTypes.TimeLimitAttribute) is { } onMethod ? (onMethod, method.ContainingType.ToDisplayString() + "." + method.Name)
+            : FindLast(ClassAttributes(type), KnownTypes.TimeLimitAttribute) is { } onClass ? (onClass, Owner(onClass, type).ToDisplayString())
             : (FindLast(compilation.Assembly.GetAttributes(), KnownTypes.TimeLimitAttribute), "the assembly " + compilation.AssemblyName);
         return attribute is not null && IntArgument(attribute) is > 0 and var milliseconds
             ? new TimeLimitModel(milliseconds, source)
@@ -812,10 +947,10 @@ internal static class TestDiscovery
     /// <c>[Retry]</c>. Null when none applies, when the narrowest gives one attempt, or when it is not valid,
     /// which VGT0015 reports.
     /// </summary>
-    public static AttemptsModel? Attempts(IMethodSymbol method, Compilation compilation)
+    public static AttemptsModel? Attempts(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
     {
         var attribute = FindLastAttempt(method.GetAttributes())
-            ?? FindLastAttempt(method.ContainingType.GetAttributes())
+            ?? FindLastAttempt(ClassAttributes(type))
             ?? FindLastAttempt(compilation.Assembly.GetAttributes());
         if (attribute is null || IntArgument(attribute) is not { } count)
         {
@@ -856,9 +991,23 @@ internal static class TestDiscovery
     /// <summary>The start of the resource key that <c>[assembly: RunClassTestsOneAtATime]</c> gives each test.</summary>
     private const string ClassKeyPrefix = "class:";
 
+    /// <summary>The class in the base chain of <paramref name="type"/> whose own attributes hold <paramref name="attribute"/>.</summary>
+    private static INamedTypeSymbol Owner(AttributeData attribute, INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.BaseType)
+        {
+            if (current.GetAttributes().Contains(attribute))
+            {
+                return current;
+            }
+        }
+
+        return type;
+    }
+
     /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first, without repeats.</summary>
-    private static TraitModel[] Traits(IMethodSymbol method) =>
-        method.ContainingType.GetAttributes().Concat(method.GetAttributes())
+    private static TraitModel[] Traits(IMethodSymbol method, INamedTypeSymbol type) =>
+        ClassAttributes(type).Concat(method.GetAttributes())
             .Where(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.TraitAttribute && attribute.ConstructorArguments.Length == 2)
             .Select(attribute => (Name: attribute.ConstructorArguments[0].Value as string, Value: attribute.ConstructorArguments[1].Value as string))
             .Where(trait => trait.Name is { Length: > 0 } && trait.Value is not null)
@@ -866,9 +1015,9 @@ internal static class TestDiscovery
             .Distinct()
             .ToArray();
 
-    /// <summary>The <c>[RunAfter]</c> attributes of the class that declares <paramref name="method"/>, with their group names.</summary>
-    public static IEnumerable<(AttributeData Attribute, string Group)> RunAfter(IMethodSymbol method) =>
-        method.ContainingType.GetAttributes()
+    /// <summary>The <c>[RunAfter]</c> class attributes of the tests that run on <paramref name="type"/>, with their group names.</summary>
+    public static IEnumerable<(AttributeData Attribute, string Group)> RunAfter(INamedTypeSymbol type) =>
+        ClassAttributes(type)
             .Where(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RunAfterAttribute)
             .Select(attribute => (attribute, StringArgument(attribute)!))
             .Where(pair => pair.Item2 is not null);
@@ -891,10 +1040,10 @@ internal static class TestDiscovery
     /// parameter of the method or the constructor whose type has a <c>[Pool&lt;T&gt;]</c> and no lease yet.
     /// A <c>T</c> that the registration cannot name is left out, and VGT0017 reports it.
     /// </summary>
-    public static LeaseModel[] Leases(IMethodSymbol method, Compilation compilation, TypeNames names)
+    public static LeaseModel[] Leases(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation, TypeNames names)
     {
         var leases = new List<(ITypeSymbol Type, int Count)>();
-        foreach (var (_, type, count) in LeaseAttributes(method.GetAttributes()).Concat(LeaseAttributes(method.ContainingType.GetAttributes())))
+        foreach (var (_, type, count) in LeaseAttributes(method.GetAttributes()).Concat(LeaseAttributes(ClassAttributes(testClass).Reverse())))
         {
             if (!leases.Any(lease => SymbolEqualityComparer.Default.Equals(lease.Type, type)))
             {
@@ -903,7 +1052,7 @@ internal static class TestDiscovery
         }
 
         var pooled = Pools(compilation).Select(pool => pool.Type).ToList();
-        var parameters = method.Parameters.Concat(Constructor(method, compilation)?.Parameters ?? []);
+        var parameters = method.Parameters.Concat(Constructor(method, testClass, compilation)?.Parameters ?? []);
         foreach (var parameter in parameters)
         {
             if (pooled.Any(type => SymbolEqualityComparer.Default.Equals(type, parameter.Type)) &&

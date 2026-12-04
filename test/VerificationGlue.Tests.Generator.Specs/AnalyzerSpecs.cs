@@ -73,7 +73,8 @@ public class AnalyzerSpecs
     }
 
     [VerifyTest]
-    [Row("public abstract class OrderTests { [VerifyTest] public void M() { } }", "is an instance method of an abstract class")]
+    [Row("internal abstract class OrderTests { [VerifyTest] public void M() { } }", "is in the abstract class OrderTests, and no concrete test class derives from it")]
+    [Row("public class Outer { internal abstract class OrderTests { [VerifyTest] public void M() { } } public abstract class Other : OrderTests; }", "is in the abstract class OrderTests, and no concrete test class derives from it")]
     [Row("public class OrderTests<T> { [VerifyTest] public void M() { } }", "is in the generic type OrderTests")]
     [Row("public class Outer { private class OrderTests { [VerifyTest] public void M() { } } }", "is in OrderTests, which generated code cannot reach")]
     [Row("public interface IOrderTests { [VerifyTest] void M(); }", "is not declared in a class or a struct")]
@@ -86,6 +87,81 @@ public class AnalyzerSpecs
         var diagnostic = Assert.Single(diagnostics);
         Assert.Equal("VGT0004", diagnostic.Id);
         Assert.Contains(reason, diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    [Row("public abstract class OrderTests { [VerifyTest] public void M() { } }")]
+    [Row("internal abstract class OrderTests { [VerifyTest] public void M() { } } internal sealed class MemoryOrderTests : OrderTests;")]
+    [Row("internal abstract class OrderTests { [VerifyTest] public void M() { } } internal abstract class Middle : OrderTests; internal sealed class MemoryOrderTests : Middle;")]
+    public async Task A_test_of_an_abstract_class_reports_nothing_when_a_class_can_derive_from_it(string types)
+    {
+        Assert.Empty(await Analyze("using VerificationGlue.Tests;\n" + types));
+    }
+
+    [VerifyTest]
+    public async Task A_derived_test_with_the_name_and_parameters_of_an_inherited_test_reports_VGT0001()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public abstract class OrderTests
+            {
+                [VerifyTest]
+                public void M() { }
+            }
+
+            public sealed class MemoryOrderTests : OrderTests
+            {
+                [VerifyTest]
+                public new void M() { }
+            }
+            """);
+
+        Assert.Equal(["VGT0001", "VGT0001"], diagnostics.Select(diagnostic => diagnostic.Id));
+        Assert.All(diagnostics, diagnostic => Assert.Contains("MemoryOrderTests.M()", diagnostic.GetMessage()));
+    }
+
+    [VerifyTest]
+    public async Task An_override_with_VerifyTest_replaces_the_inherited_test_and_reports_nothing()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public abstract class OrderTests
+            {
+                [VerifyTest]
+                public virtual void M() { }
+            }
+
+            public sealed class MemoryOrderTests : OrderTests
+            {
+                [VerifyTest]
+                public override void M() { }
+            }
+            """);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public async Task A_row_that_does_not_fit_in_an_inherited_test_reports_VGT0002_once()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public abstract class OrderTests
+            {
+                [VerifyTest]
+                [Row("two")]
+                public void M(int quantity) { }
+            }
+
+            public sealed class MemoryOrderTests : OrderTests;
+
+            public sealed class SqlOrderTests : OrderTests;
+            """);
+
+        Assert.Equal("VGT0002", Assert.Single(diagnostics).Id);
     }
 
     [VerifyTest]

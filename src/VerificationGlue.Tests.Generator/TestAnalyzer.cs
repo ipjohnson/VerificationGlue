@@ -54,6 +54,8 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             var reportedLeases = new ConcurrentDictionary<SyntaxReference, byte>();
             var pools = TestDiscovery.Pools(start.Compilation).ToList();
             var assemblyChecked = 0;
+            var sent = new ConcurrentDictionary<(string Id, Location Location, string Message), byte>();
+            var inherited = new System.Lazy<HashSet<IMethodSymbol>>(() => InheritedTests(start.Compilation), LazyThreadSafetyMode.ExecutionAndPublication);
 
             start.RegisterSymbolAction(symbol =>
             {
@@ -70,16 +72,55 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     return;
                 }
 
-                uids.Add((TestDiscovery.Uid(method), location));
+                if (!TestDiscovery.RunsOnDeclaringClass(method))
+                {
+                    // Another assembly can derive from a public abstract class, so only a class that this
+                    // compilation alone can derive from reports a test that no class runs.
+                    if (!IsVisibleOutside(method.ContainingType) && !inherited.Value.Contains(method.OriginalDefinition))
+                    {
+                        symbol.ReportDiagnostic(Diagnostic.Create(
+                            Diagnostics.NotRunnable, location, method.Name,
+                            $"is in the abstract class {method.ContainingType.Name}, and no concrete test class derives from it"));
+                    }
+
+                    return;
+                }
+
+                AnalyzeTest(method, method.ContainingType, symbol);
+            }, SymbolKind.Method);
+
+            start.RegisterSymbolAction(symbol =>
+            {
+                var type = (INamedTypeSymbol)symbol.Symbol;
+                foreach (var method in TestDiscovery.Inherited(type, symbol.Compilation))
+                {
+                    AnalyzeTest(method, type, symbol);
+                }
+            }, SymbolKind.NamedType);
+
+            // Checks one test: method runs on testClass, which declares or inherits it. A method that several
+            // classes run is checked once for each, so a diagnostic that does not depend on the class is sent once.
+            void AnalyzeTest(IMethodSymbol method, INamedTypeSymbol testClass, SymbolAnalysisContext symbol)
+            {
+                void Report(Diagnostic diagnostic)
+                {
+                    if (sent.TryAdd((diagnostic.Id, diagnostic.Location, diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)), 0))
+                    {
+                        symbol.ReportDiagnostic(diagnostic);
+                    }
+                }
+
+                var location = method.Locations.FirstOrDefault(candidate => candidate.IsInSource) ?? testClass.Locations.FirstOrDefault() ?? Location.None;
+                uids.Add((TestDiscovery.Uid(method, testClass), location));
                 var compilation = symbol.Compilation;
                 var combinations = 0;
-                foreach (var row in RowReader.Read(method, compilation))
+                foreach (var row in RowReader.Read(method, testClass, compilation))
                 {
                     var rowLocation = row.Attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
                     var fromValues = RowReader.IsValues(row.Attribute);
                     if (row.Error is not null)
                     {
-                        symbol.ReportDiagnostic(Diagnostic.Create(
+                        Report(Diagnostic.Create(
                             Diagnostics.RowMismatch, rowLocation, fromValues ? "[Values]" : "[Row]", method.Name, row.Error,
                             fromValues ? "no combination is registered" : "the row is not registered"));
                         continue;
@@ -96,7 +137,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     }
                 }
 
-                foreach (var row in RowReader.ReadClass(method.ContainingType, compilation))
+                foreach (var row in RowReader.ReadClass(testClass, compilation))
                 {
                     if (row.Attribute.ApplicationSyntaxReference is not { } rowSyntax || !reported.TryAdd(rowSyntax, 0))
                     {
@@ -107,7 +148,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     if (row.Error is not null)
                     {
                         symbol.ReportDiagnostic(Diagnostic.Create(
-                            Diagnostics.RowMismatch, rowLocation, "[Row]", method.ContainingType.Name, row.Error, "no test of the class row is registered"));
+                            Diagnostics.RowMismatch, rowLocation, "[Row]", testClass.Name, row.Error, "no test of the class row is registered"));
                     }
                     else if (row.SharedUid is { } sharedUid)
                     {
@@ -117,7 +158,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
 
                 if (combinations > 1000)
                 {
-                    symbol.ReportDiagnostic(Diagnostic.Create(
+                    Report(Diagnostic.Create(
                         Diagnostics.ManyCombinations, location, method.Name, combinations.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)));
                 }
 
@@ -126,11 +167,11 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     if (source.Error is not null)
                     {
                         var sourceLocation = source.Attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
-                        symbol.ReportDiagnostic(Diagnostic.Create(Diagnostics.RowSourceMismatch, sourceLocation, method.Name, source.Error));
+                        Report(Diagnostic.Create(Diagnostics.RowSourceMismatch, sourceLocation, method.Name, source.Error));
                     }
                 }
 
-                foreach (var skip in SkipConditionReader.Read(method, compilation))
+                foreach (var skip in SkipConditionReader.Read(method, testClass, compilation))
                 {
                     if (skip.Error is not null && !skip.Unresolved && skip.Attribute.ApplicationSyntaxReference is { } skipSyntax && reportedSkips.TryAdd(skipSyntax, 0))
                     {
@@ -139,27 +180,27 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     }
                 }
 
-                var schedule = TestDiscovery.Schedule(method, compilation);
+                var schedule = TestDiscovery.Schedule(method, testClass, compilation);
                 var group = schedule.Group;
                 groups.AddOrUpdate(group, schedule.Exclusive, (_, exclusive) => exclusive || schedule.Exclusive);
-                foreach (var (attribute, waitsOn) in TestDiscovery.RunAfter(method))
+                foreach (var (attribute, waitsOn) in TestDiscovery.RunAfter(testClass))
                 {
                     var attributeLocation = attribute.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location;
                     waits.TryAdd((group, waitsOn, attributeLocation), 0);
                 }
 
-                if (TestDiscovery.SharedContainerWithoutChildOverrides(method, compilation) is { } shared)
+                if (TestDiscovery.SharedContainerWithoutChildOverrides(method, testClass, compilation) is { } shared)
                 {
-                    symbol.ReportDiagnostic(Diagnostic.Create(
+                    Report(Diagnostic.Create(
                         Diagnostics.SharedContainerWithoutChildOverrides, location, method.Name, shared.Bootstrap, shared.Scope, shared.Parameters, shared.Instances));
                 }
 
-                if (TestDiscovery.Container(method, compilation) is { Problem: { } problem, Reason: { } why })
+                if (TestDiscovery.Container(method, testClass, compilation) is { Problem: { } problem, Reason: { } why })
                 {
-                    symbol.ReportDiagnostic(Diagnostic.Create(problem, location, method.Name, why));
+                    Report(Diagnostic.Create(problem, location, method.Name, why));
                 }
 
-                foreach (var unapplied in TestDiscovery.UnappliedTestingAttributes(method, compilation, out var unappliedReason))
+                foreach (var unapplied in TestDiscovery.UnappliedTestingAttributes(method, testClass, compilation, out var unappliedReason))
                 {
                     if (unapplied.ApplicationSyntaxReference is { } syntax && unappliedTesting.TryAdd(syntax, 0))
                     {
@@ -169,14 +210,14 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     }
                 }
 
-                Check(method.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(method, compilation));
+                Check(method.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(method, testClass, compilation));
                 foreach (var parameter in method.Parameters)
                 {
                     Check(parameter.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken);
                     ReportFake(parameter, compilation, reported, symbol);
                 }
 
-                if (TestDiscovery.Constructor(method, compilation) is { } constructor)
+                if (TestDiscovery.Constructor(method, testClass, compilation) is { } constructor)
                 {
                     foreach (var parameter in constructor.Parameters)
                     {
@@ -185,13 +226,18 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     }
                 }
 
-                Check(method.ContainingType.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(method.ContainingType, compilation));
-                ReportNegativeTimeLimits(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, reported, symbol);
-                ReportNegativeTimeLimits(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), reported, symbol);
-                ReportInvalidAttempts(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, reported, symbol);
-                ReportInvalidAttempts(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), reported, symbol);
-                ReportLeases(method.GetAttributes(), method.ContainingType.ToDisplayString() + "." + method.Name, pools, reportedLeases, symbol);
-                ReportLeases(method.ContainingType.GetAttributes(), method.ContainingType.ToDisplayString(), pools, reportedLeases, symbol);
+                Check(TestDiscovery.ClassAttributes(testClass), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(testClass, compilation));
+                var methodName = method.ContainingType.ToDisplayString() + "." + method.Name;
+                ReportNegativeTimeLimits(method.GetAttributes(), methodName, reported, symbol);
+                ReportInvalidAttempts(method.GetAttributes(), methodName, reported, symbol);
+                ReportLeases(method.GetAttributes(), methodName, pools, reportedLeases, symbol);
+                for (var type = testClass; type is not null && type.SpecialType != SpecialType.System_Object; type = type.BaseType)
+                {
+                    ReportNegativeTimeLimits(type.GetAttributes(), type.ToDisplayString(), reported, symbol);
+                    ReportInvalidAttempts(type.GetAttributes(), type.ToDisplayString(), reported, symbol);
+                    ReportLeases(type.GetAttributes(), type.ToDisplayString(), pools, reportedLeases, symbol);
+                }
+
                 if (Interlocked.Exchange(ref assemblyChecked, 1) == 0)
                 {
                     Check(compilation.Assembly.GetAttributes(), compilation, reported, symbol.ReportDiagnostic, symbol.CancellationToken, TestDiscovery.ConstructsUnresolved(compilation));
@@ -199,7 +245,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     ReportInvalidAttempts(compilation.Assembly.GetAttributes(), "the assembly " + compilation.AssemblyName, reported, symbol);
                     ReportPoolSizes(pools, symbol);
                 }
-            }, SymbolKind.Method);
+            }
 
             if (start.Compilation.GetTypeByMetadataName(MockAttributeNames.VerificationGlue) is { } mock)
             {
@@ -222,6 +268,41 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 ReportCycles(waits.Keys, groups, end.ReportDiagnostic);
             });
         });
+    }
+
+    /// <summary>The original definitions of the methods that a class of <paramref name="compilation"/> inherits as tests.</summary>
+    private static HashSet<IMethodSymbol> InheritedTests(Compilation compilation)
+    {
+        var methods = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
+        var types = new Stack<INamespaceOrTypeSymbol>();
+        types.Push(compilation.Assembly.GlobalNamespace);
+        while (types.Count > 0)
+        {
+            foreach (var member in types.Pop().GetMembers().OfType<INamespaceOrTypeSymbol>())
+            {
+                types.Push(member);
+                if (member is INamedTypeSymbol type)
+                {
+                    methods.UnionWith(TestDiscovery.Inherited(type, compilation).Select(method => method.OriginalDefinition));
+                }
+            }
+        }
+
+        return methods;
+    }
+
+    /// <summary>True when <paramref name="type"/> and each type around it are public, so another assembly can derive from it.</summary>
+    private static bool IsVisibleOutside(INamedTypeSymbol type)
+    {
+        for (var current = type; current is not null; current = current.ContainingType)
+        {
+            if (current.DeclaredAccessibility != Accessibility.Public)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Reports a <c>[Fake&lt;TService&gt;]</c> on <paramref name="parameter"/> whose fake the runner cannot create, once (VGT0016).</summary>
@@ -348,14 +429,14 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
     /// <summary>
     /// Reports each VerificationGlue <c>[Mock]</c> written on <paramref name="node"/> when the runner does
     /// not supply the parameter (VGT0012). The runner supplies the parameters of a <c>[VerifyTest]</c>
-    /// method and of an instance constructor of a type that declares one.
+    /// method and of an instance constructor of a type that declares or inherits one.
     /// </summary>
     private static void ReportUnreadMocks(SyntaxNodeAnalysisContext node, INamedTypeSymbol verifyTest, INamedTypeSymbol mock, string hint)
     {
         var syntax = (ParameterSyntax)node.Node;
         if (syntax.AttributeLists.Count == 0 ||
             node.SemanticModel.GetDeclaredSymbol(syntax, node.CancellationToken) is not { } parameter ||
-            IsSuppliedByRunner(parameter.ContainingSymbol, verifyTest))
+            IsSuppliedByRunner(parameter.ContainingSymbol, verifyTest, node.SemanticModel.Compilation))
         {
             return;
         }
@@ -375,7 +456,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static bool IsSuppliedByRunner(ISymbol owner, INamedTypeSymbol verifyTest)
+    private static bool IsSuppliedByRunner(ISymbol owner, INamedTypeSymbol verifyTest, Compilation compilation)
     {
         if (owner is not IMethodSymbol method)
         {
@@ -387,7 +468,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
 
         return IsTest(method) ||
             (method is { MethodKind: MethodKind.Constructor, IsStatic: false } &&
-             method.ContainingType.GetMembers().OfType<IMethodSymbol>().Any(IsTest));
+             (method.ContainingType.GetMembers().OfType<IMethodSymbol>().Any(IsTest) || TestDiscovery.Inherited(method.ContainingType, compilation).Count > 0));
     }
 
     /// <summary>

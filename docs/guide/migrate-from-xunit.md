@@ -212,6 +212,84 @@ public void Bills_large_orders(int qty, int price) => Verify(Pricing.Total(qty, 
 
 xunit finds the member by reflection when the test runs. VerificationGlue.Tests writes a typed call to it, so a missing member, arguments that do not fit, or rows of the wrong shape fail the build with [VGT0005](../diagnostics/VGT0005.md). [Rows from another type, with arguments](data-rows.md#rows-from-another-type-with-arguments) gives the rules.
 
+## Tests in a base class
+
+A suite written once in a base class, such as one contract checked against several implementations, keeps its shape. xunit runs the `[Fact]` methods of a base class in each derived class:
+
+<!-- snippet: migrate-from-xunit-base-class-before -->
+<a id='snippet-migrate-from-xunit-base-class-before'></a>
+```cs
+public abstract class DiscountContract
+{
+    protected abstract string Code { get; }
+
+    protected abstract int Expected { get; }
+
+    [Fact]
+    public void Discounts_a_total_of_100()
+    {
+        Assert.Equal(Expected, Pricing.Discounted(100, Code));
+    }
+}
+
+public class Save10Tests : DiscountContract
+{
+    protected override string Code => "SAVE10";
+
+    protected override int Expected => 90;
+}
+
+public class HalfTests : DiscountContract
+{
+    protected override string Code => "HALF";
+
+    protected override int Expected => 50;
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/DiscountContractTests.cs#L6-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-base-class-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+VerificationGlue.Tests runs a `[VerifyTest]` method of a base class once for each concrete class that inherits it, on an instance of that class:
+
+<!-- snippet: migrate-from-xunit-base-class-after -->
+<a id='snippet-migrate-from-xunit-base-class-after'></a>
+```cs
+public abstract partial class DiscountContract
+{
+    protected abstract string Code { get; }
+
+    protected abstract int Expected { get; }
+
+    [VerifyTest]
+    public void Discounts_a_total_of_100()
+    {
+        Verify(Pricing.Discounted(100, Code) == Expected);
+    }
+}
+
+public partial class Save10Tests : DiscountContract
+{
+    protected override string Code => "SAVE10";
+
+    protected override int Expected => 90;
+}
+
+public partial class HalfTests : DiscountContract
+{
+    protected override string Code => "HALF";
+
+    protected override int Expected => 50;
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/DiscountContractTests.cs#L7-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-base-class-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The test ID and the explorer name the derived class, so the two tests above are `MigrateFromXunit.Save10Tests.Discounts_a_total_of_100()` and `MigrateFromXunit.HalfTests.Discounts_a_total_of_100()`. Both show the display name `Discounts_a_total_of_100`. A concrete base class also runs its tests itself.
+
+The class attributes of the derived class apply to the tests it inherits, and so do those of its base classes. Where one attribute applies, such as `[Retry]`, `[TimeLimit]` or `[Container<T>]`, the narrowest class wins. Attributes that add up, such as `[Trait]`, come from every class. A `[Row]` on a class goes only to the constructor of that class. An override of a test method runs in place of the base method. An override that has its own `[VerifyTest]` replaces the inherited test with its own attributes. A static test method runs only in the class that declares it.
+
+A test in an abstract class that is not `public` and that no concrete class derives from never runs, and [VGT0004](../diagnostics/VGT0004.md) reports it.
+
 ## Cancellation and output
 
 <!-- snippet: migrate-from-xunit-context-before -->

@@ -1,13 +1,15 @@
 using System.Linq;
 using CSharpAuthor.Collections;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using VerificationGlue.Shared;
 
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// Registers each <c>[VerifyTest]</c> method with <c>TestRegistry</c>, one file per test class, writes one
+/// Registers each <c>[VerifyTest]</c> method with <c>TestRegistry</c>, one file per test class, with the tests
+/// that a concrete class inherits from its base classes in the file of that class. It writes one
 /// invoker per skip condition type, and reports VGT0007 when the referenced <c>VerificationGlue</c> has another
 /// version. It also reports VGT0013 for a skip condition type that another generator writes, which only this
 /// generator cannot see. The other diagnostics come from <see cref="TestAnalyzer"/>, so no other model holds a location.
@@ -16,6 +18,7 @@ namespace VerificationGlue.Tests.Generator;
 public sealed class TestGenerator : IIncrementalGenerator
 {
     public const string TestsStep = "Tests";
+    public const string InheritedStep = "InheritedTests";
     public const string ClassesStep = "Classes";
 
     private const string VerificationGlueAssembly = "VerificationGlue";
@@ -38,16 +41,35 @@ public sealed class TestGenerator : IIncrementalGenerator
         var rewrite = context.AnalyzerConfigOptionsProvider
             .Select(static (options, _) => VerifyRewriteRules.IsEnabled(options.GlobalOptions));
 
-        var tests = context.SyntaxProvider
+        var declared = context.SyntaxProvider
             .ForAttributeWithMetadataName(
                 KnownTypes.VerifyTestAttribute,
                 static (node, _) => node is MethodDeclarationSyntax,
-                static (syntax, _) => syntax.TargetSymbol is IMethodSymbol method && TestDiscovery.WhyNotRunnable(method) is null
-                    ? TestDiscovery.Build(method, syntax.SemanticModel.Compilation)
+                static (syntax, _) => syntax.TargetSymbol is IMethodSymbol method && TestDiscovery.WhyNotRunnable(method) is null && TestDiscovery.RunsOnDeclaringClass(method)
+                    ? TestDiscovery.Build(method, method.ContainingType, syntax.SemanticModel.Compilation)
                     : null)
             .Where(static entry => entry is not null)
             .Select(static (entry, _) => entry!)
             .WithTrackingName(TestsStep);
+
+        // A class whose base list names a class with tests registers them under its own name. Two parts of a
+        // partial class can both name the base, so the entries are made distinct.
+        var inherited = context.SyntaxProvider
+            .CreateSyntaxProvider(
+                static (node, _) => node is ClassDeclarationSyntax { BaseList: not null } ||
+                    (node is RecordDeclarationSyntax { BaseList: not null } record && !record.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword)),
+                static (syntax, cancellationToken) =>
+                    syntax.SemanticModel.GetDeclaredSymbol(syntax.Node, cancellationToken) is INamedTypeSymbol type
+                        ? (EquatableArray<TestEntry>)TestDiscovery.Inherited(type, syntax.SemanticModel.Compilation)
+                            .Select(method => TestDiscovery.Build(method, type, syntax.SemanticModel.Compilation))
+                            .ToArray()
+                        : (EquatableArray<TestEntry>)System.Array.Empty<TestEntry>())
+            .SelectMany(static (entries, _) => entries)
+            .WithTrackingName(InheritedStep);
+
+        var tests = declared.Collect()
+            .Combine(inherited.Collect())
+            .SelectMany(static (pair, _) => pair.Left.Concat(pair.Right.Distinct()));
 
         var classes = tests.Collect()
             .SelectMany(static (entries, _) => entries

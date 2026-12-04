@@ -47,11 +47,11 @@ internal static class SkipConditionReader
     /// values, then the ones that take a service. Within each, the class's come before the method's, in source
     /// order. A condition that takes a service on a test the generator knows has no container is VGT0013.
     /// </summary>
-    public static IReadOnlyList<SkipResult> Read(IMethodSymbol method, Compilation compilation)
+    public static IReadOnlyList<SkipResult> Read(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
         var results = new List<(int Rank, int Order, SkipResult Result)>();
         var order = 0;
-        foreach (var attribute in method.ContainingType.GetAttributes().Concat(method.GetAttributes()))
+        foreach (var attribute in TestDiscovery.ClassAttributes(testClass).Concat(method.GetAttributes()))
         {
             order++;
             if (IsSkip(attribute))
@@ -77,7 +77,7 @@ internal static class SkipConditionReader
             }
 
             var level = condition!.Level(negate);
-            if (level == SkipLevel.Services && condition.FirstService(negate) is { } service && TestDiscovery.HasNoContainer(method, compilation))
+            if (level == SkipLevel.Services && condition.FirstService(negate) is { } service && TestDiscovery.HasNoContainer(method, testClass, compilation))
             {
                 var noContainer = $"takes the parameter '{service.Name}' of type {service.TypeName} from the test's container, and the test has no container. " +
                     "Name one with [Container<T>] on the test, its class or the assembly";
@@ -94,9 +94,9 @@ internal static class SkipConditionReader
     }
 
     /// <summary>True when a skip condition of the method or its class takes a service from the test's container.</summary>
-    public static bool ReadsContainer(IMethodSymbol method, Compilation compilation)
+    public static bool ReadsContainer(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
-        foreach (var attribute in method.ContainingType.GetAttributes().Concat(method.GetAttributes()))
+        foreach (var attribute in TestDiscovery.ClassAttributes(testClass).Concat(method.GetAttributes()))
         {
             if (Condition(attribute) is { } type && Check(type, compilation, out var negate, out var condition) is null && condition!.Level(negate) == SkipLevel.Services)
             {

@@ -47,7 +47,12 @@ internal static class FailureFrames
     {
         var kept = new List<Frame>();
         var testAssembly = test.TestClass.Assembly.GetName().Name;
-        var testClass = test.TestClass.FullName ?? test.TestClass.Name;
+        var testClasses = new HashSet<string>(StringComparer.Ordinal);
+        for (var type = test.TestClass; type is not null && type != typeof(object); type = type.BaseType)
+        {
+            testClasses.Add(type.FullName ?? type.Name);
+        }
+
         foreach (var frame in new StackTrace(exception, fNeedFileInfo: true).GetFrames())
         {
             if (Describe(frame) is not { } method)
@@ -65,7 +70,7 @@ internal static class FailureFrames
             var file = frame.GetFileName();
             var written = source.EndsWith(RewriteSuffix, StringComparison.Ordinal) ? source.Substring(0, source.Length - RewriteSuffix.Length) : source;
             kept.Add(new Frame(outer.Replace('+', '.') + "." + written,string.IsNullOrEmpty(file) ? null : file, frame.GetFileLineNumber(), assembly == testAssembly));
-            if (outer == testClass && IsTestMethod(type, name, source, test.MethodName))
+            if (testClasses.Contains(outer) && IsTestMethod(type, name, source, test.MethodName))
             {
                 break;
             }

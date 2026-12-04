@@ -56,6 +56,7 @@ public class UnreadMockSpecs
     [Row("public OrderTests([Mock] IClock clock) { }")]
     [Row("public OrderTests() { } public OrderTests(int count, [Mock] IClock clock) { }")]
     [Row("[VerifyTest] public void Uses_a_mock([Mock] IClock clock) { }")]
+    [Row("public class MemoryOrderTests : OrderTests { public MemoryOrderTests([Mock] IClock clock) { } }")]
     [Row("public static IClock Resolve([DependencyModules.Testing.Attributes.Mock] IClock clock) => clock;")]
     [Row("public static IClock Resolve([DependencyModulesMock] IClock clock) => clock;")]
     public async Task A_mock_the_runner_supplies_or_a_DependencyModules_mock_reports_nothing(string member)

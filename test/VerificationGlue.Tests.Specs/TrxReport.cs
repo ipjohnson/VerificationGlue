@@ -51,14 +51,20 @@ internal static class TrxReport
         }
     }
 
+    /// <summary>
+    /// The results by test name. Two results with one name, such as a test that two derived classes inherit,
+    /// are keyed by <see cref="Key"/>.
+    /// </summary>
     private static Dictionary<string, TrxResult> Results(XDocument document)
     {
         var classes = document.Descendants(Trx + "UnitTest").ToDictionary(
             test => test.Attribute("id")!.Value,
             test => test.Element(Trx + "TestMethod")!.Attribute("className")!.Value);
 
-        return document.Descendants(Trx + "UnitTestResult").ToDictionary(
-            test => test.Attribute("testName")!.Value,
+        var results = document.Descendants(Trx + "UnitTestResult").ToList();
+        var shared = results.GroupBy(test => test.Attribute("testName")!.Value).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
+        return results.ToDictionary(
+            test => test.Attribute("testName")!.Value is var name && shared.Contains(name) ? Key(name, classes[test.Attribute("testId")!.Value]) : name,
             test => new TrxResult(
                 test.Attribute("outcome")!.Value,
                 classes[test.Attribute("testId")!.Value],
@@ -67,6 +73,12 @@ internal static class TrxReport
                 test.Descendants(Trx + "StdOut").FirstOrDefault()?.Value.Replace("\r\n", "\n") ?? "",
                 TimeSpan.Parse(test.Attribute("duration")!.Value, System.Globalization.CultureInfo.InvariantCulture)));
     }
+
+    /// <summary>The key of a result whose name another result shares: the name, then its class in parentheses.</summary>
+    public static string Key(string name, string className) => name + " (" + className + ")";
+
+    /// <summary>The test name in <paramref name="key"/>, which <c>--list-tests</c> prints.</summary>
+    public static string Name(string key) => key.EndsWith(')') && key.LastIndexOf(" (Fixture.", StringComparison.Ordinal) is > 0 and var start ? key.Substring(0, start) : key;
 }
 
 internal sealed record TrxResult(string Outcome, string ClassName, string Message, string StackTrace, string Output, TimeSpan Duration)

@@ -50,9 +50,9 @@ internal static class RowReader
     /// <c>#2</c>, <c>#3</c> and so on. Rows with the same values and different metadata get a
     /// <see cref="RowResult.SharedUid"/> instead, because their order alone would tell them apart.
     /// </summary>
-    public static IReadOnlyList<RowResult> Read(IMethodSymbol method, Compilation compilation)
+    public static IReadOnlyList<RowResult> Read(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
     {
-        var rows = new RowCollector(TestDiscovery.Uid(method), "row");
+        var rows = new RowCollector(TestDiscovery.Uid(method, testClass), "row");
         foreach (var attribute in method.GetAttributes().Where(IsLiteralRow))
         {
             rows.Add(attribute, method.Parameters, "the method", compilation);
