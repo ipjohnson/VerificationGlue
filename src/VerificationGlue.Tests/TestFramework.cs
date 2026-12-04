@@ -409,7 +409,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                 test.Namespace,
                 test.TypeName,
                 test.MethodName,
-                0,
+                test.MethodTypeArguments.Count,
                 [.. test.ParameterTypeNames],
                 test.ReturnTypeName));
 

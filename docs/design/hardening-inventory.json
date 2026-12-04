@@ -1680,11 +1680,19 @@
     },
     {
       "id": "PARAM-009",
-      "contract": "Data rows with [Row] are planned and not shipped.",
-      "source": "docs/guide/test-parameters.md#the-order",
-      "support": "unsupported",
-      "outcome": { "kind": "refusal", "detail": "There is no [Row] attribute. A generic test method, which would need rows, reports VGT0004 and is not registered." },
-      "evidence": ["test/VerificationGlue.Tests.Generator.Specs/AnalyzerSpecs.cs#AnalyzerSpecs.A_method_the_runner_cannot_call_reports_VGT0004"]
+      "contract": "A generic [VerifyTest] method runs once for each set of type arguments that its [Row] values infer, with the type arguments in its test ID and display name, and a test of a generic class runs in each closed class derived from it, on the JIT and under Native AOT.",
+      "source": "docs/guide/data-rows.md#generic-tests",
+      "support": "supported",
+      "dimensions": ["closed by: [Row] values of two types, widening values, array values", "class: closed derived class, generic method of a closed generic base", "runtime: JIT, Native AOT"],
+      "evidence": [
+        "test/VerificationGlue.Tests.Generator.Specs/GenericTestSpecs.cs#GenericTestSpecs.Rows_of_two_types_register_one_test_for_each_closed_form",
+        "test/VerificationGlue.Tests.Generator.Specs/GenericTestSpecs.cs#GenericTestSpecs.Each_closed_form_runs_with_its_own_type_arguments",
+        "test/VerificationGlue.Tests.Generator.Specs/GenericTestSpecs.cs#GenericTestSpecs.Each_closed_class_runs_the_generic_tests_with_its_type_arguments",
+        "test/VerificationGlue.Tests.Generator.Specs/AnalyzerSpecs.cs#AnalyzerSpecs.A_row_that_cannot_close_a_generic_method_reports_VGT0002",
+        "test/VerificationGlue.Tests.Specs/GenericSpecs.cs#GenericSpecs.Rows_of_two_types_and_a_closed_class_report_their_own_results",
+        "test/VerificationGlue.Tests.Specs/GenericSpecs.cs#GenericSpecs.Each_test_id_selects_its_own_closed_form",
+        "samples/PackageConsumer"
+      ]
     },
     {
       "id": "PARAM-010",

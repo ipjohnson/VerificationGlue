@@ -84,6 +84,9 @@ internal sealed record RowModel(string Segment, EquatableArray<string> Arguments
 /// <see cref="TimeLimit"/> is the narrowest <c>[TimeLimit]</c>, or null when none applies.
 /// <see cref="Attempts"/> is the narrowest <c>[Retry]</c> or <c>[Repeat]</c>, or null when none gives more than one attempt.
 /// <see cref="Leases"/> are the pools its tests lease from.
+/// <see cref="TypeArguments"/> are the type arguments of one closed form of a generic method, written for the call,
+/// and <see cref="TypeArgumentNames"/> are the same types as the display name writes them. Both are empty for a
+/// method that is not generic.
 /// <see cref="DeclaringType"/> is the class that declares the method when the test runs on a class that inherits
 /// it, and null when the test's class declares it. The registration calls the method through that type, so a
 /// method of the derived class that hides it with <c>new</c> is not called.
@@ -116,6 +119,8 @@ internal sealed record TestMethodModel(
     TimeLimitModel? TimeLimit,
     AttemptsModel? Attempts,
     EquatableArray<LeaseModel> Leases,
+    EquatableArray<string> TypeArguments,
+    EquatableArray<string> TypeArgumentNames,
     ITypeDefinition? DeclaringType = null)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>

@@ -204,6 +204,7 @@ A method can have several data source attributes and `[RowSource]` members. Thei
 An `ITestNameFormatter` writes the display name that a test explorer and the TRX report show. It has one static method, `Format`, which takes a `TestNameContext`:
 
 - `TypeName` and `MethodName` name the test method.
+- `MethodTypeArguments` holds the type arguments of a [generic test method](data-rows.md#generic-tests), such as `Int32`. It is empty for a method that is not generic.
 - `Parameters` holds the method's parameters.
 - `Arguments` holds the row values, which go to the first parameters in order. It is empty for a test without [data rows](data-rows.md).
 - `ConstructorParameters` holds the parameters of the constructor that the runner calls. `ClassArguments` holds the values of the [class row](data-rows.md#rows-on-a-test-class), which go to the first constructor parameters, and `ClassDisplayName` holds the class row's `DisplayName`. `ClassArguments` is empty for a class without class rows. `DefaultNameFormatter.FormatClassRow` writes the class row as the default name does, in square brackets.

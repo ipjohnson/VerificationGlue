@@ -336,7 +336,7 @@ Every interface is public and versioned with the package. A breaking change to a
 | VGT0001 | Error | Duplicate test UID |
 | VGT0002 | Error | A `[Row]` or `[Values]` value that does not match its parameter type |
 | VGT0003 | Error | A cycle in `[RunAfter]`, including a group that runs after an exclusive group |
-| VGT0004 | Warning | A `[VerifyTest]` method that is not public, or is generic with no rows to close it |
+| VGT0004 | Warning | A `[VerifyTest]` method that is not public, is generic with no `[Row]` values to close it, or is in a generic class that no closed class derives from |
 | VGT0005 | Error | A `[RowSource]` member that is missing or returns the wrong shape |
 | VGT0006 | Warning | An attribute that cannot be materialised, so extension points will not see it, with the reason |
 | VGT0007 | Error | The referenced `VerificationGlue` has a different version from `VerificationGlue.Tests` |
@@ -456,6 +456,6 @@ Needs: Phase 2 and `mocks.md` Phase 1. "DependencyModules modules" under "Contai
 
 - MTP has shipped a breaking major about once a year. The narrow surface and the release branches limit the cost.
 - IDE support for a new MTP framework is untested. Phase 0 answers this.
-- Generic test methods and classes, `[RowSource]` returning `object[]`, and containers that use reflection limit what Native AOT can do. Microsoft.Extensions.DependencyInjection works under AOT but is not reflection-free.
+- `[RowSource]` returning `object[]` and containers that use reflection limit what Native AOT can do. Generic test methods and classes run under Native AOT only in the closed forms the build can see: a method closed by its `[Row]` values, and a class closed by a derived class. Microsoft.Extensions.DependencyInjection works under AOT but is not reflection-free.
 - F# and VB get no generator, so they cannot use `VerificationGlue.Tests`.
 - Attribute constructors can have side effects or throw. Materialise them lazily inside their owning test or scope failure boundary and retain those failures in the result; never run user attribute constructors in module registration.

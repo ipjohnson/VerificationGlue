@@ -72,6 +72,30 @@ public partial class AotRowSourceTests
     public void Reads_rows_from_another_type(int qty, string item) => Verify(qty > 10 && item.Length == 3);
 }
 
+// The generator closes the generic method once for each type its rows give it, and calls each closed form
+// directly, so neither needs MakeGenericMethod under Native AOT.
+public partial class AotGenericTests
+{
+    [VerifyTest]
+    [Row(2, 3)]
+    [Row("cup", "jug")]
+    public void Closes_a_generic_method<T>(T first, T second) => Verify(!Equals(first, second) && first is int or string);
+}
+
+public abstract partial class AotGenericContract<T>
+{
+    protected abstract T Value { get; }
+
+    [VerifyTest]
+    public void Runs_a_test_of_a_generic_class() => Verify(Value is int);
+}
+
+// A closed class runs the tests of the generic class it derives from.
+public partial class AotClosedGenericTests : AotGenericContract<int>
+{
+    protected override int Value => 7;
+}
+
 // Skip attributes whose invokers the generator writes. Two of these tests skip in each build:
 // Always_skips, and Runs_on_the_jit under Native AOT or Runs_under_native_aot on the JIT.
 public partial class AotSkipTests
