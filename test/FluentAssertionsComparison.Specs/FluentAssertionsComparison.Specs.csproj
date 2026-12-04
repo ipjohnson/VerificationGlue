@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Runs every comparison case under VerificationGlue.Fluent and under FluentAssertions, and checks
+    docs/guide/fluentassertions-differences.md against the run. The two case assemblies hold the same
+    type names, so each is referenced under its own alias.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../FluentAssertionsComparison/FluentAssertionsComparison.csproj" />
+    <ProjectReference Include="../FluentAssertionsComparison.Glue/FluentAssertionsComparison.Glue.csproj" Aliases="Glue" />
+    <ProjectReference Include="../FluentAssertionsComparison.FluentAssertions/FluentAssertionsComparison.FluentAssertions.csproj" Aliases="FA" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+  </ItemGroup>
+</Project>

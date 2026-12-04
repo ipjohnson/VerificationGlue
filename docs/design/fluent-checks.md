@@ -97,7 +97,7 @@ The first set holds the calls that need no generator. It covers the ten conditio
 | A nullable number | `HaveValue`, `NotHaveValue` | The value or `null` |
 | `string` | `Be`, `NotBe`, `BeNull`, `NotBeNull`, `BeEmpty`, `NotBeEmpty`, `BeNullOrEmpty`, `NotBeNullOrEmpty`, `BeNullOrWhiteSpace`, `NotBeNullOrWhiteSpace`, `StartWith`, `EndWith`, `Contain`, `NotContain`, `HaveLength` | The quoted string and the argument. `Be` adds the first index where the two differ and the character of each as `detail`. `HaveLength` shows both lengths. |
 | `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>`, through `CollectionShould<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain(T)`, `NotContain(T)`, `ContainSingle()`, `Equal(IEnumerable<T>)`, `BeNull`, `NotBeNull` | The items, up to the collection limit, and the argument. `HaveCount` shows both counts. `Equal` adds the first index that differs with both items, or the difference in length. `ContainSingle` returns `Which` as the one item. |
-| `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls, and `ContainKey`, `NotContainKey` | The key, and up to 10 keys the dictionary holds |
+| `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls, and `ContainKey`, `NotContainKey`. `Equal` compares the entries in any order. | The key, and up to 10 keys the dictionary holds. `Equal` adds the first key that is missing, has another value, or is not expected. |
 | `Action` | `Throw<TException>()`, `ThrowExactly<TException>()`, `NotThrow()` | The type and message of the exception thrown, or `nothing thrown`, and the expected type |
 | `Func<Task>` | `ThrowAsync<TException>()`, `ThrowExactlyAsync<TException>()`, `NotThrowAsync()` | As for `Action`. An exception thrown before the task is returned counts as thrown by the task. |
 | The result of a `Throw` call | `WithMessage(pattern)`, `WithInnerException<TInner>()`, `Which` | The message and the pattern, where `*` matches any text and `?` one character. The inner exception's type and the expected type. `Which` is the exception. |
@@ -206,7 +206,7 @@ The fluent checks are step 5 of the next star's [order of work](../next-star.md#
 
 Acceptance, beyond the next star's list for Goal 1:
 
-- The comparison suite runs each call of the first set against FluentAssertions 7.x on the same cases and records each difference in outcome.
+- The comparison suite runs each call of the first set against FluentAssertions 7.x on the same cases and records each difference in outcome. `test/FluentAssertionsComparison.Specs` is that suite, and [Known differences from FluentAssertions](../guide/fluentassertions-differences.md) lists its differences.
 - `test/ColdBuild` gets a configuration with fluent checks in place of `Verify` calls, built with no generator for the checks, and the CI job holds it to a budget set as open decision 8 says.
 - A spec checks that a passing check of each family allocates nothing.
 - `docs/guide/messages.md` gets a failing sample for each row of the first set.

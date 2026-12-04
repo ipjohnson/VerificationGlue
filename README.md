@@ -83,6 +83,7 @@ Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package in
 - [Migrate from DependencyModules.xUnit](docs/guide/migrate-from-dependencymodules-xunit.md).
 - [Migrate from WebApplicationFactory](docs/guide/migrate-from-webapplicationfactory.md).
 - [Review differences from NSubstitute](docs/guide/nsubstitute-differences.md).
+- [Review differences from FluentAssertions](docs/guide/fluentassertions-differences.md).
 
 ## Explore the documentation site
 
@@ -123,7 +124,7 @@ eng/pack-and-consume.sh --no-build
 
 `VerificationGlue.Tests` builds against the MTP 3 preview from the `test-tools` feed in `NuGet.config`. Every other project restores from nuget.org.
 
-The samples under `samples/VerifyIn*` and `samples/MocksIn*` are test projects in xunit, NUnit, MSTest and TUnit. `samples/TestsGettingStarted` is a `VerificationGlue.Tests` project, and `samples/TestsAspNetCore` tests the app in `samples/ShopApi` with `VerificationGlue.Tests.AspNetCore`. `samples/TestsDependencyModules` tests the DependencyModules modules of `samples/ModulesShop` and its own modules with `VerificationGlue.Tests.DependencyInjection`. They are in the solution, so `dotnet test` runs them with the specs. `test/NSubstituteComparison.Specs` runs the NSubstitute comparison cases under both libraries. `test/VerificationGlue.Tests.Specs` builds `test/VerificationGlue.Tests.Fixture` and runs it as a process. The fixture is not in the solution, because some of its tests fail on purpose.
+The samples under `samples/VerifyIn*` and `samples/MocksIn*` are test projects in xunit, NUnit, MSTest and TUnit. `samples/TestsGettingStarted` is a `VerificationGlue.Tests` project, and `samples/TestsAspNetCore` tests the app in `samples/ShopApi` with `VerificationGlue.Tests.AspNetCore`. `samples/TestsDependencyModules` tests the DependencyModules modules of `samples/ModulesShop` and its own modules with `VerificationGlue.Tests.DependencyInjection`. They are in the solution, so `dotnet test` runs them with the specs. `test/NSubstituteComparison.Specs` runs the NSubstitute comparison cases under both libraries. `test/FluentAssertionsComparison.Specs` runs the fluent check cases under VerificationGlue and FluentAssertions. `test/VerificationGlue.Tests.Specs` builds `test/VerificationGlue.Tests.Fixture` and runs it as a process. The fixture is not in the solution, because some of its tests fail on purpose.
 
 ### Generator harnesses
 

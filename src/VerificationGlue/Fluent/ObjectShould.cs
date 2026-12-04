@@ -91,7 +91,7 @@ public readonly struct ObjectShould<T>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public ShouldResult<ObjectShould<T>> NotBeSameAs(T unexpected, string because = "", params object[] becauseArgs)
     {
-        if (Subject is not null && ReferenceEquals(Subject, unexpected))
+        if (ReferenceEquals(Subject, unexpected))
         {
             FluentFailure.Throw(_site, "NotBeSameAs(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "another instance than " + FluentFailure.Value(unexpected), because, becauseArgs);
         }

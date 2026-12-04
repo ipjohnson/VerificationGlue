@@ -72,6 +72,10 @@
     <Project Path="test/Contract.Specs/Contract.Specs.csproj" />
     <Project Path="test/Docs.Specs/Docs.Specs.csproj" />
     <Project Path="test/Generator.Benchmarks/Generator.Benchmarks.csproj" />
+    <Project Path="test/FluentAssertionsComparison/FluentAssertionsComparison.csproj" />
+    <Project Path="test/FluentAssertionsComparison.FluentAssertions/FluentAssertionsComparison.FluentAssertions.csproj" />
+    <Project Path="test/FluentAssertionsComparison.Glue/FluentAssertionsComparison.Glue.csproj" />
+    <Project Path="test/FluentAssertionsComparison.Specs/FluentAssertionsComparison.Specs.csproj" />
     <Project Path="test/Generator.Harness.Sample/Generator.Harness.Sample.csproj" />
     <Project Path="test/Generator.Harness.Specs/Generator.Harness.Specs.csproj" />
     <Project Path="test/Hardening.Campaign/Hardening.Campaign.csproj" />

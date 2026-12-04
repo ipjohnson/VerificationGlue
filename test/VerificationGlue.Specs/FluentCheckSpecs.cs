@@ -158,6 +158,16 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
+    public void NotBeSameAs_fails_when_both_are_null()
+    {
+        Point? none = null;
+
+        var check = Fails(() => none.Should().NotBeSameAs(null));
+
+        Assert.Equal(("null", "another instance than null"), Values(check));
+    }
+
+    [VerifyTest]
     public void BeOfType_gives_the_run_time_type_and_the_expected_type()
     {
         object shape = new List<int>();
@@ -309,6 +319,20 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
+    public void BeApproximately_passes_for_an_equal_infinity_and_rejects_an_expected_NaN()
+    {
+        var infinity = double.PositiveInfinity;
+        var rate = 0.2f;
+
+        infinity.Should().BeApproximately(double.PositiveInfinity, 0.1);
+        var other = Fails(() => infinity.Should().BeApproximately(double.NegativeInfinity, 0.1));
+
+        Assert.Equal("-Infinity within 0.1", other.Expected);
+        Assert.Throws<ArgumentException>("expected", () => infinity.Should().BeApproximately(double.NaN, 0.1));
+        Assert.Throws<ArgumentException>("expected", () => rate.Should().BeApproximately(float.NaN, 0.1f));
+    }
+
+    [VerifyTest]
     public void The_difference_of_two_doubles_leaves_out_the_error_of_the_subtraction()
     {
         var rate = 0.205;
@@ -408,6 +432,15 @@ public class FluentCheckSpecs
         Assert.Throws<ArgumentNullException>(() => name.Should().Contain(null!));
     }
 
+    [VerifyTest]
+    public void Contain_and_NotContain_reject_the_empty_string()
+    {
+        var name = "order-7";
+
+        Assert.Throws<ArgumentException>("expected", () => name.Should().Contain(""));
+        Assert.Throws<ArgumentException>("unexpected", () => name.Should().NotContain(""));
+    }
+
     // Collections.
 
     [VerifyTest]
@@ -496,6 +529,20 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
+    public void NotContain_and_NotContainKey_fail_on_null()
+    {
+        List<int>? none = null;
+        Dictionary<string, int>? noPrices = null;
+
+        var items = Fails(() => none.Should().NotContain(20));
+        var keys = Fails(() => noPrices.Should().NotContainKey("a"));
+
+        Assert.Equal(("null", "does not contain 20"), Values(items));
+        Assert.Empty(items.Detail);
+        Assert.Equal(("null", "does not contain key \"a\""), Values(keys));
+    }
+
+    [VerifyTest]
     public void A_long_collection_shows_the_first_ten_items()
     {
         var numbers = Enumerable.Range(1, 12).ToList();
@@ -541,6 +588,30 @@ public class FluentCheckSpecs
         var prices = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["A"] = 1 };
 
         prices.Should().ContainKey("a");
+    }
+
+    [VerifyTest]
+    public void Equal_on_a_dictionary_compares_the_entries_in_any_order()
+    {
+        var prices = new Dictionary<string, int> { ["a"] = 1, ["b"] = 2 };
+        var anyCase = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { ["A"] = 1 };
+        Dictionary<string, int>? none = null;
+
+        prices.Should().Equal(new Dictionary<string, int> { ["b"] = 2, ["a"] = 1 });
+        anyCase.Should().Equal([new("a", 1)]);
+        var value = Fails(() => prices.Should().Equal(new Dictionary<string, int> { ["a"] = 1, ["b"] = 3 }));
+        var missing = Fails(() => prices.Should().Equal(new Dictionary<string, int> { ["a"] = 1, ["c"] = 2 }));
+        var extra = Fails(() => prices.Should().Equal(new Dictionary<string, int> { ["a"] = 1 }));
+        var fewer = Fails(() => anyCase.Should().Equal([new("a", 1), new("a", 1)]));
+        var nothing = Fails(() => none.Should().Equal(prices));
+
+        Assert.Equal("prices.Should().Equal([\"a\": 1, \"b\": 3])", value.Text);
+        Assert.Equal(("[\"a\": 1, \"b\": 2]", "[\"a\": 1, \"b\": 3]"), Values(value));
+        Assert.Equal("key \"b\": 2 in actual, 3 in expected", value.Detail.Single());
+        Assert.Equal("key \"c\" is missing", missing.Detail.Single());
+        Assert.Equal("key \"b\" is not expected", extra.Detail.Single());
+        Assert.Equal("actual has 1 entry, expected has 2 entries", fewer.Detail.Single());
+        Assert.Equal("null", nothing.Actual);
     }
 
     [VerifyTest]
@@ -609,6 +680,25 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
+    public async Task A_null_action_or_function_fails_the_check()
+    {
+        Action none = null!;
+        Func<Task> noTask = null!;
+
+        var thrown = Fails(() => none.Should().Throw<FormatException>());
+        var exactly = Fails(() => none.Should().ThrowExactly<FormatException>());
+        var quiet = Fails(() => none.Should().NotThrow());
+        var awaited = await FailsAsync(() => noTask.Should().ThrowAsync<FormatException>());
+        var awaitedQuiet = await FailsAsync(() => noTask.Should().NotThrowAsync());
+
+        Assert.Equal(("none", "null", "FormatException"), (thrown.SubjectText, thrown.Actual, thrown.Expected));
+        Assert.Equal("exactly FormatException", exactly.Expected);
+        Assert.Equal(("null", "nothing thrown"), Values(quiet));
+        Assert.Equal(("noTask", "null", "FormatException"), (awaited.SubjectText, awaited.Actual, awaited.Expected));
+        Assert.Equal("nothing thrown", awaitedQuiet.Expected);
+    }
+
+    [VerifyTest]
     public void WithMessage_gives_the_message_and_the_pattern()
     {
         Action refund = () => throw new ArgumentOutOfRangeException("line", "Line 9 is out of range.");
@@ -647,6 +737,17 @@ public class FluentCheckSpecs
         }
 
         Assert.Equal(matches, passed);
+    }
+
+    [VerifyTest]
+    public void WithMessage_matches_a_line_break_of_either_kind()
+    {
+        Action windows = () => throw new InvalidOperationException("Order 7\r\nhas no line 9.");
+        Action unix = () => throw new InvalidOperationException("Order 7\nhas no line 9.");
+
+        windows.Should().Throw<InvalidOperationException>().WithMessage("Order 7\nhas no line 9.");
+        unix.Should().Throw<InvalidOperationException>().WithMessage("Order 7\r\nhas no line 9.");
+        windows.Should().Throw<InvalidOperationException>().WithMessage("Order 7?has no line 9.");
     }
 
     [VerifyTest]
