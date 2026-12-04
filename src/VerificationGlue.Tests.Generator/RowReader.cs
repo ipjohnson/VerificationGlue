@@ -18,8 +18,9 @@ namespace VerificationGlue.Tests.Generator;
 internal sealed record RowResult(AttributeData Attribute, RowModel? Row, string? Error, string? SharedUid = null);
 
 /// <summary>
-/// Reads the <c>[Row]</c> attributes and the <c>[Values]</c> parameter attributes of a test method. The
-/// generator and <see cref="TestAnalyzer"/> share it, so the rows the build accepts are the rows that are registered.
+/// Reads the <c>[Row]</c> attributes and the <c>[Values]</c> parameter attributes of a test method, and the
+/// <c>[Row]</c> attributes of a test class. The generator and <see cref="TestAnalyzer"/> share it, so the rows the
+/// build accepts are the rows that are registered.
 /// </summary>
 internal static class RowReader
 {
@@ -51,62 +52,120 @@ internal static class RowReader
     /// </summary>
     public static IReadOnlyList<RowResult> Read(IMethodSymbol method, Compilation compilation)
     {
-        var results = new List<RowResult>();
-        var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
-        var metadata = new Dictionary<string, List<RowModel>>(StringComparer.Ordinal);
-        var methodUid = TestDiscovery.Uid(method);
-        foreach (var attribute in method.GetAttributes())
+        var rows = new RowCollector(TestDiscovery.Uid(method), "row");
+        foreach (var attribute in method.GetAttributes().Where(IsLiteralRow))
         {
-            if (!IsRow(attribute) || attribute.ConstructorArguments.Length != 1 || attribute.ConstructorArguments[0].Kind != TypedConstantKind.Array)
+            rows.Add(attribute, method.Parameters, "the method", compilation);
+        }
+
+        foreach (var (attribute, keys, arguments) in Combinations(method, compilation, rows.Results))
+        {
+            rows.Add(attribute, keys, arguments, null, null, []);
+        }
+
+        return rows.Finish();
+    }
+
+    /// <summary>
+    /// Each <c>[Row]</c> of the test class <paramref name="type"/> in source order: a class row, whose values go to
+    /// the first parameters of the constructor that the runner calls. Its segment is <c>#class-row(...)</c>, with
+    /// the same rules for identical rows as <see cref="Read"/>. A <see cref="RowResult.SharedUid"/> is the class's
+    /// name followed by the segment.
+    /// </summary>
+    public static IReadOnlyList<RowResult> ReadClass(INamedTypeSymbol type, Compilation compilation)
+    {
+        var rows = new RowCollector(TestDiscovery.TypeName(type), "class-row");
+        var constructor = type.IsStatic ? null : TestDiscovery.Constructor(type, compilation);
+        foreach (var attribute in type.GetAttributes().Where(IsLiteralRow))
+        {
+            if (constructor is null)
             {
+                rows.Results.Add(new RowResult(
+                    attribute, null, type.IsStatic ? "is on a static class, which has no constructor to take its values" : "is on a class with no constructor that the runner can call"));
                 continue;
             }
 
+            rows.Add(attribute, constructor.Parameters, "the constructor", compilation);
+        }
+
+        return rows.Finish();
+    }
+
+    /// <summary>The fewest values of a <c>[Row]</c> of the test class <paramref name="type"/>, or 0 when it has none.</summary>
+    public static int ClassRowWidth(INamedTypeSymbol type)
+    {
+        var widths = type.GetAttributes().Where(IsLiteralRow).Select(attribute => attribute.ConstructorArguments[0].IsNull ? 1 : attribute.ConstructorArguments[0].Values.Length).ToList();
+        return widths.Count == 0 ? 0 : widths.Min();
+    }
+
+    /// <summary>A <c>[Row]</c> whose values the compiler bound to its <c>params</c> array.</summary>
+    private static bool IsLiteralRow(AttributeData attribute) =>
+        IsRow(attribute) && attribute.ConstructorArguments.Length == 1 && attribute.ConstructorArguments[0].Kind == TypedConstantKind.Array;
+
+    /// <summary>
+    /// The rows of one method or one class, with the occurrence count of each segment and the rows that share it.
+    /// <see cref="Prefix"/> is the test ID part that the segments follow, which a <see cref="RowResult.SharedUid"/> starts with.
+    /// </summary>
+    private sealed class RowCollector(string prefix, string segment)
+    {
+        private readonly Dictionary<string, int> _occurrences = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, List<RowModel>> _identical = new(StringComparer.Ordinal);
+
+        public List<RowResult> Results { get; } = [];
+
+        public string Prefix => prefix;
+
+        /// <summary>Adds the <c>[Row]</c> <paramref name="attribute"/>, whose values go to the first of <paramref name="parameters"/>.</summary>
+        public void Add(AttributeData attribute, IReadOnlyList<IParameterSymbol> parameters, string owner, Compilation compilation)
+        {
             var array = attribute.ConstructorArguments[0];
             IReadOnlyList<TypedConstant?> values = array.IsNull ? [null] : array.Values.Select(value => (TypedConstant?)value).ToArray();
             var metadataError = ReadMetadata(attribute, out var displayName, out var skip, out var traits);
-            var error = Check(method, values, compilation, out var keys, out var arguments) ?? metadataError;
+            var error = Check(parameters, owner, values, compilation, out var keys, out var arguments) ?? metadataError;
             if (error is not null)
             {
-                results.Add(new RowResult(attribute, null, error));
-                continue;
+                Results.Add(new RowResult(attribute, null, error));
+                return;
             }
 
             Add(attribute, keys, arguments, displayName, skip, traits);
         }
 
-        foreach (var (attribute, keys, arguments) in Combinations(method, compilation, results))
+        public void Add(AttributeData attribute, IReadOnlyList<string> keys, IReadOnlyList<string> arguments, string? displayName, string? skip, EquatableArray<TraitModel> traits)
         {
-            Add(attribute, keys, arguments, null, null, []);
-        }
-
-        foreach (var pair in metadata.Where(pair => pair.Value.Skip(1).Any(row => !SameMetadata(row, pair.Value[0]))))
-        {
-            for (var i = 0; i < results.Count; i++)
+            var key = "#" + segment + "(" + string.Join(",", keys) + ")";
+            var occurrence = _occurrences.TryGetValue(key, out var count) ? count + 1 : 1;
+            _occurrences[key] = occurrence;
+            var row = new RowModel(
+                key + (occurrence > 1 ? "#" + occurrence.ToString(CultureInfo.InvariantCulture) : ""),
+                arguments.Select(argument => "(object?)(" + argument + ")").ToArray(),
+                displayName,
+                skip,
+                traits);
+            Results.Add(new RowResult(attribute, row, null));
+            if (!_identical.TryGetValue(key, out var identical))
             {
-                if (results[i].Row is { } row && pair.Value.Contains(row))
-                {
-                    results[i] = new RowResult(results[i].Attribute, null, null, pair.Key);
-                }
-            }
-        }
-
-        return results;
-
-        void Add(AttributeData attribute, IReadOnlyList<string> keys, IReadOnlyList<string> arguments, string? displayName, string? skip, EquatableArray<TraitModel> traits)
-        {
-            var key = "#row(" + string.Join(",", keys) + ")";
-            var occurrence = occurrences.TryGetValue(key, out var count) ? count + 1 : 1;
-            occurrences[key] = occurrence;
-            var uid = methodUid + key + (occurrence > 1 ? "#" + occurrence.ToString(CultureInfo.InvariantCulture) : "");
-            var row = new RowModel(uid, arguments.Select(argument => "(object?)(" + argument + ")").ToArray(), displayName, skip, traits);
-            results.Add(new RowResult(attribute, row, null));
-            if (!metadata.TryGetValue(methodUid + key, out var identical))
-            {
-                metadata[methodUid + key] = identical = [];
+                _identical[key] = identical = [];
             }
 
             identical.Add(row);
+        }
+
+        /// <summary>The results, with each row that shares its values with a row of other metadata replaced by its <see cref="RowResult.SharedUid"/>.</summary>
+        public List<RowResult> Finish()
+        {
+            foreach (var pair in _identical.Where(pair => pair.Value.Skip(1).Any(row => !SameMetadata(row, pair.Value[0]))))
+            {
+                for (var i = 0; i < Results.Count; i++)
+                {
+                    if (Results[i].Row is { } row && pair.Value.Contains(row))
+                    {
+                        Results[i] = new RowResult(Results[i].Attribute, null, null, Prefix + pair.Key);
+                    }
+                }
+            }
+
+            return Results;
         }
     }
 
@@ -297,7 +356,8 @@ internal static class RowReader
         return null;
     }
 
-    private static string? Check(IMethodSymbol method, IReadOnlyList<TypedConstant?> values, Compilation compilation, out List<string> keys, out List<string> arguments)
+    private static string? Check(
+        IReadOnlyList<IParameterSymbol> parameters, string owner, IReadOnlyList<TypedConstant?> values, Compilation compilation, out List<string> keys, out List<string> arguments)
     {
         keys = [];
         arguments = [];
@@ -306,12 +366,12 @@ internal static class RowReader
             return "has no values";
         }
 
-        if (values.Count > method.Parameters.Length)
+        if (values.Count > parameters.Count)
         {
-            return $"has {values.Count} values, but the method has {method.Parameters.Length} parameter{(method.Parameters.Length == 1 ? "" : "s")}";
+            return $"has {values.Count} value{(values.Count == 1 ? "" : "s")}, but {owner} has {parameters.Count} parameter{(parameters.Count == 1 ? "" : "s")}";
         }
 
-        return WriteValues(method.Parameters, values, compilation, keys, arguments);
+        return WriteValues(parameters, values, compilation, keys, arguments);
     }
 
     /// <summary>

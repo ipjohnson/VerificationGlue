@@ -437,6 +437,102 @@ public class AnalyzerSpecs
     }
 
     [VerifyTest]
+    [Row("[Row(5)]", "(string database, int port)", "gives 5 (int) for the parameter 'database' of type string")]
+    [Row("[Row(\"SqlServer\", null)]", "(string database, int port)", "gives null for the parameter 'port' of type int")]
+    [Row("[Row(\"SqlServer\", 1433, 3)]", "(string database, int port)", "has 3 values, but the constructor has 2 parameters")]
+    [Row("[Row(\"SqlServer\")]", "", "has 1 value, but the constructor has 0 parameters")]
+    [Row("[Row(\"SqlServer\", Traits = new[] { \"Sql\" })]", "(string database)", "has the trait \"Sql\", which is not written \"Name=Value\"")]
+    public async Task A_class_row_that_does_not_fit_the_constructor_reports_VGT0002(string row, string constructor, string reason, CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze($$"""
+            using VerificationGlue.Tests;
+
+            {{row}}
+            public partial class OrderStoreTests{{constructor}}
+            {
+                [VerifyTest]
+                public void Saves_an_order() { }
+
+                [VerifyTest]
+                public void Loads_an_order() { }
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0002", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal($"The [Row] on 'OrderStoreTests' {reason}, so no test of the class row is registered", diagnostic.GetMessage());
+        Assert.Equal(row, "[" + diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan) + "]");
+    }
+
+    [VerifyTest]
+    public async Task A_class_row_on_a_static_class_reports_VGT0002()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            [Row("SqlServer")]
+            public static partial class OrderStoreTests
+            {
+                [VerifyTest]
+                public static void Saves_an_order() { }
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0002", diagnostic.Id);
+        Assert.Equal("The [Row] on 'OrderStoreTests' is on a static class, which has no constructor to take its values, so no test of the class row is registered", diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public async Task Identical_class_rows_with_different_metadata_report_VGT0001(CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            [Row("SqlServer")]
+            [Row("SqlServer", DisplayName = "SQL Server")]
+            [Row("Postgres")]
+            public partial class OrderStoreTests(string database)
+            {
+                [VerifyTest]
+                public void Saves_an_order() { }
+            }
+            """);
+
+        Assert.Equal(
+            ["[Row(\"SqlServer\")]", "[Row(\"SqlServer\", DisplayName = \"SQL Server\")]"],
+            diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).Select(diagnostic =>
+            {
+                Assert.Equal("VGT0001", diagnostic.Id);
+                Assert.Contains("'OrderStoreTests#class-row(System.String:\"SqlServer\")'", diagnostic.GetMessage(), StringComparison.Ordinal);
+                return "[" + diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan) + "]";
+            }));
+    }
+
+    [VerifyTest]
+    public async Task Class_rows_that_fit_report_nothing()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            [Row("SqlServer", 1433)]
+            [Row("Postgres")]
+            public partial class OrderStoreTests(string database, int port = 5432)
+            {
+                [VerifyTest]
+                [Row(2)]
+                public void Totals(int quantity) { }
+
+                [VerifyTest]
+                public static void Runs_once_for_each_class_row() { }
+            }
+            """);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
     [Row(10, 10, 10, null)]
     [Row(11, 10, 10, "1,100")]
     public async Task More_than_1000_combinations_report_VGT0019_and_register_each_one(int first, int second, int third, string? count)

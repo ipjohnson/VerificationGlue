@@ -1,6 +1,6 @@
 # Data rows
 
-At the end of this page you can run one test method with several sets of values, from literal rows, from every combination of listed values, or from a source that the runner reads at discovery. You can find each row's result, run one row on its own, and retry it in a fresh process.
+At the end of this page you can run one test method with several sets of values, from literal rows, from every combination of listed values, or from a source that the runner reads at discovery. You can also run every test of a class once for each set of constructor values. You can find each row's result, run one row on its own, and retry it in a fresh process.
 
 ## One test per row
 
@@ -155,6 +155,55 @@ The parameters with `[Values]` come first, because the values of a row go to the
 
 `[Values]` and `[Row]` can be on the same method, and the test runs the rows of both. A combination with the values of a `[Row]` is an identical row, so it gets `#2`. Write single cases that matter as `[Row]` attributes, and use `[Values]` when every combination is worth a test. More than 1,000 combinations for one method is warning [VGT0019](../diagnostics/VGT0019.md). The build still registers each one.
 
+## Rows on a test class
+
+Put `[Row]` on the class to give values to its constructor. Every test of the class runs once for each class row:
+
+<!-- snippet: tests-class-rows -->
+<a id='snippet-tests-class-rows'></a>
+```cs
+[Row("EUR")]
+[Row("USD")]
+public partial class LabelTests(string currency)
+{
+    [VerifyTest]
+    public void Ends_with_the_currency() => Verify(Pricing.Label(5, currency).EndsWith(currency));
+
+    [VerifyTest]
+    [Row(1)]
+    [Row(100)]
+    public void Starts_with_the_amount(int amount) => Verify(Pricing.Label(amount, currency).StartsWith($"{amount} "));
+}
+```
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L162-L175' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-class-rows' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Two class rows and two tests, one of them with two rows of its own, give six results:
+
+```text
+Ends_with_the_currency [currency: "EUR"]
+Ends_with_the_currency [currency: "USD"]
+Starts_with_the_amount(amount: 1) [currency: "EUR"]
+Starts_with_the_amount(amount: 100) [currency: "EUR"]
+Starts_with_the_amount(amount: 1) [currency: "USD"]
+Starts_with_the_amount(amount: 100) [currency: "USD"]
+```
+
+The values of a class row go to the first parameters of the constructor that the runner calls, in order. The other constructor parameters come from the usual sources in [Parameters and where they come from](test-parameters.md). A value must fit its parameter by the rules of [Value types](#value-types). A value that does not fit, a row with more values than the constructor has parameters, or a class row on a static class fails the build with [VGT0002](../diagnostics/VGT0002.md), and no test of that class row is registered.
+
+The class row's values follow the method part of the test ID, in a `#class-row(...)` segment. A test with rows of its own adds its `#row(...)` segment after it:
+
+```text
+TestsDataRows.LabelTests.Ends_with_the_currency()#class-row(System.String:"EUR")
+TestsDataRows.LabelTests.Starts_with_the_amount(System.Int32)#class-row(System.String:"USD")#row(System.Int32:100)
+```
+
+The class row keeps its ID when you add, remove or reorder other class rows. Two identical class rows get `#2` after the class segment, as identical rows do. Pass one of these IDs to `--filter-uid` to run one test of one class row. A retry in a fresh process runs the same class row again.
+
+Each class row has a class scope of its own, with the ID `TestsDataRows.LabelTests#class-row(System.String:"EUR")`. A container shared with `Scope = Class` and a value that a listener stores in the class scope reach only the tests of that class row. A static test of the class also runs once for each class row, in that class row's scope. The runner always creates a class with class rows through its constructor, and never takes it from the container.
+
+A class `[Row]` takes `DisplayName`, `Skip` and `Traits`, which apply to every test of the class row. `DisplayName` replaces the values in the square brackets, as in `Ends_with_the_currency [Euro]`. `Skip` skips each test of the class row, and `Traits` add to each one. Two class rows with the same values and a different display name, skip reason or traits fail the build with [VGT0001](../diagnostics/VGT0001.md). A method row's `DisplayName` is followed by the class row, as in `a small order [currency: "EUR"]`. Class rows are read from the class itself. A `[Row]` on a base class does not apply to a derived class.
+
 ## Rows from a member
 
 `[RowSource(nameof(Member))]` takes the rows from a static member of the test class. The member is a method, a property or a field. A method takes no arguments unless the attribute passes them, as [the next section](#rows-from-another-type-with-arguments) shows. The member returns `IEnumerable<T>` or `IAsyncEnumerable<T>`, where `T` is a tuple of the values of the method's first parameters:
@@ -282,9 +331,9 @@ The test method is then reported once, under its own test ID, as failed with the
 
 ## Display names
 
-The default name is the method name followed by each row value with its parameter name. Strings and characters are in quotes, enums have their type name, and numbers use the invariant culture. A test without rows shows the method name.
+The default name is the method name followed by each row value with its parameter name. Strings and characters are in quotes, enums have their type name, and numbers use the invariant culture. A test without rows shows the method name. A class row follows in square brackets, with the constructor's parameter names.
 
-To write other names, add an `ITestNameFormatter` with `[NameFormatter<T>]`. [Extending VerificationGlue.Tests](extending.md#name-formatters) shows one. A row's `DisplayName` wins over the formatter for that row. The display name never changes the test ID.
+To write other names, add an `ITestNameFormatter` with `[NameFormatter<T>]`. [Extending VerificationGlue.Tests](extending.md#name-formatters) shows one. A row's `DisplayName` wins over the formatter for that row. A formatter gets the class row in `TestNameContext.ClassArguments`, `ConstructorParameters` and `ClassDisplayName`, and `DefaultNameFormatter.FormatClassRow` writes the square brackets. A formatter that leaves the class row out gives the tests of two class rows the same display name. The display name never changes the test ID.
 
 ## Next
 

@@ -158,3 +158,18 @@ public partial class ShippingTests
     public void Ships(int days, string speed) => Verify(days > 0 && speed.Length > 0);
 }
 #endregion
+
+#region tests-class-rows
+[Row("EUR")]
+[Row("USD")]
+public partial class LabelTests(string currency)
+{
+    [VerifyTest]
+    public void Ends_with_the_currency() => Verify(Pricing.Label(5, currency).EndsWith(currency));
+
+    [VerifyTest]
+    [Row(1)]
+    [Row(100)]
+    public void Starts_with_the_amount(int amount) => Verify(Pricing.Label(amount, currency).StartsWith($"{amount} "));
+}
+#endregion

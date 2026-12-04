@@ -63,10 +63,11 @@ internal enum ReturnKind
 }
 
 /// <summary>
-/// One <c>[Row]</c> that matches its parameters: its test ID, its values as C# expressions of type <c>object?</c>,
-/// and its <c>DisplayName</c>, <c>Skip</c> and <c>Traits</c>.
+/// One <c>[Row]</c> that matches its parameters: its segment of the test ID, such as <c>#row(System.Int32:2)</c> or
+/// <c>#class-row(System.String:"SqlServer")#2</c>, its values as C# expressions of type <c>object?</c>, and its
+/// <c>DisplayName</c>, <c>Skip</c> and <c>Traits</c>.
 /// </summary>
-internal sealed record RowModel(string Uid, EquatableArray<string> Arguments, string? DisplayName, string? Skip, EquatableArray<TraitModel> Traits);
+internal sealed record RowModel(string Segment, EquatableArray<string> Arguments, string? DisplayName, string? Skip, EquatableArray<TraitModel> Traits);
 
 /// <summary>
 /// One <c>[VerifyTest]</c> method that the runner can call. A method with <c>[Row]</c> attributes
@@ -164,7 +165,11 @@ internal sealed record ScheduleModel(string Group, int MaxParallel, bool Exclusi
     public bool IsDefault => Group == DefaultGroup && MaxParallel == 0 && !Exclusive && RunAfter.Count == 0 && Resources.Count == 0;
 }
 
-/// <summary>The type that declares test methods, as the registration file names it.</summary>
+/// <summary>
+/// The type that declares test methods, as the registration file names it. A class with <c>[Row]</c> attributes
+/// registers each of its tests once for each class row in <see cref="ClassRows"/>, and none when every class row
+/// is invalid.
+/// </summary>
 internal sealed record TestClassModel(
     string MetadataName,
     ITypeDefinition Type,
@@ -172,7 +177,9 @@ internal sealed record TestClassModel(
     string TypeName,
     bool CanConstruct,
     EquatableArray<ParameterModel> ConstructorParameters,
-    EquatableArray<AttributeModel> Attributes);
+    EquatableArray<AttributeModel> Attributes,
+    bool HasClassRows,
+    EquatableArray<RowModel> ClassRows);
 
 /// <summary>
 /// A test method with its class, before the methods are grouped by class. <see cref="ConstructsUnresolved"/>

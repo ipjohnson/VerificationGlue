@@ -166,14 +166,14 @@ public static class TestRuntime
         new($"The runner cannot create {type}. A test class needs a public constructor without ref, out or in parameters, or the test method must be static.");
 
     /// <summary>
-    /// Supplies a parameter from, in order: the data row, the <c>[Mock]</c> or <c>[Fake&lt;TService&gt;]</c> instance or a provider
+    /// Supplies a parameter from, in order: the data row, or the class row for a constructor parameter, the <c>[Mock]</c> or <c>[Fake&lt;TService&gt;]</c> instance or a provider
     /// attribute on the parameter, provider attributes of the method, the class and the assembly, the
     /// container, the built-in values, the generated constructor of the parameter's class, and the default value.
     /// </summary>
     internal static object? Resolve(TestContext context, TestParameter parameter)
     {
-        var row = context.Test.Arguments;
-        if (!parameter.IsConstructorParameter && parameter.Position < row.Count)
+        var row = parameter.IsConstructorParameter ? context.Test.ClassArguments : context.Test.Arguments;
+        if (parameter.Position < row.Count)
         {
             return row[parameter.Position];
         }

@@ -20,8 +20,8 @@ internal sealed class TestRunner
 {
     private readonly CancellationToken _cancellationToken;
     private readonly object _gate = new();
-    private readonly Dictionary<Type, int> _remaining = [];
-    private readonly Dictionary<Type, Lazy<Task<TestScope>>> _classes = [];
+    private readonly Dictionary<(Type Class, string ClassData), int> _remaining = [];
+    private readonly Dictionary<(Type Class, string ClassData), Lazy<Task<TestScope>>> _classes = [];
     private readonly List<Lazy<Task<TestScope>>> _openClasses = [];
     private readonly ForwardingOutput _sharedOutput = new();
     private readonly string _resultsDirectory;
@@ -39,9 +39,12 @@ internal sealed class TestRunner
         _leftRunning = leftRunning;
         foreach (var test in selected)
         {
-            _remaining[test.TestClass] = _remaining.GetValueOrDefault(test.TestClass) + 1;
+            _remaining[ClassKey(test)] = _remaining.GetValueOrDefault(ClassKey(test)) + 1;
         }
     }
+
+    /// <summary>The key of the class scope of <paramref name="test"/>. Each class row of a class has a class scope of its own.</summary>
+    private static (Type Class, string ClassData) ClassKey(TestDescriptor test) => (test.TestClass, test.ClassData);
 
     /// <summary>
     /// Called with each attempt of a test that another attempt follows, after the attempt's cleanup and
@@ -462,8 +465,9 @@ internal sealed class TestRunner
         Lazy<Task<TestScope>>? scope;
         lock (_gate)
         {
-            _remaining[test.TestClass]--;
-            if (_remaining[test.TestClass] > 0 || !_classes.Remove(test.TestClass, out scope))
+            var key = ClassKey(test);
+            _remaining[key]--;
+            if (_remaining[key] > 0 || !_classes.Remove(key, out scope))
             {
                 return null;
             }
@@ -539,11 +543,11 @@ internal sealed class TestRunner
         Lazy<Task<TestScope>>? classScope;
         lock (_gate)
         {
-            if (!_classes.TryGetValue(test.TestClass, out classScope))
+            if (!_classes.TryGetValue(ClassKey(test), out classScope))
             {
                 classScope = new(() => CreateSharedScopeAsync(
                     TestScopeKind.Class,
-                    test.FullTypeName,
+                    test.ClassScopeUid,
                     assembly,
                     static test =>
                     {
@@ -551,7 +555,7 @@ internal sealed class TestRunner
                         return ([.. assemblyAttributes, .. test.CreateClassAttributes()], assemblyAttributes.Count);
                     },
                     test));
-                _classes.Add(test.TestClass, classScope);
+                _classes.Add(ClassKey(test), classScope);
                 _openClasses.Add(classScope);
             }
         }
@@ -973,7 +977,8 @@ internal sealed class TestRunner
         {
             if (test.CreateInstance is not null)
             {
-                instance = context.Services?.GetService(test.TestClass);
+                // The container cannot know a class row's values, so a test with a class row always gets the generated constructor call.
+                instance = test.ClassArguments.Count > 0 ? null : context.Services?.GetService(test.TestClass);
                 if (instance is null)
                 {
                     instance = test.CreateInstance(context);

@@ -13,8 +13,8 @@ namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
 /// Reports the <c>[VerifyTest]</c> methods the runner cannot call (VGT0004), the attributes the
-/// registration leaves out (VGT0006), test IDs that two tests share (VGT0001), <c>[Row]</c> values
-/// that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups,
+/// registration leaves out (VGT0006), test IDs that two tests share (VGT0001), <c>[Row]</c> values of a method
+/// or a class that do not match their parameters (VGT0002), <c>[RunAfter]</c> cycles between schedule groups,
 /// including a group that runs after an exclusive group (VGT0003), <c>[RowSource]</c> members that are missing or return the wrong shape (VGT0005), tests with <c>[Mock]</c>
 /// or <c>[Fake&lt;TService&gt;]</c> parameters under a shared container that cannot take
 /// overrides (VGT0008), containers that cannot be wired (VGT0009) or can be wired more than one way (VGT0010), and
@@ -91,6 +91,25 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                     }
 
                     if (row.SharedUid is { } sharedUid)
+                    {
+                        uids.Add((sharedUid, rowLocation));
+                    }
+                }
+
+                foreach (var row in RowReader.ReadClass(method.ContainingType, compilation))
+                {
+                    if (row.Attribute.ApplicationSyntaxReference is not { } rowSyntax || !reported.TryAdd(rowSyntax, 0))
+                    {
+                        continue;
+                    }
+
+                    var rowLocation = rowSyntax.GetSyntax(symbol.CancellationToken).GetLocation();
+                    if (row.Error is not null)
+                    {
+                        symbol.ReportDiagnostic(Diagnostic.Create(
+                            Diagnostics.RowMismatch, rowLocation, "[Row]", method.ContainingType.Name, row.Error, "no test of the class row is registered"));
+                    }
+                    else if (row.SharedUid is { } sharedUid)
                     {
                         uids.Add((sharedUid, rowLocation));
                     }

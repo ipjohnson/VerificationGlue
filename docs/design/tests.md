@@ -57,7 +57,7 @@ The MTP 3 previews are published only on the dnceng `test-tools` feed. The repos
 | Attribute | Placement | Meaning |
 |---|---|---|
 | `[VerifyTest]` | Method | A test. Carries `[VerifyRewrite]`, making eligible bodies candidates for rewriting when tier 3 is enabled. |
-| `[Row(params object?[])]` | Method, many | One data row. Types are checked at compile time. `DisplayName`, `Skip` and `Traits` apply to that row only. |
+| `[Row(params object?[])]` | Method or class, many | One data row. Types are checked at compile time. `DisplayName`, `Skip` and `Traits` apply to that row only. On a class, the values go to the constructor and every test of the class runs once for each row. |
 | `[Values(params object?[])]` | Parameter | The values of one of the method's first parameters. Each combination of the lists is a row with the ID of a `[Row]` with its values. |
 | `[RowSource(nameof(Member), arguments...)]` | Method | A static member returning rows, of the test class or of `MemberType`. A method gets the arguments. The call is generated and typed. |
 | `[Container<T>]` | Assembly, class, method | The container for these tests. `Scope = Test` (default), `Class` or `Assembly`. The generator writes `T.BuildAsync` into the test's `TestContainerBinding` when `T` implements `ITestContainerBootstrap`. |
@@ -272,6 +272,7 @@ A provider or the container that throws while it resolves a parameter fails the 
 
 - `[Row(...)]` emits one descriptor per row with literal arguments. A type mismatch is build error VGT0002. A row's `DisplayName` goes to the descriptor's `displayName`, its `Traits` follow the test's traits, and its `Skip` is the first skip condition. A `TestRow` from a runtime source carries the same through `TestDescriptor.WithRow`.
 - `[Values(...)]` on the method's first parameters emits one descriptor per combination, as the `[Row]` with those values would. `RowReader` expands the combinations at build time, after the `[Row]` attributes.
+- `[Row(...)]` on a test class emits each of the class's descriptors once for each class row. `RowReader.ReadClass` checks the values against the constructor that the runner calls. The ID adds `#class-row(...)` after the method part, and the runner keys the class scope by the class and that segment, as [test-data.md](test-data.md) gives.
 - `[RowSource(nameof(X))]` emits a typed call to `X`, of the test class or of `MemberType`, with the attribute's arguments each cast to its parameter type. `X` returns `IEnumerable<(T1, T2, ...)>` or `IAsyncEnumerable<...>`. Rows are expanded at discovery and use the stable-key or explicit deterministic-replay identity contract above.
 - Any attribute implementing `ITestDataSource` works the same way.
 - A source that yields zero rows fails the test. It does not pass silently.
