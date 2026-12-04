@@ -19,7 +19,7 @@ internal static class GeneratorHarness
         "TestScope.cs", "TestContainer.cs", "ContainerAttribute.cs", "ExtensionPoints.cs", "TestRunner.cs", "TestOutput.cs",
         "RowAttribute.cs", "ValuesAttribute.cs", "NameFormatter.cs", "DataSource.cs", "TraitAttribute.cs", "CultureAttribute.cs", "Skip.cs", "SkipWhenAttribute.cs", "SkipConditions.cs",
         "TimeLimitAttribute.cs", "TimeLimit.cs", "RetryAttribute.cs", "RepeatAttribute.cs", "TestAttempts.cs", "Fixtures.cs", "Pools.cs",
-        "FailureRecord.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs",
+        "FailureRecord.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "HttpExchange.cs",
     ];
 
     /// <summary>The files of src/VerificationGlue.Tests.DependencyInjection.</summary>

@@ -24,6 +24,7 @@ app.MapPost("/quotes/{id:int}/accept", (int id, QuoteStore quotes, TimeProvider 
     quotes.Find(id) is not { } quote ? Results.NotFound()
     : time.GetUtcNow() > quote.Expires ? Results.StatusCode(StatusCodes.Status410Gone)
     : Results.Ok(quote));
+app.MapGet("/fail", string () => throw new InvalidOperationException("The app failed the request."));
 app.MapControllers();
 
 app.Run();

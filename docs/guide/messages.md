@@ -1202,13 +1202,14 @@ A record has fixed sections in a fixed order, so a coding agent can read it as d
 | `params` | The test method's parameters, then the class constructor's. A service from a project the test project references is marked `(under test)` with the folder of that project. |
 | `mocks` | Each `[Mock]` parameter: each member it received calls on, and each call with its arguments and what it returned or threw |
 | `fakes` | Each service that a `[Fake<TService>]` parameter replaced. A `TimeProvider` shows its current time. |
+| `http` | In an app test of `VerificationGlue.Tests.AspNetCore`, each request the test's `HttpClient` sent: its method, path and query, and status, then the content type and the start of the request body and the response body |
 | `cut` | The sections left out when the record reached 120 lines |
 | `rerun` | The command that runs this test again |
 | `hint` | One line of advice |
 
 Paths are relative to the record root, the MSBuild property `VerificationGlueRecordRoot`. It defaults to the nearest folder above the test project that holds a `.git` entry.
 
-The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. Each cut says what it left out. When anything was cut, the hint names the command that prints the whole record. That command and the `tracked` and `class` sections are not built yet.
+The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. The `http` section shows the latest 3 requests and 200 characters of each body. Each cut says what it left out. When anything was cut, the hint names the command that prints the whole record. That command and the `tracked` and `class` sections are not built yet.
 
 A test that fails and then passes on a `[Retry]` attempt gets no `FAILED` record. The terminal prints its failed attempt as `failed (try 1)`, and that record starts with `RETRIED`, because the attempt is not the test's result.
 
@@ -1286,4 +1287,48 @@ FAILED  An_empty_cart_cannot_be_ordered
 ```
 <!-- endRecord -->
 
-Both records are the real output of [`samples/FailureRecords`](../../samples/FailureRecords), whose tests fail on purpose. `test/Docs.Specs/FailureRecordPageSpecs.cs` runs them and fails when this page differs from a fresh run.
+### The requests of an app test
+
+An app test's `HttpClient` records each request it sends. The `http` section lists them. Here the app returned a `Location` that names `/order/1` and not `/orders/1`:
+
+<!-- snippet: record-http -->
+<a id='snippet-record-http'></a>
+```cs
+[WebApp<OrdersApiEntry>]
+public partial class OrderApiTests
+{
+    [VerifyTest]
+    public async Task A_new_order_can_be_read_at_its_location(HttpClient client)
+    {
+        var created = await client.PostAsJsonAsync("/orders", new { Prices = new[] { 10, 20 } });
+        var read = await client.GetAsync(created.Headers.Location);
+
+        Verify(read.StatusCode == HttpStatusCode.OK);
+    }
+}
+```
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderApiTests.cs#L12-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-http' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- record: A_new_order_can_be_read_at_its_location -->
+```text
+FAILED  A_new_order_can_be_read_at_its_location
+  check     Verify(read.StatusCode == HttpStatusCode.OK)
+  at        samples/FailureRecords/Orders.Tests/OrderApiTests.cs:22
+  detail    read.StatusCode → NotFound
+            read            → StatusCode: 404, ReasonPhrase: 'Not Found', Version: 1.1, Content: System.Net.Http.StreamContent, Headers:
+            {
+            }
+  params    client = HttpClient
+  http      1  POST /orders  201 Created
+              request   application/json; charset=utf-8  {"prices":[10,20]}
+              response  application/json; charset=utf-8  {"id":1,"total":30}
+            2  GET /order/1  404 Not Found
+  rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderApiTests.A_new_order_can_be_read_at_its_location(System.Net.Http.HttpClient)"
+  hint      add Track(...) for a local you want to see here
+```
+<!-- endRecord -->
+
+The record reads the bodies only when the test failed, so a test that passes pays one list entry for each request. A body that the test disposed, or read as a stream, can then no longer be read, and the line says `(not read: the content was disposed)` or gives the reason. `GetFromJsonAsync` and `GetStringAsync` dispose their response. To see a response body in the record, send the request with `GetAsync` or `PostAsJsonAsync` and read the body from the response. A request that threw shows `threw` and the exception in place of the status.
+
+The records are the real output of [`samples/FailureRecords`](../../samples/FailureRecords), whose tests fail on purpose. `test/Docs.Specs/FailureRecordPageSpecs.cs` runs them and fails when this page differs from a fresh run.

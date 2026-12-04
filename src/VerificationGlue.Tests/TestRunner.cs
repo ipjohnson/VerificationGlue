@@ -192,8 +192,8 @@ internal sealed class TestRunner
             }
         }
 
-        // The record reads the parameters, mocks and fakes before the scope and the container are disposed.
-        var record = failures.Exists(failure => failure is not SkipException) && context is not null ? FailureRecord.Read(context, attempt, run!.IsStillRunning) : null;
+        // The record reads the parameters, mocks, fakes and requests before the scope and the container are disposed.
+        var record = failures.Exists(failure => failure is not SkipException) && context is not null ? await FailureRecord.ReadAsync(context, attempt, run!.IsStillRunning) : null;
 
         if (scope is not null)
         {
@@ -272,7 +272,7 @@ internal sealed class TestRunner
         failures.RemoveAll(failure => failure is SkipException);
         if (failures.Count > 0 && record is null && context is not null)
         {
-            record = FailureRecord.Read(context, attempt, run!.IsStillRunning);
+            record = await FailureRecord.ReadAsync(context, attempt, run!.IsStillRunning);
         }
 
         return new TestOutcome(failures, output, failures.Count == 0 ? skip?.Reason : null)
