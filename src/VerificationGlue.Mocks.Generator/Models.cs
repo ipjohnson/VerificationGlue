@@ -64,12 +64,24 @@ internal sealed record TypeParameterModel(
     EquatableArray<ITypeDefinition> Types,
     bool HasConstructor);
 
+/// <summary>A parameter of a mocked member, an indexer, a constructor or an event's delegate.</summary>
+/// <param name="SpanItem">
+/// The item type T when the parameter is a <c>Span&lt;T&gt;</c> or <c>ReadOnlySpan&lt;T&gt;</c>, or null.
+/// The generated member passes such an argument to the adapter as a copy in a <c>T[]</c>.
+/// </param>
+/// <param name="IsWritableSpan">True for a <c>Span&lt;T&gt;</c>, whose copy the generated member writes back after the call.</param>
 internal sealed record ParameterModel(
     string Name,
     ITypeDefinition Type,
     ParameterModifier Modifier,
     bool IsParams,
-    bool IsScoped);
+    bool IsScoped,
+    ITypeDefinition? SpanItem = null,
+    bool IsWritableSpan = false)
+{
+    /// <summary>The type the argument has in the argument array: <c>T[]</c> for a span, and <see cref="Type"/> otherwise.</summary>
+    public ITypeDefinition BoxedType => SpanItem?.MakeArray() ?? Type;
+}
 
 /// <summary>
 /// One interface member, or one member a class mock overrides. <see cref="Unsupported"/> holds the
@@ -79,6 +91,8 @@ internal sealed record ParameterModel(
 /// <see cref="MockReturn"/> is the return type when a recursive mock could stand for it, and
 /// <see cref="ReturnsMock"/> is true when the generated member returns one. <see cref="AutoValue"/> is
 /// set when an unconfigured call returns an empty array or collection instead of <c>default</c>.
+/// <see cref="SpanItem"/> is the item type T when the return or property type is a <c>Span&lt;T&gt;</c>
+/// or <c>ReadOnlySpan&lt;T&gt;</c>, which the adapter answers with a <c>T[]</c>.
 /// </summary>
 /// <remarks>
 /// For a class mock, <see cref="Interface"/> is the class that declares the member, and
@@ -106,7 +120,12 @@ internal sealed record MockMemberModel(
     MockReturnModel? MockReturn = null,
     bool ReturnsMock = false,
     AutoValueModel? AutoValue = null,
-    OverrideModel? Override = null);
+    OverrideModel? Override = null,
+    ITypeDefinition? SpanItem = null)
+{
+    /// <summary>The type the adapter answers with: <c>T[]</c> for a span, and <see cref="Type"/> otherwise.</summary>
+    public ITypeDefinition? BoxedType => SpanItem?.MakeArray() ?? Type;
+}
 
 /// <summary>What the override of a class member needs.</summary>
 /// <param name="Access">The accessibility the override repeats, such as <c>public</c> or <c>protected internal</c>.</param>

@@ -1,7 +1,7 @@
 // case: mocks-shape-0019
 // layer: shape
 // origin: mocks.md, Class mocks: the members a class mock overrides and the constructors it repeats
-// expect: VGM0003
+// expect: pass
 // library: Libraries/Friend.cs
 
 using System;
@@ -97,7 +97,7 @@ public abstract class Everything
 
     public virtual IReadOnlyList<int> Ids() => [];
 
-    // VGM0003: a ref struct cannot go into the argument array, so the override throws.
+    // The override passes a copy of the span to the adapter, and the base member gets the caller's span.
     public virtual int Parse(ReadOnlySpan<char> text) => text.Length;
 
     protected abstract int ProtectedAbstract(int value);

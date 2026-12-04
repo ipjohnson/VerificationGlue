@@ -102,7 +102,7 @@ compiled	Azure.Core	Azure.Core.Extensions.IAzureClientFactoryBuilder
 compiled	Azure.Core	Azure.Core.Extensions.IAzureClientFactoryBuilderWithConfiguration<TConfiguration>
 compiled	Azure.Core	Azure.Core.Extensions.IAzureClientFactoryBuilderWithCredential
 compiled	Azure.Core	Azure.Core.Serialization.IMemberNameConverter
-compiled with VGM0003	BCL	System.Buffers.IBufferWriter<T>
+compiled	BCL	System.Buffers.IBufferWriter<T>
 compiled	BCL	System.Buffers.IMemoryOwner<T>
 compiled	BCL	System.Buffers.IPinnable
 compiled	BCL	System.Collections.Concurrent.IProducerConsumerCollection<T>
@@ -238,9 +238,9 @@ compiled	BCL	System.IObserver<T>
 refused	BCL	System.IParsable<TSelf>
 compiled	BCL	System.IProgress<T>
 compiled	BCL	System.IServiceProvider
-compiled with VGM0003	BCL	System.ISpanFormattable
+compiled	BCL	System.ISpanFormattable
 refused	BCL	System.ISpanParsable<TSelf>
-compiled with VGM0003	BCL	System.IUtf8SpanFormattable
+compiled	BCL	System.IUtf8SpanFormattable
 refused	BCL	System.IUtf8SpanParsable<TSelf>
 compiled	BCL	System.Linq.Expressions.IArgumentProvider
 compiled	BCL	System.Linq.Expressions.IDynamicExpression

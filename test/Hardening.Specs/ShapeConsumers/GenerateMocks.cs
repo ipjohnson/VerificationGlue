@@ -46,6 +46,8 @@ using VerificationGlue.Mocks;
 [assembly: GenerateMock(typeof(Friend.IPartlyInternal))]
 [assembly: GenerateMock(typeof(Friend.IInternalDefault))]
 [assembly: GenerateMock(typeof(Shapes.RefStruct.ISpans))]
+[assembly: GenerateMock(typeof(Shapes.RefStruct.ISpansOf<int>))]
+[assembly: GenerateMock(typeof(Shapes.RefStruct.IRefStructs))]
 [assembly: GenerateMock(typeof(Shapes.Pointers.IPointers))]
 #pragma warning restore CS0618
 #pragma warning restore VGM0003

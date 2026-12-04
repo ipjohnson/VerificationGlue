@@ -303,7 +303,7 @@ internal static class MockEmitter
         var call = Call(member, member.Name, typeArguments, "__args");
         var writeBacks = member.Parameters
             .Select((parameter, index) => (parameter, index))
-            .Where(pair => pair.parameter.Modifier is ParameterModifier.Ref or ParameterModifier.Out)
+            .Where(pair => pair.parameter.Modifier is ParameterModifier.Ref or ParameterModifier.Out || pair.parameter.IsWritableSpan)
             .ToList();
         var byRef = member.ReturnKind == ReturnKind.Ref ? "ref " : "";
 
@@ -342,7 +342,9 @@ internal static class MockEmitter
 
         foreach (var (parameter, index) in writeBacks)
         {
-            method.AddCode(Escape(parameter.Name) + " = (" + Render(parameter.Type) + ")__args[" + index + "]!;");
+            method.AddCode(parameter.Modifier is ParameterModifier.Ref or ParameterModifier.Out
+                ? Escape(parameter.Name) + " = (" + Render(parameter.BoxedType) + ")__args[" + index + "]!;"
+                : Render(KnownTypes.MockAdapter) + ".CopyBack(__args[" + index + "], " + Escape(parameter.Name) + ");");
         }
 
         if (member.ReturnKind != ReturnKind.Void)
@@ -364,7 +366,7 @@ internal static class MockEmitter
             : (member.ReturnKind == ReturnKind.Ref ? "ref " : "") + Call(member, getterName, "null", arguments);
         var setter = member.Unsupported != null
             ? Throw(member)
-            : $"{Adapter}.SetProperty({(member.HasGetter ? member.Id : -1)}, {member.Id + 1}, {Literal(setterName)}, {arguments}, value)";
+            : $"{Adapter}.SetProperty({(member.HasGetter ? member.Id : -1)}, {member.Id + 1}, {Literal(setterName)}, {arguments}, {Value(member)})";
 
         if (!member.HasGetter)
         {
@@ -459,7 +461,7 @@ internal static class MockEmitter
             {
                 if (details.HasBase)
                 {
-                    var setterArguments = "new object?[] { " + string.Join(", ", member.Parameters.Select(p => Escape(p.Name)).Concat(new[] { "value" })) + " }";
+                    var setterArguments = "new object?[] { " + string.Join(", ", member.Parameters.Select(ArgumentValue).Concat(new[] { Value(member) })) + " }";
                     lines.Add("        if (" + CallBase(member.Id + 1, setterName, "null", setterArguments) + ")");
                     lines.Add("        {");
                     lines.Add("            " + target + " = value;");
@@ -468,7 +470,7 @@ internal static class MockEmitter
                     lines.Add("");
                 }
 
-                lines.Add($"        {Adapter}.SetProperty({(member.HasGetter ? member.Id : -1)}, {member.Id + 1}, {Literal(setterName)}, {arguments}, value);");
+                lines.Add($"        {Adapter}.SetProperty({(member.HasGetter ? member.Id : -1)}, {member.Id + 1}, {Literal(setterName)}, {arguments}, {Value(member)});");
             }
 
             lines.Add("    }");
@@ -510,7 +512,9 @@ internal static class MockEmitter
             for (var index = 0; index < member.Parameters.Count; index++)
             {
                 var parameter = member.Parameters[index];
-                raise.AddCode($"var {parameter.Name} = ({Render(parameter.Type)})__raise[{index}]!;");
+                raise.AddCode(parameter.SpanItem != null
+                    ? $"{Render(parameter.Type)} {parameter.Name} = ({Render(parameter.BoxedType)})__raise[{index}]!;"
+                    : $"var {parameter.Name} = ({Render(parameter.Type)})__raise[{index}]!;");
                 arguments.Add(ModifierText(parameter.Modifier) + parameter.Name);
             }
 
@@ -568,9 +572,12 @@ internal static class MockEmitter
             ReturnKind.ValueTaskOfT => head + "CallValueTask<" + Render(member.AwaitedType!) + ">" + tail,
             ReturnKind.Ref => head + "CallRef<" + Render(member.Type!) + ">" + tail,
             ReturnKind.Value when member.ReturnsMock => head + "CallMock<" + Render(member.Type!) + ">" + tail,
-            _ => head + "Call<" + Render(member.Type!) + ">" + tail,
+            _ => head + "Call<" + Render(member.BoxedType!) + ">" + tail,
         };
     }
+
+    /// <summary>The value a setter passes to the adapter: a copy of a span, and the value otherwise.</summary>
+    private static string Value(MockMemberModel member) => member.SpanItem != null ? "value.ToArray()" : "value";
 
     private static string CallBase(int id, string name, string typeArguments, string arguments) =>
         $"{Adapter}.CallBase({id}, {Literal(name)}, {typeArguments}, {arguments})";
@@ -608,9 +615,14 @@ internal static class MockEmitter
             return "global::System.Array.Empty<object?>()";
         }
 
-        var items = parameters.Select(p => p.Modifier == ParameterModifier.Out ? "default(" + Render(p.Type) + ")" : Escape(p.Name));
-        return "new object?[] { " + string.Join(", ", items) + " }";
+        return "new object?[] { " + string.Join(", ", parameters.Select(ArgumentValue)) + " }";
     }
+
+    /// <summary>A parameter's item in the argument array. A span goes in as a copy in a new array.</summary>
+    private static string ArgumentValue(ParameterModel parameter) =>
+        parameter.Modifier == ParameterModifier.Out ? "default(" + Render(parameter.BoxedType) + ")" :
+        parameter.SpanItem != null ? Escape(parameter.Name) + ".ToArray()" :
+        Escape(parameter.Name);
 
     private static string Throw(MockMemberModel member) =>
         $"throw new global::System.NotSupportedException({Literal(member.Name + " cannot be mocked: " + member.Unsupported + ".")})";

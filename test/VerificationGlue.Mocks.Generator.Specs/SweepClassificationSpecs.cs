@@ -28,7 +28,7 @@ public class SweepClassificationSpecs
     {
         var changes = SweepClassifications.Compare(
             Pin(Sweep(Widget)),
-            SweepClassifications.Of(Sweep("public interface IWidget { int Size(); int Parse(System.ReadOnlySpan<char> text); }")));
+            SweepClassifications.Of(Sweep("public interface IWidget { int Size(); ref System.Span<char> Parse(); }")));
 
         Assert.Equal([new ClassificationChange("Case", "Widgets.IWidget", "compiled", "compiled with VGM0003")], changes.Regressions);
     }

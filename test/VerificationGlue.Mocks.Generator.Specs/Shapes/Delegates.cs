@@ -1,7 +1,7 @@
 // case: mocks-shape-0021
 // layer: shape
 // origin: guide, Mock a delegate: BCL and declared delegates, with by-ref, params, async and interface returns
-// expect: VGM0003
+// expect: pass
 
 using System;
 using System.Collections.Generic;
@@ -52,6 +52,6 @@ public class MockTargets
     public Collides? Collides;
     public EventHandler<int>? Changed;
 
-    // VGM0003: the ref struct cannot be boxed into the argument array, so Invoke throws.
+    // Invoke passes a copy of the span to the adapter.
     public SpanHandler? SpanHandler;
 }

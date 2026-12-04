@@ -616,10 +616,10 @@ internal sealed class MockModelBuilder
         var typeParameters = method.TypeParameters.Select(MethodTypeParameter).ToArray();
         var reserved = new HashSet<string>(method.TypeParameters.Select(t => t.Name).Concat(Locals));
         var parameters = Parameters(method.Parameters, reserved);
-        var unsupported = method.ReturnsVoid ? null : ValueProblem(method.ReturnType, "it returns");
+        var refReturn = method.ReturnsByRefReadonly ? RefReturn.RefReadonly : method.ReturnsByRef ? RefReturn.Ref : RefReturn.None;
+        var unsupported = method.ReturnsVoid ? null : ValueProblem(method.ReturnType, "it returns", refReturn != RefReturn.None);
         unsupported ??= ParameterProblem(method.Parameters);
 
-        var refReturn = method.ReturnsByRefReadonly ? RefReturn.RefReadonly : method.ReturnsByRef ? RefReturn.Ref : RefReturn.None;
         var (returnKind, awaited) = Classify(method.ReturnType, refReturn);
         var isUnsafe = HasPointer(method.ReturnType) || method.Parameters.Any(p => HasPointer(p.Type));
 
@@ -642,7 +642,8 @@ internal sealed class MockModelBuilder
             unsupported,
             "M:" + method.Name + "`" + method.Arity + "(" + ParameterKeys(method.Parameters) + ")",
             returnKind == ReturnKind.Value && unsupported == null ? MockReturn(method.ReturnType) : null,
-            AutoValue: unsupported == null ? AutoValue(method.ReturnType, returnKind) : null));
+            AutoValue: unsupported == null ? AutoValue(method.ReturnType, returnKind) : null,
+            SpanItem: unsupported == null && !method.ReturnsVoid ? ConvertSpanItem(method.ReturnType) : null));
         return null;
     }
 
@@ -660,7 +661,7 @@ internal sealed class MockModelBuilder
 
         var refReturn = property.ReturnsByRefReadonly ? RefReturn.RefReadonly : property.ReturnsByRef ? RefReturn.Ref : RefReturn.None;
         var (returnKind, awaited) = Classify(property.Type, refReturn);
-        var unsupported = ValueProblem(property.Type, "its type is");
+        var unsupported = ValueProblem(property.Type, "its type is", refReturn != RefReturn.None);
         unsupported ??= ParameterProblem(property.Parameters);
         var isUnsafe = HasPointer(property.Type) || property.Parameters.Any(p => HasPointer(p.Type));
 
@@ -683,7 +684,8 @@ internal sealed class MockModelBuilder
             unsupported,
             property.IsIndexer ? "I:" + ParameterKeys(property.Parameters) : "P:" + property.MetadataName,
             returnKind == ReturnKind.Value && unsupported == null && property.GetMethod != null ? MockReturn(property.Type) : null,
-            AutoValue: unsupported == null && property.GetMethod != null ? AutoValue(property.Type, returnKind) : null));
+            AutoValue: unsupported == null && property.GetMethod != null ? AutoValue(property.Type, returnKind) : null,
+            SpanItem: unsupported == null ? ConvertSpanItem(property.Type) : null));
         _nextId += 2;
         return null;
     }
@@ -703,7 +705,7 @@ internal sealed class MockModelBuilder
         Track(@event.Type);
         var canRaise = ParameterProblem(invoke.Parameters) == null;
         var parameters = invoke.Parameters
-            .Select((p, i) => new ParameterModel("__a" + i, _types.Convert(p.Type), Modifier(p.RefKind), false, false))
+            .Select((p, i) => new ParameterModel("__a" + i, _types.Convert(p.Type), Modifier(p.RefKind), false, false, ConvertSpanItem(p.Type), IsWritableSpan(p.Type)))
             .ToArray();
 
         Add(new MockMemberModel(
@@ -768,7 +770,9 @@ internal sealed class MockModelBuilder
                 _types.Convert(parameter.Type),
                 Modifier(parameter.RefKind),
                 parameter.IsParams,
-                parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !parameter.IsParams));
+                parameter.ScopedKind != ScopedKind.None && parameter.RefKind != RefKind.Out && !parameter.IsParams,
+                ConvertSpanItem(parameter.Type),
+                IsWritableSpan(parameter.Type)));
             index++;
         }
 
@@ -922,9 +926,19 @@ internal sealed class MockModelBuilder
         return ns is { Name: "System" };
     }
 
-    private string? ValueProblem(ITypeSymbol type, string what)
+    /// <summary>
+    /// The reason a value of <paramref name="type"/> cannot travel through the argument array, or null.
+    /// A <c>Span&lt;T&gt;</c> or <c>ReadOnlySpan&lt;T&gt;</c> travels as a copy in a <c>T[]</c>, except
+    /// when it is returned by reference.
+    /// </summary>
+    private string? ValueProblem(ITypeSymbol type, string what, bool byRef = false)
     {
-        if (IsRefLike(type))
+        if (IsRefLike(type) && byRef && SpanItem(type) != null)
+        {
+            return $"it returns the ref struct '{type.ToDisplayString(MessageFormat)}' by reference";
+        }
+
+        if (IsRefLike(type) && SpanItem(type) == null)
         {
             return $"{what} the ref struct '{type.ToDisplayString(MessageFormat)}'";
         }
@@ -949,6 +963,21 @@ internal sealed class MockModelBuilder
 
         return null;
     }
+
+    /// <summary>The item type T of a <c>System.Span&lt;T&gt;</c> or <c>System.ReadOnlySpan&lt;T&gt;</c>, or null for another type.</summary>
+    private static ITypeSymbol? SpanItem(ITypeSymbol type) =>
+        type is INamedTypeSymbol
+        {
+            MetadataName: "Span`1" or "ReadOnlySpan`1",
+            ContainingType: null,
+            ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true },
+        } named
+            ? named.TypeArguments[0]
+            : null;
+
+    private static bool IsWritableSpan(ITypeSymbol type) => SpanItem(type) != null && type.MetadataName == "Span`1";
+
+    private ITypeDefinition? ConvertSpanItem(ITypeSymbol type) => SpanItem(type) is { } item ? _types.Convert(item) : null;
 
     /// <summary>
     /// A ref struct cannot be boxed into the argument array. A type parameter that allows ref

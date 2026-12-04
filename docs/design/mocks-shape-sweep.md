@@ -38,9 +38,9 @@ The hand-written shape files in `test/VerificationGlue.Mocks.Generator.Specs/Sha
 
 | Source | Interfaces | Compiled | With VGM0003 | Refused, VGM0001 | Failed |
 |---|---|---|---|---|---|
-| BCL | 291 | 254 | 7 | 37 | 0 |
+| BCL | 291 | 254 | 4 | 37 | 0 |
 | 83 packages with assemblies of their own | 1,161 | 1,159 | 4 | 2 | 0 |
-| All | 1,452 | 1,413 | 11 | 39 | 0 |
+| All | 1,452 | 1,413 | 8 | 39 | 0 |
 
 17 of the 100 packages bring no assembly of their own. They are metapackages, analyzers, build-only packages, or packages whose assemblies the shared framework provides, which the BCL row covers. 33 of the other 83 declare no public interface.
 
@@ -51,15 +51,14 @@ The hand-written shape files in `test/VerificationGlue.Mocks.Generator.Specs/Sha
 
 ### Members that throw, reported by VGM0003
 
-These counts answer the `ref struct` question in `mocks.md`.
-
 | Reason | Members | Interfaces |
 |---|---|---|
-| A `ref struct` parameter | 7 | 6 |
-| A `ref struct` return value | 1 | 1 |
+| A `ref struct` parameter other than a span | 5 | 4 |
 | A pointer parameter, return value or property | 6 | 4 |
 
-The 8 `ref struct` members are in 7 interfaces: `ISpanFormattable`, `IUtf8SpanFormattable` and `IBufferWriter<T>` in the BCL, two unmarshaller interfaces in AWSSDK.Core, `IBufferMessage` in Google.Protobuf, and `IJsonModel<T>` in System.ClientModel. The pointer members are all in the COM marshalling interfaces of `System.Runtime.InteropServices.Marshalling`.
+The 5 `ref struct` members are in two unmarshaller interfaces in AWSSDK.Core, `IBufferMessage` in Google.Protobuf, and `IJsonModel<T>` in System.ClientModel. Each takes `Utf8JsonReader` or a protobuf context by `ref`. The pointer members are all in the COM marshalling interfaces of `System.Runtime.InteropServices.Marshalling`.
+
+Before [Span members](mocks.md#span-members), 3 more interfaces reported VGM0003: `ISpanFormattable`, `IUtf8SpanFormattable` and `IBufferWriter<T>`. Their 2 span parameter members and 1 span return value now compile without it.
 
 ## Triage
 
@@ -81,8 +80,9 @@ Each problem the sweep or the shape files found is fixed, reported by a named di
 | Static abstract members | Sweep, 38 interfaces | VGM0001 |
 | An abstract member the test project cannot see | Sweep, 1 interface | VGM0001 |
 | Pointer members in a project without `AllowUnsafeBlocks` | `PointersWithoutUnsafe.cs` | VGM0001 |
-| `ref struct` and pointer parameters, return values and properties | Sweep, 11 interfaces | VGM0003. The member throws `NotSupportedException` |
-| An event whose delegate takes a `ref struct` | `RefStruct.cs` | Unsupported. Adding and removing handlers works, and raising the event throws `NotSupportedException` |
+| `Span<T>` and `ReadOnlySpan<T>` parameters, return values, properties and event arguments | Sweep, 3 interfaces. `RefStruct.cs` | Fixed. Each span travels as a copy in an array, as [Span members](mocks.md#span-members) decides |
+| Other `ref struct` and pointer parameters, return values and properties, and a span returned by reference | Sweep, 8 interfaces. `RefStruct.cs`, `Pointers.cs` | VGM0003. The member throws `NotSupportedException` |
+| An event whose delegate takes a `ref struct` other than a span | `RefStruct.cs` | Unsupported. Adding and removing handlers works, and raising the event throws `NotSupportedException` |
 | An open generic interface whose type parameter has `allows ref struct` | `Constraints.cs` | Unsupported for `ref struct` type arguments. The mock class drops the anti-constraint so it can box its arguments. A mock of the interface closed over a `ref struct` reports VGM0003 on each member that uses it |
 | A type nested in a generic type, whose type arguments come from an extern-aliased assembly | Review of `TypeConversion` | VGM0001 with its own reason, as `CD-10` of [hardening.md](hardening.md#contract-decisions) decides. The mocked type and any type its members name are checked. `ExternAliasNested.cs` |
 

@@ -77,9 +77,40 @@ public class ShapeSpecs
 
         Assert.Contains("public bool Invoke(string text, ref int position, out int value, in global::System.DateTime at)", outcomes["Shapes.Delegates.TryRead"].Source);
         Assert.Contains("CallMock<global::Shapes.Delegates.IService?>", outcomes["Shapes.Delegates.Resolve"].Source);
+        Assert.Empty(outcomes["Shapes.Delegates.SpanHandler"].Diagnostics);
+        Assert.Contains("new object?[] { text.ToArray() }", outcomes["Shapes.Delegates.SpanHandler"].Source);
+    }
+
+    [VerifyTest]
+    public void Span_members_pass_copies_and_other_ref_structs_report_VGM0003()
+    {
+        var outcomes = ShapeCase.Load("RefStruct.cs").Compile().Outcomes.ToDictionary(o => o.TypeName);
+
+        foreach (var name in new[] { "Shapes.RefStruct.ISpans", "Shapes.RefStruct.ISpansOf<T>", "Shapes.RefStruct.ISpansOf<int>", "Shapes.RefStruct.SpanHandler", "Shapes.RefStruct.BufferHandler" })
+        {
+            Assert.Empty(outcomes[name].Diagnostics);
+        }
+
+        var spans = outcomes["Shapes.RefStruct.ISpans"].Source!;
+        Assert.Contains("var __args = new object?[] { destination.ToArray(), default(int) };", spans);
+        Assert.Contains("global::VerificationGlue.Mocks.MockAdapter.CopyBack(__args[0], destination);", spans);
+        Assert.Contains("return this._adapter.Call<byte[]>(1, \"Buffer\", null, __args);", spans);
+        Assert.Contains("global::VerificationGlue.Mocks.MockAdapter.CopyBack(__args[1], numbers);", spans);
+        Assert.Contains("window = (int[])__args[2]!;", spans);
+        Assert.Contains("name = (char[])__args[3]!;", spans);
+        Assert.Contains("SetProperty(5, 6, \"set_Window\", global::System.Array.Empty<object?>(), value.ToArray())", spans);
+        Assert.Contains("global::System.ReadOnlySpan<char> __a0 = (char[])__raise[0]!;", spans);
+        Assert.Contains("public global::VerificationGlue.Mocks.MockSetup<int> Parse(global::VerificationGlue.Mocks.SpanArg<char> text)", spans);
+        Assert.Contains("public global::VerificationGlue.Mocks.MockSetup<byte[]> Buffer(global::VerificationGlue.Mocks.Arg<int> size)", spans);
+        Assert.Contains("public global::VerificationGlue.Mocks.CallCount First<T>(global::VerificationGlue.Mocks.SpanArg<T> items)", spans);
+
         Assert.Equal(
-            "'Shapes.Delegates.SpanHandler.Invoke' cannot be mocked: parameter 'text' is the ref struct 'System.ReadOnlySpan<char>'. The generated member throws NotSupportedException.",
-            Assert.Single(outcomes["Shapes.Delegates.SpanHandler"].Diagnostics).Message);
+            [
+                "'Shapes.RefStruct.IRefStructs.Read' cannot be mocked: parameter 'cursor' is the ref struct 'Shapes.RefStruct.Cursor'. The generated member throws NotSupportedException.",
+                "'Shapes.RefStruct.IRefStructs.Current' cannot be mocked: its type is the ref struct 'Shapes.RefStruct.Cursor'. The generated member throws NotSupportedException.",
+                "'Shapes.RefStruct.IRefStructs.Slot' cannot be mocked: it returns the ref struct 'System.Span<int>' by reference. The generated member throws NotSupportedException.",
+            ],
+            outcomes["Shapes.RefStruct.IRefStructs"].Diagnostics.Select(d => d.Message));
     }
 
     [VerifyTest]
@@ -101,9 +132,9 @@ public class ShapeSpecs
         Assert.DoesNotContain("Static", everything);
         Assert.DoesNotContain("(ref int counter)", everything);
         Assert.Contains("public Shapes_Classes_Everything_Mock(in global::System.DateTime when, ref readonly int count)", everything);
-        Assert.Equal(
-            "'Shapes.Classes.Everything.Parse' cannot be mocked: parameter 'text' is the ref struct 'System.ReadOnlySpan<char>'. The generated member throws NotSupportedException.",
-            Assert.Single(outcomes["Shapes.Classes.Everything"].Diagnostics).Message);
+        Assert.Empty(outcomes["Shapes.Classes.Everything"].Diagnostics);
+        Assert.Contains("public override int Parse(global::System.ReadOnlySpan<char> text)", everything);
+        Assert.Contains("return base.Parse(text);", everything);
 
         var middle = outcomes["Shapes.Classes.Middle"].Source!;
         Assert.Contains("public override int Overridden()", middle);

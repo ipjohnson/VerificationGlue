@@ -7,7 +7,8 @@ namespace VerificationGlue.Mocks.Generator;
 
 /// <summary>
 /// Writes the typed setup surface of one mock: a <c>_Setup</c> class and a <c>_Calls</c> class
-/// with one member per mocked member, each taking <c>Arg&lt;T&gt;</c> for each parameter, and the
+/// with one member per mocked member, each taking <c>Arg&lt;T&gt;</c> for each parameter, or
+/// <c>SpanArg&lt;T&gt;</c> for a <c>Span&lt;T&gt;</c> or <c>ReadOnlySpan&lt;T&gt;</c>, and the
 /// <c>Setup()</c> and <c>Calls()</c> extension methods. The extension methods are in the
 /// <c>VerificationGlue.Mocks</c> namespace, which a test imports for <c>Mock.Of</c>.
 /// </summary>
@@ -113,8 +114,8 @@ internal static class SurfaceEmitter
         }
         else
         {
-            call = Adapter.CallGeneric("SetupCall", new[] { member.Type! }, callArguments);
-            result = KnownTypes.MockSetupOf(member.Type!);
+            call = Adapter.CallGeneric("SetupCall", new[] { member.BoxedType! }, callArguments);
+            result = KnownTypes.MockSetupOf(member.BoxedType!);
         }
 
         var definition = new ExpressionBodiedMember(member.Kind, MockEmitter.Escape(member.Name), call);
@@ -126,7 +127,9 @@ internal static class SurfaceEmitter
 
         foreach (var parameter in member.Parameters)
         {
-            definition.AddParameter(KnownTypes.ArgOf(parameter.Type), MockEmitter.Escape(parameter.Name));
+            definition.AddParameter(
+                parameter.SpanItem is { } item ? KnownTypes.SpanArgOf(item) : KnownTypes.ArgOf(parameter.Type),
+                MockEmitter.Escape(parameter.Name));
         }
 
         definition.WhereStatement = new ConstraintLines(member.TypeParameters

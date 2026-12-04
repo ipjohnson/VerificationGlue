@@ -29,9 +29,11 @@ public class MockAnalyzerSpecs
             static abstract TSelf Create();
         }
 
+        public ref struct Cursor { }
+
         public interface IReader
         {
-            int Read(Span<byte> buffer);
+            int Read(Cursor buffer);
         }
 
         public interface IRepository<T>
@@ -291,7 +293,7 @@ public class MockAnalyzerSpecs
             """);
 
         Assert.Equal(
-            ["VGM0003 line 5 'Mock.Of<IReader>()': 'IReader.Read' cannot be mocked: parameter 'buffer' is the ref struct 'System.Span<byte>'. The generated member throws NotSupportedException."],
+            ["VGM0003 line 5 'Mock.Of<IReader>()': 'IReader.Read' cannot be mocked: parameter 'buffer' is the ref struct 'Cursor'. The generated member throws NotSupportedException."],
             diagnostics);
     }
 
@@ -554,7 +556,7 @@ public class MockAnalyzerSpecs
                 "VGM0001 line 5 'Mock.Of<ICalculator, Service>()': 'ICalculator, Service' cannot be mocked: one mock of several types implements only interfaces, and 'Service' is a class",
                 "VGM0001 line 6 'Mock.Of<Func<int>, ICalculator>()': 'System.Func<int>, ICalculator' cannot be mocked: one mock of several types implements only interfaces, and 'System.Func<int>' is a delegate",
                 "VGM0001 line 7 'Mock.Of<ICalculator, Sealed>()': 'Sealed' cannot be mocked: it is a sealed class, so the mock cannot derive from it",
-                "VGM0003 line 8 'Mock.Of<ICalculator, IReader>()': 'IReader.Read' cannot be mocked: parameter 'buffer' is the ref struct 'System.Span<byte>'. The generated member throws NotSupportedException.",
+                "VGM0003 line 8 'Mock.Of<ICalculator, IReader>()': 'IReader.Read' cannot be mocked: parameter 'buffer' is the ref struct 'Cursor'. The generated member throws NotSupportedException.",
             ],
             diagnostics);
     }
