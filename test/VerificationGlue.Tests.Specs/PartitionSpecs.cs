@@ -148,7 +148,7 @@ public class PartitionSpecs
         {
             var result = Fixture.Run("--list-tests", "--partition", $"{index}/3");
             Assert.True(result.ExitCode == 0, result.Output);
-            return Regex.Match(result.Output, $@"^Partition {index}/3 runs (\d+) of (\d+) units with (\d+) of (\d+) tests\. The largest unit has (\d+) class(es)? and (\d+) tests?\.$", RegexOptions.Multiline);
+            return Regex.Match(result.Output.Replace("\r\n", "\n"), $@"^Partition {index}/3 runs (\d+) of (\d+) units with (\d+) of (\d+) tests\. The largest unit has (\d+) class(es)? and (\d+) tests?\.$", RegexOptions.Multiline);
         }).ToArray();
 
         Assert.All(lines, line => Assert.True(line.Success));
