@@ -117,7 +117,7 @@ Assert.Same(answer, typed.Echo(new[] { 1, 2 }));
 Assert.Same(answer, classic.Echo(values));
 Assert.NotSame(answer, classic.Echo(new[] { 1, 2 }));
 ```
-<sup><a href='/test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs#L227-L239' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-typed-arg-is-value' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs#L231-L243' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-array-typed-arg-is-value' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The two `Is(value)` forms disagree. Use a predicate instead of either form until the follow-up below settles it.

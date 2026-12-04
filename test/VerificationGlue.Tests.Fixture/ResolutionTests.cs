@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -42,7 +42,7 @@ public sealed partial class ConstructorChoiceTests
     private ConstructorChoiceTests(OrderService service, Database database, IClock clock) => _chosen = "three";
 
     [VerifyTest]
-    public void Uses_the_accessible_constructor_with_the_most_parameters() => Verify(_chosen == "two: True, True");
+    public void Uses_the_accessible_constructor_with_the_most_parameters() => _chosen.Should().Be("two: True, True");
 }
 
 public partial class CancellationTests
@@ -51,7 +51,7 @@ public partial class CancellationTests
     [VerifyTest]
     public async Task Waits_for_the_run_to_be_cancelled(CancellationToken token, TestContext context)
     {
-        Verify(token == context.CancellationToken);
+        token.Should().Be(context.CancellationToken);
         if (Environment.GetEnvironmentVariable("VG_FIXTURE_HANG") is null)
         {
             return;
@@ -74,5 +74,5 @@ public partial class CancellationTests
 public partial class OverrideOwnershipTests
 {
     [VerifyTest]
-    public void Override_is_left_to_its_owner(OrderService service) => Verify(service.Clock is OwnedClock);
+    public void Override_is_left_to_its_owner(OrderService service) => service.Clock.Should().BeOfType<OwnedClock>();
 }

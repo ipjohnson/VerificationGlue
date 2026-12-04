@@ -10,9 +10,9 @@ public class FakeParameterSpecs
 {
     private const string Tests = """
         using Microsoft.Extensions.DependencyInjection;
+        using VerificationGlue.Fluent;
         using VerificationGlue.Mocks;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Microsoft.Extensions.DependencyInjection
         {
@@ -108,43 +108,45 @@ public class FakeParameterSpecs
                 {
                     clock.Now = new DateTime(2026, 11, 17);
 
-                    Verify(ReferenceEquals(sut.Clock, clock));
-                    Verify(ReferenceEquals(resolved, clock));
-                    Verify(ReferenceEquals(context.Services!.GetService(typeof(IClock)), clock));
-                    Verify(sut.Stamp() == new DateTime(2026, 11, 17));
+                    sut.Clock.Should().BeSameAs(clock);
+                    resolved.Should().BeSameAs(clock);
+                    context.Services!.GetService(typeof(IClock)).Should().BeSameAs(clock);
+                    sut.Stamp().Should().Be(new DateTime(2026, 11, 17));
                 }
 
                 [VerifyTest]
                 public void The_parameter_says_it_is_a_fake([Fake<IClock>] FixedClock clock, TestContext context)
                 {
-                    Verify(context.Parameters[0].IsFake);
-                    Verify(!context.Parameters[0].IsMock);
-                    Verify(context.Parameters[0].FakeService == typeof(IClock));
-                    Verify(context.Scope.Overrides.Single().ServiceType == typeof(IClock));
+                    context.Parameters[0].IsFake.Should().BeTrue();
+                    context.Parameters[0].IsMock.Should().BeFalse();
+                    context.Parameters[0].FakeService.Should().Be(typeof(IClock));
+                    context.Scope.Overrides.Single().ServiceType.Should().Be(typeof(IClock));
                 }
 
                 [VerifyTest]
                 public void Two_parameters_share_one_fake([Fake<IClock>] FixedClock first, [Fake<IClock>] FixedClock second) =>
-                    Verify(ReferenceEquals(first, second));
+                    first.Should().BeSameAs(second);
 
                 [VerifyTest]
                 public void A_keyed_fake_is_registered_under_its_key([Fake<IClock>][FromKeyedServices("backup")] FixedClock clock, IClock unkeyed, TestContext context)
                 {
-                    Verify(ReferenceEquals(unkeyed, ShopBootstrap.Clock));
-                    Verify(context.Scope.Overrides.Single() is { ServiceType: var type, Key: "backup" } && type == typeof(IClock));
+                    unkeyed.Should().BeSameAs(ShopBootstrap.Clock);
+                    var entry = context.Scope.Overrides.Single();
+                    entry.ServiceType.Should().Be(typeof(IClock));
+                    entry.Key.Should().Be("backup");
                 }
 
                 [VerifyTest]
-                public void Uses_a_fake([Fake<IClock>] DisposableClock clock) => Verify(!clock.Disposed);
+                public void Uses_a_fake([Fake<IClock>] DisposableClock clock) => clock.Disposed.Should().BeFalse();
 
                 [VerifyTest]
-                public void The_last_fake_is_disposed() => Verify(DisposableClock.Last is { Disposed: true });
+                public void The_last_fake_is_disposed() => (DisposableClock.Last?.Disposed).Should().BeTrue();
 
                 [VerifyTest]
-                public void A_fake_constructor_throws([Fake<IClock>] BrokenClock clock) => Verify(clock is not null);
+                public void A_fake_constructor_throws([Fake<IClock>] BrokenClock clock) => clock.Should().NotBeNull();
 
                 [VerifyTest]
-                public void A_mock_and_a_fake_of_one_service([Mock] IClock mock, [Fake<IClock>] FixedClock fake) => Verify(mock is not null);
+                public void A_mock_and_a_fake_of_one_service([Mock] IClock mock, [Fake<IClock>] FixedClock fake) => mock.Should().NotBeNull();
             }
 
             [Container<ShopBootstrap>(Scope = ContainerScope.Class)]
@@ -152,7 +154,7 @@ public class FakeParameterSpecs
             {
                 [VerifyTest]
                 public void A_child_of_a_shared_container_returns_the_fake([Fake<IClock>] FixedClock clock, OrderService sut) =>
-                    Verify(ReferenceEquals(sut.Clock, clock));
+                    sut.Clock.Should().BeSameAs(clock);
             }
 
             public sealed partial class ConstructorTests([Fake<IClock>] FixedClock clock, OrderService sut)
@@ -160,8 +162,8 @@ public class FakeParameterSpecs
                 [VerifyTest]
                 public void The_class_under_test_gets_the_fake_without_a_container([Fake<IClock>] FixedClock same)
                 {
-                    Verify(ReferenceEquals(clock, same));
-                    Verify(ReferenceEquals(sut.Clock, clock));
+                    clock.Should().BeSameAs(same);
+                    sut.Clock.Should().BeSameAs(clock);
                 }
             }
         }

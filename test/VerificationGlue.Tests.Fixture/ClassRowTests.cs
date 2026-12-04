@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -18,7 +18,7 @@ public partial class ClassRowTests(string database)
     public void Saves_an_order() => Ran(nameof(Saves_an_order));
 
     [VerifyTest]
-    public void Loads_an_order() => Verify(!(Ran(nameof(Loads_an_order)) == 1 && s_failFirst && database == "Postgres"));
+    public void Loads_an_order() => (Ran(nameof(Loads_an_order)) == 1 && s_failFirst && database == "Postgres").Should().BeFalse();
 
     private int Ran(string test)
     {

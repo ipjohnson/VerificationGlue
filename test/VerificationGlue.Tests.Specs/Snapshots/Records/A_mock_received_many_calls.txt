@@ -1,7 +1,8 @@
 FAILED  A_mock_received_many_calls
-  check     Verify(rates is null)
+  check     rates.Should().BeNull()
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:61
-  detail    rates → VerificationGlue.Mocks.Generated.FixtureLedger_IRates_Mock
+  actual    rates = VerificationGlue.Mocks.Generated.FixtureLedger_IRates_Mock
+  expected  null
   params    ledger = Ledger (under test)    project test/VerificationGlue.Tests.FixtureLedger
             rates = mock of IRates
   mocks     rates  IRates.RateOf  6 calls

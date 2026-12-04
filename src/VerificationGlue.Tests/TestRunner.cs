@@ -276,7 +276,9 @@ internal sealed class TestRunner
         }
 
         // The record reads the parameters, mocks, fakes and requests before the scope and the container are disposed.
-        var record = failures.Exists(failure => failure is not SkipException) && context is not null ? await FailureRecord.ReadAsync(context, attempt, run!.IsStillRunning) : null;
+        // A failed fluent check is still in the checks scope, which ends after them.
+        var failed = failures.Exists(failure => failure is not SkipException) || checks.Failures.Count > 0;
+        var record = failed && context is not null ? await FailureRecord.ReadAsync(context, attempt, run!.IsStillRunning) : null;
 
         if (scope is not null)
         {

@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -114,7 +114,7 @@ public partial class FileTests
                 Log.Write($"AddFile after the end: {failure.GetType().Name}: {failure.Message}");
             }
         });
-        Verify(File.Exists(path));
+        File.Exists(path).Should().BeTrue();
     }
 
     [VerifyTest]

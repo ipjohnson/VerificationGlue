@@ -1,7 +1,7 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -13,15 +13,15 @@ public partial class TestContainerTests
     {
         Log.Write($"Mock_reaches_the_test_scoped_service used database {database.Id}");
         clock.Now.Returns(new DateTime(2026, 11, 17));
-        Verify(ReferenceEquals(service.Clock, clock));
-        Verify(service.Clock.Now.Year == 2026);
+        service.Clock.Should().BeSameAs(clock);
+        service.Clock.Now.Year.Should().Be(2026);
     }
 
     [VerifyTest]
     public void Service_without_a_mock_gets_the_registered_clock(OrderService service, Database database)
     {
         Log.Write($"Service_without_a_mock_gets_the_registered_clock used database {database.Id}");
-        Verify(service.Clock is SystemClock);
+        service.Clock.Should().BeOfType<SystemClock>();
     }
 }
 
@@ -33,14 +33,14 @@ public partial class ClassContainerTests
     public void Mock_reaches_the_class_scoped_service([Mock] IClock clock, OrderService service, Database database)
     {
         Log.Write($"Mock_reaches_the_class_scoped_service used database {database.Id}");
-        Verify(ReferenceEquals(service.Clock, clock));
+        service.Clock.Should().BeSameAs(clock);
     }
 
     [VerifyTest]
     public void Next_test_shares_the_class_database(OrderService service, Database database)
     {
         Log.Write($"Next_test_shares_the_class_database used database {database.Id}");
-        Verify(service.Clock is SystemClock);
+        service.Clock.Should().BeOfType<SystemClock>();
     }
 }
 
@@ -51,7 +51,7 @@ public partial class AssemblyContainerTests
     public void Mock_reaches_the_assembly_scoped_service([Mock] IClock clock, OrderService service, Database database)
     {
         Log.Write($"Mock_reaches_the_assembly_scoped_service used database {database.Id}");
-        Verify(ReferenceEquals(service.Clock, clock));
+        service.Clock.Should().BeSameAs(clock);
     }
 }
 
@@ -62,7 +62,7 @@ public partial class OtherAssemblyContainerTests
     public void Other_class_shares_the_assembly_database(OrderService service, Database database)
     {
         Log.Write($"Other_class_shares_the_assembly_database used database {database.Id}");
-        Verify(service.Clock is SystemClock);
+        service.Clock.Should().BeOfType<SystemClock>();
     }
 }
 
@@ -71,7 +71,7 @@ public partial class OtherAssemblyContainerTests
 public partial class ListenerOverrideTests
 {
     [VerifyTest]
-    public void Listener_override_reaches_the_service(OrderService service) => Verify(service.Clock is FixedClock);
+    public void Listener_override_reaches_the_service(OrderService service) => service.Clock.Should().BeOfType<FixedClock>();
 }
 
 [Container<PlainBootstrap>(Scope = ContainerScope.Class)]
@@ -87,11 +87,15 @@ public partial class ParameterTests
 {
     [VerifyTest]
     [Provide("method")]
-    public void Narrowest_provider_wins(string fromMethod, [Provide("parameter")] string fromParameter, int count = 7) =>
-        Verify(fromMethod == "method" && fromParameter == "parameter" && count == 7);
+    public void Narrowest_provider_wins(string fromMethod, [Provide("parameter")] string fromParameter, int count = 7)
+    {
+        fromMethod.Should().Be("method");
+        fromParameter.Should().Be("parameter");
+        count.Should().Be(7);
+    }
 
     [VerifyTest]
-    public void Class_provider_supplies_the_parameter(string fromClass) => Verify(fromClass == "class");
+    public void Class_provider_supplies_the_parameter(string fromClass) => fromClass.Should().Be("class");
 }
 
 /// <summary>The runner creates this class, with constructor arguments from the container and a mock.</summary>
@@ -99,8 +103,11 @@ public partial class ParameterTests
 public sealed partial class RunnerOwnedTests([Mock] IClock clock, OrderService service) : IDisposable
 {
     [VerifyTest]
-    public void Constructor_gets_the_mock_and_the_service([Mock] IClock sameClock) =>
-        Verify(ReferenceEquals(service.Clock, clock) && ReferenceEquals(sameClock, clock));
+    public void Constructor_gets_the_mock_and_the_service([Mock] IClock sameClock)
+    {
+        service.Clock.Should().BeSameAs(clock);
+        sameClock.Should().BeSameAs(clock);
+    }
 
     public void Dispose() => Log.Write("runner-owned instance disposed");
 }
@@ -110,7 +117,7 @@ public sealed partial class RunnerOwnedTests([Mock] IClock clock, OrderService s
 public sealed partial class ContainerOwnedTests(Database database) : IDisposable
 {
     [VerifyTest]
-    public void Is_created_by_the_container() => Verify(database.Id > 0);
+    public void Is_created_by_the_container() => database.Id.Should().BePositive();
 
     public void Dispose() => Log.Write("container-owned instance disposed");
 }
@@ -149,7 +156,7 @@ public sealed partial class AsyncSetupTests : IAsyncInitializer, IAsyncDisposabl
     public void Runs_after_its_async_setup(OrderService service)
     {
         Log.Write("Runs_after_its_async_setup ran");
-        Verify(_initialized);
+        _initialized.Should().BeTrue();
     }
 
     public ValueTask DisposeAsync()
@@ -191,12 +198,12 @@ public partial class CheckTests
     public void Reports_every_failed_check()
     {
         var total = 2;
-        Check(total == 3);
-        Check(total > 5);
+        total.Should().Be(3);
+        total.Should().BeGreaterThan(5);
     }
 
     [VerifyTest]
-    public void Starts_with_no_failed_checks() => Verify(VerifyScope.Current!.Failures.Count == 0);
+    public void Starts_with_no_failed_checks() => VerifyScope.Current!.Failures.Should().BeEmpty();
 }
 
 [Container<ThrowingDisposeBootstrap>]
@@ -207,7 +214,7 @@ public sealed partial class MultipleFailuresTests : IDisposable
     public void Keeps_every_failure(OrderService service)
     {
         var total = 2;
-        Check(total == 3);
+        total.Should().Be(3);
         throw new InvalidOperationException("The test threw after a failed check.");
     }
 
@@ -218,7 +225,7 @@ public sealed partial class MultipleFailuresTests : IDisposable
 public partial class FailingClassDisposalTests
 {
     [VerifyTest]
-    public void Passes_before_its_class_container_fails_to_dispose(OrderService service) => Verify(service.Clock is SystemClock);
+    public void Passes_before_its_class_container_fails_to_dispose(OrderService service) => service.Clock.Should().BeOfType<SystemClock>();
 }
 
 [ThrowingClass]
@@ -255,7 +262,7 @@ public partial class RetryTests
         s_runs++;
         var attempt = Log.Lines.Count(line => line.StartsWith("retry attempt", StringComparison.Ordinal)) + 1;
         Log.Write($"retry attempt {attempt}: runs in this process {s_runs}, database {database.Id}");
-        Verify(s_runs == 1);
-        Verify(Environment.GetEnvironmentVariable("VG_FIXTURE_RETRY") is null || attempt > 1);
+        s_runs.Should().Be(1);
+        (Environment.GetEnvironmentVariable("VG_FIXTURE_RETRY") is null || attempt > 1).Should().BeTrue();
     }
 }

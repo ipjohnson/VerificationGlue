@@ -5,10 +5,10 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -22,10 +22,10 @@ public partial class KestrelTests
         var server = host.Services.GetRequiredService<IServer>();
         var address = new Uri(server.Features.Get<IServerAddressesFeature>()!.Addresses.Single());
 
-        Verify(server is not TestServer);
-        Verify(address.Host == "127.0.0.1");
-        Verify(address.Port > 0);
-        Verify(client.BaseAddress == address);
+        (server is TestServer).Should().BeFalse();
+        address.Host.Should().Be("127.0.0.1");
+        address.Port.Should().BePositive();
+        client.BaseAddress.Should().Be(address);
     }
 
     [VerifyTest]
@@ -36,7 +36,7 @@ public partial class KestrelTests
 
         var orders = await other.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is { Length: 0 });
+        orders.Should().BeEmpty();
     }
 
     [VerifyTest]
@@ -48,14 +48,14 @@ public partial class KestrelTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(order!.Created == new DateTime(2026, 11, 18));
+        order!.Created.Should().Be(new DateTime(2026, 11, 18));
     }
 
     [VerifyTest]
     public void A_test_without_Kestrel_stays_on_TestServer(HttpClient client, IHost host)
     {
-        Verify(host.Services.GetRequiredService<IServer>() is TestServer);
-        Verify(client.BaseAddress == new Uri("http://localhost/"));
+        host.Services.GetRequiredService<IServer>().Should().BeAssignableTo<TestServer>();
+        client.BaseAddress.Should().Be(new Uri("http://localhost/"));
     }
 
     /// <summary>
@@ -65,10 +65,15 @@ public partial class KestrelTests
     [VerifyTest]
     public async Task Kestrel_on_the_assembly_applies_to_the_tests_under_it()
     {
-        Verify(await IsOnKestrelAsync([new KestrelAttribute()]));
-        Verify(await IsOnKestrelAsync([new KestrelAttribute(), new AppEnvironmentAttribute("Class")]));
-        Verify(await IsOnKestrelAsync([new KestrelAttribute(), new AppEnvironmentAttribute("Class"), new AppEnvironmentAttribute("Method")]));
-        Verify(!await IsOnKestrelAsync([new AppEnvironmentAttribute("Class")]));
+        var assembly = await IsOnKestrelAsync([new KestrelAttribute()]);
+        var assemblyAndClass = await IsOnKestrelAsync([new KestrelAttribute(), new AppEnvironmentAttribute("Class")]);
+        var assemblyClassAndMethod = await IsOnKestrelAsync([new KestrelAttribute(), new AppEnvironmentAttribute("Class"), new AppEnvironmentAttribute("Method")]);
+        var classOnly = await IsOnKestrelAsync([new AppEnvironmentAttribute("Class")]);
+
+        assembly.Should().BeTrue();
+        assemblyAndClass.Should().BeTrue();
+        assemblyClassAndMethod.Should().BeTrue();
+        classOnly.Should().BeFalse();
     }
 
     private static async Task<bool> IsOnKestrelAsync(Attribute[] attributes)
@@ -98,15 +103,19 @@ public partial class ClassKestrelTests
     [VerifyTest]
     public async Task Kestrel_on_the_class_applies_to_each_test(HttpClient client, IHost host)
     {
-        Verify(host.Services.GetRequiredService<IServer>() is not TestServer);
-        Verify(client.BaseAddress is { Host: "127.0.0.1", Port: > 0 });
-        Verify(await client.GetFromJsonAsync<Order[]>("/orders") is { Length: 0 });
+        var orders = await client.GetFromJsonAsync<Order[]>("/orders");
+
+        (host.Services.GetRequiredService<IServer>() is TestServer).Should().BeFalse();
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        client.BaseAddress.Port.Should().BePositive();
+        orders.Should().BeEmpty();
     }
 
     [VerifyTest]
     public void Kestrel_on_the_class_applies_to_another_test(HttpClient client)
     {
-        Verify(client.BaseAddress is { Host: "127.0.0.1", Port: > 0 });
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        client.BaseAddress.Port.Should().BePositive();
     }
 }
 
@@ -117,7 +126,10 @@ public partial class NoArgsKestrelTests
     [Kestrel]
     public async Task An_app_that_does_not_pass_args_listens_on_the_loopback_port(HttpClient client)
     {
-        Verify(client.BaseAddress is { Host: "127.0.0.1", Port: > 0 });
-        Verify(await client.GetStringAsync("/environment") == "Production");
+        var environment = await client.GetStringAsync("/environment");
+
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        client.BaseAddress.Port.Should().BePositive();
+        environment.Should().Be("Production");
     }
 }

@@ -5,9 +5,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -22,7 +22,7 @@ public partial class SharedClassTests
         AppLog.Reached(nameof(First_test_of_the_shared_class), host, client);
         await AppTests.PostAsync(client, 41);
 
-        Verify(!basket.IsDisposed);
+        basket.IsDisposed.Should().BeFalse();
     }
 
     [VerifyTest]
@@ -31,7 +31,7 @@ public partial class SharedClassTests
         AppLog.Reached(nameof(Second_test_of_the_shared_class), host, client);
         await AppTests.PostAsync(client, 42);
 
-        Verify(!basket.IsDisposed);
+        basket.IsDisposed.Should().BeFalse();
     }
 
     [VerifyTest]
@@ -39,10 +39,10 @@ public partial class SharedClassTests
     {
         AppLog.Reached(nameof(The_shared_app_reads_the_class_and_assembly_attributes), host, null);
 
-        Verify(configuration["Fixture:Level"] == "class");
-        Verify(configuration["Fixture:Assembly"] == "assembly");
-        Verify(environment.EnvironmentName == "Shared");
-        Verify(host.Services.GetRequiredService<IServer>() is TestServer);
+        configuration["Fixture:Level"].Should().Be("class");
+        configuration["Fixture:Assembly"].Should().Be("assembly");
+        environment.EnvironmentName.Should().Be("Shared");
+        host.Services.GetRequiredService<IServer>().Should().BeAssignableTo<TestServer>();
     }
 }
 
@@ -55,8 +55,9 @@ public partial class SharedKestrelTests
     {
         AppLog.Reached(nameof(First_test_of_the_shared_Kestrel_app), host, client);
 
-        Verify(host.Services.GetRequiredService<IServer>() is not TestServer);
-        Verify(client.BaseAddress is { Host: "127.0.0.1", Port: > 0 });
+        (host.Services.GetRequiredService<IServer>() is TestServer).Should().BeFalse();
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        client.BaseAddress.Port.Should().BePositive();
     }
 
     [VerifyTest]
@@ -64,8 +65,11 @@ public partial class SharedKestrelTests
     {
         AppLog.Reached(nameof(Second_test_of_the_shared_Kestrel_app), host, client);
 
-        Verify(client.BaseAddress is { Host: "127.0.0.1", Port: > 0 });
-        Verify((await AppTests.PostAsync(client, 1)).Id > 0);
+        var order = await AppTests.PostAsync(client, 1);
+
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        client.BaseAddress.Port.Should().BePositive();
+        order.Id.Should().BePositive();
     }
 }
 
@@ -77,7 +81,7 @@ public partial class SharedAssemblyTests
     {
         AppLog.Reached(nameof(A_class_reaches_the_assembly_app), host, client);
 
-        Verify(configuration["Fixture:Assembly"] == "assembly");
+        configuration["Fixture:Assembly"].Should().Be("assembly");
     }
 }
 
@@ -90,8 +94,8 @@ public partial class OtherSharedAssemblyTests
     {
         AppLog.Reached(nameof(Another_class_reaches_the_same_assembly_app), host, client);
 
-        Verify(configuration["Fixture:Assembly"] == "assembly");
-        Verify(configuration["Fixture:Class"] is null);
+        configuration["Fixture:Assembly"].Should().Be("assembly");
+        configuration["Fixture:Class"].Should().BeNull();
     }
 }
 

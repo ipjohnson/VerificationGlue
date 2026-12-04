@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -18,7 +18,7 @@ public abstract partial class InheritedContract
     public void Saves_an_order() => Ran(nameof(Saves_an_order));
 
     [VerifyTest]
-    public void Loads_an_order() => Verify(!(Ran(nameof(Loads_an_order)) == 1 && s_failFirst && Store == "sql"));
+    public void Loads_an_order() => (Ran(nameof(Loads_an_order)) == 1 && s_failFirst && Store == "sql").Should().BeFalse();
 
     private int Ran(string test)
     {

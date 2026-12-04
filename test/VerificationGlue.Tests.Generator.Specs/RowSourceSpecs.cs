@@ -12,8 +12,8 @@ public class RowSourceSpecs
     private const string Bills = "Shop.OrderTests.Bills(Shop.Customer)";
 
     private static string Source(string members, string tests) => $$"""
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -50,9 +50,9 @@ public class RowSourceSpecs
 
     private static string Tuples(string rows) => Source(
         $"public static IEnumerable<(int, int, string?)> Orders() => [{rows}];",
-        "[VerifyTest] [RowSource(nameof(Orders))] public void Totals(int qty, long price, string? note) => Verify(qty * price > 0);");
+        "[VerifyTest] [RowSource(nameof(Orders))] public void Totals(int qty, long price, string? note) => (qty * price).Should().BePositive();");
 
-    private static string Customers(string arguments) => Source("", $"[VerifyTest] [Customers({arguments})] public void Bills(Customer customer) => Verify(customer.Total > 0);");
+    private static string Customers(string arguments) => Source("", $"[VerifyTest] [Customers({arguments})] public void Bills(Customer customer) => customer.Total.Should().BePositive();");
 
     [VerifyTest]
     public async Task Each_row_of_a_tuple_source_is_a_test_with_an_id_from_its_values()
@@ -146,7 +146,7 @@ public class RowSourceSpecs
                 """,
                 """
                 [VerifyTest] [RowSource(nameof(Quantities))] [RowSource(nameof(Pairs))] [RowSource(nameof(Later))] [Row(5, "e")]
-                public void Labels(int qty, string label = "none") => Verify(qty > 0 && label.Length > 0);
+                public void Labels(int qty, string label = "none") { qty.Should().BePositive(); label.Should().NotBeEmpty(); }
                 """),
             rewrite: false,
             new TestGenerator());
@@ -168,8 +168,8 @@ public class RowSourceSpecs
     }
 
     private const string SharedCases = """
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -208,7 +208,7 @@ public class RowSourceSpecs
                 public partial class CartTests
                 {
                     [VerifyTest] [RowSource(nameof(OrderCases.Orders), MemberType = typeof(OrderCases))]
-                    public void Adds(int qty, string item) => Verify(qty > 0 && item.Length == 3);
+                    public void Adds(int qty, string item) { qty.Should().BePositive(); item.Should().HaveLength(3); }
                 }
 
                 public partial class InvoiceTests
@@ -216,7 +216,7 @@ public class RowSourceSpecs
                     [VerifyTest]
                     [RowSource(nameof(OrderCases.Orders), MemberType = typeof(OrderCases))] [RowSource(nameof(OrderCases.Sizes), MemberType = typeof(OrderCases))]
                     [RowSource(nameof(OrderCases.Inherited), MemberType = typeof(OrderCases))] [RowSource(nameof(Cases<int>.Defaults), MemberType = typeof(Cases<int>))]
-                    public void Bills(int qty, string item = "box") => Verify(qty >= 0 && item.Length == 3);
+                    public void Bills(int qty, string item = "box") { qty.Should().BeGreaterThanOrEqualTo(0); item.Should().HaveLength(3); }
                 }
                 """,
             rewrite: false,
@@ -255,12 +255,12 @@ public class RowSourceSpecs
                     [RowSource(nameof(Between), 1, 2)]
                     [RowSource(nameof(OrderCases.Above), 100, MemberType = typeof(OrderCases))]
                     [RowSource(nameof(OrderCases.Above), "5", MemberType = typeof(OrderCases))]
-                    public void Counts(int qty) => Verify(qty > 0);
+                    public void Counts(int qty) => qty.Should().BePositive();
 
                     [VerifyTest]
                     [RowSource(nameof(OrderCases.Priced), 10, MemberType = typeof(OrderCases))]
                     [RowSource(nameof(OrderCases.Priced), 2, "gift", 3, MemberType = typeof(OrderCases))]
-                    public void Prices(decimal price, string label) => Verify(price > 0 && label.Length > 0);
+                    public void Prices(decimal price, string label) { price.Should().BePositive(); label.Should().NotBeEmpty(); }
                 }
                 """,
             rewrite: false,
@@ -294,7 +294,7 @@ public class RowSourceSpecs
                 public partial class OrderTests
                 {
                     [VerifyTest] [RowSource(nameof(OrderCases.Offline), "the list is offline", MemberType = typeof(OrderCases))]
-                    public void Counts(int qty) => Verify(qty > 0);
+                    public void Counts(int qty) => qty.Should().BePositive();
                 }
                 """,
             rewrite: false,
@@ -325,15 +325,15 @@ public class RowSourceSpecs
 
         var tests = Registrations.Load(
             """
+            using VerificationGlue.Fluent;
             using VerificationGlue.Tests;
-            using static VerificationGlue.VerifySyntax;
 
             namespace Shop;
 
             public partial class OrderTests
             {
                 [VerifyTest] [RowSource(nameof(Catalog.Rows.Sizes), 2, MemberType = typeof(Catalog.Rows))]
-                public void Counts(int qty) => Verify(qty > 0);
+                public void Counts(int qty) => qty.Should().BePositive();
             }
             """,
             rewrite: false,

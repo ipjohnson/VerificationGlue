@@ -30,7 +30,7 @@ public class HttpRecordSpecs
         var labels = Labels(Fixture.Results["Lists_each_request_and_its_response"].Message);
 
         // The class's static field gives a class section, so the record has no hint.
-        Assert.Equal(["check", "at", "detail", "class", "params", "mocks", "http", "rerun"], labels);
+        Assert.Equal(["check", "at", "actual", "expected", "class", "params", "mocks", "http", "rerun"], labels);
     }
 
     [VerifyTest]

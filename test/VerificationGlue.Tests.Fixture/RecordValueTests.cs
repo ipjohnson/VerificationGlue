@@ -1,6 +1,6 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -11,7 +11,7 @@ public partial class RecordTests
     public void A_nested_value_fails(Basket basket)
     {
         basket.Add("A-1", 2);
-        Verify(basket.Lines.Count == 0);
+        basket.Lines.Should().BeEmpty();
     }
 }
 

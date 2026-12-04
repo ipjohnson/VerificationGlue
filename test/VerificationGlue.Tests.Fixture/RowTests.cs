@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -12,7 +12,7 @@ public partial class RowTests
     public void Totals(int qty, int price, Database database)
     {
         Log.Write($"Totals({qty}, {price}) used database {database.Id}");
-        Verify(qty * price > 0);
+        (qty * price).Should().BePositive();
     }
 }
 
@@ -26,7 +26,7 @@ public partial class RowMetadataTests
     public void Prices(int quantity, int price)
     {
         Log.Write($"Prices({quantity}, {price}) ran");
-        Verify(quantity > 0);
+        quantity.Should().BePositive();
     }
 
     [VerifyTest]
@@ -34,7 +34,7 @@ public partial class RowMetadataTests
     public void Ships(string region)
     {
         Log.Write($"Ships({region}) ran");
-        Verify(region != "mars");
+        region.Should().NotBe("mars");
     }
 }
 
@@ -62,5 +62,5 @@ public partial class FormattedRowTests
 {
     [VerifyTest]
     [Row("gift")]
-    public void Wraps(string label) => Verify(label == "gift");
+    public void Wraps(string label) => label.Should().Be("gift");
 }

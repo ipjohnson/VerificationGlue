@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 // The other fixture tests keep the switch on the assembly. UnusedSetupTests turns the check back on.
 [assembly: AllowUnusedSetups]
@@ -27,7 +27,7 @@ public partial class UnusedSetupTests
         prices.PriceOf("apple").Returns(3);
         prices.PriceOf("pear").Returns(4); // unused setup
 
-        Verify(prices.PriceOf("apple") == 3);
+        prices.PriceOf("apple").Should().Be(3);
     }
 
     [VerifyTest]
@@ -44,7 +44,7 @@ public partial class UnusedSetupTests
         prices.PriceOf("apple").Returns(3);
         prices.Setup().PriceOf("pear").Returns(4);
 
-        Verify(prices.PriceOf("apple") + prices.PriceOf("pear") == 7);
+        (prices.PriceOf("apple") + prices.PriceOf("pear")).Should().Be(7);
     }
 
     [VerifyTest]
