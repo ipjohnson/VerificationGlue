@@ -316,6 +316,11 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("displayName", Ex.Str(displayName)));
         }
 
+        if (method.TypeArgumentNames.Count > 0)
+        {
+            arguments.Add(Ex.Named("methodTypeArguments", Strings(method.TypeArgumentNames)));
+        }
+
         if (classRow is not null)
         {
             arguments.Add(Ex.Named("classArguments", Ex.NewArray(Object, classRow.Arguments.Select(Code).ToArray())));
@@ -444,7 +449,13 @@ internal static partial class TestEmitter
     {
         var declaring = method.DeclaringType ?? testClass.Type;
         var target = method.IsStatic ? Ex.Type(declaring) : Ex.Paren(Ex.Cast(declaring, Ex.SuppressNullWarning(Ex.Id("instance"))));
-        var call = target.Call(method.Name + (rewrite && method.WillRewrite ? VerifyRewriteRules.Suffix : ""), Arguments(method.Parameters, "Argument"));
+        var name = method.Name + (rewrite && method.WillRewrite ? VerifyRewriteRules.Suffix : "");
+        if (method.TypeArguments.Count > 0)
+        {
+            name += "<" + string.Join(", ", method.TypeArguments) + ">";
+        }
+
+        var call = target.Call(name, Arguments(method.Parameters, "Argument"));
         return method.Return == ReturnKind.Awaitable ? Ex.Await(call) : call;
     }
 

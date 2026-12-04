@@ -174,6 +174,20 @@ public class DependencyModulesSpecs
                     Verify(environment.EnvironmentName == "Staging");
                     Verify(context.Method?.Name == nameof(An_environment_provider_registers_the_gated_service));
                 }
+
+                [VerifyTest]
+                [Environment("Staging")]
+                [Row(3)]
+                [Row("three")]
+                public void A_generic_test_gets_its_method_and_the_environment<T>(T value, IAudit audit, TestContext context)
+                {
+                    Verify(audit is StagingAudit);
+                    Verify(context.Method is { Name: nameof(A_generic_test_gets_its_method_and_the_environment), IsGenericMethodDefinition: true });
+                }
+
+                public void A_generic_test_gets_its_method_and_the_environment<T>(T value, IAudit audit, string other)
+                {
+                }
             }
 
             [Environment("Production")]
@@ -338,6 +352,8 @@ public class DependencyModulesSpecs
     [Row("Without_an_environment_provider_the_gated_service_is_absent")]
     [Row("An_environment_provider_registers_the_gated_service")]
     [Row("The_method_environment_wins")]
+    [Row("A_generic_test_gets_its_method_and_the_environment<System.Int32>")]
+    [Row("A_generic_test_gets_its_method_and_the_environment<System.String>")]
     public async Task The_narrowest_environment_provider_decides_the_IfEnvironment_services(string test)
     {
         Assert.Empty(await Run(test));

@@ -12,9 +12,14 @@ internal static class SnapshotNames
     /// <summary>
     /// The class and method of <paramref name="test"/>, and for a row the part of its ID that tells it
     /// from the other rows: <c>Totals(2, 10)</c> for values, <c>Totals(2, 10)#2</c> for the second row
-    /// with the same values, <c>Bills[ann]</c> for a key and <c>Pays[#0]</c> for an index.
+    /// with the same values, <c>Bills[ann]</c> for a key and <c>Pays[#0]</c> for an index. A generic
+    /// method's type arguments follow its name in square brackets, such as <c>Swap[Int32](1, 2)</c>,
+    /// because Windows does not allow angle brackets in a file name.
     /// </summary>
-    internal static string For(TestDescriptor test) => test.TypeName.Replace('+', '.') + "." + test.MethodName + Row(test);
+    internal static string For(TestDescriptor test) =>
+        test.TypeName.Replace('+', '.') + "." + test.MethodName +
+        (test.MethodTypeArguments.Count > 0 ? "[" + string.Join(", ", test.MethodTypeArguments).Replace('<', '[').Replace('>', ']') + "]" : "") +
+        Row(test);
 
     private static string Row(TestDescriptor test)
     {

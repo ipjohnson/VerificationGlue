@@ -23,6 +23,8 @@ public interface ITestNameFormatter
 /// </summary>
 public readonly struct TestNameContext
 {
+    private readonly IReadOnlyList<string>? _methodTypeArguments;
+
     /// <summary>Creates a context for a test whose class has no class rows.</summary>
     /// <param name="typeName">The full name of the test class, with <c>+</c> between nested types.</param>
     /// <param name="methodName">The test method's name.</param>
@@ -49,6 +51,28 @@ public readonly struct TestNameContext
         IReadOnlyList<TestParameter> constructorParameters,
         IReadOnlyList<object?> classArguments,
         string? classDisplayName)
+        : this(typeName, methodName, parameters, arguments, constructorParameters, classArguments, classDisplayName, [])
+    {
+    }
+
+    /// <summary>Creates a context for a test that may be a closed form of a generic method.</summary>
+    /// <param name="typeName">The full name of the test class, with <c>+</c> between nested types.</param>
+    /// <param name="methodName">The test method's name.</param>
+    /// <param name="parameters">The parameters of the test method.</param>
+    /// <param name="arguments">The row values, or an empty list when the test has no rows.</param>
+    /// <param name="constructorParameters">The parameters of the constructor that the runner calls.</param>
+    /// <param name="classArguments">The class row values, or an empty list when the class has no class rows.</param>
+    /// <param name="classDisplayName">The class row's <c>DisplayName</c>, or null.</param>
+    /// <param name="methodTypeArguments">The type arguments of a generic method, such as <c>Int32</c>, or an empty list.</param>
+    public TestNameContext(
+        string typeName,
+        string methodName,
+        IReadOnlyList<TestParameter> parameters,
+        IReadOnlyList<object?> arguments,
+        IReadOnlyList<TestParameter> constructorParameters,
+        IReadOnlyList<object?> classArguments,
+        string? classDisplayName,
+        IReadOnlyList<string> methodTypeArguments)
     {
         TypeName = typeName;
         MethodName = methodName;
@@ -57,6 +81,7 @@ public readonly struct TestNameContext
         ConstructorParameters = constructorParameters;
         ClassArguments = classArguments;
         ClassDisplayName = classDisplayName;
+        _methodTypeArguments = methodTypeArguments;
     }
 
     /// <summary>The full name of the test class, with <c>+</c> between nested types.</summary>
@@ -64,6 +89,13 @@ public readonly struct TestNameContext
 
     /// <summary>The test method's name.</summary>
     public string MethodName { get; }
+
+    /// <summary>
+    /// The type arguments of a generic test method, each written without its namespace in C# form, such as
+    /// <c>Int32</c> or <c>List&lt;Int32&gt;</c>. Empty for a method that is not generic. Each set of type arguments
+    /// has its own test ID, so a formatter that leaves these out can give two tests the same display name.
+    /// </summary>
+    public IReadOnlyList<string> MethodTypeArguments => _methodTypeArguments ?? [];
 
     /// <summary>The parameters of the test method.</summary>
     public IReadOnlyList<TestParameter> Parameters { get; }
@@ -108,7 +140,8 @@ public class NameFormatterAttribute<T> : NameFormatterAttribute
 
 /// <summary>
 /// The display name when no <c>[NameFormatter&lt;T&gt;]</c> applies: the method name, followed by each row
-/// value with its parameter name, such as <c>Totals(qty: 2, price: 10)</c>. A class row follows in square
+/// value with its parameter name, such as <c>Totals(qty: 2, price: 10)</c>. A generic method's type arguments
+/// follow its name, such as <c>Swap&lt;Int32&gt;(left: 1, right: 2)</c>. A class row follows in square
 /// brackets, such as <c>Totals(qty: 2, price: 10) [database: "SqlServer"]</c>.
 /// </summary>
 public sealed class DefaultNameFormatter : ITestNameFormatter
@@ -117,6 +150,11 @@ public sealed class DefaultNameFormatter : ITestNameFormatter
     public static string Format(in TestNameContext context)
     {
         var text = new StringBuilder(context.MethodName);
+        if (context.MethodTypeArguments.Count > 0)
+        {
+            text.Append('<').Append(string.Join(", ", context.MethodTypeArguments)).Append('>');
+        }
+
         if (context.Arguments.Count > 0)
         {
             text.Append('(');

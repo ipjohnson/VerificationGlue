@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using CSharpAuthor.Collections;
 using Microsoft.CodeAnalysis;
@@ -50,9 +51,7 @@ public sealed class TestGenerator : IIncrementalGenerator
                 KnownTypes.VerifyTestAttribute,
                 static (node, _) => node is MethodDeclarationSyntax,
                 static (syntax, _) => syntax.TargetSymbol is IMethodSymbol method && TestDiscovery.WhyNotRunnable(method) is null && TestDiscovery.RunsOnDeclaringClass(method)
-                    ? new DiscoveredTests(
-                        new[] { TestDiscovery.Build(method, method.ContainingType, syntax.SemanticModel.Compilation) },
-                        WritersFor(syntax.TargetNode, method, method.ContainingType, syntax.SemanticModel.Compilation))
+                    ? Discover(syntax.TargetNode, [method], method.ContainingType, syntax.SemanticModel.Compilation)
                     : null)
             .Where(static entry => entry is not null)
             .Select(static (entry, _) => entry!)
@@ -66,7 +65,7 @@ public sealed class TestGenerator : IIncrementalGenerator
                     (node is RecordDeclarationSyntax { BaseList: not null } record && !record.ClassOrStructKeyword.IsKind(SyntaxKind.StructKeyword)),
                 static (syntax, cancellationToken) =>
                     syntax.SemanticModel.GetDeclaredSymbol(syntax.Node, cancellationToken) is INamedTypeSymbol type
-                        ? Inherited(syntax.Node, type, syntax.SemanticModel.Compilation)
+                        ? Discover(syntax.Node, TestDiscovery.Inherited(type, syntax.SemanticModel.Compilation), type, syntax.SemanticModel.Compilation)
                         : new DiscoveredTests(System.Array.Empty<TestEntry>(), System.Array.Empty<WriterModel>()))
             .WithTrackingName(InheritedStep);
 
@@ -163,12 +162,13 @@ public sealed class TestGenerator : IIncrementalGenerator
             });
     }
 
-    private static DiscoveredTests Inherited(SyntaxNode node, INamedTypeSymbol type, Compilation compilation)
+    /// <summary>The registrations of <paramref name="methods"/> on <paramref name="type"/>, with the writers of each closed form.</summary>
+    private static DiscoveredTests Discover(SyntaxNode node, IReadOnlyList<IMethodSymbol> methods, INamedTypeSymbol type, Compilation compilation)
     {
-        var methods = TestDiscovery.Inherited(type, compilation).ToArray();
+        var forms = methods.SelectMany(method => TestDiscovery.BuildAll(method, type, compilation)).ToArray();
         return new DiscoveredTests(
-            methods.Select(method => TestDiscovery.Build(method, type, compilation)).ToArray(),
-            methods.SelectMany(method => WritersFor(node, method, type, compilation)).ToArray());
+            forms.Select(form => form.Entry).ToArray(),
+            forms.SelectMany(form => WritersFor(node, form.Method, type, compilation)).ToArray());
     }
 
     /// <summary>

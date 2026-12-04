@@ -29,9 +29,9 @@ internal static class TestDiscovery
             return "is not public";
         }
 
-        if (method.IsGenericMethod)
+        if (method.IsGenericMethod && WhyNotClosed(method) is { } open)
         {
-            return "is generic, and a test needs data rows to close it";
+            return open;
         }
 
         if (WhyNotTestClass(method.ContainingType) is { } reason)
@@ -67,16 +67,57 @@ internal static class TestDiscovery
         return null;
     }
 
+    /// <summary>
+    /// Why the <c>[Row]</c> values of the generic <paramref name="method"/> cannot close it, or null when each row
+    /// can. The generator infers the type arguments of each row from its values, so it needs literal rows and a
+    /// parameter that uses each type parameter.
+    /// </summary>
+    private static string? WhyNotClosed(IMethodSymbol method)
+    {
+        var attributes = method.GetAttributes();
+        if (attributes.Any(RowSourceReader.IsDataSource))
+        {
+            return "is generic, and its data source attribute gives values whose types are known only at run time";
+        }
+
+        if (attributes.Any(RowSourceReader.IsRowSource))
+        {
+            return "is generic, and the generator takes its type arguments only from [Row] values, not from a [RowSource]";
+        }
+
+        if (method.Parameters.Any(parameter => parameter.GetAttributes().Any(RowReader.IsValues)))
+        {
+            return "is generic, and the generator takes its type arguments only from [Row] values, not from [Values]";
+        }
+
+        if (!attributes.Any(RowReader.IsRow))
+        {
+            return "is generic, and a test needs data rows to close it";
+        }
+
+        if (method.TypeParameters.FirstOrDefault(typeParameter => !method.Parameters.Any(parameter => Uses(parameter.Type, typeParameter.Ordinal))) is { } unfixed)
+        {
+            return $"is generic, and no parameter's type uses its type parameter {unfixed.Name}, so the row values cannot fix it";
+        }
+
+        return null;
+    }
+
+    /// <summary>True when <paramref name="type"/> is, or contains, the method type parameter at <paramref name="ordinal"/>.</summary>
+    private static bool Uses(ITypeSymbol type, int ordinal) =>
+        type switch
+        {
+            ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } parameter => parameter.Ordinal == ordinal,
+            IArrayTypeSymbol array => Uses(array.ElementType, ordinal),
+            INamedTypeSymbol named => named.TypeArguments.Any(argument => Uses(argument, ordinal)),
+            _ => false,
+        };
+
     /// <summary>Why generated code cannot run tests on <paramref name="type"/>, or null when it can.</summary>
     private static string? WhyNotTestClass(INamedTypeSymbol type)
     {
         for (var containing = type; containing is not null; containing = containing.ContainingType)
         {
-            if (containing.IsGenericType)
-            {
-                return $"is in the generic type {containing.Name}";
-            }
-
             if (containing.DeclaredAccessibility is Accessibility.Private or Accessibility.Protected or Accessibility.ProtectedAndInternal || containing.IsFileLocal)
             {
                 return $"is in {containing.Name}, which generated code cannot reach";
@@ -87,20 +128,42 @@ internal static class TestDiscovery
     }
 
     /// <summary>
-    /// True when the class that declares <paramref name="method"/> runs its tests. An instance method of an
-    /// abstract class runs only in the concrete classes that inherit it.
+    /// The type with type parameters that no type argument fills: <paramref name="type"/> or a type around it, such
+    /// as <c>ParserTests&lt;T&gt;</c>. Null for a closed type, such as <c>ParserTests&lt;int&gt;</c>, whose members
+    /// a closed derived class inherits.
     /// </summary>
-    public static bool RunsOnDeclaringClass(IMethodSymbol method) => method.IsStatic || !method.ContainingType.IsAbstract;
+    public static INamedTypeSymbol? OpenGenericType(INamedTypeSymbol type)
+    {
+        for (var containing = type; containing is not null; containing = containing.ContainingType)
+        {
+            if (containing.TypeArguments.Any(HasTypeParameter))
+            {
+                return containing;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// True when the class that declares <paramref name="method"/> runs its tests. An instance method of an
+    /// abstract class or of an open generic class runs only in the concrete closed classes that inherit it, and a
+    /// static method of an open generic class does not run.
+    /// </summary>
+    public static bool RunsOnDeclaringClass(IMethodSymbol method) =>
+        OpenGenericType(method.ContainingType) is null && (method.IsStatic || !method.ContainingType.IsAbstract);
 
     /// <summary>
     /// The runnable <c>[VerifyTest]</c> instance methods that the concrete class <paramref name="type"/> inherits
     /// from its base classes, from the nearest base out. A base method is left out when a narrower class
     /// overrides it with a <c>[VerifyTest]</c> method, which registers instead. A static method is not inherited.
+    /// A method of a closed generic base, such as <c>ParserTests&lt;int&gt;</c>, has the base's type arguments in
+    /// its parameter types.
     /// </summary>
     public static IReadOnlyList<IMethodSymbol> Inherited(INamedTypeSymbol type, Compilation compilation)
     {
         var tests = new List<IMethodSymbol>();
-        if (type is not { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } || WhyNotTestClass(type) is not null)
+        if (type is not { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } || WhyNotTestClass(type) is not null || OpenGenericType(type) is not null)
         {
             return tests;
         }
@@ -747,13 +810,27 @@ internal static class TestDiscovery
         }
 
         const string Flags = "global::System.Reflection.BindingFlags";
+        var flags = Flags + ".Public | " + Flags + "." + (method.IsStatic ? "Static" : "Instance") + " | " + Flags + ".DeclaredOnly";
+        if (method.IsGenericMethod)
+        {
+            // GetMethod cannot match the declared parameter types of a generic method by closed types, so the
+            // lookup gives the generic method definition, which has the same attributes. A parameter whose
+            // declared type uses a type parameter matches any open type.
+            var declared = method.ConstructedFrom.Parameters;
+            var matches = string.Concat(declared.Select((parameter, i) =>
+                " && candidate.GetParameters()[" + i + "].ParameterType" +
+                (HasTypeParameter(parameter.Type) ? ".ContainsGenericParameters" : " == typeof(" + parameters[i].Type + ")")));
+            return "static () => global::System.Linq.Enumerable.First(typeof(" + names.Write(method.ContainingType) + ").GetMethods(" + flags + "), " +
+                "static candidate => candidate.Name == " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(method.Name, quote: true) +
+                " && candidate.IsGenericMethodDefinition && candidate.GetGenericArguments().Length == " + method.TypeArguments.Length +
+                " && candidate.GetParameters().Length == " + parameters.Count + matches + ")";
+        }
+
         var types = parameters.Count == 0
             ? "global::System.Type.EmptyTypes"
             : "new global::System.Type[] { " + string.Join(", ", parameters.Select(parameter => "typeof(" + parameter.Type + ")")) + " }";
         return "static () => typeof(" + names.Write(method.ContainingType) + ").GetMethod(" +
-            Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(method.Name, quote: true) + ", " +
-            Flags + ".Public | " + Flags + "." + (method.IsStatic ? "Static" : "Instance") + " | " + Flags + ".DeclaredOnly, " +
-            types + ")!";
+            Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(method.Name, quote: true) + ", " + flags + ", " + types + ")!";
     }
 
     private static AttributeData? FindContainer(IEnumerable<AttributeData> attributes) =>
@@ -797,27 +874,58 @@ internal static class TestDiscovery
     public static string Uid(IMethodSymbol method) => Uid(method, method.ContainingType);
 
     /// <summary>
-    /// The test ID: the class the test runs on, the method name and the parameter types, written with
-    /// framework type names. It does not depend on the display name, on the source position, or on the class
-    /// that declares the method.
+    /// The test ID: the class the test runs on, the method name, the type arguments of a generic method, and the
+    /// parameter types as declared, written with framework type names and each type parameter by its name. It does
+    /// not depend on the display name, on the source position, or on the class that declares the method.
     /// </summary>
     public static string Uid(IMethodSymbol method, INamedTypeSymbol testClass)
     {
         var text = new StringBuilder();
         AppendTypeName(text, testClass);
-        text.Append('.').Append(method.Name).Append('(');
-        for (var i = 0; i < method.Parameters.Length; i++)
+        text.Append('.').Append(method.Name);
+        if (method.IsGenericMethod)
+        {
+            text.Append('<');
+            for (var i = 0; i < method.TypeArguments.Length; i++)
+            {
+                if (i > 0)
+                {
+                    text.Append(',');
+                }
+
+                AppendTypeName(text, method.TypeArguments[i]);
+            }
+
+            text.Append('>');
+        }
+
+        text.Append('(');
+        var declared = method.OriginalDefinition.Parameters;
+        for (var i = 0; i < declared.Length; i++)
         {
             if (i > 0)
             {
                 text.Append(',');
             }
 
-            AppendTypeName(text, method.Parameters[i].Type);
+            AppendTypeName(text, declared[i].Type);
         }
 
         return text.Append(')').ToString();
     }
+
+    /// <summary>
+    /// A type as a display name writes it: its name without its namespace, in C# form, such as <c>Int32</c>,
+    /// <c>List&lt;Int32&gt;</c> or <c>String[]</c>.
+    /// </summary>
+    public static string DisplayTypeName(ITypeSymbol type) =>
+        type switch
+        {
+            IArrayTypeSymbol array => DisplayTypeName(array.ElementType) + "[" + new string(',', array.Rank - 1) + "]",
+            INamedTypeSymbol { TypeArguments.Length: > 0 } named =>
+                (named.TupleUnderlyingType ?? named).Name + "<" + string.Join(", ", (named.TupleUnderlyingType ?? named).TypeArguments.Select(DisplayTypeName)) + ">",
+            _ => type.Name.Length > 0 ? type.Name : type.ToDisplayString(),
+        };
 
     /// <summary>A type written as the test ID writes it, such as <c>System.Collections.Generic.List&lt;System.Int32&gt;</c>.</summary>
     public static string TypeName(ITypeSymbol type)
@@ -828,17 +936,37 @@ internal static class TestDiscovery
     }
 
     /// <summary>
+    /// The registrations of <paramref name="method"/> on <paramref name="type"/>: one for a method that is not
+    /// generic, and for a generic method one for each closed form that its rows give it, in the order of each
+    /// form's first row. Each comes with the closed method it registers.
+    /// </summary>
+    public static (IMethodSymbol Method, TestEntry Entry)[] BuildAll(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
+    {
+        var rows = RowReader.Read(method, type, compilation);
+        if (!method.IsGenericMethod)
+        {
+            return [(method, Build(method, type, compilation, rows))];
+        }
+
+        return rows
+            .Where(row => row.Closed is not null)
+            .GroupBy(row => row.Closed!, SymbolEqualityComparer.Default)
+            .Select(form => ((IMethodSymbol)form.Key!, Build((IMethodSymbol)form.Key!, type, compilation, form.ToList())))
+            .ToArray();
+    }
+
+    /// <summary>
     /// The registration of <paramref name="method"/> on <paramref name="type"/>, the class the test runs on: the
     /// class that declares the method, or a concrete class that inherits it. A method from another assembly has
-    /// no source location, so the test takes the location of <paramref name="type"/>.
+    /// no source location, so the test takes the location of <paramref name="type"/>. A generic method is one
+    /// closed form, with <paramref name="rows"/> the rows that close it so.
     /// </summary>
-    public static TestEntry Build(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
+    private static TestEntry Build(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation, IReadOnlyList<RowResult> rows)
     {
         var names = new TypeNames(compilation);
         var parameters = method.Parameters.Select(parameter => Parameter(parameter, compilation, names)).ToArray();
         var location = method.Locations.FirstOrDefault(candidate => candidate.IsInSource) ?? type.Locations.FirstOrDefault(candidate => candidate.IsInSource);
         var span = location?.GetLineSpan();
-        var rows = RowReader.Read(method, type, compilation);
         var classRows = RowReader.ReadClass(type, compilation);
         var sources = RowSourceReader.Read(method, compilation, names);
         var nameFormatter = NameFormatter(method, type, compilation, names);
@@ -892,6 +1020,8 @@ internal static class TestDiscovery
             TimeLimit(method, type, compilation),
             Attempts(method, type, compilation),
             Leases(method, type, compilation, names),
+            method.TypeArguments.Select(names.Write).ToArray(),
+            method.TypeArguments.Select(DisplayTypeName).ToArray(),
             SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition());
 
         return new TestEntry(testClass, testMethod, fromSyntax);
@@ -1005,6 +1135,18 @@ internal static class TestDiscovery
         return type;
     }
 
+    /// <summary>The number of base class steps from <paramref name="type"/> to <paramref name="owner"/>: 0 for the type itself.</summary>
+    private static int Depth(INamedTypeSymbol owner, INamedTypeSymbol type)
+    {
+        var depth = 0;
+        for (var current = type; current is not null && !SymbolEqualityComparer.Default.Equals(current, owner); current = current.BaseType)
+        {
+            depth++;
+        }
+
+        return depth;
+    }
+
     /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first, without repeats.</summary>
     private static TraitModel[] Traits(IMethodSymbol method, INamedTypeSymbol type) =>
         ClassAttributes(type).Concat(method.GetAttributes())
@@ -1036,14 +1178,15 @@ internal static class TestDiscovery
 
     /// <summary>
     /// The pools that each test of <paramref name="method"/> leases from: each <c>[Lease&lt;T&gt;]</c> of the
-    /// method, then each of the class for a <c>T</c> that the method does not name, then a lease of 1 for each
+    /// method, then each of the class and its bases, narrowest class first, for a <c>T</c> that a narrower one does not name, then a lease of 1 for each
     /// parameter of the method or the constructor whose type has a <c>[Pool&lt;T&gt;]</c> and no lease yet.
     /// A <c>T</c> that the registration cannot name is left out, and VGT0017 reports it.
     /// </summary>
     public static LeaseModel[] Leases(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation, TypeNames names)
     {
         var leases = new List<(ITypeSymbol Type, int Count)>();
-        foreach (var (_, type, count) in LeaseAttributes(method.GetAttributes()).Concat(LeaseAttributes(ClassAttributes(testClass).Reverse())))
+        var classLeases = LeaseAttributes(ClassAttributes(testClass)).OrderBy(lease => Depth(Owner(lease.Attribute, testClass), testClass));
+        foreach (var (_, type, count) in LeaseAttributes(method.GetAttributes()).Concat(classLeases))
         {
             if (!leases.Any(lease => SymbolEqualityComparer.Default.Equals(lease.Type, type)))
             {
