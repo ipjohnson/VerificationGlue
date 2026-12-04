@@ -37,6 +37,8 @@
     <PackageVersion Include="MSTest" Version="4.5.3" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="NUnit" Version="4.6.1" />
+    <!-- Only samples/MigrateFromShouldly/Before and the specs of the Shouldly code fix reference it. -->
+    <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.2.0" />
     <PackageVersion Include="TUnit" Version="1.85.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />

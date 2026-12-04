@@ -7,6 +7,7 @@ Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 VG0012 | VerificationGlue | Warning | HelperAnalyzer
 VG0013 | VerificationGlue | Warning | TierAnalyzer, reported only when VerificationGlueTierSeverity is info, warning or error
+VG0015 | VerificationGlue | Info | ShouldlyAnalyzer
 
 ### Removed Rules
 

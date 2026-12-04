@@ -28,6 +28,10 @@
     <Project Path="samples/MigrateFromXunit/Checkout/Checkout.csproj" />
     <Project Path="samples/MigrateFromXunitAssert/After/MigrateFromXunitAssert.After.csproj" />
     <Project Path="samples/MigrateFromXunitAssert/Before/MigrateFromXunitAssert.Before.csproj" />
+    <Project Path="samples/MigrateFromFluentAssertions/After/MigrateFromFluentAssertions.After.csproj" />
+    <Project Path="samples/MigrateFromFluentAssertions/Before/MigrateFromFluentAssertions.Before.csproj" />
+    <Project Path="samples/MigrateFromShouldly/After/MigrateFromShouldly.After.csproj" />
+    <Project Path="samples/MigrateFromShouldly/Before/MigrateFromShouldly.Before.csproj" />
     <Project Path="samples/MigrateFromNSubstitute/After/MigrateFromNSubstitute.After.csproj" />
     <Project Path="samples/MigrateFromNSubstitute/Before/MigrateFromNSubstitute.Before.csproj" />
     <Project Path="samples/MigrateFromXunitAssert/Store/Store.csproj" />

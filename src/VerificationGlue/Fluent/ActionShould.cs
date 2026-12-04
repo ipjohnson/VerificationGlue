@@ -107,15 +107,15 @@ public readonly struct AsyncActionShould
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public async Task<ShouldResult<AsyncActionShould>> NotThrowAsync(string because = "", params object[] becauseArgs)
     {
-        ThrowChecks.ExpectNone(_site, Subject is null, await RunAsync(Subject).ConfigureAwait(false), "NotThrowAsync", because, becauseArgs);
+        ThrowChecks.ExpectNone(_site, Subject is null, await RunAsync(Subject, _site).ConfigureAwait(false), "NotThrowAsync", because, becauseArgs);
         return new(this);
     }
 
     private static async Task<ExceptionShould<TException>> Expect<TException>(Func<Task> action, ShouldSite site, string name, bool exactly, string because, object[] becauseArgs)
         where TException : Exception =>
-        ThrowChecks.Expect<TException>(site, action is null, await RunAsync(action).ConfigureAwait(false), name, exactly, because, becauseArgs);
+        ThrowChecks.Expect<TException>(site, action is null, await RunAsync(action, site).ConfigureAwait(false), name, exactly, because, becauseArgs);
 
-    private static async Task<Exception?> RunAsync(Func<Task>? action)
+    private static async Task<Exception?> RunAsync(Func<Task>? action, ShouldSite site)
     {
         if (action is null)
         {

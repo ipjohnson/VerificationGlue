@@ -79,6 +79,8 @@ Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package in
 ## Bring your existing tests
 
 - [Migrate from xunit assertions](docs/guide/migrate-from-xunit-assert.md).
+- [Migrate from FluentAssertions](docs/guide/migrate-from-fluentassertions.md).
+- [Migrate from Shouldly](docs/guide/migrate-from-shouldly.md).
 - [Migrate from NSubstitute](docs/guide/migrate-from-nsubstitute.md).
 - [Migrate from DependencyModules.xUnit](docs/guide/migrate-from-dependencymodules-xunit.md).
 - [Migrate from WebApplicationFactory](docs/guide/migrate-from-webapplicationfactory.md).
