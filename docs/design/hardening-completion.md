@@ -138,7 +138,7 @@ The other open issues are outside the declared contracts. `#139` is about the pa
 | Step 4 cases | 60 s | `STEP4_BUDGET_SECONDS` |
 | Step 5 cases | 30 s | `STEP5_BUDGET_SECONDS` |
 | Case budget in all | 5.5 minutes | The user approved 5 minutes at the step 1 gate and kept the 30 s of step 5 |
-| Tier 2 cold build | 160 s added at 100,000 calls, and 8.5 times the build without the generator | `test/ColdBuild/budgets.json` |
+| Cold build with tier 3 off | 35 s added at 100,000 calls, and 2.7 times the build without the generator | `test/ColdBuild/budgets.json` |
 | Tier 3 cold build | 120 s added at 100,000 calls, and 7.0 times the build without the generator | `test/ColdBuild/budgets.json` |
 | Mock generator, cold run | 2,500 ms | `test/Generator.Benchmarks/mock-budgets.json` |
 | Mock generator, run after an unrelated edit | 1,000 ms | `test/Generator.Benchmarks/mock-budgets.json` |

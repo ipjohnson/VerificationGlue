@@ -228,7 +228,7 @@ The phase 0 cold-build benchmark adds 53.9 s at 100,000 calls for tier 2 alone a
 
 The benchmark is `test/ColdBuild`. It writes 10,000 `[VerifyTest]` methods with 10 `Verify` calls and one `VerifyEquivalent` call each into three assemblies. Each test class also has one `[Verify]` helper that every test in it calls, which gives tier 3 a call to redirect. The helper has one `Verify` and one `VerifyEquivalent` call. That makes 112,004 calls, 11,002 of them `VerifyEquivalent`, and added seconds are scaled to 100,000. Each configuration is a cold rebuild of all three assemblies with build servers off, run three times in rotating order. The table gives the median of the summed build times.
 
-Since Phase 2 the benchmark times the product generator, `src/VerificationGlue.Generator`, with `VerificationGlueRewrite` switching tier 3. The tier 2 build sets it to `false`, and the tier 3 build leaves it unset, as a project that sets nothing does. The benchmark sources declare a `[VerifyRewrite]` attribute named `VerifyTest` in place of the one from `VerificationGlue.Tests`.
+Since Phase 2 the benchmark times the product generator, `src/VerificationGlue.Generator`, with `VerificationGlueRewrite` switching tier 3. The build with tier 3 off, called tier 2 alone until tier 2 was removed, sets it to `false`, and the tier 3 build leaves it unset, as a project that sets nothing does. The benchmark sources declare a `[VerifyRewrite]` attribute named `VerifyTest` in place of the one from `VerificationGlue.Tests`.
 
 Phase 0 timed a stand-in generator, `test/ColdBuild.Generator`, which Phase 2 removed. Its first run, on macOS 27.0.1 Arm64 with 11 logical processors and .NET SDK 10.0.403, on 2026-11-17:
 
@@ -260,6 +260,20 @@ Budgets, with the numbers set by the phase 0 benchmark:
 - An edit to one test file regenerates only that file's outputs.
 
 The approved CI budget is 50% above the stand-in's CI figures: tier 2 alone at most 160 s added at 100,000 calls and a ratio of 8.5, and tier 3 at most 120 s and a ratio of 7.0. `test/ColdBuild/budgets.json` holds the limits, and the CI job `cold-build` fails when a configuration is over one. The budget applies to the CI job only and does not decide the tier 3 default.
+
+### After tier 2
+
+Removing tier 2 leaves the build with tier 3 off with the 11,002 `VerifyEquivalent` interceptors and no other generated code. The benchmark now calls that configuration "Tier 3 off". Its `Tier2` entry in `budgets.json` became `Tier3Off`.
+
+Before the change, the `cold-build` job on main at `afb9cc3` measured 114.6 s added at 100,000 calls with a ratio of 4.76 for tier 2 alone, and 81.9 s with a ratio of 3.68 for tier 3. The wall-clock benchmark on the development Mac was too noisy to compare, because other builds shared the machine. So the change was measured in CPU seconds, user and system, of a cold build of one benchmark assembly, 3,334 tests, with the generator of `afb9cc3` and the generator of this change. Each figure is the median of three interleaved runs:
+
+| Build | Before | After |
+|---|---:|---:|
+| Generator off | 23.2 | 23.5 |
+| Tier 3 off | 117.1 | 42.3 |
+| Tier 3 with redirects | 73.1 | 73.2 |
+
+With tier 3 off, the generator now adds 18.8 CPU seconds where it added 93.8, a fifth of the cost. Tier 3 does not change, because its test bodies already had no interceptor. Scaled to the CI figure, tier 3 off adds about 23 s at 100,000 calls with a ratio near 1.8. The budget for it keeps the rule of 50% above the figure: at most 35 s added at 100,000 calls and a ratio of 2.7. The tier 3 budget stays at 120 s and 7.0. The first `cold-build` run with this change gives the measured CI figure, and the budget is set again from it if the estimate was wrong.
 
 On this Mac the product generator's generated code is the same size as the stand-in's for tier 2, 16.5 MB per assembly, and smaller for tier 3, 22.8 MB against 25.0 MB. Its single-assembly timings matched the stand-in's within the run-to-run noise of a shared machine.
 
