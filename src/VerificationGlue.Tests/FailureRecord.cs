@@ -2,16 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using VerificationGlue.Mocks;
 
 namespace VerificationGlue.Tests;
 
 /// <summary>
 /// The console form of the failure record of docs/design/failure-record.md: the sections <c>FAILED</c>,
-/// <c>check</c>, <c>message</c> or <c>error</c>, <c>params</c>, <c>mocks</c>, <c>fakes</c>, <c>rerun</c> and
-/// <c>hint</c>, in that order, with the console limits. A section with nothing to show is left out.
+/// <c>check</c>, <c>message</c> or <c>error</c>, <c>params</c>, <c>mocks</c>, <c>fakes</c>, <c>http</c>,
+/// <c>rerun</c> and <c>hint</c>, in that order, with the console limits. A section with nothing to show is left out.
 /// </summary>
 internal static class FailureRecord
 {
@@ -21,16 +25,20 @@ internal static class FailureRecord
     public const int MockLimit = 5;
     public const int MemberLimit = 3;
     public const int CallLimit = 4;
+    public const int ExchangeLimit = 3;
+
+    /// <summary>How long the record waits for one body, such as the body of a response the app still streams.</summary>
+    public static readonly TimeSpan BodyReadLimit = TimeSpan.FromSeconds(1);
 
     private const string Indent = "            ";
     private const string CallIndent = "              ";
 
     /// <summary>
     /// Reads what the runner holds for the record from <paramref name="context"/>: the parameters, the
-    /// calls of each mock and the state of each fake. The runner calls it before it disposes the test's
-    /// scope, so the values are read as the failure left them.
+    /// calls of each mock, the state of each fake and the requests of the container's client. The runner
+    /// calls it before it disposes the test's scope, so the values are read as the failure left them.
     /// </summary>
-    public static RecordState Read(TestContext context, int attempt, bool stillRunning)
+    public static async Task<RecordState> ReadAsync(TestContext context, int attempt, bool stillRunning)
     {
         var paths = RecordPaths.For(context.TestClass.Assembly);
         var values = new RecordValues();
@@ -40,6 +48,7 @@ internal static class FailureRecord
             state.Sections.Add(Parameters(context, paths, values));
             state.Sections.Add(Mocks(context, values));
             state.Sections.Add(Fakes(context, values));
+            state.Sections.Add(await HttpAsync(context));
         }
         catch (Exception thrown)
         {
@@ -473,6 +482,142 @@ internal static class FailureRecord
         }
 
         return section;
+    }
+
+    /// <summary>
+    /// The <c>http</c> section: the latest requests of the container's client, each with its method, path
+    /// and query and status, then the content type and the start of the request body and the response body.
+    /// </summary>
+    private static async Task<Section> HttpAsync(TestContext context)
+    {
+        var section = new Section("http");
+        if (context.Container is not IRecordsHttpExchanges source)
+        {
+            return section;
+        }
+
+        var exchanges = source.HttpExchanges;
+        var first = Math.Max(0, exchanges.Count - ExchangeLimit);
+        if (first > 0)
+        {
+            section.Lines.Add(Label("http") + "... " + first.ToString("N0", CultureInfo.InvariantCulture) + " earlier " + (first == 1 ? "request" : "requests"));
+            section.Cut = true;
+        }
+
+        for (var i = first; i < exchanges.Count; i++)
+        {
+            var exchange = exchanges[i];
+            var request = exchange.Request;
+            var outcome = exchange.Response is { } response
+                ? ((int)response.StatusCode).ToString(CultureInfo.InvariantCulture) + " " + (string.IsNullOrEmpty(response.ReasonPhrase) ? response.StatusCode.ToString() : response.ReasonPhrase)
+                : exchange.Exception is { } thrown ? "threw " + Describe(thrown) : "no response";
+            Add(section.Lines, section.Lines.Count == 0 ? "http" : "", (i + 1).ToString(CultureInfo.InvariantCulture) + "  " + request.Method.Method + " " + PathAndQuery(request) + "  " + outcome);
+            await AddBodyAsync(section, "request", request.Content);
+            await AddBodyAsync(section, "response", exchange.Response?.Content);
+        }
+
+        return section;
+    }
+
+    private static string PathAndQuery(HttpRequestMessage request) =>
+        request.RequestUri is not { } uri ? "" : uri.IsAbsoluteUri ? uri.PathAndQuery : uri.OriginalString;
+
+    /// <summary>
+    /// Adds the content type and the start of a body. A body with no content type and no text adds nothing.
+    /// A body the test disposed or read as a stream can no longer be read, and the line says so.
+    /// </summary>
+    private static async Task AddBodyAsync(Section section, string label, HttpContent? content)
+    {
+        if (content is null)
+        {
+            return;
+        }
+
+        var type = content.Headers.ContentType;
+        string body;
+        using (var limit = new CancellationTokenSource(BodyReadLimit))
+        {
+            try
+            {
+                // ContentLength asks the content, and a disposed StreamContent throws.
+                if (type is null && content.Headers.ContentLength == 0)
+                {
+                    return;
+                }
+
+                if (IsText(type))
+                {
+                    var text = await content.ReadAsStringAsync(limit.Token);
+                    if (text.Length == 0 && type is null)
+                    {
+                        return;
+                    }
+
+                    body = text.Length == 0 ? "(empty)" : Body(text, section);
+                }
+                else
+                {
+                    var bytes = await content.ReadAsByteArrayAsync(limit.Token);
+                    body = "(" + More(bytes.Length, "byte", "bytes") + ")";
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                body = "(not read: the content was disposed)";
+            }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested)
+            {
+                body = "(not read within " + BodyReadLimit.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " s)";
+            }
+            catch (Exception thrown)
+            {
+                body = "(not read: " + Describe(thrown) + ")";
+            }
+        }
+
+        section.Lines.Add(CallIndent + label.PadRight(10) + (type is null ? "" : type + "  ") + body);
+    }
+
+    /// <summary>True for a body that is text: no content type, a <c>text/*</c> type, JSON, XML, a form, or a type with a charset.</summary>
+    private static bool IsText(MediaTypeHeaderValue? type)
+    {
+        if (type?.MediaType is not { } media || type.CharSet is not null)
+        {
+            return true;
+        }
+
+        return media.StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+            || media.EndsWith("json", StringComparison.OrdinalIgnoreCase)
+            || media.EndsWith("xml", StringComparison.OrdinalIgnoreCase)
+            || media.Contains("javascript", StringComparison.OrdinalIgnoreCase)
+            || media.Equals("application/x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The start of a body on one line, with its control characters escaped and the count of the characters it left out.</summary>
+    private static string Body(string text, Section section)
+    {
+        var rest = 0;
+        if (text.Length > RecordValues.StringLimit)
+        {
+            rest = text.Length - RecordValues.StringLimit;
+            text = text.Substring(0, RecordValues.StringLimit);
+            section.Cut = true;
+        }
+
+        var written = new StringBuilder(text.Length);
+        foreach (var character in text)
+        {
+            _ = character switch
+            {
+                '\n' => written.Append("\\n"),
+                '\r' => written.Append("\\r"),
+                '\t' => written.Append("\\t"),
+                < ' ' => written.Append("\\u").Append(((int)character).ToString("x4", CultureInfo.InvariantCulture)),
+                _ => written.Append(character),
+            };
+        }
+
+        return rest == 0 ? written.ToString() : written.Append("... ").Append(MoreLeftOut(rest, "character", "characters")).ToString();
     }
 
     /// <summary>Adds <paramref name="prefix"/> and a value, on the same line or, when it is long, on indented lines below.</summary>

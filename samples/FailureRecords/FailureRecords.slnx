@@ -4,5 +4,6 @@
 -->
 <Solution>
   <Project Path="Orders/Orders.csproj" />
+  <Project Path="Orders.Api/Orders.Api.csproj" />
   <Project Path="Orders.Tests/Orders.Tests.csproj" />
 </Solution>

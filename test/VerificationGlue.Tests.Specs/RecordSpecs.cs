@@ -62,7 +62,7 @@ public class RecordSpecs
     [Fact]
     public void The_sections_come_in_the_order_of_the_design()
     {
-        var order = new[] { "check", "message", "error", "params", "mocks", "fakes", "cut", "rerun", "hint" };
+        var order = new[] { "check", "message", "error", "params", "mocks", "fakes", "http", "cut", "rerun", "hint" };
         foreach (var (name, result) in Results.Value)
         {
             var labels = result.Message.Split('\n')
