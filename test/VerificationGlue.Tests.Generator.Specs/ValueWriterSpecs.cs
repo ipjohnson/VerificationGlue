@@ -97,11 +97,44 @@ public class ValueWriterSpecs
 
         public sealed class Unused { public int Value { get; set; } }
 
+        public sealed class Codes : List<int> { }
+
+        public sealed class Tags : IReadOnlyCollection<string>
+        {
+            private readonly List<string> _tags = new() { "new", "sale" };
+
+            public int Count => _tags.Count;
+
+            public IEnumerator<string> GetEnumerator() => _tags.GetEnumerator();
+
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        public sealed class Shelf
+        {
+            public Codes Codes { get; } = new() { 1, 2 };
+
+            public Tags Tags { get; } = new();
+
+            public HashSet<int> Set { get; } = new() { 3 };
+
+            public IReadOnlyCollection<string> Names { get; } = new HashSet<string> { "a" };
+
+            public Task<int> Done { get; } = Task.FromResult(5);
+
+            public Task<int> Zero { get; } = Task.FromResult(0);
+
+            public ValueTask<string> Ready { get; } = new("x");
+
+            public Task<int> Waiting { get; } = new TaskCompletionSource<int>().Task;
+        }
+
         public partial class OrderTests
         {
             private RushOrder? _rush;
             private static Account? Shared;
             private Level1? _levels;
+            private Shelf? _shelf;
 
             [VerifyTest]
             public void Ships(Order order, [Mock] IClock clock, Node node) { }
@@ -141,6 +174,8 @@ public class ValueWriterSpecs
             public static Order Rush() => new RushOrder { Id = 8, Hours = 4 };
 
             public static Account NewAccount() => new() { Owner = "Bo", Pin = "1234" };
+
+            public static Shelf NewShelf() => new();
         }
         """;
 
@@ -196,6 +231,24 @@ public class ValueWriterSpecs
     }
 
     [VerifyTest]
+    public void A_collection_is_an_array_and_a_completed_task_has_its_result()
+    {
+        Assert.Equal(
+            """{"Codes":[1,2],"Tags":["new","sale"],"Set":[3],"Names":["a"],"Done":{"Status":"RanToCompletion","Result":5},"Zero":{"Status":"RanToCompletion","Result":0},"Ready":{"Status":"RanToCompletion","Result":"x"},"Waiting":{"Status":"WaitingForActivation"}}""",
+            Json("NewShelf"));
+    }
+
+    [VerifyTest]
+    public void A_collection_of_the_users_own_gets_no_object_writer()
+    {
+        var text = Generated(Source);
+
+        Assert.DoesNotContain("AddGenerated<global::Shop.Codes>", text);
+        Assert.Contains("context.WriteItems(writer, ((global::System.Collections.Generic.IReadOnlyCollection<string>)value), ((global::System.Collections.Generic.IReadOnlyCollection<string>)value).Count);", text);
+        Assert.Contains("context.WriteTask(writer, value);", text);
+    }
+
+    [VerifyTest]
     public void Assembly_attributes_leave_out_and_redact_members_of_a_type()
     {
         Assert.Equal("""{"Owner":"Bo","Pin":"<redacted>"}""", Json("NewAccount"));
@@ -212,7 +265,7 @@ public class ValueWriterSpecs
         Assert.Equal(
             [
                 "Shop.Account", "Shop.Customer", "Shop.Level1", "Shop.Level2", "Shop.Level3", "Shop.Level4", "Shop.Level5", "Shop.Level6",
-                "Shop.Level7", "Shop.Level8", "Shop.Line", "Shop.Money", "Shop.Node", "Shop.Order", "Shop.RushOrder",
+                "Shop.Level7", "Shop.Level8", "Shop.Line", "Shop.Money", "Shop.Node", "Shop.Order", "Shop.RushOrder", "Shop.Shelf", "Shop.Tags",
             ],
             written);
         Assert.Contains("global::VerificationGlue.ValueWriters.Add<global::Shop.Money>(new global::Shop.MoneyWriter());", text);

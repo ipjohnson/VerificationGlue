@@ -133,6 +133,93 @@ public sealed class ValueWriteContext
     /// <param name="name">The name of the member.</param>
     public void WriteRedacted(Utf8JsonWriter writer, string name) => writer.WriteString(name, "<redacted>");
 
+    /// <summary>
+    /// Writes a collection as an array, cut at the item limit with <c>{ "$cut": n }</c>. A generated writer calls
+    /// it for a collection that is not a non-generic <see cref="ICollection"/>, such as a <c>HashSet&lt;T&gt;</c>.
+    /// </summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="items">The items.</param>
+    /// <param name="count">The number of items.</param>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void WriteItems<T>(Utf8JsonWriter writer, IEnumerable<T> items, int count)
+    {
+        writer.WriteStartArray();
+        var outer = _path;
+        var index = 0;
+        try
+        {
+            foreach (var item in items)
+            {
+                if (index == Limits.ItemLimit)
+                {
+                    Cut = true;
+                    writer.WriteStartObject();
+                    writer.WriteNumber("$cut", count - Limits.ItemLimit);
+                    writer.WriteEndObject();
+                    break;
+                }
+
+                _path = outer + "[" + index.ToString(CultureInfo.InvariantCulture) + "]";
+                Write(writer, item);
+                index++;
+            }
+        }
+        finally
+        {
+            _path = outer;
+        }
+
+        writer.WriteEndArray();
+    }
+
+    /// <summary>Writes a task's status, and its result when it ran to completion. It does not wait for the task.</summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="task">The task.</param>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void WriteTask<T>(Utf8JsonWriter writer, Task<T> task)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("Status", task.Status.ToString());
+        if (task.Status == TaskStatus.RanToCompletion)
+        {
+            WriteResult(writer, task.Result);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    /// <summary>Writes a task's status, and its result when it ran to completion. It does not wait for the task.</summary>
+    /// <param name="writer">The writer.</param>
+    /// <param name="task">The task.</param>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void WriteTask<T>(Utf8JsonWriter writer, ValueTask<T> task)
+    {
+        writer.WriteStartObject();
+        writer.WriteString("Status", task.IsCompletedSuccessfully ? "RanToCompletion" : task.IsFaulted ? "Faulted" : task.IsCanceled ? "Canceled" : "Pending");
+        if (task.IsCompletedSuccessfully)
+        {
+            WriteResult(writer, task.Result);
+        }
+
+        writer.WriteEndObject();
+    }
+
+    /// <summary>Writes a task's result, also when it is null or default, because the result is the value of the task.</summary>
+    private void WriteResult<T>(Utf8JsonWriter writer, T result)
+    {
+        writer.WritePropertyName("Result");
+        var outer = _path;
+        _path = outer + ".Result";
+        try
+        {
+            Write(writer, result);
+        }
+        finally
+        {
+            _path = outer;
+        }
+    }
+
     /// <summary>Writes a string, cut at the string limit with the count of the characters it left out.</summary>
     /// <param name="writer">The writer.</param>
     /// <param name="text">The string.</param>

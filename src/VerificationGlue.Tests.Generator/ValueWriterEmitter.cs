@@ -58,6 +58,17 @@ internal static class ValueWriterEmitter
         method.AddParameter(Utf8JsonWriter, "writer");
         method.AddParameter(writer.Type, "value");
         method.AddParameter(ValueWriteContext, "context");
+        switch (writer.Kind)
+        {
+            case WriterKind.Task:
+                method.AddIndentedStatement(Ex.Raw("context.WriteTask(writer, value)"));
+                return;
+            case WriterKind.Items:
+                var items = "((" + writer.Collection + ")value)";
+                method.AddIndentedStatement(Ex.Raw("context.WriteItems(writer, ", items, ", ", items, ".Count)"));
+                return;
+        }
+
         method.AddIndentedStatement(Ex.Raw("writer.WriteStartObject()"));
         foreach (var member in writer.Members)
         {

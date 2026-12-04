@@ -7,8 +7,19 @@ using Microsoft.CodeAnalysis;
 
 namespace VerificationGlue.Tests.Generator;
 
-/// <summary>One type that gets a generated JSON writer, with the members the writer writes in declaration order.</summary>
-internal sealed record WriterModel(string Key, ITypeDefinition Type, EquatableArray<WriterMemberModel> Members);
+/// <summary>
+/// One type that gets a generated JSON writer. An <see cref="WriterKind.Object"/> writer writes <see cref="Members"/>
+/// in declaration order. An <see cref="WriterKind.Items"/> writer writes the items through <see cref="Collection"/>,
+/// the fully qualified collection interface that gives them and their count.
+/// </summary>
+internal sealed record WriterModel(string Key, ITypeDefinition Type, EquatableArray<WriterMemberModel> Members, WriterKind Kind = WriterKind.Object, string? Collection = null);
+
+internal enum WriterKind
+{
+    Object,
+    Items,
+    Task,
+}
 
 /// <summary>
 /// One member a writer writes. <see cref="Read"/> is true for a property, whose getter can throw, and
@@ -129,8 +140,14 @@ internal static class ValueWriterDiscovery
                 return;
             }
 
+            var key = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             if (IsFramework(named) || IsOurs(named))
             {
+                if (!IsOurs(named) && Nameable(named) && Special(named, key) is { } special)
+                {
+                    Found[key] = special;
+                }
+
                 // A collection or a task adds a level for its items; a nullable value type does not.
                 var inner = named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T ? depth : depth + 1;
                 foreach (var argument in named.TypeArguments)
@@ -146,7 +163,22 @@ internal static class ValueWriterDiscovery
                 return;
             }
 
-            var key = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            // A collection of the user's own is written as an array and not as an object of its members.
+            if (named.AllInterfaces.Any(face => face.SpecialType == SpecialType.System_Collections_IEnumerable))
+            {
+                if (Special(named, key) is { } special)
+                {
+                    Found[key] = special;
+                }
+
+                foreach (var sequence in named.AllInterfaces.Where(face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T))
+                {
+                    Visit(sequence.TypeArguments[0], depth + 1);
+                }
+
+                return;
+            }
+
             if (_depths.TryGetValue(key, out var seen) && seen <= depth)
             {
                 return;
@@ -165,11 +197,43 @@ internal static class ValueWriterDiscovery
         private bool Writable(INamedTypeSymbol type) =>
             type.TypeKind is TypeKind.Class or TypeKind.Struct &&
             !type.IsStatic &&
-            !type.IsRefLikeType &&
             !type.IsAnonymousType &&
             !type.IsTupleType &&
+            Nameable(type);
+
+        private bool Nameable(INamedTypeSymbol type) =>
+            !type.IsRefLikeType &&
             !HasTypeParameter(type) &&
             compilation.IsSymbolAccessibleWithin(type, compilation.Assembly);
+
+        /// <summary>
+        /// The writer of a <c>Task&lt;T&gt;</c> or <c>ValueTask&lt;T&gt;</c>, or of a collection that the built-in writing
+        /// cannot see as one because it is not a non-generic <c>ICollection</c>, such as a <c>HashSet&lt;T&gt;</c>.
+        /// A dictionary is left to the built-in writing, which writes its keys. Null for any other type.
+        /// </summary>
+        private static WriterModel? Special(INamedTypeSymbol type, string key)
+        {
+            var definition = type.OriginalDefinition.ToDisplayString();
+            if (definition is "System.Threading.Tasks.Task<TResult>" or "System.Threading.Tasks.ValueTask<TResult>")
+            {
+                return new WriterModel(key, type.GetTypeDefinition(), System.Array.Empty<WriterMemberModel>(), WriterKind.Task);
+            }
+
+            var faces = type.AllInterfaces.Prepend(type).ToArray();
+            if (faces.Any(face => face.OriginalDefinition.ToDisplayString() is
+                    "System.Collections.ICollection" or "System.Collections.IDictionary" or
+                    "System.Collections.Generic.IDictionary<TKey, TValue>" or "System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>"))
+            {
+                return null;
+            }
+
+            var collection =
+                faces.FirstOrDefault(face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IReadOnlyCollection_T) ??
+                faces.FirstOrDefault(face => face.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_ICollection_T);
+            return collection is null
+                ? null
+                : new WriterModel(key, type.GetTypeDefinition(), System.Array.Empty<WriterMemberModel>(), WriterKind.Items, collection.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
+        }
 
         private static bool HasTypeParameter(INamedTypeSymbol type) =>
             type.TypeArguments.Any(argument => argument is ITypeParameterSymbol || (argument is INamedTypeSymbol inner && HasTypeParameter(inner))) ||

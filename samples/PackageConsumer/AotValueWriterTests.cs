@@ -21,6 +21,10 @@ public sealed class Order
 
     public List<Line> Lines { get; } = [];
 
+    public HashSet<string> Tags { get; } = [];
+
+    public Task<int> Stock { get; set; } = Task.FromResult(0);
+
     [Redact]
     public string? CardNumber { get; set; }
 
@@ -36,6 +40,8 @@ public partial class AotValueWriterTests
         Id = 7,
         Customer = new Customer("Ada", "Oslo"),
         Lines = { new Line { Sku = "A-1", Quantity = 2 } },
+        Tags = { "gift" },
+        Stock = Task.FromResult(12),
         CardNumber = "4111",
     };
 
@@ -43,6 +49,6 @@ public partial class AotValueWriterTests
     public void Writes_a_nested_object()
     {
         var json = ValueWriters.ToJson(_order, path: "order");
-        Verify(json == """{"Id":7,"Customer":{"Name":"Ada","City":"Oslo"},"Lines":[{"Sku":"A-1","Quantity":2}],"CardNumber":"<redacted>","Total":{"$threw":"InvalidOperationException"}}""");
+        Verify(json == """{"Id":7,"Customer":{"Name":"Ada","City":"Oslo"},"Lines":[{"Sku":"A-1","Quantity":2}],"Tags":["gift"],"Stock":{"Status":"RanToCompletion","Result":12},"CardNumber":"<redacted>","Total":{"$threw":"InvalidOperationException"}}""");
     }
 }
