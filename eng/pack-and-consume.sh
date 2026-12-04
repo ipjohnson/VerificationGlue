@@ -262,8 +262,8 @@ if [ "$native_aot" = true ]; then
   "$sample/publish/PackageConsumer" --filter-uid 'PackageConsumer.AotRowSourceTests.Reads_rows_from_another_type(System.Int32,System.String)#row(System.Int32:12,System.String:"jug")' \
     | grep -q "total: 1" || fail "--filter-uid did not select exactly one row of a [RowSource] with MemberType under Native AOT"
   "$sample/publish/PackageConsumer" --report-trx --report-trx-filename aot.trx --results-directory "$sample/results" > /dev/null
-  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "14" ] \
-    || fail "the TRX report from the Native AOT binary does not show 14 passed tests"
+  [ "$(grep -o 'outcome="Passed"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "15" ] \
+    || fail "the TRX report from the Native AOT binary does not show 15 passed tests"
   # [Skip] and [SkipWhen<NativeAot>] skip under Native AOT, and [SkipWhen<Not<NativeAot>>] runs.
   [ "$(grep -o 'outcome="NotExecuted"' "$sample/results/aot.trx" | wc -l | tr -d ' ')" = "2" ] \
     || fail "the TRX report from the Native AOT binary does not show 2 skipped tests"
