@@ -70,9 +70,25 @@ internal static class RowReader
             return $"has {values.Count} values, but the method has {method.Parameters.Length} parameter{(method.Parameters.Length == 1 ? "" : "s")}";
         }
 
+        var error = WriteValues(method.Parameters, values, compilation, keys, arguments);
+        for (var i = 0; i < arguments.Count; i++)
+        {
+            arguments[i] = "(object?)(" + arguments[i] + ")";
+        }
+
+        return error;
+    }
+
+    /// <summary>
+    /// Writes each constant of <paramref name="values"/> as C# of the type of its parameter in
+    /// <paramref name="parameters"/>, and its part of a row's test ID. Returns why a value does not
+    /// convert, or null when each one does.
+    /// </summary>
+    internal static string? WriteValues(IReadOnlyList<IParameterSymbol> parameters, IReadOnlyList<TypedConstant?> values, Compilation compilation, List<string> keys, List<string> arguments)
+    {
         for (var i = 0; i < values.Count; i++)
         {
-            var parameter = method.Parameters[i];
+            var parameter = parameters[i];
             var target = parameter.Type;
             var underlying = target is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable ? nullable.TypeArguments[0] : target;
             var value = values[i];
@@ -97,7 +113,7 @@ internal static class RowReader
             if (Numeric(constant, underlying) is { } converted)
             {
                 keys.Add(TestDiscovery.TypeName(underlying) + ":" + Canonical(converted));
-                arguments.Add("(object?)(" + Literal(converted, underlying.SpecialType) + ")");
+                arguments.Add(Literal(converted, underlying.SpecialType));
                 continue;
             }
 
@@ -113,7 +129,7 @@ internal static class RowReader
             }
 
             keys.Add(Key(constant));
-            arguments.Add("(object?)(" + text + ")");
+            arguments.Add(text);
         }
 
         return null;
@@ -264,7 +280,8 @@ internal static class RowReader
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)!,
     };
 
-    private static string Shown(TypedConstant constant) =>
+    /// <summary>A constant as a message shows it, such as <c>"a,b"</c> or <c>100</c>.</summary>
+    internal static string Shown(TypedConstant constant) =>
         constant.Kind == TypedConstantKind.Primitive && constant.Value is { } value ? Canonical(value) : constant.ToCSharpString();
 
     private static string Display(ITypeSymbol type) => type.ToDisplayString();

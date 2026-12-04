@@ -54,17 +54,21 @@ public sealed class RowAttribute(params object?[]? values) : DataAttribute
 }
 
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
-public sealed class RowSourceAttribute(string memberName) : DataAttribute
+public sealed class RowSourceAttribute(string memberName, params object?[]? arguments) : DataAttribute
 {
+    private readonly object?[] _arguments = arguments ?? [null];
+
     public bool DeterministicReplay { get; set; }
+
+    public Type? MemberType { get; set; }
 
     public override ValueTask<IReadOnlyCollection<ITheoryDataRow>> GetData(MethodInfo testMethod, DisposalTracker disposalTracker)
     {
         const BindingFlags Static = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy;
-        var type = testMethod.ReflectedType!;
-        var rows = type.GetMethod(memberName, Static, Type.EmptyTypes)?.Invoke(null, null)
-            ?? type.GetProperty(memberName, Static)?.GetValue(null)
-            ?? type.GetField(memberName, Static)?.GetValue(null)
+        var type = MemberType ?? testMethod.ReflectedType!;
+        var method = type.GetMethods(Static).FirstOrDefault(candidate => candidate.Name == memberName && candidate.GetParameters().Length == _arguments.Length);
+        var rows = method?.Invoke(null, _arguments)
+            ?? (_arguments.Length == 0 ? type.GetProperty(memberName, Static)?.GetValue(null) ?? type.GetField(memberName, Static)?.GetValue(null) : null)
             ?? throw new InvalidOperationException($"{type.Name}.{memberName} is not a static member with rows.");
 
         var result = new List<ITheoryDataRow>();

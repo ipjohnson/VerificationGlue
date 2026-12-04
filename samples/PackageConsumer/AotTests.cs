@@ -59,6 +59,19 @@ public partial class AotTests
 }
 #endregion
 
+public static class AotRows
+{
+    public static IEnumerable<(int Qty, string Item)> Above(int minimum) => [(minimum + 1, "cup"), (minimum + 2, "jug")];
+}
+
+// The generator writes a typed call to a member of another type, with the attribute's arguments.
+public partial class AotRowSourceTests
+{
+    [VerifyTest]
+    [RowSource(nameof(AotRows.Above), 10, MemberType = typeof(AotRows))]
+    public void Reads_rows_from_another_type(int qty, string item) => Verify(qty > 10 && item.Length == 3);
+}
+
 // Skip attributes whose invokers the generator writes. Two of these tests skip in each build:
 // Always_skips, and Runs_on_the_jit under Native AOT or Runs_under_native_aot on the JIT.
 public partial class AotSkipTests

@@ -158,7 +158,7 @@ dotnet publish tests/Shop.Tests -c Release -o artifacts/tests -warnaserror -warn
 
 ## What CI checks
 
-`eng/pack-and-consume.sh` publishes `samples/PackageConsumer` with Native AOT and warnings as errors, against the packed packages. Its tests cover an awaited test, a `CancellationToken` and a `TestContext` parameter, attributes created for the test, a mock, a `Verify` message, and the skip attributes. The script runs the binary, lists the tests, runs one by ID and checks the TRX report. CI adds the time of a full run to the job summary, next to the time of the same tests on the JIT.
+`eng/pack-and-consume.sh` publishes `samples/PackageConsumer` with Native AOT and warnings as errors, against the packed packages. Its tests cover an awaited test, a `CancellationToken` and a `TestContext` parameter, attributes created for the test, a mock, a `Verify` message, the skip attributes, and a `[RowSource]` that passes an argument to a method of another type. The script runs the binary, lists the tests, runs one test and one row by ID and checks the TRX report. CI adds the time of a full run to the job summary, next to the time of the same tests on the JIT.
 
 The script also publishes `samples/AppTestsAot`, which tests an ASP.NET Core app with `VerificationGlue.Tests.AspNetCore`, for net10.0 and for net8.0. It runs the app tests on TestServer and Kestrel from each binary, and a `[Mock]` parameter in each of two tests sets the time the app writes on an order. On net8.0 it fails on any warning that does not come from Microsoft.Testing.Platform. CI adds the time of each app test run to the job summary, next to the time of the same tests on the JIT.
 

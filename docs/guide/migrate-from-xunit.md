@@ -76,6 +76,8 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Fact]` | `[VerifyTest]` |
 | `[Theory]` with `[InlineData]` | `[VerifyTest]` with `[Row]` |
 | `[MemberData]` returning `TheoryData` | `[RowSource]` returning tuples |
+| `[MemberData(nameof(X.Cases), MemberType = typeof(X))]` | `[RowSource(nameof(X.Cases), MemberType = typeof(X))]` |
+| `[MemberData(nameof(Cases), 10, "a")]` | `[RowSource(nameof(Cases), 10, "a")]` |
 | `TestContext.Current.CancellationToken` in a test | a `CancellationToken` parameter |
 | `TestContext.Current` in a helper or service | `TestContext.Current`, which is null outside a test |
 | `ITestOutputHelper` in the constructor | an `ITestOutput` parameter |
@@ -197,6 +199,16 @@ public void Discounts(string code, int expected)
 <!-- endSnippet -->
 
 `[RowSource]` takes a static method, property or field. It returns `IEnumerable<T>` where `T` is a tuple of the row's values, or a single value when the method takes one. `TheoryData` does not fit, because its elements are `TheoryDataRow` objects.
+
+`MemberType` and the member's arguments keep their xunit form. `MemberType` names the type that declares the member, and the arguments after the member name go to a method:
+
+```csharp
+[VerifyTest]
+[RowSource(nameof(OrderCases.Above), 10, MemberType = typeof(OrderCases))]
+public void Bills_large_orders(int qty, int price) => Verify(Pricing.Total(qty, price) > 30);
+```
+
+xunit finds the member by reflection when the test runs. VerificationGlue.Tests writes a typed call to it, so a missing member, arguments that do not fit, or rows of the wrong shape fail the build with [VGT0005](../diagnostics/VGT0005.md). [Rows from another type, with arguments](data-rows.md#rows-from-another-type-with-arguments) gives the rules.
 
 ## Cancellation and output
 

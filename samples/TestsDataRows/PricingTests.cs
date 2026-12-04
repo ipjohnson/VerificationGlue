@@ -54,6 +54,31 @@ public partial class PricingTests
     #endregion
 }
 
+#region tests-row-source-shared
+public static class OrderCases
+{
+    public static IEnumerable<(int Qty, int Price)> Above(int minimum) =>
+    [
+        (minimum + 1, 3),
+        (minimum * 2, 2),
+    ];
+}
+
+public partial class InvoiceTests
+{
+    [VerifyTest]
+    [RowSource(nameof(OrderCases.Above), 10, MemberType = typeof(OrderCases))]
+    public void Bills_large_orders(int qty, int price) => Verify(Pricing.Total(qty, price) > 30);
+}
+
+public partial class WarehouseTests
+{
+    [VerifyTest]
+    [RowSource(nameof(OrderCases.Above), 100, MemberType = typeof(OrderCases))]
+    public void Splits_bulk_orders(int qty, int price) => Verify(qty > 100);
+}
+#endregion
+
 public sealed record Customer(string Name, int Points);
 
 public static class CustomerStore

@@ -188,7 +188,7 @@ public sealed class CustomersAttribute : Attribute, ITestDataSource
     }
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L64-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L89-L103' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The `Values` of a `TestRow` go to the method's first parameters, in order. The other parameters resolve as usual. The runner checks each value against its parameter type at discovery, because the attribute's values are not known at compile time.
@@ -221,7 +221,7 @@ public sealed class ValuesOnlyNameFormatter : ITestNameFormatter
             : context.MethodName + " " + string.Join(" / ", context.Arguments.Select(DefaultNameFormatter.FormatValue));
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L80-L89' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L105-L114' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `[NameFormatter<T>]` names the formatter. It can go on the assembly, a class or a method, and the narrowest one applies:
@@ -238,7 +238,7 @@ public partial class ShippingTests
     public void Ships(int days, string speed) => Verify(days > 0 && speed.Length > 0);
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L91-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter-usage' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L116-L125' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter-usage' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The two rows show as `Ships 1 / "standard"` and `Ships 5 / "express"`. Without the attribute, `DefaultNameFormatter` writes `Ships(days: 1, speed: "standard")`.

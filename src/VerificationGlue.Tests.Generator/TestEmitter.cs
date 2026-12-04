@@ -195,7 +195,7 @@ internal static partial class TestEmitter
     {
         var members = method.Sources.Select(source =>
             Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, source.IsAsync ? ".AsyncMember<" : ".Member<", source.ElementType, ">").Invoke(
-                Ex.Str(source.MemberName),
+                Ex.Str(source.Name),
                 Lambda(Code(source.Read)),
                 Code(source.Values),
                 Ex.Bool(source.DeterministicReplay)));
