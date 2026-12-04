@@ -38,7 +38,7 @@ A case must compile under both libraries, so the run cannot show these. Each one
 
 ### NotBeEmpty on a null string
 
-VerificationGlue.Fluent fails NotBeEmpty on a null string, as it does on a null collection, so the check does not pass on a value that is missing. FluentAssertions passes it, because a null string is not the empty string. Use BeNull or NotBeNullOrEmpty to say which you mean.
+VerificationGlue.Fluent fails `NotBeEmpty` on a null string, as it does on a null collection, so the check does not pass on a value that is missing. FluentAssertions passes it, because a null string is not the empty string. Use `BeNull` or `NotBeNullOrEmpty` to say which you mean.
 
 ```cs
 string? none = null;
@@ -77,7 +77,7 @@ observe.Record("items read", reads);
 
 ### WithMessage with another case
 
-VerificationGlue.Fluent matches the message ordinally, as every string check does, so a pattern must match the case of the message. FluentAssertions ignores case in WithMessage.
+VerificationGlue.Fluent matches the message ordinally, as every string check does, so a pattern must match the case of the message. FluentAssertions ignores case in `WithMessage`.
 
 ```cs
 Action refund = () => throw new InvalidOperationException("Order 7 has no line 9.");
@@ -91,7 +91,7 @@ observe.Check("WithMessage(\"order 7 has no line 9.\")", () => refund.Should().T
 
 ### Throw with an AggregateException
 
-VerificationGlue.Fluent checks the exception the action threw. FluentAssertions also passes when the type is inside an AggregateException. Write Throw<AggregateException>().WithInnerException<FormatException>() to check the exception inside.
+VerificationGlue.Fluent checks the exception the action threw. FluentAssertions also passes when the type is inside an `AggregateException`. Write `Throw<AggregateException>().WithInnerException<FormatException>()` to check the exception inside.
 
 ```cs
 Action aggregate = () => throw new AggregateException(new FormatException("bad digit"));
@@ -109,7 +109,7 @@ observe.Check("aggregate.Should().Throw<FormatException>()", () => aggregate.Sho
 
 ### A number in an object compared with a number of another type
 
-VerificationGlue.Fluent compares with EqualityComparer<T>.Default, so a long 5 does not equal an int 5. FluentAssertions converts one number to the type of the other before it compares two numbers held as objects.
+VerificationGlue.Fluent compares with `EqualityComparer<T>.Default`, so a `long` 5 does not equal an `int` 5. FluentAssertions converts one number to the type of the other before it compares two numbers held as objects.
 
 ```cs
 object same = 5;
@@ -126,7 +126,7 @@ observe.Check("wider.Should().Be(5)", () => wider.Should().Be(5));
 
 ### A collection of objects holding numbers of another type
 
-VerificationGlue.Fluent compares items with EqualityComparer<T>.Default, so a long 5 does not equal an int 5. FluentAssertions converts numbers held as objects in Equal, but not in Contain.
+VerificationGlue.Fluent compares items with `EqualityComparer<T>.Default`, so a `long` 5 does not equal an `int` 5. FluentAssertions converts numbers held as objects in `Equal`, but not in `Contain`.
 
 ```cs
 List<object> mixed = [5L, 6L];

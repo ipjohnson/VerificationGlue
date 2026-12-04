@@ -55,8 +55,8 @@ public static class Strings
 
     [Case("NotBeEmpty on a null string")]
     [Difference(
-        "VerificationGlue.Fluent fails NotBeEmpty on a null string, as it does on a null collection, so the check does not pass on a value that is missing. " +
-        "FluentAssertions passes it, because a null string is not the empty string. Use BeNull or NotBeNullOrEmpty to say which you mean.")]
+        "VerificationGlue.Fluent fails `NotBeEmpty` on a null string, as it does on a null collection, so the check does not pass on a value that is missing. " +
+        "FluentAssertions passes it, because a null string is not the empty string. Use `BeNull` or `NotBeNullOrEmpty` to say which you mean.")]
     public static void NotBeEmpty_on_null(Observations observe)
     {
         string? none = null;

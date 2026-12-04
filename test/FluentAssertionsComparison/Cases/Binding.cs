@@ -30,7 +30,7 @@ public static class Binding
 
     [Case("A number in an object compared with a number of another type")]
     [Difference(
-        "VerificationGlue.Fluent compares with EqualityComparer<T>.Default, so a long 5 does not equal an int 5. " +
+        "VerificationGlue.Fluent compares with `EqualityComparer<T>.Default`, so a `long` 5 does not equal an `int` 5. " +
         "FluentAssertions converts one number to the type of the other before it compares two numbers held as objects.")]
     public static void Boxed_number(Observations observe)
     {
@@ -43,8 +43,8 @@ public static class Binding
 
     [Case("A collection of objects holding numbers of another type")]
     [Difference(
-        "VerificationGlue.Fluent compares items with EqualityComparer<T>.Default, so a long 5 does not equal an int 5. " +
-        "FluentAssertions converts numbers held as objects in Equal, but not in Contain.")]
+        "VerificationGlue.Fluent compares items with `EqualityComparer<T>.Default`, so a `long` 5 does not equal an `int` 5. " +
+        "FluentAssertions converts numbers held as objects in `Equal`, but not in `Contain`.")]
     public static void Boxed_numbers_in_a_collection(Observations observe)
     {
         List<object> mixed = [5L, 6L];

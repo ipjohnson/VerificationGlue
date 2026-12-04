@@ -57,7 +57,7 @@ public static class Exceptions
     [Case("WithMessage with another case")]
     [Difference(
         "VerificationGlue.Fluent matches the message ordinally, as every string check does, so a pattern must match the case of the message. " +
-        "FluentAssertions ignores case in WithMessage.")]
+        "FluentAssertions ignores case in `WithMessage`.")]
     public static void WithMessage_case(Observations observe)
     {
         Action refund = () => throw new InvalidOperationException("Order 7 has no line 9.");
@@ -96,8 +96,8 @@ public static class Exceptions
 
     [Case("Throw with an AggregateException")]
     [Difference(
-        "VerificationGlue.Fluent checks the exception the action threw. FluentAssertions also passes when the type is inside an AggregateException. " +
-        "Write Throw<AggregateException>().WithInnerException<FormatException>() to check the exception inside.")]
+        "VerificationGlue.Fluent checks the exception the action threw. FluentAssertions also passes when the type is inside an `AggregateException`. " +
+        "Write `Throw<AggregateException>().WithInnerException<FormatException>()` to check the exception inside.")]
     public static void Aggregate(Observations observe)
     {
         Action aggregate = () => throw new AggregateException(new FormatException("bad digit"));
