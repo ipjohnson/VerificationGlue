@@ -1,10 +1,10 @@
 # Tests in other processes: partitions and a process for one test
 
-Status: partitions built, a process for one test in design. Parent: [tests.md](tests.md). Issues: ipjohnson/VerificationGlue#243 (select a partition with `--partition`, and `--shard-count`) and ipjohnson/VerificationGlue#242 (run a test in its own process).
+Status: partitions built, a process for one test built. Parent: [tests.md](tests.md). Issues: ipjohnson/VerificationGlue#243 (select a partition with `--partition`, and `--shard-count`) and ipjohnson/VerificationGlue#242 (run a test in its own process).
 
 `--partition 2/4` runs the second of four fixed parts of the tests, and four processes with `1/4` to `4/4` run each test exactly once. A class, and every class that shares a resource key, a limited schedule group or a `[RunAfter]` chain with it, stays in one partition. The partition of each such unit comes from a SHA-256 hash of its class names, so it does not depend on discovery order, filters or data rows. `ITestPartitioningCapability` is not declared, so `--shard-count` is not offered yet. `[OwnProcess]` runs one test in a child process of the test executable. The child writes the test's result, output and failures to a file that the parent reads, and the parent publishes them under the test's UID. A child that crashes fails only its own test, and the message gives the exit code.
 
-`src/VerificationGlue.Tests/Partitions.cs` builds the partitions. A later step builds `[OwnProcess]`.
+`src/VerificationGlue.Tests/Partitions.cs` builds the partitions. `src/VerificationGlue.Tests/ChildProcess.cs` builds `[OwnProcess]`: the record file, the start of a child, the reading of its records and the child's input. `ChildProcessOption.cs` registers the hidden options. `TestRunner` and `TestFramework` run a test in a child and run the child's one test.
 
 ## What the user gets
 
@@ -39,7 +39,7 @@ public partial class RegionSettingTests
 }
 ```
 
-A test that runs after it sees neither the variable nor the cleared cache. Its result, output and failure message appear under the same test as for any other test. The names `OwnProcess`, `PartitionUnit` and the hidden options below are the proposal.
+A test that runs after it sees neither the variable nor the cleared cache. Its result, output and failure message appear under the same test as for any other test. `samples/TestsOwnProcess` holds this example, and [Run a test in its own process](../guide/run-a-test-in-its-own-process.md) shows it.
 
 ## Partitions
 
@@ -175,14 +175,14 @@ The parent starts its own executable. It is `Environment.ProcessPath`. When that
 | `--filter-uid <uid>` | Selects the one test. |
 | `--vg-child <path>` | Hidden. Turns on child mode and names the record file. |
 | `--vg-child-attempt <n>/<max>` | Hidden. Only for a test with `[Retry]` or `[Repeat]`. |
-| `--vg-time-limit <duration>` | Only when the parent got it, so the default limit applies in the child. |
+| `--results-directory <path>` | The parent's results directory, so `TestContext.AddFile` copies a file where the parent's report looks for it. |
 | `--no-banner` | Keeps MTP's banner out of the child's console. |
 
-The child gets no `--report-trx`, `--retry-failed-tests`, `--partition`, `--filter` or `--vg-filter`. The parent publishes the result, so TRX, the exit code and the Retry extension see it once.
+The child gets no `--report-trx`, `--retry-failed-tests`, `--partition`, `--filter` or `--vg-filter`. The parent publishes the result, so TRX, the exit code and the Retry extension see it once. `--vg-child` needs exactly one `--filter-uid`, and `--vg-child-attempt` needs `--vg-child`. Either mistake fails the run with exit code 5. A `--vg-time-limit` option from [Time limits and attempts](time-limits-and-attempts.md) does not exist yet. When it does, the parent passes it to the child.
 
-The parent reads the environment variables and the current directory once, in `CreateTestSessionAsync`, before any test runs. Each child starts with that environment and in that directory. An in-process test that sets a variable while a child starts therefore does not change the child.
+The parent reads the environment variables and the current directory once, in `CreateTestSessionAsync`, before any test runs. Each child starts with that environment and in that directory. An in-process test that sets a variable while a child starts therefore does not change the child. The variables whose names start with `TESTINGPLATFORM_` are left out, because MTP sets them to connect its own processes, such as the test host to its controller, and a child that inherits them would connect to the parent's host.
 
-The parent redirects the child's standard input, output and error. It reads output and error as they arrive, so a full pipe cannot block the child, and keeps the last 16 KB of each for a crash report. Standard input is for cancellation, under [Cancellation](#cancellation).
+The parent redirects the child's standard input, output and error. It reads output and error as they arrive, so a full pipe cannot block the child, and keeps the first 8 KB and the last 8 KB of each for a crash report, with a line that counts the characters left out between them. The start holds the message of `Environment.FailFast` or of an unhandled exception, which the runtime writes before a long stack. Standard input is for cancellation, under [Cancellation](#cancellation).
 
 The record file is in a folder of the parent's process ID under `Path.GetTempPath()`. The parent deletes each file after it reads it, and the folder in `CloseTestSessionAsync`. A file was chosen over a pipe because it keeps what the child wrote when the child dies, and needs no reader thread.
 
@@ -203,21 +203,26 @@ The child also publishes its result to its own MTP message bus, as any run does.
 
 ### The record file
 
-The file holds one JSON object per line. The child writes each with `Utf8JsonWriter` and flushes it to the operating system at once, so a record survives a crash of the process. The parent reads them with `Utf8JsonReader`. Neither uses a serializer, so both work under Native AOT.
+The file holds one JSON object per line. The child writes each with `Utf8JsonWriter` and flushes it to the operating system at once, so a record survives a crash of the process. The parent reads them with `JsonDocument` while the child runs, and keeps a line the child has not finished for the next read. Neither uses a serializer, so both work under Native AOT.
 
 ```text
-{"record":"start","version":1,"uid":"Shop.RegionSettingTests.Reads_the_region_from_the_environment(Shop.RegionReader)","attempt":1}
-{"record":"output","text":"region set to eu-west"}
-{"record":"result","state":"failed","start":"2026-12-01T10:00:00.000Z","duration":"00:00:00.0123000","skipReason":null,"failures":[{"type":"VerificationGlue.VerifyException","message":"Check failed: reader.Region == \"eu-west\"\n  reader.Region → \"us-east\"","stackTrace":"   at Shop.RegionSettingTests..."}]}
+{"record":"start","version":1,"uid":"Shop.RegionSettingTests.Reads_the_region_from_the_environment()","attempt":1}
+{"record":"output","text":"region set to eu-west\n"}
+{"record":"output","text":"written to standard error\n","error":true}
+{"record":"file","path":"/repo/TestResults/files/Shop.RegionSettingTests.Reads_the_region_from_the_environment__/region.txt","description":null}
+{"record":"result","state":"failed","start":"2026-12-01T10:00:00.000Z","duration":"00:00:00.0123000","skipReason":null,"explanation":"FAILED  Reads_the_region_from_the_environment\n  check     Verify(RegionReader.Region == \"eu-west\")\n...","failures":[{"type":"VerificationGlue.VerifyException","name":"VerifyException","message":"Verify failed: RegionReader.Region == \"eu-west\"\n  RegionReader.Region → \"us-east\"","stackTrace":"   at Shop.RegionSettingTests..."}]}
 {"record":"scope","kind":"class","uid":"Shop.RegionSettingTests","failures":[]}
 {"record":"end"}
 ```
 
-- `state` is `passed`, `failed`, `error`, `skipped` or `timedOut`. Each maps to the `TestNodeStateProperty` that the child would publish.
-- `failures` holds each failure in the order it happened, with its full type name, its message and its stack trace. A tier 3 message, with the captured values of each sub-expression, is in `message` as the child's `VerifyException` wrote it. The parent publishes the same text.
+- An `output` record holds whole lines. The child keeps a line until it ends, and writes what is left when the test ends. `error` is true for standard error.
+- A `file` record is a copy that `TestContext.AddFile` made. The parent attaches it to the result.
+- `state` is `passed`, `failed`, `error`, `skipped` or `timedOut`. Each maps to the `TestNodeStateProperty` that the child would publish. A `timedOut` result also has `timeLimit` in milliseconds.
+- `explanation` is the failure record that the child would publish as the explanation, or null when the explanation is the failure's message. The parent publishes the same text. For an attempt that another attempt follows, it replaces `FAILED  ` at its start with `RETRIED `.
+- `failures` holds each failure in the order it happened, with its full type name, its name without the namespace, its message and its stack trace. A tier 3 message, with the captured values of each sub-expression, is in `message` as the child's `VerifyException` wrote it.
 - A parent that reads a `version` it does not know fails the test. Parent and child are the same executable, so this means a bug.
 
-The parent builds a `ChildTestFailureException` for each failure. Its `Message` is the child's message, its `StackTrace` is the child's stack trace, and `TypeName` holds the child's type name. `TestFailuresException` writes `TypeName` for it in place of the .NET type name, so a test with several failures reads as it would in process.
+The parent builds a `ChildTestFailureException` for each failure. Its `Message` is the child's message, its `StackTrace` is the child's stack trace, `TypeName` holds the child's full type name and `Name` the name without the namespace. `TestFailuresException`, the list of earlier attempts and the cancelled-run output write `Name` for it in place of the .NET type name, so a test with several failures reads as it would in process. A failure that the parent finds itself, such as a crash, is a `ChildProcessException`.
 
 ### What the parent reports
 
@@ -233,7 +238,9 @@ The parent decides from the records, and uses the exit code only when the record
 | The process did not start | Error | The exception from `Process.Start`, with the path it tried. |
 | The parent's deadline passed | Timed out | Under [Hangs and time limits](#hangs-and-time-limits). |
 
-The output of the published result is the text of the `output` records, in order. When the records end early, the message also holds the last 16 KB of the child's standard error and standard output, under `Standard error of the child process:` and `Standard output of the child process:`. The runtime writes an unhandled exception, a stack overflow or the message of `Environment.FailFast` there. On Windows the exit code is also given in hexadecimal, such as `-1073741571 (0xC00000FD)`.
+A child that passed or skipped and then failed to dispose a scope is published as an error, as the scope's node would be in process. Its message, or its failure record, ends with each scope's failure.
+
+The output of the published result is the text of the `output` records, in order. When the records end early, the message also holds the start and the end of the child's standard error and standard output, under `Standard error of the child process:` and `Standard output of the child process:`. The runtime writes an unhandled exception, a stack overflow or the message of `Environment.FailFast` there. On Windows the exit code is also given in hexadecimal, such as `-1073741571 (0xC00000FD)`.
 
 The timing of the result covers the child from its start to its exit, because the run pays for the start-up too.
 
@@ -292,6 +299,21 @@ The MTP Retry extension starts the parent again with `--filter-uid`, and the new
 
 A test with `[OwnProcess]` is in its class's unit like any test. The parent of a partition starts the child with `--filter-uid` and no `--partition`, so the child finds the test.
 
+### Start-up cost
+
+Measured on 2026-12-04 on an Apple M3 Pro with 11 cores, macOS, .NET 10.0.403, a Release build. The project had 10 tests with `[OwnProcess]` and 10 without, each a single `Verify` call, and nothing else. Each figure is the median wall time of 9 runs of the executable, from its start to its exit, or of 15 runs for a child alone.
+
+| | JIT | Native AOT |
+|---|---|---|
+| 10 tests in process, one at a time (`--vg-max-parallel 1`) | 209 ms | 20 ms |
+| 10 tests with `[OwnProcess]`, one at a time | 1,871 ms | 195 ms |
+| Cost of each child, one at a time | 166 ms | 18 ms |
+| 10 tests in process, in parallel | 188 ms | 35 ms |
+| 10 tests with `[OwnProcess]`, in parallel | 477 ms | 44 ms |
+| One child alone, started with `--vg-child` | 154 ms | 14 ms |
+
+A child costs about what a start of the executable costs, because it is one. On the JIT most of it is the start of the runtime and the JIT compilation of MTP and the runner, so a larger test assembly pays more: the fixture project, with about 260 tests, starts in 1.2 to 1.7 s in a Debug build. Native AOT cuts the cost of a child by about nine times. Children run in parallel as other tests do, so on a machine with free cores the cost of each overlaps the others.
+
 ## Shared plumbing
 
 #243 needs no child process of its own. `--partition` starts none, and MTP starts the children for `--shard-count` once the capability is declared. The code that starts a child, passes the environment snapshot, reads the pipes, cancels and ends a process tree, and reads the record file serves `[OwnProcess]` only. A later fan-out of our own could use it, but this design does not plan one.
@@ -320,10 +342,10 @@ A test with `[OwnProcess]` is in its class's unit like any test. The parent of a
 
 ### A test in its own process
 
-- [ ] `OwnProcessAttribute`, the descriptor field, the generator change, the child mode, the record file, the parent's reading of it, the deadline and cancellation.
-- [ ] Specs: a test with `[OwnProcess]` changes an environment variable and a static field, and a test that runs after it sees neither. A child that calls `Environment.FailFast` fails only its own test, with the exit code in the message. A child that hangs is ended at the deadline. A tier 3 failure message reads the same in a child as in process. A cancelled run cancels the child, and the child's cleanup runs. No line of MTP's terminal reaches the test's output.
-- [ ] The start-up cost of a child for each test, measured on the JIT and under Native AOT, recorded in this file.
-- [ ] Pages: a guide page that shows when to use `[OwnProcess]`, and `src/VerificationGlue.Tests/llms.txt`.
+- [x] `OwnProcessAttribute`, the descriptor field, the generator change, the child mode, the record file, the parent's reading of it, the deadline and cancellation.
+- [x] Specs in `test/VerificationGlue.Tests.Specs/OwnProcessSpecs.cs`: a test with `[OwnProcess]` changes an environment variable and a static field, and a test that runs after it sees neither. A child that calls `Environment.FailFast` fails only its own test, with the exit code in the message. A child that hangs is ended at the deadline. A tier 3 failure message reads the same in a child as in process. A cancelled run cancels the child, and the child's cleanup runs, and so does a child whose runner is killed. No line of MTP's terminal reaches the test's output. Each attempt and each row runs in its own child, a row that a new process does not return fails with its ID, a skipped test starts no child, a scope that fails to dispose in the child fails the test, a child that does not exit after its test is ended, and the hidden options are checked. `test/VerificationGlue.Tests.Generator.Specs/OwnProcessSpecs.cs` checks the descriptor flag.
+- [x] The start-up cost of a child for each test, measured on the JIT and under Native AOT, recorded under [Start-up cost](#start-up-cost).
+- [x] Pages: [Run a test in its own process](../guide/run-a-test-in-its-own-process.md), with `samples/TestsOwnProcess`, and `src/VerificationGlue.Tests/llms.txt`.
 
 ## Not decided here
 

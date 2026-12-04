@@ -26,22 +26,43 @@ internal sealed class TestRunner
     private readonly ForwardingOutput _sharedOutput = new();
     private readonly string _resultsDirectory;
     private readonly LeftRunningTasks _leftRunning;
+    private readonly ChildProcesses? _processes;
+    private readonly ChildRecordWriter? _child;
     private Lazy<Task<TestScope>>? _assembly;
+
+    /// <summary>A runner that starts no child process. The generator specs create it by reflection with these parameters.</summary>
+    public TestRunner(IEnumerable<TestDescriptor> selected, string resultsDirectory, LeftRunningTasks leftRunning, CancellationToken cancellationToken)
+        : this(selected, resultsDirectory, leftRunning, cancellationToken, null, null)
+    {
+    }
 
     /// <param name="selected">The tests of the run.</param>
     /// <param name="resultsDirectory">The directory that <see cref="TestContext.AddFile"/> copies files under.</param>
     /// <param name="leftRunning">Takes the code of a timed-out test that did not stop.</param>
     /// <param name="cancellationToken">Cancelled when the run is cancelled.</param>
-    public TestRunner(IEnumerable<TestDescriptor> selected, string resultsDirectory, LeftRunningTasks leftRunning, CancellationToken cancellationToken)
+    /// <param name="processes">Starts a child process for each test with <c>[OwnProcess]</c>, or is null when no selected test has it.</param>
+    /// <param name="child">The record file of this process when it is a child process, or null.</param>
+    public TestRunner(
+        IEnumerable<TestDescriptor> selected,
+        string resultsDirectory,
+        LeftRunningTasks leftRunning,
+        CancellationToken cancellationToken,
+        ChildProcesses? processes,
+        ChildRecordWriter? child = null)
     {
         _cancellationToken = cancellationToken;
         _resultsDirectory = resultsDirectory;
         _leftRunning = leftRunning;
-        foreach (var test in selected)
+        _processes = processes;
+        _child = child;
+        foreach (var test in selected.Where(test => !RunsInChild(test)))
         {
             _remaining[ClassKey(test)] = _remaining.GetValueOrDefault(ClassKey(test)) + 1;
         }
     }
+
+    /// <summary>True when this runner starts a child process for <paramref name="test"/>, so it creates no scope for it.</summary>
+    private bool RunsInChild(TestDescriptor test) => test.OwnProcess && _child is null;
 
     /// <summary>The key of the class scope of <paramref name="test"/>. Each class row of a class has a class scope of its own.</summary>
     private static (Type Class, string ClassData) ClassKey(TestDescriptor test) => (test.TestClass, test.ClassData);
@@ -57,13 +78,21 @@ internal sealed class TestRunner
     /// test's flow writes to the console from here on goes to that output. A test with <c>[Retry]</c> or
     /// <c>[Repeat]</c> runs each attempt through its own test scope, gives each superseded attempt to
     /// <see cref="AttemptSuperseded"/>, and returns the last attempt with the output of every attempt.
+    /// A test with <c>[OwnProcess]</c> runs each attempt in a child process. In a child process, the
+    /// runner runs the one attempt that the parent asked for, and writes the <c>start</c> record once the
+    /// test's class and assembly scopes and shared container exist.
     /// </summary>
     public async Task<TestOutcome> RunAsync(TestDescriptor test)
     {
         var start = DateTimeOffset.UtcNow;
         var watch = Stopwatch.StartNew();
-        var output = new TestOutput();
+        var output = new TestOutput { Sink = _child };
         output.Enter();
+        if (_child is not null)
+        {
+            output.EnterProcess();
+        }
+
         if (test.SourceFailure is { } sourceFailure)
         {
             return Ended([sourceFailure]);
@@ -88,9 +117,16 @@ internal sealed class TestRunner
             }
         }
 
+        if (_child is not null)
+        {
+            await CreateSharedScopesAsync(test);
+            _child.Start(test.Uid);
+            return await RunAttemptAsync(test, output, _child.Attempt, start, watch);
+        }
+
         if (!test.HasAttempts)
         {
-            return await RunAttemptAsync(test, output, 1, start, watch);
+            return await RunOneAttemptAsync(test, output, 1, start, watch);
         }
 
         var attempts = new List<TestOutcome>();
@@ -104,7 +140,7 @@ internal sealed class TestRunner
                 output.Enter();
             }
 
-            var outcome = await RunAttemptAsync(test, output, attempt, start, watch);
+            var outcome = await RunOneAttemptAsync(test, output, attempt, start, watch);
             var another = TestAttempts.StartsAnother(test, outcome, attempt, _cancellationToken);
             attempts.Add(outcome with { Attempt = attempt, IsSuperseded = another });
             if (!another)
@@ -139,6 +175,53 @@ internal sealed class TestRunner
         {
             output.End();
             return new TestOutcome(testFailures, output, skipReason) { Start = start, Duration = watch.Elapsed };
+        }
+    }
+
+    /// <summary>Runs one attempt of <paramref name="test"/> in a child process when it has <c>[OwnProcess]</c>, or else in this process.</summary>
+    private Task<TestOutcome> RunOneAttemptAsync(TestDescriptor test, TestOutput output, int attempt, DateTimeOffset start, Stopwatch watch) =>
+        RunsInChild(test)
+            ? (_processes ?? throw new InvalidOperationException("The runner has no child processes for a test with [OwnProcess].")).RunAsync(test, attempt, output, start, watch, _cancellationToken)
+            : RunAttemptAsync(test, output, attempt, start, watch);
+
+    /// <summary>
+    /// Creates the class and assembly scopes of <paramref name="test"/> and the class or assembly container
+    /// it uses, in a child process before the test scope. The test is the only test of the process, so it
+    /// would wait for them anyway, and its time limit then starts with nothing to pause for. A failure here
+    /// is kept, and the test meets it again when it runs.
+    /// </summary>
+    private async ValueTask CreateSharedScopesAsync(TestDescriptor test)
+    {
+        try
+        {
+            var classScope = await ClassScopeAsync(test);
+            if (test.TakesNoContainer || test.Container is not { } binding)
+            {
+                return;
+            }
+
+            ContainerAttribute? attribute = null;
+            foreach (var candidate in classScope.Attributes.Concat(test.CreateMethodAttributes()))
+            {
+                if (candidate is ContainerAttribute container)
+                {
+                    attribute = container;
+                }
+            }
+
+            if (attribute is null or { Scope: ContainerScope.Test } ||
+                (attribute.Scope == ContainerScope.Assembly && (classScope.Settings.Count > 0 || classScope.Overrides.Count > 0)))
+            {
+                return;
+            }
+
+            var owner = attribute.Scope == ContainerScope.Class ? classScope : classScope.Parent!;
+            ThrowIfSettingsNotRead(owner.SettingsFromWidest(), attribute);
+            await SharedContainerAsync(owner, attribute.Bootstrap, binding);
+        }
+        catch (Exception)
+        {
+            // RunAttemptAsync creates the same scopes and container, and fails the test with this failure.
         }
     }
 
@@ -301,7 +384,7 @@ internal sealed class TestRunner
             return null;
         }
 
-        return new TestTimeLimit(TimeSpan.FromMilliseconds(test.TimeLimit), test.TimeLimitSource, _cancellationToken);
+        return new TestTimeLimit(TimeSpan.FromMilliseconds(test.TimeLimit), test.TimeLimitSource, _cancellationToken) { EndsWithProcess = _child is not null };
     }
 
     /// <summary>
@@ -459,9 +542,17 @@ internal sealed class TestRunner
         failures.Add(new TestCleanupTimeoutException("Middleware leaving", limit.CleanupLimit));
     }
 
-    /// <summary>Disposes the test's class scope when <paramref name="test"/> was its last selected test.</summary>
+    /// <summary>
+    /// Disposes the test's class scope when <paramref name="test"/> was its last selected test. A test that ran
+    /// in a child process does not count, because its class scope was in the child.
+    /// </summary>
     public async Task<ScopeFailure?> CompleteAsync(TestDescriptor test)
     {
+        if (RunsInChild(test))
+        {
+            return null;
+        }
+
         Lazy<Task<TestScope>>? scope;
         lock (_gate)
         {
@@ -1033,6 +1124,9 @@ internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput
 
     /// <summary>What the runner held for the failure record, or null when the test passed or failed before it had a context.</summary>
     public RecordState? Record { get; init; }
+
+    /// <summary>The state and failure record that a child process reported, or null for a test that ran in this process.</summary>
+    public ChildReport? Child { get; init; }
 }
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>
@@ -1056,7 +1150,7 @@ internal sealed class TestFailuresException : Exception
     public IReadOnlyList<Exception> Failures { get; }
 
     public override string? StackTrace =>
-        string.Join("\n\n", Failures.Select(failure => failure.GetType().Name + ":\n" + failure.StackTrace));
+        string.Join("\n\n", Failures.Select(failure => failure.FailureTypeName() + ":\n" + failure.StackTrace));
 
     private static string Compose(IReadOnlyList<Exception> failures)
     {
@@ -1064,7 +1158,7 @@ internal sealed class TestFailuresException : Exception
         text.Append("\n\n").Append(failures.Count - 1).Append(failures.Count == 2 ? " more failure after it:" : " more failures after it:");
         foreach (var failure in failures.Skip(1))
         {
-            text.Append("\n\n").Append(failure.GetType().Name).Append(": ").Append(failure.Message);
+            text.Append("\n\n").Append(failure.FailureTypeName()).Append(": ").Append(failure.Message);
         }
 
         return text.ToString();

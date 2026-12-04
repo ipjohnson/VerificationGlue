@@ -141,9 +141,16 @@ public sealed class ScheduledTest
 
     /// <summary>
     /// The pool instances the test holds while it runs. Start the test only when each pool has
-    /// <see cref="ScheduledLease.Count"/> instances that no running test holds, or the test fails.
+    /// <see cref="ScheduledLease.Count"/> instances that no running test holds, or the test fails. Empty
+    /// for a test with <see cref="OwnProcess"/>, whose child process has its own pools.
     /// </summary>
     public IReadOnlyList<ScheduledLease> Leases { get; }
+
+    /// <summary>
+    /// True when the test runs in a child process, from <c>[OwnProcess]</c>. The runner holds the test's
+    /// group slot and resource keys while the child runs.
+    /// </summary>
+    public bool OwnProcess => Test.OwnProcess;
 
     internal TestDescriptor Test { get; }
 
@@ -189,7 +196,7 @@ public sealed class ScheduledTest
             limits[test.ScheduleGroup],
             exclusive[test.ScheduleGroup],
             runAfter[test.ScheduleGroup],
-            test.Leases.Select(lease => new ScheduledLease(lease.Type.FullName ?? lease.Type.Name, lease.Count, poolSizes?.GetValueOrDefault(lease.Type) ?? 0)).ToArray())).ToArray();
+            test.OwnProcess ? [] : test.Leases.Select(lease => new ScheduledLease(lease.Type.FullName ?? lease.Type.Name, lease.Count, poolSizes?.GetValueOrDefault(lease.Type) ?? 0)).ToArray())).ToArray();
     }
 }
 
