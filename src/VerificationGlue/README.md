@@ -66,5 +66,7 @@ A source generator in the package writes the code that records the values at com
 - [Observe the events of a real object](../../docs/guide/observe-events.md) with `MonitorEvent`, and check how often each event was raised and with what arguments.
 - [Compare output with a reviewed snapshot](../../docs/guide/compare-with-a-snapshot.md) with `VerifySnapshot`, scrub values that change from run to run, and approve a change on purpose.
 - [Migrate from xunit Assert](../../docs/guide/migrate-from-xunit-assert.md).
+- [Migrate from FluentAssertions](../../docs/guide/migrate-from-fluentassertions.md) by changing the using directive.
+- [Migrate from Shouldly](../../docs/guide/migrate-from-shouldly.md), with a code fix for the common calls.
 - [Generated interceptors](../../docs/guide/generated/interceptors.md) and [generated tier 3 copies](../../docs/guide/generated/rewritten-methods.md), the code the generator writes.
-- Diagnostics [VG0001](../../docs/diagnostics/VG0001.md) to [VG0013](../../docs/diagnostics/VG0013.md).
+- Diagnostics [VG0001](../../docs/diagnostics/VG0001.md) to [VG0013](../../docs/diagnostics/VG0013.md), and [VG0015](../../docs/diagnostics/VG0015.md).

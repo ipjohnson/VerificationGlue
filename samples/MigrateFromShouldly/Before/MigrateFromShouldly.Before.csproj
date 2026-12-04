@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Shouldly side of docs/guide/migrate-from-shouldly.md. It does not reference VerificationGlue. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <ProjectReference Include="../../MigrateFromXunitAssert/Store/Store.csproj" />
+  </ItemGroup>
+</Project>

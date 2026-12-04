@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The FluentAssertions side of docs/guide/migrate-from-fluentassertions.md. It does not reference VerificationGlue. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="FluentAssertions" />
+    <ProjectReference Include="../../MigrateFromXunitAssert/Store/Store.csproj" />
+  </ItemGroup>
+</Project>

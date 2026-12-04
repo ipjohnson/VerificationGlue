@@ -41,4 +41,6 @@
 - [Observe the events of a real object](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/observe-events.md): `MonitorEvent`, its checks, `PropertyChanged`, events of other delegate types and disposal.
 - [Compare output with a reviewed snapshot](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/compare-with-a-snapshot.md): `VerifySnapshot`, the file names for rows and several snapshots, scrubbing, JSON, review and approval, and CI.
 - [Migrate from xunit Assert](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-xunit-assert.md): the `Verify` form of each `Assert` call.
+- [Migrate from FluentAssertions](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-fluentassertions.md): the calls that move with the using directive, and the form of each call with no counterpart.
+- [Migrate from Shouldly](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-shouldly.md): the fluent check for each common Shouldly call, the VG0015 code fix that writes it, and the form of each call with no counterpart.
 - [Generated interceptors](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/interceptors.md) and [generated tier 3 copies](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/rewritten-methods.md)
