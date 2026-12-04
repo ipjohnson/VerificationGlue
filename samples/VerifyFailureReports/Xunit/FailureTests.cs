@@ -1,7 +1,7 @@
 using Shop;
 using VerificationGlue;
 using Xunit;
-using static VerificationGlue.VerifySyntax;
+using VerificationGlue.Fluent;
 
 namespace VerifyFailureReports.Xunit;
 
@@ -9,21 +9,21 @@ public class FailureTests
 {
     #region failed-verify-in-xunit
     [Fact]
-    public void A_failed_Verify()
+    public void A_failed_check()
     {
         var order = new Order(Id: 7, Total: 40);
 
-        Verify(order.Total == 30);
+        order.Total.Should().Be(30);
     }
 
     [Fact]
-    public void A_failed_Verify_in_Assert_Multiple()
+    public void A_failed_check_in_Assert_Multiple()
     {
         var order = new Order(Id: 7, Total: 40);
 
         Assert.Multiple(
             () => Assert.Equal(8, order.Id),
-            () => Verify(order.Total == 30),
+            () => order.Total.Should().Be(30),
             () => Assert.Equal(30, order.Total));
     }
     #endregion
@@ -36,8 +36,8 @@ public class FailureTests
 
         using (VerifyScope.Begin())
         {
-            Check(order.Id == 8);
-            Check(order.Total == 30);
+            order.Id.Should().Be(8);
+            order.Total.Should().Be(35);
         }
     }
     #endregion

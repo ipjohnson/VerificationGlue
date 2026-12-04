@@ -29,8 +29,6 @@
   </ItemGroup>
   <!-- end-snippet -->
 
-  <!-- AotTier3Tests checks a tier 3 message from the packed generator under Native AOT. Tier 3 is on by default. -->
-
   <!-- Rooting the runtimes makes the Native AOT publish analyze all of their code, not only what this sample calls. -->
   <ItemGroup>
     <TrimmerRootAssembly Include="VerificationGlue" />

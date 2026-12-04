@@ -2,7 +2,7 @@
   <!--
     Built by eng/pack-and-consume.sh against the packed packages in a local feed. Program.cs finds the
     PDB of the VerificationGlue assembly it loads in the .snupkg, the way a debugger finds it on the
-    nuget.org symbol server, and maps the source of VerifySyntax.Verify through Source Link.
+    nuget.org symbol server, and maps the source of VerifySyntax.Throws through Source Link.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

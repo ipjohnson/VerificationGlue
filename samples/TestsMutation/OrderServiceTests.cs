@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using MutationShop;
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.DependencyInjection;
@@ -27,8 +28,8 @@ public partial class OrderServiceTests
 
         var order = sut.Create(quantity: 2, price: 10);
 
-        Verify(order.Created == new DateTime(2026, 11, 17));
-        Verify(order.Total == 20);
+        order.Created.Should().Be(new DateTime(2026, 11, 17));
+        order.Total.Should().Be(20);
     }
 
     [VerifyTest]
@@ -40,7 +41,7 @@ public partial class OrderServiceTests
     [VerifyTest]
     public void Create_accepts_a_quantity_of_one(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 3).Total == 3);
+        sut.Create(quantity: 1, price: 3).Total.Should().Be(3);
     }
 
     [VerifyTest]

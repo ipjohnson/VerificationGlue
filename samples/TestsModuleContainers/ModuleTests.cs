@@ -1,7 +1,7 @@
 using ModulesShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsModuleContainers;
 
@@ -16,8 +16,8 @@ public partial class CheckoutTests
 
         var order = sut.Create(quantity: 3, price: 4);
 
-        Verify(order.Created == new DateTime(2026, 12, 1, 10, 0, 0));
-        Verify(store.Orders.Contains(order));
+        order.Created.Should().Be(new DateTime(2026, 12, 1, 10, 0, 0));
+        store.Orders.Should().Contain(order);
     }
 }
 #endregion
@@ -29,15 +29,15 @@ public partial class OrderTotalTests
     [VerifyTest]
     public void Multiplies_the_price_by_the_quantity(OrderService sut)
     {
-        Verify(sut.Create(quantity: 3, price: 7).Total == 21);
+        sut.Create(quantity: 3, price: 7).Total.Should().Be(21);
     }
 
     [VerifyTest]
     [MailModule("smtp.example.com", 25)]
     public void Loads_the_module_attributes_in_scope_with_it(OrderService sut, MailSettings settings)
     {
-        Verify(sut.Create(quantity: 1, price: 1).Total == 1);
-        Verify(settings.Host == "smtp.example.com");
+        sut.Create(quantity: 1, price: 1).Total.Should().Be(1);
+        settings.Host.Should().Be("smtp.example.com");
     }
 }
 #endregion
@@ -49,20 +49,20 @@ public partial class TakesNothingTests
     [VerifyTest]
     public void Builds_no_container(TestContext context)
     {
-        Verify(context.Services is null);
+        context.Services.Should().BeNull();
     }
 
     [VerifyTest]
     public void A_service_parameter_keeps_the_container(IServiceProvider services)
     {
-        Verify(services.GetService(typeof(IOrderStore)) is not null);
+        services.GetService(typeof(IOrderStore)).Should().NotBeNull();
     }
 
     [VerifyTest]
     [SutModule]
     public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
     {
-        Verify(context.Services?.GetService(typeof(IOrderStore)) is not null);
+        (context.Services?.GetService(typeof(IOrderStore))).Should().NotBeNull();
     }
 }
 #endregion

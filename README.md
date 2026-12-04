@@ -4,22 +4,20 @@
 
 ## Verify your code
 
-Write the C# condition you expect to be true. When it fails, see the values that made it fail.
+Write a check with `Should()`. When it fails, see the actual value, the expected value and the line that failed.
 
-Write `Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3)` in a `[Verify]` method, call it with an order that ships standard, and you get:
+Write `order.Total.Should().Be(30, "a refund restores the total")`, run it on an order whose total is 27, and you get:
 
 ```text
-Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
-  order.Shipping.StartsWith("express") → false
-  order.Shipping                       → "standard"
-  order                                → order 7
-  order.Lines.Count < 3                → <not evaluated>
-  order.Lines.Count                    → <not evaluated>
-  order.Lines                          → <not evaluated>
-  at Tier3Messages.cs:29
+check     order.Total.Should().Be(30)
+at        FluentMessages.cs:13
+actual    order.Total = 27
+expected  30
+because   a refund restores the total
+detail    3 less than expected
 ```
 
-Use Verify in your existing test framework. The failure message also includes source information under Native AOT. [Write your first check](docs/guide/getting-started-verify.md) · [Read a failure message](docs/guide/messages.md) · [Check values with Should()](docs/guide/fluent-checks.md)
+Use the checks in your existing test framework. The failure message has the same lines under Native AOT. [Write your first check](docs/guide/getting-started-verify.md) · [Read a failure message](docs/guide/messages.md) · [Check values with Should()](docs/guide/fluent-checks.md)
 
 ## Mock a dependency. Control what happens.
 
@@ -51,8 +49,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(response.IsSuccessStatusCode);
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        response.IsSuccessStatusCode.Should().BeTrue();
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
 }
 ```
@@ -65,7 +63,7 @@ public partial class OrderTests
 
 | Package | What it gives you | Get started |
 | --- | --- | --- |
-| `VerificationGlue` | Checks with `Verify`, `Throws`, and `ThrowsAsync` | [Write your first check](docs/guide/getting-started-verify.md) |
+| `VerificationGlue` | Fluent checks with `Should()`, and `Throws` and `ThrowsAsync` for exceptions | [Write your first check](docs/guide/getting-started-verify.md) |
 | `VerificationGlue.Mocks` | Mocks generated at build time, with typed setup and call checks | [Set up a mock](docs/guide/getting-started-mocks.md) |
 | `VerificationGlue.Tests` | Tests registered at build time with `[VerifyTest]` | [Run your first test](docs/guide/getting-started-tests.md) |
 | `VerificationGlue.Tests.AspNetCore` | An ASP.NET Core app started for each test, with an `HttpClient` and the test's mocks | [Test an app](docs/guide/getting-started-aspnetcore.md) |

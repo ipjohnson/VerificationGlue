@@ -100,4 +100,20 @@ public static class FluentMessages
         }
         #endregion
     }
+
+    public static void Condition()
+    {
+        var order = new Order(7, 30, "standard");
+        #region message-fluent-be-true
+        order.Shipping.Equals("EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+        #endregion
+    }
+
+    public static void BecauseArguments()
+    {
+        var order = new Order(7, 30, "standard");
+        #region message-fluent-because-args
+        order.Total.Should().Be(40, "order {0} has the wrong total", order.Id);
+        #endregion
+    }
 }

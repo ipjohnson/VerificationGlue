@@ -23,7 +23,7 @@ public partial class RegionSettingTests
         Environment.SetEnvironmentVariable("SHOP_REGION", "eu-west");
         RegionReader.Clear();
 
-        Verify(RegionReader.Region == "eu-west");
+        RegionReader.Region.Should().Be("eu-west");
     }
 }
 ```
@@ -40,11 +40,14 @@ The test sets `SHOP_REGION` and clears the static cache of `RegionReader`. Both 
 public partial class DefaultRegionTests
 {
     [VerifyTest]
-    public void Uses_the_default_region() =>
-        Verify(Environment.GetEnvironmentVariable("SHOP_REGION") == null && RegionReader.Region == "us-east");
+    public void Uses_the_default_region()
+    {
+        Environment.GetEnvironmentVariable("SHOP_REGION").Should().BeNull();
+        RegionReader.Region.Should().Be("us-east");
+    }
 }
 ```
-<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L32-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-later-test' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L32-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-later-test' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 On a class, `[OwnProcess]` gives each test of the class a process of its own. It does not run the class in one process. Each data row is a test with its own ID, so each row gets a process of its own too. A class that derives from a class with `[OwnProcess]` gets it as well.

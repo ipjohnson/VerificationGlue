@@ -1,7 +1,7 @@
 using ModulesShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsModuleContainersRuntime;
 
@@ -14,14 +14,14 @@ public partial class RuntimeModeTests
     {
         clock.Now.Returns(new DateTime(2026, 12, 2));
 
-        Verify(sut.Create(quantity: 1, price: 5).Created == new DateTime(2026, 12, 2));
+        sut.Create(quantity: 1, price: 5).Created.Should().Be(new DateTime(2026, 12, 2));
     }
 
     [VerifyTest]
     [MailModule("smtp.example.com", 587, Sender = "orders@example.com")]
     public void A_method_module_gets_its_arguments(MailSettings settings)
     {
-        Verify(settings == new MailSettings("smtp.example.com", 587, "orders@example.com"));
+        settings.Should().Be(new MailSettings("smtp.example.com", 587, "orders@example.com"));
     }
 }
 #endregion

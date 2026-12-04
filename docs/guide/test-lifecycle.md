@@ -19,7 +19,7 @@ flowchart TD
         W["Middleware enters"] --> R["Class created"] --> I["InitializeAsync awaited"] --> Q["Parameters resolved"] --> X["Test runs"]
     end
     subgraph teardown[Cleanup]
-        D["Runner-owned instance disposed"] --> E["Middleware leaves"] --> L["OnDisposingAsync"] --> C["Test container disposed"] --> F["Fakes disposed"] --> P["Check failures, result"]
+        D["Runner-owned instance disposed"] --> E["Middleware leaves"] --> L["OnDisposingAsync"] --> C["Test container disposed"] --> F["Fakes disposed"] --> P["Failed checks, result"]
     end
     setup --> body --> teardown
 ```
@@ -47,14 +47,14 @@ public sealed partial class LifecycleTests : IAsyncInitializer, IAsyncDisposable
     public void First([Mock] IClock clock, Basket basket)
     {
         Steps.Write("first test runs");
-        Check(ReferenceEquals(basket.Clock, clock));
+        basket.Clock.Should().BeSameAs(clock);
     }
 
     [VerifyTest]
     public void Second([Mock] IClock clock, Basket basket)
     {
         Steps.Write("second test runs");
-        Check(ReferenceEquals(basket.Clock, clock));
+        basket.Clock.Should().BeSameAs(clock);
     }
 
     public ValueTask DisposeAsync()
@@ -137,7 +137,7 @@ Cleanup always runs every step. When one step fails, the next step still runs.
 
 ## A test with more than one failure
 
-The runner keeps every failure of a test, in the order they happened. The result's message starts with the first failure and lists the rest after it. A test whose body throws, whose instance fails to dispose, whose middleware fails on leaving, whose container fails to dispose and which has a failed `Check` reports:
+The runner keeps every failure of a test, in the order they happened. The result's message starts with the first failure and lists the rest after it. A test whose body throws, whose instance fails to dispose, whose middleware fails on leaving, whose container fails to dispose and which has a failed fluent check reports:
 
 ```text
 The test threw after a failed check.
@@ -152,13 +152,16 @@ InvalidOperationException: The container failed to dispose.
 
 VerifyException: 1 check failed
 
-Check failed: total == 3
-  total → 2
+check     total.Should().Be(3)
+at        ScopeTests.cs:210
+actual    total = 2
+expected  3
+detail    1 less than expected
 ```
 
-The fixture class in `test/VerificationGlue.Tests.Fixture/ScopeTests.cs`, `MultipleFailuresTests`, produces this message with tier 3 rewriting on.
+The fixture class in `test/VerificationGlue.Tests.Fixture/ScopeTests.cs`, `MultipleFailuresTests`, produces this message.
 
-A failed `Check` or a cleanup failure fails a test that otherwise passed. `Check` failures are collected in a `VerifyScope` that the test scope opens, so they are reported with the test that made them and never with the next test.
+A failed fluent check or a cleanup failure fails a test that otherwise passed. A failed fluent check records its failure in a `VerifyScope` that the test scope opens, and the test goes on. The runner reports the failures with the test that made them and never with the next test.
 
 A class or assembly scope that fails to dispose is reported as a failed node of its own, such as `Shop.OrderTests#class-scope`.
 
@@ -168,7 +171,7 @@ A class or assembly scope that fails to dispose is reported as a failed node of 
 
 A failure beats a skip. The test is reported as failed, with the failure and without the skip, when it also has one of these:
 
-- a `Check` that failed before the skip
+- a fluent check that failed before the skip
 - another exception, such as one that middleware throws on leaving
 - a failure while the runner disposes the test class, the test scope or the test's container
 
@@ -197,7 +200,7 @@ public sealed class OrderDatabaseBootstrap : ITestContainerBootstrap
 public partial class OrderDatabaseTests
 {
     [VerifyTest]
-    public void Starts_empty(IOrderStore store) => Verify(store.Orders.Count == 0);
+    public void Starts_empty(IOrderStore store) => store.Orders.Should().BeEmpty();
 }
 ```
 <sup><a href='/samples/TestsContainers/SkipTests.cs#L7-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-skip-shared-container' title='Start of snippet'>anchor</a></sup>
@@ -266,12 +269,12 @@ public partial class PaymentTests
     public async Task Authorises(CancellationToken cancellationToken)
     {
         var client = new PaymentClient();
-        Verify(await client.AuthoriseAsync(100m, cancellationToken));
+        (await client.AuthoriseAsync(100m, cancellationToken)).Should().BeTrue();
     }
 
     [VerifyTest]
     [TimeLimit(0)]
-    public void Runs_without_a_limit(TestContext context) => Verify(context.TimeLimit is null);
+    public void Runs_without_a_limit(TestContext context) => context.TimeLimit.Should().BeNull();
 }
 ```
 <sup><a href='/samples/TestsTimeLimits/PaymentTests.cs#L19-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-time-limit' title='Start of snippet'>anchor</a></sup>
@@ -294,9 +297,9 @@ The failure's message names the limit and where it came from:
 The test ran past its time limit of 2000 ms, set by [TimeLimit] on TestsTimeLimits.PaymentTests.Authorises.
 ```
 
-A limit on the class names the class, and a limit on the assembly names the assembly. Other failures follow the timeout in the order they happened, as in [A test with more than one failure](#a-test-with-more-than-one-failure). A `Check` that failed before the limit is still reported. The runner drops an `OperationCanceledException` that the test's code throws on the test's token after the limit, because the timeout already says why the test ended. A skip after the limit is dropped too, because a failure beats a skip.
+A limit on the class names the class, and a limit on the assembly names the assembly. Other failures follow the timeout in the order they happened, as in [A test with more than one failure](#a-test-with-more-than-one-failure). A fluent check that failed before the limit is still reported. The runner drops an `OperationCanceledException` that the test's code throws on the test's token after the limit, because the timeout already says why the test ended. A skip after the limit is dropped too, because a failure beats a skip.
 
-The innermost `next` of [middleware](extending.md) throws the `TestTimeLimitException` at the limit, after the runner disposes the test class instance. Middleware sees the failure pass through as it sees any failure. Then every cleanup step runs in its usual order: the middleware leaves, each test scope listener's `OnDisposingAsync` runs, the test's container is disposed, and the test's `Check` failures are added. After a timeout, the runner waits for each cleanup step for the larger of the test's limit and 2 seconds. A step that has not finished by then is left running and fails the test with a message that names it, and the next step runs:
+The innermost `next` of [middleware](extending.md) throws the `TestTimeLimitException` at the limit, after the runner disposes the test class instance. Middleware sees the failure pass through as it sees any failure. Then every cleanup step runs in its usual order: the middleware leaves, each test scope listener's `OnDisposingAsync` runs, the test's container is disposed, and the test's failed checks are added. After a timeout, the runner waits for each cleanup step for the larger of the test's limit and 2 seconds. A step that has not finished by then is left running and fails the test with a message that names it, and the next step runs:
 
 ```text
 TestCleanupTimeoutException: Disposing the test class instance did not finish within 2000 ms after the test's time limit, so it is still running. The runner went on with the next cleanup step.
@@ -312,7 +315,7 @@ The test ran past its time limit of 300 ms, set by [TimeLimit] on Shop.ImportTes
 Its code did not stop within 2 s of the limit, so it is still running. It can change state that later tests use. Pass TestContext.CancellationToken to the code it waits on, or run the test in a process of its own.
 ```
 
-When that code throws later, the runner writes the exception to the console under the test's ID, because the test's result is already published. The test run summary does not count it. When the run ends, the runner lists the tests whose code is still running. Their code ends with the process. A `Check` that the code makes after the test ended throws its `VerifyException` into that code, and its output is not in the test's result.
+When that code throws later, the runner writes the exception to the console under the test's ID, because the test's result is already published. The test run summary does not count it. When the run ends, the runner lists the tests whose code is still running. Their code ends with the process. A fluent check that the code makes after the test ended throws its `VerifyException` into that code, and its output is not in the test's result.
 
 ### The result
 
@@ -333,14 +336,14 @@ public partial class RateTests
 {
     [VerifyTest]
     [Retry(2)]
-    public async Task Reads_the_sandbox_rate() => Verify(await SandboxRates.RateAsync("GBP") > 0m);
+    public async Task Reads_the_sandbox_rate() => (await SandboxRates.RateAsync("GBP")).Should().BeGreaterThan(0m);
 
     [VerifyTest]
     [Repeat(20)]
     public void Orders_lines_by_number()
     {
         var basket = new Basket();
-        Verify(basket.Lines.SequenceEqual(basket.Lines.OrderBy(line => line.Number)));
+        basket.Lines.Should().Equal(basket.Lines.OrderBy(line => line.Number));
     }
 }
 ```
@@ -349,7 +352,7 @@ public partial class RateTests
 
 `Reads_the_sandbox_rate` runs up to three times. `Orders_lines_by_number` runs 20 times. `[Retry]` takes `Delay`, the milliseconds to wait after one attempt's cleanup and before the next attempt, such as `[Retry(2, Delay = 500)]`. A negative count or delay, a `[Repeat]` below 1, and `[Retry]` with `[Repeat]` on one target are build error [VGT0015](../diagnostics/VGT0015.md).
 
-Each attempt gets a new test scope, a new `TestContext`, new mocks and overrides, a new test container or child container, new middleware, a new test class instance, the full time limit and its own output. A `Check` failure belongs to the attempt that made it. `TestContext.Attempt` gives the attempt's number from 1, and `TestContext.MaxAttempts` the most attempts the test can have. Every attempt shares the class and assembly scopes, their containers and static state. Every cleanup step of one attempt runs before the next attempt starts, and the class scope is disposed once, after the last attempt.
+Each attempt gets a new test scope, a new `TestContext`, new mocks and overrides, a new test container or child container, new middleware, a new test class instance, the full time limit and its own output. A failed fluent check belongs to the attempt that made it. `TestContext.Attempt` gives the attempt's number from 1, and `TestContext.MaxAttempts` the most attempts the test can have. Every attempt shares the class and assembly scopes, their containers and static state. Every cleanup step of one attempt runs before the next attempt starts, and the class scope is disposed once, after the last attempt.
 
 The runner asks the skip conditions that take nothing, and `[Skip]`, once before the first attempt. It asks the others in each attempt. No other attempt starts after:
 
@@ -366,9 +369,12 @@ The runner publishes each attempt under the test's ID. Every attempt but the las
 Passed on attempt 2 of 3.
 
 Attempt 1 failed:
-VerifyException: Verify failed: await SandboxRates.RateAsync("GBP") > 0m
-  await SandboxRates.RateAsync("GBP") → 0
-  at RateTests.cs:30
+VerifyException: 1 check failed
+
+check     await SandboxRates.RateAsync("GBP").Should().BeGreaterThan(0)
+at        RateTests.cs:30
+actual    await SandboxRates.RateAsync("GBP") = 0
+expected  greater than 0
 
 Output of attempt 1:
 ...

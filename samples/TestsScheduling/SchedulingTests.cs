@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 #region tests-default-group
 [assembly: ScheduleGroup("default", MaxParallel = 0)]
@@ -62,13 +62,13 @@ public static class PaymentsSandbox
 public partial class OrderRepositoryTests
 {
     [VerifyTest]
-    public async Task Saves_an_order() => Verify(await OrderDatabase.QueryAsync() <= 2);
+    public async Task Saves_an_order() => (await OrderDatabase.QueryAsync()).Should().BeLessThanOrEqualTo(2);
 
     [VerifyTest]
-    public async Task Loads_an_order() => Verify(await OrderDatabase.QueryAsync() <= 2);
+    public async Task Loads_an_order() => (await OrderDatabase.QueryAsync()).Should().BeLessThanOrEqualTo(2);
 
     [VerifyTest]
-    public async Task Deletes_an_order() => Verify(await OrderDatabase.QueryAsync() <= 2);
+    public async Task Deletes_an_order() => (await OrderDatabase.QueryAsync()).Should().BeLessThanOrEqualTo(2);
 }
 #endregion
 
@@ -77,11 +77,11 @@ public partial class PaymentTests
 {
     [VerifyTest]
     [Resource("payments-sandbox")]
-    public async Task Charges_a_card() => Verify(await PaymentsSandbox.UseAloneAsync());
+    public async Task Charges_a_card() => (await PaymentsSandbox.UseAloneAsync()).Should().BeTrue();
 
     [VerifyTest]
     [Resource("payments-sandbox")]
-    public async Task Refunds_a_card() => Verify(await PaymentsSandbox.UseAloneAsync());
+    public async Task Refunds_a_card() => (await PaymentsSandbox.UseAloneAsync()).Should().BeTrue();
 }
 #endregion
 
@@ -91,7 +91,7 @@ public partial class PaymentTests
 public partial class DailyReportTests
 {
     [VerifyTest]
-    public void Starts_after_the_database_tests() => Verify(OrderDatabase.Open == 0);
+    public void Starts_after_the_database_tests() => OrderDatabase.Open.Should().Be(0);
 }
 #endregion
 
@@ -106,8 +106,9 @@ public partial class RegionSettingTests
         try
         {
             await Task.Delay(100);
-            Verify(Environment.GetEnvironmentVariable("ORDERS_REGION") == "eu");
-            Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
+            Environment.GetEnvironmentVariable("ORDERS_REGION").Should().Be("eu");
+            OrderDatabase.Open.Should().Be(0);
+            PaymentsSandbox.Users.Should().Be(0);
         }
         finally
         {
@@ -116,7 +117,11 @@ public partial class RegionSettingTests
     }
 
     [VerifyTest]
-    public void Runs_with_no_test_of_another_group() => Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
+    public void Runs_with_no_test_of_another_group()
+    {
+        OrderDatabase.Open.Should().Be(0);
+        PaymentsSandbox.Users.Should().Be(0);
+    }
 }
 #endregion
 

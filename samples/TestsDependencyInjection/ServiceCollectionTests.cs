@@ -1,9 +1,9 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.DependencyInjection;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsDependencyInjection;
 
@@ -18,8 +18,8 @@ public partial class OrderServiceTests
 
         var order = sut.Create(quantity: 2, price: 10);
 
-        Verify(order.Created == new DateTime(2026, 11, 17));
-        Verify(store.Orders.Count == 1);
+        order.Created.Should().Be(new DateTime(2026, 11, 17));
+        store.Orders.Should().HaveCount(1);
     }
 }
 #endregion
@@ -33,8 +33,8 @@ public partial class CheckoutTests
     {
         card.Charge(10).Returns(false);
 
-        Verify(!sut.Pay(10, byInvoice: false));
-        Verify(sut.Pay(10, byInvoice: true));
+        sut.Pay(10, byInvoice: false).Should().BeFalse();
+        sut.Pay(10, byInvoice: true).Should().BeTrue();
     }
 }
 #endregion
@@ -46,15 +46,15 @@ public partial class SourceOrderTests
     [VerifyTest]
     public void The_assembly_and_the_class_add_up(OrderService sut, IClock clock)
     {
-        Verify(clock is SystemClock);
-        Verify(sut.Create(quantity: 1, price: 3).Total == 3);
+        clock.Should().BeOfType<SystemClock>();
+        sut.Create(quantity: 1, price: 3).Total.Should().Be(3);
     }
 
     [VerifyTest]
     [ServiceCollection<FixedClockServices>]
     public void The_method_registers_last(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 3).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 3).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 }
 #endregion
@@ -66,7 +66,7 @@ public partial class ClockTests
     [VerifyTest]
     public void Gets_the_assembly_clock(IClock clock)
     {
-        Verify(clock is SystemClock);
+        clock.Should().BeOfType<SystemClock>();
     }
 }
 #endregion
@@ -83,9 +83,12 @@ public partial class OrderHistoryTests
         s_seen.Add((basket, store));
         var order = sut.Create(quantity: 3, price: 2);
 
-        Verify(store.Orders.Contains(order));
-        Verify(s_seen.All(seen => seen.Store == store));
-        Verify(s_seen.Count(seen => seen.Basket == basket) == 1);
+        store.Orders.Should().Contain(order);
+        foreach (var seen in s_seen)
+        {
+            seen.Store.Should().BeSameAs(store);
+        }
+        s_seen.Count(seen => seen.Basket == basket).Should().Be(1);
     }
 
     [VerifyTest]
@@ -93,8 +96,11 @@ public partial class OrderHistoryTests
     {
         s_seen.Add((basket, store));
 
-        Verify(s_seen.All(seen => seen.Store == store));
-        Verify(s_seen.Count(seen => seen.Basket == basket) == 1);
+        foreach (var seen in s_seen)
+        {
+            seen.Store.Should().BeSameAs(store);
+        }
+        s_seen.Count(seen => seen.Basket == basket).Should().Be(1);
     }
 }
 #endregion

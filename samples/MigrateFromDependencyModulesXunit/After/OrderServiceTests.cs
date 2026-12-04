@@ -1,8 +1,8 @@
 using DependencyModules.Testing.Attributes;
 using ModulesShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace MigrateFromDependencyModulesXunit;
 
@@ -20,7 +20,7 @@ public partial class OrderServiceTests
     {
         var order = sut.Create(quantity: 2, price: 10);
 
-        Verify(store.Orders.Contains(order));
+        store.Orders.Should().Contain(order);
     }
     #endregion
 
@@ -31,7 +31,7 @@ public partial class OrderServiceTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17));
 
-        Verify(sut.Create(quantity: 1, price: 1).Created == new DateTime(2026, 11, 17));
+        sut.Create(quantity: 1, price: 1).Created.Should().Be(new DateTime(2026, 11, 17));
     }
     #endregion
 
@@ -42,7 +42,7 @@ public partial class OrderServiceTests
     [Row(3, 5, 15)]
     public void Totals(int quantity, int price, int expected, OrderService sut)
     {
-        Verify(sut.Create(quantity, price).Total == expected);
+        sut.Create(quantity, price).Total.Should().Be(expected);
     }
     #endregion
 
@@ -52,7 +52,7 @@ public partial class OrderServiceTests
     [MailModule("smtp.example.com", 25, Sender = "shop@example.com")]
     public void Reads_the_mail_settings(MailSettings settings)
     {
-        Verify(settings == new MailSettings("smtp.example.com", 25, "shop@example.com"));
+        settings.Should().Be(new MailSettings("smtp.example.com", 25, "shop@example.com"));
     }
     #endregion
 
@@ -61,7 +61,7 @@ public partial class OrderServiceTests
     [Container<SutModule>]
     public void Knows_its_name(TestContext context)
     {
-        Verify(context.Method?.Name == nameof(Knows_its_name));
+        (context.Method?.Name).Should().Be(nameof(Knows_its_name));
     }
     #endregion
 
@@ -69,7 +69,7 @@ public partial class OrderServiceTests
     [Container<SutModule>]
     public void Takes_the_service_provider(IServiceProvider services, IOrderStore store)
     {
-        Verify(services.GetService(typeof(IOrderStore)) == store);
+        services.GetService(typeof(IOrderStore)).Should().BeSameAs(store);
     }
 }
 
@@ -81,7 +81,7 @@ public partial class FixedClockTests
     [VerifyTest]
     public void The_export_replaces_the_clock(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 1).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 1).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 }
 #endregion
@@ -95,7 +95,7 @@ public partial class StoreTests(IOrderStore store)
     {
         var order = sut.Create(quantity: 1, price: 2);
 
-        Verify(store.Orders.Contains(order));
+        store.Orders.Should().Contain(order);
     }
 }
 #endregion

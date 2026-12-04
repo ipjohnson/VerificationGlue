@@ -1,8 +1,8 @@
 using EnumNames;
 using Microsoft.CodeAnalysis;
+using VerificationGlue.Fluent;
 using VerificationGlue.Generators.Testing;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace EnumNames.Specs;
 
@@ -40,7 +40,7 @@ public partial class EnumNamesGeneratorSpecs
         var run = harness.Run();
 
         GeneratorSnapshot.Match<EnumNamesGeneratorSpecs>(run);
-        Verify(harness.OutputCompilationDiagnostics().Count == 0);
+        harness.OutputCompilationDiagnostics().Should().BeEmpty();
     }
     #endregion
 
@@ -56,8 +56,8 @@ public partial class EnumNamesGeneratorSpecs
         harness.WithSource("Palette.cs", Palette.Replace("Color.Red", "Color.Green"));
         harness.Run();
 
-        Verify(harness.StepReasons(EnumNamesGenerator.ModelStep) is [IncrementalStepRunReason.Unchanged]);
-        Verify(harness.StepReasons("SourceOutput") is [IncrementalStepRunReason.Cached]);
+        harness.StepReasons(EnumNamesGenerator.ModelStep).Should().Equal([IncrementalStepRunReason.Unchanged]);
+        harness.StepReasons("SourceOutput").Should().Equal([IncrementalStepRunReason.Cached]);
     }
     #endregion
 
@@ -71,9 +71,9 @@ public partial class EnumNamesGeneratorSpecs
         harness.WithSource("Color.cs", Color.Replace("Green,", "Green,\n    Blue,"));
         harness.Run();
 
-        Verify(harness.StepReasons(EnumNamesGenerator.ModelStep) is [IncrementalStepRunReason.Modified]);
-        Verify(harness.StepReasons("SourceOutput") is [IncrementalStepRunReason.Modified]);
-        Verify(harness.LastRun.GeneratedTrees.Single(tree => tree.FilePath.EndsWith("Paint.Color.Names.g.cs")).ToString().Contains("Color.Blue => \"Blue\""));
+        harness.StepReasons(EnumNamesGenerator.ModelStep).Should().Equal([IncrementalStepRunReason.Modified]);
+        harness.StepReasons("SourceOutput").Should().Equal([IncrementalStepRunReason.Modified]);
+        harness.LastRun.GeneratedTrees.Single(tree => tree.FilePath.EndsWith("Paint.Color.Names.g.cs")).ToString().Should().Contain("Color.Blue => \"Blue\"");
     }
 
     [VerifyTest]
@@ -86,6 +86,6 @@ public partial class EnumNamesGeneratorSpecs
         harness.WithoutSource("Color.cs");
         harness.Run();
 
-        Verify(harness.StepReasons("SourceOutput") is [IncrementalStepRunReason.Removed]);
+        harness.StepReasons("SourceOutput").Should().Equal([IncrementalStepRunReason.Removed]);
     }
 }

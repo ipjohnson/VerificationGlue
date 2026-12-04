@@ -3,8 +3,8 @@ using DependencyModules.Runtime;
 using DependencyModules.Runtime.Attributes;
 using DependencyModules.Runtime.Interfaces;
 using DependencyModules.Testing.Attributes;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsModuleContainers;
 
@@ -38,15 +38,15 @@ public partial class NotifierTests
     [VerifyTest]
     public void The_class_environment_registers_the_gated_service(INotifier notifier, IModuleEnvironment environment)
     {
-        Verify(notifier is CapturingNotifier);
-        Verify(environment.EnvironmentName == "Mailcatcher");
+        notifier.Should().BeOfType<CapturingNotifier>();
+        environment.EnvironmentName.Should().Be("Mailcatcher");
     }
 
     [VerifyTest]
     [TestEnvironment("Production")]
     public void The_method_environment_wins(INotifier notifier)
     {
-        Verify(notifier is EmailNotifier);
+        notifier.Should().BeOfType<EmailNotifier>();
     }
 }
 #endregion
@@ -59,8 +59,8 @@ public partial class SharedNotifierTests
     [VerifyTest]
     public void A_shared_service_comes_from_the_default_environment([Shared] INotifier notifier, IModuleEnvironment environment)
     {
-        Verify(notifier is EmailNotifier);
-        Verify(environment.EnvironmentName == "Mailcatcher");
+        notifier.Should().BeOfType<EmailNotifier>();
+        environment.EnvironmentName.Should().Be("Mailcatcher");
     }
 }
 #endregion

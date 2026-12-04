@@ -153,7 +153,7 @@
     {
       "id": "VERIFY-006",
       "contract": "An interpolated message appears in the failure before the file and line.",
-      "source": "docs/guide/messages.md#an-interpolated-message",
+      "source": "docs/design/fluent-checks.md#what-verifycondition-keeps",
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.An_interpolated_message_is_added",
@@ -263,7 +263,7 @@
     {
       "id": "CHECK-001",
       "contract": "A failed Check records the failure in the current scope and lets the code after it run.",
-      "source": "docs/guide/check.md#check-and-checkequivalent",
+      "source": "docs/design/fluent-checks.md#soft-checks-in-a-scope",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_lets_the_code_after_it_run"]
     },
@@ -281,7 +281,7 @@
     {
       "id": "CHECK-003",
       "contract": "With no open scope, Check throws at once, as Verify does.",
-      "source": "docs/guide/check.md#check-and-checkequivalent",
+      "source": "docs/design/fluent-checks.md#soft-checks-in-a-scope",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_with_no_scope_throws_like_Verify"]
     },
@@ -299,7 +299,7 @@
     {
       "id": "CHECK-005",
       "contract": "In a method that tier 3 rewrites, each failed Check lists its values.",
-      "source": "docs/guide/check.md#check-and-checkequivalent",
+      "source": "docs/design/fluent-checks.md#soft-checks-in-a-scope",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Check_failures_are_reported_when_the_scope_ends"]
     },
@@ -318,10 +318,10 @@
       "dimensions": ["framework: xunit, NUnit, MSTest, TUnit"],
       "evidence": [
         "samples/MigrateFromXunitAssert/After/OrderTests.cs#OrderTests.Several_checks",
-        "samples/VerifyInXunit/CheckAndTierTests.cs#CheckAndTierTests.Failed_checks_are_reported_when_the_scope_ends",
-        "samples/VerifyInNUnit/CheckAndTierTests.cs#CheckAndTierTests.Failed_checks_are_reported_when_the_scope_ends",
-        "samples/VerifyInMSTest/CheckAndTierTests.cs#CheckAndTierTests.Failed_checks_are_reported_when_the_scope_ends",
-        "samples/VerifyInTUnit/CheckAndTierTests.cs#CheckAndTierTests.Failed_checks_are_reported_when_the_scope_ends"
+        "samples/VerifyInXunit/ScopeTests.cs#ScopeTests.Failed_checks_are_reported_when_the_scope_ends",
+        "samples/VerifyInNUnit/ScopeTests.cs#ScopeTests.Failed_checks_are_reported_when_the_scope_ends",
+        "samples/VerifyInMSTest/ScopeTests.cs#ScopeTests.Failed_checks_are_reported_when_the_scope_ends",
+        "samples/VerifyInTUnit/ScopeTests.cs#ScopeTests.Failed_checks_are_reported_when_the_scope_ends"
       ]
     },
     {
@@ -584,7 +584,7 @@
     {
       "id": "REWRITE-009",
       "contract": "A failure in the copy lists the captured values, and Because adds its reason.",
-      "source": "docs/guide/messages.md#values",
+      "source": "docs/guide/tiers.md#get-values-with-tier-3",
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_failure_lists_the_captured_values",
@@ -663,15 +663,7 @@
       "support": "supported",
       "dimensions": ["framework: xunit, NUnit, MSTest, TUnit"],
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.The_original_method_still_reports_its_text_file_and_line",
-        "samples/VerifyInXunit/CheckAndTierTests.cs#CheckAndTierTests.A_test_xunit_calls_runs_the_original",
-        "samples/VerifyInXunit/CheckAndTierTests.cs#CheckAndTierTests.A_direct_call_to_a_Verify_helper_runs_the_copy",
-        "samples/VerifyInNUnit/CheckAndTierTests.cs#CheckAndTierTests.A_test_NUnit_calls_runs_the_original",
-        "samples/VerifyInNUnit/CheckAndTierTests.cs#CheckAndTierTests.A_direct_call_to_a_Verify_helper_runs_the_copy",
-        "samples/VerifyInMSTest/CheckAndTierTests.cs#CheckAndTierTests.A_test_MSTest_calls_runs_the_original",
-        "samples/VerifyInMSTest/CheckAndTierTests.cs#CheckAndTierTests.A_direct_call_to_a_Verify_helper_runs_the_copy",
-        "samples/VerifyInTUnit/CheckAndTierTests.cs#CheckAndTierTests.A_test_TUnit_calls_runs_the_original",
-        "samples/VerifyInTUnit/CheckAndTierTests.cs#CheckAndTierTests.A_direct_call_to_a_Verify_helper_runs_the_copy"
+        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.The_original_method_still_reports_its_text_file_and_line"
       ]
     },
     {
@@ -693,8 +685,7 @@
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.With_rewriting_off_no_copy_redirect_or_interceptor_is_written",
-        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_no_values",
-        "test/Docs.Specs/TierSettingSpecs.cs#TierSettingSpecs.A_project_that_sets_false_gets_no_copy_and_no_values"
+        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_no_values"
       ]
     },
     {
@@ -725,8 +716,7 @@
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.Without_the_property_an_eligible_method_gets_a_copy_and_a_failure_lists_values",
-        "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Without_the_property_each_registration_calls_the_copy_as_with_true",
-        "test/Docs.Specs/TierSettingSpecs.cs#TierSettingSpecs.A_project_that_sets_nothing_gets_a_copy_that_lists_values"
+        "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Without_the_property_each_registration_calls_the_copy_as_with_true"
       ]
     },
     {
@@ -2113,7 +2103,7 @@
       "evidence": [
         "eng/pack-and-consume.sh",
         "samples/PackageConsumer/AotTests.cs#AotTests.Reports_a_message",
-        "samples/PackageConsumer/AotTests.cs#AotTier3Tests.Reports_captured_values"
+        "samples/PackageConsumer/AotTests.cs#AotScopeTests.Collects_each_failure"
       ]
     }
   ]

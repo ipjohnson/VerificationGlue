@@ -22,7 +22,7 @@ Add the `VerificationGlue.Tests` package to the test project:
 
 The sample sets `VerificationGlueVersion` to the version it tests. A project writes the version number there.
 
-The package depends on the same version of `VerificationGlue` and `VerificationGlue.Mocks`, so `Verify`, `Check` and `Mock.Of<T>()` need no other reference. Its `build/VerificationGlue.Tests.props` makes the project an executable test application. The entry point is generated, so the project has no `Main`.
+The package depends on the same version of `VerificationGlue` and `VerificationGlue.Mocks`, so `Should()` and `Mock.Of<T>()` need no other reference. Its `build/VerificationGlue.Tests.props` makes the project an executable test application. The entry point is generated, so the project has no `Main`.
 
 The package depends on the MTP 3 previews. They are published on the `test-tools` feed, not on nuget.org, so a restore from nuget.org alone fails with NU1102. Put this `NuGet.config` next to the solution:
 
@@ -64,7 +64,7 @@ Without it, `dotnet test` fails with [VGT1001](../diagnostics/VGT1001.md). `dotn
 
 ## Write a test
 
-A public method marked `[VerifyTest]` is a test. Check results with `Verify` from `VerificationGlue`:
+A public method marked `[VerifyTest]` is a test. Check results with `Should()` from the `VerificationGlue.Fluent` namespace:
 
 <!-- snippet: first-verify-tests -->
 <a id='snippet-first-verify-tests'></a>
@@ -82,7 +82,7 @@ public partial class CartTests
         cart.Add("apple", 2);
         cart.Add("pear", 1);
 
-        Verify(cart.Total == 10);
+        cart.Total.Should().Be(10);
     }
 
     [VerifyTest]
@@ -93,7 +93,7 @@ public partial class CartTests
 
         await cart.CheckoutAsync(cancellationToken);
 
-        Verify(cart.Total == 0);
+        cart.Total.Should().Be(0);
     }
 }
 ```
@@ -150,9 +150,9 @@ dotnet test --report-trx
 
 [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md) adds retries and `--vg-filter` to this command in a CI job.
 
-## Messages with values
+## Failed checks
 
-A failed `Verify` in an eligible test shows the value of each part of the condition. Tier 3 is on by default, so the generator writes a `{Name}__Verified` copy of each eligible test, and the runner calls the copy. An eligible test is in a `partial` class and is not virtual or generic. [Tiers](tiers.md) lists the rules, and [Generated test registrations](generated/test-registrations.md) shows the call. Set `VerificationGlueRewrite` to `false` to turn tier 3 off, as [Tiers](tiers.md#turn-tier-3-off) shows.
+A failed fluent check gives the check's text, its file and line, the actual value and the expected value. The runner opens a `VerifyScope` for each test, so a failed check records its failure and the test goes on. When the test ends, the runner reports every failure in the test's [failure record](messages.md#the-failure-record-in-verificationgluetests). [Check values with Should()](fluent-checks.md) shows each check and its message.
 
 ## IDE setup
 
@@ -161,12 +161,10 @@ Rider 2026.2 discovers, runs, opens and debugs the tests on the MTP 3 preview. T
 | IDE | Discover, run, run one test, open | Debug |
 |---|---|---|
 | Rider 2026.2 | Supported | Supported |
-| Visual Studio | Not checked. Use `dotnet test`, `dotnet run` or the test executable. | Not checked. Build with `-p:VerificationGlueRewrite=false`. |
-| VS Code with C# Dev Kit | Not checked. Use `dotnet test`, `dotnet run` or the test executable in the terminal. | Not checked. Build with `-p:VerificationGlueRewrite=false`. |
+| Visual Studio | Not checked. Use `dotnet test`, `dotnet run` or the test executable. | Not checked. |
+| VS Code with C# Dev Kit | Not checked. Use `dotnet test`, `dotnet run` or the test executable in the terminal. | Not checked. |
 
-Test Explorer in Visual Studio and the Testing view in VS Code are not supported until they pass the checks in [the IDE report](../research/ide-report.md#product-results). The framework reports each test's file, line and method, which both IDEs read for discovery and navigation, so the views may work. Nobody has run them on this framework yet. With `VerificationGlueRewrite` set to `false`, the runner calls your method and not its `__Verified` copy, so a debugger stops in the code you wrote. To debug without the test view, start the test executable under the debugger and pass `--filter-uid` with the test ID. In Visual Studio, set the test project as the startup project and put the option in its launch profile's command line arguments. In VS Code, add a `launch.json` entry that starts the test executable with the option in its `args`.
-
-With tier 3 on, a debugger that stops on a `Verify` line may highlight from the `Verify` to the end of the line, not only the statement.
+Test Explorer in Visual Studio and the Testing view in VS Code are not supported until they pass the checks in [the IDE report](../research/ide-report.md#product-results). The framework reports each test's file, line and method, which both IDEs read for discovery and navigation, so the views may work. Nobody has run them on this framework yet. To debug without the test view, start the test executable under the debugger and pass `--filter-uid` with the test ID. In Visual Studio, set the test project as the startup project and put the option in its launch profile's command line arguments. In VS Code, add a `launch.json` entry that starts the test executable with the option in its `args`.
 
 ## Next
 

@@ -41,8 +41,8 @@ public partial class OrderServiceTests
 
         var order = sut.Create(quantity: 2, price: 10);
 
-        Verify(order.Created == new DateTime(2026, 11, 17));
-        Verify(store.Orders.Count == 1);
+        order.Created.Should().Be(new DateTime(2026, 11, 17));
+        store.Orders.Should().HaveCount(1);
     }
 }
 ```
@@ -85,8 +85,8 @@ public partial class CheckoutTests
     {
         card.Charge(10).Returns(false);
 
-        Verify(!sut.Pay(10, byInvoice: false));
-        Verify(sut.Pay(10, byInvoice: true));
+        sut.Pay(10, byInvoice: false).Should().BeFalse();
+        sut.Pay(10, byInvoice: true).Should().BeTrue();
     }
 }
 ```
@@ -130,15 +130,15 @@ public partial class SourceOrderTests
     [VerifyTest]
     public void The_assembly_and_the_class_add_up(OrderService sut, IClock clock)
     {
-        Verify(clock is SystemClock);
-        Verify(sut.Create(quantity: 1, price: 3).Total == 3);
+        clock.Should().BeOfType<SystemClock>();
+        sut.Create(quantity: 1, price: 3).Total.Should().Be(3);
     }
 
     [VerifyTest]
     [ServiceCollection<FixedClockServices>]
     public void The_method_registers_last(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 3).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 3).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 }
 ```
@@ -160,7 +160,7 @@ public partial class ClockTests
     [VerifyTest]
     public void Gets_the_assembly_clock(IClock clock)
     {
-        Verify(clock is SystemClock);
+        clock.Should().BeOfType<SystemClock>();
     }
 }
 ```
@@ -216,7 +216,7 @@ public partial class OrderTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17));
 
-        Verify(sut.Create(quantity: 2, price: 10).Created == clock.Now);
+        sut.Create(quantity: 2, price: 10).Created.Should().Be(clock.Now);
     }
 }
 ```
@@ -249,7 +249,7 @@ public partial class ReceiptTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17, 9, 30, 0));
 
-        Verify(printer.Print(12) == "12 at 09:30");
+        printer.Print(12).Should().Be("12 at 09:30");
     }
 }
 ```
@@ -268,7 +268,7 @@ public partial class AuditTests
     [VerifyTest]
     public void Every_test_gets_the_assembly_module(IAuditLog log)
     {
-        Verify(log is AuditLog);
+        log.Should().BeOfType<AuditLog>();
     }
 }
 
@@ -278,7 +278,7 @@ public partial class QuietAuditTests
     [VerifyTest]
     public void The_class_module_is_applied_after_the_assembly_module(IAuditLog log)
     {
-        Verify(log is QuietAuditLog);
+        log.Should().BeOfType<QuietAuditLog>();
     }
 }
 ```
@@ -296,21 +296,21 @@ public partial class ClockTests
     [VerifyTest]
     public void Gets_the_clock_of_the_class_module(IClock clock)
     {
-        Verify(clock is SystemClock);
+        clock.Should().BeOfType<SystemClock>();
     }
 
     [VerifyTest]
     [FixedClockModule]
     public void The_method_module_wins(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 3).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 3).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 
     [VerifyTest]
     [ServiceCollection<FixedClockServices>]
     public void Configure_is_called_after_the_modules(IClock clock)
     {
-        Verify(clock is FixedClock);
+        clock.Should().BeOfType<FixedClock>();
     }
 }
 ```
@@ -374,14 +374,14 @@ public partial class ModuleArgumentTests
     [VerifyTest]
     public void A_referenced_module_gets_its_arguments(MailSettings settings)
     {
-        Verify(settings == new MailSettings("smtp.example.com", 25, "shop@example.com"));
+        settings.Should().Be(new MailSettings("smtp.example.com", 25, "shop@example.com"));
     }
 
     [VerifyTest]
     [GreetingModule("Hello", 2, Punctuation = "!")]
     public void A_test_project_module_gets_its_arguments(Greeting greeting)
     {
-        Verify(greeting.Text == "Hello! Hello!");
+        greeting.Text.Should().Be("Hello! Hello!");
     }
 }
 ```
@@ -403,7 +403,7 @@ public partial class NamedModuleTests
     {
         sut.Create(quantity: 1, price: 2);
 
-        Verify(store.Orders.Count == 1);
+        store.Orders.Should().HaveCount(1);
     }
 
     [VerifyTest]
@@ -412,7 +412,7 @@ public partial class NamedModuleTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17, 18, 5, 0));
 
-        Verify(printer.Print(3) == "3 at 18:05");
+        printer.Print(3).Should().Be("3 at 18:05");
     }
 }
 ```
@@ -447,9 +447,12 @@ public partial class OrderHistoryTests
         s_seen.Add((basket, store));
         var order = sut.Create(quantity: 3, price: 2);
 
-        Verify(store.Orders.Contains(order));
-        Verify(s_seen.All(seen => seen.Store == store));
-        Verify(s_seen.Count(seen => seen.Basket == basket) == 1);
+        store.Orders.Should().Contain(order);
+        foreach (var seen in s_seen)
+        {
+            seen.Store.Should().BeSameAs(store);
+        }
+        s_seen.Count(seen => seen.Basket == basket).Should().Be(1);
     }
 
     [VerifyTest]
@@ -457,12 +460,15 @@ public partial class OrderHistoryTests
     {
         s_seen.Add((basket, store));
 
-        Verify(s_seen.All(seen => seen.Store == store));
-        Verify(s_seen.Count(seen => seen.Basket == basket) == 1);
+        foreach (var seen in s_seen)
+        {
+            seen.Store.Should().BeSameAs(store);
+        }
+        s_seen.Count(seen => seen.Basket == basket).Should().Be(1);
     }
 }
 ```
-<sup><a href='/samples/TestsDependencyInjection/ServiceCollectionTests.cs#L74-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-service-collection-shared' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDependencyInjection/ServiceCollectionTests.cs#L74-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-service-collection-shared' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A shared container does not read the attributes of a narrower target. `[ServiceCollection<T>(Scope = ContainerScope.Class)]` on a method, or `Scope = ContainerScope.Assembly` on a class or a method, fails the build with [VGD0002](../diagnostics/VGD0002.md).

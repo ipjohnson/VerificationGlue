@@ -1,3 +1,4 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
 using static VerificationGlue.VerifySyntax;
@@ -15,8 +16,8 @@ public class AsyncMembers
         calc.ComputeAsync(5).Returns(25);
         calc.NameAsync().Returns("casio");
 
-        Verify(await calc.ComputeAsync(5) == 25);
-        Verify(await calc.NameAsync() == "casio");
+        (await calc.ComputeAsync(5)).Should().Be(25);
+        (await calc.NameAsync()).Should().Be("casio");
         #endregion
     }
 
@@ -28,7 +29,7 @@ public class AsyncMembers
         #region mocks-async-typed
         calc.Setup().ComputeAsync(5).Returns(25);
 
-        Verify(await calc.ComputeAsync(5) == 25);
+        (await calc.ComputeAsync(5)).Should().Be(25);
         #endregion
     }
 
@@ -38,9 +39,9 @@ public class AsyncMembers
         #region mocks-async-auto-values
         var calc = Mock.Of<ICalculator>();
 
-        Verify(calc.SaveAsync().IsCompletedSuccessfully);
-        Verify(await calc.ComputeAsync(1) == 0);
-        Verify(await calc.NameAsync() == "");
+        calc.SaveAsync().IsCompletedSuccessfully.Should().BeTrue();
+        (await calc.ComputeAsync(1)).Should().Be(0);
+        (await calc.NameAsync()).Should().Be("");
         #endregion
     }
 
@@ -66,7 +67,7 @@ public class AsyncMembers
         #region mocks-async-await-in-setup
         calc.Add(1, 2).Returns(await LoadExpectedSumAsync());
 
-        Verify(calc.Add(1, 2) == 3);
+        calc.Add(1, 2).Should().Be(3);
         #endregion
     }
 

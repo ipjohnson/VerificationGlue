@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
-using static VerificationGlue.VerifySyntax;
 
 namespace MocksGuide;
 
@@ -14,8 +14,8 @@ public class RecursiveMocks
 
         calc.History.Last.Returns(5);
 
-        Verify(calc.History.Last == 5);
-        Verify(ReferenceEquals(calc.History, calc.History));
+        calc.History.Last.Should().Be(5);
+        calc.History.Should().BeSameAs(calc.History);
         #endregion
     }
 
@@ -27,8 +27,8 @@ public class RecursiveMocks
         #region mocks-recursive-arguments
         var first = calc.History.Find(1);
 
-        Verify(ReferenceEquals(first, calc.History.Find(1)));
-        Verify(!ReferenceEquals(first, calc.History.Find(2)));
+        first.Should().BeSameAs(calc.History.Find(1));
+        first.Should().NotBeSameAs(calc.History.Find(2));
         #endregion
     }
 
@@ -40,8 +40,8 @@ public class RecursiveMocks
         #region mocks-recursive-depth
         var entry = calc.History.Find(1);
 
-        Verify(entry is not null);
-        Verify(entry.Next is null);
+        entry.Should().NotBeNull();
+        entry.Next.Should().BeNull();
         #endregion
     }
 }

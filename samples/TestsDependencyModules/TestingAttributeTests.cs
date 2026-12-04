@@ -4,9 +4,9 @@ using DependencyModules.Runtime.Interfaces;
 using DependencyModules.Testing.Attributes;
 using Microsoft.Extensions.DependencyInjection;
 using ModulesShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsDependencyModules;
 
@@ -21,7 +21,7 @@ public partial class TestExportTests
     [VerifyTest]
     public void The_export_replaces_the_module_service(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 2).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 2).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 
     [VerifyTest]
@@ -29,7 +29,7 @@ public partial class TestExportTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 28));
 
-        Verify(sut.Create(quantity: 1, price: 2).Created == new DateTime(2026, 11, 28));
+        sut.Create(quantity: 1, price: 2).Created.Should().Be(new DateTime(2026, 11, 28));
     }
 }
 #endregion
@@ -43,8 +43,8 @@ public partial class InjectValuesTests
     [VerifyTest]
     public void Builds_an_unregistered_class([InjectValues("wholesale")] Quote quote)
     {
-        Verify(quote.Customer == "wholesale");
-        Verify(quote.Clock is SystemClock);
+        quote.Customer.Should().Be("wholesale");
+        quote.Clock.Should().BeOfType<SystemClock>();
     }
     #endregion
 }
@@ -61,8 +61,11 @@ public partial class SharedStoreTests
         clock.Now.Returns(new DateTime(2026, 11, 28, 9, 0, 0));
         Stores.Add(store);
 
-        Verify(sut.Create(quantity: 1, price: 3).Created == new DateTime(2026, 11, 28, 9, 0, 0));
-        Verify(Stores.All(seen => ReferenceEquals(seen, store)));
+        sut.Create(quantity: 1, price: 3).Created.Should().Be(new DateTime(2026, 11, 28, 9, 0, 0));
+        foreach (var seen in Stores)
+        {
+            seen.Should().BeSameAs(store);
+        }
     }
 
     [VerifyTest]
@@ -71,8 +74,11 @@ public partial class SharedStoreTests
         clock.Now.Returns(new DateTime(2026, 11, 28, 18, 0, 0));
         Stores.Add(store);
 
-        Verify(sut.Create(quantity: 2, price: 3).Created == new DateTime(2026, 11, 28, 18, 0, 0));
-        Verify(Stores.All(seen => ReferenceEquals(seen, store)));
+        sut.Create(quantity: 2, price: 3).Created.Should().Be(new DateTime(2026, 11, 28, 18, 0, 0));
+        foreach (var seen in Stores)
+        {
+            seen.Should().BeSameAs(store);
+        }
     }
 }
 #endregion
@@ -101,7 +107,7 @@ public partial class KeyedMockTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 28, 7, 0, 0));
 
-        Verify(regional.Now == new DateTime(2026, 11, 28, 7, 0, 0));
+        regional.Now.Should().Be(new DateTime(2026, 11, 28, 7, 0, 0));
     }
     #endregion
 }
