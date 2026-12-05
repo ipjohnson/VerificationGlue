@@ -1,4 +1,5 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using static VerificationGlue.VerifySyntax;
@@ -26,35 +27,41 @@ public partial class AotTests
     public void Runs_a_test()
     {
         var lines = new[] { 3, 4 };
-        Verify(lines.Sum() == 7);
+        lines.Sum().Should().Be(7);
     }
 
     [VerifyTest]
     public async Task Awaits_a_test(CancellationToken cancellationToken)
     {
         await Task.Delay(1, cancellationToken);
-        Verify(!cancellationToken.IsCancellationRequested);
+        cancellationToken.IsCancellationRequested.Should().BeFalse();
     }
 
     [VerifyTest]
     [Area("checkout")]
     public void Creates_attributes(TestContext context) =>
-        Verify(string.Join(",", context.Attributes.OfType<AreaAttribute>().Select(area => area.Name)) == "orders,checkout");
+        context.Attributes.OfType<AreaAttribute>().Select(area => area.Name).Should().Equal(["orders", "checkout"]);
 
     [VerifyTest]
     public void Uses_a_mock()
     {
         var clock = Mock.Of<IClock>();
         clock.Now.Returns(new DateTime(2026, 11, 17));
-        Verify(clock.Now.Day == 17);
+        clock.Now.Day.Should().Be(17);
     }
 
     [VerifyTest]
     public void Reports_a_message()
     {
         var total = 40;
-        var failure = Throws<VerifyException>(() => Verify(total == 30));
-        Verify(failure.Message.StartsWith("Verify failed: total == 30\n  at AotTests.cs:", StringComparison.Ordinal));
+        var failure = Throws<VerifyException>(() =>
+        {
+            using (VerifyScope.Begin())
+            {
+                total.Should().Be(30);
+            }
+        });
+        failure.Failures[0].Message.Should().StartWith("check     total.Should().Be(30)\nat        AotTests.cs:");
     }
 }
 #endregion
@@ -69,7 +76,11 @@ public partial class AotRowSourceTests
 {
     [VerifyTest]
     [RowSource(nameof(AotRows.Above), 10, MemberType = typeof(AotRows))]
-    public void Reads_rows_from_another_type(int qty, string item) => Verify(qty > 10 && item.Length == 3);
+    public void Reads_rows_from_another_type(int qty, string item)
+    {
+        qty.Should().BeGreaterThan(10);
+        item.Should().HaveLength(3);
+    }
 }
 
 // The generator closes the generic method once for each type its rows give it, and calls each closed form
@@ -79,7 +90,11 @@ public partial class AotGenericTests
     [VerifyTest]
     [Row(2, 3)]
     [Row("cup", "jug")]
-    public void Closes_a_generic_method<T>(T first, T second) => Verify(!Equals(first, second) && first is int or string);
+    public void Closes_a_generic_method<T>(T first, T second)
+    {
+        first.Should().NotBe(second);
+        (first is int or string).Should().BeTrue();
+    }
 }
 
 public abstract partial class AotGenericContract<T>
@@ -87,7 +102,7 @@ public abstract partial class AotGenericContract<T>
     protected abstract T Value { get; }
 
     [VerifyTest]
-    public void Runs_a_test_of_a_generic_class() => Verify(Value is int);
+    public void Runs_a_test_of_a_generic_class() => Value.Should().BeOfType<int>();
 }
 
 // A closed class runs the tests of the generic class it derives from.
@@ -102,11 +117,11 @@ public partial class AotSkipTests
 {
     [VerifyTest]
     [SkipWhen<Not<NativeAot>>("Runs only in the Native AOT binary.")]
-    public void Runs_under_native_aot() => Verify(!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported);
+    public void Runs_under_native_aot() => System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported.Should().BeFalse();
 
     [VerifyTest]
     [SkipWhen<NativeAot>]
-    public void Runs_on_the_jit() => Verify(System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported);
+    public void Runs_on_the_jit() => System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported.Should().BeTrue();
 
     [VerifyTest]
     [Skip("Always skipped.")]
@@ -129,34 +144,38 @@ public sealed class HasOutput : ISkipCondition
     public bool Skip(TestContext context) => context.Output is not null;
 }
 
-// Tier 3 is on by default, so the runner calls each test's __Verified copy, and a
-// direct call to a [Verify] method runs its copy. The message lists the values the copy captured.
-public partial class AotTier3Tests
+// A VerifyScope begun inside the runner's scope collects the failure of each fluent check and reports
+// them together when it ends. Each failure gives the check's text, file, line and both values.
+public partial class AotScopeTests
 {
     [VerifyTest]
-    public void Reports_captured_values()
+    public void Collects_each_failure()
     {
-        var failure = Throws<VerifyException>(() => VerifyDiscount(total: 40, code: null));
+        var total = 40;
+        string? code = null;
+        var failure = Throws<VerifyException>(() =>
+        {
+            using (VerifyScope.Begin())
+            {
+                total.Should().Be(30);
+                code.Should().NotBeNull();
+            }
+        });
 
-        Verify(failure.Message.StartsWith(
-            """
-            Verify failed: total == 30 || code != null && code.Length == 6
-              total == 30                      → false
-              total                            → 40
-              code != null && code.Length == 6 → false
-              code != null                     → false
-              code                             → null
-              code.Length == 6                 → <not evaluated>
-              code.Length                      → <not evaluated>
-              at AotTests.cs:
-            """.ReplaceLineEndings("\n"),
-            StringComparison.Ordinal));
-    }
+        failure.Message.Should().Be("""
+            2 checks failed
 
-    [Verify]
-    public static void VerifyDiscount(int total, string? code)
-    {
-        Verify(total == 30 || code != null && code.Length == 6);
+            check     total.Should().Be(30)
+            at        AotTests.cs:160
+            actual    total = 40
+            expected  30
+            detail    10 more than expected
+
+            check     code.Should().NotBeNull()
+            at        AotTests.cs:161
+            actual    code = null
+            expected  not null
+            """.ReplaceLineEndings("\n"));
     }
 }
 
@@ -197,8 +216,8 @@ public partial class AotContainerTests
     public void Passes_the_mock_to_the_service([Mock] IClock clock, Stamp stamp)
     {
         clock.Now.Returns(new DateTime(2026, 11, 17));
-        Verify(ReferenceEquals(stamp.Clock, clock));
-        Verify(stamp.Clock.Now.Day == 17);
+        stamp.Clock.Should().BeSameAs(clock);
+        stamp.Clock.Now.Day.Should().Be(17);
     }
 }
 
@@ -206,5 +225,5 @@ public partial class AotContainerTests
 public partial class AotConstructedTests
 {
     [VerifyTest]
-    public void Constructs_the_class_under_test([Mock] IClock clock, Stamp sut) => Verify(ReferenceEquals(sut.Clock, clock));
+    public void Constructs_the_class_under_test([Mock] IClock clock, Stamp sut) => sut.Clock.Should().BeSameAs(clock);
 }

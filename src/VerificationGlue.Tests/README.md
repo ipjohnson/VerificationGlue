@@ -70,7 +70,7 @@ public partial class CartTests
         cart.Add("apple", 2);
         cart.Add("pear", 1);
 
-        Verify(cart.Total == 10);
+        cart.Total.Should().Be(10);
     }
 
     [VerifyTest]
@@ -81,7 +81,7 @@ public partial class CartTests
 
         await cart.CheckoutAsync(cancellationToken);
 
-        Verify(cart.Total == 0);
+        cart.Total.Should().Be(0);
     }
 }
 ```

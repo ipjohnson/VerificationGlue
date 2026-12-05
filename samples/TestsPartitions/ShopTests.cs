@@ -1,62 +1,62 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsPartitions;
 
 public partial class CartTests
 {
     [VerifyTest]
-    public void Adds_an_item() => Verify(Shop.Total([3m]) == 3m);
+    public void Adds_an_item() => Shop.Total([3m]).Should().Be(3m);
 }
 
 public partial class CouponTests
 {
     [VerifyTest]
-    public void Takes_ten_percent_off() => Verify(Shop.Discount(50m, 10) == 45m);
+    public void Takes_ten_percent_off() => Shop.Discount(50m, 10).Should().Be(45m);
 }
 
 public partial class InvoiceTests
 {
     [VerifyTest]
-    public void Totals_every_line() => Verify(Shop.Total([2m, 5m]) == 7m);
+    public void Totals_every_line() => Shop.Total([2m, 5m]).Should().Be(7m);
 }
 
 public partial class ReceiptTests
 {
     [VerifyTest]
-    public void Totals_an_empty_basket() => Verify(Shop.Total([]) == 0m);
+    public void Totals_an_empty_basket() => Shop.Total([]).Should().Be(0m);
 }
 
 public partial class ShippingTests
 {
     [VerifyTest]
-    public void Ships_free_above_fifty() => Verify(Shop.Shipping(60m) == 0m);
+    public void Ships_free_above_fifty() => Shop.Shipping(60m).Should().Be(0m);
 }
 
 public partial class StockTests
 {
     [VerifyTest]
-    public void Charges_shipping_below_fifty() => Verify(Shop.Shipping(20m) == 4m);
+    public void Charges_shipping_below_fifty() => Shop.Shipping(20m).Should().Be(4m);
 }
 
 public partial class TaxTests
 {
     [VerifyTest]
-    public void Adds_tax() => Verify(Shop.WithTax(100m) == 120m);
+    public void Adds_tax() => Shop.WithTax(100m).Should().Be(120m);
 }
 
 [Resource("payment-sandbox")]
 public partial class PaymentTests
 {
     [VerifyTest]
-    public void Charges_a_card() => Verify(Shop.Discount(20m, 0) == 20m);
+    public void Charges_a_card() => Shop.Discount(20m, 0).Should().Be(20m);
 }
 
 [Resource("payment-sandbox")]
 public partial class RefundTests
 {
     [VerifyTest]
-    public void Refunds_a_card() => Verify(Shop.Discount(20m, 100) == 0m);
+    public void Refunds_a_card() => Shop.Discount(20m, 100).Should().Be(0m);
 }
 
 public static class Shop

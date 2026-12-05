@@ -2,9 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Hosting;
 using ShopApi;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace MigrateFromWebApplicationFactory.After;
 
@@ -17,7 +17,7 @@ public partial class StagingTests
     [VerifyTest]
     public void The_app_runs_as_staging(IHostEnvironment environment)
     {
-        Verify(environment.IsStaging());
+        environment.IsStaging().Should().BeTrue();
     }
 
     [VerifyTest]
@@ -25,7 +25,7 @@ public partial class StagingTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(4));
 
-        Verify(response.StatusCode == HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 }
 #endregion

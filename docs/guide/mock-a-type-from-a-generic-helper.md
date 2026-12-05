@@ -34,7 +34,7 @@ The helper then returns a working mock:
 var clock = Fakes.Fresh<IClock>();
 clock.Now.Returns(new DateTime(2026, 11, 17));
 
-Verify(clock.Now.Year == 2026);
+clock.Now.Year.Should().Be(2026);
 ```
 <sup><a href='/samples/MocksGuide/GenericHelper.cs#L24-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-generic-helper-use' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

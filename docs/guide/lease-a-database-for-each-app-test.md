@@ -115,13 +115,13 @@ public partial class OrderTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(2));
 
-        Verify(await database.CountOrdersAsync() == 1);
+        (await database.CountOrdersAsync()).Should().Be(1);
     }
 
     [VerifyTest]
     public void The_app_reads_the_connection_string_of_the_leased_database(IConfiguration configuration, OrdersDatabase database)
     {
-        Verify(configuration.GetConnectionString("Orders") == database.ConnectionString);
+        configuration.GetConnectionString("Orders").Should().Be(database.ConnectionString);
     }
 
     [VerifyTest]
@@ -132,7 +132,7 @@ public partial class OrderTests
 
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is [{ Quantity: 1 }, { Quantity: 5 }]);
+        orders!.Select(order => order.Quantity).Should().Equal([1, 5]);
     }
 }
 ```

@@ -43,7 +43,7 @@ detail    first difference at index 0: 's' in actual, 'e' in expected
 
 Each failure has the check's text, its file and line, and both values, as a failed check has on its own. The exception's `Failures` property holds one `VerifyException` for each failure, in the order the checks failed, and the `Check` property of each holds the parts as a `CheckFailure`.
 
-`AssertionScope` in FluentAssertions works the same way. [Migrate from FluentAssertions](migrate-from-fluentassertions.md#several-checks-at-once) shows the change.
+A fluent check is the soft form, so a test that used `Check(condition)` writes the fluent check for its condition, as [What replaced the tier 2 shapes](messages.md#what-replaced-the-tier-2-shapes) lists. `AssertionScope` in FluentAssertions works the same way. [Migrate from FluentAssertions](migrate-from-fluentassertions.md#several-checks-at-once) shows the change.
 
 ## Open a scope
 
@@ -73,13 +73,9 @@ The checks on the exception of a failed `Throw`, such as `WithMessage`, pass wit
 
 Code that reads a member of a null `Which` throws a `NullReferenceException`. The scope then reports the recorded failures with that exception, as [When the test throws](#when-the-test-throws) describes.
 
-`Verify(condition)`, `Throws`, `ThrowsAsync`, `Single`, `Is`, `IsExactly` and `NotNull` throw inside a scope as well, and record nothing in it.
+`Throws`, `ThrowsAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail` and `VerifyEquivalent` throw inside a scope as well, and record nothing in it.
 
-## Check and CheckEquivalent
-
-`Check(condition)` records a failure in the scope like a fluent check, and shows the condition's text, file and line. With no open scope it throws at once, as `Verify` does. In a `[Verify]` method that [tier 3](tiers.md) rewrites, a failed `Check` lists its values, and elsewhere it shows none. The [messages page](messages.md#check) shows both forms.
-
-The owner decided on 2026-12-04 to remove `Check(condition)`, because a fluent check is now the soft form. Write a fluent check in its place, or `Verify(condition)` for a condition with no fluent call.
+## CheckEquivalent
 
 `CheckEquivalent(actual, expected)` compares two values member by member as `VerifyEquivalent` does, and records its failure in the scope. [Compare two values with VerifyEquivalent](verify-equivalent.md#collect-failures-with-checkequivalent) shows an example.
 

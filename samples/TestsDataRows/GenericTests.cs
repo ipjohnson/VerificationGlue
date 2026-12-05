@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsDataRows;
 
@@ -12,7 +12,8 @@ public partial class SwapTests
     public void Swaps<T>(T left, T right)
     {
         var (first, second) = (right, left);
-        Verify(Equals(first, right) && Equals(second, left));
+        first.Should().Be(right);
+        second.Should().Be(left);
     }
     #endregion
 }
@@ -22,7 +23,7 @@ public abstract partial class ParserTests<T>
     where T : IParsable<T>
 {
     [VerifyTest]
-    public void Parses_seven() => Verify(T.Parse("7", null).ToString() == "7");
+    public void Parses_seven() => T.Parse("7", null).ToString().Should().Be("7");
 }
 
 public partial class Int32ParserTests : ParserTests<int>;

@@ -17,12 +17,12 @@ public partial class ReceiptTests
 {
     [VerifyTest]
     public void Formats_in_the_assembly_culture() =>
-        Verify(Receipt.Line("Tea", 1234.5m) == "Tea: 1,234.50");
+        Receipt.Line("Tea", 1234.5m).Should().Be("Tea: 1,234.50");
 
     [VerifyTest]
     [Culture("de-DE")]
     public void Formats_in_german() =>
-        Verify(Receipt.Line("Tee", 1234.5m) == "Tee: 1.234,50");
+        Receipt.Line("Tee", 1234.5m).Should().Be("Tee: 1.234,50");
 }
 ```
 <sup><a href='/samples/TestsCulture/ReceiptTests.cs#L18-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-culture-on-a-method' title='Start of snippet'>anchor</a></sup>
@@ -42,11 +42,11 @@ public partial class GermanReceiptTests
 {
     [VerifyTest]
     public void Parses_a_decimal_comma() =>
-        Verify(Receipt.ParseAmount("12,5") == 12.5m);
+        Receipt.ParseAmount("12,5").Should().Be(12.5m);
 
     [VerifyTest]
     public void Keeps_english_resources() =>
-        Verify(CultureInfo.CurrentUICulture.Name == "en-US");
+        CultureInfo.CurrentUICulture.Name.Should().Be("en-US");
 }
 ```
 <sup><a href='/samples/TestsCulture/ReceiptTests.cs#L32-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-culture-on-a-class' title='Start of snippet'>anchor</a></sup>

@@ -1,9 +1,10 @@
 using System.ComponentModel;
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 // The code in docs/guide/observe-events.md, run on the JIT and under Native AOT.
-public static partial class EventChecks
+public static class EventChecks
 {
     public static void Run()
     {
@@ -38,10 +39,11 @@ public static partial class EventChecks
         cart.Add("A-1", 2);
 
         var item = added.RaisedOnce();
-        Verify(item.Sku == "A-1" && item.Quantity == 2);
+        item.Sku.Should().Be("A-1");
+        item.Quantity.Should().Be(2);
         #endregion
 
-        Verify(added.Deliveries[0].Sender == cart);
+        added.Deliveries[0].Sender.Should().BeSameAs(cart);
     }
 
     private static void Repeated()
@@ -55,8 +57,8 @@ public static partial class EventChecks
         cart.Add("A-1", 3);
 
         var items = added.Raised(3);
-        Verify(items.Select(item => item.Sku).SequenceEqual(new[] { "A-1", "B-2", "A-1" }));
-        Verify(items[2].Quantity == 3);
+        items.Select(item => item.Sku).Should().Equal(["A-1", "B-2", "A-1"]);
+        items[2].Quantity.Should().Be(3);
         #endregion
     }
 
@@ -70,7 +72,7 @@ public static partial class EventChecks
         cart.Add("B-2", 5);
 
         var bulk = added.RaisedOnce(item => item.Quantity > 4);
-        Verify(bulk.Sku == "B-2");
+        bulk.Sku.Should().Be("B-2");
         #endregion
     }
 
@@ -83,7 +85,7 @@ public static partial class EventChecks
         cart.Add("A-1", 2);
 
         var names = changed.Args.Select(args => args.PropertyName);
-        Verify(names.SequenceEqual(new[] { "Count", "Units" }));
+        names.Should().Equal(["Count", "Units"]);
         #endregion
     }
 
@@ -97,7 +99,8 @@ public static partial class EventChecks
         cart.Add("B-2", 1);
 
         var counts = units.Raised(2);
-        Verify(counts[0] == 2 && counts[1] == 3);
+        counts[0].Should().Be(2);
+        counts[1].Should().Be(3);
         #endregion
     }
 
@@ -116,8 +119,8 @@ public static partial class EventChecks
         });
         cart.Add("B-2", 1);
 
-        Verify(kept!.Count == 1);
-        Verify(!cart.HasItemAddedHandlers);
+        kept!.Count.Should().Be(1);
+        cart.HasItemAddedHandlers.Should().BeFalse();
         #endregion
     }
 
@@ -129,36 +132,22 @@ public static partial class EventChecks
         cart.Add("A-1", 2);
 
         var twice = Throws<VerifyException>(() => added.RaisedOnce());
-        Verify(twice.Message == """
+        twice.Message.Should().Be("""
             RaisedOnce failed: cart.ItemAdded
               expected 1 raise, but found 2 raises
                 [0] AddedItem { Sku = A-1, Quantity = 2 } from Cart
                 [1] AddedItem { Sku = A-1, Quantity = 2 } from Cart
-              at EventChecks.cs:131
+              at EventChecks.cs:134
             """);
 
         var noMatch = Throws<VerifyException>(() => added.RaisedOnce(item => item.Quantity > 4));
-        Verify(noMatch.Message == """
+        noMatch.Message.Should().Be("""
             RaisedOnce failed: cart.ItemAdded, item => item.Quantity > 4
               expected 1 matching raise, but found 0 of 2 raises
                 [0] AddedItem { Sku = A-1, Quantity = 2 } from Cart
                 [1] AddedItem { Sku = A-1, Quantity = 2 } from Cart
-              at EventChecks.cs:140
+              at EventChecks.cs:143
             """);
-
-        var counted = Throws<VerifyException>(() => VerifyAddedOnce(added));
-        Verify(counted.Message == """
-            Verify failed: added.Count == 1
-              added.Count → 2
-              added       → cart.ItemAdded, 2 raises: [0] AddedItem { Sku = A-1, Quantity = 2 } from Cart, [1] AddedItem { Sku = A-1, Quantity = 2 } from Cart
-              at EventChecks.cs:161
-            """);
-    }
-
-    [Verify]
-    private static void VerifyAddedOnce(EventMonitor<AddedItem> added)
-    {
-        Verify(added.Count == 1);
     }
 }
 

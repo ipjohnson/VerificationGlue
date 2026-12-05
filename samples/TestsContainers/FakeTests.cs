@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsContainers;
 
@@ -22,8 +22,8 @@ public partial class FixedClockTests
 
         var order = sut.Create(quantity: 2, price: 10);
 
-        Verify(order.Created == new DateTime(2026, 11, 17));
-        Verify(ReferenceEquals(resolved, clock));
+        order.Created.Should().Be(new DateTime(2026, 11, 17));
+        resolved.Should().BeSameAs(clock);
     }
 }
 #endregion

@@ -6,10 +6,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using VerificationGlue;
-using static VerificationGlue.VerifySyntax;
+using VerificationGlue.Fluent;
 
 // Usage: SourceLinkConsumer <VerificationGlue .snupkg> <repository root> <commit>
-// Exits with 1 when the debugger could not step into VerifySyntax.Verify from the package.
+// Exits with 1 when the debugger could not step into VerifySyntax.Throws from the package.
 if (args.Length != 3)
 {
     Console.Error.WriteLine("usage: SourceLinkConsumer <VerificationGlue .snupkg> <repository root> <commit>");
@@ -21,11 +21,11 @@ var sourceLinkKind = new Guid("CC110556-A091-4D38-9FEC-25AB9A351A6A");
 var embeddedSourceKind = new Guid("0E8A571B-6926-466E-B4AD-8AB04611F5FE");
 var sha256 = new Guid("8829D00F-11B8-4213-878B-770E8597AC16");
 
-var verify = typeof(VerifySyntax).GetMethod(nameof(VerifySyntax.Verify), [typeof(bool), typeof(string), typeof(string), typeof(string), typeof(int)])!;
-Verify(verify.DeclaringType == typeof(VerifySyntax));
+var throws = typeof(VerifySyntax).GetMethod(nameof(VerifySyntax.Throws), 1, [typeof(Action), typeof(string), typeof(string), typeof(int)])!;
+throws.DeclaringType.Should().Be(typeof(VerifySyntax));
 
 // The debugger reads the name and ID of the PDB from the CodeView entry of the loaded assembly.
-var assemblyPath = verify.Module.Assembly.Location;
+var assemblyPath = throws.Module.Assembly.Location;
 using var peReader = new PEReader(File.OpenRead(assemblyPath));
 var codeViewEntry = peReader.ReadDebugDirectory().Single(entry => entry.Type == DebugDirectoryEntryType.CodeView);
 var codeView = peReader.ReadCodeViewDebugDirectoryData(codeViewEntry);
@@ -76,19 +76,19 @@ var sourceLinkMap = JsonDocument.Parse(sourceLinkJson).RootElement.GetProperty("
 
 // The debugger maps the document of the method it steps into to a URL, downloads it, and shows it
 // when its SHA-256 matches the hash in the PDB. The file in the repository root stands for the download.
-var method = pdb.GetMethodDebugInformation(MetadataTokens.MethodDefinitionHandle(verify.MetadataToken));
+var method = pdb.GetMethodDebugInformation(MetadataTokens.MethodDefinitionHandle(throws.MetadataToken));
 var firstLine = method.GetSequencePoints().First(point => !point.IsHidden);
-var verifyDocument = pdb.GetDocument(firstLine.Document);
-var verifyUrl = SourceUrl(pdb.GetString(verifyDocument.Name));
-if (verifyUrl != sourceUrlPrefix + "src/VerificationGlue/VerifySyntax.cs")
+var throwsDocument = pdb.GetDocument(firstLine.Document);
+var throwsUrl = SourceUrl(pdb.GetString(throwsDocument.Name));
+if (throwsUrl != sourceUrlPrefix + "src/VerificationGlue/VerifySyntax.cs")
 {
-    return Fail($"VerifySyntax.Verify maps to {verifyUrl ?? "no URL"}, not to src/VerificationGlue/VerifySyntax.cs at {commit}");
+    return Fail($"VerifySyntax.Throws maps to {throwsUrl ?? "no URL"}, not to src/VerificationGlue/VerifySyntax.cs at {commit}");
 }
-var verifyLines = File.ReadAllLines(Path.Combine(repositoryRoot, "src/VerificationGlue/VerifySyntax.cs"));
-var stepLine = verifyLines[firstLine.StartLine - 1].Trim();
-if (!stepLine.Contains("CheckReports.Ran(file, line);", StringComparison.Ordinal))
+var throwsLines = File.ReadAllLines(Path.Combine(repositoryRoot, "src/VerificationGlue/VerifySyntax.cs"));
+var stepLine = throwsLines[firstLine.StartLine - 1].Trim();
+if (!stepLine.Contains("VerifyFailure.Throws<T>(action, expression, file, line);", StringComparison.Ordinal))
 {
-    return Fail($"the first line of VerifySyntax.Verify in the PDB is line {firstLine.StartLine}, \"{stepLine}\", which is not in its body");
+    return Fail($"the first line of VerifySyntax.Throws in the PDB is line {firstLine.StartLine}, \"{stepLine}\", which is not in its body");
 }
 
 // Every other document is in the PDB or maps to a file at the commit, so each method of the package steps into its source.
@@ -120,7 +120,7 @@ foreach (var handle in pdb.Documents)
     mapped++;
 }
 
-Console.WriteLine($"VerifySyntax.Verify steps into {verifyUrl} at line {firstLine.StartLine}: {stepLine}");
+Console.WriteLine($"VerifySyntax.Throws steps into {throwsUrl} at line {firstLine.StartLine}: {stepLine}");
 Console.WriteLine($"{pdbName} maps {mapped} documents to {sourceUrlPrefix} and embeds {embedded}");
 return 0;
 

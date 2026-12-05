@@ -59,7 +59,7 @@ public sealed record PurchaseOrder(int Id, List<OrderLine> Lines, List<OrderLine
 
 public sealed record OrderDto(int Id, string Customer, decimal Total, DateTime PlacedAt, List<InvoiceLine> Lines);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L115-L127' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-types' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L116-L128' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-types' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Arrays and lists
@@ -73,14 +73,14 @@ var parsed = new Invoice(7, [new InvoiceLine("A-1", 2), new InvoiceLine("B-2", 1
 var expected = new Invoice(7, [new InvoiceLine("A-1", 2), new InvoiceLine("B-2", 3)], ["gift"]);
 VerifyEquivalent(parsed, expected);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L20-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-items' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L21-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-items' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: equivalent-items -->
 ```text
 VerifyEquivalent failed: parsed is not equivalent to expected
   Lines[1].Quantity: expected 3, found 1
-  at EquivalentMessages.cs:23
+  at EquivalentMessages.cs:24
 ```
 <!-- endMessage -->
 
@@ -93,7 +93,7 @@ var parsed = new Invoice(7, [new InvoiceLine("A-1", 1)], ["gift", "fragile"]);
 var expected = new Invoice(7, [new InvoiceLine("A-1", 2), new InvoiceLine("B-2", 3)], ["gift"]);
 VerifyEquivalent(parsed, expected);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L29-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-counts' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L30-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-counts' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: equivalent-counts -->
@@ -102,7 +102,7 @@ VerifyEquivalent failed: parsed is not equivalent to expected
   Lines: expected 2 items, found 1 item
   Lines[0].Quantity: expected 2, found 1
   Tags: expected 1 item, found 2 items
-  at EquivalentMessages.cs:32
+  at EquivalentMessages.cs:33
 ```
 <!-- endMessage -->
 
@@ -117,7 +117,7 @@ var parsed = new Invoice(8, [new InvoiceLine("B-2", 3), new InvoiceLine("A-1", 2
 var expected = new Invoice(7, [new InvoiceLine("A-1", 2), new InvoiceLine("B-2", 3)], ["fragile", "gift"]);
 VerifyEquivalent(parsed, expected, options => options.Unordered(x => x.Lines).Unordered(x => x.Tags).Ignore(x => x.Id));
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L65-L69' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-options' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L66-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-options' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 An unordered list matches each expected item with an actual item that is equivalent to it, each item once, so duplicates count. The message lists each expected item with no match as missing, and each actual item with no match as extra:
@@ -127,7 +127,7 @@ An unordered list matches each expected item with an actual item that is equival
 VerifyEquivalent failed: parsed is not equivalent to expected
   Tags: missing "fragile"
   Tags: extra "gift"
-  at EquivalentMessages.cs:68
+  at EquivalentMessages.cs:69
 ```
 <!-- endMessage -->
 
@@ -144,7 +144,7 @@ var parsed = new PurchaseOrder(7, [new OrderLine(101, "A-1", 2), new OrderLine(1
 var expected = new PurchaseOrder(7, [new OrderLine(1, "A-1", 2), new OrderLine(2, "B-2", 3)], [new OrderLine(3, "C-3", 1)]);
 VerifyEquivalent(parsed, expected, options => options.IgnoreEach(x => x.Lines, line => line.Id));
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L74-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-ignore-each' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L75-L79' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-ignore-each' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Lines` skips `Id` on each line and still compares `Quantity`. `Returns` holds the same item type and still compares `Id`:
@@ -154,7 +154,7 @@ VerifyEquivalent(parsed, expected, options => options.IgnoreEach(x => x.Lines, l
 VerifyEquivalent failed: parsed is not equivalent to expected
   Lines[1].Quantity: expected 3, found 1
   Returns[0].Id: expected 3, found 103
-  at EquivalentMessages.cs:77
+  at EquivalentMessages.cs:78
 ```
 <!-- endMessage -->
 
@@ -171,7 +171,7 @@ var order = new OrderDto(7, "Ada", 30.004m, new DateTime(2026, 11, 17, 9, 30, 0)
 var expected = new { Total = 30m, PlacedAt = new DateTime(2026, 11, 17, 9, 30, 5) };
 VerifyEquivalent(order, expected, options => options.Tolerance(x => x.Total, 0.01m).Tolerance(x => x.PlacedAt, TimeSpan.FromSeconds(1)));
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L92-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-tolerance' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L93-L97' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-tolerance' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Total` differs by 0.004, which is within 0.01. `PlacedAt` differs by 5 seconds, so the message gives the tolerance with the expected value:
@@ -180,7 +180,7 @@ VerifyEquivalent(order, expected, options => options.Tolerance(x => x.Total, 0.0
 ```text
 VerifyEquivalent failed: order is not equivalent to expected
   PlacedAt: expected 11/17/2026 09:30:05 within 00:00:01, found 11/17/2026 09:30:00
-  at EquivalentMessages.cs:95
+  at EquivalentMessages.cs:96
 ```
 <!-- endMessage -->
 
@@ -197,7 +197,7 @@ var parsed = new Stock(new() { ["gift"] = 3, ["wrap"] = 1 }, ["gift"]);
 var expected = new Stock(new() { ["gift"] = 5, ["card"] = 2 }, ["gift"]);
 VerifyEquivalent(parsed, expected);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L47-L51' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-dictionary' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L48-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-dictionary' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: equivalent-dictionary -->
@@ -206,7 +206,7 @@ VerifyEquivalent failed: parsed is not equivalent to expected
   Levels["gift"]: expected 5, found 3
   Levels: missing "card": 2
   Levels: extra "wrap": 1
-  at EquivalentMessages.cs:50
+  at EquivalentMessages.cs:51
 ```
 <!-- endMessage -->
 
@@ -219,7 +219,7 @@ var parsed = new Stock(new() { ["gift"] = 3 }, ["fragile", "gift"]);
 var expected = new Stock(new() { ["gift"] = 3 }, ["gift", "express"]);
 VerifyEquivalent(parsed, expected);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L56-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-set' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L57-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-set' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: equivalent-set -->
@@ -227,7 +227,7 @@ VerifyEquivalent(parsed, expected);
 VerifyEquivalent failed: parsed is not equivalent to expected
   Tags: missing "express"
   Tags: extra "fragile"
-  at EquivalentMessages.cs:59
+  at EquivalentMessages.cs:60
 ```
 <!-- endMessage -->
 
@@ -242,7 +242,7 @@ var order = new OrderDto(7, "Ada", 30.004m, new DateTime(2026, 11, 17, 9, 30, 0)
 var expected = new { Id = 7, Customer = "Bo", Lines = new[] { new { Sku = "A-1", Quantity = 2 }, new { Sku = "B-2", Quantity = 3 } }, Email = "ada@example.com" };
 VerifyEquivalent(order, expected);
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L83-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-other-type' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L84-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-equivalent-other-type' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `OrderDto` has no `Email`, so the message says that the member is missing. It does not compare `Total` or `PlacedAt`, because the anonymous object does not have them:
@@ -253,7 +253,7 @@ VerifyEquivalent failed: order is not equivalent to expected
   Customer: expected "Bo", found "Ada"
   Lines[1].Quantity: expected 3, found 1
   Email: expected "ada@example.com", found no member
-  at EquivalentMessages.cs:86
+  at EquivalentMessages.cs:87
 ```
 <!-- endMessage -->
 
@@ -265,7 +265,7 @@ The comparer of an anonymous type takes the value as `object` and casts it to an
 
 ## Collect failures with CheckEquivalent
 
-`VerifyEquivalent` throws at the first call that finds a difference, as `Verify` does. `CheckEquivalent` takes the same arguments and options and compares the same way. It records its failure in the current `VerifyScope` and returns, so the calls after it still run. When the scope ends, it throws one `VerifyException` that lists every failure:
+`VerifyEquivalent` throws at the first call that finds a difference, also inside a `VerifyScope`. `CheckEquivalent` takes the same arguments and options and compares the same way. It records its failure in the current `VerifyScope` and returns, so the calls after it still run. When the scope ends, it throws one `VerifyException` that lists every failure:
 
 <!-- snippet: check-equivalent -->
 <a id='snippet-check-equivalent'></a>
@@ -277,13 +277,13 @@ using (VerifyScope.Begin())
 {
     CheckEquivalent(parsed, expected, options => options.Ignore(x => x.Id));
     CheckEquivalent(parsed.Tags, expected.Tags);
-    Check(parsed.Lines.Count == 2);
+    parsed.Lines.Should().HaveCount(2);
 }
 ```
-<sup><a href='/samples/Messages/EquivalentMessages.cs#L101-L111' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-equivalent' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EquivalentMessages.cs#L102-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-equivalent' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The scope lists the failure of the first call and of the `Check`. The second call finds no difference, so it records nothing. The [messages page](messages.md#checkequivalent) shows the output from a real run.
+The scope lists the failure of the first call and of the `HaveCount` check. The second call finds no difference, so it records nothing. The [messages page](messages.md#checkequivalent) shows the output from a real run.
 
 With no open scope, `CheckEquivalent` throws at once, as `VerifyEquivalent` does. [Soft checks in a VerifyScope](check.md) shows how to open a scope in each test framework.
 
@@ -295,4 +295,4 @@ Two values of different types compare with `object.Equals`, also when one conver
 
 ## Under Native AOT
 
-The comparer is generated code, so `VerifyEquivalent` and `CheckEquivalent` run under Native AOT and give the same message as on the JIT. `samples/VerifyAot` checks a `VerifyEquivalent` failure and a `CheckEquivalent` failure in a scope under Native AOT and on the JIT, with and without `IgnoreEach`. It also compares a record with anonymous objects, with a `Tolerance` for a `decimal` and a `DateTime`, in a call and in a tier 3 copy. [Run tests under Native AOT](run-tests-under-native-aot.md) shows how to publish a test project.
+The comparer is generated code, so `VerifyEquivalent` and `CheckEquivalent` run under Native AOT and give the same message as on the JIT. `samples/VerifyAot` checks a `VerifyEquivalent` failure and a `CheckEquivalent` failure in a scope under Native AOT and on the JIT, with and without `IgnoreEach`. It also compares a record with anonymous objects, with a `Tolerance` for a `decimal` and a `DateTime`. [Run tests under Native AOT](run-tests-under-native-aot.md) shows how to publish a test project.

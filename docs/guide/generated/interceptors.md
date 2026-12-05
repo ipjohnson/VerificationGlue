@@ -4,7 +4,7 @@ This page shows the interceptors the generator writes. After reading it you can 
 
 ## Which calls get one
 
-A `Verify`, `Check`, `Throws`, `Single`, `Is`, `NotNull` or `Fail` call gets no interceptor. The library method runs, and the compiler passes it the source text, the file and the line through `[CallerArgumentExpression]`, `[CallerFilePath]` and `[CallerLineNumber]`. The [messages page](../messages.md#tier-1-the-text-file-and-line) shows what it reports.
+A fluent check gets no interceptor, and neither does a `Throws`, `Single`, `Is`, `NotNull` or `Fail` call. The library method runs, and the compiler passes it the source text, the file and the line through `[CallerArgumentExpression]`, `[CallerFilePath]` and `[CallerLineNumber]`. For a fluent check, `Should()` takes them. The [messages page](../messages.md) shows what each call reports.
 
 The generator writes an interceptor for three kinds of call:
 
@@ -39,7 +39,7 @@ namespace VerificationGlue.Generated
 {
     file static class Redirects
     {
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "llMt21Igj0tVcQdZ12laAl8BAABIZWxwZXJNZXNzYWdlcy5jcw==")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmFIBAABIZWxwZXJNZXNzYWdlcy5jcw==")]
         public static void Redirect_13_9(global::Messages.Order p0, int p1)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 13))
@@ -48,7 +48,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "llMt21Igj0tVcQdZ12laAmMCAABIZWxwZXJNZXNzYWdlcy5jcw==")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmFgCAABIZWxwZXJNZXNzYWdlcy5jcw==")]
         public static void Redirect_24_36(global::Messages.Order p0)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 24))
@@ -57,7 +57,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "llMt21Igj0tVcQdZ12laAvgCAABIZWxwZXJNZXNzYWdlcy5jcw==")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmPcCAABIZWxwZXJNZXNzYWdlcy5jcw==")]
         public static void Redirect_30_9(global::Messages.Order p0, int p1)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 30))
@@ -66,7 +66,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "llMt21Igj0tVcQdZ12laAn0DAABIZWxwZXJNZXNzYWdlcy5jcw==")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmHwDAABIZWxwZXJNZXNzYWdlcy5jcw==")]
         public static global::System.Threading.Tasks.Task Redirect_35_47(global::Messages.Order p0)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 35))
@@ -75,7 +75,7 @@ namespace VerificationGlue.Generated
             }
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "llMt21Igj0tVcQdZ12laAhoFAABIZWxwZXJNZXNzYWdlcy5jcw==")]
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmBsFAABIZWxwZXJNZXNzYWdlcy5jcw==")]
         public static void Redirect_49_33(global::Messages.Order p0, int p1)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 49))
@@ -111,76 +111,76 @@ namespace VerificationGlue.Generated
 {
     file static class EquivalentInterceptors
     {
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnRsCAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_14_9(global::Messages.Shipment actual, global::Messages.Shipment expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxvzoCAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_15_9(global::Messages.Shipment actual, global::Messages.Shipment expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Shipment_8fd790da(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 14);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Shipment_8fd790da(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 15);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnX4DAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_23_9(global::Messages.Invoice actual, global::Messages.Invoice expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxv50DAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_24_9(global::Messages.Invoice actual, global::Messages.Invoice expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_c25ec6d3(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 23);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_c25ec6d3(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 24);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUndMEAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_32_9(global::Messages.Invoice actual, global::Messages.Invoice expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxv/IEAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_33_9(global::Messages.Invoice actual, global::Messages.Invoice expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_c25ec6d3(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 32);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_c25ec6d3(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 33);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnR0GAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_41_9(global::Messages.Stock actual, global::Messages.Stock expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxvzwGAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_42_9(global::Messages.Stock actual, global::Messages.Stock expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Stock_df00552e(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 41);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Stock_df00552e(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 42);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnVwHAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_50_9(global::Messages.Stock actual, global::Messages.Stock expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxv3sHAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_51_9(global::Messages.Stock actual, global::Messages.Stock expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Stock_df00552e(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 50);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Stock_df00552e(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 51);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnYcIAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_59_9(global::Messages.Stock actual, global::Messages.Stock expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxv6YIAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_60_9(global::Messages.Stock actual, global::Messages.Stock expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Stock_df00552e(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 59);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Stock_df00552e(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 60);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnQEKAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_68_9(global::Messages.Invoice actual, global::Messages.Invoice expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>, global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxvyAKAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_69_9(global::Messages.Invoice actual, global::Messages.Invoice expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>, global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_InvoiceOptions_eefbe5bd(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 68);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_InvoiceOptions_eefbe5bd(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 69);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnQIMAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_77_9(global::Messages.PurchaseOrder actual, global::Messages.PurchaseOrder expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<global::Messages.PurchaseOrder>, global::VerificationGlue.EquivalenceOptions<global::Messages.PurchaseOrder>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxvyEMAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_78_9(global::Messages.PurchaseOrder actual, global::Messages.PurchaseOrder expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<global::Messages.PurchaseOrder>, global::VerificationGlue.EquivalenceOptions<global::Messages.PurchaseOrder>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_PurchaseOrderOptions_bc1f3da0(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 77);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_PurchaseOrderOptions_bc1f3da0(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 78);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnRoOAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_86_9<TActual, TExpected>(in TActual actual, in TExpected expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxvzkOAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_87_9<TActual, TExpected>(in TActual actual, in TExpected expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_OrderDtoAnonymous_44604ac4((global::Messages.OrderDto)(object)actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 86);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_OrderDtoAnonymous_44604ac4((global::Messages.OrderDto)(object)actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 87);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnYkPAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void VerifyEquivalent_95_9<TActual, TExpected>(in TActual actual, in TExpected expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<TExpected>, global::VerificationGlue.EquivalenceOptions<TExpected>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxv6gPAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void VerifyEquivalent_96_9<TActual, TExpected>(in TActual actual, in TExpected expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<TExpected>, global::VerificationGlue.EquivalenceOptions<TExpected>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_OrderDtoAnonymousOptions_e60546d2_Options((global::Messages.OrderDto)(object)actual, expected, options), actualExpression, expectedExpression, "EquivalentMessages.cs", 95);
+            global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_OrderDtoAnonymousOptions_e60546d2_Options((global::Messages.OrderDto)(object)actual, expected, options), actualExpression, expectedExpression, "EquivalentMessages.cs", 96);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnUsRAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void CheckEquivalent_107_13(global::Messages.Invoice actual, global::Messages.Invoice expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>, global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxv2oRAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void CheckEquivalent_108_13(global::Messages.Invoice actual, global::Messages.Invoice expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>, global::VerificationGlue.EquivalenceOptions<global::Messages.Invoice>> options, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.CheckEquivalent(global::VerificationGlue.Generated.Equivalence.Differences_InvoiceOptions_208ea13f(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 107);
+            global::VerificationGlue.VerifyFailure.CheckEquivalent(global::VerificationGlue.Generated.Equivalence.Differences_InvoiceOptions_208ea13f(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 108);
         }
 
-        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "M/fSUYt9R/dVTu64mCpUnaARAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
-        public static void CheckEquivalent_108_13(string[] actual, string[] expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
+        [global::System.Runtime.CompilerServices.InterceptsLocation(1, "wHVjo8eeMIwBk6Fx9gvxv78RAABFcXVpdmFsZW50TWVzc2FnZXMuY3M=")]
+        public static void CheckEquivalent_109_13(string[] actual, string[] expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)
         {
-            global::VerificationGlue.VerifyFailure.CheckEquivalent(global::VerificationGlue.Generated.Equivalence.Differences_StringArray_10693dcc(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 108);
+            global::VerificationGlue.VerifyFailure.CheckEquivalent(global::VerificationGlue.Generated.Equivalence.Differences_StringArray_10693dcc(actual, expected), actualExpression, expectedExpression, "EquivalentMessages.cs", 109);
         }
     }
 }
