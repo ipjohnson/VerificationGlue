@@ -1,9 +1,9 @@
 FAILED  A_fake_replaced_the_time
-  check     Verify(time.GetUtcNow().Day == 1)
+  check     time.GetUtcNow().Day.Should().Be(1)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:49
-  detail    time.GetUtcNow().Day → 2
-            time.GetUtcNow()     → 01/02/2000 00:00:00 +00:00
-            time                 → Fixture.ManualTime
+  actual    time.GetUtcNow().Day = 2
+  expected  1
+  detail    1 more than expected
   params    time = fake of TimeProvider
   fakes     time  ManualTime = "2000-01-02T00:00:00.0000000+00:00"
   rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.A_fake_replaced_the_time(Fixture.ManualTime)"

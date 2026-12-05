@@ -12,8 +12,8 @@ public class RowMetadataSpecs
     private const string Bills = "Shop.OrderTests.Bills(System.String,System.Int32)";
 
     private static string Source(string attributes, params string[] rows) => $$"""
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -27,13 +27,13 @@ public class RowMetadataSpecs
             [VerifyTest]
             {{attributes}}
             {{string.Join("\n    ", rows)}}
-            public void Totals(int quantity, int price) => Verify(quantity > 0);
+            public void Totals(int quantity, int price) => quantity.Should().BePositive();
         }
         """;
 
     private static string Customers(string rows) => $$"""
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -51,7 +51,7 @@ public class RowMetadataSpecs
             [VerifyTest]
             [Trait("Area", "Billing")]
             [Customers]
-            public void Bills(string name, int total) => Verify(total > 0);
+            public void Bills(string name, int total) => total.Should().BePositive();
         }
         """;
 

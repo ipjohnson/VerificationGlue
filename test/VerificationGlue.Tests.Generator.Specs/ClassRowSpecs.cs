@@ -10,8 +10,8 @@ public class ClassRowSpecs
     private const string Totals = "Shop.OrderStoreTests.Totals(System.Int32,VerificationGlue.Tests.TestContext)";
 
     private static string Source(string classRows, string members = "") => $$"""
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -20,12 +20,12 @@ public class ClassRowSpecs
         {
             [VerifyTest]
             public void Saves_an_order(TestContext context) =>
-                Verify(context.DisplayName == "Saves_an_order [database: \"" + database + "\"]");
+                context.DisplayName.Should().Be("Saves_an_order [database: \"" + database + "\"]");
 
             [VerifyTest]
             [Row(2)]
             public void Totals(int quantity, TestContext context) =>
-                Verify(context.DisplayName == "Totals(quantity: 2) [database: \"" + database + "\"]");
+                context.DisplayName.Should().Be("Totals(quantity: 2) [database: \"" + database + "\"]");
         {{members}}
         }
         """;
@@ -145,14 +145,18 @@ public class ClassRowSpecs
                 public void Stores_in_the_class_scope(TestContext context)
                 {
                     var scope = context.Scope.Parent!;
-                    Verify(scope.Uid == "Shop.OrderStoreTests#class-row(System.String:\"" + database + "\")");
-                    Verify(!scope.TryGetValue<string>(out var stored) || stored == database);
+                    scope.Uid.Should().Be("Shop.OrderStoreTests#class-row(System.String:\"" + database + "\")");
+                    if (scope.TryGetValue<string>(out var stored))
+                    {
+                        stored.Should().Be(database);
+                    }
+
                     scope.SetValue(database);
                 }
 
                 [VerifyTest]
                 public static void Runs_once_for_each_class_row(TestContext context) =>
-                    Verify(context.Scope.Parent!.Uid == context.Uid.Replace(".Runs_once_for_each_class_row(VerificationGlue.Tests.TestContext)", "", StringComparison.Ordinal));
+                    context.Scope.Parent!.Uid.Should().Be(context.Uid.Replace(".Runs_once_for_each_class_row(VerificationGlue.Tests.TestContext)", "", StringComparison.Ordinal));
             """);
         var tests = Registrations.Load(source, rewrite: false, new TestGenerator());
 
@@ -191,8 +195,8 @@ public class ClassRowSpecs
     public async Task A_static_test_before_an_instance_test_keeps_the_constructor_of_the_class()
     {
         var tests = Registrations.Load("""
+            using VerificationGlue.Fluent;
             using VerificationGlue.Tests;
-            using static VerificationGlue.VerifySyntax;
 
             namespace Shop;
 
@@ -202,7 +206,7 @@ public class ClassRowSpecs
                 public static void Runs_without_an_instance() { }
 
                 [VerifyTest]
-                public void Runs_on_an_instance() => Verify(context.Uid == "Shop.OrderStoreTests.Runs_on_an_instance()");
+                public void Runs_on_an_instance() => context.Uid.Should().Be("Shop.OrderStoreTests.Runs_on_an_instance()");
             }
             """, rewrite: false, new TestGenerator());
 

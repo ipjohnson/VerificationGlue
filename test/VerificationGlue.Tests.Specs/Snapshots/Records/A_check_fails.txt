@@ -1,8 +1,10 @@
 FAILED  A_check_fails
-  check     Verify(total == 30)
+  check     total.Should().Be(30)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:20
+  actual    total = 20
+  expected  30
   because   the rates add up
-  detail    total → 20
+  detail    10 less than expected
   params    ledger = Ledger (under test)    project test/VerificationGlue.Tests.FixtureLedger
             rates = mock of IRates
   mocks     rates  IRates.RateOf  2 calls

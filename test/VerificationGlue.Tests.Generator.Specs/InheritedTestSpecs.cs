@@ -11,8 +11,8 @@ namespace VerificationGlue.Tests.Generator.Specs;
 public class InheritedTestSpecs
 {
     private const string Contract = """
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -21,11 +21,11 @@ public class InheritedTestSpecs
             protected abstract string Store { get; }
 
             [VerifyTest]
-            public void Saves_an_order() => Verify(Store == "memory");
+            public void Saves_an_order() => Store.Should().Be("memory");
 
             [VerifyTest]
             [Row(2)]
-            public void Totals(int quantity) => Verify(quantity == 2);
+            public void Totals(int quantity) => quantity.Should().Be(2);
         }
 
         public partial class MemoryOrderStoreTests : OrderStoreContract
@@ -112,15 +112,15 @@ public class InheritedTestSpecs
     public void A_class_row_of_the_derived_class_applies_to_its_inherited_tests()
     {
         var names = Registrations.Names("""
+            using VerificationGlue.Fluent;
             using VerificationGlue.Tests;
-            using static VerificationGlue.VerifySyntax;
 
             namespace Shop;
 
             public abstract class OrderStoreContract(string database)
             {
                 [VerifyTest]
-                public void Saves_an_order() => Verify(database.Length > 0);
+                public void Saves_an_order() => database.Should().NotBeEmpty();
             }
 
             [Row("SqlServer")]
@@ -136,15 +136,15 @@ public class InheritedTestSpecs
     public async Task A_concrete_base_runs_its_tests_and_a_derived_class_runs_them_again_through_the_base_method()
     {
         var tests = Registrations.Load("""
+            using VerificationGlue.Fluent;
             using VerificationGlue.Tests;
-            using static VerificationGlue.VerifySyntax;
 
             namespace Shop;
 
             public class OrderTests
             {
                 [VerifyTest]
-                public virtual void Overridden() => Verify(GetType() == typeof(OrderTests));
+                public virtual void Overridden() => GetType().Should().Be(typeof(OrderTests));
 
                 [VerifyTest]
                 public void Hidden() { }

@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -76,7 +76,7 @@ public sealed partial class TimeLimitCleanupTests : IDisposable
     public async Task Fails_at_its_limit_and_cleans_up(OrderService service, CancellationToken token)
     {
         var total = 2;
-        Check(total == 3);
+        total.Should().Be(3);
         Log.Write("cleanup test waits");
         await Task.Delay(Timeout.Infinite, token);
     }

@@ -22,9 +22,9 @@ public class ExternAliasSpecs
 
     private const string Tests = """
         extern alias First;
+        using VerificationGlue.Fluent;
         using VerificationGlue.Mocks;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop
         {
@@ -38,7 +38,7 @@ public class ExternAliasSpecs
                     clock.Now().Returns(3);
                     var now = clock.Now();
                     gateway.Charge(First::Vendor.Level.High).Returns(now);
-                    Verify(gateway.Charge(level) == 3);
+                    gateway.Charge(level).Should().Be(3);
                 }
 
                 [VerifyTest]
@@ -46,7 +46,7 @@ public class ExternAliasSpecs
                 public void Each(First::Vendor.Level level, [Mock] First::Vendor.IGateway gateway)
                 {
                     gateway.Charge(level).Returns(1);
-                    Verify(gateway.Charge(level) == 1);
+                    gateway.Charge(level).Should().Be(1);
                 }
             }
         }

@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 namespace VerificationGlue.Specs;
@@ -112,12 +114,18 @@ public class AllocatedSpecs
     }
 
     [VerifyTest]
-    public void Allocated_fails_a_verify_with_the_bytes()
+    public void Allocated_fails_a_check_with_the_bytes()
     {
+        var scope = VerifyScope.Begin();
         var line = NextLine();
-        var failure = Assert.Throws<VerifyException>(() => Verify(Allocated(static () => Keep(new byte[1000])) == 0));
+        Allocated(static () => Keep(new byte[1000])).Should().Be(0);
+        var failure = Assert.Single(Assert.Throws<VerifyException>(scope.Dispose).Failures);
 
-        Assert.Equal($"Verify failed: Allocated(static () => Keep(new byte[1000])) == 0\n  at AllocatedSpecs.cs:{line}", failure.Message);
+        Assert.StartsWith(
+            $"check     Allocated(static () => Keep(new byte[1000])).Should().Be(0)\nat        AllocatedSpecs.cs:{line}\nactual    Allocated(static () => Keep(new byte[1000])) = ",
+            failure.Message);
+        Assert.InRange(long.Parse(failure.Check!.Actual!, CultureInfo.InvariantCulture), 1000, 2000);
+        Assert.Equal("0", failure.Check.Expected);
     }
 
     private static int NextLine([CallerLineNumber] int line = 0) => line + 1;

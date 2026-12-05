@@ -145,7 +145,7 @@ public class WebAppSpecs
         var result = Fixture.Results["Fails_after_saving_an_order"];
 
         Assert.Equal("Failed", result.Outcome);
-        Assert.Contains("order.Quantity == 8", result.Message);
+        Assert.Contains("  check     order.Quantity.Should().Be(8)\n", result.Message.ReplaceLineEndings("\n"));
         Assert.Contains("[Information] FixtureShop.Orders: Saved order 1 of 7", Lines(result.Output));
         Assert.DoesNotContain(Lines(result.Output), line => line.Contains("of 2", StringComparison.Ordinal));
         Assert.Single(Lines(result.Output), line => line.StartsWith(Started, StringComparison.Ordinal) && line.EndsWith(" ms", StringComparison.Ordinal));

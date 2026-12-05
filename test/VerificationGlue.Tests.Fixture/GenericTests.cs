@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -14,7 +14,7 @@ public partial class GenericMethodTests
     public void Swaps<T>(T left, T right)
     {
         Log.Write($"generic ran Swaps with {typeof(T).Name}");
-        Verify(!Equals(left, right));
+        left.Should().NotBe(right);
     }
 }
 
@@ -29,7 +29,7 @@ public abstract partial class GenericContract<T>
     public void Holds_a_value()
     {
         Log.Write($"generic ran Holds_a_value with {typeof(T).Name}");
-        Verify(Value is not null);
+        Value.Should().NotBeNull();
     }
 }
 

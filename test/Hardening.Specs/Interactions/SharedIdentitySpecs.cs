@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
-using static VerificationGlue.VerifySyntax;
 
 namespace Hardening.Specs.Interactions;
 
@@ -62,7 +62,6 @@ public static partial class SharedIdentity
 {
     private static readonly ConcurrentDictionary<string, ConcurrentDictionary<string, (IClock Clock, OrderStore Store)>> s_seen = new();
 
-    [Verify]
     public static void Check(
         string scope,
         bool sharedStore,
@@ -71,24 +70,22 @@ public static partial class SharedIdentity
         (IClock Clock, IClock Resolved, Stamp Sut) method)
     {
         var clock = constructor.Clock;
-        Verify(ReferenceEquals(method.Clock, clock));
-        Verify(ReferenceEquals(method.Resolved, clock));
-        Verify(ReferenceEquals(constructor.Sut.Clock, clock));
-        Verify(ReferenceEquals(method.Sut.Clock, clock));
-        Verify(!ReferenceEquals(constructor.Sut, method.Sut));
-        Verify(ReferenceEquals(constructor.Sut.Store, method.Sut.Store));
+        method.Clock.Should().BeSameAs(clock);
+        method.Resolved.Should().BeSameAs(clock);
+        constructor.Sut.Clock.Should().BeSameAs(clock);
+        method.Sut.Clock.Should().BeSameAs(clock);
+        method.Sut.Should().NotBeSameAs(constructor.Sut);
+        method.Sut.Store.Should().BeSameAs(constructor.Sut.Store);
 
         var day = new DateTime(2026, 11, 20);
         method.Clock.Now.Returns(day);
-        Verify(constructor.Sut.Clock.Now == day);
+        constructor.Sut.Clock.Now.Should().Be(day);
 
         var seen = s_seen.GetOrAdd(scope, _ => new());
         seen[context.Uid] = (clock, constructor.Sut.Store);
         var others = seen.Where(entry => entry.Key != context.Uid).Select(entry => entry.Value).ToList();
-        Verify(others.All(other => !ReferenceEquals(other.Clock, clock)));
-        Verify(sharedStore
-            ? others.All(other => ReferenceEquals(other.Store, constructor.Sut.Store))
-            : others.All(other => !ReferenceEquals(other.Store, constructor.Sut.Store)));
+        others.Count(other => ReferenceEquals(other.Clock, clock)).Should().Be(0);
+        others.Count(other => ReferenceEquals(other.Store, constructor.Sut.Store)).Should().Be(sharedStore ? others.Count : 0);
     }
 }
 

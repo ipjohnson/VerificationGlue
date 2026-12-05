@@ -1,9 +1,9 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: AppSetting("Fixture:Level", "assembly")]
 [assembly: AppSetting("Fixture:Assembly", "assembly")]
@@ -21,19 +21,20 @@ public partial class AppSettingTests
     [VerifyTest]
     public void Reads_the_value_from_appsettings_json(IConfiguration configuration)
     {
-        Verify(configuration["Shop:Greeting"] == "from appsettings.json");
+        configuration["Shop:Greeting"].Should().Be("from appsettings.json");
     }
 
     [VerifyTest]
     public void The_content_root_is_the_test_output_directory(IHostEnvironment environment)
     {
-        Verify(Path.TrimEndingDirectorySeparator(environment.ContentRootPath) == Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));    }
+        Path.TrimEndingDirectorySeparator(environment.ContentRootPath).Should().Be(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
+    }
 
     [VerifyTest]
     [AppSetting("Shop:Greeting", "from the test")]
     public void A_test_value_replaces_the_value_from_appsettings_json(IConfiguration configuration)
     {
-        Verify(configuration["Shop:Greeting"] == "from the test");
+        configuration["Shop:Greeting"].Should().Be("from the test");
     }
 
     [VerifyTest]
@@ -41,16 +42,16 @@ public partial class AppSettingTests
     [AppSetting("Fixture:Method", "method")]
     public void The_narrowest_value_of_a_key_wins_and_the_other_keys_add_up(IConfiguration configuration)
     {
-        Verify(configuration["Fixture:Level"] == "method");
-        Verify(configuration["Fixture:Assembly"] == "assembly");
-        Verify(configuration["Fixture:Class"] == "class");
-        Verify(configuration["Fixture:Method"] == "method");
+        configuration["Fixture:Level"].Should().Be("method");
+        configuration["Fixture:Assembly"].Should().Be("assembly");
+        configuration["Fixture:Class"].Should().Be("class");
+        configuration["Fixture:Method"].Should().Be("method");
     }
 
     [VerifyTest]
     public void Without_a_method_value_the_class_value_wins(IConfiguration configuration)
     {
-        Verify(configuration["Fixture:Level"] == "class");
+        configuration["Fixture:Level"].Should().Be("class");
     }
 }
 
@@ -60,14 +61,14 @@ public partial class AppEnvironmentTests
     [VerifyTest]
     public void The_default_environment_is_Development(IHostEnvironment environment)
     {
-        Verify(environment.EnvironmentName == "Development");
+        environment.EnvironmentName.Should().Be("Development");
     }
 
     [VerifyTest]
     [AppEnvironment("Testing")]
     public void A_test_sets_the_environment_name(IHostEnvironment environment)
     {
-        Verify(environment.EnvironmentName == "Testing");
+        environment.EnvironmentName.Should().Be("Testing");
     }
 
     /// <summary>
@@ -77,9 +78,13 @@ public partial class AppEnvironmentTests
     [VerifyTest]
     public async Task The_narrowest_of_the_assembly_class_and_method_wins()
     {
-        Verify(await EnvironmentOfAsync([new AppEnvironmentAttribute("Assembly")]) == "Assembly");
-        Verify(await EnvironmentOfAsync([new AppEnvironmentAttribute("Assembly"), new AppEnvironmentAttribute("Class")]) == "Class");
-        Verify(await EnvironmentOfAsync([new AppEnvironmentAttribute("Assembly"), new AppEnvironmentAttribute("Class"), new AppEnvironmentAttribute("Method")]) == "Method");
+        var assembly = await EnvironmentOfAsync([new AppEnvironmentAttribute("Assembly")]);
+        var assemblyAndClass = await EnvironmentOfAsync([new AppEnvironmentAttribute("Assembly"), new AppEnvironmentAttribute("Class")]);
+        var assemblyClassAndMethod = await EnvironmentOfAsync([new AppEnvironmentAttribute("Assembly"), new AppEnvironmentAttribute("Class"), new AppEnvironmentAttribute("Method")]);
+
+        assembly.Should().Be("Assembly");
+        assemblyAndClass.Should().Be("Class");
+        assemblyClassAndMethod.Should().Be("Method");
     }
 
     private static async Task<string> EnvironmentOfAsync(Attribute[] attributes)
@@ -103,14 +108,14 @@ public partial class ClassAppEnvironmentTests
     [VerifyTest]
     public void A_class_sets_the_environment_name(IHostEnvironment environment)
     {
-        Verify(environment.EnvironmentName == "Staging");
+        environment.EnvironmentName.Should().Be("Staging");
     }
 
     [VerifyTest]
     [AppEnvironment("Testing")]
     public void A_test_name_replaces_the_class_name(IHostEnvironment environment)
     {
-        Verify(environment.EnvironmentName == "Testing");
+        environment.EnvironmentName.Should().Be("Testing");
     }
 }
 
@@ -123,8 +128,8 @@ public partial class WatchAppConfigurationTests
     {
         var files = ((IConfigurationRoot)configuration).Providers.OfType<FileConfigurationProvider>().ToArray();
 
-        Verify(files.Length > 0);
-        Verify(files.All(file => file.Source.ReloadOnChange));
+        files.Should().NotBeEmpty();
+        files.Where(file => !file.Source.ReloadOnChange).Should().BeEmpty();
     }
 }
 
@@ -135,14 +140,18 @@ public partial class NoArgsAppTests
     [AppSetting("Fixture:Setting", "from the test")]
     public async Task An_app_that_does_not_pass_args_reads_the_value_after_Build(HttpClient client)
     {
-        Verify(await client.GetStringAsync("/setting") == "before Build: none, after Build: from the test");
+        var setting = await client.GetStringAsync("/setting");
+
+        setting.Should().Be("before Build: none, after Build: from the test");
     }
 
     [VerifyTest]
     [AppEnvironment("Testing")]
     public async Task An_app_that_does_not_pass_args_keeps_its_own_environment_name(HttpClient client)
     {
-        Verify(await client.GetStringAsync("/environment") == "Production");
+        var environment = await client.GetStringAsync("/environment");
+
+        environment.Should().Be("Production");
     }
 
     [VerifyTest]
@@ -150,7 +159,7 @@ public partial class NoArgsAppTests
     {
         var files = ((IConfigurationRoot)configuration).Providers.OfType<FileConfigurationProvider>().ToArray();
 
-        Verify(files.Length > 0);
-        Verify(files.All(file => file.Source.ReloadOnChange));
+        files.Should().NotBeEmpty();
+        files.Where(file => !file.Source.ReloadOnChange).Should().BeEmpty();
     }
 }

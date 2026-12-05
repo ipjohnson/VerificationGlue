@@ -13,7 +13,6 @@ public class RecordSpecs
     private static readonly string[] Tests =
     [
         "A_check_fails",
-        "A_fluent_check_fails",
         "Two_checks_fail",
         "Six_checks_fail",
         "Throws_in_the_referenced_project",
@@ -211,7 +210,7 @@ public class RecordSpecs
         var lines = Results.Value["Fills_the_line_limit"].Message.Split('\n');
 
         Assert.True(lines.Length == 120, $"The record has {lines.Length} lines.");
-        Assert.Equal("  check 1 of 5  Check(i == 0)", lines[1]);
+        Assert.Equal("  check 1 of 5  i.Should().Be(0)", lines[1]);
         Assert.Equal("  cut       check, params, mocks", lines[^3]);
     }
 

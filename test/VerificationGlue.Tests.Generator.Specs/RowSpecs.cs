@@ -9,8 +9,8 @@ public class RowSpecs
     private const string Method = "Shop.OrderTests.Totals(System.Int32,System.Int64,System.String,VerificationGlue.Tests.TestContext)";
 
     private static string Source(params string[] rows) => $$"""
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -19,7 +19,7 @@ public class RowSpecs
             [VerifyTest]
             {{string.Join("\n    ", rows)}}
             public void Totals(int qty, long price, string? note, TestContext context) =>
-                Verify(context.DisplayName == $"Totals(qty: {qty}, price: {price}, note: {(note is null ? "null" : "\"" + note + "\"")})");
+                context.DisplayName.Should().Be($"Totals(qty: {qty}, price: {price}, note: {(note is null ? "null" : "\"" + note + "\"")})");
         }
         """;
 
@@ -73,8 +73,8 @@ public class RowSpecs
     public async Task Whole_numbers_and_chars_are_converted_to_decimal_nint_and_nuint_parameters()
     {
         var tests = Registrations.Load("""
+            using VerificationGlue.Fluent;
             using VerificationGlue.Tests;
-            using static VerificationGlue.VerifySyntax;
 
             namespace Shop;
 
@@ -83,8 +83,13 @@ public class RowSpecs
                 [VerifyTest]
                 [Row(2, 10, 'a', -3, 4U)]
                 [Row(2, 10L, null, (short)-3, 4)]
-                public void Totals(int qty, decimal price, decimal? tax, nint offset, nuint size) =>
-                    Verify(qty * price == 20m && (tax is null || tax == 97m) && offset == -3 && size == 4);
+                public void Totals(int qty, decimal price, decimal? tax, nint offset, nuint size)
+                {
+                    (qty * price).Should().Be(20m);
+                    (tax ?? 97m).Should().Be(97m);
+                    offset.Should().Be(-3);
+                    size.Should().Be(4);
+                }
             }
             """, rewrite: false, new TestGenerator());
 

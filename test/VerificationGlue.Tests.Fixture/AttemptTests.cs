@@ -1,6 +1,5 @@
 using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -22,7 +21,7 @@ public partial class AttemptTests
         Log.Write($"Fails_once_then_passes attempt {context.Attempt} of {context.MaxAttempts}");
         Console.WriteLine($"console of attempt {context.Attempt}");
         var attempts = Interlocked.Increment(ref s_failsOnce);
-        Check(attempts > 1);
+        attempts.Should().BeGreaterThan(1);
     }
 
     [VerifyTest]
@@ -66,7 +65,7 @@ public partial class AttemptTests
     public void Fails_on_the_second_repeat(TestContext context)
     {
         Log.Write($"Fails_on_the_second_repeat attempt {context.Attempt}");
-        Check(context.Attempt != 2);
+        context.Attempt.Should().NotBe(2);
     }
 
     [VerifyTest]
@@ -103,7 +102,7 @@ public partial class ClassAttemptTests
     public void Uses_the_class_setting(TestContext context)
     {
         Log.Write($"class setting attempt {context.Attempt} of {context.MaxAttempts}");
-        Check(Interlocked.Increment(ref s_usesTheClassSetting) > 1);
+        Interlocked.Increment(ref s_usesTheClassSetting).Should().BeGreaterThan(1);
     }
 
     [VerifyTest]
