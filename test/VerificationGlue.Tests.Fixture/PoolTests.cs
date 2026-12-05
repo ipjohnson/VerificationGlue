@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: Pool<Fixture.LeasedDatabase>(Size = 2)]
 
@@ -54,6 +54,6 @@ public partial class LeaseTests
     private static void Uses(string test, LeasedDatabase database)
     {
         Log.Write($"{test} used {database.Name}");
-        Verify(database.Insert() == 1);
+        database.Insert().Should().Be(1);
     }
 }

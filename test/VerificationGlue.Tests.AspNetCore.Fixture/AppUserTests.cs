@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -16,15 +16,17 @@ internal static class Me
     {
         var response = await client.GetAsync("/me");
 
-        Verify(response.StatusCode == HttpStatusCode.OK);
-        Verify(await response.Content.ReadAsStringAsync() == expected);
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        body.Should().Be(expected);
     }
 
     public static async Task VerifyStatusAsync(HttpClient client, HttpStatusCode expected)
     {
         var response = await client.GetAsync("/me");
 
-        Verify(response.StatusCode == expected);
+        response.StatusCode.Should().Be(expected);
     }
 }
 

@@ -1,6 +1,6 @@
 using System.Reflection;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: Use<Fixture.InFlightMiddleware>]
 
@@ -156,6 +156,6 @@ public partial class PartnerTests
         }
 
         var met = await Task.WhenAny(partner.Task, Task.Delay(TimeSpan.FromSeconds(30))) == partner.Task;
-        Verify(met);
+        met.Should().BeTrue();
     }
 }

@@ -10,9 +10,9 @@ public class ParameterSpecs
 {
     private const string Tests = """
         using Microsoft.Extensions.DependencyInjection;
+        using VerificationGlue.Fluent;
         using VerificationGlue.Mocks;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Microsoft.Extensions.DependencyInjection
         {
@@ -62,10 +62,13 @@ public class ParameterSpecs
                 public void Keyed([Mock][FromKeyedServices("backup")] IClock clock, int count = 7, Level level = Level.High, string? name = null, decimal rate = 1.5m)
                 {
                     var entry = RecordingBootstrap.Overrides.Single();
-                    Verify(ReferenceEquals(entry.Instance, clock));
-                    Verify(entry.ServiceType == typeof(IClock));
-                    Verify((string?)entry.Key == "backup");
-                    Verify(count == 7 && level == Level.High && name is null && rate == 1.5m);
+                    entry.Instance.Should().BeSameAs(clock);
+                    entry.ServiceType.Should().Be(typeof(IClock));
+                    ((string?)entry.Key).Should().Be("backup");
+                    count.Should().Be(7);
+                    level.Should().Be(Level.High);
+                    name.Should().BeNull();
+                    rate.Should().Be(1.5m);
                 }
 
                 [VerifyTest]
@@ -74,10 +77,10 @@ public class ParameterSpecs
                     clock.Now.Returns(new DateTime(2026, 11, 28));
 
                     var entry = RecordingBootstrap.Overrides.Single();
-                    Verify(ReferenceEquals(entry.Instance, clock));
-                    Verify(entry.ServiceType == typeof(IClock));
-                    Verify((string?)entry.Key == "backup");
-                    Verify(clock.Now == new DateTime(2026, 11, 28));
+                    entry.Instance.Should().BeSameAs(clock);
+                    entry.ServiceType.Should().Be(typeof(IClock));
+                    ((string?)entry.Key).Should().Be("backup");
+                    clock.Now.Should().Be(new DateTime(2026, 11, 28));
                 }
             }
         }

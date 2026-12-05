@@ -6,10 +6,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Time.Testing;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -30,7 +30,7 @@ public partial class AppTests
     {
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is { Length: 0 });
+        orders.Should().BeEmpty();
     }
 
     [VerifyTest]
@@ -46,8 +46,8 @@ public partial class AppTests
 
         var order = await PostAsync(client, 2);
 
-        Verify(order.Created == new DateTime(2026, 11, 17));
-        Verify(ReferenceEquals(host.Services.GetRequiredService<IClock>(), clock));
+        order.Created.Should().Be(new DateTime(2026, 11, 17));
+        host.Services.GetRequiredService<IClock>().Should().BeSameAs(clock);
     }
 
     [VerifyTest]
@@ -57,7 +57,7 @@ public partial class AppTests
 
         var now = await client.GetFromJsonAsync<DateTime>("/clock");
 
-        Verify(now == new DateTime(2030, 1, 2));
+        now.Should().Be(new DateTime(2030, 1, 2));
     }
 
     [VerifyTest]
@@ -70,10 +70,10 @@ public partial class AppTests
         time.Advance(TimeSpan.FromMinutes(2));
         var expired = await client.PostAsync($"/quotes/{quote.Id}/accept", null);
 
-        Verify(quote.Expires == time.Start.AddMinutes(30));
-        Verify(fresh.StatusCode == HttpStatusCode.OK);
-        Verify(expired.StatusCode == HttpStatusCode.Gone);
-        Verify(ReferenceEquals(host.Services.GetRequiredService<TimeProvider>(), time));
+        quote.Expires.Should().Be(time.Start.AddMinutes(30));
+        fresh.StatusCode.Should().Be(HttpStatusCode.OK);
+        expired.StatusCode.Should().Be(HttpStatusCode.Gone);
+        host.Services.GetRequiredService<TimeProvider>().Should().BeSameAs(time);
     }
 
     [VerifyTest]
@@ -81,13 +81,13 @@ public partial class AppTests
     {
         await PostAsync(client, 2);
 
-        Verify(store.Orders.Count == 1);
+        store.Orders.Should().HaveCount(1);
     }
 
     [VerifyTest]
     public void Takes_a_scoped_service_that_is_disposed_when_the_test_ends(Basket basket)
     {
-        Verify(!basket.IsDisposed);
+        basket.IsDisposed.Should().BeFalse();
     }
 
     [VerifyTest]
@@ -95,8 +95,8 @@ public partial class AppTests
     {
         var files = ((IConfigurationRoot)configuration).Providers.OfType<FileConfigurationProvider>().ToArray();
 
-        Verify(files.Length > 0);
-        Verify(files.All(file => !file.Source.ReloadOnChange));
+        files.Should().NotBeEmpty();
+        files.Where(file => file.Source.ReloadOnChange).Should().BeEmpty();
     }
 
     [VerifyTest]
@@ -104,7 +104,7 @@ public partial class AppTests
     {
         var order = await PostAsync(client, 7);
 
-        Verify(order.Quantity == 8);
+        order.Quantity.Should().Be(8);
     }
 
     private static async Task SaveOneOrderAndListAsync(HttpClient client)
@@ -113,7 +113,7 @@ public partial class AppTests
 
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is { Length: 1 });
+        orders.Should().HaveCount(1);
     }
 
     internal static async Task<Order> PostAsync(HttpClient client, int quantity)
@@ -128,14 +128,14 @@ public partial class AppTests
 public partial class ThrowingStartTests
 {
     [VerifyTest]
-    public void Fails_with_the_exception_of_the_app(HttpClient client) => Verify(client is not null);
+    public void Fails_with_the_exception_of_the_app(HttpClient client) => client.Should().NotBeNull();
 }
 
 [WebApp<ReturnAppEntry>]
 public partial class ReturningStartTests
 {
     [VerifyTest]
-    public void Fails_with_the_exit_code_of_the_app(HttpClient client) => Verify(client is not null);
+    public void Fails_with_the_exit_code_of_the_app(HttpClient client) => client.Should().NotBeNull();
 }
 
 /// <summary>
@@ -161,15 +161,15 @@ public partial class ConcurrentStartTests
         {
             var apps = await Task.WhenAll(starts);
 
-            Verify(apps.Select(app => app.Host).Distinct().Count() == Apps);
+            apps.Select(app => app.Host).Distinct().Should().HaveCount(Apps);
             for (var i = 0; i < Apps; i++)
             {
                 var order = await AppTests.PostAsync(apps[i].Client, i + 1);
 
-                Verify(order.Id == 1);
-                Verify(order.Created == new DateTime(2030, 1, 1).AddDays(i));
-                Verify(outputs[i].Count(line => line.StartsWith("FixtureShop started in ", StringComparison.Ordinal)) == 1);
-                Verify(outputs[i].Count(line => line.StartsWith("[Information] FixtureShop.Orders: Saved order", StringComparison.Ordinal)) == 1);
+                order.Id.Should().Be(1);
+                order.Created.Should().Be(new DateTime(2030, 1, 1).AddDays(i));
+                outputs[i].Count(line => line.StartsWith("FixtureShop started in ", StringComparison.Ordinal)).Should().Be(1);
+                outputs[i].Count(line => line.StartsWith("[Information] FixtureShop.Orders: Saved order", StringComparison.Ordinal)).Should().Be(1);
             }
         }
         finally
@@ -183,7 +183,7 @@ public partial class ConcurrentStartTests
         output.WriteLine($"Dynamic code: {RuntimeFeature.IsDynamicCodeSupported}. Most entry points before Build at once: {BuildWindow.Most}.");
         if (!RuntimeFeature.IsDynamicCodeSupported)
         {
-            Verify(BuildWindow.Most == 1);
+            BuildWindow.Most.Should().Be(1);
         }
     }
 

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Configuration;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -32,14 +32,14 @@ public partial class FixtureSettingTests
     [VerifyTest]
     public void The_app_reads_the_connection_string_of_the_fixture(IConfiguration configuration, ShopDatabaseServer server)
     {
-        Verify(configuration.GetConnectionString("Shop") == server.ConnectionString);
+        configuration.GetConnectionString("Shop").Should().Be(server.ConnectionString);
     }
 
     [VerifyTest]
     [AppSetting("Fixture:Level", "method")]
     public void A_fixture_setting_replaces_an_AppSetting_of_the_same_key(IConfiguration configuration)
     {
-        Verify(configuration["Fixture:Level"] == "fixture");
+        configuration["Fixture:Level"].Should().Be("fixture");
     }
 }
 
@@ -50,6 +50,6 @@ public partial class SharedAppFixtureSettingTests
     [VerifyTest]
     public void The_shared_app_reads_the_connection_string_of_the_class_fixture(IConfiguration configuration, ShopDatabaseServer server)
     {
-        Verify(configuration.GetConnectionString("Shop") == server.ConnectionString);
+        configuration.GetConnectionString("Shop").Should().Be(server.ConnectionString);
     }
 }

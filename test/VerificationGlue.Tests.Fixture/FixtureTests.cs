@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: Fixture<Fixture.AssemblyServer>]
 
@@ -67,14 +67,14 @@ public partial class AssemblyFixtureTests
     public void First_reads_the_assembly_server(ServerClient client, AssemblyServer server)
     {
         Log.Write($"First_reads_the_assembly_server read {server.Name}");
-        Verify(client.Server == server.Name);
+        client.Server.Should().Be(server.Name);
     }
 
     [VerifyTest]
     public void Second_reads_the_assembly_server(ServerClient client, AssemblyServer server)
     {
         Log.Write($"Second_reads_the_assembly_server read {server.Name}");
-        Verify(client.Server == server.Name);
+        client.Server.Should().Be(server.Name);
     }
 }
 
@@ -85,7 +85,7 @@ public partial class OtherAssemblyFixtureTests
     public void Other_class_reads_the_assembly_server(ServerClient client, AssemblyServer server)
     {
         Log.Write($"Other_class_reads_the_assembly_server read {server.Name}");
-        Verify(client.Server == server.Name);
+        client.Server.Should().Be(server.Name);
     }
 }
 
@@ -165,7 +165,7 @@ public partial class ClassFixtureTests
     public void Reads_the_class_database_setting(ShopSettings settings, ClassDatabase database)
     {
         Log.Write($"Reads_the_class_database_setting read {database.ConnectionString}");
-        Verify(settings["ConnectionStrings:Shop"] == database.ConnectionString);
+        settings["ConnectionStrings:Shop"].Should().Be(database.ConnectionString);
     }
 
     [VerifyTest]
@@ -173,7 +173,7 @@ public partial class ClassFixtureTests
     public void A_test_setting_replaces_the_class_setting(ShopSettings settings, ClassDatabase database)
     {
         Log.Write($"A_test_setting_replaces_the_class_setting read {database.ConnectionString}");
-        Verify(settings["ConnectionStrings:Shop"] == "test");
+        settings["ConnectionStrings:Shop"].Should().Be("test");
     }
 }
 
@@ -183,7 +183,7 @@ public partial class SharedSettingsTests
 {
     [VerifyTest]
     public void The_class_container_reads_the_class_setting(ShopSettings settings, ClassDatabase database) =>
-        Verify(settings["ConnectionStrings:Shop"] == database.ConnectionString);
+        settings["ConnectionStrings:Shop"].Should().Be(database.ConnectionString);
 
     [VerifyTest]
     [TestSetting("ConnectionStrings:Shop", "test")]
@@ -226,7 +226,7 @@ public partial class LazyFixtureTests
 {
     [VerifyTest]
     public void First_class_gets_the_shared_clock(OrderService service, SharedClock clock) =>
-        Verify(ReferenceEquals(service.Clock, clock));
+        service.Clock.Should().BeSameAs(clock);
 }
 
 [Container<FixtureBootstrap>]
@@ -235,7 +235,7 @@ public partial class OtherLazyFixtureTests
 {
     [VerifyTest]
     public void Second_class_gets_the_same_clock(OrderService service, SharedClock clock) =>
-        Verify(ReferenceEquals(service.Clock, clock));
+        service.Clock.Should().BeSameAs(clock);
 }
 
 public sealed class TestDatabase : ITestFixture<TestDatabase>
@@ -280,7 +280,7 @@ public partial class RetriedFixtureTests
     public void Gets_a_new_test_fixture_on_each_attempt(OrderService service, TestDatabase database, TestContext context)
     {
         Log.Write($"Gets_a_new_test_fixture_on_each_attempt attempt {context.Attempt} used {database.Name}");
-        Verify(context.Attempt == 2);
+        context.Attempt.Should().Be(2);
     }
 }
 
@@ -360,13 +360,13 @@ public partial class ScopeValueTests
     [VerifyTest]
     public void A_test_scope_reads_the_class_value_and_its_own_wins(TestContext context)
     {
-        Verify(context.Scope.GetValue<Color>().Name == "blue");
-        Verify(!context.Scope.TryGetValue<Color>(out _, "other"));
+        context.Scope.GetValue<Color>().Name.Should().Be("blue");
+        context.Scope.TryGetValue<Color>(out _, "other").Should().BeFalse();
 
         context.Scope.SetValue(new Color("red"));
 
-        Verify(context.Scope.GetValue<Color>().Name == "red");
-        Verify(context.Scope.Parent!.GetValue<Color>().Name == "blue");
+        context.Scope.GetValue<Color>().Name.Should().Be("red");
+        context.Scope.Parent!.GetValue<Color>().Name.Should().Be("blue");
     }
 
     [VerifyTest]
@@ -382,7 +382,7 @@ public partial class ScopeValueTests
             message = failure.Message;
         }
 
-        Verify(message.StartsWith("Overrides and settings must be added before the scope's containers are built", StringComparison.Ordinal));
+        message.Should().StartWith("Overrides and settings must be added before the scope's containers are built");
     }
 
     [VerifyTest]

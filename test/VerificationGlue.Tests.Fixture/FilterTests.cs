@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -17,7 +17,7 @@ public partial class CheckoutTests
 
     [VerifyTest]
     [Trait("Speed", "Slow")]
-    public void Checkout_charges_the_card() => Verify(!(Ran(nameof(Checkout_charges_the_card)) == 1 && s_failFirst));
+    public void Checkout_charges_the_card() => (Ran(nameof(Checkout_charges_the_card)) == 1 && s_failFirst).Should().BeFalse();
 
     internal static int Ran(string test)
     {
