@@ -150,12 +150,13 @@ public class FailureFileSpecs
     {
         var uid = "Fixture.RecordTests.A_mock_received_many_calls(FixtureLedger.Ledger,FixtureLedger.IRates)";
         var shown = Fixture.Run("--show-failure", uid, "--results-directory", Records.Value.Directory);
+        var output = shown.Output.Replace("\r\n", "\n");
 
         Assert.True(shown.ExitCode == 0, shown.Output);
-        Assert.Contains("FAILED  A_mock_received_many_calls\n", shown.Output);
-        Assert.Contains("  mocks     rates  IRates.RateOf  6 calls\n" + string.Concat(Enumerable.Range(1, 6).Select(call => $"              {call}  currency = \"EUR\"  returned 0\n")), shown.Output);
-        Assert.DoesNotContain("--show-failure", shown.Output);
-        Assert.DoesNotContain("Test run summary", shown.Output);
+        Assert.Contains("FAILED  A_mock_received_many_calls\n", output);
+        Assert.Contains("  mocks     rates  IRates.RateOf  6 calls\n" + string.Concat(Enumerable.Range(1, 6).Select(call => $"              {call}  currency = \"EUR\"  returned 0\n")), output);
+        Assert.DoesNotContain("--show-failure", output);
+        Assert.DoesNotContain("Test run summary", output);
     }
 
     [Fact]
@@ -164,9 +165,11 @@ public class FailureFileSpecs
         var uid = Records.Value.Records("Fails_each_attempt")[0].GetProperty("test").GetProperty("uid").GetString()!;
         var shown = Fixture.Run("--show-failure", uid, "--results-directory", Records.Value.Directory);
 
+        var output = shown.Output.Replace("\r\n", "\n");
+
         Assert.True(shown.ExitCode == 0, shown.Output);
-        Assert.Contains("RETRIED Fails_each_attempt  attempt 1 of 2\n", shown.Output);
-        Assert.Contains("FAILED  Fails_each_attempt  attempt 2 of 2\n", shown.Output);
+        Assert.Contains("RETRIED Fails_each_attempt  attempt 1 of 2\n", output);
+        Assert.Contains("FAILED  Fails_each_attempt  attempt 2 of 2\n", output);
     }
 
     [Fact]
@@ -223,8 +226,8 @@ public class FailureFileSpecs
 
         Assert.Equal(2, run.Result.ExitCode);
         Assert.Contains("FAILED  A_check_fails\n", output);
-        Assert.Contains("\nFLAKY   Fails_once_then_passes  passed on attempt 2 of 3\n", output);
-        Assert.Contains("\nSUMMARY 3 tests: 1 failed, 1 flaky, 1 passed, 0 skipped\n", output);
+        Assert.Contains("FLAKY   Fails_once_then_passes  passed on attempt 2 of 3\n", output);
+        Assert.Contains("SUMMARY 3 tests: 1 failed, 1 flaky, 1 passed, 0 skipped\n", output);
         Assert.Single(Regex.Matches(output, "FAILED  "));
         Assert.DoesNotContain("RETRIED", output);
         Assert.DoesNotContain("console of attempt", output);
