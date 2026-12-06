@@ -839,7 +839,7 @@ public class DependencyModulesTestingSpecs
                 "[assembly: VerificationGlue.Tests.DependencyInjection.ServiceCollection]\n[assembly: VerificationGlue.Mocks.VerificationGlueMockSupport]\n\nnamespace Shop.Tests",
                 StringComparison.Ordinal)),
             [DependencyModulesSpecs.Shop.Value.Reference, .. DependencyModulesSpecs.References]);
-        GeneratorHarness.Driver(false, [new MockGenerator()])
+        GeneratorHarness.Driver([new MockGenerator()])
             .RunGeneratorsAndUpdateCompilation(input, out var withMockSupport, out _, CancellationToken.None);
 
         var diagnostics = (await DependencyModulesSpecs.Analyze(DependencyModulesSpecs.RunDependencyModules(withMockSupport)))

@@ -232,7 +232,7 @@ public class AnalyzerSpecs
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", "using VerificationGlue.Tests;\npublic partial class OrderTests { [VerifyTest] internal void M() { } [VerifyTest] public void N() { } }")]);
 
-        var result = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
+        var result = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
 
         var registration = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith("OrderTests.Tests.g.cs", StringComparison.Ordinal)).ToString();
         Assert.Contains("\"OrderTests.N()\"", registration);
@@ -261,7 +261,7 @@ public class AnalyzerSpecs
             }
             """)]);
 
-        var result = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
+        var result = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
 
         Assert.DoesNotContain(result.GeneratedTrees, tree => tree.ToString().Contains("TestRegistry.Add(", StringComparison.Ordinal));
         await Task.CompletedTask;
@@ -320,7 +320,7 @@ public class AnalyzerSpecs
         Assert.Empty(input.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
 
         var diagnostics = await Analyze(source);
-        var registration = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult()
+        var registration = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult()
             .GeneratedTrees.Single(tree => tree.FilePath.EndsWith("OrderTests.Tests.g.cs", StringComparison.Ordinal)).ToString();
 
         var diagnostic = Assert.Single(diagnostics);
@@ -358,7 +358,7 @@ public class AnalyzerSpecs
             """;
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)], library);
 
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
+        GeneratorHarness.Driver(new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
 
         var diagnostic = Assert.Single(await Analyze(source, library));
         Assert.Equal("The attribute 'TaggedAttribute' is not passed to extension points, because an argument cannot be written as C#", diagnostic.GetMessage());
@@ -392,7 +392,7 @@ public class AnalyzerSpecs
             """;
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
 
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
+        GeneratorHarness.Driver(new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
 
         Assert.Empty(await Analyze(source));
         Assert.Empty(output.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
@@ -722,17 +722,17 @@ public class AnalyzerSpecs
 
     [VerifyTest]
     [Row(
-        "public partial class RegionTests { [VerifyTest] [EnvironmentVariable(\"SHOP_REGION\", \"eu-west\")] public void Reads_the_region() { } }",
-        "[EnvironmentVariable(\"SHOP_REGION\", \"eu-west\")]",
-        "The [EnvironmentVariable] on Shop.RegionTests.Reads_the_region never runs")]
+        "public partial class RegionTests { [VerifyTest] [EnvVar(\"SHOP_REGION\", \"eu-west\")] public void Reads_the_region() { } }",
+        "[EnvVar(\"SHOP_REGION\", \"eu-west\")]",
+        "The [EnvVar] on Shop.RegionTests.Reads_the_region never runs")]
     [Row(
         "[TempFolder] public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } [VerifyTest] public void Writes_the_region() { } }",
         "[TempFolder]",
         "The [TempFolder] on Shop.RegionTests never runs")]
     [Row(
-        "[EnvironmentVariable(\"SHOP_REGION\", null)] public abstract class RegionBase { } public partial class RegionTests : RegionBase { [VerifyTest] public void Reads_the_region() { } }",
-        "[EnvironmentVariable(\"SHOP_REGION\", null)]",
-        "The [EnvironmentVariable] on Shop.RegionBase never runs")]
+        "[EnvVar(\"SHOP_REGION\", null)] public abstract class RegionBase { } public partial class RegionTests : RegionBase { [VerifyTest] public void Reads_the_region() { } }",
+        "[EnvVar(\"SHOP_REGION\", null)]",
+        "The [EnvVar] on Shop.RegionBase never runs")]
     [Row(
         "[OwnProcess] public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } } public partial class OtherTests { [VerifyTest] [TempFolder] public void Writes() { } }",
         "[TempFolder]",
@@ -749,12 +749,12 @@ public class AnalyzerSpecs
     }
 
     [VerifyTest]
-    [Row("public partial class RegionTests { [VerifyTest] [OwnProcess] [EnvironmentVariable(\"SHOP_REGION\", \"eu-west\")] [TempFolder] public void Reads_the_region() { } }", "")]
-    [Row("[OwnProcess] [EnvironmentVariable(\"SHOP_REGION\", \"eu-west\")] [TempFolder] public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } }", "")]
-    [Row("[EnvironmentVariable(\"SHOP_REGION\", \"eu-west\")] public partial class RegionTests { [VerifyTest] [OwnProcess] public void Reads_the_region() { } [VerifyTest] public void Totals() { } }", "")]
-    [Row("[OwnProcess] public abstract class RegionBase { } [TempFolder] public partial class RegionTests : RegionBase { [VerifyTest] [EnvironmentVariable(\"SHOP_REGION\", null)] public void Reads_the_region() { } }", "")]
+    [Row("public partial class RegionTests { [VerifyTest] [OwnProcess] [EnvVar(\"SHOP_REGION\", \"eu-west\")] [TempFolder] public void Reads_the_region() { } }", "")]
+    [Row("[OwnProcess] [EnvVar(\"SHOP_REGION\", \"eu-west\")] [TempFolder] public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } }", "")]
+    [Row("[EnvVar(\"SHOP_REGION\", \"eu-west\")] public partial class RegionTests { [VerifyTest] [OwnProcess] public void Reads_the_region() { } [VerifyTest] public void Totals() { } }", "")]
+    [Row("[OwnProcess] public abstract class RegionBase { } [TempFolder] public partial class RegionTests : RegionBase { [VerifyTest] [EnvVar(\"SHOP_REGION\", null)] public void Reads_the_region() { } }", "")]
     [Row("public abstract class RegionBase { [VerifyTest] [TempFolder] public void Reads_the_region() { } } [OwnProcess] public partial class RegionTests : RegionBase { } public partial class OtherRegionTests : RegionBase { }", "")]
-    [Row("public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } }", "[assembly: EnvironmentVariable(\"SHOP_REGION\", \"eu-west\")] [assembly: Shop.TempFolder]")]
+    [Row("public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } }", "[assembly: EnvVar(\"SHOP_REGION\", \"eu-west\")] [assembly: Shop.TempFolder]")]
     public async Task An_own_process_middleware_attribute_that_a_test_with_OwnProcess_runs_reports_nothing(string declarations, string assemblyAttributes)
     {
         var diagnostics = await Analyze(OwnProcessSource(declarations, assemblyAttributes));

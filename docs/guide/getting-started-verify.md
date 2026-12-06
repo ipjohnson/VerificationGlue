@@ -303,4 +303,4 @@ It reports a call of a `[VerifyHelper]` method whose line a failure cannot name:
 
 - [VG0012](../diagnostics/VG0012.md): a helper passed as a delegate, or a call that generated code cannot reach.
 
-The analyzers from VG0001 to VG0008, and VG0013, report on `Verify(condition)`, `Check(condition)` and `[Verify]` methods, which go with tier 3 in this major version. A fluent check needs none of them.
+The analyzers VG0001 to VG0004 and VG0007 report on `Verify(condition)` and `Check(condition)`. A fluent check needs none of them.

@@ -62,7 +62,7 @@ public class TimeLimitSpecs
     [VerifyTest]
     public async Task A_test_past_its_limit_fails_with_a_message_that_names_the_limit_and_its_source()
     {
-        var tests = Registrations.Load(Source, rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Source, new TestGenerator());
 
         var failure = Assert.Single(await tests["Shop.OrderTests.Waits(System.Threading.CancellationToken)"]());
         Assert.Equal("TestTimeLimitException", failure.GetType().Name);

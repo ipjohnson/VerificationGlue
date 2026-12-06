@@ -89,7 +89,7 @@ public class ParameterSpecs
     [VerifyTest]
     public async Task A_keyed_mock_is_registered_under_its_key_and_defaults_fill_the_rest()
     {
-        var tests = Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator());
+        var tests = Registrations.Load(Tests, new MockGenerator(), new TestGenerator());
 
         Assert.Equal(2, tests.Count);
         foreach (var test in tests)

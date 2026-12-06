@@ -108,7 +108,7 @@ A record has these sections in this order. A section with nothing to show is lef
 | 7 | `params` | The test method's parameters, then the class constructor's parameters | [What the runner already holds](#what-the-runner-already-holds) | `params` |
 | 8 | `mocks` | Each mock parameter: each member it received calls on, the number of calls, and then each call on a line of its own, with its arguments and what it returned or threw | The mock's call record in `VerificationGlue.Mocks` | `mocks` |
 | 9 | `fakes` | Each service that a `[Fake<T>]` replaced, with its state, such as a `FakeTimeProvider`'s current time | The runner | `fakes` |
-| 10 | `http` | For an app test, each request the test's `HttpClient` sent and its response | `VerificationGlue.Tests.AspNetCore` | `http` |
+| 10 | `http` | For an app test, each request the test's `HttpClient` sent and its response, then each call the app sent to the test's [`OutboundHttp`](aspnet.md#outbound-http) | `VerificationGlue.Tests.AspNetCore` | `http` |
 | 11 | `log` | The app's log entries that [monitoring.md](monitoring.md#attribution) attributes to the test | `VerificationGlue.Tests.AspNetCore` | `log` |
 | 12 | `values` | The named values an observer or the test added to the result, as in [monitoring.md](monitoring.md#values-and-files-on-a-test-result) | The runner | `values` |
 | 13 | `rerun` | The command that runs this test again | The runner | `rerun` |

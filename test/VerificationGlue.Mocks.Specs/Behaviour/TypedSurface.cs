@@ -201,31 +201,6 @@ public partial class TypedSurface
     }
 
     [VerifyTest]
-    public void A_failed_Verify_lists_the_calls_the_member_received()
-    {
-        var calc = Mock.Of<ICalculator>();
-        calc.Add(3, 4);
-        calc.Add(5, 6);
-
-        var error = Assert.Throws<VerifyException>(() => VerifyOneAdd(calc));
-
-        Assert.Equal(
-            """
-            Verify failed: calc.Calls().Add(1, 2) == 1
-              calc.Calls().Add(1, 2) → 0 (Add received 2 calls: Add(3, 4), Add(5, 6))
-              calc                   → VerificationGlue.Mocks.Generated.VerificationGlue_Mocks_Specs_Behaviour_ICalculator_Mock
-              at Behaviour/TypedSurface.cs:225
-            """.ReplaceLineEndings("\n"),
-            error.Message);
-    }
-
-    [Verify]
-    private static void VerifyOneAdd(ICalculator calc)
-    {
-        Verify(calc.Calls().Add(1, 2) == 1);
-    }
-
-    [VerifyTest]
     public void An_array_value_matches_by_elements_and_Arg_Is_matches_by_reference()
     {
         #region mocks-array-typed-arg-is-value

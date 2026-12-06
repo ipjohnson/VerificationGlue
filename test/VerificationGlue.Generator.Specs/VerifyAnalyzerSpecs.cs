@@ -88,6 +88,45 @@ public class VerifyAnalyzerSpecs
         Assert.Empty(GeneratorHarness.Analyze(source));
     }
 
+    [VerifyTest]
+    [Row("Verify(i == 1).Because(\"why\");", "Because")]
+    [Row("Verify(i == 1).WithMessage(\"text\");", "WithMessage")]
+    [Row("System.Action a = () => Verify(i == 1).Because(\"why\"); a();", "Because")]
+    public void VG0001_reports_Because_or_WithMessage_on_the_result_of_Verify(string body, string name)
+    {
+        var diagnostic = Assert.Single(Analyze("var i = 0; " + body));
+
+        Assert.Equal("VG0001", diagnostic.Id);
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal($"'.{name}' adds no text to the message. Verify throws before '.{name}' runs, so the text never reaches the message.", diagnostic.GetMessage());
+        Assert.Equal(name, Text(diagnostic));
+    }
+
+    [VerifyTest]
+    public void VG0001_does_not_report_Because_on_a_stored_result()
+    {
+        Assert.Empty(Analyze("var i = 0; var result = Verify(i == 1); result.Because(\"why\");"));
+    }
+
+    [VerifyTest]
+    [Row("static Tests() { Check(1 + 1 == 3); }", "Check in the static constructor of 'Tests'", "Verify")]
+    [Row("~Tests() { Check(1 + 1 == 3); }", "Check in the finalizer of 'Tests'", "Verify")]
+    [Row("[System.Runtime.CompilerServices.ModuleInitializer] internal static void Init() { Check(1 + 1 == 3); }", "Check in the module initializer 'Init'", "Verify")]
+    [Row("static Tests() { CheckEquivalent(1, 2); }", "CheckEquivalent in the static constructor of 'Tests'", "VerifyEquivalent")]
+    public void VG0007_reports_Check_where_no_scope_can_be_open(string members, string where, string instead)
+    {
+        var diagnostic = Assert.Single(GeneratorHarness.Analyze(Header + "public class Tests { " + members + " }"), diagnostic => diagnostic.Id == "VG0007");
+
+        Assert.Equal(Microsoft.CodeAnalysis.DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal($"{where} runs where no VerifyScope can be open, so a failure throws at once. Use {instead} instead.", diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public void VG0007_does_not_report_Check_in_a_method()
+    {
+        Assert.Empty(GeneratorHarness.Analyze(Header + "public class Tests { public void M(int x) { Check(x == 1); } }"));
+    }
+
     private static IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic> Analyze(string body) =>
         GeneratorHarness.Analyze(Header + "static class Tests { static void M() { " + body + " } }");
 

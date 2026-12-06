@@ -20,7 +20,7 @@ internal static class GeneratorHarness
         "RowAttribute.cs", "ValuesAttribute.cs", "NameFormatter.cs", "DataSource.cs", "TraitAttribute.cs", "CultureAttribute.cs", "Skip.cs", "SkipWhenAttribute.cs", "SkipConditions.cs",
         "TimeLimitAttribute.cs", "TimeLimit.cs", "RetryAttribute.cs", "RepeatAttribute.cs", "TestAttempts.cs", "Fixtures.cs", "Pools.cs",
         "FailureRecord.cs", "FailureRecord.State.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "RecordForm.cs", "RecordNode.cs", "RecordText.cs", "HttpExchange.cs",
-        "Tracker.cs", "TrackSyntax.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "RunParameters.cs", "ChildProcess.cs",
+        "Tracker.cs", "TrackSyntax.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "EnvVarAttribute.cs", "RunParameters.cs", "ChildProcess.cs",
     ];
 
     /// <summary>The files of src/VerificationGlue.Tests.DependencyInjection.</summary>
@@ -111,29 +111,5 @@ internal static class GeneratorHarness
         }
 
         throw new InvalidOperationException($"No VerificationGlue.slnx above {AppContext.BaseDirectory}.");
-    }
-
-    /// <summary>
-    /// Options that set <c>VerificationGlueRewrite</c> to false. The specs run the test generator
-    /// without the VerificationGlue generator, so no <c>__Verified</c> copy exists for a test to call.
-    /// </summary>
-    public static AnalyzerConfigOptionsProvider TierTwo { get; } = new TierTwoOptions();
-
-    private sealed class TierTwoOptions : AnalyzerConfigOptionsProvider
-    {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(global: true);
-
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => new Values(global: false);
-
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => new Values(global: false);
-
-        private sealed class Values(bool global) : AnalyzerConfigOptions
-        {
-            public override bool TryGetValue(string key, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? value)
-            {
-                value = global && key == "build_property.VerificationGlueRewrite" ? "false" : null;
-                return value is not null;
-            }
-        }
     }
 }

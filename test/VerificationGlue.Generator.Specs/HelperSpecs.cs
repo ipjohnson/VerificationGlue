@@ -3,10 +3,9 @@ using System.Reflection;
 namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
-/// A failure inside a <c>[VerifyHelper]</c> method names each line that called it: from an
-/// interceptor on each helper call in the user's source, and from the edits of a tier 3 copy,
-/// where no interceptor reaches. A check inside a helper that has no copy runs the library method,
-/// which names its own file and line from caller info.
+/// A failure inside a <c>[VerifyHelper]</c> method names each line that called it, from an
+/// interceptor on each helper call in the user's source. A check inside a helper runs the library
+/// method, which names its own file and line from caller info.
 /// </summary>
 public class HelperSpecs
 {
@@ -58,152 +57,6 @@ public class HelperSpecs
                 }
             }
 
-            public static void CopyHelper() => CheckShipped(35);
-
-            [Verify]
-            public static void CopyStatement()
-            {
-                CheckTotal(35);
-            }
-
-            [Verify]
-            public static void CopyValue()
-            {
-                var total = Checked(35);
-            }
-
-            [Verify]
-            public static void CopyLambda()
-            {
-                new List<int> { 40, 35 }.ForEach(total => CheckTotal(total));
-            }
-
-            [Verify]
-            public static async Task CopyAsync()
-            {
-                await CheckLaterAsync(35);
-            }
-
-            [Verify]
-            public static void CopyNested()
-            {
-                CheckOrder(35);
-            }
-
-            [Verify]
-            public static void CopyCondition()
-            {
-                Verify(Checked(35) == 35);
-            }
-
-            [Verify]
-            public static void CopyArrow() => CheckTotal(35);
-
-            [Verify]
-            public static void CopyLocalFunction()
-            {
-                void Run() => CheckTotal(35);
-                Run();
-            }
-
-            [Verify]
-            public static void CopyCaught()
-            {
-                Throws<VerifyException>(() => CheckTotal(35));
-                var after = 1;
-                Verify(after == 2);
-            }
-
-            [Verify]
-            public static void CopyCaughtValue()
-            {
-                Throws<VerifyException>(() => { var total = Checked(35); });
-                var after = 1;
-                Verify(after == 2);
-            }
-
-            [Verify]
-            public static void CopyTryCatchValue()
-            {
-                try
-                {
-                    Verify(Checked(35) == 35);
-                }
-                catch (VerifyException)
-                {
-                }
-
-                var after = 1;
-                Verify(after == 2);
-            }
-
-            [Verify]
-            public static void CopyRefArgument()
-            {
-                var total = 35;
-                Throws<VerifyException>(() => { var bumped = Bump(ref total); });
-                var after = 1;
-                Verify(after == 2);
-            }
-
-            [Verify]
-            public static void CopyAssignment()
-            {
-                int total;
-                Console.WriteLine(Checked(total = 40));
-                Verify(total == 41);
-            }
-
-            [Verify]
-            public static void CopyLocalFunctionAssignment()
-            {
-                int total;
-                int Get() { total = 40; return 40; }
-                Console.WriteLine(Checked(Get()));
-                Verify(total == 41);
-            }
-
-            [Verify]
-            public static void CopyNestedLocalFunctionAssignment()
-            {
-                int total;
-                void Set() => total = 40;
-                int Get() { Set(); return 40; }
-                Console.WriteLine(Checked(Get()));
-                Verify(total == 41);
-            }
-
-            [Verify]
-            public static void CopyCompoundAssignment()
-            {
-                var total = 30;
-                var kept = Checked(total += 10);
-                Verify(total == 41);
-            }
-
-            [Verify]
-            public static void CopyIncrement()
-            {
-                var total = 39;
-                var kept = Checked(++total);
-                Verify(total == 41);
-            }
-
-            [Verify]
-            public static void CopyPattern()
-            {
-                object boxed = 40;
-                var kept = Checked(boxed is int total ? total : 0);
-                total = 40;
-                Verify(total == 41);
-            }
-
-            [Verify]
-            public static void CopyConditional()
-            {
-                new HelperCases()?.CheckOwnTotal(35);
-            }
-
             [VerifyHelper]
             private static void CheckTotal(int total)
             {
@@ -237,24 +90,10 @@ public class HelperSpecs
             }
 
             [VerifyHelper]
-            private static int Bump(ref int total)
-            {
-                Verify(total >= 40);
-                return ++total;
-            }
-
-            [VerifyHelper]
             private static void CheckBoth(int total)
             {
                 Check(total == 40);
                 Check(total > 50);
-            }
-
-            [Verify]
-            [VerifyHelper]
-            public static void CheckShipped(int total)
-            {
-                Verify(total == 40);
             }
         }
 
@@ -269,8 +108,6 @@ public class HelperSpecs
         """;
 
     private static readonly Lazy<Type> Direct = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.HelperCases", throwOnError: true)!);
-
-    private static readonly Lazy<Type> Tier3 = new(() => GeneratorHarness.Load(rewrite: true, (Path, Source)).GetType("Sample.HelperCases", throwOnError: true)!);
 
     private const string TotalFailed = "Verify failed: total == 40";
 
@@ -306,74 +143,12 @@ public class HelperSpecs
         Assert.Equal(Expected(failure, at, callers), thrown.Message);
     }
 
-    public static IEnumerable<(string Method, string Failure, string At, string Callers)> Tier3Cases =>
-    [
-        ("CopyStatement", TotalFailed, InCheckTotal, "CheckTotal(35);|CopyStatement()"),
-        ("CopyValue", CheckedFailed, InChecked, "var total = Checked(35);"),
-        ("CopyLambda", TotalFailed, InCheckTotal, "ForEach(total => CheckTotal(total));|CopyLambda()"),
-        ("CopyAsync", TotalFailed, InCheckLater, "await CheckLaterAsync(35);"),
-        ("CopyNested", TotalFailed, InCheckTotal, "CheckTotal(total);|CheckOrder(int total)#CheckOrder(35);|CopyNested()"),
-        ("CopyCondition", CheckedFailed, InChecked, "Verify(Checked(35) == 35);|CopyCondition()"),
-        ("CopyArrow", TotalFailed, InCheckTotal, "CopyArrow() => CheckTotal(35)"),
-        ("CopyLocalFunction", TotalFailed, InCheckTotal, "void Run() => CheckTotal(35);"),
-        ("CopyConditional", TotalFailed, "CheckOwnTotal(int total) => Verify", "new HelperCases()?.CheckOwnTotal(35);|CopyConditional()"),
-    ];
-
     [VerifyTest]
-    [RowSource(nameof(Tier3Cases))]
-    public void A_failure_in_a_helper_called_from_a_copy_names_each_line_that_called_it(string method, string failure, string at, string callers)
+    public void A_helper_call_that_threw_adds_no_line_to_a_later_failure()
     {
-        var thrown = Throw(Tier3.Value, method + "__Verified");
+        var thrown = Throw(Direct.Value, "Caught");
 
-        Assert.Equal(Expected(failure, at, callers), thrown.Message);
-    }
-
-    [VerifyTest]
-    public void A_helper_call_outside_a_copy_still_names_its_line_when_rewriting_is_on()
-    {
-        var thrown = Throw(Tier3.Value, "Direct");
-
-        Assert.Equal(Expected(TotalFailed, InCheckTotal, "Direct() => CheckTotal(35)"), thrown.Message);
-    }
-
-    [VerifyTest]
-    public void A_helper_with_a_copy_reports_captured_values_and_the_line_that_called_it()
-    {
-        var thrown = Throw(Tier3.Value, "CopyHelper");
-
-        Assert.Equal(
-            $"Verify failed: total == 40\n  total → 35\n  at Tests/Helpers.cs:{LineOf("Verify(total == 40);", after: "CheckShipped(int total)")}\n" +
-            $"  called from Tests/Helpers.cs:{LineOf("CopyHelper() => CheckShipped(35)")}",
-            thrown.Message);
-    }
-
-    [VerifyTest]
-    [Row("Caught")]
-    [Row("CopyCaught__Verified")]
-    [Row("CopyCaughtValue__Verified")]
-    [Row("CopyTryCatchValue__Verified")]
-    [Row("CopyRefArgument__Verified")]
-    public void A_helper_call_that_threw_adds_no_line_to_a_later_failure(string method)
-    {
-        var copy = method.EndsWith("__Verified", StringComparison.Ordinal);
-        var thrown = Throw(copy ? Tier3.Value : Direct.Value, method);
-
-        var detail = copy ? "\n  after → 1\n  at Tests/" : "\n  at ";
-        Assert.Equal($"Verify failed: after == 2{detail}Helpers.cs:{LineOf("Verify(after == 2);", after: method.Replace("__Verified", "") + "()")}", thrown.Message);
-    }
-
-    [VerifyTest]
-    [Row("CopyAssignment__Verified")]
-    [Row("CopyLocalFunctionAssignment__Verified")]
-    [Row("CopyNestedLocalFunctionAssignment__Verified")]
-    [Row("CopyCompoundAssignment__Verified")]
-    [Row("CopyIncrement__Verified")]
-    [Row("CopyPattern__Verified")]
-    public void A_helper_call_that_a_lambda_cannot_hold_keeps_its_meaning_in_a_copy(string method)
-    {
-        var thrown = Throw(Tier3.Value, method);
-
-        Assert.Equal($"Verify failed: total == 41\n  total → 40\n  at Tests/Helpers.cs:{LineOf("Verify(total == 41);", method.Replace("__Verified", "") + "()")}", thrown.Message);
+        Assert.Equal($"Verify failed: after == 2\n  at Helpers.cs:{LineOf("Verify(after == 2);", after: "Caught()")}", thrown.Message);
     }
 
     [VerifyTest]
@@ -393,12 +168,12 @@ public class HelperSpecs
     public void A_private_helper_is_called_through_an_unsafe_accessor()
     {
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
-        var redirects = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Redirects.g.cs", StringComparison.Ordinal)).ToString();
+        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Helpers.g.cs", StringComparison.Ordinal)).ToString();
 
-        Assert.Contains("UnsafeAccessorKind.StaticMethod, Name = \"CheckTotal\"", redirects);
-        Assert.Contains("UnsafeAccessorKind.Method, Name = \"CheckOwnTotal\"", redirects);
-        Assert.Contains("global::Sample.HelperCases.CheckSame<int>(p0, p1)", redirects);
-        Assert.DoesNotContain("Name = \"CheckCount\"", redirects);
+        Assert.Contains("UnsafeAccessorKind.StaticMethod, Name = \"CheckTotal\"", interceptors);
+        Assert.Contains("UnsafeAccessorKind.Method, Name = \"CheckOwnTotal\"", interceptors);
+        Assert.Contains("global::Sample.HelperCases.CheckSame<int>(p0, p1)", interceptors);
+        Assert.DoesNotContain("Name = \"CheckCount\"", interceptors);
     }
 
     private static string Expected(string failure, string at, string callers)

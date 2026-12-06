@@ -26,7 +26,7 @@ public class RowSpecs
     [VerifyTest]
     public async Task Each_row_is_a_test_that_gets_its_own_values()
     {
-        var tests = Registrations.Load(Source("[Row(2, 10, \"gift\")]", "[Row(3, 5, null)]"), rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Source("[Row(2, 10, \"gift\")]", "[Row(3, 5, null)]"), new TestGenerator());
 
         Assert.Equal(
             [
@@ -91,7 +91,7 @@ public class RowSpecs
                     size.Should().Be(4);
                 }
             }
-            """, rewrite: false, new TestGenerator());
+            """, new TestGenerator());
 
         const string Method = "Shop.OrderTests.Totals(System.Int32,System.Decimal,System.Nullable<System.Decimal>,System.IntPtr,System.UIntPtr)";
         Assert.Equal(

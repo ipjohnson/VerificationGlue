@@ -20,7 +20,7 @@ internal static class GeneratorHarness
         "RowAttribute.cs", "ValuesAttribute.cs", "NameFormatter.cs", "DataSource.cs", "TraitAttribute.cs", "ExplicitAttribute.cs", "CultureAttribute.cs", "Skip.cs", "SkipWhenAttribute.cs", "SkipConditions.cs",
         "TimeLimitAttribute.cs", "TimeLimit.cs", "RetryAttribute.cs", "RepeatAttribute.cs", "TestAttempts.cs", "FakeAttribute.cs",
         "Fixtures.cs", "Pools.cs", "FailureRecord.cs", "FailureRecord.State.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "RecordForm.cs", "RecordNode.cs", "RecordText.cs", "HttpExchange.cs",
-        "Tracker.cs", "TrackSyntax.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "RunParameters.cs", "ChildProcess.cs",
+        "Tracker.cs", "TrackSyntax.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "EnvVarAttribute.cs", "RunParameters.cs", "ChildProcess.cs",
     ];
 
     public static readonly CSharpParseOptions ParseOptions = new CSharpParseOptions(LanguageVersion.Latest)
@@ -55,12 +55,12 @@ internal static class GeneratorHarness
             ],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-    /// <summary>A driver for <paramref name="generators"/> with <c>VerificationGlueRewrite</c> set to <paramref name="rewrite"/>, or not set when it is null.</summary>
-    public static GeneratorDriver Driver(bool? rewrite, params IIncrementalGenerator[] generators) =>
+    /// <summary>A driver for <paramref name="generators"/> with the project directory set.</summary>
+    public static GeneratorDriver Driver(params IIncrementalGenerator[] generators) =>
         CSharpGeneratorDriver.Create(
             generators.Select(generator => generator.AsSourceGenerator()),
             parseOptions: ParseOptions,
-            optionsProvider: new Options(rewrite));
+            optionsProvider: new Options());
 
     private static string FindRoot()
     {
@@ -75,27 +75,22 @@ internal static class GeneratorHarness
         throw new InvalidOperationException($"No VerificationGlue.slnx above {AppContext.BaseDirectory}.");
     }
 
-    /// <summary>The project directory and <c>VerificationGlueRewrite</c>, which is not set when <paramref name="rewrite"/> is null.</summary>
-    private sealed class Options(bool? rewrite) : AnalyzerConfigOptionsProvider
+    /// <summary>The project directory.</summary>
+    private sealed class Options : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(rewrite);
+        public override AnalyzerConfigOptions GlobalOptions { get; } = Values.Instance;
 
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Values.Empty;
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Values.Instance;
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Values.Empty;
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Values.Instance;
 
-        private sealed class Values(bool? rewrite) : AnalyzerConfigOptions
+        private sealed class Values : AnalyzerConfigOptions
         {
-            public static readonly Values Empty = new(null);
+            public static readonly Values Instance = new();
 
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                value = key switch
-                {
-                    "build_property.ProjectDir" => "/repo/Tests/",
-                    "build_property.VerificationGlueRewrite" when rewrite is { } on => on ? "true" : "false",
-                    _ => null,
-                };
+                value = key == "build_property.ProjectDir" ? "/repo/Tests/" : null;
                 return value is not null;
             }
         }
