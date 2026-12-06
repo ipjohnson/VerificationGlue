@@ -1,1 +1,1 @@
-- [Generated interceptors](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/interceptors.md)
+- [Generated interceptors](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/interceptors.md): the interceptor for a call of a `[VerifyHelper]` method, the only call that gets one, and the file that registers the `VerifyEquivalent` comparers by type.
