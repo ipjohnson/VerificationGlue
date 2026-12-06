@@ -4,7 +4,7 @@ Status: partitions built, a process for one test built. Parent: [tests.md](tests
 
 `--partition 2/4` runs the second of four fixed parts of the tests, and four processes with `1/4` to `4/4` run each test exactly once. A class, and every class that shares a resource key, a limited schedule group or a `[RunAfter]` chain with it, stays in one partition. The partition of each such unit comes from a SHA-256 hash of its class names, so it does not depend on discovery order, filters or data rows. `ITestPartitioningCapability` is not declared, so `--shard-count` is not offered yet. `[OwnProcess]` runs one test in a child process of the test executable. The child writes the test's result, output and failures to a file that the parent reads, and the parent publishes them under the test's UID. A child that crashes fails only its own test, and the message gives the exit code.
 
-`src/VerificationGlue.Tests/Partitions.cs` builds the partitions. `src/VerificationGlue.Tests/ChildProcess.cs` builds `[OwnProcess]`: the record file, the start of a child, the reading of its records and the child's input. `ChildProcessOption.cs` registers the hidden options. `TestRunner` and `TestFramework` run a test in a child and run the child's one test.
+`src/VerificationGlue.Tests/Partitions.cs` builds the partitions. `src/VerificationGlue.Tests/ChildProcess.cs` builds `[OwnProcess]`: the record file, the middleware around a child, the start of a child, the reading of its records and the child's input. `OwnProcessMiddleware.cs` holds `IOwnProcessMiddleware`, `OwnProcessContext` and `[EnvironmentVariable]`. `ChildProcessOption.cs` registers the hidden options. `TestRunner` and `TestFramework` run a test in a child and run the child's one test.
 
 ## What the user gets
 
@@ -29,17 +29,13 @@ public partial class RegionSettingTests
 {
     [VerifyTest]
     [OwnProcess]
-    public void Reads_the_region_from_the_environment(RegionReader reader)
-    {
-        Environment.SetEnvironmentVariable("SHOP_REGION", "eu-west");
-        RegionReader.Cache.Clear();
-
-        Verify(reader.Region == "eu-west");
-    }
+    [EnvironmentVariable("SHOP_REGION", "eu-west")]
+    public void Reads_the_region_from_the_environment() =>
+        Verify(RegionReader.Region == "eu-west");
 }
 ```
 
-A test that runs after it sees neither the variable nor the cleared cache. Its result, output and failure message appear under the same test as for any other test. `samples/TestsOwnProcess` holds this example, and [Run a test in its own process](../guide/run-a-test-in-its-own-process.md) shows it.
+The child starts with `SHOP_REGION` set, so the static property of `RegionReader` reads it on first use. A test that runs after it in the runner's process sees neither the variable nor the property's value. Its result, output and failure message appear under the same test as for any other test. `samples/TestsOwnProcess` holds this example, and [Run a test in its own process](../guide/run-a-test-in-its-own-process.md) shows it.
 
 ## Partitions
 
@@ -151,6 +147,7 @@ The change is then one class that implements `ITestPartitioningCapability` with 
 | Attribute | Placement | Meaning |
 |---|---|---|
 | `[OwnProcess]` | Class, method | Each test runs in a child process of the test executable. Every other test stays in the runner's process. |
+| `[EnvironmentVariable(name, value)]` | Assembly, class, method, more than once | Sets or, with a null value, removes a variable of the child process of each test with `[OwnProcess]` it applies to. Under [Middleware in the parent](#middleware-in-the-parent). |
 
 On a class, each test of the class gets its own child process, not one process for the class. Each data row is a test with its own UID, so each row gets its own child process. The generator writes the flag into `TestDescriptor.OwnProcess`, as it writes the schedule group, and `ScheduledTest.OwnProcess` shows it to a custom scheduler. The runner reads no attribute to find it.
 
@@ -161,8 +158,8 @@ The scheduler treats the test as any other test. The parent holds the test's gro
 `TestRunner.RunAsync` then:
 
 1. Publishes the test's source failure, `[Skip]` and the `None` skip conditions in the parent, as it does today. A skipped test starts no process.
-2. Starts the child and waits for it to exit.
-3. Reads the child's record file and publishes the result under the test's UID.
+2. Runs each `IOwnProcessMiddleware` of the test, under [Middleware in the parent](#middleware-in-the-parent). The innermost `next` starts the child and waits for it to exit.
+3. Reads the child's record file and publishes the result under the test's UID, with the failures of the middleware.
 
 The parent creates no class or assembly scope for the test, and does not count it in the class's remaining tests. When every selected test of a class runs in its own process, the parent never creates that class scope.
 
@@ -180,7 +177,7 @@ The parent starts its own executable. It is `Environment.ProcessPath`. When that
 
 The child gets no `--report-trx`, `--retry-failed-tests`, `--partition`, `--filter` or `--vg-filter`. The parent publishes the result, so TRX, the exit code and the Retry extension see it once. `--vg-child` needs exactly one `--filter-uid`, and `--vg-child-attempt` needs `--vg-child`. Either mistake fails the run with exit code 5. A `--vg-time-limit` option from [Time limits and attempts](time-limits-and-attempts.md) does not exist yet. When it does, the parent passes it to the child.
 
-The parent reads the environment variables and the current directory once, in `CreateTestSessionAsync`, before any test runs. Each child starts with that environment and in that directory. An in-process test that sets a variable while a child starts therefore does not change the child. The variables whose names start with `TESTINGPLATFORM_` are left out, because MTP sets them to connect its own processes, such as the test host to its controller, and a child that inherits them would connect to the parent's host.
+The parent reads the environment variables and the current directory once, in `CreateTestSessionAsync`, before any test runs. Each child starts with that environment and in that directory, with the changes its middleware makes to `OwnProcessContext.Environment` and `OwnProcessContext.WorkingDirectory`. An in-process test that sets a variable while a child starts therefore does not change the child. The variables whose names start with `TESTINGPLATFORM_` are left out, because MTP sets them to connect its own processes, such as the test host to its controller, and a child that inherits them would connect to the parent's host.
 
 The parent redirects the child's standard input, output and error. It reads output and error as they arrive, so a full pipe cannot block the child, and keeps the first 8 KB and the last 8 KB of each for a crash report, with a line that counts the characters left out between them. The start holds the message of `Environment.FailFast` or of an unhandled exception, which the runtime writes before a long stack. Standard input is for cancellation, under [Cancellation](#cancellation).
 
@@ -243,7 +240,7 @@ A child that passed or skipped and then failed to dispose a scope is published a
 
 The output of the published result is the text of the `output` records, in order. When the records end early, the message also holds the start and the end of the child's standard error and standard output, under `Standard error of the child process:` and `Standard output of the child process:`. The runtime writes an unhandled exception, a stack overflow or the message of `Environment.FailFast` there. On Windows the exit code is also given in hexadecimal, such as `-1073741571 (0xC00000FD)`.
 
-The timing of the result covers the child from its start to its exit, because the run pays for the start-up too.
+The timing of the result covers the middleware and the child from its start to its exit, because the run pays for the start-up too.
 
 ### Hangs and time limits
 
@@ -252,7 +249,7 @@ The child enforces the test's `[TimeLimit]` or `--vg-time-limit` as [Time limits
 - After a timeout, cleanup gets one window of the larger of the limit and 2 seconds for all of its steps. A step that has not finished by then is recorded as a failure, and the child goes on to write its records.
 - When the timed code has not stopped, the child does not leave it running. It writes `result` and `end` and returns, and the process ends with the code. The child's result does not carry the "is still running" paragraph.
 
-The parent keeps a deadline as a backstop, for a child that cannot write its records. With a limit `L`, the deadline is `2 × L + 15 s` after the `start` record arrives. The child needs at most `L`, then 2 seconds, then `max(L, 2 s)` for cleanup, which is never more than `2 × L + 4 s`. The rest covers the end of the process. At the deadline the parent calls `Process.Kill(entireProcessTree: true)` and publishes the test as timed out:
+The parent keeps a deadline as a backstop, for a child that cannot write its records. With a limit `L`, the deadline is `2 × L + 15 s` after the `start` record arrives, so the time that middleware in the parent takes does not count. The child needs at most `L`, then 2 seconds, then `max(L, 2 s)` for cleanup, which is never more than `2 × L + 4 s`. The rest covers the end of the process. At the deadline the parent calls `Process.Kill(entireProcessTree: true)` and publishes the test as timed out:
 
 ```text
 The child process for this test did not end within 2 × 2000 ms + 15 s of the test's start, so the runner ended it.
@@ -294,6 +291,79 @@ Two rules differ, because each attempt has a new process:
 - The class and assembly scopes are created again for each attempt, where in process they are shared by every attempt.
 - A timeout does not stop further attempts, because ending the child stopped the code. A crash is a failed attempt too.
 
+Each attempt runs the test's `IOwnProcessMiddleware` again, with `OwnProcessContext.Attempt` set. A failure in middleware is a failed attempt.
+
+### Middleware in the parent
+
+Nothing the user writes runs in the parent around a child otherwise. `ITestScopeListener`, `ITestMiddleware` and `[Use<T>]` run inside the child, and a test that sets a variable in its body is too late for a static initializer. Two features close that gap.
+
+```csharp
+public interface IOwnProcessMiddleware
+{
+    ValueTask InvokeAsync(OwnProcessContext context, Func<ValueTask> next);
+}
+```
+
+`IOwnProcessMiddleware` has the shape of `ITestMiddleware`. An attribute that implements it, on the assembly, the class or the method, applies to the tests it covers. The parent creates the assembly, class and method attributes of the test for each attempt, as the child does for its scopes, and runs each that implements the interface. Assembly middleware runs outside class middleware, which runs outside method middleware, as `[Use<T>]` orders them. Each attempt gets new instances, so a field can hold what setup made for teardown. When an attribute cannot be created, the parent runs no middleware and starts the child, which creates the same attribute and fails the test with that failure.
+
+The middleware runs in the parent only, once for each child. The innermost `next` starts the child and returns after the child exits, also after a crash, a timeout or a cancelled run. It does not throw for a failure of the test, so code after `next()` is teardown. A second call of `next` throws `InvalidOperationException`.
+
+`OwnProcessContext` holds:
+
+| Member | Meaning |
+|---|---|
+| `Uid`, `DisplayName` | The test's ID and name. |
+| `Attempt`, `MaxAttempts` | The attempt the child runs, from 1, and the most attempts. |
+| `CancellationToken` | The run's token. No time limit applies to middleware. |
+| `Output` | The test's `ITestOutput`. A line written to it appears in the test's result, before or after the child's output. |
+| `Environment` | A mutable `IDictionary<string, string?>` seeded from the snapshot of the session. A null value removes the variable from the child. A change applies only to this child. Names ignore case on Windows. |
+| `WorkingDirectory` | The child's current directory, seeded from the snapshot. The child's arguments are absolute paths, so a change does not break its start. |
+
+`[EnvironmentVariable(string name, string? value)]` is the built-in middleware, with `AllowMultiple` on the assembly, the class and the method. It sets one entry of `Environment` before `next()`. Because assembly middleware runs first and method middleware last, values combine from the assembly to the class to the method, and a narrower value for the same name replaces a wider one, as `[AppSetting]` does. A null value removes the variable. On a class, the attribute applies to the tests of derived classes too.
+
+Failures:
+
+| Where middleware fails | Result |
+|---|---|
+| Before `next()` | The test fails with the exception, published as an error. No child starts. |
+| After `next()` | The exception is added after the child's failures, as a failed scope disposal in the child is. A test that passed or skipped in the child is published as an error. A failure record ends with the exception's type and message. |
+| It returns without calling `next()` | The test fails with `No child process started, because an IOwnProcessMiddleware returned without calling next.` |
+
+`samples/TestsOwnProcess` runs both features in CI. `RegionTests.cs` holds the example at the top of this page, and `ExportTests.cs` holds middleware that creates a folder in the parent, passes its path to the child and deletes it after the child exits:
+
+<!-- snippet: own-process-middleware -->
+<a id='snippet-own-process-middleware'></a>
+```cs
+/// <summary>
+/// Creates a folder in the runner's process before the child starts, passes its path to the child in
+/// <c>SHOP_EXPORT_FOLDER</c>, and deletes the folder after the child exits.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class TempFolderAttribute : Attribute, IOwnProcessMiddleware
+{
+    public async ValueTask InvokeAsync(OwnProcessContext context, Func<ValueTask> next)
+    {
+        var folder = Directory.CreateTempSubdirectory("shop-export-");
+        context.Environment["SHOP_EXPORT_FOLDER"] = folder.FullName;
+        context.Output.WriteLine($"Created {folder.FullName}");
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+}
+```
+<sup><a href='/samples/TestsOwnProcess/ExportTests.cs#L6-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-middleware' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The time middleware takes counts toward the test's duration. It does not count toward `[TimeLimit]`, which starts when the child creates the test scope, or toward the parent's deadline, which starts at the `start` record.
+
+The analyzer reports [VGT0020](../diagnostics/VGT0020.md), an error, for `[EnvironmentVariable]` or any `IOwnProcessMiddleware` attribute on a test method or class none of whose tests runs with `[OwnProcess]`, because it would never run. It follows `[OwnProcess]` as the generator does: on the method, on the class or on a base class it inherits from. An attribute on a class with some tests that have `[OwnProcess]` runs for those tests and is not reported. An attribute on the assembly is never reported, because it applies only to the tests with `[OwnProcess]`.
+
 The MTP Retry extension starts the parent again with `--filter-uid`, and the new parent starts a new child as before.
 
 ### Partitions and children
@@ -329,6 +399,8 @@ A child costs about what a start of the executable costs, because it is one. On 
 | `TestOutcome` | Carries the state that a child reported. |
 | `ChildTestFailureException` | New internal type for a failure read from a child. `TestFailuresException` writes its `TypeName`. |
 | `OwnProcessAttribute` | New public attribute in `VerificationGlue.Tests`. |
+| `IOwnProcessMiddleware`, `OwnProcessContext`, `EnvironmentVariableAttribute` | New public types in `VerificationGlue.Tests`. `ChildProcesses.RunAsync` runs the middleware around the child. |
+| `TestAnalyzer` | Reports VGT0020. |
 | `TestDescriptor`, `ScheduledTest` | `OwnProcess`. |
 | Generator | Reads `[OwnProcess]` and writes the flag into the descriptor. |
 | `TestFrameworkCapabilities` | No change now. Gets the partitioning capability under the conditions of the decision above. |
@@ -347,6 +419,7 @@ A child costs about what a start of the executable costs, because it is one. On 
 - [x] Specs in `test/VerificationGlue.Tests.Specs/OwnProcessSpecs.cs`: a test with `[OwnProcess]` changes an environment variable and a static field, and a test that runs after it sees neither. A child that calls `Environment.FailFast` fails only its own test, with the exit code in the message. A child that hangs is ended at the deadline. A tier 3 failure message reads the same in a child as in process. A cancelled run cancels the child, and the child's cleanup runs, and so does a child whose runner is killed. No line of MTP's terminal reaches the test's output. Each attempt and each row runs in its own child, a row that a new process does not return fails with its ID, a skipped test starts no child, a scope that fails to dispose in the child fails the test, a child that does not exit after its test is ended, and the hidden options are checked. `test/VerificationGlue.Tests.Generator.Specs/OwnProcessSpecs.cs` checks the descriptor flag.
 - [x] The start-up cost of a child for each test, measured on the JIT and under Native AOT, recorded under [Start-up cost](#start-up-cost).
 - [x] Pages: [Run a test in its own process](../guide/run-a-test-in-its-own-process.md), with `samples/TestsOwnProcess`, and `src/VerificationGlue.Tests/llms.txt`.
+- [x] [Middleware in the parent](#middleware-in-the-parent): `IOwnProcessMiddleware`, `OwnProcessContext`, `[EnvironmentVariable]` and VGT0020. Specs in `test/VerificationGlue.Tests.Specs/OwnProcessSpecs.cs`: a static field in the child reads a variable that `[EnvironmentVariable]` sets, a method value replaces a class value and a class value an assembly value, and a null value removes a variable of the runner. Middleware sets up before the child and tears down after it, also after a crash, a deadline and a cancelled run, and hands the child a value. Middleware that throws before `next()` fails the test and starts no child, middleware that throws after it fails a passed test, middleware that does not call `next()` fails the test, and each attempt under `[Retry]` runs the middleware again. `test/VerificationGlue.Tests.Generator.Specs/AnalyzerSpecs.cs` checks VGT0020. The guide and `samples/TestsOwnProcess` show both features.
 
 ## Not decided here
 
