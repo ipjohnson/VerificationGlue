@@ -1,0 +1,1 @@
+- Each test gets its own browser context, with its own cookies and storage, and its own page. Tests that run at once do not share state.

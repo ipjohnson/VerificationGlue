@@ -1,0 +1,1 @@
+- Playwright does not support Native AOT. Do not publish a browser test project with `PublishAot`.

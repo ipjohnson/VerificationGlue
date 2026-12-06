@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Packs the six packages into a local feed and checks them as a user would see them:
+# Packs the seven packages into a local feed and checks them as a user would see them:
 #   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg, the package
-#      layout, one version for all six, the license, authors, copyright, icon, tags, release notes and a
+#      layout, one version for all seven, the license, authors, copyright, icon, tags, release notes and a
 #      repository element with the commit in each nuspec, a README with no snippet HTML, version placeholder or relative link,
-#      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore and
-#      VerificationGlue.Tests.DependencyInjection, a dependency of VerificationGlue.Generators.Testing on
+#      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore,
+#      VerificationGlue.Tests.DependencyInjection and VerificationGlue.Tests.Playwright, a dependency of
+#      VerificationGlue.Tests.Playwright on Microsoft.Playwright, a dependency of VerificationGlue.Generators.Testing on
 #      Microsoft.CodeAnalysis.CSharp only, and no dependency on a DependencyModules package;
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
 #      its own NuGet.config plus the local feed, builds, runs and
@@ -44,7 +45,7 @@
 #      A changed verified file fails the snapshot spec and writes the received file.
 #      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
 #      as the verified file once the CI variables are removed;
-#   8. all six packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
+#   8. all seven packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
 #      TestHost of each framework, and the seven samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
 #   9. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
@@ -79,7 +80,7 @@ dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@" 2>
 if grep -E ': warning ' "$work/pack.log"; then fail "the pack has a warning"; fi
 commit="$(git -C "$root" rev-parse HEAD)"
 
-packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Generators.Testing"
+packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing"
 version=""
 for package in $packages; do
   matches=("$feed/$package".[0-9]*.nupkg)
@@ -90,7 +91,7 @@ for package in $packages; do
   [ "$package_version" = "$version" ] || fail "$package has version $package_version, expected $version"
   [ -f "$feed/$package.$version.snupkg" ] || fail "$package $version has no .snupkg"
 done
-echo "All six packages have version $version"
+echo "All seven packages have version $version"
 
 echo "== Package layout"
 expect_entry() {
@@ -103,6 +104,8 @@ for framework in net10.0 net8.0; do
   expect_entry VerificationGlue.Tests "lib/$framework/VerificationGlue.Tests.dll"
   expect_entry VerificationGlue.Tests.DependencyInjection "lib/$framework/VerificationGlue.Tests.DependencyInjection.dll"
   expect_entry VerificationGlue.Tests.AspNetCore "lib/$framework/VerificationGlue.Tests.AspNetCore.dll"
+  expect_entry VerificationGlue.Tests.Playwright "lib/$framework/VerificationGlue.Tests.Playwright.dll"
+  expect_entry VerificationGlue.Tests.Playwright "lib/$framework/VerificationGlue.Tests.Playwright.xml"
   expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.dll"
   expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.xml"
   for package in $packages; do
@@ -130,6 +133,8 @@ expect_entry VerificationGlue.Tests.AspNetCore "llms.txt"
 expect_entry VerificationGlue.Tests.DependencyInjection "analyzers/dotnet/cs/VerificationGlue.Tests.DependencyInjection.Generator.dll"
 expect_entry VerificationGlue.Tests.DependencyInjection "README.md"
 expect_entry VerificationGlue.Tests.DependencyInjection "llms.txt"
+expect_entry VerificationGlue.Tests.Playwright "README.md"
+expect_entry VerificationGlue.Tests.Playwright "llms.txt"
 expect_entry VerificationGlue.Generators.Testing "build/VerificationGlue.Generators.Testing.props"
 expect_entry VerificationGlue.Generators.Testing "README.md"
 
@@ -166,6 +171,8 @@ expect_dependency VerificationGlue.Tests.AspNetCore Microsoft.AspNetCore.TestHos
 expect_dependency VerificationGlue.Tests.AspNetCore Microsoft.AspNetCore.TestHost '8\.0\.0'
 expect_dependency VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests "\[$version\]"
 expect_dependency VerificationGlue.Tests.DependencyInjection Microsoft.Extensions.DependencyInjection '[^"]*'
+expect_dependency VerificationGlue.Tests.Playwright VerificationGlue.Tests.AspNetCore "\[$version\]"
+expect_dependency VerificationGlue.Tests.Playwright Microsoft.Playwright '[^"]*" include="All'
 expect_dependency VerificationGlue.Generators.Testing Microsoft.CodeAnalysis.CSharp '[^"]*'
 if unzip -p "$feed/VerificationGlue.Generators.Testing.$version.nupkg" VerificationGlue.Generators.Testing.nuspec \
   | grep '<dependency id=' | grep -v '<dependency id="Microsoft.CodeAnalysis.CSharp"' > /dev/null; then

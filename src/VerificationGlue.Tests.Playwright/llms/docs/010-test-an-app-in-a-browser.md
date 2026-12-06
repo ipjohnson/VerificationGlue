@@ -1,0 +1,1 @@
+- [Test an app in a browser](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-an-app-in-a-browser.md): `[Browser]`, the page parameter, the trace of a failed test and the browser install.

@@ -334,6 +334,36 @@ public sealed class LogMiddleware : ITestMiddleware
     }
 }
 
+/// <summary>Middleware and a scope listener in one attribute. It writes whether the test failed when the test scope is disposing.</summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class MiddlewareAndListenerAttribute : Attribute, ITestMiddleware, ITestScopeListener
+{
+    public async ValueTask InvokeAsync(TestContext context, Func<ValueTask> next)
+    {
+        context.Output.WriteLine($"attribute middleware enter, failed {context.Failed}");
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            context.Output.WriteLine("attribute middleware leave");
+        }
+    }
+
+    public ValueTask OnCreatedAsync(TestScope scope) => default;
+
+    public ValueTask OnDisposingAsync(TestScope scope)
+    {
+        if (scope.Kind == TestScopeKind.Test)
+        {
+            scope.Output.WriteLine($"disposing, failed {TestContext.Current!.Failed}");
+        }
+
+        return default;
+    }
+}
+
 public sealed class ThrowOnLeaveMiddleware : ITestMiddleware
 {
     public async ValueTask InvokeAsync(TestContext context, Func<ValueTask> next)

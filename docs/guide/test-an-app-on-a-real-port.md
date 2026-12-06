@@ -74,6 +74,7 @@ An app that sets its own endpoints, such as with `Kestrel:Endpoints` in `appsett
 
 ## Next
 
+- [Test an app in a browser](test-an-app-in-a-browser.md), with a Playwright page that opens the app on Kestrel
 - [Configure the app for a test](configure-the-app-for-a-test.md)
 - [Getting started with VerificationGlue.Tests.AspNetCore](getting-started-aspnetcore.md)
 - [The design of VerificationGlue.Tests.AspNetCore](../design/aspnet.md)

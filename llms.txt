@@ -1,6 +1,6 @@
 # VerificationGlue repository
 
-> Six .NET packages for tests: `VerificationGlue` for assertions with generated failure messages, `VerificationGlue.Mocks` for source-generated mocks, `VerificationGlue.Tests` for a test runner, `VerificationGlue.Tests.AspNetCore` for testing an ASP.NET Core app from a test parameter, `VerificationGlue.Tests.DependencyInjection` for a service collection in each test, and `VerificationGlue.Generators.Testing` for testing an incremental source generator. `VerificationGlue.Tests.AspNetCore` starts an app for each test. Its later phases are designed in `docs/design/aspnet.md` and are not built yet.
+> Seven .NET packages for tests: `VerificationGlue` for assertions with generated failure messages, `VerificationGlue.Mocks` for source-generated mocks, `VerificationGlue.Tests` for a test runner, `VerificationGlue.Tests.AspNetCore` for testing an ASP.NET Core app from a test parameter, `VerificationGlue.Tests.DependencyInjection` for a service collection in each test, `VerificationGlue.Tests.Playwright` for a Playwright page that opens the test's app, and `VerificationGlue.Generators.Testing` for testing an incremental source generator. `VerificationGlue.Tests.AspNetCore` starts an app for each test. Its later phases are designed in `docs/design/aspnet.md` and are not built yet.
 
 ## Packages
 
@@ -9,6 +9,7 @@
 - [VerificationGlue.Tests](src/VerificationGlue.Tests/README.md): `[VerifyTest]`, data rows, scheduling, containers, `[Mock]` parameters, console output and attached files on Microsoft.Testing.Platform. The package's `llms.txt` is the agent guide for writing tests and for moving them from xunit, built from [src/VerificationGlue.Tests/llms](src/VerificationGlue.Tests/llms).
 - [VerificationGlue.Tests.AspNetCore](src/VerificationGlue.Tests.AspNetCore/README.md): `[WebAppEntry<Program>]` and `[WebApp<TEntry>]`. The package's `llms.txt` is the agent guide for testing an ASP.NET Core app, built from [src/VerificationGlue.Tests.AspNetCore/llms](src/VerificationGlue.Tests.AspNetCore/llms).
 - [VerificationGlue.Tests.DependencyInjection](src/VerificationGlue.Tests.DependencyInjection/README.md): `[ServiceCollection]` containers with the test's mocks. The package's `llms.txt` is built from [src/VerificationGlue.Tests.DependencyInjection/llms](src/VerificationGlue.Tests.DependencyInjection/llms).
+- [VerificationGlue.Tests.Playwright](src/VerificationGlue.Tests.Playwright/README.md): `[Browser]` and an `IPage` parameter for an app on Kestrel. The package's `llms.txt` is the agent guide for browser tests, built from [src/VerificationGlue.Tests.Playwright/llms](src/VerificationGlue.Tests.Playwright/llms).
 - [VerificationGlue.Generators.Testing](docs/guide/test-a-source-generator.md): `GeneratorDriverHarness`, `StepReasons` and `GeneratorSnapshot.Match` for the specs of an incremental source generator.
 
 ## Rules

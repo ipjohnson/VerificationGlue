@@ -1,0 +1,1 @@
+- One browser of each type starts for the test process, when the first test that takes a browser parameter starts, and closes after the last test. That test's output has `Started chromium <version> for the test process.` A test without a browser parameter starts nothing.

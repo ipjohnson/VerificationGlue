@@ -1,0 +1,1 @@
+- Put `[assembly: Browser]` in the test project, or `[Browser]` on a class or a method. The narrowest one applies. `[Browser("firefox")]` or `[Browser("webkit")]` picks another browser, and `Headless = false` shows the window.

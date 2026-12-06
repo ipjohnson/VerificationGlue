@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The tests in docs/guide/test-an-app-in-a-browser.md. dotnet test on the solution runs them. The first run
+    on a machine installs Chromium. The imports and the references to src add what the VerificationGlue.Tests,
+    VerificationGlue.Tests.AspNetCore and VerificationGlue.Tests.Playwright packages add;
+    samples/Directory.Build.props adds the VerificationGlue part.
+  -->
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />
+
+  <PropertyGroup>
+    <UseVerificationGlueMocks>true</UseVerificationGlueMocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/VerificationGlue.Tests/VerificationGlue.Tests.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.AspNetCore/VerificationGlue.Tests.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.AspNetCore.Generator/VerificationGlue.Tests.AspNetCore.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Playwright/VerificationGlue.Tests.Playwright.csproj" />
+    <ProjectReference Include="../ShopApi/ShopApi.csproj" />
+  </ItemGroup>
+
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" />
+</Project>

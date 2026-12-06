@@ -35,6 +35,10 @@ jobs:
           VerificationGlueReportTrx: true
         run: dotnet build VerificationGlue.slnx -c Release
 
+      # The browser tests install Chromium when it is missing, but on Linux it also needs system packages.
+      - name: Install Chromium for the browser tests
+        run: pwsh samples/TestsPlaywright/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
       # NUnit3TestAdapter does not start with the TRX extension, so the NUnit projects run in the next step.
       # LifecycleSampleSpecs builds samples/TestsLifecycle again while the step runs it. That build needs
       # VerificationGlueReportTrx too, or it replaces the sample with one that rejects --report-trx.
@@ -127,10 +131,10 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # The six packages target net10.0 and net8.0. This job builds the samples and their runtime specs for net8.0
+  # The seven packages target net10.0 and net8.0. This job builds the samples and their runtime specs for net8.0
   # and runs them on .NET 8. The samples compile with C# 12 there, the default of a .NET 8 project.
-  # VerificationGlue.Tests.Specs and VerificationGlue.Tests.AspNetCore.Specs build their fixtures and the
-  # samples they run for their own framework.
+  # VerificationGlue.Tests.Specs, VerificationGlue.Tests.AspNetCore.Specs and VerificationGlue.Tests.Playwright.Specs
+  # build their fixtures and the samples they run for their own framework.
   net8:
     runs-on: ubuntu-latest
     env:
@@ -147,7 +151,7 @@ jobs:
         run: |
           mkdir -p artifacts/net8
           projects=$(grep -o 'Path="[^"]*\.csproj"' VerificationGlue.slnx | cut -d'"' -f2 \
-            | grep -E '^samples/|^test/(VerificationGlue\.Specs|VerificationGlue\.Mocks\.Specs|VerificationGlue\.Tests\.Specs|VerificationGlue\.Tests\.AspNetCore\.Specs)/')
+            | grep -E '^samples/|^test/(VerificationGlue\.Specs|VerificationGlue\.Mocks\.Specs|VerificationGlue\.Tests\.Specs|VerificationGlue\.Tests\.AspNetCore\.Specs|VerificationGlue\.Tests\.Playwright\.Specs)/')
           nunit=$(grep -l '"NUnit3TestAdapter"' $projects)
           printf '%s\n' $projects | jq -R . \
             | jq -s '{solution: {path: "../../VerificationGlue.slnx", projects: .}}' > artifacts/net8/build.slnf
@@ -158,6 +162,9 @@ jobs:
       - name: Build
         id: build
         run: dotnet build artifacts/net8/build.slnf -c Release
+
+      - name: Install Chromium for the browser tests
+        run: pwsh samples/TestsPlaywright/bin/Release/net8.0/playwright.ps1 install --with-deps chromium
 
       - name: Run specs and samples
         run: dotnet test --solution artifacts/net8/specs.slnf -c Release --no-build

@@ -35,11 +35,12 @@ app.MapPost("/orders", (CreateOrder request, IClock clock, IOrderStore store, IC
 app.MapGet("/orders", (IOrderStore store) => store.Orders);
 app.MapQuotes();
 app.MapPrices();
+app.MapOrdersPage();
 app.MapControllers();
 
 app.Run();
 ```
-<sup><a href='/samples/ShopApi/Program.cs#L4-L32' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/ShopApi/Program.cs#L4-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-program' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: shop-api-controller -->

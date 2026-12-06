@@ -26,6 +26,7 @@ app.MapPost("/orders", (CreateOrder request, IClock clock, IOrderStore store, IC
 app.MapGet("/orders", (IOrderStore store) => store.Orders);
 app.MapQuotes();
 app.MapPrices();
+app.MapOrdersPage();
 app.MapControllers();
 
 app.Run();

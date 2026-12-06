@@ -1,0 +1,1 @@
+- Reference `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore` and `VerificationGlue.Tests.Playwright` at one version. Follow the `llms.txt` of `VerificationGlue.Tests.AspNetCore` for `[WebAppEntry]`, `[WebApp<TEntry>]` and `[Mock]`.

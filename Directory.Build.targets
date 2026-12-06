@@ -1,6 +1,6 @@
 <Project>
   <!--
-    Packaging rules shared by the six packages.
+    Packaging rules shared by the seven packages.
 
     A ProjectReference with PackAsAnalyzer="true" names a generator project. Its assembly goes into
     analyzers/dotnet/cs of this package, so the runtime and the generator always ship at one version.

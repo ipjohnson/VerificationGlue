@@ -1,0 +1,1 @@
+- A test takes `IPage`, `IBrowserContext` or `IBrowser` from `Microsoft.Playwright` as a parameter. The app must run on Kestrel, so put `[Kestrel]` on the test, its class or its assembly. Without it the test fails with `takes a Playwright page, but its app runs on TestServer, which a browser cannot reach`.

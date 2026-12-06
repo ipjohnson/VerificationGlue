@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <!-- Microsoft.Playwright does not support Native AOT, so browser tests run on the JIT. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>Gives a VerificationGlue.Tests test of an ASP.NET Core app on Kestrel a Playwright page whose base address is the app. A failed test keeps a trace and a screenshot.</Description>
+    <PackageTags>testing aspnetcore playwright browser end-to-end</PackageTags>
+    <!-- Microsoft.Testing.Platform comes in through VerificationGlue.Tests. This library is not a test application. -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore/VerificationGlue.Tests.AspNetCore.csproj" PrivateAssets="none" />
+    <!-- Its build files copy the Playwright driver and playwright.ps1 to the test project's output, so they flow to the test project. -->
+    <PackageReference Include="Microsoft.Playwright" PrivateAssets="none" />
+    <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+</Project>

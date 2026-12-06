@@ -1,0 +1,1 @@
+- Check elements with `Assertions.Expect` (`using static Microsoft.Playwright.Assertions;`), such as `await Expect(page.GetByRole(AriaRole.Listitem)).ToHaveTextAsync("Order 1: 3 on 2026-12-06")`. It waits for the element.
