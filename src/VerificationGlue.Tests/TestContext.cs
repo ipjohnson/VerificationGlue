@@ -55,6 +55,14 @@ public sealed class TestContext
     public bool IsRunning => _running;
 
     /// <summary>
+    /// True when the test failed: its setup, its body, a fluent check or a check at its end failed. A skipped
+    /// test has not failed. The runner sets it before <see cref="ITestScopeListener.OnDisposingAsync"/> of the
+    /// test's scope, so a listener there can keep a file with <see cref="AddFile"/> only for a failed test.
+    /// Before that it is false.
+    /// </summary>
+    public bool Failed { get; internal set; }
+
+    /// <summary>
     /// Cancelled when the run is cancelled, or when the test runs past its <see cref="TimeLimit"/>. A
     /// <see cref="System.Threading.CancellationToken"/> test parameter receives it.
     /// </summary>

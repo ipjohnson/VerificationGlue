@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- The app that test/VerificationGlue.Tests.Playwright.Fixture opens in a browser. It serves an HTML page. -->
+  <Import Project="../Apps.props" />
+</Project>

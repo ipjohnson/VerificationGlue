@@ -294,6 +294,10 @@ internal sealed class TestRunner
         // A failed fluent check is still in the checks scope, which ends after them.
         var failed = failures.Exists(failure => failure is not SkipException) || checks.Failures.Count > 0;
         var record = failed && context is not null ? await FailureRecord.ReadAsync(context, attempt, run!.IsStillRunning) : null;
+        if (context is not null)
+        {
+            context.Failed = failed;
+        }
 
         if (scope is not null)
         {
@@ -961,6 +965,10 @@ internal sealed class TestRunner
             if (attribute is UseAttribute use)
             {
                 middleware.Add(use.Create());
+            }
+            else if (attribute is ITestMiddleware own)
+            {
+                middleware.Add(own);
             }
             else if (attribute is CultureAttribute candidate)
             {

@@ -27,7 +27,10 @@ public interface IAsyncInitializer
     ValueTask InitializeAsync();
 }
 
-/// <summary>Runs around each test, after its container is built and before its class is created.</summary>
+/// <summary>
+/// Runs around each test, after its container is built and before its class is created.
+/// <see cref="UseAttribute{T}"/> adds it, and an attribute that implements it runs around each test it applies to.
+/// </summary>
 public interface ITestMiddleware
 {
     /// <summary>Runs the test by calling <paramref name="next"/>.</summary>
