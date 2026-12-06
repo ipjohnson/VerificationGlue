@@ -206,6 +206,7 @@ The app's log at level `Information` and above goes to the test's output, after 
 - [Test an app on a real port](test-an-app-on-a-real-port.md)
 - [Share an app across a class](share-an-app-across-a-class.md)
 - [Sign in a test user](sign-in-a-test-user.md)
+- [Set up the app's outbound calls](set-up-the-apps-outbound-calls.md)
 - [Control time in a test](control-time-in-a-test.md)
 - [Generated entry types](generated/web-app-entry.md)
 - [Migrate from WebApplicationFactory](migrate-from-webapplicationfactory.md)

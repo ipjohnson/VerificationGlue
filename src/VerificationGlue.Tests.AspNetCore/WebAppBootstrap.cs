@@ -26,11 +26,20 @@ public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap, IReadsTes
     /// </summary>
     /// <param name="context">The scope, its attributes, the overrides and the settings.</param>
     public static async ValueTask<ITestContainer> BuildAsync(TestContainerContext context) =>
-        await StartAsync(context.Uid, context.Attributes, context.Overrides, context.Output, context.CancellationToken, shared: context.Scope.Kind != TestScopeKind.Test, settings: context.Settings);
+        await StartAsync(
+            context.Uid,
+            context.Attributes,
+            context.Overrides,
+            context.Output,
+            context.CancellationToken,
+            shared: context.Scope.Kind != TestScopeKind.Test,
+            settings: context.Settings,
+            outbound: WebAppContainer.TakesOutboundHttp(context.Parameters));
 
     /// <summary>
     /// Starts the app with the configuration that <paramref name="attributes"/> and then <paramref name="settings"/>
-    /// set, <paramref name="overrides"/> and its log in <paramref name="output"/>.
+    /// set, <paramref name="overrides"/> and its log in <paramref name="output"/>. With <paramref name="outbound"/>,
+    /// an <see cref="OutboundHttp"/> answers every call of the app's <see cref="System.Net.Http.IHttpClientFactory"/>.
     /// </summary>
     internal static async Task<WebAppContainer> StartAsync(
         string uid,
@@ -39,11 +48,15 @@ public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap, IReadsTes
         ITestOutput output,
         CancellationToken cancellationToken,
         bool shared = false,
-        IReadOnlyList<KeyValuePair<string, string?>>? settings = null)
+        IReadOnlyList<KeyValuePair<string, string?>>? settings = null,
+        bool outbound = false)
     {
         var clock = Stopwatch.StartNew();
         var configuration = AppConfiguration.Read(attributes, settings ?? []);
-        var capture = new HostCapture(overrides, configuration.Settings, configuration.Kestrel, shared, output);
+        var route = shared ? new OutboundRoute(null)
+            : outbound ? new OutboundRoute(new OutboundHttp(TEntry.ApplicationName, appStarted: false))
+            : null;
+        var capture = new HostCapture(overrides, configuration.Settings, configuration.Kestrel, shared, output, route);
         var args = configuration.Arguments(TEntry.ApplicationName);
 
         // Under Native AOT, hosts that build at once can fail in GenericWebHostBuilder.UseStartup, so
@@ -95,15 +108,21 @@ public sealed class WebAppBootstrap<TEntry> : ITestContainerBootstrap, IReadsTes
         }
 
         output.WriteLine($"{TEntry.ApplicationName} started in {clock.Elapsed.TotalMilliseconds:F1} ms");
+        var test = route?.Test;
+        if (test is not null)
+        {
+            test.AppStarted = true;
+        }
+
         var user = AppUser.Read(attributes);
-        if (WebAppContainer.NoAuthentication(host, user) is { } failure)
+        if ((WebAppContainer.NoAuthentication(host, user) ?? WebAppContainer.NoFactory(host, test is not null)) is { } failure)
         {
             host.Services.GetRequiredService<IHostApplicationLifetime>().StopApplication();
             await Task.WhenAny(entryPoint.Task);
             throw failure;
         }
 
-        return new WebAppContainer(host, entryPoint.Task, user);
+        return new WebAppContainer(host, entryPoint.Task, user, test);
     }
 
     private static InvalidOperationException ReturnedEarly(int exitCode, string when) =>

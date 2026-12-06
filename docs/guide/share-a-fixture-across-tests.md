@@ -9,19 +9,16 @@ The examples test the ShopApi app from [Getting started with VerificationGlue.Te
 ```cs
 public static IServiceCollection AddPrices(this IServiceCollection services)
 {
-    services.AddHttpClient("rates", (provider, client) =>
+    services.AddHttpClient<RatesClient>((provider, client) =>
         client.BaseAddress = new Uri(provider.GetRequiredService<IConfiguration>()["Rates:Address"]!));
     return services;
 }
 
 public static void MapPrices(this WebApplication app) =>
-    app.MapGet("/prices/{currency}", async (string currency, IHttpClientFactory clients) =>
-    {
-        var rate = await clients.CreateClient("rates").GetFromJsonAsync<decimal>($"/rates/{currency}");
-        return new Price(currency, 40 * rate);
-    });
+    app.MapGet("/prices/{currency}", async (string currency, RatesClient rates) =>
+        new Price(currency, 40 * await rates.RateAsync(currency)));
 ```
-<sup><a href='/samples/ShopApi/Prices.cs#L7-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-prices' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/ShopApi/Prices.cs#L15-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-shop-api-prices' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Write the fixture

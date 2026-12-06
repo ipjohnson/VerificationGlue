@@ -85,7 +85,7 @@ The other properties of a record are these:
 
 - `test` has `"superseded": true` for a superseded attempt and `"stillRunning": true` when the state was read while the test still ran.
 - An entry of `exceptions` has `kind`, `message` or `error`, then `type`, `message`, `frames` and `inner`. A frame has `method`, and `file` and `line` when the stack trace has them. `"framesHaveNoLines": true` follows under Native AOT when a frame has no file and line.
-- `"state": "not read: the test passed and its cleanup failed"` takes the place of `history`, `tracked` and `class`.
+- `"state": "not read: the test body passed and a later step failed"` takes the place of `history`, `tracked` and `class`.
 - In `class`, static fields are under `$shared`, a field that holds a mock is `{ "$mock": "IClock" }`, and `$null` and `$notReadable` list the names of the `null` and `not readable` lines.
 - A call of a mock has `call`, its number from 1, then `arguments`, each with `name` and `value`, then `returned` or `threw`.
 - An entry of `http` has `number`, `method`, `path`, then `status` and `reason` or `threw`, then `request` and `response`. A body has `contentType`, then `text` or a `note` such as `12 bytes` or `not read: the content was disposed`.
@@ -200,7 +200,7 @@ The terminal of Microsoft.Testing.Platform writes to a stream it opens on standa
 - The runner builds the record when the test method ends with a failure, before it disposes the test class, the test's scope and its container. Tracked objects and the class state are read as the failure left them, after the test's own `finally` blocks ran.
 - Failures that `Check` recorded are collected until the test ends, and the record lists them all.
 - When a test runs past its `TimeLimit`, the runner builds the record when it stops waiting for the test. The test's code may still run on another thread. The header then says `state read while the test still ran`.
-- When the test body passed and only its cleanup failed, the class state and tracked objects were not read, because reading them on every passing test costs run time. The record says `state not read: the test passed and its cleanup failed`.
+- When the test body passed and only a later step failed, such as its cleanup or a container's `IChecksAtTestEnd`, the class state and tracked objects were not read, because reading them on every passing test costs run time. The record says `state not read: the test body passed and a later step failed`.
 - When building the record throws, the record has one line, `record    not built: <type>: <message>`, and the test fails with its own exception as before. A failure is never lost to the record.
 - Each attempt under `[Retry]` or `[Repeat]` gets its own `TestContext`, so tracked objects and history start empty on each attempt.
 
@@ -247,7 +247,7 @@ The registration generator of `VerificationGlue.Tests` already visits each test 
 - A primary constructor parameter that a member body of the class names is kept in a field that has no name a generated method can use. A `partial` class writes it by its parameter name. A class that is not `partial` lists it as `not readable: <name>`. A parameter that only an initializer names is not state.
 - `[UnsafeAccessor]` reaches a member of a generic type from .NET 9, through an accessor declared in a class with the type's type parameters. A test class is never generic, but its base class can be. On net8.0 a member of a generic base class that the method cannot reach directly is listed as not readable.
 - A class with no fields gets no method. A static class gets none either, and a static test of a `partial` class has no instance to read, so its record has no `class` section.
-- When the test body passed and only its cleanup failed, the record has the line `state     not read: the test passed and its cleanup failed` in place of the `tracked` and `class` sections.
+- When the test body passed and only a later step failed, the record has the line `state     not read: the test body passed and a later step failed` in place of the `tracked` and `class` sections.
 
 The method is per class and not per call. It works under Native AOT, as the probe in [section 7 of the build-cost report](../research/verify-build-cost.md#private-fields-as-json-without-reflection) showed for both kinds of class.
 
