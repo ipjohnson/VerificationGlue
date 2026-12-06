@@ -9,7 +9,7 @@ using VerificationGlue.Tests;
 namespace Fixture;
 
 /// <summary>
-/// Record tests of Track, TrackFully and the state of a <c>partial</c> class, which the generated
+/// Record tests of Track, CaptureValue and DiffValue, and the state of a <c>partial</c> class, which the generated
 /// <c>ITestClassState</c> implementation writes. They fail on purpose and are explicit.
 /// </summary>
 [Explicit]
@@ -32,14 +32,15 @@ public partial class RecordStateTests
     }
 
     [VerifyTest]
-    public void TrackFully_shows_what_changed()
+    public void DiffValue_shows_what_changed()
     {
         var invoice = new Invoice { Id = 7, Total = 30 };
-        TrackFully(invoice);
+        CaptureValue(invoice);
         invoice.Total.Should().Be(30);
 
         invoice.Discount = 0.1m;
         invoice.Total = 27;
+        DiffValue(invoice);
         invoice.Total.Should().Be(30, "a refund restores the total");
     }
 

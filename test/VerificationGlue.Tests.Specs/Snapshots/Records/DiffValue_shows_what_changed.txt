@@ -1,0 +1,14 @@
+FAILED  DiffValue_shows_what_changed
+  check     invoice.Total.Should().Be(30)
+  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:44
+  actual    invoice.Total = 27
+  expected  30
+  because   a refund restores the total
+  detail    3 less than expected
+  history   Invoice.Total     30 at line 38, 27 at line 43
+            Invoice.Discount  0 at line 38, 0.1 at line 43
+  class     _draft = { "Id": 3, "Total": 10, "Lines": [] }
+            Attempts = 2
+            s_currency (shared) = "EUR"
+  null      _rates, _note
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordStateTests.DiffValue_shows_what_changed()"

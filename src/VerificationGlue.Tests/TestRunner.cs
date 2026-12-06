@@ -275,6 +275,21 @@ internal sealed class TestRunner
             }
         }
 
+        if (container is IChecksAtTestEnd atEnd)
+        {
+            try
+            {
+                if (atEnd.CheckAtTestEnd() is { } failure)
+                {
+                    failures.Add(failure);
+                }
+            }
+            catch (Exception failure)
+            {
+                failures.Add(failure);
+            }
+        }
+
         // The record reads the parameters, mocks, fakes and requests before the scope and the container are disposed.
         // A failed fluent check is still in the checks scope, which ends after them.
         var failed = failures.Exists(failure => failure is not SkipException) || checks.Failures.Count > 0;

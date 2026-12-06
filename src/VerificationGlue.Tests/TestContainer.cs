@@ -38,6 +38,16 @@ public interface IReadsTestSettings
 {
 }
 
+/// <summary>
+/// A test container that checks the test when the test has run. The runner calls <see cref="CheckAtTestEnd"/>
+/// for every test, also one that has already failed, before it reads the failure record.
+/// </summary>
+public interface IChecksAtTestEnd
+{
+    /// <summary>Returns the failure that the runner adds to the test's failures, or null.</summary>
+    Exception? CheckAtTestEnd();
+}
+
 /// <summary>A container that supplies test parameters and the services they need.</summary>
 public interface ITestContainer : IAsyncDisposable
 {

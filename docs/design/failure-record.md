@@ -17,11 +17,13 @@ public class OrderTests
     public void A_refund_restores_the_total(OrderService orders, [Mock] IClock clock)
     {
         var order = orders.Create(_cart);
-        TrackFully(order);
+        Track(order);
+        CaptureValue(order);
         order.Total.Should().Be(30);
 
         orders.ApplyDiscount(order, 0.1m);
         orders.RefundDiscount(order);
+        DiffValue(order);
         order.Total.Should().Be(30, "a refund restores the total");
     }
 }
@@ -32,12 +34,12 @@ The console:
 ```text
 FAILED  Shop.OrderTests.A_refund_restores_the_total
   check     order.Total.Should().Be(30)
-  at        tests/Shop.Tests/OrderTests.cs:14
+  at        tests/Shop.Tests/OrderTests.cs:16
   actual    order.Total = 27
   expected  30
   because   a refund restores the total
-  history   order.Total     30 at line 9, 27 at line 14
-            order.Discount  0 at line 9, 0.1 at line 14
+  history   Order.Total     30 at line 10, 27 at line 15
+            Order.Discount  0 at line 10, 0.1 at line 15
   tracked   order (line 9) = { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] }
   class     _cart = { "Items": 2 }
   params    orders = OrderService (under test)    project src/Shop
@@ -56,13 +58,13 @@ The JSON file holds the same sections with the larger limits of [Size limits](#s
   "test": { "uid": "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)", "name": "A_refund_restores_the_total", "attempt": 1, "maxAttempts": 1 },
   "checks": [
     {
-      "text": "order.Total.Should().Be(30)", "file": "tests/Shop.Tests/OrderTests.cs", "line": 14,
+      "text": "order.Total.Should().Be(30)", "file": "tests/Shop.Tests/OrderTests.cs", "line": 16,
       "subject": "order.Total", "actual": "27", "expected": "30", "because": "a refund restores the total"
     }
   ],
   "history": [
-    { "object": "order", "path": "Total", "values": [ { "line": 9, "value": 30 }, { "line": 14, "value": 27 } ] },
-    { "object": "order", "path": "Discount", "values": [ { "line": 9, "value": 0 }, { "line": 14, "value": 0.1 } ] }
+    { "object": "Order", "path": "Total", "values": [ { "line": 10, "value": 30 }, { "line": 15, "value": 27 } ] },
+    { "object": "Order", "path": "Discount", "values": [ { "line": 10, "value": 0 }, { "line": 15, "value": 0.1 } ] }
   ],
   "tracked": [ { "expression": "order", "line": 9, "value": { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] } } ],
   "class": { "_cart": { "Items": 2 } },
@@ -85,7 +87,7 @@ The other properties of a record are these:
 
 - `test` has `"superseded": true` for a superseded attempt and `"stillRunning": true` when the state was read while the test still ran.
 - An entry of `exceptions` has `kind`, `message` or `error`, then `type`, `message`, `frames` and `inner`. A frame has `method`, and `file` and `line` when the stack trace has them. `"framesHaveNoLines": true` follows under Native AOT when a frame has no file and line.
-- `"state": "not read: the test passed and its cleanup failed"` takes the place of `history`, `tracked` and `class`.
+- `"state": "not read: the test body passed and a later step failed"` takes the place of `history`, `tracked` and `class`.
 - In `class`, static fields are under `$shared`, a field that holds a mock is `{ "$mock": "IClock" }`, and `$null` and `$notReadable` list the names of the `null` and `not readable` lines.
 - A call of a mock has `call`, its number from 1, then `arguments`, each with `name` and `value`, then `returned` or `threw`.
 - An entry of `http` has `number`, `method`, `path`, then `status` and `reason` or `threw`, then `request` and `response`. A body has `contentType`, then `text` or a `note` such as `12 bytes` or `not read: the content was disposed`.
@@ -102,8 +104,8 @@ A record has these sections in this order. A section with nothing to show is lef
 | 1 | `FAILED` | The test's display name, and `attempt 2 of 3` when the test has more than one attempt | The runner | `test` |
 | 2 | `check` | Each failed check of ours: its text, then an `at` line with its file and line, then `actual`, `expected`, `because` and `detail` lines. Failures that the test's `VerifyScope` recorded, from fluent checks, `Check` or `CheckEquivalent`, come in the order they failed, numbered `check 1 of 3`. | The `CheckFailure` of each `VerifyException`, from [fluent-checks.md](fluent-checks.md#the-failure-a-check-gives) | `checks` |
 | 3 | `message` or `error` | An exception that is not one of our checks. `message` is an assertion of another library, recognised by a type that implements an interface named `IAssertionException` or a type name that ends in `AssertionException`. `error` is any other exception. Each shows the type, the message, the inner exceptions' types and messages, and the stack frames that [Frames of an exception](#frames-of-an-exception) keeps. | The runner | `exceptions` |
-| 4 | `history` | For each `TrackFully` object, each path whose value changed between checks, with its value and the line of each kept snapshot | [`TrackFully`](#track-and-trackfully) | `history` |
-| 5 | `tracked` | Each object that `Track` or `TrackFully` recorded, as it is when the record is built. The line that tracked it comes before the value, as in `order (line 9) =`. | [`Track`](#track-and-trackfully) | `tracked` |
+| 4 | `history` | For each `CaptureValue` that a `DiffValue` compared with, each path whose value changed, with its value and the line of the capture and of each kept `DiffValue`. The label is the C# name of the type, with the key when there is one, as in `Order.Total` or `Order["before"].Total`. | [`CaptureValue` and `DiffValue`](#track-capturevalue-and-diffvalue) | `history` |
+| 5 | `tracked` | Each object that `Track` recorded, as it is when the record is built. The line that tracked it comes before the value, as in `order (line 9) =`. | [`Track`](#track-capturevalue-and-diffvalue) | `tracked` |
 | 6 | `class` | The fields of the test class, then its static fields marked as shared | [The state of the test class](#the-state-of-the-test-class) | `class` |
 | 7 | `params` | The test method's parameters, then the class constructor's parameters | [What the runner already holds](#what-the-runner-already-holds) | `params` |
 | 8 | `mocks` | Each mock parameter: each member it received calls on, the number of calls, and then each call on a line of its own, with its arguments and what it returned or threw | The mock's call record in `VerificationGlue.Mocks` | `mocks` |
@@ -200,7 +202,7 @@ The terminal of Microsoft.Testing.Platform writes to a stream it opens on standa
 - The runner builds the record when the test method ends with a failure, before it disposes the test class, the test's scope and its container. Tracked objects and the class state are read as the failure left them, after the test's own `finally` blocks ran.
 - Failures that `Check` recorded are collected until the test ends, and the record lists them all.
 - When a test runs past its `TimeLimit`, the runner builds the record when it stops waiting for the test. The test's code may still run on another thread. The header then says `state read while the test still ran`.
-- When the test body passed and only its cleanup failed, the class state and tracked objects were not read, because reading them on every passing test costs run time. The record says `state not read: the test passed and its cleanup failed`.
+- When the test body passed and only a later step failed, such as its cleanup or a container's `IChecksAtTestEnd`, the class state and tracked objects were not read, because reading them on every passing test costs run time. The record says `state not read: the test body passed and a later step failed`.
 - When building the record throws, the record has one line, `record    not built: <type>: <message>`, and the test fails with its own exception as before. A failure is never lost to the record.
 - Each attempt under `[Retry]` or `[Repeat]` gets its own `TestContext`, so tracked objects and history start empty on each attempt.
 
@@ -215,25 +217,44 @@ A failed attempt that another attempt follows is superseded, as [time-limits-and
 
 `dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
 
-## Track and TrackFully
+## Track, CaptureValue and DiffValue
 
-`Track` and `TrackFully` are the names the next star uses. They ship in `VerificationGlue.Tests`, because only the runner starts and ends a `TestContext`. The package's targets add a global `using static` for the class that holds them, so a test calls them with no `using`.
+`Track`, `CaptureValue` and `DiffValue` ship in `VerificationGlue.Tests` in `TrackSyntax`, because only the runner starts and ends a `TestContext`. The package's targets add a global `using static` for `TrackSyntax`, so a test calls them with no `using`.
 
 | Member | Behaviour |
 |---|---|
 | `T Track<T>(T value, [CallerArgumentExpression(nameof(value))] string? expression = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)` | Adds the value, its source text and its line to the current `TestContext`, and returns the value. When the test passes, the cost is one list entry. When the record is built, it writes the value as it is then. |
-| `T TrackFully<T>(T value, ...)` with the same parameters | Does what `Track` does, and also writes the value at the call and after each of our checks that runs on the test's async flow, whether it passes or fails. A snapshot that equals the one before it is not kept. A kept snapshot is labelled with the line of the call or the check that took it. The record's `history` section shows each path whose value changed, with its value in each kept snapshot. A path that rule 6 of the JSON writers left out of a snapshot, because its value was null or default, is shown with that value. |
+| `T CaptureValue<T>(T value, CallSite _ = default, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)` | Writes the value as JSON at the call, keeps it on the current `TestContext` as the capture of `T`, and returns the value. |
+| `T CaptureValue<T, TKey>(T value, TKey key, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where TKey : notnull` | Does the same under `key`, so one test can keep two captures of one type. |
+| `IReadOnlyList<ValueChange> DiffValue<T>(T value, CallSite _ = default, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)` | Writes the value as JSON at the call and compares it, path by path, with the capture of `T`. It returns one `ValueChange` for each path whose value differs. |
+| `IReadOnlyList<ValueChange> DiffValue<T, TKey>(T value, TKey key, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where TKey : notnull` | Does the same with the capture of `T` under `key`. |
+
+`CallSite` is an empty public `readonly struct` marked `[EditorBrowsable(EditorBrowsableState.Never)]`. Without it, `CaptureValue(order, "before")` is error CS0121 on C# 12, because the string can bind to the `file` parameter of the unkeyed overload. `[OverloadResolutionPriority]` does not fix that for a consumer on net8.0. A spike on .NET SDK 10.0.403 confirmed both. `CaptureValue` and `DiffValue` take no `[CallerArgumentExpression]`.
+
+`ValueChange` has `Path`, `Captured` and `Current`. `Path` is the path in the value, such as `Total` or `Lines[0].Sku`. `Captured` and `Current` are the two values as JSON text.
 
 Rules:
 
-1. With no test running, both throw `InvalidOperationException` with a message that names the call and says no test is running, such as `Track(total) adds to the record of the running test, and no test is running on this flow.` This follows the recommendation of open decision 5 of the next star, which the owner has not decided. A call on a flow the test started, such as in a task it awaits, sees the test as `TestContext.Current` does.
-2. A reference type is read when the record is built. A value type is copied when it is tracked, so the record shows a struct as it was at the `Track` call. The `(line 9)` before the value says when that was.
+1. With no test running, each call throws `InvalidOperationException` with a message that names the call and says no test is running, such as `Track(total) adds to the record of the running test, and no test is running on this flow.` This follows the recommendation of open decision 5 of the next star, which the owner has not decided. A call on a flow the test started, such as in a task it awaits, sees the test as `TestContext.Current` does. So a capture made in an awaited helper is found by a later `DiffValue` in the test body.
+2. A reference type that `Track` names is read when the record is built. A value type is copied when it is tracked, so the record shows a struct as it was at the `Track` call. The `(line 9)` before the value says when that was.
 3. Tracking the same reference again under the same source text keeps one entry with the latest line. A different source text is another entry.
-4. `TrackFully` keeps the first snapshot and the latest 19 for each object. It costs one write of each of its objects for each check, which is why a test asks for it by name.
-5. Our checks report each run through a hook in `VerificationGlue` that the runner sets for each test. With no runner, the hook costs one `AsyncLocal` read per check. Checks of other libraries do not call it, so they take no snapshot. Goal 3 of the next star uses the same hook to mark a test that ran no check. The hook is `CheckReports.Listener`. A fluent check reports when `Should()` is called, because the calls after it only read the subject. A check that runs code, such as `Throws` or `Should().Throw()`, reports after the code ran.
-6. Inside `Eventually`, only the last attempt reports to the hook, so a poll does not fill the history.
-7. A snapshot is written with the console limits. When a snapshot left out a member because it was null or default, `history` shows the default of the kind of the member's other values: `0` for a number, `false` for a boolean and `null` for anything else. An array item that a snapshot does not have is shown as `(none)`.
-8. The runner reads the tracked values and the class state when the test body ends with a failure, or when `Check` recorded one, before it disposes the test class.
+4. The key of a capture is the static type `T`, and for the keyed overloads also `TKey` and the key. `CaptureValue(order, 1)` and `CaptureValue(order, 1L)` are two captures.
+5. `CaptureValue` writes the value at once with `ValueWriteLimits.File`. Capturing the same key again replaces the capture.
+6. `DiffValue` writes the value with the same limits and compares the leaves of the two JSON values by path. It returns one `ValueChange` for each path that differs, in the order the paths were first written, those of the capture first. It returns an empty list when nothing changed. It does not change the capture, so each `DiffValue` compares with the capture.
+7. `DiffValue` with no capture of its key throws `InvalidOperationException` that names the type and the key, such as `DiffValue<Order>("before") found no CaptureValue<Order>("before") in this test.`
+8. A path that one side does not have holds `(none)`. A member that rule 6 of the JSON writers left out because it was null or default holds that default, by the kind of its other values: `0` for a number, `false` for a boolean and `null` for anything else.
+9. The `history` section keeps its name and its JSON shape. Its label is the C# name of `T`, with the key when there is one, as in `Order.Total` or `Order["before"].Total`. Each changed path shows its value at the capture and at each `DiffValue`, with the line of each call. The record keeps the capture and the latest 19 `DiffValue` snapshots of each key.
+10. A captured value does not appear in `tracked`. A test that wants both calls `Track` too.
+11. The runner reads the tracked values, the captures and the class state when the test body ends with a failure, or when `Check` recorded one, before it disposes the test class.
+
+Known limits:
+
+- A method named `CaptureValue` or `DiffValue` on the test class hides the one that `using static` imports.
+- A member marked `[DoNotWrite]` or `[Redact]` never shows as changed, because its written value does not change.
+- A change past the cut of `ValueWriteLimits.File`, such as item 101 of a list, is not reported.
+- The record does not show which check first saw a change. It shows the line of each `DiffValue`.
+
+Our checks still report each run through `CheckReports.Listener` in `VerificationGlue`. No runner sets it. Goal 3 of the next star uses it to mark a test that ran no check. A fluent check reports when `Should()` is called, because the calls after it only read the subject. A check that runs code, such as `Throws` or `Should().Throw()`, reports after the code ran. With no listener, a check costs one `AsyncLocal` read.
 
 ## The state of the test class
 
@@ -247,7 +268,7 @@ The registration generator of `VerificationGlue.Tests` already visits each test 
 - A primary constructor parameter that a member body of the class names is kept in a field that has no name a generated method can use. A `partial` class writes it by its parameter name. A class that is not `partial` lists it as `not readable: <name>`. A parameter that only an initializer names is not state.
 - `[UnsafeAccessor]` reaches a member of a generic type from .NET 9, through an accessor declared in a class with the type's type parameters. A test class is never generic, but its base class can be. On net8.0 a member of a generic base class that the method cannot reach directly is listed as not readable.
 - A class with no fields gets no method. A static class gets none either, and a static test of a `partial` class has no instance to read, so its record has no `class` section.
-- When the test body passed and only its cleanup failed, the record has the line `state     not read: the test passed and its cleanup failed` in place of the `tracked` and `class` sections.
+- When the test body passed and only a later step failed, the record has the line `state     not read: the test body passed and a later step failed` in place of the `tracked` and `class` sections.
 
 The method is per class and not per call. It works under Native AOT, as the probe in [section 7 of the build-cost report](../research/verify-build-cost.md#private-fields-as-json-without-reflection) showed for both kinds of class.
 
@@ -259,14 +280,14 @@ Every value in a record and in a failure message of our checks is written by one
 
 The registration generator writes one writer for each of these types, once, however many calls name it:
 
-- the type argument of each `Track` and `TrackFully` call,
+- the type argument `T` of each `Track`, `CaptureValue` and `DiffValue` call,
 - the type of each field of a test class,
 - the type of each test parameter, except mocks,
 - the types of the members of those types, to the JSON depth limit, stopping at the edge of the user's code.
 
 The user's code is every assembly that is not part of the .NET shared framework. A writer is a static method that writes to a `Utf8JsonWriter`. It only writes. A module initializer registers each writer in `ValueWriters`, a table in `VerificationGlue` keyed by type. No reflection runs, so it works under Native AOT.
 
-Finding the `Track` calls is the one place where the generator looks at each call. It needs the call's type argument and writes nothing for the call. [Cold-build cost](#cold-build-cost) states what that look costs.
+Finding the `Track`, `CaptureValue` and `DiffValue` calls is the one place where the generator looks at each call. It needs the call's first type argument and writes nothing for the call. The second type argument of a keyed call is the type of the key, which gets no writer. [Cold-build cost](#cold-build-cost) states what that look costs.
 
 ### Rules for the writers
 
@@ -328,7 +349,7 @@ Nothing binds to a call site, so a writer added or changed causes no work at eac
 
 ## Other assertion libraries
 
-A suite can move to `VerificationGlue.Tests` and keep xunit `Assert`, FluentAssertions or Shouldly. Their failures get every section except `check` and `history`. The `message` section holds the library's own exception message, unchanged. Its line comes from the first stack frame in a file of the test project, so under the JIT with a PDB it has a line. Under Native AOT the stack trace has no line, and the section says so.
+A suite can move to `VerificationGlue.Tests` and keep xunit `Assert`, FluentAssertions or Shouldly. Their failures get every section except `check`. The `message` section holds the library's own exception message, unchanged. Its line comes from the first stack frame in a file of the test project, so under the JIT with a PDB it has a line. Under Native AOT the stack trace has no line, and the section says so.
 
 ## Cold-build cost
 
@@ -338,7 +359,7 @@ The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tes
 |---|---|---:|---|
 | File, line and text of a check from caller-info attributes | None | 0 | Estimated. The generator-off build of the report already compiles every `Verify` call with `[CallerArgumentExpression]`. Two more caller-info parameters add constants to each call. |
 | `Track` calls | None for a call | 0 beyond the fluent checks' 6 | Measured as part of the 6 CPU seconds in [fluent-checks.md](fluent-checks.md#cold-build-cost). The report measured 37,008 fluent checks and 3,334 `Track` calls in one build, so that figure already holds the `Track` calls. At the report's average of about 0.15 ms a call, they are about 0.5 of the 6. |
-| `TrackFully` | None beyond `Track` | 0 | Estimated. It compiles as `Track` does. Its cost is at run time, one write per object per check. |
+| `CaptureValue` and `DiffValue` | None beyond `Track` | 0 | Estimated. They compile as `Track` does. Their cost is at run time, one write of the value per call. |
 | Class state | One method for each test class | 0 on the benchmark, about 0.3 for 334 classes with fields | Estimated. The benchmark's test classes have no fields, so they get no method. Registration's generated code cost about 13 CPU seconds for 16,670 lambdas in the report, about 0.8 ms each, and one method per class is of that size. |
 | Finding the `Track` calls | None | 1.4 at most | Estimated. The report's `ToCall` transform took 62% of 25 generator seconds for 37,342 calls, about 0.4 ms a call with binding, and the benchmark has 3,334 `Track` calls. |
 | JSON writers | One writer for each type | about 0.3 wall-clock seconds | Measured on 2026-12-04 with `dotnet run --project test/ColdBuild -c Release -- --writers --tests 3334 --assemblies 1 --repeat 5`: a median of 5.4 seconds with the writers off and 5.7 with them on, on an 11-core Arm64 Mac with .NET SDK 10.0.403. Each of the 334 classes has a field of a nested `Order`, and each test takes a `Basket`, so the build has 4 writers. The difference is within the spread of the single runs, which is 5.1 to 6.1 seconds. The off build defines `VERIFICATIONGLUE_NO_VALUE_WRITERS`, which also skips the walk of the member types. This figure is wall-clock time and the others in this table are CPU seconds. |
@@ -355,7 +376,7 @@ To turn these estimates into measurements, `test/ColdBuild` gets a configuration
 The parts land in the steps of the next star's [order of work](../next-star.md#order-of-work).
 
 - **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `error`, `params`, `mocks`, `fakes`, `http`, `rerun` and `hint`, with the console limits and the rules for attempts. Checks get their file and line from caller-info attributes. `http` is work in `VerificationGlue.Tests.AspNetCore`. Until step 4, a value is written by steps 3 to 5 of [How a value appears in a failure](#how-a-value-appears-in-a-failure), and until step 6 the first `hint` names `--show-failure`, which does not exist yet.
-- **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them. From this step a record with a `tracked` or `class` section and nothing cut has no `hint` line.
+- **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `CaptureValue`, `DiffValue` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them. From this step a record with a `tracked` or `class` section and nothing cut has no `hint` line.
 - **With [monitoring.md](monitoring.md).** The `log` and `values` sections read the attribution and the named values of that design, which is not built. They land with it.
 - **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent. Built: the runner reads each section into two models, one with the console's limits and one with the JSON file's, and writes the console text from the model, so `--show-failure` prints a stored record with the same code. `test/VerificationGlue.Tests.Specs/FailureFileSpecs.cs` covers the file, its limits and cuts, `--show-failure`, `[OwnProcess]` and the output for an agent, and compares three JSON records with committed files.
 
@@ -370,7 +391,7 @@ Acceptance is the next star's list for Goal 1. For this page in particular:
 ## Open questions
 
 - Open decision 5 of the next star: what `Track` does with no test running. This page follows its recommendation.
-- `Track` and `TrackFully` are the next star's placeholder names. The owner has not confirmed them.
+- `Track` is the next star's placeholder name. The owner has not confirmed it.
 - The names `ValueWriters`, `IValueWriter<T>`, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `--show-failure` and `VERIFICATIONGLUE_AGENT` are proposals of this page.
 - `FLAKY` as the word for a test that failed and then passed. The terminal of Microsoft.Testing.Platform uses "flaky" for the same case.
 - Whether `[Redact]` should also apply by default to members named like a password or a key. A default protects CI logs, and it also hides a value a reader needed.

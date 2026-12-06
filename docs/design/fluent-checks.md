@@ -66,7 +66,7 @@ It returns a `readonly struct` that holds the subject, its source text, the file
 - **The file and line** are those of the `Should()` call. In a chain over several lines, that is the line of `Should()`.
 - **The check line is the same under Native AOT,** because no part of it comes from a stack trace or a source file at run time.
 
-A passing check allocates nothing. The struct lives on the stack, `Be` compares with `EqualityComparer<T>.Default`, and an empty `params` array is `Array.Empty<object>()`. Values are written only when a check fails. A passing check reports its file and line to the hook that `TrackFully` and Goal 3 use, which costs one `AsyncLocal` read when no runner set it.
+A passing check allocates nothing. The struct lives on the stack, `Be` compares with `EqualityComparer<T>.Default`, and an empty `params` array is `Array.Empty<object>()`. Values are written only when a check fails. A passing check reports its file and line to `CheckReports.Listener`, the hook that Goal 3 uses, which costs one `AsyncLocal` read when no runner set it. `CaptureValue` and `DiffValue` of [the failure record](failure-record.md#track-capturevalue-and-diffvalue) do not use the hook. A test writes a value when it calls them, not at each check.
 
 The surface is typed. `Be` on a `NumericShould<int>` takes an `int`, so `count.Should().Be("3")` is error CS1503 at build time.
 
@@ -170,7 +170,7 @@ Rules:
 3. When the limit passes, `Eventually` throws the last attempt's failure with one more line, `polled    for 2 s; first attempt: queue.Count = 0`. That line holds the actual value of the first failed attempt, so a reader sees whether the value moved. It does not hold the number of attempts, which changes between runs.
 4. Time comes from `time`, or from `TimeProvider.System` when it is null. A test with `[Fake<TimeProvider>]` that wants the poll on fake time passes the fake and advances it.
 5. `cancellationToken` ends the poll with `OperationCanceledException`.
-6. Only the last attempt reports to the check hook, so `TrackFully` keeps one snapshot for the poll.
+6. Only the last attempt reports to the check hook, so a listener hears one check for the poll.
 
 The check inside the lambda holds its own values, so a polled fluent check shows both values with no generated code. The old `Eventually(Func<bool>, TimeSpan)` showed only the condition's text.
 

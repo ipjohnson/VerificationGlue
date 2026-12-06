@@ -27,11 +27,11 @@ public class RecordSpecs
         "Fills_the_line_limit",
     ];
 
-    /// <summary>The tests of Track, TrackFully and the class state in RecordStateTests.cs, by class and method.</summary>
+    /// <summary>The tests of Track, DiffValue and the class state in RecordStateTests.cs, by class and method.</summary>
     private static readonly string[] StateTests =
     [
         "RecordStateTests.Track_shows_a_local",
-        "RecordStateTests.TrackFully_shows_what_changed",
+        "RecordStateTests.DiffValue_shows_what_changed",
         "RecordStateTests.A_mock_field_shows_its_calls",
         "RecordStateTests.Track_with_no_test_running_throws",
         "RecordPlainStateTests.A_plain_class_shows_its_fields",
@@ -107,15 +107,16 @@ public class RecordSpecs
     }
 
     [Fact]
-    public void TrackFully_shows_each_path_that_changed_between_checks()
+    public void DiffValue_shows_each_path_that_changed_since_the_capture()
     {
-        var record = Results.Value["TrackFully_shows_what_changed"].Message;
+        var record = Results.Value["DiffValue_shows_what_changed"].Message;
 
         Assert.Contains(
-            "  history   invoice.Total     30 at line 38, 27 at line 43\n" +
-            "            invoice.Discount  0 at line 38, 0.1 at line 43\n" +
-            "  tracked   invoice (line 38) = { \"Id\": 7, \"Total\": 27, \"Discount\": 0.1, \"Lines\": [] }\n",
+            "  history   Invoice.Total     30 at line 38, 27 at line 43\n" +
+            "            Invoice.Discount  0 at line 38, 0.1 at line 43\n" +
+            "  class     ",
             record);
+        Assert.DoesNotContain("  tracked ", record);
     }
 
     [Fact]
@@ -217,11 +218,11 @@ public class RecordSpecs
     [Fact]
     public void The_same_failure_gives_the_same_record_in_another_process()
     {
-        var again = Run(["RecordTests.A_check_fails", "RecordTests.Throws_in_the_referenced_project", "RecordStateTests.TrackFully_shows_what_changed"]);
+        var again = Run(["RecordTests.A_check_fails", "RecordTests.Throws_in_the_referenced_project", "RecordStateTests.DiffValue_shows_what_changed"]);
 
         Assert.Equal(Results.Value["A_check_fails"].Message, again["A_check_fails"].Message);
         Assert.Equal(Results.Value["Throws_in_the_referenced_project"].Message, again["Throws_in_the_referenced_project"].Message);
-        Assert.Equal(Results.Value["TrackFully_shows_what_changed"].Message, again["TrackFully_shows_what_changed"].Message);
+        Assert.Equal(Results.Value["DiffValue_shows_what_changed"].Message, again["DiffValue_shows_what_changed"].Message);
     }
 
     [Fact]

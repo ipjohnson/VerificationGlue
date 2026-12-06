@@ -665,17 +665,17 @@ When done, a test takes `OutboundHttp`, sets the responses of the calls that the
 
 Needs: Phase 2. The shared app uses the startup filter's middleware of Phase 3.
 
-- [ ] ShopApi calls the rates service through the typed client `RatesClient`. A test in `samples/TestsAspNetCore` sets the rate and checks the request that the app sent.
-- [ ] An app in `test/VerificationGlue.Tests.AspNetCore.Apps` with a named client, a typed client, the client of `CreateClient()`, a keyed client, `ConfigureHttpClientDefaults`, a client with its own `ConfigurePrimaryHttpMessageHandler`, a client with a delegating handler of the app, and a `new HttpClient()`.
-- [ ] The filter, our handler, `OutboundHttp`, `OutboundSetup` and `OutboundRequest`. Specs check that each client of the factory reaches the test, that the app's delegating handler still runs, and that a test without the parameter reaches the app's own handler.
-- [ ] `IChecksAtTestEnd` in `VerificationGlue.Tests`, and its call in `TestRunner.RunAsync` after `UnusedSetups.Check` and before `FailureRecord.ReadAsync`. A runner spec checks that its failure is in the record and that it runs for a test that already failed.
-- [ ] The failure of a call with no setup, both thrown to the app and from `CheckAtTestEnd`, with the setups in the message. Specs check a call that the app catches and answers 200, whose failure record lists the call. Other specs check a call sent while the app starts and a test whose body also failed.
-- [ ] The URL rules, the narrowing members, the response sequence, the last setup winning, and the JSON members with a `JsonTypeInfo<T>`.
-- [ ] The failure for an app that registers no `IHttpClientFactory`.
-- [ ] A shared app on TestServer and `[Kestrel]`, with tests that run at once and each get only their own calls, a client from `AsUser` that keeps the key, and a call from a `BackgroundService` that reaches the app's own handler.
-- [ ] The app's calls in the failure record's `http` section.
+- [x] ShopApi calls the rates service through the typed client `RatesClient`. A test in `samples/TestsAspNetCore` sets the rate and checks the request that the app sent. `OutboundTests.cs`.
+- [x] An app in `test/VerificationGlue.Tests.AspNetCore.Apps` with a named client, a typed client, the client of `CreateClient()`, a keyed client, `ConfigureHttpClientDefaults`, a client with its own `ConfigurePrimaryHttpMessageHandler`, a client with a delegating handler of the app, and a `new HttpClient()`. `OutboundApp`. The keyed client is built on .NET 9 and later only, because `AddAsKeyed` is not in .NET 8.
+- [x] The filter, our handler, `OutboundHttp`, `OutboundSetup` and `OutboundRequest`. Specs check that each client of the factory reaches the test, that the app's delegating handler still runs, and that a test without the parameter reaches the app's own handler. `OutboundHttpSpecs`.
+- [x] `IChecksAtTestEnd` in `VerificationGlue.Tests`, and its call in `TestRunner.RunAsync` after `UnusedSetups.Check` and before `FailureRecord.ReadAsync`. `OutboundHttpSpecs` checks through `WebAppContainer` that its failure is in the record and that it runs for a test that already failed. The record's `state` line says that the test body passed and a later step failed.
+- [x] The failure of a call with no setup, both thrown to the app and from `CheckAtTestEnd`, with the setups in the message. Specs check a call that the app catches and answers 200, whose failure record lists the call. Other specs check a call sent while the app starts and a test whose body also failed.
+- [x] The URL rules, the narrowing members, the response sequence, the last setup winning, and the JSON members with a `JsonTypeInfo<T>`.
+- [x] The failure for an app that registers no `IHttpClientFactory`.
+- [ ] A shared app on TestServer and `[Kestrel]`, with tests that run at once and each get only their own calls, a client from `AsUser` that keeps the key, and a call from a `BackgroundService` that reaches the app's own handler. All but `AsUser` are built and checked by `OutboundHttpSpecs`. `AsUser` does not exist yet, so it waits for Phase 3.
+- [ ] The app's calls in the failure record's `http` section. The failure of a call with no setup lists each such call in the record's `error` section today.
 - [ ] `samples/AppTestsAot` runs a test with `OutboundHttp` under Native AOT with no new warning.
-- [ ] Pages: the guide "Set up the app's outbound calls", `docs/guide/set-up-the-apps-outbound-calls.md`, and the package's `llms.txt`.
+- [x] Pages: the guide "Set up the app's outbound calls", `docs/guide/set-up-the-apps-outbound-calls.md`, and the package's `llms.txt`.
 
 ## Risks and open questions
 
@@ -684,5 +684,5 @@ Needs: Phase 2. The shared app uses the startup filter's middleware of Phase 3.
 - The spike's app has three services. An app with EF Core, hosted services or a slow start was not measured, so an app per test may be slower for such apps. A class-scoped app is the answer when it is.
 - An app that reads configuration before `Build()` and does not pass `args` to its builder does not see a test's `[AppSetting]` values in that code.
 - The test user depends on `AuthenticationService` getting every handler through `IAuthenticationHandlerProvider`. App code that creates a handler itself does not see the test user. The mechanics of [A test user](#a-test-user) are read from the ASP.NET Core source and are not yet run. The specs of Phase 3 run them.
-- `OutboundHttp` depends on `DefaultHttpClientFactory` running each `IHttpMessageHandlerBuilderFilter` around a client's own configuration, with the first registered filter outermost. An app that replaces `IHttpClientFactory` does not see the handler. The mechanics of [Outbound HTTP](#outbound-http) are read from the Microsoft.Extensions.Http source and are not yet run. The specs of Phase 4 run them.
+- `OutboundHttp` depends on `DefaultHttpClientFactory` running each `IHttpMessageHandlerBuilderFilter` around a client's own configuration, with the first registered filter outermost. An app that replaces `IHttpClientFactory` does not see the handler. `OutboundHttpSpecs` runs the mechanics of [Outbound HTTP](#outbound-http) on ASP.NET Core 10.
 - The package follows ASP.NET Core 10 and 8, with the TestHost of each. A new ASP.NET Core major may need a new major of the package, which the shared version number then forces on all four packages.

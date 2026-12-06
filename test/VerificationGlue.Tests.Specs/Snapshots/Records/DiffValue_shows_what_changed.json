@@ -2,8 +2,8 @@
   {
     "version": 1,
     "test": {
-      "uid": "Fixture.RecordStateTests.TrackFully_shows_what_changed()",
-      "name": "TrackFully_shows_what_changed",
+      "uid": "Fixture.RecordStateTests.DiffValue_shows_what_changed()",
+      "name": "DiffValue_shows_what_changed",
       "attempt": 1,
       "maxAttempts": 1
     },
@@ -11,7 +11,7 @@
       {
         "text": "invoice.Total.Should().Be(30)",
         "file": "test/VerificationGlue.Tests.Fixture/RecordStateTests.cs",
-        "line": 43,
+        "line": 44,
         "subject": "invoice.Total",
         "actual": "27",
         "expected": "30",
@@ -23,7 +23,7 @@
     ],
     "history": [
       {
-        "object": "invoice",
+        "object": "Invoice",
         "path": "Total",
         "values": [
           {
@@ -37,7 +37,7 @@
         ]
       },
       {
-        "object": "invoice",
+        "object": "Invoice",
         "path": "Discount",
         "values": [
           {
@@ -49,18 +49,6 @@
             "value": 0.1
           }
         ]
-      }
-    ],
-    "tracked": [
-      {
-        "expression": "invoice",
-        "line": 38,
-        "value": {
-          "Id": 7,
-          "Total": 27,
-          "Discount": 0.1,
-          "Lines": []
-        }
       }
     ],
     "class": {
@@ -78,7 +66,7 @@
         "_note"
       ]
     },
-    "rerun": "dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid \"Fixture.RecordStateTests.TrackFully_shows_what_changed()\"",
+    "rerun": "dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid \"Fixture.RecordStateTests.DiffValue_shows_what_changed()\"",
     "cut": {}
   }
 ]
