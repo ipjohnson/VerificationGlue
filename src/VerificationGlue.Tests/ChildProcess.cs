@@ -449,17 +449,116 @@ internal sealed class ChildProcesses
     }
 
     /// <summary>
-    /// Runs one attempt of <paramref name="test"/> in a child process and waits for it to exit. The child's
-    /// output goes to <paramref name="output"/> as the child writes it. The outcome's timing covers the child
-    /// from its start to its exit.
+    /// Runs one attempt of <paramref name="test"/> in a child process, inside each <see cref="IOwnProcessMiddleware"/>
+    /// of the test, and waits for the middleware to return. The child's output goes to <paramref name="output"/> as
+    /// the child writes it. The outcome's timing covers the middleware and the child.
     /// </summary>
     public async Task<TestOutcome> RunAsync(TestDescriptor test, int attempt, TestOutput output, DateTimeOffset start, Stopwatch watch, CancellationToken cancellationToken)
+    {
+        var context = new OwnProcessContext(test, attempt, output, ChildEnvironment(), _directory, cancellationToken);
+        var started = false;
+        (ChildReport Report, List<Exception> Failures, string? SkipReason)? child = null;
+        Func<ValueTask> next = async () =>
+        {
+            if (started)
+            {
+                throw new InvalidOperationException("An IOwnProcessMiddleware called next more than once. Each attempt of a test runs one child process.");
+            }
+
+            started = true;
+            child = await RunChildAsync(test, attempt, output, context, cancellationToken);
+        };
+        var middleware = Middleware(test);
+        for (var i = middleware.Count - 1; i >= 0; i--)
+        {
+            var current = middleware[i];
+            var inner = next;
+            next = () => current.InvokeAsync(context, inner);
+        }
+
+        var failures = new List<Exception>();
+        try
+        {
+            await next();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+
+        output.End();
+        if (child is not { } ran)
+        {
+            if (failures.Count == 0)
+            {
+                failures.Add(new ChildProcessException("No child process started, because an IOwnProcessMiddleware returned without calling next."));
+            }
+
+            return Outcome(new ChildReport("error", null, null), failures, null);
+        }
+
+        var (report, testFailures, skipReason) = ran;
+        if (failures.Count > 0)
+        {
+            report = report with
+            {
+                State = report.State is "passed" or "skipped" ? "error" : report.State,
+                Record = report.Record is { } record ? record + string.Concat(failures.Select(failure => "\n\n" + failure.FailureTypeName() + ": " + failure.Message)) : null,
+            };
+            testFailures.AddRange(failures);
+        }
+
+        return Outcome(report, testFailures, skipReason);
+
+        TestOutcome Outcome(ChildReport childReport, List<Exception> all, string? skip) =>
+            new(all, output, all.Count == 0 ? skip : null) { Start = start, Duration = watch.Elapsed, Child = childReport };
+    }
+
+    /// <summary>
+    /// The environment of the runner at the start of the run, which a child starts with unless middleware
+    /// changes it. Names ignore case on Windows, as they do in its environment.
+    /// </summary>
+    private Dictionary<string, string?> ChildEnvironment()
+    {
+        var environment = new Dictionary<string, string?>(_environment.Length, OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var (name, value) in _environment)
+        {
+            environment[name] = value;
+        }
+
+        return environment;
+    }
+
+    /// <summary>
+    /// Each <see cref="IOwnProcessMiddleware"/> attribute of the assembly, the class and the method, in that order.
+    /// None when an attribute cannot be created, because the child creates the same attributes for its scopes
+    /// and fails the test with that failure.
+    /// </summary>
+    private static List<IOwnProcessMiddleware> Middleware(TestDescriptor test)
+    {
+        try
+        {
+            return [.. TestRegistry.CreateAssemblyAttributes().Concat(test.CreateClassAttributes()).Concat(test.CreateMethodAttributes()).OfType<IOwnProcessMiddleware>()];
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Starts the child process for one attempt of <paramref name="test"/> with the environment and the
+    /// directory of <paramref name="context"/>, waits for it to exit, and reads the test's state and failures
+    /// from its records.
+    /// </summary>
+    private async Task<(ChildReport Report, List<Exception> Failures, string? SkipReason)> RunChildAsync(
+        TestDescriptor test, int attempt, TestOutput output, OwnProcessContext context, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_folder);
         var recordPath = Path.Combine(_folder, Guid.NewGuid().ToString("N") + ".jsonl");
         var info = new ProcessStartInfo(_fileName)
         {
-            WorkingDirectory = _directory,
+            WorkingDirectory = context.WorkingDirectory,
             UseShellExecute = false,
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
@@ -471,9 +570,12 @@ internal sealed class ChildProcesses
         }
 
         info.Environment.Clear();
-        foreach (var (name, value) in _environment)
+        foreach (var (name, value) in context.Environment)
         {
-            info.Environment[name] = value;
+            if (value is not null)
+            {
+                info.Environment[name] = value;
+            }
         }
 
         Process process;
@@ -483,7 +585,7 @@ internal sealed class ChildProcesses
         }
         catch (Exception failure)
         {
-            return Ended(new ChildReport("error", null, null), [new ChildProcessException($"The runner could not start the child process {_fileName}: {failure.Message}", failure)]);
+            return (new ChildReport("error", null, null), [new ChildProcessException($"The runner could not start the child process {_fileName}: {failure.Message}", failure)], null);
         }
 
         var records = new ChildRecordReader(recordPath, output);
@@ -575,19 +677,13 @@ internal sealed class ChildProcesses
             output.WriteLine($"The child process did not exit within {s_exitAfterEnd.TotalSeconds:0} s of the end of the test, so the runner ended it.");
         }
 
-        var (report, failures, skipReason) = Decide(test, records, timedOut, exitCode, standardOutput, standardError);
-        if (cancellationToken.IsCancellationRequested && failures.Count > 0)
+        var decided = Decide(test, records, timedOut, exitCode, standardOutput, standardError);
+        if (cancellationToken.IsCancellationRequested && decided.Failures.Count > 0)
         {
-            failures.Insert(0, new ChildProcessException("The child process was cancelled with the run."));
+            decided.Failures.Insert(0, new ChildProcessException("The child process was cancelled with the run."));
         }
 
-        return Ended(report, failures, skipReason);
-
-        TestOutcome Ended(ChildReport childReport, List<Exception> testFailures, string? skip = null)
-        {
-            output.End();
-            return new TestOutcome(testFailures, output, testFailures.Count == 0 ? skip : null) { Start = start, Duration = watch.Elapsed, Child = childReport };
-        }
+        return decided;
     }
 
     /// <summary>
