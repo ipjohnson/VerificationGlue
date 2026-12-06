@@ -5,9 +5,9 @@ using VerificationGlue.Generators.Testing;
 namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
-/// Compiles one project twice: with every generated file, so each call runs its interceptor, and
-/// without the interceptor files, so each call reaches <c>VerifySyntax</c> and the comparer that the
-/// module initializer registered for its types. Both give the same differences.
+/// Compiles a project whose <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> calls get no
+/// interceptor. Each call reaches <c>VerifySyntax</c>, which finds the comparer that the module
+/// initializer registered for its types.
 /// </summary>
 public class EquivalenceRegistrationSpecs
 {
@@ -107,12 +107,11 @@ public class EquivalenceRegistrationSpecs
                 o => o.Ignore(x => x.Note).Unordered(x => x.Lines));
             public static void Check() => CheckEquivalent(Invoice("London"), Invoice("Paris"), o => o.Ignore(x => x.Total));
             public static void PassesLine() => VerifyEquivalent(new Tag("a"), new Tag("b"), line: 42);
+            public static void PassesFile() => CheckEquivalent(Invoice("London"), Invoice("Paris"), file: "Other.cs", line: 7);
         }
         """;
 
-    private static readonly Lazy<Assembly> Intercepted = new(() => GeneratorHarness.Load((Path, Source)));
-
-    private static readonly Lazy<Assembly> Registered = new(() => GeneratorHarness.LoadWithout(".Interceptors.g.cs", (Path, Source)));
+    private static readonly Lazy<Assembly> Registered = new(() => GeneratorHarness.Load((Path, Source)));
 
     [VerifyTest]
     public void A_named_type_and_a_nested_type_compare_through_the_registered_comparer()
@@ -122,13 +121,13 @@ public class EquivalenceRegistrationSpecs
                 "VerifyEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\", 31m)",
                 "  Customer.Address.City: expected \"Paris\", found \"London\"",
                 "  Total: expected 31, found 30"),
-            SameAsIntercepted("Named"));
+            MessageOf("Named"));
         Assert.Equal(
             Lines(
                 "VerifyEquivalent failed: new Catalog.Entry { Sku = \"A\", Cost = new() { Amount = 2 } } is not equivalent to new Catalog.Entry { Sku = \"B\", Cost = new() { Amount = 3 } }",
                 "  Sku: expected \"B\", found \"A\"",
                 "  Cost.Amount: expected 3, found 2"),
-            SameAsIntercepted("Nested"));
+            MessageOf("Nested"));
         Run(Registered.Value, "NamedPass");
     }
 
@@ -137,7 +136,7 @@ public class EquivalenceRegistrationSpecs
     {
         var failure = Fail(Registered.Value, "Named");
 
-        Assert.DoesNotContain("generator did not run", failure.Message);
+        Assert.DoesNotContain("registered no comparer", failure.Message);
         Assert.EndsWith($"\n  at Registered.cs:{LineOf("Named()")}", failure.Message);
     }
 
@@ -148,7 +147,7 @@ public class EquivalenceRegistrationSpecs
             Lines(
                 "  Lines: missing OrderLine { Id = 3, Sku = C, Quantity = 1 }",
                 "  Lines: extra OrderLine { Id = 1, Sku = A, Quantity = 1 }"),
-            Differences(SameAsIntercepted("Unordered")));
+            Differences(MessageOf("Unordered")));
         Run(Registered.Value, "UnorderedPass");
         Assert.Equal(
             Lines(
@@ -156,20 +155,19 @@ public class EquivalenceRegistrationSpecs
                 "  Lines[0].Sku: expected \"B\", found \"A\"",
                 "  Lines[1].Id: expected 1, found 2",
                 "  Lines[1].Sku: expected \"A\", found \"B\""),
-            Differences(SameAsIntercepted("Ordered")));
+            Differences(MessageOf("Ordered")));
     }
 
     [VerifyTest]
     public void Ignore_and_IgnoreEach_skip_the_members_they_name()
     {
-        Assert.Equal("  Total: expected 31, found 30", Differences(SameAsIntercepted("Ignore")));
+        Assert.Equal("  Total: expected 31, found 30", Differences(MessageOf("Ignore")));
         Assert.Equal(
             Lines(
                 "  Lines[0].Quantity: expected 3, found 2",
                 "  Returns[0].Id: expected 10, found 1"),
-            Differences(SameAsIntercepted("IgnoreEach")));
+            Differences(MessageOf("IgnoreEach")));
         Run(Registered.Value, "IgnoreEachUnordered");
-        Run(Intercepted.Value, "IgnoreEachUnordered");
     }
 
     [VerifyTest]
@@ -180,9 +178,8 @@ public class EquivalenceRegistrationSpecs
                 "  Count: expected 3 within 0.5, found 2",
                 "  Weight: expected 2 within 0.25, found 2.5",
                 "  PlacedAt: expected 11/17/2026 09:30:02 within 00:00:01, found 11/17/2026 09:30:00"),
-            Differences(SameAsIntercepted("Tolerance")));
+            Differences(MessageOf("Tolerance")));
         Run(Registered.Value, "TolerancePass");
-        Run(Intercepted.Value, "TolerancePass");
     }
 
     [VerifyTest]
@@ -192,9 +189,9 @@ public class EquivalenceRegistrationSpecs
             Lines(
                 "  Id: expected 8, found 7",
                 "  Lines[0].Quantity: expected 3, found 2"),
-            Differences(SameAsIntercepted("Anonymous")));
+            Differences(MessageOf("Anonymous")));
         Run(Registered.Value, "AnonymousIgnore");
-        Assert.Equal("  expected { Id = 2, Name = Ada }, found { Id = 1, Name = Ada }", Differences(SameAsIntercepted("AnonymousBoth")));
+        Assert.Equal("  expected { Id = 2, Name = Ada }, found { Id = 1, Name = Ada }", Differences(MessageOf("AnonymousBoth")));
 
         var registrations = GeneratedRegistrations(GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _));
         Assert.Contains("Register(new { Id = default(int), Name = default(string) }, new { Id = default(int), Name = default(string) }, static (actual, expected, options, differences) => differences.Equal(\"\", \"\", actual, expected));", registrations);
@@ -208,9 +205,8 @@ public class EquivalenceRegistrationSpecs
             Lines(
                 "  Lines[1].Quantity: expected 4, found 1",
                 "  Note: expected \"gift\", found no member"),
-            Differences(SameAsIntercepted("Pair")));
+            Differences(MessageOf("Pair")));
         Run(Registered.Value, "PairOptions");
-        Run(Intercepted.Value, "PairOptions");
         Assert.Contains(
             "global::VerificationGlue.EquivalenceComparers.Register<global::Sample.Order, global::Sample.OrderView>(",
             GeneratedRegistrations(GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _)));
@@ -235,34 +231,46 @@ public class EquivalenceRegistrationSpecs
     }
 
     [VerifyTest]
-    public void A_call_that_passes_its_line_gets_a_registered_comparer_and_no_interceptor()
+    public void A_call_that_passes_its_line_compares_member_by_member_and_names_that_line()
     {
         Assert.Equal(
             Lines(
                 "VerifyEquivalent failed: new Tag(\"a\") is not equivalent to new Tag(\"b\")",
-                "  Name: expected \"b\", found \"a\""),
-            SameAsIntercepted("PassesLine"));
-        Assert.EndsWith("\n  at Registered.cs:42", Fail(Intercepted.Value, "PassesLine").Message);
+                "  Name: expected \"b\", found \"a\"",
+                "  at Registered.cs:42"),
+            Fail(Registered.Value, "PassesLine").Message);
     }
 
     [VerifyTest]
-    public void Each_case_of_the_equivalence_specs_gives_the_same_outcome_through_the_registered_comparer()
+    public void A_call_that_passes_its_file_and_line_names_them()
     {
-        // Private and CheckThree compare a private nested type, which the generated code cannot name,
-        // so no comparer is registered for it. The options lambda of UnappliedOption names no member,
-        // which the build reports as VG0010 and leaves out, and which the run time rejects.
-        string[] differ = ["Private", "CheckThree", "UnappliedOption"];
-        var intercepted = GeneratorHarness.Load((EquivalenceSpecs.Path, EquivalenceSpecs.Source));
-        var registered = GeneratorHarness.LoadWithout(".Interceptors.g.cs", (EquivalenceSpecs.Path, EquivalenceSpecs.Source));
+        var scope = VerifyScope.Begin();
+        Run(Registered.Value, "PassesFile");
 
-        var cases = intercepted.GetType("Sample.Cases")!.GetMethods(BindingFlags.Public | BindingFlags.Static).Select(method => method.Name).Except(differ).ToList();
+        var failure = Assert.Throws<VerifyException>(scope.Dispose);
 
-        Assert.True(cases.Count > 80, $"{cases.Count} cases");
-        Assert.Equal(cases.Select(name => name + ": " + Outcome(intercepted, name)), cases.Select(name => name + ": " + Outcome(registered, name)));
+        Assert.Equal(
+            Lines(
+                "1 check failed",
+                "",
+                "CheckEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\")",
+                "  Customer.Address.City: expected \"Paris\", found \"London\"",
+                "  at Other.cs:7"),
+            failure.Message);
     }
 
     [VerifyTest]
-    public void Inserting_a_line_above_a_call_leaves_the_registrations_cached()
+    public void The_build_writes_no_interceptor_for_an_equivalence_call()
+    {
+        var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
+
+        var generated = Assert.Single(result.GeneratedTrees);
+        Assert.EndsWith(RegistrationEmitter.HintName, generated.FilePath, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptsLocation", generated.ToString());
+    }
+
+    [VerifyTest]
+    public void Inserting_a_line_above_a_call_leaves_the_calls_and_the_registrations_unchanged()
     {
         var harness = new GeneratorDriverHarness(new VerificationGlueGenerator(), GeneratorHarness.References, GeneratorHarness.ParseOptions).WithSource(Path, Source);
         harness.Run();
@@ -271,60 +279,13 @@ public class EquivalenceRegistrationSpecs
         harness.WithSource(Path, Source.Replace("public static class Cases\n{", "public static class Cases\n{\n    // A line that moves each call down.\n", StringComparison.Ordinal));
         harness.Run();
 
-        Assert.Contains(IncrementalStepRunReason.Modified, harness.StepReasons(VerificationGlueGenerator.CallsStep));
+        Assert.All(harness.StepReasons(VerificationGlueGenerator.CallsStep), reason => Assert.Contains(reason, new[] { IncrementalStepRunReason.Unchanged, IncrementalStepRunReason.Cached }));
         Assert.Equal([IncrementalStepRunReason.Cached], harness.StepReasons(VerificationGlueGenerator.RegistrationsStep));
         Assert.Equal(before, GeneratedRegistrations(harness.LastRun));
     }
 
-    /// <summary>
-    /// The message of the registered comparer without its last line, after checking that the
-    /// interceptor gives the same. The last line names the file: the interceptor writes its path from
-    /// the project directory and <c>VerifySyntax</c> writes its name.
-    /// </summary>
-    private static string SameAsIntercepted(string method)
-    {
-        var registered = WithoutLocation(Fail(Registered.Value, method).Message);
-        Assert.Equal(WithoutLocation(Fail(Intercepted.Value, method).Message), registered);
-        return registered;
-    }
-
-    /// <summary>
-    /// What a case does, without the lines that name its file: it passes, it throws, or it records
-    /// failures in its scope. A case that takes an argument gets a tolerance that it exceeds.
-    /// </summary>
-    private static string Outcome(Assembly assembly, string name)
-    {
-        var method = assembly.GetType("Sample.Cases")!.GetMethod(name)!;
-        var scope = VerifyScope.Begin();
-        try
-        {
-            method.Invoke(null, method.GetParameters().Length == 0 ? null : [0.001m]);
-        }
-        catch (TargetInvocationException thrown)
-        {
-            var recorded = Recorded(scope);
-            return "throws " + WithoutLocations(thrown.InnerException!.Message) + (recorded is null ? "" : " and records " + recorded);
-        }
-
-        return Recorded(scope) is { } failures ? "records " + failures : "passes";
-    }
-
-    /// <summary>The failures that closing the scope reports, without the lines that name their file, or null.</summary>
-    private static string? Recorded(VerifyScope scope)
-    {
-        try
-        {
-            scope.Dispose();
-            return null;
-        }
-        catch (VerifyException failure)
-        {
-            return WithoutLocations(failure.Message);
-        }
-    }
-
-    private static string WithoutLocations(string message) =>
-        string.Join("\n", message.Split('\n').Where(line => !line.StartsWith("  at ", StringComparison.Ordinal)));
+    /// <summary>The message of a case that throws, without its last line, which names the file and line.</summary>
+    private static string MessageOf(string method) => WithoutLocation(Fail(Registered.Value, method).Message);
 
     private static string GeneratedRegistrations(GeneratorDriverRunResult result) =>
         result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(RegistrationEmitter.HintName, StringComparison.Ordinal)).ToString();

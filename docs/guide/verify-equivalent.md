@@ -108,7 +108,7 @@ VerifyEquivalent failed: parsed is not equivalent to expected
 
 ## Unordered and Ignore
 
-A third argument changes the comparison for the members it names. `Unordered` compares the items of an array or a list without order. `Ignore` skips a member. Each takes a lambda that names the member by a chain of member accesses, such as `x => x.Customer.Address`, and `x => x` names the value itself for `Unordered`. The generator reads the lambdas from the call and writes them into the comparer, so the member lambdas never run:
+A third argument changes the comparison for the members it names. `Unordered` compares the items of an array or a list without order. `Ignore` skips a member. Each takes a lambda that names the member by a chain of member accesses, such as `x => x.Customer.Address`, and `x => x` names the value itself for `Unordered`. The options lambda runs once before the comparison and records each option. Each option reads its member from the source text of its lambda, which the compiler passes, so the member lambdas never run. The comparer that the generator registered for the type asks the recorded options at each member:
 
 <!-- snippet: verify-equivalent-options -->
 <a id='snippet-verify-equivalent-options'></a>
@@ -184,7 +184,7 @@ VerifyEquivalent failed: order is not equivalent to expected
 ```
 <!-- endMessage -->
 
-The options lambda runs once before the comparison to read the value of each tolerance, so the tolerance can be any expression, such as a variable. The member lambdas still never run. A `DateTime` compares its ticks and ignores its `Kind`. A `DateTimeOffset` compares the instant, so two values with different offsets for the same instant are equal.
+The options lambda runs once before the comparison to record each option with its tolerance, so the tolerance can be any expression, such as a variable. The member lambdas still never run. A `DateTime` compares its ticks and ignores its `Kind`. A `DateTimeOffset` compares the instant, so two values with different offsets for the same instant are equal.
 
 ## Dictionaries and sets
 
@@ -289,7 +289,7 @@ With no open scope, `CheckEquivalent` throws at once, as `VerifyEquivalent` does
 
 ## Without the generator
 
-Without the generator, `VerifyEquivalent` and `CheckEquivalent` compare the two values with `Equals`, and the options do not run. A record then still compares member by member, but a class compares by reference, and so does a list. The message gives both values and says that the generator did not run.
+Without the generator, `VerifyEquivalent` and `CheckEquivalent` compare the two values with `Equals`, and the options do not run. A record then still compares member by member, but a class compares by reference, and so does a list. The message gives both values and says that the generator registered no comparer for these types. A type that the generated code cannot name, such as a private nested type, compares the same way with the generator, and the build reports it as [VG0011](../diagnostics/VG0011.md).
 
 Two values of different types compare with `object.Equals`, also when one converts to the other. A call such as `VerifyEquivalent(1, 1L)` binds to the overload with two types, so without the generator it fails with `expected 1, found 1`. Before the overload with two types existed, that call converted both values to `long` and passed. A value of another type, such as an anonymous object, is not equal unless its type defines `Equals` for the other type. With the generator, both calls compare as described above.
 

@@ -83,13 +83,9 @@ The package gives the best message each call site allows. Tier 3 is on by defaul
 
 Tier 2 was one interceptor for each `Verify`, `Check`, `Throws`, `Single`, `Is`, `NotNull` and `Fail` call, which added a line for the shape of the condition, such as `x can not be null`, and the path from the project directory. The owner replaced it with caller info on 2026-12-03. One interceptor per call was the largest cost of a cold build with tier 3 off, as [Performance](#performance) shows. The generator now writes none for these calls. The library method runs and reports the text, the file name and the line that the compiler passes it. [The messages page](../guide/messages.md#what-replaced-the-tier-2-shapes) gives the message that replaced each shape.
 
-The generator still writes an interceptor for three kinds of call. Each is written with `[InterceptsLocation(1, data)]`, where `data` comes from `SemanticModel.GetInterceptableLocation`:
+A `VerifyEquivalent` or `CheckEquivalent` call gets no interceptor either. The generator writes one comparer for each pair of compared types, which reads the options of the call at run time by member path, and a `[ModuleInitializer]` that registers each one with `EquivalenceComparers`. The library method finds the comparer by the types of its two values, and compares with `Equals` when none is registered. It reports the file and line that the compiler passes it, or that the call passes itself. Until 2026-12-06 each call also had an interceptor that sent it to a comparer written for the options of that call. The cold-build benchmark measured the change in [the pull request that removed them](#no-equivalence-interceptors).
 
-- A `VerifyEquivalent` or `CheckEquivalent` call, which the interceptor sends to the comparer written for its type. Without it the call compares with `Equals`. The comparers move to a lookup by type when the fluent checks need them, as [fluent-checks.md](fluent-checks.md#not-in-the-first-set) says. The generator also writes one comparer for each pair of compared types, which reads the options of the call at run time by member path, and a `[ModuleInitializer]` that registers each one with `EquivalenceComparers`. A call that passes its own line, which gets no interceptor, compares with the registered comparer. The interceptors go when every call uses the registered comparers.
-- A call of a `[VerifyHelper]` method, which the interceptor wraps in `VerifyHelperCall.Enter` with the call's path and line. A failure inside the helper then names each line that called it. This is one interceptor for each call of a helper, not for each check. The design that needs none is the helper that takes `[CallerFilePath]` and `[CallerLineNumber]` and calls `VerifyHelperCall.Enter` itself, as [fluent-checks.md](fluent-checks.md#custom-checks) describes. That asks each helper author to change the helper's signature, so the interceptor stays until the fluent checks ship.
-- A direct call of a method that tier 3 rewrites, which the interceptor sends to the copy.
-
-A `VerifyEquivalent` call inside a method gets no interceptor when tier 3 is enabled, `WillRewrite` is true for the method, and its attribute carries `[VerifyRewrite]`. The runner always calls that method's copy, so an interceptor on the original body would never run.
+The generator still writes an interceptor for one kind of call, with `[InterceptsLocation(1, data)]`, where `data` comes from `SemanticModel.GetInterceptableLocation`: a call of a `[VerifyHelper]` method, which the interceptor wraps in `VerifyHelperCall.Enter` with the call's path and line. A failure inside the helper then names each line that called it. This is one interceptor for each call of a helper, not for each check. The design that needs none is the helper that takes `[CallerFilePath]` and `[CallerLineNumber]` and calls `VerifyHelperCall.Enter` itself, as [fluent-checks.md](fluent-checks.md#custom-checks) describes. That asks each helper author to change the helper's signature, so the interceptor stays until the fluent checks ship.
 
 The package's `buildTransitive/VerificationGlue.props` adds `VerificationGlue.Generated` to `InterceptorsNamespaces`. Without it the build fails with CS9137. Props in `build/` do not reach a project that gets this package through `VerificationGlue.Tests`, so this file is in `buildTransitive/`.
 
@@ -212,7 +208,7 @@ The generator has three independent pipelines. Neither model holds a Roslyn obje
 
 | Pipeline | Discovered with | Model | Output |
 |---|---|---|---|
-| Equivalence calls | `CreateSyntaxProvider` on invocations named `VerifyEquivalent` or `CheckEquivalent`, then a semantic check of the target | `CallModel`: file path, line, interceptable location data, the comparer of the call's type, and the `Registration` of its pair of types, which holds no location | One file per source file holding its interceptors, one file of comparers, and one file of registered comparers that does not change when a call moves |
+| Equivalence calls | `CreateSyntaxProvider` on invocations named `VerifyEquivalent` or `CheckEquivalent`, then a semantic check of the target | `Registration`: the comparer of the call's pair of types, which holds no location | One file of registered comparers, which does not change when a call moves |
 | Methods | `ForAttributeWithMetadataName` on `[Verify]`, plus a second provider for attributes marked `[VerifyRewrite]` | `VerifyMethodModel`: containing type chain, signature, body statements (text, line, and for `Verify` statements a capture tree of `ITypeDefinition` and texts) | One file per rewritten method |
 | Redirects | `CreateSyntaxProvider` on invocations whose name matches a rewritten method, then a semantic check of the target | The call's file path, interceptable location data, and the copy it calls | One file per source file holding all its redirects |
 
@@ -299,6 +295,21 @@ The build with the generator on writes what the build with tier 3 off wrote: the
 | This change | 61.1 |
 
 The two generators cost the same within the noise of the machine, so the CI figure for tier 3 off, 47.9 s at 100,000 calls with a ratio of 2.15, stands for the build with the generator on. The budget keeps the rule of 50% above that figure: at most 72 s added at 100,000 calls and a ratio of 3.2. The tier 3 limits of 120 s and 7.0 are gone, so 72 s and 3.2 is now the highest limit the job allows.
+
+### No equivalence interceptors
+
+On 2026-12-06 the generator stopped writing an interceptor and a comparer for each `VerifyEquivalent` and `CheckEquivalent` call. It writes one comparer for each pair of compared types and a `[ModuleInitializer]` that registers them. The benchmark now fails when the build with the generator on has an equivalence interceptor, or an assembly without that module initializer and its comparers.
+
+The change was measured with `--tests 2000`, which writes 22,000 calls, 2,000 of them `VerifyEquivalent`, in three assemblies. The generator of main at `b3b6905` and the generator of this change ran one after the other, in two rounds, on a Mac that other builds shared. Each figure is the median of three cold builds:
+
+| Round | Generator | Generator off, seconds | Generator on, seconds | Added seconds at 100,000 calls | Ratio to generator off | Interceptors | Registered comparers |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | Main | 37.7 | 68.5 | 139.9 | 1.82 | 2,000 | 0 |
+| 1 | This change | 24.3 | 64.5 | 182.7 | 2.65 | 0 | 15 |
+| 2 | Main | 12.8 | 51.6 | 176.2 | 4.02 | 2,000 | 0 |
+| 2 | This change | 13.6 | 29.3 | 71.5 | 2.16 | 0 | 15 |
+
+The build without the generator took from 12.8 s to 37.7 s, so the load of the machine decides most of each figure. In round 2 the two builds without the generator took about the same time, and the generator of this change added 15.7 s where main added 38.8 s. The `cold-build` CI job gives the figure that the budget compares.
 
 ## Documentation
 

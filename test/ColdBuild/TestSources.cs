@@ -7,7 +7,7 @@ namespace ColdBuild;
 /// <summary>
 /// The test files of one benchmark assembly. Each class holds up to ten <c>[VerifyTest]</c> methods.
 /// Each test has <c>callsPerTest</c> fluent checks and one <c>VerifyEquivalent</c> call, so the build
-/// writes interceptors and comparers.
+/// writes comparers and the module initializer that registers them.
 /// </summary>
 public sealed class TestSources(string assemblyName, int tests, int callsPerTest)
 {

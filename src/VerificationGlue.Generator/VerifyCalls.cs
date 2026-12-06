@@ -9,8 +9,6 @@ internal static class VerifyCalls
 {
     public const string PredicateParameter = "predicate";
     public const string OptionsParameter = "options";
-    public const string FileParameter = "file";
-    public const string LineParameter = "line";
 
     /// <summary>The options argument of a <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> call, or null for the overload without options.</summary>
     public static ExpressionSyntax? Options(InvocationExpressionSyntax invocation, IMethodSymbol method) =>
@@ -46,36 +44,11 @@ internal static class VerifyCalls
         };
     }
 
-    /// <summary>
-    /// Whether a call passes its file or line itself, so the compiler does not fill them in. Such a
-    /// call gets no interceptor, so its failure names the location it passed.
-    /// </summary>
-    public static bool PassesLocation(InvocationExpressionSyntax invocation, IMethodSymbol method)
-    {
-        for (var index = 0; index < method.Parameters.Length; index++)
-        {
-            if (method.Parameters[index].Name == FileParameter)
-            {
-                return PassesLocation(invocation, index);
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Whether a call passes its file at <paramref name="filePosition"/>, or its line after it.</summary>
-    public static bool PassesLocation(InvocationExpressionSyntax invocation, int filePosition) =>
-        Argument(invocation, FileParameter, filePosition) is not null || Argument(invocation, LineParameter, filePosition + 1) is not null;
-
     /// <summary>Whether the kind records its failure in the current scope.</summary>
     public static bool IsCheck(CallKind kind) => kind is CallKind.CheckEquivalent;
 
     /// <summary>Whether the kind compares two values with a generated comparer.</summary>
     public static bool IsEquivalent(CallKind kind) => kind is CallKind.VerifyEquivalent or CallKind.CheckEquivalent;
-
-    /// <summary>The argument passed to the parameter named <paramref name="parameter"/>, which is first.</summary>
-    public static ExpressionSyntax? Argument(InvocationExpressionSyntax invocation, string parameter) =>
-        Argument(invocation, parameter, 0);
 
     /// <summary>The argument passed to the parameter named <paramref name="parameter"/> at <paramref name="position"/>.</summary>
     public static ExpressionSyntax? Argument(InvocationExpressionSyntax invocation, string parameter, int position)

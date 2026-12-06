@@ -18,7 +18,6 @@ namespace VerificationGlue;
 /// <typeparam name="T">The type of the expected value. The lambdas name its members.</typeparam>
 public sealed class EquivalenceOptions<T>
 {
-    private readonly List<object?> _tolerances = new();
     private readonly Dictionary<string, object?> _toleranceOf = new(StringComparer.Ordinal);
     private readonly HashSet<string> _ignored = new(StringComparer.Ordinal);
     private readonly HashSet<(string Collection, string Member)> _ignoredOnEach = new();
@@ -28,9 +27,6 @@ public sealed class EquivalenceOptions<T>
     internal EquivalenceOptions()
     {
     }
-
-    /// <summary>The tolerances of the <c>Tolerance</c> calls, in the order they ran.</summary>
-    internal List<object?> Tolerances => _tolerances;
 
     /// <summary>The source text of each member lambda that is not a chain of member accesses on its parameter.</summary>
     internal List<string> Unread => _unread;
@@ -291,7 +287,6 @@ public sealed class EquivalenceOptions<T>
 
     private EquivalenceOptions<T> Add(string? memberExpression, object? tolerance)
     {
-        _tolerances.Add(tolerance);
         if (Read(memberExpression) is { } path)
         {
             _toleranceOf[path] = tolerance;

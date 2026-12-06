@@ -23,8 +23,7 @@ internal enum OptionKind
 /// <param name="Syntax">The lambda that names the member, or for <c>IgnoreEach</c> the array or list.</param>
 /// <param name="ItemSyntax">For <c>IgnoreEach</c>, the lambda that names the member of each item; otherwise null.</param>
 /// <param name="Method">For <c>Tolerance</c>, the overload that the call binds to; otherwise null.</param>
-/// <param name="ToleranceIndex">For <c>Tolerance</c>, its position among the <c>Tolerance</c> calls of the lambda.</param>
-internal sealed record EquivalenceOption(OptionKind Kind, string[] Path, SyntaxNode Syntax, SyntaxNode? ItemSyntax = null, IMethodSymbol? Method = null, int ToleranceIndex = -1)
+internal sealed record EquivalenceOption(OptionKind Kind, string[] Path, SyntaxNode Syntax, SyntaxNode? ItemSyntax = null, IMethodSymbol? Method = null)
 {
     public const string EachItem = "[*]";
 
@@ -48,7 +47,7 @@ internal sealed record OptionProblem(SyntaxNode Syntax, string Reason);
 /// Reads the options of a <c>VerifyEquivalent</c> call from its source: a lambda such as
 /// <c>o =&gt; o.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id).IgnoreEach(x =&gt; x.Lines, line =&gt; line.Id).Tolerance(x =&gt; x.Total, 0.01m)</c>,
 /// whose member lambdas are chains of member accesses on their parameter. The value of a tolerance is
-/// read at run time, so only its position is read here.
+/// read at run time, so it is not read here.
 /// </summary>
 internal static class EquivalenceOptionReader
 {
@@ -90,7 +89,6 @@ internal static class EquivalenceOptionReader
             return options;
         }
 
-        var tolerances = 0;
         for (var index = calls.Count - 1; index >= 0; index--)
         {
             var (name, arguments, method) = calls[index];
@@ -101,15 +99,13 @@ internal static class EquivalenceOptionReader
                 problems.Add(new OptionProblem(member, name == "Ignore" && EachHint(member) is { } hint ? NotChain + ". " + hint : NotChain));
             }
 
-            // Each Tolerance call adds its value at run time, so a call with a problem still takes a position.
             if (name == "Tolerance")
             {
                 if (path is not null)
                 {
-                    options.Add(new EquivalenceOption(OptionKind.Tolerance, path.ToArray(), member, Method: method, ToleranceIndex: tolerances));
+                    options.Add(new EquivalenceOption(OptionKind.Tolerance, path.ToArray(), member, Method: method));
                 }
 
-                tolerances++;
                 continue;
             }
 

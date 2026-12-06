@@ -45,22 +45,10 @@ internal static class GeneratorHarness
     }
 
     /// <summary>Generates, compiles and loads the sources. Fails on any compile warning or error.</summary>
-    public static Assembly Load(params (string Path, string Text)[] sources) => LoadWithout(null, sources);
-
-    /// <summary>
-    /// Generates, compiles and loads the sources, leaving out each generated file whose path ends with
-    /// <paramref name="suffix"/>. Fails on any compile warning or error.
-    /// </summary>
-    public static Assembly LoadWithout(string? suffix, params (string Path, string Text)[] sources)
+    public static Assembly Load(params (string Path, string Text)[] sources)
     {
-        var compilation = Compilation(sources);
-        var result = Generate(compilation, new VerificationGlueGenerator(), out var output);
+        var result = Generate(Compilation(sources), new VerificationGlueGenerator(), out var output);
         Assert.Empty(result.Diagnostics);
-        if (suffix is not null)
-        {
-            output = output.RemoveSyntaxTrees(output.SyntaxTrees.Where(tree => !compilation.SyntaxTrees.Contains(tree) && tree.FilePath.EndsWith(suffix, StringComparison.Ordinal)));
-        }
-
         using var stream = new MemoryStream();
         var emitted = output.Emit(stream);
         var problems = emitted.Diagnostics.Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning).ToList();

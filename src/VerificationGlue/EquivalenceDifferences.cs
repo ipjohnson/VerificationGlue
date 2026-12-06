@@ -21,7 +21,6 @@ public sealed class EquivalenceDifferences
     private readonly List<Frame> _frames = new();
     private readonly EquivalenceDifferences? _outer;
     private readonly int _depth;
-    private readonly List<object?>? _tolerances;
     private HashSet<Pair>? _seen;
 
     /// <summary>Creates an empty list of differences.</summary>
@@ -33,21 +32,6 @@ public sealed class EquivalenceDifferences
     {
         _outer = outer;
         _depth = outer._depth + outer._frames.Count;
-    }
-
-    private EquivalenceDifferences(List<object?> tolerances) => _tolerances = tolerances;
-
-    /// <summary>
-    /// Creates an empty list of differences for a call whose options set a tolerance. It runs
-    /// <paramref name="options"/> once to read the value of each tolerance.
-    /// </summary>
-    /// <typeparam name="T">The type of the expected value.</typeparam>
-    /// <param name="options">The options argument of the call.</param>
-    public static EquivalenceDifferences Of<T>(Func<EquivalenceOptions<T>, EquivalenceOptions<T>> options)
-    {
-        var recorded = new EquivalenceOptions<T>();
-        options(recorded);
-        return new EquivalenceDifferences(recorded.Tolerances);
     }
 
     /// <summary>The number of differences found.</summary>
@@ -105,20 +89,6 @@ public sealed class EquivalenceDifferences
     /// <param name="expected">The value of the member in the expected value.</param>
     public void NoMember<T>(string path, string member, T expected) =>
         Add(Path(path, member), "expected " + ValueFormat.Format(expected) + ", found no member");
-
-    /// <summary>The value of the tolerance at <paramref name="index"/>, in the order the options lambda set them.</summary>
-    /// <typeparam name="T">The type of the tolerance.</typeparam>
-    /// <param name="index">The position of the <c>Tolerance</c> call among the calls in the options lambda.</param>
-    public T Tolerance<T>(int index)
-    {
-        var owner = this;
-        while (owner._outer is not null)
-        {
-            owner = owner._outer;
-        }
-
-        return owner._tolerances?[index] is T value ? value : throw new InvalidOperationException("A tolerance of a VerifyEquivalent option is null.");
-    }
 
     /// <summary>Records a difference when two numbers differ by more than <paramref name="tolerance"/>.</summary>
     /// <typeparam name="T">The number type.</typeparam>

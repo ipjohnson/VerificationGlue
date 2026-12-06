@@ -15,11 +15,9 @@ namespace VerificationGlue.Generator;
 /// <c>Equals</c>: primitives, strings, enums, a type that implements <c>IEquatable&lt;T&gt;</c> and
 /// is not a record, any other collection, an interface, a type in a
 /// <c>System</c> or <c>Microsoft</c> namespace, a type with no member to walk, and a type the
-/// generated code cannot name. An <c>Ignore</c> option leaves a member out, an <c>IgnoreEach</c>
-/// option leaves a member of each item of an array or a list out, an <c>Unordered</c>
-/// option compares the items of an array or a list without order, and a <c>Tolerance</c> option
-/// compares a number or a date within a tolerance. A type below an option gets its
-/// own comparer, keyed by the options that reach it, so calls and paths without the option keep the shared one.
+/// generated code cannot name. The comparer reads the options of each call at run time. Here the
+/// options are read to report each one that the comparer does not apply, and to leave out the members
+/// that an <c>Ignore</c> or <c>IgnoreEach</c> option names when listing the types the comparer cannot walk.
 /// <para>
 /// A call with two types compares a pair of types. When the two are the same type, or one converts
 /// to the other, they compare as that type. Otherwise a pair of classes, structs or anonymous types
@@ -55,49 +53,6 @@ internal sealed class EquivalenceBuilder
         Sets,
         Dictionaries,
         Equals,
-    }
-
-    /// <summary>
-    /// The comparer of a <c>VerifyEquivalent</c> call. <paramref name="options"/> is the options
-    /// argument of the overload that takes one, read with <paramref name="model"/>. An option that
-    /// <see cref="Problems"/> reports is left out.
-    /// </summary>
-    public static EquivalenceModel Build(IMethodSymbol method, Compilation compilation, ExpressionSyntax? options = null, SemanticModel? model = null)
-    {
-        var builder = new EquivalenceBuilder(compilation);
-        var (actual, expected) = Compared(method);
-        var applied = model is null ? new List<PathOption>() : builder.Applied(actual, expected, options, model, new List<OptionProblem>());
-        var root = builder.Root(method, applied);
-        var (shape, common) = builder.ShapeOf(actual, expected);
-        var nameable = builder.Nameable(actual) && builder.Nameable(expected);
-
-        // A call with two types and no comparer keeps the types it can name, so EqualsDifferences
-        // compares the values as the type they convert to.
-        var generic = !nameable || (root is null && method.TypeArguments.Length == 1);
-        var shown = generic ? method.OriginalDefinition : method;
-        string? optionsType = null;
-        string? entryOptionsType = null;
-        if (method.Parameters.Length > 2 && method.Parameters[2].Name == VerifyCalls.OptionsParameter)
-        {
-            optionsType = shown.Parameters[2].Type.ToDisplayString(TypeNames.Format);
-            if (builder.Nameable(expected))
-            {
-                entryOptionsType = method.Parameters[2].Type.ToDisplayString(TypeNames.Format);
-            }
-        }
-
-        return new EquivalenceModel(
-            method.TypeArguments.Length,
-            shown.Parameters[0].Type.ToDisplayString(TypeNames.Format),
-            shown.Parameters[1].Type.ToDisplayString(TypeNames.Format),
-            generic,
-            root,
-            new EquatableArray<ComparedType>(builder._types.Where(type => type is not null).Select(type => type!).ToArray()),
-            new EquatableArray<string>(builder._helpers.Values.ToArray()),
-            optionsType,
-            root is not null && applied.Any(option => option.Kind == OptionKind.Tolerance),
-            entryOptionsType,
-            nameable && shape is Shape.Same or Shape.Converted ? common.ToDisplayString(KeyFormat) : "object");
     }
 
     /// <summary>
@@ -143,7 +98,7 @@ internal sealed class EquivalenceBuilder
     {
         var problems = new List<OptionProblem>();
         var (actual, expected) = Compared(method);
-        new EquivalenceBuilder(compilation).Applied(actual, expected, options, model, problems);
+        new EquivalenceBuilder(compilation).Ignored(actual, expected, options, model, problems);
         return problems;
     }
 
@@ -155,8 +110,7 @@ internal sealed class EquivalenceBuilder
     {
         var builder = new EquivalenceBuilder(compilation);
         var (actual, expected) = Compared(method);
-        var applied = builder.Applied(actual, expected, options, model, new List<OptionProblem>());
-        builder.Root(method, applied);
+        builder.Root(method, builder.Ignored(actual, expected, options, model, new List<OptionProblem>()));
         return builder._unwalked;
     }
 
@@ -178,39 +132,41 @@ internal sealed class EquivalenceBuilder
     private static (ITypeSymbol Actual, ITypeSymbol Expected) Compared(IMethodSymbol method) =>
         (method.TypeArguments[0], method.TypeArguments[method.TypeArguments.Length - 1]);
 
-    private string? Root(IMethodSymbol method, IReadOnlyList<PathOption> options)
+    private string? Root(IMethodSymbol method, IReadOnlyList<PathOption> ignored)
     {
         var (actual, expected) = Compared(method);
-        return method.TypeArguments.Length == 1 ? Visit(actual, options) : VisitPair(actual, expected, options).Key;
+        return method.TypeArguments.Length == 1 ? Visit(actual, ignored) : VisitPair(actual, expected, ignored).Key;
     }
 
-    /// <summary>The options that name a member the comparer reads, with a problem added for each other one.</summary>
-    private List<PathOption> Applied(ITypeSymbol actual, ITypeSymbol expected, ExpressionSyntax? options, SemanticModel model, List<OptionProblem> problems)
+    /// <summary>
+    /// The <c>Ignore</c> and <c>IgnoreEach</c> options that name a member the comparer reads, with a
+    /// problem added for each option of any kind that the comparer does not apply.
+    /// </summary>
+    private List<PathOption> Ignored(ITypeSymbol actual, ITypeSymbol expected, ExpressionSyntax? options, SemanticModel model, List<OptionProblem> problems)
     {
-        var applied = new List<PathOption>();
+        var ignored = new List<PathOption>();
         foreach (var option in EquivalenceOptionReader.Read(options, model, problems))
         {
-            if (Resolve(actual, expected, option, out var tolerance) is { } problem)
+            if (Resolve(actual, expected, option) is { } problem)
             {
                 problems.Add(new OptionProblem(problem.InItem ? option.ItemSyntax! : option.Syntax, problem.Reason));
             }
-            else
+            else if (option.Kind == OptionKind.Ignore)
             {
-                applied.Add(new PathOption(option.Kind, option.Path, tolerance));
+                ignored.Add(new PathOption(option.Path));
             }
         }
 
-        return applied;
+        return ignored;
     }
 
     /// <summary>
     /// Null when the comparer of <paramref name="actualRoot"/> and <paramref name="expectedRoot"/> reads
     /// the member that the option names, or the reason it does not, and whether the reason is about
-    /// the member lambda of <c>IgnoreEach</c>. For a <c>Tolerance</c> option it gives how the member compares.
+    /// the member lambda of <c>IgnoreEach</c>.
     /// </summary>
-    private (string Reason, bool InItem)? Resolve(ITypeSymbol actualRoot, ITypeSymbol expectedRoot, EquivalenceOption option, out ComparedTolerance? tolerance)
+    private (string Reason, bool InItem)? Resolve(ITypeSymbol actualRoot, ITypeSymbol expectedRoot, EquivalenceOption option)
     {
-        tolerance = null;
         if (option.Kind is OptionKind.Ignore or OptionKind.Tolerance && option.Path.Length == 0)
         {
             return ($"{option.Kind} needs a member, and the lambda names the value itself", false);
@@ -308,27 +264,24 @@ internal sealed class EquivalenceBuilder
             }
         }
 
-        if (option.Kind == OptionKind.Tolerance)
+        if (option.Kind == OptionKind.Tolerance && Tolerance(actual, expected, option) is { } reason)
         {
-            var (compared, reason) = Tolerance(actual, expected, option);
-            tolerance = compared;
-            return reason is null ? null : (reason, false);
+            return (reason, false);
         }
 
         return null;
     }
 
-    /// <summary>How the member that a <c>Tolerance</c> option names compares, or why it cannot.</summary>
-    private (ComparedTolerance? Tolerance, string? Reason) Tolerance(ITypeSymbol actual, ITypeSymbol expected, EquivalenceOption option)
+    /// <summary>Why the member that a <c>Tolerance</c> option names cannot compare within the tolerance, or null when it can.</summary>
+    private string? Tolerance(ITypeSymbol actual, ITypeSymbol expected, EquivalenceOption option)
     {
         var name = "'" + EquivalenceOption.Display(option.Path, option.Path.Length) + "'";
         var (shape, common) = ShapeOf(actual, expected);
         if (shape is not (Shape.Same or Shape.Converted))
         {
-            return (null, $"{name} has type {Short(expected)}, and Tolerance needs {Holds}");
+            return $"{name} has type {Short(expected)}, and Tolerance needs {Holds}";
         }
 
-        var nullable = common is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T };
         var value = Underlying(common);
         var method = option.Method!;
         if (method.IsGenericMethod)
@@ -336,35 +289,18 @@ internal sealed class EquivalenceBuilder
             var given = Underlying(method.TypeArguments[0]);
             if (!Tolerable(value))
             {
-                return (null, $"{name} has type {Short(common)}, and Tolerance needs {Holds}");
+                return $"{name} has type {Short(common)}, and Tolerance needs {Holds}";
             }
 
-            ITypeSymbol target;
-            if (SymbolEqualityComparer.Default.Equals(given, value) || Converts(given, value))
-            {
-                target = value;
-            }
-            else if (Tolerable(given) && Converts(value, given))
-            {
-                target = given;
-            }
-            else
-            {
-                return (null, $"the tolerance has type {Short(given)} and {name} has type {Short(value)}, and neither converts to the other");
-            }
-
-            var display = target.ToDisplayString(KeyFormat);
-            return (new ComparedTolerance(option.ToleranceIndex, display + (nullable ? "?" : ""), given.ToDisplayString(KeyFormat), display), null);
+            return SymbolEqualityComparer.Default.Equals(given, value) || Converts(given, value) || (Tolerable(given) && Converts(value, given))
+                ? null
+                : $"the tolerance has type {Short(given)} and {name} has type {Short(value)}, and neither converts to the other";
         }
 
         var date = Underlying(((INamedTypeSymbol)method.Parameters[0].Type).TypeArguments[1]);
-        if (!SymbolEqualityComparer.Default.Equals(date, value))
-        {
-            return (null, $"{name} has type {Short(common)}, and this Tolerance overload compares a {Short(date)}");
-        }
-
-        const string TimeSpan = "global::System.TimeSpan";
-        return (new ComparedTolerance(option.ToleranceIndex, date.ToDisplayString(KeyFormat) + (nullable ? "?" : ""), TimeSpan, TimeSpan), null);
+        return SymbolEqualityComparer.Default.Equals(date, value)
+            ? null
+            : $"{name} has type {Short(common)}, and this Tolerance overload compares a {Short(date)}";
     }
 
     /// <summary>
@@ -395,14 +331,13 @@ internal sealed class EquivalenceBuilder
 
     /// <summary>
     /// The key of the comparer for <paramref name="type"/>, or null when it compares with <c>Equals</c>.
-    /// <paramref name="options"/> are the options whose paths start at this type.
+    /// <paramref name="options"/> are the <c>Ignore</c> options whose paths start at this type.
     /// </summary>
     private string? Visit(ITypeSymbol type, IReadOnlyList<PathOption> options)
     {
         if (Sequence(type) is { } sequence)
         {
-            var unordered = options.Any(option => option.Kind == OptionKind.Unordered && option.Path.Length == 0);
-            return VisitItems(sequence.Parameter, sequence.Item, sequence.Count, unordered, ItemOptions(options));
+            return VisitItems(sequence.Parameter, sequence.Item, sequence.Count, ItemOptions(options));
         }
 
         if (Dictionary(type) is { } dictionary)
@@ -412,7 +347,7 @@ internal sealed class EquivalenceBuilder
 
         if (Set(type) is { } set)
         {
-            return VisitItems(set, set.TypeArguments[0], "Count", unordered: true, [], isSet: true);
+            return VisitItems(set, set.TypeArguments[0], "Count", [], isSet: true);
         }
 
         if (type is not INamedTypeSymbol named || !Walks(named))
@@ -443,18 +378,12 @@ internal sealed class EquivalenceBuilder
         foreach (var (member, memberType) in Members(named))
         {
             walked++;
-            if (below.Any(option => option.Kind == OptionKind.Ignore && option.Path.Length == 1 && option.Path[0] == member.Name))
+            if (below.Any(option => option.Path.Length == 1 && option.Path[0] == member.Name))
             {
                 continue;
             }
 
             var access = Access(member.Name);
-            if (ToleranceOf(below, member.Name) is { } tolerance)
-            {
-                members.Add(new ComparedMember(member.Name, access, null, false, Tolerance: tolerance));
-                continue;
-            }
-
             var (memberKey, isNullable) = Compared(memberType, Below(below, member.Name));
             members.Add(new ComparedMember(member.Name, access, memberKey, isNullable, Near: memberKey is null ? NearOf(memberType, memberType) : null));
         }
@@ -473,7 +402,7 @@ internal sealed class EquivalenceBuilder
             return null;
         }
 
-        _types[index] = new ComparedType(key, name, named.IsReferenceType, new EquatableArray<ComparedMember>(members.ToArray()), HasOptions: signature.Length > 0);
+        _types[index] = new ComparedType(key, name, named.IsReferenceType, new EquatableArray<ComparedMember>(members.ToArray()));
         return key;
     }
 
@@ -500,15 +429,14 @@ internal sealed class EquivalenceBuilder
             {
                 var actualItems = Sequence(actual, pair: true)!.Value;
                 var expectedItems = Sequence(expected, pair: true)!.Value;
-                var unordered = options.Any(option => option.Kind == OptionKind.Unordered && option.Path.Length == 0);
-                return new PairResult(VisitPairItems(actualItems.Parameter, actualItems.Item, actualItems.Count, expectedItems.Parameter, expectedItems.Item, expectedItems.Count, unordered, ItemOptions(options), isSet: false), false, null, null, true);
+                return new PairResult(VisitPairItems(actualItems.Parameter, actualItems.Item, actualItems.Count, expectedItems.Parameter, expectedItems.Item, expectedItems.Count, ItemOptions(options), isSet: false), false, null, null, true);
             }
 
             case Shape.Sets:
             {
                 var actualSet = Set(actual, pair: true)!;
                 var expectedSet = Set(expected, pair: true)!;
-                return new PairResult(VisitPairItems(actualSet, actualSet.TypeArguments[0], "Count", expectedSet, expectedSet.TypeArguments[0], "Count", true, [], isSet: true), false, null, null, true);
+                return new PairResult(VisitPairItems(actualSet, actualSet.TypeArguments[0], "Count", expectedSet, expectedSet.TypeArguments[0], "Count", [], isSet: true), false, null, null, true);
             }
 
             case Shape.Dictionaries:
@@ -563,7 +491,7 @@ internal sealed class EquivalenceBuilder
         var members = new List<ComparedMember>();
         foreach (var (member, memberType) in Members(expected))
         {
-            if (below.Any(option => option.Kind == OptionKind.Ignore && option.Path.Length == 1 && option.Path[0] == member.Name))
+            if (below.Any(option => option.Path.Length == 1 && option.Path[0] == member.Name))
             {
                 continue;
             }
@@ -572,12 +500,6 @@ internal sealed class EquivalenceBuilder
             if (!actualMembers.TryGetValue(member.Name, out var actualType))
             {
                 members.Add(new ComparedMember(member.Name, access, null, false, Missing: true));
-                continue;
-            }
-
-            if (ToleranceOf(below, member.Name) is { } tolerance)
-            {
-                members.Add(new ComparedMember(member.Name, access, null, false, Tolerance: tolerance));
                 continue;
             }
 
@@ -590,7 +512,6 @@ internal sealed class EquivalenceBuilder
             ParameterName(actual),
             actual.IsReferenceType || expected.IsReferenceType,
             new EquatableArray<ComparedMember>(members.ToArray()),
-            HasOptions: true,
             ExpectedName: ParameterName(expected),
             ActualExample: ExampleOf(actual),
             ExpectedExample: ExampleOf(expected));
@@ -598,11 +519,11 @@ internal sealed class EquivalenceBuilder
     }
 
     /// <summary>The key of the comparer that compares the items of two different array, list or set types.</summary>
-    private string VisitPairItems(ITypeSymbol actual, ITypeSymbol actualItem, string actualCount, ITypeSymbol expected, ITypeSymbol expectedItem, string expectedCount, bool unordered, IReadOnlyList<PathOption> itemOptions, bool isSet)
+    private string VisitPairItems(ITypeSymbol actual, ITypeSymbol actualItem, string actualCount, ITypeSymbol expected, ITypeSymbol expectedItem, string expectedCount, IReadOnlyList<PathOption> itemOptions, bool isSet)
     {
         var signature = Signature(itemOptions);
-        var simpleName = SimpleName(actualItem) + SimpleName(expectedItem) + (isSet ? "Sets" : "Items" + (unordered ? "Unordered" : ""));
-        var fullName = actual.ToDisplayString(KeyFormat) + "~" + expected.ToDisplayString(KeyFormat) + (unordered && !isSet ? "|unordered" : "") + (signature.Length == 0 ? "" : "|" + signature);
+        var simpleName = SimpleName(actualItem) + SimpleName(expectedItem) + (isSet ? "Sets" : "Items");
+        var fullName = actual.ToDisplayString(KeyFormat) + "~" + expected.ToDisplayString(KeyFormat) + (signature.Length == 0 ? "" : "|" + signature);
         var key = Key(simpleName + (signature.Length == 0 ? "" : "Options"), fullName);
         if (_indexes.ContainsKey(key))
         {
@@ -619,8 +540,7 @@ internal sealed class EquivalenceBuilder
             ParameterName(actual),
             true,
             new EquatableArray<ComparedMember>([]),
-            new ComparedItems(actualCount, compared.Key, compared.Nullable, unordered, isSet, expectedCount, compared.EqualType, compared.Pair, compared.SameType),
-            HasOptions: true,
+            new ComparedItems(actualCount, compared.Key, compared.Nullable, isSet, expectedCount, compared.EqualType, compared.Pair, compared.SameType),
             ExpectedName: ParameterName(expected),
             ActualExample: ExampleOf(actual),
             ExpectedExample: ExampleOf(expected));
@@ -647,7 +567,6 @@ internal sealed class EquivalenceBuilder
             true,
             new EquatableArray<ComparedMember>([]),
             Entries: new ComparedEntries(compared.Key, compared.Nullable, compared.EqualType),
-            HasOptions: true,
             ExpectedName: ParameterName(expected),
             ActualExample: ExampleOf(actual),
             ExpectedExample: ExampleOf(expected));
@@ -719,14 +638,7 @@ internal sealed class EquivalenceBuilder
 
     /// <summary>The options as text for a comparer key, the same for the same options in any order.</summary>
     private static string Signature(IEnumerable<PathOption> options) =>
-        string.Join("|", options.Select(option => Prefix(option) + string.Join(".", option.Path)).Distinct().OrderBy(text => text, System.StringComparer.Ordinal));
-
-    private static string Prefix(PathOption option) => option.Kind switch
-    {
-        OptionKind.Ignore => "I:",
-        OptionKind.Unordered => "U:",
-        _ => "T" + option.Tolerance!.Index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":",
-    };
+        string.Join("|", options.Select(option => string.Join(".", option.Path)).Distinct().OrderBy(text => text, System.StringComparer.Ordinal));
 
     /// <summary>The options below the item type of an array or a list, without the item step.</summary>
     private static List<PathOption> ItemOptions(IReadOnlyList<PathOption> options) =>
@@ -738,9 +650,6 @@ internal sealed class EquivalenceBuilder
     /// <summary>The options below the member <paramref name="name"/>, without the member step.</summary>
     private static List<PathOption> Below(IEnumerable<PathOption> options, string name) =>
         options.Where(option => option.Path[0] == name).Select(option => option with { Path = option.Path.Skip(1).ToArray() }).ToList();
-
-    private static ComparedTolerance? ToleranceOf(IEnumerable<PathOption> options, string name) =>
-        options.Where(option => option.Kind == OptionKind.Tolerance && option.Path.Length == 1 && option.Path[0] == name).Select(option => option.Tolerance).LastOrDefault();
 
     private static string Access(string name) => SyntaxFacts.GetKeywordKind(name) == SyntaxKind.None ? name : "@" + name;
 
@@ -772,17 +681,15 @@ internal sealed class EquivalenceBuilder
             : (Visit(type, options), false);
 
     /// <summary>
-    /// The key of the comparer that compares the items of an array or a list, in order unless
-    /// <paramref name="unordered"/> is true, or of a set, which <paramref name="isSet"/> marks.
-    /// <paramref name="itemOptions"/> are the options whose paths start at the item type.
+    /// The key of the comparer that compares the items of an array or a list, or of a set, which
+    /// <paramref name="isSet"/> marks. <paramref name="itemOptions"/> are the options whose paths start at the item type.
     /// </summary>
-    private string VisitItems(ITypeSymbol parameter, ITypeSymbol item, string count, bool unordered, IReadOnlyList<PathOption> itemOptions, bool isSet = false)
+    private string VisitItems(ITypeSymbol parameter, ITypeSymbol item, string count, IReadOnlyList<PathOption> itemOptions, bool isSet = false)
     {
         var name = parameter.ToDisplayString(KeyFormat);
-        var simpleName = (item.Name.Length == 0 ? "Item" : item.Name) + (isSet ? "Set" : (parameter is IArrayTypeSymbol ? "Array" : "List") + (unordered ? "Unordered" : ""));
-        var fullName = unordered && !isSet ? name + "|unordered" : name;
+        var simpleName = (item.Name.Length == 0 ? "Item" : item.Name) + (isSet ? "Set" : parameter is IArrayTypeSymbol ? "Array" : "List");
         var signature = Signature(itemOptions);
-        var key = signature.Length == 0 ? Key(simpleName, fullName) : Key(simpleName + "Options", fullName + "|" + signature);
+        var key = signature.Length == 0 ? Key(simpleName, name) : Key(simpleName + "Options", name + "|" + signature);
         if (_indexes.ContainsKey(key))
         {
             return key;
@@ -798,8 +705,7 @@ internal sealed class EquivalenceBuilder
             name,
             true,
             new EquatableArray<ComparedMember>([]),
-            new ComparedItems(count, itemKey, isNullable, unordered, isSet),
-            HasOptions: signature.Length > 0);
+            new ComparedItems(count, itemKey, isNullable, isSet));
         return key;
     }
 
@@ -823,8 +729,8 @@ internal sealed class EquivalenceBuilder
         return key;
     }
 
-    /// <summary>An option whose path starts at the type being visited.</summary>
-    private sealed record PathOption(OptionKind Kind, string[] Path, ComparedTolerance? Tolerance = null);
+    /// <summary>An <c>Ignore</c> or <c>IgnoreEach</c> option whose path starts at the type being visited.</summary>
+    private sealed record PathOption(string[] Path);
 
     /// <summary>
     /// How one member, item or value of a pair compares: the comparer key or null, whether it is a
@@ -1028,7 +934,7 @@ internal sealed class EquivalenceBuilder
         return outer is { Name: "System" or "Microsoft" };
     }
 
-    /// <summary>Whether code in the generated <c>Equivalence</c> class can name the type.</summary>
+    /// <summary>Whether code in the generated <c>EquivalenceRegistrations</c> class can name the type.</summary>
     private bool Nameable(ITypeSymbol type) => type switch
     {
         IArrayTypeSymbol array => Nameable(array.ElementType),

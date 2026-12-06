@@ -88,10 +88,10 @@ public class EquivalenceComparerSpecs
         Assert.Equal(
             "VerifyEquivalent failed: actual is not equivalent to new Unregistered(2)\n" +
             "  expected Unregistered { X = 2 }, found Unregistered { X = 1 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + At(42),
+            "  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + At(42),
             failure.Message);
         Assert.StartsWith("VerifyEquivalent failed: Sample() is not equivalent to new InvoiceRow(1, 30m)\n  expected InvoiceRow", pair.Message);
-        Assert.EndsWith("\n  compared with Equals, because the VerificationGlue generator did not run" + At(43), pair.Message);
+        Assert.EndsWith("\n  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + At(43), pair.Message);
     }
 
     [VerifyTest]

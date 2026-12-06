@@ -307,13 +307,13 @@ public static class VerifyFailure
         return path!.Substring(path.LastIndexOfAny(new[] { '/', '\\' }) + 1);
     }
 
-    /// <summary>Throws when a generated <c>VerifyEquivalent</c> comparer found any difference.</summary>
+    /// <summary>Throws when a registered <c>VerifyEquivalent</c> comparer found any difference.</summary>
     /// <param name="differences">The differences the comparer found.</param>
     /// <param name="actualExpression">The source text of the actual value.</param>
     /// <param name="expectedExpression">The source text of the expected value.</param>
     /// <param name="file">The file of the call, or null.</param>
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
-    public static void Equivalent(EquivalenceDifferences differences, string? actualExpression, string? expectedExpression, string? file, int line)
+    private static void Equivalent(EquivalenceDifferences differences, string? actualExpression, string? expectedExpression, string? file, int line)
     {
         CheckReports.Ran(file, line);
         if (differences.Count > 0)
@@ -323,7 +323,7 @@ public static class VerifyFailure
     }
 
     /// <summary>
-    /// Records the failure of a <c>CheckEquivalent</c> call whose generated comparer found any
+    /// Records the failure of a <c>CheckEquivalent</c> call whose registered comparer found any
     /// difference in the current <see cref="VerifyScope"/>, or throws it when no scope is open.
     /// </summary>
     /// <param name="differences">The differences the comparer found.</param>
@@ -331,7 +331,7 @@ public static class VerifyFailure
     /// <param name="expectedExpression">The source text of the expected value.</param>
     /// <param name="file">The file of the call, or null.</param>
     /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
-    public static void CheckEquivalent(EquivalenceDifferences differences, string? actualExpression, string? expectedExpression, string? file, int line)
+    private static void CheckEquivalent(EquivalenceDifferences differences, string? actualExpression, string? expectedExpression, string? file, int line)
     {
         CheckReports.Ran(file, line);
         if (differences.Count > 0)
@@ -342,12 +342,12 @@ public static class VerifyFailure
 
     /// <summary>
     /// The differences of two values that compare with <see cref="EqualityComparer{T}.Default"/>, for
-    /// a call whose type the generated code cannot name or does not walk, such as a private nested type.
+    /// a pair of types with no registered comparer, such as a private nested type.
     /// </summary>
     /// <typeparam name="T">The type of the values.</typeparam>
     /// <param name="actual">The actual value.</param>
     /// <param name="expected">The expected value.</param>
-    public static EquivalenceDifferences EqualsDifferences<T>(T actual, T expected)
+    private static EquivalenceDifferences EqualsDifferences<T>(T actual, T expected)
     {
         var differences = new EquivalenceDifferences();
         differences.Equal("", "", actual, expected);
@@ -458,7 +458,7 @@ public static class VerifyFailure
             return;
         }
 
-        var failure = NotEquivalent(kind, differences, actualExpression, expectedExpression, "compared with Equals, because the VerificationGlue generator did not run", file, line);
+        var failure = NotEquivalent(kind, differences, actualExpression, expectedExpression, "compared with Equals, because the VerificationGlue generator registered no comparer for these types", file, line);
         if (kind == "CheckEquivalent")
         {
             VerifyScope.Report(failure);
