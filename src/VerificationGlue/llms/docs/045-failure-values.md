@@ -1,0 +1,1 @@
+- [How a failure gets its values](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/failure-values.md): where the text, the file, the line and both values of a failed check come from, and what the failure record adds.

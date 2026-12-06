@@ -18,20 +18,22 @@ public sealed record Run(Configuration Configuration, int Repeat, IReadOnlyList<
     public double TotalSeconds => AssemblySeconds.Sum();
 }
 
+/// <summary>What the generator put into the built assemblies, read from their metadata.</summary>
+public sealed record GeneratedCounts(int Interceptors);
+
 public sealed record ConfigurationResult(
     Configuration Configuration,
     double MedianSeconds,
     double AddedSeconds,
     double AddedSecondsAt100000Calls,
     double RatioToGeneratorOff,
-    int Interceptors);
+    GeneratedCounts Generated);
 
 public sealed class Report
 {
     public const int ReferenceCalls = 100_000;
 
-    /// <param name="interceptors">The interceptors in the assemblies of each configuration's last build, read from their metadata.</param>
-    public Report(int assemblies, int tests, int calls, int equivalentCalls, IReadOnlyList<Run> runs, IReadOnlyDictionary<Configuration, int> interceptors, string environment)
+    public Report(int assemblies, int tests, int calls, int equivalentCalls, IReadOnlyList<Run> runs, IReadOnlyDictionary<Configuration, GeneratedCounts> generated, string environment)
     {
         Assemblies = assemblies;
         Tests = tests;
@@ -45,7 +47,7 @@ public sealed class Report
         {
             var median = Median(configuration);
             var added = median - baseline;
-            return new ConfigurationResult(configuration, median, added, added * ReferenceCalls / calls, median / baseline, interceptors[configuration]);
+            return new ConfigurationResult(configuration, median, added, added * ReferenceCalls / calls, median / baseline, generated[configuration]);
         }).ToArray();
     }
 
@@ -74,7 +76,7 @@ public sealed class Report
     {
         var text = new StringBuilder();
         text.Append("## Cold-build benchmark\n\n");
-        text.Append(CultureInfo.InvariantCulture, $"{Tests:N0} tests and {Calls:N0} calls in {Assemblies} assemblies, of which {EquivalentCalls:N0} are `VerifyEquivalent` and the rest are `Verify`. ");
+        text.Append(CultureInfo.InvariantCulture, $"{Tests:N0} tests and {Calls:N0} calls in {Assemblies} assemblies, of which {EquivalentCalls:N0} are `VerifyEquivalent` and the rest are fluent checks. ");
         text.Append(CultureInfo.InvariantCulture, $"Each build is a cold rebuild with build servers off, run {Runs.Count(run => run.Configuration == Configuration.GeneratorOff)} times per configuration in rotating order. ");
         text.Append("Seconds are the median over runs of the summed build time of all assemblies. ");
         text.Append(CultureInfo.InvariantCulture, $"Added seconds are scaled to {ReferenceCalls:N0} calls. {Environment}\n\n");
@@ -83,7 +85,7 @@ public sealed class Report
         foreach (var result in Results)
         {
             text.Append(CultureInfo.InvariantCulture,
-                $"| {Name(result.Configuration)} | {result.MedianSeconds:F1} | {result.AddedSeconds:F1} | {result.AddedSecondsAt100000Calls:F1} | {result.RatioToGeneratorOff:F2} | {result.Interceptors:N0} |\n");
+                $"| {Name(result.Configuration)} | {result.MedianSeconds:F1} | {result.AddedSeconds:F1} | {result.AddedSecondsAt100000Calls:F1} | {result.RatioToGeneratorOff:F2} | {result.Generated.Interceptors:N0} |\n");
         }
 
         text.Append("\n| Run | Build | Seconds per assembly | Total seconds |\n|---|---|---|---:|\n");

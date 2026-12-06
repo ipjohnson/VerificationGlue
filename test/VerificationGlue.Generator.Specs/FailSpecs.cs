@@ -2,9 +2,7 @@ using System.Reflection;
 
 namespace VerificationGlue.Generator.Specs;
 
-/// <summary>
-/// <c>Fail</c>, where the library method gives the file name from caller info.
-/// </summary>
+/// <summary><c>Fail</c>, where the library method gives the file name from caller info.</summary>
 public class FailSpecs
 {
     private const string Path = "/repo/Project/Tests/Fail.cs";

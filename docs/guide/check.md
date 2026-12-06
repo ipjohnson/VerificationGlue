@@ -43,7 +43,7 @@ detail    first difference at index 0: 's' in actual, 'e' in expected
 
 Each failure has the check's text, its file and line, and both values, as a failed check has on its own. The exception's `Failures` property holds one `VerifyException` for each failure, in the order the checks failed, and the `Check` property of each holds the parts as a `CheckFailure`.
 
-A fluent check is the soft form, so a test that used `Check(condition)` writes the fluent check for its condition, as [What replaced the tier 2 shapes](messages.md#what-replaced-the-tier-2-shapes) lists. `AssertionScope` in FluentAssertions works the same way. [Migrate from FluentAssertions](migrate-from-fluentassertions.md#several-checks-at-once) shows the change.
+A fluent check is the soft form. `Check(bool)` was removed, so a test that used it writes the fluent check for its condition, as [What replaced the tier 2 shapes](messages.md#what-replaced-the-tier-2-shapes) lists. `AssertionScope` in FluentAssertions works the same way. [Migrate from FluentAssertions](migrate-from-fluentassertions.md#several-checks-at-once) shows the change.
 
 ## Open a scope
 

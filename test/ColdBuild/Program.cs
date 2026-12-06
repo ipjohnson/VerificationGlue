@@ -12,14 +12,14 @@ using System.Text.Json;
 namespace ColdBuild;
 
 /// <summary>
-/// Writes the benchmark assemblies, rebuilds each one cold with the generator off and on, and
-/// reports the added seconds and the ratio to the generator-off build. With <c>--budget</c>, it exits
-/// with 1 when the build with the generator on is over a limit in the budget file.
+/// Writes the benchmark assemblies, rebuilds each one cold with the generator off and with the
+/// generator on, and reports the added seconds and the ratio to the generator-off build. With
+/// <c>--budget</c>, it exits with 1 when a configuration is over a limit in the budget file.
 /// </summary>
 /// <remarks>
 /// Options: <c>--tests</c> (10000), <c>--calls-per-test</c> (10), <c>--assemblies</c> (3),
 /// <c>--repeat</c> (3), <c>--output</c> (artifacts/cold-build) and <c>--budget</c> (none). <c>--writers</c>,
-/// which takes no value, runs <see cref="WritersBenchmark"/> in place of these builds, with <c>--tests</c>,
+/// which takes no value, runs <see cref="WritersBenchmark"/> in place of the configurations, with <c>--tests</c>,
 /// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>.
 /// </remarks>
 public static class Program
@@ -78,7 +78,7 @@ public static class Program
 
         var configurations = Enum.GetValues<Configuration>();
         var runs = new List<Run>();
-        var interceptors = new Dictionary<Configuration, int>();
+        var generated = new Dictionary<Configuration, GeneratedCounts>();
         for (var repeat = 0; repeat < options.Repeat; repeat++)
         {
             // Rotating the order spreads any drift in machine load across the configurations.
@@ -88,11 +88,11 @@ public static class Program
                 var seconds = projects.Select(project => Build(project, configuration)).ToArray();
                 runs.Add(new Run(configuration, repeat, seconds));
                 Console.WriteLine($"Run {repeat + 1}, {Report.Name(configuration)}: {string.Join(" + ", seconds.Select(value => value.ToString("F1", CultureInfo.InvariantCulture)))} s");
-                interceptors[configuration] = CountInterceptors(projects);
+                generated[configuration] = Count(projects);
             }
         }
 
-        var report = new Report(options.Assemblies, options.Tests, calls, equivalentCalls, runs, interceptors, Describe());
+        var report = new Report(options.Assemblies, options.Tests, calls, equivalentCalls, runs, generated, Describe());
         Check(report);
         var markdown = report.ToMarkdown();
         IReadOnlyList<BudgetCheck> checks = options.Budget is null ? [] : Budgets.Load(options.Budget).Check(report);
@@ -117,10 +117,10 @@ public static class Program
                 result.AddedSeconds,
                 result.AddedSecondsAt100000Calls,
                 result.RatioToGeneratorOff,
-                result.Interceptors,
+                result.Generated,
             }),
             Runs = report.Runs.Select(run => new { Build = Report.Name(run.Configuration), Run = run.Repeat + 1, run.AssemblySeconds, run.TotalSeconds }),
-            Budget = checks.Select(check => new { Build = Report.Name(Configuration.GeneratorOn), check.Measure, check.Limit, check.Measured, check.Passed }),
+            Budget = checks.Select(check => new { Build = Report.Name(check.Configuration), check.Measure, check.Limit, check.Measured, check.Passed }),
         }, new JsonSerializerOptions { WriteIndented = true }));
 
         if (System.Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
@@ -131,7 +131,7 @@ public static class Program
         var over = checks.Where(check => !check.Passed).ToArray();
         foreach (var check in over)
         {
-            Console.Error.WriteLine($"{Report.Name(Configuration.GeneratorOn)} is over budget: {check.Measure} is {check.Measured.ToString("F2", CultureInfo.InvariantCulture)}, and the limit is {check.Limit.ToString("F2", CultureInfo.InvariantCulture)}.");
+            Console.Error.WriteLine($"{Report.Name(check.Configuration)} is over budget: {check.Measure} is {check.Measured.ToString("F2", CultureInfo.InvariantCulture)}, and the limit is {check.Limit.ToString("F2", CultureInfo.InvariantCulture)}.");
         }
 
         return over.Length == 0 ? 0 : 1;
@@ -160,8 +160,8 @@ public static class Program
         return timer.Elapsed.TotalSeconds;
     }
 
-    /// <summary>Counts the <c>VerifyEquivalent</c> interceptors in the assemblies the last build wrote.</summary>
-    private static int CountInterceptors(IEnumerable<string> projects)
+    /// <summary>Counts the interceptors in the assemblies the last build wrote.</summary>
+    private static GeneratedCounts Count(IEnumerable<string> projects)
     {
         var interceptors = 0;
         foreach (var project in projects)
@@ -178,7 +178,7 @@ public static class Program
             }
         }
 
-        return interceptors;
+        return new GeneratedCounts(interceptors);
     }
 
     /// <summary>Fails the run when a configuration did not get the generator output it is meant to time.</summary>
@@ -186,10 +186,15 @@ public static class Program
     {
         foreach (var result in report.Results)
         {
-            var expected = result.Configuration == Configuration.GeneratorOff ? 0 : report.EquivalentCalls;
-            if (result.Interceptors != expected)
+            var generated = result.Generated;
+            var expected = result.Configuration switch
             {
-                throw new InvalidOperationException($"{Report.Name(result.Configuration)} built with {result.Interceptors} interceptors, not {expected}.");
+                Configuration.GeneratorOff => generated.Interceptors == 0,
+                _ => generated.Interceptors == report.EquivalentCalls,
+            };
+            if (!expected)
+            {
+                throw new InvalidOperationException($"{Report.Name(result.Configuration)} built with unexpected generator output: {generated}.");
             }
         }
     }

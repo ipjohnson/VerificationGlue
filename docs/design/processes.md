@@ -31,7 +31,7 @@ public partial class RegionSettingTests
     [OwnProcess]
     [EnvVar("SHOP_REGION", "eu-west")]
     public void Reads_the_region_from_the_environment() =>
-        Verify(RegionReader.Region == "eu-west");
+        RegionReader.Region.Should().Be("eu-west");
 }
 ```
 
@@ -207,7 +207,7 @@ The file holds one JSON object per line. The child writes each with `Utf8JsonWri
 {"record":"output","text":"region set to eu-west\n"}
 {"record":"output","text":"written to standard error\n","error":true}
 {"record":"file","path":"/repo/TestResults/files/Shop.RegionSettingTests.Reads_the_region_from_the_environment__/region.txt","description":null}
-{"record":"result","state":"failed","start":"2026-12-01T10:00:00.000Z","duration":"00:00:00.0123000","skipReason":null,"explanation":"FAILED  Reads_the_region_from_the_environment\n  check     Verify(RegionReader.Region == \"eu-west\")\n...","failures":[{"type":"VerificationGlue.VerifyException","name":"VerifyException","message":"Verify failed: RegionReader.Region == \"eu-west\"\n  RegionReader.Region → \"us-east\"","stackTrace":"   at Shop.RegionSettingTests..."}]}
+{"record":"result","state":"failed","start":"2026-12-01T10:00:00.000Z","duration":"00:00:00.0123000","skipReason":null,"explanation":"FAILED  Reads_the_region_from_the_environment\n  check     RegionReader.Region.Should().Be(\"eu-west\")\n...","failures":[{"type":"VerificationGlue.VerifyException","name":"VerifyException","message":"check     RegionReader.Region.Should().Be(\"eu-west\")\nat        RegionSettingTests.cs:37\nactual    RegionReader.Region = \"us-east\"\nexpected  \"eu-west\"","stackTrace":"   at Shop.RegionSettingTests..."}]}
 {"record":"scope","kind":"class","uid":"Shop.RegionSettingTests","failures":[]}
 {"record":"end"}
 ```
@@ -216,7 +216,7 @@ The file holds one JSON object per line. The child writes each with `Utf8JsonWri
 - A `file` record is a copy that `TestContext.AddFile` made. The parent attaches it to the result.
 - `state` is `passed`, `failed`, `error`, `skipped` or `timedOut`. Each maps to the `TestNodeStateProperty` that the child would publish. A `timedOut` result also has `timeLimit` in milliseconds.
 - `explanation` is the failure record that the child would publish as the explanation, or null when the explanation is the failure's message. The parent publishes the same text. For an attempt that another attempt follows, it replaces `FAILED  ` at its start with `RETRIED `.
-- `failures` holds each failure in the order it happened, with its full type name, its name without the namespace, its message and its stack trace. A tier 3 message, with the captured values of each sub-expression, is in `message` as the child's `VerifyException` wrote it.
+- `failures` holds each failure in the order it happened, with its full type name, its name without the namespace, its message and its stack trace. A fluent check's message, with its actual and expected values, is in `message` as the child's `VerifyException` wrote it.
 - `failureRecord` follows `failures` when the test failed. It is the record of the JSON file of [failure-record.md](failure-record.md#where-the-record-goes), with that file's limits. The parent writes it to `failures/<test ID>.json` with the records of the other attempts, and marks it superseded when another attempt follows. A child that ended before its `result` record gives none, and the parent builds a record from the failures it found.
 - A parent that reads a `version` it does not know fails the test. Parent and child are the same executable, so this means a bug.
 

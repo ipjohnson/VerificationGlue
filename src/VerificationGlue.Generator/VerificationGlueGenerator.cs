@@ -8,8 +8,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace VerificationGlue.Generator;
 
 /// <summary>
-/// A <c>Verify</c>, <c>Check</c> or other <c>VerifySyntax</c> call gets no interceptor: the library
-/// method reports the text, file and line that the compiler passes it. A <c>VerifyEquivalent</c> or
+/// A <c>VerifySyntax</c> call such as <c>Throws</c> gets no interceptor: the library method reports the text, file and line that the compiler passes it. A <c>VerifyEquivalent</c> or
 /// <c>CheckEquivalent</c> call gets an interceptor that calls the comparer written for its type. A
 /// direct call of a <c>[VerifyHelper]</c> method gets an interceptor that adds the call's line to
 /// failures inside it.

@@ -46,7 +46,7 @@ internal sealed class RecordPaths
 
     /// <summary>
     /// <paramref name="path"/> as the record writes it. A path that a deterministic build mapped to
-    /// <c>/_/</c> loses that prefix. A relative path, which tier 3 writes from the project folder, is
+    /// <c>/_/</c> loses that prefix. A relative path, taken as relative to the project folder, is
     /// written from the root.
     /// </summary>
     public string Relative(string path)

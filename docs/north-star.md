@@ -2,23 +2,21 @@
 
 VerificationGlue is a set of four .NET packages for writing tests that build with source generation and run under Native AOT. When it is done, a developer can do the following.
 
-- Write `Verify(order.Total == 20)` and read a generated failure message, with captured sub-expression values when eligible tier 3 rewriting is enabled and the generated copy runs.
+- Write `order.Total.Should().Be(20)` and read a failure that gives the check's text, its file and line, the actual value and the expected value, with no code generated for the check.
 - Write `[Mock] IClock clock` and get a mock that works under Native AOT, with NSubstitute-style setup such as `clock.Now.Returns(date)`.
 - Mark a method `[VerifyTest]`, take services and mocks as parameters, and get a fresh DI container per test that is disposed when that test ends.
 - Take an `HttpClient` as a test parameter and test an ASP.NET Core app that starts for that test with the test's mocks in it.
 - Install one package per need, in any combination, and upgrade without the breaking changes that come with each new major version of a test framework.
 
-Value capture requires an eligible method in a `partial` containing-type chain. Tier 3 is on by default, by the owner's decision of 2026-12-02. A project turns it off with `VerificationGlueRewrite` set to `false`.
+A fluent check holds its subject and its expected value, and the compiler passes it the source text, the file and the line through caller-info attributes. So a failure gives the same values on every host, with or without the generator, and under Native AOT. No type needs to be `partial` for its checks.
 
-| Host or call site | Capability with the generator enabled |
+| Host | What a failed fluent check gives |
 |---|---|
-| xunit/NUnit test body invoked through reflection, or another host invoking the original body | Tier 1 condition text, file and line |
-| Direct user-source call to an eligible non-virtual `[Verify]` helper | Tier 3 captured values when rewriting is enabled and the call redirects |
-| Eligible `[VerifyTest]` method | Tier 3 captured values when rewriting is enabled and the runner calls the copy |
-| Rewriting disabled, non-partial type chain or unsupported method | Tier 1 in the original body |
-| Generator disabled or not running | Tier 1 condition text, file and line |
+| xunit, NUnit, MSTest or TUnit | The check's text, the file and line, the actual value and the expected value, in the exception message |
+| `VerificationGlue.Tests` | The same lines as the `check` section of the failure record, with the tracked objects, the class state, the parameters and the mock calls |
+| Generator disabled or not running | The same message as with the generator |
 
-Unavailable values are identified rather than re-evaluated. The [full call-site matrix](design/verification-glue.md#host-and-call-site-capabilities) also covers helpers called from rewritten bodies.
+A value that the test did not name, track or keep in a field is not shown. [How a failure gets its values](guide/failure-values.md) explains each part. `Verify(bool)`, `Check(bool)` and tier 3, which captured the value of each part of a condition, were removed by the owner's decision of 2026-12-04, as the [next star](next-star.md#open-decisions) records.
 
 The six packages ship from this repository with one version number. Five are for tests of an application. `VerificationGlue.Generators.Testing` is for tests of an incremental source generator.
 
@@ -40,7 +38,7 @@ Each problem below is one the author has hit while extending xunit, NUnit and MS
 
 | Package | Purpose | Depends on | Design |
 |---|---|---|---|
-| `VerificationGlue` | `Verify` and `Check` syntax, and the generator that turns a boolean expression into a failure message with values | nothing | `docs/design/verification-glue.md` |
+| `VerificationGlue` | Fluent checks with `Should()` that report both values, the other checks of `VerifySyntax`, and the generator that writes the `VerifyEquivalent` comparers and the `[VerifyHelper]` lines | nothing | `docs/design/verification-glue.md` |
 | `VerificationGlue.Mocks` | Source-generated mocks with NSubstitute-style setup. Works in any test framework. | nothing | `docs/design/mocks.md` |
 | `VerificationGlue.Tests` | A test framework on Microsoft.Testing.Platform (MTP): `[VerifyTest]`, per-test DI containers, `[Mock]` parameters, scheduling | `VerificationGlue`, `VerificationGlue.Mocks`, MTP | `docs/design/tests.md` |
 | `VerificationGlue.Tests.AspNetCore` | An ASP.NET Core app as the container of a test: the app starts for each test with its `[Mock]` parameters, and the test takes `HttpClient` and the app's services | `VerificationGlue.Tests`, `Microsoft.AspNetCore.TestHost`, the `Microsoft.AspNetCore.App` framework | `docs/design/aspnet.md` |
@@ -72,7 +70,7 @@ The props that `VerificationGlue` and `VerificationGlue.Mocks` need ship in `bui
 3. **One package per need.** A user installs `VerificationGlue.Tests` and edits `global.json` once. Nothing else is required.
 4. **Scopes are explicit.** Every container, test instance and fixture has a defined creation point and disposal point, and disposal is awaited.
 5. **Test identity is ours.** Method identities use fully qualified signatures. Literal-row identities use stable typed values computed at compile time; runtime row identities are completed at discovery from the row's values when they are all primitives, strings or enums, otherwise from stable unique keys, or from indices under an explicit deterministic-replay contract. Insertion or reordering must not silently assign an existing UID to different data. UID filtering and fresh-process retries are gated on reordered-source and duplicate-key acceptance cases. The display name is a separate, pluggable piece.
-6. **Builds must be fast cold, not only warm.** Agents and CI clone a repository, build once and push. The target scale is 10,000 tests averaging 10 `Verify` calls each, across a few assemblies. Every generator has a cold-build benchmark in CI.
+6. **Builds must be fast cold, not only warm.** Agents and CI clone a repository, build once and push. The target scale is 10,000 tests averaging 10 checks each, across a few assemblies. Every generator has a cold-build benchmark in CI.
 7. **Misuse fails at build time.** Each package ships analyzers with its generator. A construct the generator cannot handle produces a diagnostic, never a silent fallback.
 
 ## Decisions taken
@@ -80,13 +78,13 @@ The props that `VerificationGlue` and `VerificationGlue.Mocks` need ship in `bui
 - All six packages target net10.0 and net8.0. .NET 10 is the current long-term support release. .NET 8 is the previous one, and many test projects still target it. .NET 9 is out of scope. On net8.0 the test framework uses the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` depends on the TestHost of the app's framework, 10.0.0 on net10.0 and 8.0.0 on net8.0.
 - A net8.0 project builds with the .NET 10 SDK pinned in `global.json` and runs on the .NET 8 runtime. The .NET 8 SDK is not supported, because the generators need the Roslyn 4.14 compiler and `dotnet test` reads the test runner from `global.json` only from the .NET 10 SDK on. The `net8` job of `ci.yml` and `eng/pack-and-consume.sh` build and run the samples on net8.0.
 - `VerificationGlue.Tests` builds against the MTP 3 previews from Phase 1. 1.0.0 of `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` ships only after MTP 3 is stable. Until then `VerificationGlue` and `VerificationGlue.Mocks` release as 0.x.
-- Tier 3 is on by default. The owner decided this on 2026-12-02 and overrode the gate that kept it opt-in until every advertised IDE passed breakpoint binding and stepping and a user-approved cold-build budget passed at 100,000 calls. Visual Studio and VS Code are not checked, so the docs tell users to build with `-p:VerificationGlueRewrite=false` to debug there. The cold-build benchmark still reports the added seconds and the matched generator-off baseline ratio.
+- No code is generated for a check. The owner made tier 3 the default on 2026-12-02, and removed it on 2026-12-04 with `Verify(bool)` and `Check(bool)`, after the [build-cost report](research/verify-build-cost.md) measured what it cost. A fluent check takes their place. The cold-build benchmark still reports the added seconds and the matched generator-off baseline ratio.
 - Phase 0 evidence pins the .NET 10 SDK, MTP 3, IDE and IDE-plugin versions and covers discovery, UID-filtered runs, navigation/debugging and warning-free Native AOT execution. Record the combined results and supported limitations in `docs/research/ide-report.md` before making release promises; the MTP 2.5.3 spike is historical evidence only.
 - Each MTP major version gets a VerificationGlue major version. The previous major stays on a release branch that receives fixes.
 - The six packages keep one version number. A major caused by MTP does not break the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. CI checks this through `PublicAPI.Shipped.txt`: such a major removes no entry from those two packages' files.
 - This repository's `.Specs` projects run on `VerificationGlue.Tests`, and its conformance suites also run on xunit v3. See "Repository layout".
-- `Verify(cond)` throws at once. `Check(cond)` records a failure and lets the test continue. The test then fails at the end with every recorded failure listed.
-- `.WithMessage` and `.Because` outside a `[Verify]` method are build errors.
+- A fluent check throws at once when no `VerifyScope` is open. Inside a scope it records its failure and lets the test continue. The scope then fails the test with every recorded failure listed.
+- A check takes its reason as a `because` argument.
 - Mock setup uses NSubstitute-style syntax. Each mock has its own `MockAdapter` instance.
 - Mocks also get a generated, typed setup surface that needs no thread-static state.
 - Recursive mocks are in the first mock release. Class mocks call the base member by default.
@@ -129,15 +127,13 @@ A file path and span for a diagnostic travel as strings and integers, not as a `
 ### What is per file
 
 - One `CSharpFileDefinition` and one `OutputContext` per generated file. `OutputContext` allocates its `StringBuilder` lazily and has no reset method, so it is not pooled.
-- `TypeOutputMode.Global` for every file. CSharpAuthor recommends it for generators. It qualifies every type with `global::`, derives no `using` directives, and is the faster path. A rewritten-method file is the one exception: it repeats the using directives of its source file, because copied statements bind against them.
+- `TypeOutputMode.Global` for every file. CSharpAuthor recommends it for generators. It qualifies every type with `global::`, derives no `using` directives, and is the faster path.
 - `AddAutoGeneratedHeader` on every file.
 
 ### What the generators need that CSharpAuthor already has
 
-- `LineDirectiveComponent.At(line, file)` for the `#line` mapping in rewritten `Verify` methods.
-- `PragmaOutputComponent` to silence warnings in copied method bodies.
-- `Raw`, which holds a fragment of user code as one node and still writes its types through the output context. The `Verify` rewrite copies statements that contain no `Verify` call as `Raw` nodes.
-- `Ex` and `Pat` for every expression and pattern the generators build, including the rewritten conditions and the property-pattern explanations.
+- `Raw`, which holds a fragment of user code as one node and still writes its types through the output context.
+- `Ex` and `Pat` for every expression and pattern the generators build.
 
 ### Required changes to CSharpAuthor
 
@@ -153,14 +149,14 @@ These four changes ship in a CSharpAuthor minor release. Generator work does not
 ```
 src/
   VerificationGlue/                    runtime: VerifySyntax, VerifyException, formatters
-  VerificationGlue.Generator/          Verify rewrite, interceptors, analyzers
+  VerificationGlue.Generator/          VerifyEquivalent comparers, helper interceptors, analyzers
   VerificationGlue.Mocks/              runtime: MockAdapter, Arg, Returns, Received, MockRegistry
   VerificationGlue.Mocks.Generator/    mock classes, registry, Arg interceptors, analyzers
   VerificationGlue.Tests/              runtime: MTP adapter, scopes, scheduler, extension interfaces
   VerificationGlue.Tests.Generator/    test discovery and registration, analyzers
   VerificationGlue.Tests.AspNetCore/   runtime: WebAppBootstrap, the app container, configuration attributes
   VerificationGlue.Tests.AspNetCore.Generator/  the entry type of an app, analyzers
-  Shared.Generator/                    source shared by the generators: models, KnownTypes base, WillRewrite
+  Shared.Generator/                    source shared by the generators: models, KnownTypes base
 test/
   ...                                  one test project per source project, plus the conformance, benchmark and docs suites
 samples/
@@ -291,7 +287,7 @@ Work follows the four package design documents. Each one has phases, and each ph
    - The pack-and-consume check: CI packs the three packages, builds a sample that references only `VerificationGlue.Tests` from a local feed, and checks that a deliberately mismatched combination of package versions fails with the version error. `docs/design/aspnet.md` Phase 1 adds `VerificationGlue.Tests.AspNetCore` to this check.
    - The generator benchmark harness, the generator snapshot test harness and the generator driver harness.
    - The docs tooling: snippet expansion, the descriptor-to-page test, and the link and style checks. It is due before the first Phase 1 pull request and does not block the spikes.
-2. **Spikes that decide the approach.** The debugging and IDE discovery spikes validate the pinned shipping stack and the default-enablement gates above. The cold-build benchmark reports total added seconds at 100,000 calls and the matched-baseline ratio against a separately user-approved budget. The owner made tier 3 the default on 2026-12-02 without that approval. The mock shape sweep decides how wide the first mock release is. The spikes run in parallel on CSharpAuthor 2.0.0 with the documented workarounds. The criteria for the tier 3 default are written in `docs/design/verification-glue.md` Phase 0 before the spikes run. The IDE discovery spike runs on MTP 2.5.3 and on the current MTP 3 preview, with SDK, MTP and IDE versions pinned and a fallback per IDE written down first. Its results go to `docs/research/ide-report.md` with the debugging spike's.
+2. **Spikes that decide the approach.** The debugging and IDE discovery spikes validate the pinned shipping stack and the default-enablement gates above. The cold-build benchmark reports total added seconds at 100,000 calls and the matched-baseline ratio against a separately user-approved budget. The owner made tier 3 the default on 2026-12-02 without that approval, and removed it on 2026-12-04. The mock shape sweep decides how wide the first mock release is. The spikes run in parallel on CSharpAuthor 2.0.0 with the documented workarounds. The criteria for the tier 3 default are written in `docs/design/verification-glue.md` Phase 0 before the spikes run. The IDE discovery spike runs on MTP 2.5.3 and on the current MTP 3 preview, with SDK, MTP and IDE versions pinned and a fallback per IDE written down first. Its results go to `docs/research/ide-report.md` with the debugging spike's.
 3. **The CSharpAuthor changes** listed above, alongside the spikes. Each is filed as an issue in `ipjohnson/CSharpAuthor`. None of them blocks generator work. The `VerificationGlue.Tests` generator is the only one whose design names one of them, change 4, and it copies attributes into its own records until that change lands. The cold-build benchmark is rerun on the CSharpAuthor release that has the changes before the budgets are set.
 4. **`VerificationGlue` and `VerificationGlue.Mocks` first releases.** Both are usable from xunit, NUnit, MSTest and TUnit, which gives early users and feedback before the test framework exists. Both release as 0.x.
 5. **`VerificationGlue.Tests` first release.** Tests, containers, `[Mock]` parameters, data rows and scheduling on MTP. It is 1.0.0 of `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests`, and ships only after MTP 3 is stable.
@@ -304,7 +300,7 @@ A phase that ships before its package's first public release ships as a preview.
 
 | Package | Previews | First public release | Feature set | Acceptance checks |
 |---|---|---|---|---|
-| `VerificationGlue` | Phase 1 | Phases 1 and 2, as 0.x | `Verify`, `Check`, `VerifyScope`, `Throws`, `ThrowsAsync` and the interpolated message form. The source text, file and line of every check from caller info. Tier 3 values in `[Verify]` methods. | A Native AOT sample in CI with no warnings. Sample tests in xunit, NUnit, MSTest and TUnit pass in CI. A test for each tier 3 rule. The contract test in `test/Contract.Specs`. The cold-build budget met in CI. |
+| `VerificationGlue` | Phase 1 | Phases 1 and 2, as 0.x | Fluent checks with `Should()`, `VerifyScope`, `Throws`, `ThrowsAsync` and `VerifyEquivalent`. The source text, file and line of every check from caller info. | A Native AOT sample in CI with no warnings. Sample tests in xunit, NUnit, MSTest and TUnit pass in CI. The contract test in `test/Contract.Specs`. The cold-build budget met in CI. |
 | `VerificationGlue.Mocks` | The three previews inside Phase 1 | Phase 1, as 0.x | `Mock.Of<T>()` for interfaces, NSubstitute-style setup, the typed `Setup()` and `Calls()` surface, recursive mocks, and analyzers VGM0001 to VGM0005 and VGM0007. | The pipeline layer of the conformance suite, with the stale-model regression test. The bounded NSubstitute comparison suite, with every difference recorded. The framework hook snippets tested in CI. Generator time and compile time budgets enforced in CI. |
 | `VerificationGlue.Tests` | Phase 1, then Phase 2 | Phases 1 to 3, as 1.0.0 | `[VerifyTest]` on MTP with UID filtering and TRX. Scopes and per-test containers. `[Mock]` parameters. Data rows, pluggable names and scheduling. | A Native AOT test project in CI. The Phase 0 IDE results recorded in `docs/research/ide-report.md`. The lifecycle acceptance cases of Phase 2. The data-row identity cases of Phase 3. |
 | `VerificationGlue.Tests.AspNetCore` | Phase 1, then Phase 2 | Phases 1 and 2, as 1.0.0 or a later 1.x minor | An app per test on TestServer with `HttpClient`, `IHost`, the app's services and `[Mock]` parameters. The generated entry type. Configuration values, the environment name and Kestrel by attribute. Class and assembly scoped apps. | A Native AOT test project in CI that runs app tests with no warnings. The entry generator's tests for every shape in `docs/research/aspnet-report.md`. The IDE cost of the entry generator measured and recorded in `docs/design/aspnet.md`. |
@@ -315,11 +311,9 @@ Some phases need a phase of another package:
 
 | Phase | Needs |
 |---|---|
-| `tests.md` Phase 1, the calls to `__Verified` | `verification-glue.md` Phase 2, which holds the tier 3 rewrite and `WillRewrite` |
-| `tests.md` Phase 2, `Check` failures per test | `verification-glue.md` Phase 2, which holds `Check` and `VerifyScope` |
+| `tests.md` Phase 2, soft failures per test | `verification-glue.md` Phase 2, which holds `VerifyScope` |
 | `tests.md` Phase 2, `[Mock]` parameters | `mocks.md` Phase 1 |
 | `mocks.md`, `[Mock]` parameters in `VerificationGlue.Tests` and in DependencyModules modules | `tests.md` Phase 2 and Phase 4 |
-| `mocks.md` Phase 1, values for `Verify(calc.Calls()...)` in a `[VerifyTest]` | `verification-glue.md` Phase 2 |
 | `aspnet.md` Phase 1, the app as a container with `[Mock]` parameters | `tests.md` Phase 2, which holds containers, overrides and VGT0008 |
 
 Each phase in the four package design documents carries a "Needs" line with the same information.

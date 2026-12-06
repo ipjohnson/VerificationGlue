@@ -38,6 +38,36 @@ public class GeneratedCodeSpecs
         Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Interceptors_for_the_VerifyEquivalent_sample), interceptors.GetText(cancellationToken).ToString());
     }
 
+    [VerifyTest]
+    [Row("ThrowsExactly")]
+    [Row("VerifyEquivalent")]
+    [Row("CheckEquivalent")]
+    public void A_verify_helper_named_like_a_VerifySyntax_method_still_gets_an_interceptor(string name, CancellationToken cancellationToken)
+    {
+        var source = $$"""
+            using VerificationGlue;
+
+            public static class Helpers
+            {
+                [VerifyHelper]
+                public static void {{name}}(int count) { }
+            }
+
+            public static class Caller
+            {
+                public static void Run() => Helpers.{{name}}(3);
+            }
+            """;
+        var compilation = GeneratorHarness.Compilation((GeneratorHarness.ProjectDirectory + "Input.cs", source));
+
+        var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _);
+
+        var interceptors = Single(result, ".Helpers.g.cs").GetText(cancellationToken).ToString();
+        Assert.Contains($"global::Helpers.{name}(p0)", interceptors);
+        Assert.Contains("VerifyHelperCall.Enter(", interceptors);
+        Assert.DoesNotContain(result.GeneratedTrees, tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal));
+    }
+
     private static Microsoft.CodeAnalysis.GeneratorDriverRunResult GenerateMessages(params string[] files)
     {
         var messages = Path.Combine(RepositoryRoot(), "samples", "Messages");
@@ -52,36 +82,6 @@ public class GeneratedCodeSpecs
 
     private static Microsoft.CodeAnalysis.SyntaxTree Single(Microsoft.CodeAnalysis.GeneratorDriverRunResult result, string suffix) =>
         result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(suffix, StringComparison.Ordinal));
-
-    [VerifyTest]
-    [Row("ThrowsExactly")]
-    [Row("VerifyEquivalent")]
-    [Row("CheckEquivalent")]
-    public void A_verify_helper_named_like_a_VerifySyntax_method_still_gets_an_interceptor(string name, CancellationToken cancellationToken)
-    {
-        var source = $$"""
-            using VerificationGlue;
-            using static VerificationGlue.VerifySyntax;
-
-            public static class Helpers
-            {
-                [VerifyHelper]
-                public static void {{name}}(int count) => Verify(count == 3);
-            }
-
-            public static class Caller
-            {
-                public static void Run() => Helpers.{{name}}(3);
-            }
-            """;
-        var compilation = GeneratorHarness.Compilation((GeneratorHarness.ProjectDirectory + "Input.cs", source));
-
-        var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _);
-
-        var interceptors = Assert.Single(result.GeneratedTrees, tree => tree.FilePath.EndsWith(".Helpers.g.cs", StringComparison.Ordinal));
-        Assert.Contains($"global::Helpers.{name}(p0)", interceptors.GetText(cancellationToken).ToString());
-        Assert.DoesNotContain(result.GeneratedTrees, tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal));
-    }
 
     private static string RepositoryRoot()
     {

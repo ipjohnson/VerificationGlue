@@ -8,7 +8,7 @@ using System.Threading;
 namespace VerificationGlue;
 
 /// <summary>
-/// Collects the failures of fluent checks and of <c>Check</c> calls. Disposing the scope throws one
+/// Collects the failures of fluent checks and of <c>CheckEquivalent</c> and <c>CheckSnapshot</c> calls. Disposing the scope throws one
 /// <see cref="VerifyException"/> that lists every failure, or nothing when there is none.
 /// </summary>
 /// <remarks>

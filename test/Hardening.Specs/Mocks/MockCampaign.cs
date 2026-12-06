@@ -23,6 +23,9 @@ public static class MockCampaign
 
     public const string SpecName = "A_fixed_seed_run_of_mock_sequences_matches_the_reference_model";
 
+    /// <summary>The number of mismatches a run shrinks, which bounds the time a failing run takes.</summary>
+    public const int MaxShrunk = 3;
+
     /// <summary>The time one sequence may take. A scheduling fault that blocks a flow fails the case instead of the run.</summary>
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
@@ -85,7 +88,7 @@ public static class MockCampaign
         var sequences = settings.Indices.Select(index => SequenceGenerator.Generate(settings.Seed, index, settings.Cases)).ToList();
         var results = await RunAllAsync(sequences, fault);
         var shrunk = new List<ShrunkSequence>();
-        foreach (var mismatch in results.Where(result => !result.Passed).Take(Campaign.MaxShrunk))
+        foreach (var mismatch in results.Where(result => !result.Passed).Take(MaxShrunk))
         {
             var minimal = await ShrinkAsync(mismatch, fault);
             shrunk.Add(new ShrunkSequence(mismatch, minimal, int.Parse(mismatch.Sequence.Name["Case_".Length..], CultureInfo.InvariantCulture)));
@@ -96,7 +99,7 @@ public static class MockCampaign
         return report;
     }
 
-    /// <summary>Shrinks a mismatch with step 2's shrinker, keeping reductions that give the same kind of mismatch.</summary>
+    /// <summary>Shrinks a mismatch with <see cref="Shrinker"/>, keeping reductions that give the same kind of mismatch.</summary>
     public static Task<SequenceResult> ShrinkAsync(SequenceResult mismatch, ModelFault fault) =>
         Shrinker.ShrinkAsync(
             mismatch,

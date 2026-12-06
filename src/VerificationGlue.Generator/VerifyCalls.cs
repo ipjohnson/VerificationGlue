@@ -7,7 +7,6 @@ namespace VerificationGlue.Generator;
 /// <summary>Finds calls to the methods of <c>VerificationGlue.VerifySyntax</c>.</summary>
 internal static class VerifyCalls
 {
-    public const string ConditionParameter = "condition";
     public const string PredicateParameter = "predicate";
     public const string OptionsParameter = "options";
     public const string FileParameter = "file";
@@ -32,9 +31,6 @@ internal static class VerifyCalls
 
         return method.Name switch
         {
-            "Verify" or "Check" when IsLambda(method) => null,
-            "Verify" => method.Parameters[1].Type.Name == "VerifyMessageHandler" ? CallKind.VerifyWithMessage : CallKind.Verify,
-            "Check" => CallKind.Check,
             "Throws" => CallKind.Throws,
             "ThrowsAsync" => CallKind.ThrowsAsync,
             "ThrowsExactly" => CallKind.ThrowsExactly,
@@ -52,7 +48,7 @@ internal static class VerifyCalls
 
     /// <summary>
     /// Whether a call passes its file or line itself, so the compiler does not fill them in. Such a
-    /// call gets no interceptor and no tier 3 rewrite, so its failure names the location it passed.
+    /// call gets no interceptor, so its failure names the location it passed.
     /// </summary>
     public static bool PassesLocation(InvocationExpressionSyntax invocation, IMethodSymbol method)
     {
@@ -71,18 +67,11 @@ internal static class VerifyCalls
     public static bool PassesLocation(InvocationExpressionSyntax invocation, int filePosition) =>
         Argument(invocation, FileParameter, filePosition) is not null || Argument(invocation, LineParameter, filePosition + 1) is not null;
 
-    /// <summary>Whether the kind is a <c>Check</c>, which records its failure in the current scope.</summary>
-    public static bool IsCheck(CallKind kind) => kind is CallKind.Check or CallKind.CheckEquivalent;
+    /// <summary>Whether the kind records its failure in the current scope.</summary>
+    public static bool IsCheck(CallKind kind) => kind is CallKind.CheckEquivalent;
 
     /// <summary>Whether the kind compares two values with a generated comparer.</summary>
     public static bool IsEquivalent(CallKind kind) => kind is CallKind.VerifyEquivalent or CallKind.CheckEquivalent;
-
-    /// <summary>
-    /// Whether the method is <c>Verify(Func&lt;bool&gt;)</c> or <c>Check(Func&lt;bool&gt;)</c>, which the
-    /// generator leaves to the runtime.
-    /// </summary>
-    private static bool IsLambda(IMethodSymbol method) =>
-        method.Parameters.Length > 0 && method.Parameters[0].Type is INamedTypeSymbol { Name: "Func", Arity: 1 };
 
     /// <summary>The argument passed to the parameter named <paramref name="parameter"/>, which is first.</summary>
     public static ExpressionSyntax? Argument(InvocationExpressionSyntax invocation, string parameter) =>

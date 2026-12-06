@@ -14,5 +14,5 @@
 ## Rules
 
 - Write test code against the docs under `docs/guide/`. Every code block there comes from a project under `samples/` that CI builds and runs.
-- A diagnostic ID such as VG0003 has a page at `docs/diagnostics/<ID>.md` with the cause and the fix.
+- A diagnostic ID such as VG0010 has a page at `docs/diagnostics/<ID>.md` with the cause and the fix.
 - Design documents under `docs/design/` describe planned work. Check the phase checklists there before relying on a feature that a guide does not show.

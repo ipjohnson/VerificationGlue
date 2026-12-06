@@ -70,7 +70,7 @@ public sealed class EquivalenceDifferences
     /// <param name="path">The path of the dictionary.</param>
     /// <param name="key">The key of the entry.</param>
     public static string Entry<TKey>(string path, TKey key) =>
-        path + "[" + VerifyFailureBuilder.Format(key) + "]";
+        path + "[" + ValueFormat.Format(key) + "]";
 
     /// <summary>Records a difference when an array or list has a different number of items than expected.</summary>
     /// <param name="path">The path of the array or list.</param>
@@ -104,7 +104,7 @@ public sealed class EquivalenceDifferences
     /// <param name="member">The name of the member.</param>
     /// <param name="expected">The value of the member in the expected value.</param>
     public void NoMember<T>(string path, string member, T expected) =>
-        Add(Path(path, member), "expected " + VerifyFailureBuilder.Format(expected) + ", found no member");
+        Add(Path(path, member), "expected " + ValueFormat.Format(expected) + ", found no member");
 
     /// <summary>The value of the tolerance at <paramref name="index"/>, in the order the options lambda set them.</summary>
     /// <typeparam name="T">The type of the tolerance.</typeparam>
@@ -356,13 +356,13 @@ public sealed class EquivalenceDifferences
     /// <typeparam name="T">The item type.</typeparam>
     /// <param name="path">The path of the array or list.</param>
     /// <param name="item">The expected item.</param>
-    public void Missing<T>(string path, T item) => Add(path, "missing " + VerifyFailureBuilder.Format(item));
+    public void Missing<T>(string path, T item) => Add(path, "missing " + ValueFormat.Format(item));
 
     /// <summary>Records an item of the actual unordered array or list, or set, that no item of the expected one matches.</summary>
     /// <typeparam name="T">The item type.</typeparam>
     /// <param name="path">The path of the array or list.</param>
     /// <param name="item">The actual item.</param>
-    public void Extra<T>(string path, T item) => Add(path, "extra " + VerifyFailureBuilder.Format(item));
+    public void Extra<T>(string path, T item) => Add(path, "extra " + ValueFormat.Format(item));
 
     /// <summary>Records an entry of the expected dictionary whose key the actual dictionary does not have.</summary>
     /// <typeparam name="TKey">The key type.</typeparam>
@@ -371,7 +371,7 @@ public sealed class EquivalenceDifferences
     /// <param name="key">The key of the expected entry.</param>
     /// <param name="value">The value of the expected entry.</param>
     public void MissingEntry<TKey, TValue>(string path, TKey key, TValue value) =>
-        Add(path, "missing " + VerifyFailureBuilder.Format(key) + ": " + VerifyFailureBuilder.Format(value));
+        Add(path, "missing " + ValueFormat.Format(key) + ": " + ValueFormat.Format(value));
 
     /// <summary>Records an entry of the actual dictionary whose key the expected dictionary does not have.</summary>
     /// <typeparam name="TKey">The key type.</typeparam>
@@ -380,7 +380,7 @@ public sealed class EquivalenceDifferences
     /// <param name="key">The key of the actual entry.</param>
     /// <param name="value">The value of the actual entry.</param>
     public void ExtraEntry<TKey, TValue>(string path, TKey key, TValue value) =>
-        Add(path, "extra " + VerifyFailureBuilder.Format(key) + ": " + VerifyFailureBuilder.Format(value));
+        Add(path, "extra " + ValueFormat.Format(key) + ": " + ValueFormat.Format(value));
 
     /// <summary>One line per listed difference, then a count of the rest, joined for a failure message.</summary>
     internal string Describe()
@@ -399,7 +399,7 @@ public sealed class EquivalenceDifferences
     {
         if (Count < Limit)
         {
-            Add(path, "expected " + VerifyFailureBuilder.Format(expected) + ", found " + VerifyFailureBuilder.Format(actual));
+            Add(path, "expected " + ValueFormat.Format(expected) + ", found " + ValueFormat.Format(actual));
         }
         else
         {
@@ -408,7 +408,7 @@ public sealed class EquivalenceDifferences
     }
 
     private void AddNear<T, TTolerance>(string path, T actual, T expected, TTolerance tolerance) =>
-        Add(path, "expected " + VerifyFailureBuilder.Format(expected) + " within " + VerifyFailureBuilder.Format(tolerance) + ", found " + VerifyFailureBuilder.Format(actual));
+        Add(path, "expected " + ValueFormat.Format(expected) + " within " + ValueFormat.Format(tolerance) + ", found " + ValueFormat.Format(actual));
 
     /// <summary>Whether two numbers differ by no more than the tolerance. A difference that overflows the type is outside it.</summary>
     private static bool Within<T>(T actual, T expected, T tolerance)

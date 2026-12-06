@@ -1,1 +1,3 @@
-{ "MaxAddedSecondsAt100000Calls": 72, "MaxRatioToGeneratorOff": 3.2 }
+{
+  "GeneratorOn": { "MaxAddedSecondsAt100000Calls": 72, "MaxRatioToGeneratorOff": 3.2 }
+}

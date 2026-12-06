@@ -12,6 +12,10 @@ VG0015 | VerificationGlue | Info | ShouldlyAnalyzer
 
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
+VG0001 | VerificationGlue | Error | RewriteAnalyzer
+VG0002 | VerificationGlue | Warning | VerifyAnalyzer
+VG0003 | VerificationGlue | Warning | VerifyAnalyzer
+VG0004 | VerificationGlue | Warning | VerifyAnalyzer
 VG0005 | VerificationGlue | Info | RewriteAnalyzer
 VG0006 | VerificationGlue | Info | RewriteAnalyzer
 VG0008 | VerificationGlue | Info | RewriteAnalyzer

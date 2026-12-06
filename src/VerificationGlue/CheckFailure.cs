@@ -26,13 +26,10 @@ public sealed class CheckFailure
         Detail = detail;
     }
 
-    /// <summary>The check's text, such as <c>Verify(order.Total == 30)</c> or <c>order.Total.Should().Be(30)</c>.</summary>
+    /// <summary>The check's text, such as <c>order.Total.Should().Be(30)</c> or <c>Throws&lt;ArgumentException&gt;(() =&gt; orders.Refund(order))</c>.</summary>
     public string Text { get; }
 
-    /// <summary>
-    /// The file of the call as the compiler gave it, a path relative to the project directory for a
-    /// tier 3 copy, or null when the call has no file.
-    /// </summary>
+    /// <summary>The file of the call as the compiler gave it, or null when the call has no file.</summary>
     public string? File { get; }
 
     /// <summary>The line of the call. 0 when <see cref="File"/> is null.</summary>
@@ -57,6 +54,6 @@ public sealed class CheckFailure
     /// <summary>The message the call passed, or null.</summary>
     public string? Because { get; }
 
-    /// <summary>The lines that explain the failure, such as the values tier 3 captured, in the order the message gives them.</summary>
+    /// <summary>The lines that explain the failure, such as where two strings differ, in the order the message gives them.</summary>
     public IReadOnlyList<string> Detail { get; }
 }

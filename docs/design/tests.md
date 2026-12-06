@@ -5,7 +5,7 @@ Status: design. Parent: `docs/north-star.md`. Research: `docs/research/design-re
 ## What the user gets
 
 - A test project installs one package, `VerificationGlue.Tests`, and adds one line to `global.json`. `dotnet test` and `dotnet run` run its tests; support for discovery, navigation and debugging in Visual Studio, Rider and VS Code is gated on the pinned phase 0 results below.
-- A method marked `[VerifyTest]` is a test. Eligible methods in a `partial` type chain get captured sub-expression values when tier 3 rewriting is enabled; otherwise they get tier 2 messages.
+- A method marked `[VerifyTest]` is a test. A failed fluent check in it gives both values, and the failure record adds the tracked objects, the class state, the parameters and the mock calls.
 - Test parameters come from a DI container built for that test, with `[Mock]` parameters registered in the same container. The container is disposed as soon as the test ends, and disposal is awaited.
 - Each data row gets its own container and its own result.
 - Test IDs are stable across renames of display names, so retries, filters and IDE history keep working.
@@ -13,12 +13,12 @@ Status: design. Parent: `docs/north-star.md`. Research: `docs/research/design-re
 - The test project publishes with Native AOT and runs with no reflection.
 
 ```csharp
-using static VerificationGlue.VerifySyntax;
+using VerificationGlue.Fluent;
 
 [assembly: ServiceCollection]
 
 [SutModule]
-public partial class OrderTests
+public class OrderTests
 {
     [VerifyTest]
     [Row(2, 10)]
@@ -29,13 +29,13 @@ public partial class OrderTests
 
         var order = await sut.CreateAsync(qty, price);
 
-        Verify(order.Total == qty * price);
-        Check(order.Created == clock.Now);
+        order.Total.Should().Be(qty * price);
+        order.Created.Should().Be(clock.Now);
     }
 }
 ```
 
-The example uses a `partial` class so it is eligible for tier 3. Rewriting is on by default, by the owner's decision of 2026-12-02, which overrides the phase 0 gates in `verification-glue.md`. A project turns it off with `VerificationGlueRewrite` set to `false`. The [host and call-site capability matrix](verification-glue.md#host-and-call-site-capabilities) covers reflected tests, helpers and unsupported or disabled rewriting. Visual Studio and VS Code have no debugging result, so the guide tells users to build with `-p:VerificationGlueRewrite=false` to debug there.
+The runner opens a `VerifyScope` for each attempt, so the second check runs even when the first fails. Until 2026-12-04 the example used `Verify(condition)` and `Check(condition)` in a `partial` class, so that tier 3 rewrote it. The owner removed both calls and tier 3 that day, as [open decision 3 of the next star](../next-star.md#open-decisions) records.
 
 ## Package
 
@@ -56,7 +56,7 @@ The MTP 3 previews are published only on the dnceng `test-tools` feed. The repos
 
 | Attribute | Placement | Meaning |
 |---|---|---|
-| `[VerifyTest]` | Method | A test. Carries `[VerifyRewrite]`, making eligible bodies candidates for rewriting when tier 3 is enabled. |
+| `[VerifyTest]` | Method | A test. |
 | `[Row(params object?[])]` | Method or class, many | One data row. Types are checked at compile time. `DisplayName`, `Skip` and `Traits` apply to that row only. On a class, the values go to the constructor and every test of the class runs once for each row. |
 | `[Values(params object?[])]` | Parameter | The values of one of the method's first parameters. Each combination of the lists is a row with the ID of a `[Row]` with its values. |
 | `[RowSource(nameof(Member), arguments...)]` | Method | A static member returning rows, of the test class or of `MemberType`. A method gets the arguments. The call is generated and typed. |
@@ -106,7 +106,7 @@ file static class OrderTests_Tests
                 await ctx.BuildContainerAsync();
 
                 var instance = ctx.Resolve<OrderTests>() ?? new OrderTests();
-                await instance.Totals__Verified(2, 10, clock, ctx.Resolve<OrderService>(s_params[3]));
+                await instance.Totals(2, 10, clock, ctx.Resolve<OrderService>(s_params[3]));
             }));
         // ... the second row registers with #row(System.Int32:3,System.Int32:5)
     }
@@ -116,7 +116,7 @@ file static class OrderTests_Tests
 Points to note:
 
 - Every attribute on the test method, its class and its assembly is materialised as a `new XAttribute(args)` expression, except attributes from `System` namespaces. The generator does not need to understand an attribute to pass it through. Extension points find the ones they care about with `OfType<T>()`, without reflection. An attribute is skipped and reported as VGT0006, with the reason, when the generated file cannot access it, such as an `internal` attribute from another assembly, when its arguments cannot be written as C#, or when another generator produces its type, which this generator cannot see. When `DependencyModules.Runtime` is referenced and a `ServiceCollectionAttribute` applies to the test, an unresolved `[X(args)]` is written from its syntax as `new global::Ns.XAttribute(args)`, where `Ns` is the namespace of the type `X` at the usage. When the test has a DependencyModules container, the same is done for an `[X(args)]` whose `X` is a class marked `[DependencyModule]`, and only when its positional arguments fit a public constructor of `X`.
-- `Totals__Verified` is the rewritten copy from `VerificationGlue`. The generator calls it only when tier 3 is enabled and the shared `WillRewrite` function returns true; both generators use the same setting. Otherwise it calls `Totals` and the test gets tier 2 messages. See the contract in `docs/design/verification-glue.md`.
+- The registration calls `Totals` itself. Until 2026-12-04 it called a tier 3 copy, `Totals__Verified`, when the shared `WillRewrite` function returned true. Tier 3 was removed that day.
 - `[Mock]` parameters become `Mock.Of<T>()` calls. The test generator never names a generated mock class, because it cannot see the mock generator's output.
 - Mocks are registered as overrides before the container is built, so the system under test receives the same instance as the parameter. A `[Mock]` parameter that also carries `[FromKeyedServices(key)]` registers its mock under that key.
 - `new OrderTests()` works here because `OrderTests` has no constructor parameters. A class with constructor parameters is built with each argument resolved in the order under "Parameters".
@@ -324,7 +324,7 @@ Every interface is public and versioned with the package. A breaking change to a
 ## Pipeline and caching
 
 - Discovery uses `ForAttributeWithMetadataName` on `[VerifyTest]`.
-- `TestClassModel` holds the class's metadata name, its partial type chain, and an `EquatableArray<TestMethodModel>`. Each method model holds the signature as CSharpAuthor `ITypeDefinition` values, the materialised attributes as our own records (type, constructor arguments, named arguments), the rows, the computed UIDs, the schedule group, `WillRewrite`, and diagnostics as plain values.
+- `TestClassModel` holds the class's metadata name, its partial type chain, and an `EquatableArray<TestMethodModel>`. Each method model holds the signature as CSharpAuthor `ITypeDefinition` values, the materialised attributes as our own records (type, constructor arguments, named arguments), the rows, the computed UIDs, the schedule group, and diagnostics as plain values.
 - Attributes are read with the CSharpAuthor Roslyn bridge and copied into those records. Once required CSharpAuthor change 4 ships, its equatable `AttributeInstance` snapshot replaces the copy.
 - One output file per test class. An edit to one class regenerates only that file.
 - `KnownTypes` holds `static readonly` definitions for `TestRegistry`, `TestDescriptor`, `TestParameter`, `Mock`, `ModuleInitializerAttribute` and the rest.
@@ -353,7 +353,7 @@ Every interface is public and versioned with the package. A breaking change to a
 - Each MTP major gets a VerificationGlue major. The previous major stays on a `release/N.x` branch that receives fixes.
 - MTP 3 drops the net8 and net9 assets. `VerificationGlue.Tests` and `VerificationGlue.Tests.DependencyInjection` target net10.0 and net8.0, and on net8.0 they use the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` targets both too, with TestHost 10.0.0 on net10.0 and 8.0.0 on net8.0.
 - `VerificationGlue.Tests` builds against the MTP 3 previews from Phase 1. Its first public release is 1.0.0, and 1.0.0 of all three packages ships only after MTP 3 is stable. Until then `VerificationGlue.Tests` ships previews only.
-- `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` share one version number, because the test generator depends on the `WillRewrite` contract and on `Mock.Of<T>()`.
+- `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` share one version number, because the test generator depends on `Mock.Of<T>()` and on the `VerificationGlue` types it names.
 - One version number alone does not stop a restore from pairing different versions. `VerificationGlue.Tests` therefore depends on exact versions of the other two, and VGT0007 reports a referenced `VerificationGlue` of a different version.
 - A major caused by MTP does not break the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. The north star states the rule and the CI check.
 
@@ -385,19 +385,19 @@ Needs: the runner spike committed under `spikes/`, which is the first action of 
 - [ ] Run the adapter on pinned .NET 10 SDK, MTP 3, IDE and IDE-plugin versions; record discovery, UID-filtered execution, navigation and debugging per IDE in `docs/research/ide-report.md`, alongside the assertion debugging spike.
 - [ ] Publish and execute the same stack under Native AOT with no trim or AOT warnings.
 - [ ] Record supported limitations and fallback behavior in that report before making release promises; MTP 2.5.3 results are historical comparison only.
-- [x] Decide the tier 3 default. The gate kept tier 3 opt-in until every advertised IDE passed breakpoint binding and stepping and a user-approved cold-build budget passed at 100,000 calls. On 2026-12-02 the owner made tier 3 on by default without those results, with `-p:VerificationGlueRewrite=false` as the debugging fallback in Visual Studio and VS Code.
+- [x] Decide the tier 3 default. The gate kept tier 3 opt-in until every advertised IDE passed breakpoint binding and stepping and a user-approved cold-build budget passed at 100,000 calls. On 2026-12-02 the owner made tier 3 on by default without those results, with `-p:VerificationGlueRewrite=false` as the debugging fallback in Visual Studio and VS Code. On 2026-12-04 the owner removed tier 3 and the property.
 
 ### Phase 1: run tests
 
 When done, a user marks methods `[VerifyTest]`, runs `dotnet test`, filters by UID, gets TRX, and publishes the test project with Native AOT.
 
-Needs: Phase 0, and "Repository foundation" in the north star. The calls to `__Verified` need `verification-glue.md` Phase 2, which holds the tier 3 rewrite and `WillRewrite`.
+Needs: Phase 0, and "Repository foundation" in the north star.
 
 - [x] Runtime adapter for discovery and execution, built against the current MTP 3 preview. It pins 3.0.0-preview.26566.9, the version Phase 0 checked. It runs the selected tests one at a time until Phase 3 adds schedule groups. MTP 3 has no cancelled state, so a cancelled test is reported as an error.
 - [x] Generator for registration, UIDs and attribute materialisation, built on CSharpAuthor. `CancellationToken` and `TestContext` are the built-in parameters; any other parameter fails its test until Phase 2.
 - [x] The props and targets, including VGT1001, with acceptance cases: build, run and AOT publish succeed without the `global.json` setting, and `dotnet test` without it prints the guidance on the chosen MTP stack. `eng/pack-and-consume.sh` runs these on `samples/PackageConsumer`.
 - [x] Exact-version dependencies on `VerificationGlue` and `VerificationGlue.Mocks`, and VGT0007.
-- [x] Calls to `__Verified` through `WillRewrite`.
+- [x] Calls to `__Verified` through `WillRewrite`. Removed with tier 3 on 2026-12-04, and the registration calls the test method.
 - [x] Analyzers VGT0001 and VGT0004, and VGT0006 for the attributes the registration leaves out.
 - [x] A Native AOT test project in CI, with startup time recorded in the job summary.
 - [x] Pages: README, `docs/guide/getting-started-tests.md`, the guide "Running under Native AOT" (`docs/guide/run-tests-under-native-aot.md`), `docs/diagnostics/VGT0001.md`, `VGT0004.md`, `VGT0006.md`, `VGT0007.md` and `VGT1001.md`, and the generated-code page (`docs/guide/generated/test-registrations.md`).

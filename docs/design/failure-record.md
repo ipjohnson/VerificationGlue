@@ -254,7 +254,7 @@ Known limits:
 - A change past the cut of `ValueWriteLimits.File`, such as item 101 of a list, is not reported.
 - The record does not show which check first saw a change. It shows the line of each `DiffValue`.
 
-Our checks still report each run through `CheckReports.Listener` in `VerificationGlue`. No runner sets it. Goal 3 of the next star uses it to mark a test that ran no check. A fluent check reports when `Should()` is called, because the calls after it only read the subject. A check that runs code, such as `Throws` or `Should().Throw()`, reports after the code ran. A `Verify` that tier 3 rewrote reports only when it fails. With no listener, a check costs one `AsyncLocal` read.
+Our checks still report each run through `CheckReports.Listener` in `VerificationGlue`. No runner sets it. Goal 3 of the next star uses it to mark a test that ran no check. A fluent check reports when `Should()` is called, because the calls after it only read the subject. A check that runs code, such as `Throws` or `Should().Throw()`, reports after the code ran. With no listener, a check costs one `AsyncLocal` read.
 
 ## The state of the test class
 
@@ -353,7 +353,7 @@ A suite can move to `VerificationGlue.Tests` and keep xunit `Assert`, FluentAsse
 
 ## Cold-build cost
 
-The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tests with 37,342 checks, the unit of the [build-cost report](../research/verify-build-cost.md#how-to-read-this). A plain build of that assembly costs about 26 CPU seconds, and tier 3 adds about 125. The benchmark's 10,000 tests are three such assemblies, so the figures for the whole benchmark are about three times these.
+The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tests with 37,342 checks, the unit of the [build-cost report](../research/verify-build-cost.md#how-to-read-this). A plain build of that assembly costs about 26 CPU seconds, and tier 3 added about 125 before it was removed on 2026-12-04. The benchmark's 10,000 tests are three such assemblies, so the figures for the whole benchmark are about three times these.
 
 | Part | Code generated | Added CPU seconds, one assembly | Measured or estimated |
 |---|---|---:|---|
