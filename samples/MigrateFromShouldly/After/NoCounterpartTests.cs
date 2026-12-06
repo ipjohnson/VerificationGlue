@@ -3,7 +3,6 @@ using Store;
 using VerificationGlue;
 using VerificationGlue.Fluent;
 using Xunit;
-using static VerificationGlue.VerifySyntax;
 
 namespace MigrateFromShouldly;
 
@@ -17,8 +16,8 @@ public class NoCounterpartTests
     public void Ignoring_case()
     {
         #region shouldly-case-after
-        Verify(string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase));
-        Verify(!_order.Shipping.Contains("X1", StringComparison.OrdinalIgnoreCase));
+        string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+        _order.Shipping.Contains("X1", StringComparison.OrdinalIgnoreCase).Should().BeFalse();
         #endregion
     }
 
@@ -43,10 +42,10 @@ public class NoCounterpartTests
     public void Predicates()
     {
         #region shouldly-predicates-after
-        Verify(_order.Lines.All(line => line > 0));
-        Verify(_order.Lines.Any(line => line > 20));
-        Verify(_order.Total is 40 or 50);
-        Verify(Regex.IsMatch(_order.Shipping, "^ex"));
+        _order.Lines.All(line => line > 0).Should().BeTrue();
+        _order.Lines.Any(line => line > 20).Should().BeTrue();
+        (_order.Total is 40 or 50).Should().BeTrue();
+        Regex.IsMatch(_order.Shipping, "^ex").Should().BeTrue();
         #endregion
     }
 
@@ -66,7 +65,7 @@ public class NoCounterpartTests
     public void Dates()
     {
         #region shouldly-dates-after
-        Verify((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1));
+        ((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
         #endregion
     }
 

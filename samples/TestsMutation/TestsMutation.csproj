@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The test project that eng/run-stryker.sh and docs/guide/mutation-testing.md run Stryker on. It mutates
-    samples/MutationShop. The tests use data rows, tier 3, [ServiceCollection<T>] and a DependencyModules module. The imports and the
+    samples/MutationShop. The tests use data rows, [ServiceCollection<T>] and a DependencyModules module. The imports and the
     references to src add what the VerificationGlue.Tests and VerificationGlue.Tests.DependencyInjection
     packages add; samples/Directory.Build.props adds the VerificationGlue part.
   -->

@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsTimeLimits;
 
@@ -27,14 +27,14 @@ public partial class RateTests
 {
     [VerifyTest]
     [Retry(2)]
-    public async Task Reads_the_sandbox_rate() => Verify(await SandboxRates.RateAsync("GBP") > 0m);
+    public async Task Reads_the_sandbox_rate() => (await SandboxRates.RateAsync("GBP")).Should().BeGreaterThan(0m);
 
     [VerifyTest]
     [Repeat(20)]
     public void Orders_lines_by_number()
     {
         var basket = new Basket();
-        Verify(basket.Lines.SequenceEqual(basket.Lines.OrderBy(line => line.Number)));
+        basket.Lines.Should().Equal(basket.Lines.OrderBy(line => line.Number));
     }
 }
 #endregion

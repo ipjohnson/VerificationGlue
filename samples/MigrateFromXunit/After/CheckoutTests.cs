@@ -1,6 +1,6 @@
 using Checkout;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace MigrateFromXunit;
 
@@ -10,7 +10,7 @@ public partial class PricingTests
     [VerifyTest]
     public void Total_multiplies_quantity_and_price()
     {
-        Verify(Pricing.Total(2, 10) == 20);
+        Pricing.Total(2, 10).Should().Be(20);
     }
     #endregion
 
@@ -20,7 +20,7 @@ public partial class PricingTests
     [Row(3, 5, 15)]
     public void Totals(int qty, int price, int expected)
     {
-        Verify(Pricing.Total(qty, price) == expected);
+        Pricing.Total(qty, price).Should().Be(expected);
     }
     #endregion
 
@@ -35,7 +35,7 @@ public partial class PricingTests
     [RowSource(nameof(Codes))]
     public void Discounts(string code, int expected)
     {
-        Verify(Pricing.Discounted(100, code) == expected);
+        Pricing.Discounted(100, code).Should().Be(expected);
     }
     #endregion
 
@@ -44,7 +44,7 @@ public partial class PricingTests
     [Trait("Speed", "Fast")]
     public void Unknown_code_keeps_the_total()
     {
-        Verify(Pricing.Discounted(100, "NONE") == 100);
+        Pricing.Discounted(100, "NONE").Should().Be(100);
     }
     #endregion
 }
@@ -57,7 +57,7 @@ public partial class EnvironmentTests
     {
         var url = Sandbox.Url;
         Skip.Unless(url is not null, "Set PAYMENTS_SANDBOX_URL to run the sandbox tests.");
-        Verify(url.StartsWith("https://", StringComparison.Ordinal));
+        url.Should().StartWith("https://");
     }
     #endregion
 
@@ -66,7 +66,7 @@ public partial class EnvironmentTests
     public void Writes_unix_line_endings()
     {
         Skip.When(OperatingSystem.IsWindows(), "Windows writes CRLF line endings.");
-        Verify(Environment.NewLine == "\n");
+        Environment.NewLine.Should().Be("\n");
     }
     #endregion
 
@@ -92,14 +92,14 @@ public partial class SkippedFactTests
     [SkipWhen<Not<HasSandbox>>("Set PAYMENTS_SANDBOX_URL to run the sandbox tests.")]
     public void Charges_through_the_sandbox()
     {
-        Verify(Sandbox.Url!.StartsWith("https://", StringComparison.Ordinal));
+        Sandbox.Url.Should().StartWith("https://");
     }
 
     [VerifyTest]
     [SkipWhen<OnWindows>("Windows writes CRLF line endings.")]
     public void Writes_unix_line_endings_to_the_receipt()
     {
-        Verify(Environment.NewLine == "\n");
+        Environment.NewLine.Should().Be("\n");
     }
 }
 
@@ -118,7 +118,7 @@ public partial class ReceiptTests
         var receipt = await new Receipts().PrintAsync(20, cancellationToken);
 
         output.WriteLine(receipt);
-        Verify(receipt == "Total: 20");
+        receipt.Should().Be("Total: 20");
     }
 }
 #endregion
@@ -135,7 +135,7 @@ public sealed partial class PriceListTests : IAsyncInitializer, IAsyncDisposable
     [VerifyTest]
     public void Pen_costs_two()
     {
-        Verify(_prices["pen"] == 2);
+        _prices["pen"].Should().Be(2);
     }
 }
 #endregion
@@ -148,7 +148,7 @@ public partial class TakeTests
     public async Task Taking_two_leaves_eight()
     {
         Stock.Reset(10);
-        Verify(await Stock.TakeAsync(2) == 8);
+        (await Stock.TakeAsync(2)).Should().Be(8);
     }
 }
 
@@ -159,7 +159,7 @@ public partial class RestockTests
     public async Task Taking_five_leaves_five()
     {
         Stock.Reset(10);
-        Verify(await Stock.TakeAsync(5) == 5);
+        (await Stock.TakeAsync(5)).Should().Be(5);
     }
 }
 #endregion
@@ -174,7 +174,7 @@ public partial class TaxTests
         TaxRate.Percent = 20;
         try
         {
-            Verify(TaxRate.WithTax(100) == 120);
+            TaxRate.WithTax(100).Should().Be(120);
         }
         finally
         {
@@ -199,7 +199,7 @@ public partial class ReceiptLogTests
         var receipt = await new Receipts().PrintAsync(20, cancellationToken);
 
         ReceiptLog.Write(receipt);
-        Verify(TestContext.Current is not null);
+        TestContext.Current.Should().NotBeNull();
     }
 }
 #endregion

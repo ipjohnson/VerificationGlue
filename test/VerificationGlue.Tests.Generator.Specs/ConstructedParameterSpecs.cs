@@ -10,9 +10,9 @@ public class ConstructedParameterSpecs
 {
     private const string Tests = """
         using Microsoft.Extensions.DependencyInjection;
+        using VerificationGlue.Fluent;
         using VerificationGlue.Mocks;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Microsoft.Extensions.DependencyInjection
         {
@@ -123,48 +123,48 @@ public class ConstructedParameterSpecs
                 [VerifyTest]
                 public void Constructs_with_the_mock([Mock] IClock clock, OrderService sut, TestContext context)
                 {
-                    Verify(ReferenceEquals(sut.Clock, clock));
-                    Verify(sut.Retries == 3);
-                    Verify(context.Parameters[1].CanConstruct);
-                    Verify(!context.Parameters[0].CanConstruct);
+                    sut.Clock.Should().BeSameAs(clock);
+                    sut.Retries.Should().Be(3);
+                    context.Parameters[1].CanConstruct.Should().BeTrue();
+                    context.Parameters[0].CanConstruct.Should().BeFalse();
                 }
 
                 [VerifyTest]
-                public void Misses_a_dependency(OrderService sut) => Verify(sut is not null);
+                public void Misses_a_dependency(OrderService sut) => sut.Should().NotBeNull();
 
                 [VerifyTest]
                 public void Constructs_with_a_keyed_mock([Mock][FromKeyedServices("backup")] IClock clock, KeyedService sut) =>
-                    Verify(ReferenceEquals(sut.Clock, clock));
+                    sut.Clock.Should().BeSameAs(clock);
 
                 [VerifyTest]
                 public void Constructs_with_built_in_values(Reporter sut, TestContext context, CancellationToken token)
                 {
-                    Verify(ReferenceEquals(sut.Context, context));
-                    Verify(ReferenceEquals(sut.Output, context.Output));
-                    Verify(sut.Token == token);
+                    sut.Context.Should().BeSameAs(context);
+                    sut.Output.Should().BeSameAs(context.Output);
+                    sut.Token.Should().Be(token);
                 }
 
                 [VerifyTest]
                 public void Shares_one_instance_per_type([Mock] IClock clock, OrderService first, OrderService second) =>
-                    Verify(ReferenceEquals(first, second));
+                    first.Should().BeSameAs(second);
 
                 [VerifyTest]
-                public void Uses_the_default_value(OrderService? sut = null) => Verify(sut is null);
+                public void Uses_the_default_value(OrderService? sut = null) => sut.Should().BeNull();
 
                 [VerifyTest]
-                public void Constructor_throws(Broken sut) => Verify(sut is not null);
+                public void Constructor_throws(Broken sut) => sut.Should().NotBeNull();
 
                 [VerifyTest]
-                public void Uses_a_ledger(Ledger ledger) => Verify(!ledger.Disposed);
+                public void Uses_a_ledger(Ledger ledger) => ledger.Disposed.Should().BeFalse();
 
                 [VerifyTest]
-                public void The_last_ledger_is_disposed() => Verify(Ledger.Last is { Disposed: true });
+                public void The_last_ledger_is_disposed() => (Ledger.Last?.Disposed).Should().BeTrue();
 
                 [VerifyTest]
-                public void Does_not_construct_a_class_with_a_required_member(WithRequired sut) => Verify(sut is not null);
+                public void Does_not_construct_a_class_with_a_required_member(WithRequired sut) => sut.Should().NotBeNull();
 
                 [VerifyTest]
-                public void Does_not_construct_a_framework_class(System.Text.StringBuilder builder) => Verify(builder is not null);
+                public void Does_not_construct_a_framework_class(System.Text.StringBuilder builder) => builder.Should().NotBeNull();
             }
 
             public sealed partial class ConstructorTests([Mock] IClock clock, OrderService sut)
@@ -172,8 +172,8 @@ public class ConstructedParameterSpecs
                 [VerifyTest]
                 public void Constructor_and_method_share_the_instance(OrderService same)
                 {
-                    Verify(ReferenceEquals(sut, same));
-                    Verify(ReferenceEquals(sut.Clock, clock));
+                    sut.Should().BeSameAs(same);
+                    sut.Clock.Should().BeSameAs(clock);
                 }
             }
 
@@ -182,14 +182,14 @@ public class ConstructedParameterSpecs
             {
                 [VerifyTest]
                 public void Takes_a_dependency_from_the_container(OrderService sut) =>
-                    Verify(ReferenceEquals(sut.Clock, ServiceBootstrap.Clock));
+                    sut.Clock.Should().BeSameAs(ServiceBootstrap.Clock);
 
                 [VerifyTest]
                 public void Takes_the_mock_before_the_container([Mock] IClock clock, OrderService sut) =>
-                    Verify(ReferenceEquals(sut.Clock, clock));
+                    sut.Clock.Should().BeSameAs(clock);
 
                 [VerifyTest]
-                public void Container_throws_for_a_dependency(NeedsBroken sut) => Verify(sut is not null);
+                public void Container_throws_for_a_dependency(NeedsBroken sut) => sut.Should().NotBeNull();
             }
 
             [Container<OrdersBootstrap>]
@@ -198,8 +198,8 @@ public class ConstructedParameterSpecs
                 [VerifyTest]
                 public void Uses_the_container_instance([Mock] IClock clock, OrderService sut)
                 {
-                    Verify(ReferenceEquals(sut, ServiceBootstrap.Registered));
-                    Verify(sut.Retries == 9);
+                    sut.Should().BeSameAs(ServiceBootstrap.Registered);
+                    sut.Retries.Should().Be(9);
                 }
             }
         }

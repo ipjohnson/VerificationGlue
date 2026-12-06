@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: TestsLifecycle.LogScopes]
 
@@ -124,14 +124,14 @@ public sealed partial class LifecycleTests : IAsyncInitializer, IAsyncDisposable
     public void First([Mock] IClock clock, Basket basket)
     {
         Steps.Write("first test runs");
-        Check(ReferenceEquals(basket.Clock, clock));
+        basket.Clock.Should().BeSameAs(clock);
     }
 
     [VerifyTest]
     public void Second([Mock] IClock clock, Basket basket)
     {
         Steps.Write("second test runs");
-        Check(ReferenceEquals(basket.Clock, clock));
+        basket.Clock.Should().BeSameAs(clock);
     }
 
     public ValueTask DisposeAsync()

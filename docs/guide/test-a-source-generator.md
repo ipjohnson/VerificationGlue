@@ -19,7 +19,7 @@ Add the `VerificationGlue.Generators.Testing` package to the test project, and r
 <sup><a href='/samples/GeneratorConsumer/Specs/EnumNames.Specs.csproj#L14-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-reference-verificationglue-generators-testing' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The package supports test projects that target `net10.0` or `net8.0`. It depends on `Microsoft.CodeAnalysis.CSharp` 4.14.0 or later. The harness works in any test framework. The specs below run on `VerificationGlue.Tests` and check with `Verify`.
+The package supports test projects that target `net10.0` or `net8.0`. It depends on `Microsoft.CodeAnalysis.CSharp` 4.14.0 or later. The harness works in any test framework. The specs below run on `VerificationGlue.Tests` and use fluent checks.
 
 ## Give each step a tracking name
 
@@ -67,8 +67,8 @@ public void Edit_to_another_file_leaves_the_output_cached()
     harness.WithSource("Palette.cs", Palette.Replace("Color.Red", "Color.Green"));
     harness.Run();
 
-    Verify(harness.StepReasons(EnumNamesGenerator.ModelStep) is [IncrementalStepRunReason.Unchanged]);
-    Verify(harness.StepReasons("SourceOutput") is [IncrementalStepRunReason.Cached]);
+    harness.StepReasons(EnumNamesGenerator.ModelStep).Should().Equal([IncrementalStepRunReason.Unchanged]);
+    harness.StepReasons("SourceOutput").Should().Equal([IncrementalStepRunReason.Cached]);
 }
 ```
 <sup><a href='/samples/GeneratorConsumer/Specs/EnumNamesGeneratorSpecs.cs#L47-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-generator-caching-spec' title='Start of snippet'>anchor</a></sup>
@@ -94,7 +94,7 @@ public void Generated_source_matches_the_snapshot()
     var run = harness.Run();
 
     GeneratorSnapshot.Match<EnumNamesGeneratorSpecs>(run);
-    Verify(harness.OutputCompilationDiagnostics().Count == 0);
+    harness.OutputCompilationDiagnostics().Should().BeEmpty();
 }
 ```
 <sup><a href='/samples/GeneratorConsumer/Specs/EnumNamesGeneratorSpecs.cs#L33-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-generator-snapshot-spec' title='Start of snippet'>anchor</a></sup>

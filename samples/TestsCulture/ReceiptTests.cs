@@ -1,6 +1,6 @@
 using System.Globalization;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 #region culture-on-the-assembly
 [assembly: Culture("en-US")]
@@ -20,12 +20,12 @@ public partial class ReceiptTests
 {
     [VerifyTest]
     public void Formats_in_the_assembly_culture() =>
-        Verify(Receipt.Line("Tea", 1234.5m) == "Tea: 1,234.50");
+        Receipt.Line("Tea", 1234.5m).Should().Be("Tea: 1,234.50");
 
     [VerifyTest]
     [Culture("de-DE")]
     public void Formats_in_german() =>
-        Verify(Receipt.Line("Tee", 1234.5m) == "Tee: 1.234,50");
+        Receipt.Line("Tee", 1234.5m).Should().Be("Tee: 1.234,50");
 }
 #endregion
 
@@ -35,10 +35,10 @@ public partial class GermanReceiptTests
 {
     [VerifyTest]
     public void Parses_a_decimal_comma() =>
-        Verify(Receipt.ParseAmount("12,5") == 12.5m);
+        Receipt.ParseAmount("12,5").Should().Be(12.5m);
 
     [VerifyTest]
     public void Keeps_english_resources() =>
-        Verify(CultureInfo.CurrentUICulture.Name == "en-US");
+        CultureInfo.CurrentUICulture.Name.Should().Be("en-US");
 }
 #endregion

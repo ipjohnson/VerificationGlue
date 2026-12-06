@@ -3,6 +3,7 @@
 // origin: mocks.md, Typed setup surface: Setup(), Calls(), Arg<T> and the call count
 // expect: pass
 
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 namespace VerificationGlue.Mocks.Specs.Behaviour;
@@ -153,12 +154,15 @@ public partial class TypedSurface
         calc.Add(1, 3);
         _ = calc.Mode;
 
-        Verify(calc.Calls().Add(1, 2) == 1);
-        Verify(calc.Calls().Add(1, Arg<int>.Any()) == 2);
-        Verify(calc.Calls().Add(Arg<int>.Is(a => a > 1), Arg<int>.Any()) == 0);
-        Verify(calc.Calls().Reset() == 0);
-        Verify(calc.Calls().Mode == 1);
-        Verify(calc.Calls().Add(1, 2) >= 1 && calc.Calls().Add(1, 2) < 2 && 1 == calc.Calls().Add(1, 2));
+        calc.Calls().Add(1, 2).Count.Should().Be(1);
+        calc.Calls().Add(1, Arg<int>.Any()).Count.Should().Be(2);
+        calc.Calls().Add(Arg<int>.Is(a => a > 1), Arg<int>.Any()).Count.Should().Be(0);
+        calc.Calls().Reset().Count.Should().Be(0);
+        calc.Calls().Mode.Count.Should().Be(1);
+        (calc.Calls().Add(1, 2) == 1).Should().BeTrue();
+        (calc.Calls().Add(1, 2) >= 1).Should().BeTrue();
+        (calc.Calls().Add(1, 2) < 2).Should().BeTrue();
+        (1 == calc.Calls().Add(1, 2)).Should().BeTrue();
     }
 
     [VerifyTest]
@@ -172,7 +176,7 @@ public partial class TypedSurface
         Assert.Equal(3, calc.Add(1, 2));
         Assert.Equal(-1, calc.Divide(5, 0));
         calc.Received().Add(1, 2);
-        Verify(calc.Calls().Divide(5, 0) == 1);
+        calc.Calls().Divide(5, 0).Count.Should().Be(1);
     }
 
     [VerifyTest]
@@ -210,7 +214,7 @@ public partial class TypedSurface
             Verify failed: calc.Calls().Add(1, 2) == 1
               calc.Calls().Add(1, 2) → 0 (Add received 2 calls: Add(3, 4), Add(5, 6))
               calc                   → VerificationGlue.Mocks.Generated.VerificationGlue_Mocks_Specs_Behaviour_ICalculator_Mock
-              at Behaviour/TypedSurface.cs:221
+              at Behaviour/TypedSurface.cs:225
             """.ReplaceLineEndings("\n"),
             error.Message);
     }

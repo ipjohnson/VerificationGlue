@@ -9,8 +9,8 @@
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
 #      its own NuGet.config plus the local feed, builds, runs and
 #      publishes under Native AOT with warnings as errors without the global.json runner setting. dotnet test
-#      fails with VGT1001 without the setting and runs the tests with it. The sample turns tier 3 rewriting
-#      on, and one test checks a message with captured values. Two row tests compare scrubbed text with
+#      fails with VGT1001 without the setting and runs the tests with it. One test checks the message of
+#      the failures that a VerifyScope collects. Two row tests compare scrubbed text with
 #      their verified files in the sample's Snapshots folder, also from the Native AOT binary, and no run
 #      writes a received file. Its skip attributes skip two tests in each
 #      build, and the TRX report shows the NativeAot reason. A [RowSource] with MemberType and an argument
@@ -19,8 +19,8 @@
 #      one of those rows, both closed forms and the test of the closed class by UID and writes TRX, and the
 #      script records how long the runs take;
 #   3. samples/VerifyAot, which references only VerificationGlue, publishes under Native AOT with
-#      warnings as errors and runs. It checks that each message has its text, file and line at tier 1
-#      and, for its [Verify] methods, its values at tier 3. The JIT build then runs the same checks.
+#      warnings as errors and runs. It checks that each message has its text, file and line, and that
+#      each fluent check gives both values. The JIT build then runs the same checks.
 #      samples/VerifyAotWithoutGenerator removes the VerificationGlue generator, publishes and runs the
 #      same way, and checks that each failure still names its file and line, and that each fluent check
 #      of the first set gives both values, on Native AOT and the JIT;

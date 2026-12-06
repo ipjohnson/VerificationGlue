@@ -1,6 +1,6 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace PackageConsumer;
 
@@ -49,6 +49,6 @@ public partial class AotValueWriterTests
     public void Writes_a_nested_object()
     {
         var json = ValueWriters.ToJson(_order, path: "order");
-        Verify(json == """{"Id":7,"Customer":{"Name":"Ada","City":"Oslo"},"Lines":[{"Sku":"A-1","Quantity":2}],"Tags":["gift"],"Stock":{"Status":"RanToCompletion","Result":12},"CardNumber":"<redacted>","Total":{"$threw":"InvalidOperationException"}}""");
+        json.Should().Be("""{"Id":7,"Customer":{"Name":"Ada","City":"Oslo"},"Lines":[{"Sku":"A-1","Quantity":2}],"Tags":["gift"],"Stock":{"Status":"RanToCompletion","Result":12},"CardNumber":"<redacted>","Total":{"$threw":"InvalidOperationException"}}""");
     }
 }

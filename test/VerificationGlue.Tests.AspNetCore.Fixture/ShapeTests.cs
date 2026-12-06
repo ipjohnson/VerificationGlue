@@ -1,8 +1,8 @@
 using Apps;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -38,7 +38,9 @@ internal static class Day
     {
         clock.Now.Returns(Mocked);
 
-        Verify(await client.GetStringAsync("/now") == app + " 2026-11-17T00:00:00.0000000");
+        var now = await client.GetStringAsync("/now");
+
+        now.Should().Be(app + " 2026-11-17T00:00:00.0000000");
     }
 }
 

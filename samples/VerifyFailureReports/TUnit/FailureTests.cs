@@ -1,6 +1,6 @@
 using Shop;
 using VerificationGlue;
-using static VerificationGlue.VerifySyntax;
+using VerificationGlue.Fluent;
 
 namespace VerifyFailureReports.TUnit;
 
@@ -8,22 +8,22 @@ public class FailureTests
 {
     #region failed-verify-in-tunit
     [Test]
-    public void A_failed_Verify()
+    public void A_failed_check()
     {
         var order = new Order(Id: 7, Total: 40);
 
-        Verify(order.Total == 30);
+        order.Total.Should().Be(30);
     }
 
     [Test]
-    public async Task A_failed_Verify_in_Assert_Multiple()
+    public async Task A_failed_check_in_Assert_Multiple()
     {
         var order = new Order(Id: 7, Total: 40);
 
         using (Assert.Multiple())
         {
             await Assert.That(order.Id).IsEqualTo(8);
-            Verify(order.Total == 30);
+            order.Total.Should().Be(30);
             await Assert.That(order.Total).IsEqualTo(30);
         }
     }
@@ -37,8 +37,8 @@ public class FailureTests
 
         using (VerifyScope.Begin())
         {
-            Check(order.Id == 8);
-            Check(order.Total == 30);
+            order.Id.Should().Be(8);
+            order.Total.Should().Be(35);
         }
     }
     #endregion

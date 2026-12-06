@@ -1,3 +1,4 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
 using static VerificationGlue.VerifySyntax;
@@ -20,8 +21,8 @@ public class SetupStyles
         calc.Received(1).Add(1, 2);
         calc.DidNotReceive().Reset();
         #endregion
-        Verify(sum == 3);
-        Verify(calc.Mode == Mode.Scientific);
+        sum.Should().Be(3);
+        calc.Mode.Should().Be(Mode.Scientific);
         Throws<DivideByZeroException>(() => calc.Divide(4, 0));
     }
 
@@ -36,11 +37,11 @@ public class SetupStyles
 
         var sum = calc.Add(1, 2);
 
-        Verify(calc.Calls().Add(1, 2) == 1);
-        Verify(calc.Calls().Reset() == 0);
+        calc.Calls().Add(1, 2).Count.Should().Be(1);
+        calc.Calls().Reset().Count.Should().Be(0);
         #endregion
-        Verify(sum == 3);
-        Verify(calc.Mode == Mode.Scientific);
+        sum.Should().Be(3);
+        calc.Mode.Should().Be(Mode.Scientific);
         Throws<DivideByZeroException>(() => calc.Divide(4, 0));
     }
 
@@ -56,7 +57,7 @@ public class SetupStyles
         calc.Add(5, 5);
 
         calc.Received().Add(5, 5);
-        Verify(calc.Calls().Add(Arg<int>.Any(), Arg<int>.Any()) == 2);
+        calc.Calls().Add(Arg<int>.Any(), Arg<int>.Any()).Count.Should().Be(2);
         #endregion
     }
 
@@ -71,9 +72,9 @@ public class SetupStyles
         calc.ClearReceivedCalls();
 
         calc.DidNotReceive().Add(1, 2);
-        Verify(calc.Add(1, 2) == 3);
+        calc.Add(1, 2).Should().Be(3);
         calc.Received(1).Add(1, 2);
-        Verify(calc.Calls().Add(1, 2) == 1);
+        calc.Calls().Add(1, 2).Count.Should().Be(1);
         #endregion
     }
 }

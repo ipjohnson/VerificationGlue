@@ -1,3 +1,4 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using static VerificationGlue.VerifySyntax;
@@ -27,32 +28,32 @@ public interface IClock
 public partial class PassingTests
 {
     [VerifyTest]
-    public void Passes() => Verify(Total(2) == 3);
+    public void Passes() => Total(2).Should().Be(3);
 
     [VerifyTest]
     public async Task Passes_async()
     {
         await Task.Yield();
-        Verify(Total(4) == 5);
+        Total(4).Should().Be(5);
     }
 
     [VerifyTest]
-    public static void Static_test() => Verify(Total(0) == 1);
+    public static void Static_test() => Total(0).Should().Be(1);
 
     [VerifyTest]
-    public void Gets_the_cancellation_token(CancellationToken token) => Verify(!token.IsCancellationRequested);
+    public void Gets_the_cancellation_token(CancellationToken token) => token.IsCancellationRequested.Should().BeFalse();
 
     [VerifyTest]
     [Tagged("method")]
     public void Sees_its_attributes(TestContext context) =>
-        Verify(string.Join(",", context.Attributes.OfType<TaggedAttribute>().Select(tag => tag.Name)) == "assembly,class,method");
+        context.Attributes.OfType<TaggedAttribute>().Select(tag => tag.Name).Should().Equal(["assembly", "class", "method"]);
 
     [VerifyTest]
     public void Uses_a_mock()
     {
         var clock = Mock.Of<IClock>();
         clock.Now.Returns(new DateTime(2026, 11, 17));
-        Verify(clock.Now.Year == 2026);
+        clock.Now.Year.Should().Be(2026);
     }
 
     private static int Total(int value) => value + 1;
@@ -71,11 +72,11 @@ public partial class FailingTests
     public void Throws() => throw new InvalidOperationException("The test threw.");
 
     [VerifyTest]
-    public void Needs_a_service(IClock clock) => Verify(clock is not null);
+    public void Needs_a_service(IClock clock) => clock.Should().NotBeNull();
 
     [VerifyTest]
     [Throwing]
-    public void Has_an_attribute_that_throws(TestContext context) => Verify(context.Attributes.Count > 0);
+    public void Has_an_attribute_that_throws(TestContext context) => context.Attributes.Should().NotBeEmpty();
 
     private static int Total(int value) => value + 1;
 }
@@ -98,10 +99,10 @@ public sealed class DisposableTests : IDisposable
     private static int s_disposed;
 
     [VerifyTest]
-    public void A_creates_an_instance() => Verify(s_disposed == 0);
+    public void A_creates_an_instance() => s_disposed.Should().Be(0);
 
     [VerifyTest]
-    public void B_sees_the_first_instance_disposed() => Verify(s_disposed == 1);
+    public void B_sees_the_first_instance_disposed() => s_disposed.Should().Be(1);
 
     public void Dispose() => s_disposed++;
 }

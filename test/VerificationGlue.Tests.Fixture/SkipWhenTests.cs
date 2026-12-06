@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -131,8 +131,8 @@ public partial class SkipWhenTests
         thread.UnsafeStart();
         thread.Join();
 
-        Verify(failure is InvalidOperationException);
-        Verify(failure!.Message.StartsWith("Skip.When<T> reads TestContext.Current, and no test is running on this flow.", StringComparison.Ordinal));
+        failure.Should().BeAssignableTo<InvalidOperationException>()
+            .Which.Message.Should().StartWith("Skip.When<T> reads TestContext.Current, and no test is running on this flow.");
     }
 }
 

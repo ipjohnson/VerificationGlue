@@ -1,4 +1,5 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 // A failure inside a [VerifyHelper] method names each line that called it. The helpers are private, so
@@ -17,67 +18,68 @@ public sealed partial class HelperChecks
             direct = failure;
         }
 
-        Verify(direct?.Message == """
-            Verify failed: total == 40
-              at HelperChecks.cs:80
-              called from HelperChecks.cs:13
+        (direct?.Message).Should().Be("""
+            check     total.Should().Be(40)
+            at        HelperChecks.cs:82
+            actual    total = 35
+            expected  40
+            detail    5 less than expected
+                      called from HelperChecks.cs:14
             """);
 
         var nested = Throws<VerifyException>(() => CheckOrder(35));
-        Verify(nested.Message == """
-            Verify failed: total == 40
-              at HelperChecks.cs:80
-              called from HelperChecks.cs:86
-              called from HelperChecks.cs:26
+        nested.Message.Should().Be("""
+            check     total.Should().Be(40)
+            at        HelperChecks.cs:82
+            actual    total = 35
+            expected  40
+            detail    5 less than expected
+                      called from HelperChecks.cs:88
+                      called from HelperChecks.cs:30
             """);
 
         var later = await ThrowsAsync<VerifyException>(() => CheckLaterAsync(35));
-        Verify(later.Message == """
-            Verify failed: total == 40
-              at HelperChecks.cs:93
-              called from HelperChecks.cs:34
+        later.Message.Should().Be("""
+            check     total.Should().Be(40)
+            at        HelperChecks.cs:95
+            actual    total = 35
+            expected  40
+            detail    5 less than expected
+                      called from HelperChecks.cs:41
             """);
 
         var each = Throws<VerifyException>(() => new List<int> { 40, 35 }.ForEach(total => CheckTotal(total)));
-        Verify(each.Message == """
-            Verify failed: total == 40
-              at HelperChecks.cs:80
-              called from HelperChecks.cs:41
+        each.Message.Should().Be("""
+            check     total.Should().Be(40)
+            at        HelperChecks.cs:82
+            actual    total = 35
+            expected  40
+            detail    5 less than expected
+                      called from HelperChecks.cs:51
             """);
 
         var own = Throws<VerifyException>(() => new HelperChecks().CheckOwnTotal(35));
-        Verify(own.Message == """
-            Verify failed: total == 40
-              at HelperChecks.cs:97
-              called from HelperChecks.cs:48
-            """);
-
-        // Tier 3: the call runs the rewritten copy of CallFromCopy, which no interceptor reaches.
-        var copied = Throws<VerifyException>(() => CallFromCopy());
-        Verify(copied.Message == """
-            Verify failed: total == 40
-              at HelperChecks.cs:80
-              called from HelperChecks.cs:74
+        own.Message.Should().Be("""
+            check     total.Should().Be(40)
+            at        HelperChecks.cs:99
+            actual    total = 35
+            expected  40
+            detail    5 less than expected
+                      called from HelperChecks.cs:61
             """);
 
         // A helper call that ended adds no line to a later failure.
         var after = Throws<VerifyException>(() => Fail("after the helpers"));
-        Verify(after.Message == """
+        after.Message.Should().Be("""
             Fail: after the helpers
-              at HelperChecks.cs:64
+              at HelperChecks.cs:72
             """);
-    }
-
-    [Verify]
-    public static void CallFromCopy()
-    {
-        CheckTotal(35);
     }
 
     [VerifyHelper]
     private static void CheckTotal(int total)
     {
-        Verify(total == 40);
+        total.Should().Be(40);
     }
 
     [VerifyHelper]
@@ -90,9 +92,9 @@ public sealed partial class HelperChecks
     private static async Task CheckLaterAsync(int total)
     {
         await Task.Yield();
-        Verify(total == 40);
+        total.Should().Be(40);
     }
 
     [VerifyHelper]
-    private void CheckOwnTotal(int total) => Verify(total == 40);
+    private void CheckOwnTotal(int total) => total.Should().Be(40);
 }

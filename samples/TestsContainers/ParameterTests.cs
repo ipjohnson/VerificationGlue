@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsContainers;
 
@@ -35,11 +35,11 @@ public partial class ParameterSourceTests
 
         var order = sut.Create(quantity, price: 4);
 
-        Verify(region == "eu");
-        Verify(currency == "eur");
-        Verify(order.Created == clock.Now);
-        Verify(order.Total == 12);
-        Verify(context.Uid.StartsWith("TestsContainers.ParameterSourceTests.", StringComparison.Ordinal));
+        region.Should().Be("eu");
+        currency.Should().Be("eur");
+        order.Created.Should().Be(clock.Now);
+        order.Total.Should().Be(12);
+        context.Uid.Should().StartWith("TestsContainers.ParameterSourceTests.");
     }
 }
 #endregion
@@ -53,8 +53,8 @@ public sealed partial class CheckoutTests([Mock] IClock clock, OrderService sut)
     {
         sameClock.Now.Returns(new DateTime(2026, 11, 17));
 
-        Verify(ReferenceEquals(clock, sameClock));
-        Verify(sut.Create(quantity: 1, price: 1).Created == new DateTime(2026, 11, 17));
+        clock.Should().BeSameAs(sameClock);
+        sut.Create(quantity: 1, price: 1).Created.Should().Be(new DateTime(2026, 11, 17));
     }
 }
 #endregion
@@ -69,7 +69,7 @@ public partial class OrderServiceTests
 
         var order = sut.Create(quantity: 2, price: 5);
 
-        Verify(order.Created == new DateTime(2026, 12, 1));
+        order.Created.Should().Be(new DateTime(2026, 12, 1));
         store.Received().Save(order);
     }
 }

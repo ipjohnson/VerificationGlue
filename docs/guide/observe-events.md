@@ -53,7 +53,7 @@ public sealed class Cart : INotifyPropertyChanged
     public override string ToString() => "Cart";
 }
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L165-L209' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-publisher' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L154-L198' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-publisher' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Check that an event was not raised
@@ -68,7 +68,7 @@ cart.Clear();
 
 cleared.NotRaised();
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L22-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-not-raised' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L23-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-not-raised' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `MonitorEvent` without a type argument takes an `EventHandler` event and returns an `EventMonitor<EventArgs>`. `NotRaised` fails when the event was raised.
@@ -84,9 +84,10 @@ using var added = MonitorEvent<AddedItem>(h => cart.ItemAdded += h, h => cart.It
 cart.Add("A-1", 2);
 
 var item = added.RaisedOnce();
-Verify(item.Sku == "A-1" && item.Quantity == 2);
+item.Sku.Should().Be("A-1");
+item.Quantity.Should().Be(2);
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L34-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-raised-once' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L35-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-raised-once' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `MonitorEvent<TArgs>` takes an `EventHandler<TArgs>` event. `RaisedOnce` returns the arguments of the only raise, so the next check reads them. It fails when the event was raised no times or more than once. `Deliveries` gives the sender of each raise with its arguments, as an `EventDelivery<TArgs>`.
@@ -104,10 +105,10 @@ cart.Add("B-2", 1);
 cart.Add("A-1", 3);
 
 var items = added.Raised(3);
-Verify(items.Select(item => item.Sku).SequenceEqual(new[] { "A-1", "B-2", "A-1" }));
-Verify(items[2].Quantity == 3);
+items.Select(item => item.Sku).Should().Equal(["A-1", "B-2", "A-1"]);
+items[2].Quantity.Should().Be(3);
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L49-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-repeated' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L51-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-repeated' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Raised(times)` returns the arguments of each raise in the order the publisher raised them. It fails when the event was not raised exactly `times` times. `Args` and `Deliveries` give the same list without a check, and `Count` gives the number of raises.
@@ -124,9 +125,9 @@ cart.Add("A-1", 2);
 cart.Add("B-2", 5);
 
 var bulk = added.RaisedOnce(item => item.Quantity > 4);
-Verify(bulk.Sku == "B-2");
+bulk.Sku.Should().Be("B-2");
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L65-L74' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-payload' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L67-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-payload' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `RaisedOnce(predicate)` returns the arguments of the only raise that matches. It fails when none or more than one match, and the failure lists every raise.
@@ -142,9 +143,9 @@ using var changed = MonitorEvent(h => cart.PropertyChanged += h, h => cart.Prope
 cart.Add("A-1", 2);
 
 var names = changed.Args.Select(args => args.PropertyName);
-Verify(names.SequenceEqual(new[] { "Count", "Units" }));
+names.Should().Equal(["Count", "Units"]);
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L79-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-property-changed' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L81-L89' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-property-changed' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `MonitorEvent` takes a `PropertyChanged` event without a type argument and returns an `EventMonitor<PropertyChangedEventArgs>`. A failure shows the `PropertyName` of each raise.
@@ -161,9 +162,10 @@ cart.Add("A-1", 2);
 cart.Add("B-2", 1);
 
 var counts = units.Raised(2);
-Verify(counts[0] == 2 && counts[1] == 3);
+counts[0].Should().Be(2);
+counts[1].Should().Be(3);
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L92-L101' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-other-delegate' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L94-L104' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-other-delegate' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `MonitorEvent<THandler, TArgs>` takes a first lambda that turns the monitor's handler into a `THandler`. It runs once, and the same `THandler` goes to the subscribe and the unsubscribe lambda. Pass null as the sender for an event without one. For an event with more than one argument, record a tuple, such as `MonitorEvent<PriceMoved, (decimal From, decimal To)>(deliver => (from, to) => deliver(null, (from, to)), ...)`.
@@ -187,10 +189,10 @@ Throws<VerifyException>(() =>
 });
 cart.Add("B-2", 1);
 
-Verify(kept!.Count == 1);
-Verify(!cart.HasItemAddedHandlers);
+kept!.Count.Should().Be(1);
+cart.HasItemAddedHandlers.Should().BeFalse();
 ```
-<sup><a href='/samples/VerifyAot/EventChecks.cs#L106-L121' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-dispose' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/EventChecks.cs#L109-L124' title='Snippet source file'>snippet source</a> | <a href='#snippet-monitor-event-dispose' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 After `Dispose`, a raise is not recorded, also when the unsubscribe lambda removed nothing. The raises recorded before it stay readable. `MonitorEvent` throws an `ArgumentException` when the unsubscribe lambda adds the handler with `+=`, because its `Dispose` would add a second handler.
@@ -207,7 +209,7 @@ shop.Place(new Order(7, 30, "standard"));
 shop.Place(new Order(8, 45, "express"));
 var order = placed.RaisedOnce(o => o.Total > 50);
 ```
-<sup><a href='/samples/Messages/EventMessages.cs#L33-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised-once-match' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/EventMessages.cs#L32-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-event-raised-once-match' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: event-raised-once-match -->
@@ -216,10 +218,10 @@ RaisedOnce failed: shop.OrderPlaced, o => o.Total > 50
   expected 1 matching raise, but found 0 of 2 raises
     [0] order 7 from Shop
     [1] order 8 from Shop
-  at EventMessages.cs:37
+  at EventMessages.cs:36
 ```
 <!-- endMessage -->
 
-The arguments show with their `ToString`. A record lists its members, and a class without its own `ToString` shows its type name. A failure lists the first 10 raises. These checks throw inside a `VerifyScope` too, as `Single` does. A check in a `[Verify]` method that tier 3 rewrites lists a monitor it reads as the event and its raises. The [messages page](messages.md#events) shows each failure.
+The arguments show with their `ToString`. A record lists its members, and a class without its own `ToString` shows its type name. A failure lists the first 10 raises. These checks throw inside a `VerifyScope` too, as `Single` does. The [messages page](messages.md#events) shows each failure.
 
 The events are recorded on any thread. A raise is recorded once the publisher calls the handler, so code that raises an event later, such as after an `await` the test does not wait for, needs the test to wait first.

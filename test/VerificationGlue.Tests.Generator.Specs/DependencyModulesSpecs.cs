@@ -133,10 +133,10 @@ public class DependencyModulesSpecs
         using DependencyModules.Runtime.Interfaces;
         using Microsoft.Extensions.DependencyInjection;
         using Shop;
+        using VerificationGlue.Fluent;
         using VerificationGlue.Mocks;
         using VerificationGlue.Tests;
         using VerificationGlue.Tests.DependencyInjection;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop.Tests
         {
@@ -148,8 +148,8 @@ public class DependencyModulesSpecs
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 17));
 
-                    Verify(sut.Create() == new DateTime(2026, 11, 17));
-                    Verify(store.Count == 1);
+                    sut.Create().Should().Be(new DateTime(2026, 11, 17));
+                    store.Count.Should().Be(1);
                 }
 
                 [VerifyTest]
@@ -157,22 +157,22 @@ public class DependencyModulesSpecs
                 {
                     store.Count.Returns(7);
 
-                    Verify(sut.Orders == 7);
+                    sut.Orders.Should().Be(7);
                 }
 
                 [VerifyTest]
                 public void Without_an_environment_provider_the_gated_service_is_absent(IServiceProvider services)
                 {
-                    Verify(services.GetService<IAudit>() is null);
+                    services.GetService<IAudit>().Should().BeNull();
                 }
 
                 [VerifyTest]
                 [Environment("Staging")]
                 public void An_environment_provider_registers_the_gated_service(IAudit audit, IModuleEnvironment environment, TestContext context)
                 {
-                    Verify(audit is StagingAudit);
-                    Verify(environment.EnvironmentName == "Staging");
-                    Verify(context.Method?.Name == nameof(An_environment_provider_registers_the_gated_service));
+                    audit.Should().BeOfType<StagingAudit>();
+                    environment.EnvironmentName.Should().Be("Staging");
+                    (context.Method?.Name).Should().Be(nameof(An_environment_provider_registers_the_gated_service));
                 }
 
                 [VerifyTest]
@@ -181,8 +181,9 @@ public class DependencyModulesSpecs
                 [Row("three")]
                 public void A_generic_test_gets_its_method_and_the_environment<T>(T value, IAudit audit, TestContext context)
                 {
-                    Verify(audit is StagingAudit);
-                    Verify(context.Method is { Name: nameof(A_generic_test_gets_its_method_and_the_environment), IsGenericMethodDefinition: true });
+                    audit.Should().BeOfType<StagingAudit>();
+                    (context.Method?.Name).Should().Be(nameof(A_generic_test_gets_its_method_and_the_environment));
+                    (context.Method?.IsGenericMethodDefinition).Should().BeTrue();
                 }
 
                 public void A_generic_test_gets_its_method_and_the_environment<T>(T value, IAudit audit, string other)
@@ -198,7 +199,7 @@ public class DependencyModulesSpecs
                 [Environment("Staging")]
                 public void The_method_environment_wins(IAudit audit)
                 {
-                    Verify(audit is StagingAudit);
+                    audit.Should().BeOfType<StagingAudit>();
                 }
             }
 
@@ -210,14 +211,14 @@ public class DependencyModulesSpecs
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 17, 9, 30, 0));
 
-                    Verify(printer.Print(12) == "12 at 09:30");
+                    printer.Print(12).Should().Be("12 at 09:30");
                 }
 
                 [VerifyTest]
                 [GreetingModule("hello")]
                 public void A_module_attribute_gets_its_arguments(Greeting greeting)
                 {
-                    Verify(greeting.Text == "hello");
+                    greeting.Text.Should().Be("hello");
                 }
             }
 
@@ -229,7 +230,7 @@ public class DependencyModulesSpecs
                 {
                     sut.Create();
 
-                    Verify(store.Count == 1);
+                    store.Count.Should().Be(1);
                 }
 
                 [VerifyTest]
@@ -238,8 +239,8 @@ public class DependencyModulesSpecs
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 17, 18, 5, 0));
 
-                    Verify(printer.Print(3) == "3 at 18:05");
-                    Verify(sut.Create() == new DateTime(2026, 11, 17, 18, 5, 0));
+                    printer.Print(3).Should().Be("3 at 18:05");
+                    sut.Create().Should().Be(new DateTime(2026, 11, 17, 18, 5, 0));
                 }
             }
 
@@ -251,7 +252,7 @@ public class DependencyModulesSpecs
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 17, 7, 0, 0));
 
-                    Verify(printer.Print(1) == "1 at 07:00");
+                    printer.Print(1).Should().Be("1 at 07:00");
                 }
             }
 
@@ -262,7 +263,7 @@ public class DependencyModulesSpecs
                 [VerifyTest]
                 public void The_module_attribute_supplies_the_module(Greeting greeting)
                 {
-                    Verify(greeting.Text == "hi");
+                    greeting.Text.Should().Be("hi");
                 }
             }
 
@@ -273,9 +274,9 @@ public class DependencyModulesSpecs
                 [VerifyTest]
                 public void The_bootstrap_builds_the_container_and_sees_the_module_attribute(Marker marker, IServiceProvider services, TestContext context)
                 {
-                    Verify(marker.SawModule);
-                    Verify(services.GetService<OrderService>() is null);
-                    Verify(context.Method is null);
+                    marker.SawModule.Should().BeTrue();
+                    services.GetService<OrderService>().Should().BeNull();
+                    context.Method.Should().BeNull();
                 }
             }
 
@@ -287,7 +288,7 @@ public class DependencyModulesSpecs
                 [VerifyTest]
                 public void Gets_the_services(IServiceProvider services, [Mock] IClock clock)
                 {
-                    Verify(Services.Describe(services, clock) == Services.Expected);
+                    Services.Describe(services, clock).Should().Be(Services.Expected);
                 }
             }
 
@@ -300,7 +301,7 @@ public class DependencyModulesSpecs
                 [VerifyTest]
                 public void Gets_the_services(IServiceProvider services, [Mock] IClock clock)
                 {
-                    Verify(Services.Describe(services, clock) == Services.Expected);
+                    Services.Describe(services, clock).Should().Be(Services.Expected);
                 }
             }
         }

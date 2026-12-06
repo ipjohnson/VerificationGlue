@@ -58,7 +58,7 @@ public partial class MessagePageSpecs
 
     /// <summary>
     /// The lines of a message without their labels: the condition of each <c>failed:</c> line, and each other
-    /// line without its indent and without a leading <c>at</c>, <c>actual</c>, <c>expected</c> or <c>because</c>.
+    /// line without its indent and without a leading <c>check</c>, <c>at</c>, <c>actual</c>, <c>expected</c>, <c>because</c> or <c>detail</c>.
     /// </summary>
     private static IEnumerable<string> Lines(string message)
     {
@@ -77,7 +77,7 @@ public partial class MessagePageSpecs
                 continue;
             }
 
-            foreach (var label in new[] { "at ", "actual ", "expected ", "because " })
+            foreach (var label in new[] { "check ", "at ", "actual ", "expected ", "because ", "detail " })
             {
                 if (line.StartsWith(label, StringComparison.Ordinal))
                 {

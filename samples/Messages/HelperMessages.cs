@@ -1,5 +1,5 @@
 using VerificationGlue;
-using static VerificationGlue.VerifySyntax;
+using VerificationGlue.Fluent;
 
 namespace Messages;
 
@@ -16,7 +16,7 @@ public static class HelperMessages
     [VerifyHelper]
     internal static void VerifyTotal(Order order, int expected)
     {
-        Verify(order.Total == expected);
+        order.Total.Should().Be(expected);
     }
     #endregion
 
@@ -26,7 +26,7 @@ public static class HelperMessages
     [VerifyHelper]
     internal static void VerifyOrder(Order order)
     {
-        Verify(order.Id > 0);
+        order.Id.Should().BePositive();
         VerifyTotal(order, 40);
     }
     #endregion
@@ -38,7 +38,7 @@ public static class HelperMessages
     internal static async Task VerifySavedAsync(Order order)
     {
         await Task.Yield();
-        Verify(order.Shipping == "express");
+        order.Shipping.Should().Be("express");
     }
     #endregion
 

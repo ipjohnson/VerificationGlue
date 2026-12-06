@@ -1,15 +1,16 @@
 # Migrate from xunit Assert
 
-This guide shows the `Verify` form of each common xunit `Assert` call. After reading it you can move a test class from `Assert` to `Verify`, `Check`, `Throws` and `Fail`, and keep it running on xunit.
+This guide shows the fluent check for each common xunit `Assert` call. After reading it you can move a test class from `Assert` to fluent checks, `Throws` and `Fail`, and keep it running on xunit.
 
 Each pair comes from two test projects that CI builds and runs: [`samples/MigrateFromXunitAssert/Before`](../../samples/MigrateFromXunitAssert/Before), which uses only xunit, and [`samples/MigrateFromXunitAssert/After`](../../samples/MigrateFromXunitAssert/After), which uses VerificationGlue.
 
 ## Set up
 
-Add the package and import the methods in each test file:
+Add the package and import the checks in each test file:
 
 ```csharp
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 ```
 
@@ -17,7 +18,7 @@ The tests stay xunit tests. `[Fact]` and `[Theory]` do not change. The [getting 
 
 ## The rule
 
-`Assert` has a method per kind of comparison. `Verify` takes one `bool` condition written in C#. The compiler passes the condition's text, so `Verify(order.Total == 40)` fails with `Verify failed: order.Total == 40` and the file and line. In a `[Verify]` method that tier 3 rewrites, the message also lists the value of each part. The [messages page](messages.md) shows each message.
+`Assert` has a method per kind of comparison, and so do the fluent checks. `Should()` returns the checks that fit the type of the value. The compiler passes the check's text, so `_order.Total.Should().Be(40)` fails with that text, the file and line, the actual value and the expected value. A condition that no fluent check fits takes `Should().BeTrue()`. [Check values with Should()](fluent-checks.md) lists every check and its message.
 
 ## Equality
 
@@ -33,13 +34,13 @@ Assert.NotEqual(0, _order.Id);
 <!-- snippet: xunit-assert-equal-after -->
 <a id='snippet-xunit-assert-equal-after'></a>
 ```cs
-Verify(_order.Total == 40);
-Verify(_order.Id != 0);
+_order.Total.Should().Be(40);
+_order.Id.Should().NotBe(0);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L23-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-equal-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L24-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-equal-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Assert.Equal(expected, actual)` takes the expected value first. In `Verify` the order does not matter to the message, which quotes the condition as written.
+`Assert.Equal(expected, actual)` takes the expected value first. A fluent check starts from the actual value and takes the expected value as its argument.
 
 ## Booleans
 
@@ -55,10 +56,10 @@ Assert.False(_order.Lines.Count == 0);
 <!-- snippet: xunit-assert-bool-after -->
 <a id='snippet-xunit-assert-bool-after'></a>
 ```cs
-Verify(_order.IsPaid);
-Verify(_order.Lines.Count != 0);
+_order.IsPaid.Should().BeTrue();
+_order.Lines.Should().NotBeEmpty();
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L32-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-bool-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L33-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-bool-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Null
@@ -75,10 +76,10 @@ Assert.NotNull(_order.Shipping);
 <!-- snippet: xunit-assert-null-after -->
 <a id='snippet-xunit-assert-null-after'></a>
 ```cs
-Verify(_order.Coupon is null);
-Verify(_order.Shipping is not null);
+_order.Coupon.Should().BeNull();
+_order.Shipping.Should().NotBeNull();
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L41-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-null-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L42-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-null-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 When the test uses the value after the check, `NotNull(value)` checks it and returns it, typed as non-null.
@@ -99,12 +100,12 @@ Assert.Equal(2, _order.Lines.Count);
 <!-- snippet: xunit-assert-collections-after -->
 <a id='snippet-xunit-assert-collections-after'></a>
 ```cs
-Verify(_order.Lines.Contains(10));
-Verify(!_order.Lines.Contains(99));
-Verify(cart.Items.Count == 0);
-Verify(_order.Lines.Count == 2);
+_order.Lines.Should().Contain(10);
+_order.Lines.Should().NotContain(99);
+cart.Items.Should().BeEmpty();
+_order.Lines.Should().HaveCount(2);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L52-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-collections-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L53-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-collections-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Assert.Single(items)` returns the element, and `Single(items)` does the same. `Assert.Single(items, predicate)` maps to `Single(items, predicate)`.
@@ -122,29 +123,22 @@ Assert.All(_order.Lines, line => Assert.True(line > 0));
 <!-- snippet: xunit-assert-all-after -->
 <a id='snippet-xunit-assert-all-after'></a>
 ```cs
-Verify(_order.Lines.All(line => line > 0));
+foreach (var line in _order.Lines)
+{
+    line.Should().BeGreaterThan(0);
+}
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L63-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L64-L69' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-In an xunit test body the check gives the source text of the condition. With a line of 0 at index 1, it fails with this message:
+The loop stops at the first item that fails. With a line of 0 at index 1, it fails with this message, which gives the value of the item but not its index:
 
 <!-- message: xunit-assert-all -->
 ```text
-Verify failed: _order.Lines.All(line => line > 0)
-  at XunitAssertMessages.cs:30
-```
-<!-- endMessage -->
-
-In a `[Verify]` helper that the test calls, a failure also names the index and the value of the first item that fails, as [Get captured values](#get-captured-values) explains:
-
-<!-- message: xunit-assert-all-helper -->
-```text
-Verify failed: _order.Lines.All(line => line > 0)
-  first item that fails at index 1: 0
-  _order.Lines → 3 items: 10, 0, 30
-  _order       → order 7
-  at XunitAssertMessages.cs:36
+check     line.Should().BeGreaterThan(0)
+at        XunitAssertMessages.cs:30
+actual    line = 0
+expected  greater than 0
 ```
 <!-- endMessage -->
 
@@ -165,24 +159,28 @@ Assert.All(_order.Lines, line =>
 <!-- snippet: xunit-assert-all-checks-after -->
 <a id='snippet-xunit-assert-all-checks-after'></a>
 ```cs
-Verify(_order.Lines.All(line => line > 0 && line % 10 == 0));
+foreach (var line in _order.Lines)
+{
+    line.Should().BeGreaterThan(0);
+    (line % 10).Should().Be(0);
+}
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L71-L73' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-checks-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L75-L81' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-checks-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Join the checks with `&&` in one `All`. In a `[Verify]` helper, a failure names the index and the value of the first item that fails. It does not say which of the joined checks failed. With a line of 25 at index 1, the helper fails with this message:
+Write each check in the loop. The failure names the check that failed and gives its value. With a line of 25 at index 1, the loop fails with this message:
 
 <!-- message: xunit-assert-all-checks -->
 ```text
-Verify failed: _order.Lines.All(line => line > 0 && line % 10 == 0)
-  first item that fails at index 1: 25
-  _order.Lines → 3 items: 10, 25, 30
-  _order       → order 7
-  at XunitAssertMessages.cs:42
+check     line % 10.Should().Be(0)
+at        XunitAssertMessages.cs:39
+actual    line % 10 = 5
+expected  0
+detail    5 more than expected
 ```
 <!-- endMessage -->
 
-A `foreach` with `Check` inside a `VerifyScope` reports every item that fails. In a `[Verify]` helper, each failure shows the value of the item. It does not show the index, so two items with the same value give the same failure.
+Inside a `VerifyScope`, the loop goes on after a failed check, and the scope reports every item that fails. Each failure shows the value of the item. It does not show the index, so two items with the same value give the same failure.
 
 <!-- snippet: xunit-assert-all-scope-after -->
 <a id='snippet-xunit-assert-all-scope-after'></a>
@@ -191,34 +189,36 @@ using (VerifyScope.Begin())
 {
     foreach (var line in _order.Lines)
     {
-        Check(line > 0);
-        Check(line % 10 == 0);
+        line.Should().BeGreaterThan(0);
+        (line % 10).Should().Be(0);
     }
 }
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L79-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-scope-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L87-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-all-scope-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-With the lines 10, 0 and 25, the scope in a helper fails with this message:
+With the lines 10, 0 and 25, the scope fails with this message:
 
 <!-- message: xunit-assert-all-scope -->
 ```text
 2 checks failed
 
-Check failed: line > 0
-  line → 0
-  at XunitAssertMessages.cs:52
+check     line.Should().BeGreaterThan(0)
+at        XunitAssertMessages.cs:49
+actual    line = 0
+expected  greater than 0
 
-Check failed: line % 10 == 0
-  line % 10 → 5
-  line      → 25
-  at XunitAssertMessages.cs:53
+check     line % 10.Should().Be(0)
+at        XunitAssertMessages.cs:50
+actual    line % 10 = 5
+expected  0
+detail    5 more than expected
 ```
 <!-- endMessage -->
 
 ### Assert.Collection
 
-`Assert.Collection` takes one inspector for each item. Check the count first, then write one `Verify` for each index.
+`Assert.Collection` takes one inspector for each item. Check the count first, then write one check for each index.
 
 <!-- snippet: xunit-assert-collection-before -->
 <a id='snippet-xunit-assert-collection-before'></a>
@@ -234,19 +234,22 @@ Assert.Collection(
 <!-- snippet: xunit-assert-collection-after -->
 <a id='snippet-xunit-assert-collection-after'></a>
 ```cs
-Verify(_order.Lines.Count == 2);
-Verify(_order.Lines[0] == 10);
-Verify(_order.Lines[1] == 30);
+_order.Lines.Should().HaveCount(2);
+_order.Lines[0].Should().Be(10);
+_order.Lines[1].Should().Be(30);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L94-L98' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-collection-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L102-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-collection-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The count check fails first when the count is wrong, so no index is read past the end. The text of each condition holds its index, so a failure names it. With the lines 10 and 20, the check of index 1 fails with this message:
+The count check fails first when the count is wrong, so no index is read past the end. The text of each check holds its index, so a failure names it. With the lines 10 and 20, the check of index 1 fails with this message:
 
 <!-- message: xunit-assert-collection -->
 ```text
-Verify failed: _order.Lines[1] == 30
-  at XunitAssertMessages.cs:62
+check     _order.Lines[1].Should().Be(30)
+at        XunitAssertMessages.cs:59
+actual    _order.Lines[1] = 20
+expected  30
+detail    10 less than expected
 ```
 <!-- endMessage -->
 
@@ -264,10 +267,10 @@ Assert.Contains("press", _order.Shipping);
 <!-- snippet: xunit-assert-strings-after -->
 <a id='snippet-xunit-assert-strings-after'></a>
 ```cs
-Verify(_order.Shipping.StartsWith("exp"));
-Verify(_order.Shipping.Contains("press"));
+_order.Shipping.Should().StartWith("exp");
+_order.Shipping.Should().Contain("press");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L104-L107' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-strings-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L112-L115' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-strings-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Ignore case, line endings and white space
@@ -286,28 +289,28 @@ Assert.Equal("Order 7\r\nShipping:express", _order.Receipt, ignoreAllWhiteSpace:
 <!-- snippet: xunit-assert-strings-ignore-after -->
 <a id='snippet-xunit-assert-strings-ignore-after'></a>
 ```cs
-Verify(string.Equals(_order.Receipt, "order 7\r\nshipping:  EXPRESS", StringComparison.OrdinalIgnoreCase));
-Verify(_order.Receipt.ReplaceLineEndings("\n") == "Order 7\nShipping:  express");
-Verify(Regex.Replace(_order.Receipt, "[ \t]+", " ") == "Order 7\r\nShipping: express");
-Verify(Regex.Replace(_order.Receipt, "[ \t]+", "") == "Order7\r\nShipping:express");
+string.Equals(_order.Receipt, "order 7\r\nshipping:  EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+_order.Receipt.ReplaceLineEndings("\n").Should().Be("Order 7\nShipping:  express");
+Regex.Replace(_order.Receipt, "[ \t]+", " ").Should().Be("Order 7\r\nShipping: express");
+Regex.Replace(_order.Receipt, "[ \t]+", "").Should().Be("Order7\r\nShipping:express");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L113-L118' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-strings-ignore-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L121-L126' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-strings-ignore-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Each ignore argument of `Assert.Equal` on two strings maps to one form:
 
 | xunit | VerificationGlue |
 | --- | --- |
-| `Assert.Equal(expected, actual, ignoreCase: true)` | `Verify(string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))` |
-| `Assert.Equal(expected, actual, ignoreLineEndingDifferences: true)` | `Verify(actual.ReplaceLineEndings("\n") == expected.ReplaceLineEndings("\n"))` |
-| `Assert.Equal(expected, actual, ignoreWhiteSpaceDifferences: true)` | `Verify(Regex.Replace(actual, "[ \t]+", " ") == Regex.Replace(expected, "[ \t]+", " "))` |
-| `Assert.Equal(expected, actual, ignoreAllWhiteSpace: true)` | `Verify(Regex.Replace(actual, "[ \t]+", "") == Regex.Replace(expected, "[ \t]+", ""))` |
+| `Assert.Equal(expected, actual, ignoreCase: true)` | `string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase).Should().BeTrue()` |
+| `Assert.Equal(expected, actual, ignoreLineEndingDifferences: true)` | `actual.ReplaceLineEndings("\n").Should().Be(expected.ReplaceLineEndings("\n"))` |
+| `Assert.Equal(expected, actual, ignoreWhiteSpaceDifferences: true)` | `Regex.Replace(actual, "[ \t]+", " ").Should().Be(Regex.Replace(expected, "[ \t]+", " "))` |
+| `Assert.Equal(expected, actual, ignoreAllWhiteSpace: true)` | `Regex.Replace(actual, "[ \t]+", "").Should().Be(Regex.Replace(expected, "[ \t]+", ""))` |
 
 When the expected value is a literal, write it in the replaced form and leave out its call, as the sample does. For two ignore arguments in one call, apply both replacements to each side. Add `StringComparison.OrdinalIgnoreCase` to compare the replaced strings without case.
 
 `ReplaceLineEndings` also turns the rarer line separators, such as U+2028, into `\n`. xunit treats more characters than spaces and tabs as horizontal white space, such as the no-break space. The pattern `[\t\p{Zs}]+` matches all of them except U+180E, U+200B and U+FEFF.
 
-At tier 3, a failed check of any of these forms shows where the two strings first differ, as [Strings](messages.md#strings) shows. For a replacement, the lines show the replaced strings.
+A failed `Be` on two strings gives the first index where they differ, as [Check a string](fluent-checks.md#check-a-string) shows. For a replacement, the message shows the replaced strings. The form that ignores case gives only the value `false`.
 
 ## Types
 
@@ -326,9 +329,9 @@ Assert.Equal(8, paid.Id);
 ```cs
 Is<Order>(order);
 var paid = IsExactly<PaidOrder>(order);
-Verify(paid.Id == 8);
+paid.Id.Should().Be(8);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L126-L130' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-types-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L134-L138' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-types-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Assert.IsType<T>` becomes `IsExactly<T>(value)`. Both pass only when the type of the value is exactly `T`, and both return the value as a `T`. `Assert.IsAssignableFrom<T>` becomes `Is<T>(value)`, which also passes for a type derived from `T`. Each one fails for null, and its message names the expected type and the actual type.
@@ -347,10 +350,10 @@ Assert.True(_order.Total > 10);
 <!-- snippet: xunit-assert-range-after -->
 <a id='snippet-xunit-assert-range-after'></a>
 ```cs
-Verify(_order.Total is >= 1 and <= 100);
-Verify(_order.Total > 10);
+_order.Total.Should().BeInRange(1, 100);
+_order.Total.Should().BeGreaterThan(10);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L136-L139' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-range-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L144-L147' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-range-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Precision and tolerance
@@ -368,10 +371,10 @@ Assert.Equal(2m, _order.Discount, 2);
 <!-- snippet: xunit-assert-precision-after -->
 <a id='snippet-xunit-assert-precision-after'></a>
 ```cs
-Verify(Math.Abs(_order.Tax - 4.0) <= 0.0000005);
-Verify(Math.Abs(_order.Discount - 2m) <= 0.005m);
+_order.Tax.Should().BeApproximately(4.0, 0.0000005);
+_order.Discount.Should().BeApproximately(2m, 0.005m);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L145-L148' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-precision-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L153-L156' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-precision-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-tolerance-before -->
@@ -385,9 +388,9 @@ Assert.Equal(4.0, _order.Tax, 0.01);
 <!-- snippet: xunit-assert-tolerance-after -->
 <a id='snippet-xunit-assert-tolerance-after'></a>
 ```cs
-Verify(Math.Abs(_order.Tax - 4.0) <= 0.01);
+_order.Tax.Should().BeApproximately(4.0, 0.01);
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L150-L152' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-tolerance-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L158-L160' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-tolerance-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: xunit-assert-dates-before -->
@@ -402,26 +405,26 @@ Assert.Equal(new DateTimeOffset(Placed, TimeSpan.Zero), _order.PaidAt, TimeSpan.
 <!-- snippet: xunit-assert-dates-after -->
 <a id='snippet-xunit-assert-dates-after'></a>
 ```cs
-Verify((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1));
-Verify((_order.PaidAt - new DateTimeOffset(Placed, TimeSpan.Zero)).Duration() <= TimeSpan.FromMinutes(5));
+((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
+((_order.PaidAt - new DateTimeOffset(Placed, TimeSpan.Zero)).Duration() <= TimeSpan.FromMinutes(5)).Should().BeTrue();
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L158-L161' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-dates-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L166-L169' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-dates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Compare the difference with a tolerance. Each precision and tolerance overload of `Assert.Equal` maps to one form:
+Compare within a tolerance. Each precision and tolerance overload of `Assert.Equal` maps to one form:
 
 | xunit | VerificationGlue |
 | --- | --- |
-| `Assert.Equal(expected, actual, precision)` on `double`, `float` or `decimal` | `Verify(Math.Abs(actual - expected) <= t)` |
-| `Assert.Equal(expected, actual, precision, rounding)` on `double` or `float` | `Verify(Math.Abs(actual - expected) <= t)` |
-| `Assert.Equal(expected, actual, tolerance)` on `double` or `float` | `Verify(Math.Abs(actual - expected) <= tolerance)` |
-| `Assert.Equal(expected, actual, precision)` on `DateTime` or `DateTimeOffset`, with a `TimeSpan` precision | `Verify((actual - expected).Duration() <= precision)` |
+| `Assert.Equal(expected, actual, precision)` on `double`, `float` or `decimal` | `actual.Should().BeApproximately(expected, t)` |
+| `Assert.Equal(expected, actual, precision, rounding)` on `double` or `float` | `actual.Should().BeApproximately(expected, t)` |
+| `Assert.Equal(expected, actual, tolerance)` on `double` or `float` | `actual.Should().BeApproximately(expected, tolerance)` |
+| `Assert.Equal(expected, actual, precision)` on `DateTime` or `DateTimeOffset`, with a `TimeSpan` precision | `((actual - expected).Duration() <= precision).Should().BeTrue()` |
 
 The overloads with an `int` precision round both values to that many decimal places and compare the results. The `MidpointRounding` argument picks how they round. A tolerance `t` of half a unit in the last place accepts nearly the same values: `0.0000005` for a precision of 6, and `0.005m` for a precision of 2. The two checks differ only for values close to a rounding boundary. A tolerance does not depend on where the boundaries fall, so the `rounding` argument has no counterpart.
 
 `Duration` gives the difference without its sign, so the order of the two dates does not matter. The same form works for two `TimeSpan` values.
 
-At tier 3, a failed check of either form adds a line that says how far apart the values were and what the tolerance was, as [Tolerances](messages.md#tolerances) shows. Analyzer [VG0004](../diagnostics/VG0004.md) warns about `==` on `double` and `float`, and its code fix writes the comparison in the first form.
+A failed `BeApproximately` gives both values and how far apart they were, as [Check a value](fluent-checks.md#check-a-value) shows. The form for dates gives only the value `false`.
 
 ## Messages
 
@@ -436,12 +439,12 @@ Assert.True(_order.Total > 10, $"order {_order.Id} is too small");
 <!-- snippet: xunit-assert-message-after -->
 <a id='snippet-xunit-assert-message-after'></a>
 ```cs
-Verify(_order.Total > 10, $"order {_order.Id} is too small");
+_order.Total.Should().BeGreaterThan(10, $"order {_order.Id} is too small");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L167-L169' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-message-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L175-L177' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-message-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The holes of the interpolated message run only when the check fails.
+The reason goes on the `because` line of the failure. An interpolated reason is built before the check runs. To build it only when the check fails, pass the values as `becauseArgs`: `_order.Total.Should().BeGreaterThan(10, "order {0} is too small", _order.Id)`.
 
 ## Exceptions
 
@@ -458,9 +461,9 @@ Assert.Equal("The cart is empty.", error.Message);
 <a id='snippet-xunit-assert-throws-after'></a>
 ```cs
 var error = Throws<InvalidOperationException>(() => cart.Checkout());
-Verify(error.Message == "The cart is empty.");
+error.Message.Should().Be("The cart is empty.");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L177-L180' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L185-L188' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Assert.Throws<T>` passes only for exactly `T`, and `ThrowsExactly<T>` does the same. `Throws<T>` also passes for an exception derived from `T`, as `Assert.ThrowsAny<T>` does. `Assert.ThrowsAsync<T>` maps to `ThrowsExactlyAsync<T>` in the same way.
@@ -480,9 +483,9 @@ Assert.Contains("/orders/7", timeout.Message);
 <a id='snippet-xunit-assert-throws-async-after'></a>
 ```cs
 var timeout = await ThrowsAsync<TimeoutException>(() => client.GetAsync("/orders/7"));
-Verify(timeout.Message.Contains("/orders/7"));
+timeout.Message.Should().Contain("/orders/7");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L188-L191' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-async-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L196-L199' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-async-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Several checks at once
@@ -503,15 +506,15 @@ Assert.Multiple(
 ```cs
 using (VerifyScope.Begin())
 {
-    Check(_order.Total == 40);
-    Check(_order.Shipping == "express");
-    Check(_order.Lines.Count == 2);
+    _order.Total.Should().Be(40);
+    _order.Shipping.Should().Be("express");
+    _order.Lines.Should().HaveCount(2);
 }
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L197-L204' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-multiple-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L205-L212' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-multiple-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Check` records each failure, and the scope reports them all when it ends. The [Check guide](check.md) explains scopes.
+Inside the scope, a failed check records its failure and the test goes on. The scope reports every failure when it ends. [Soft checks in a VerifyScope](check.md) explains scopes.
 
 ## Explicit failure
 
@@ -545,7 +548,7 @@ switch (shipping)
 
 throw Fail($"no shipping option named {shipping}");
 ```
-<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L215-L225' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-fail-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L223-L233' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-fail-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Assert.Fail(message)` becomes `Fail(message)`. `Fail` always throws. Its return type is `VerifyException`, so `throw Fail(...)` ends a method that returns a value, and the compiler needs no `return` after it. `Fail` throws inside a `VerifyScope` too. With the option `pickup`, the method fails with this message:
@@ -553,10 +556,6 @@ throw Fail($"no shipping option named {shipping}");
 <!-- message: xunit-assert-fail -->
 ```text
 Fail: no shipping option named pickup
-  at XunitAssertMessages.cs:75
+  at XunitAssertMessages.cs:72
 ```
 <!-- endMessage -->
-
-## Get captured values
-
-An xunit test method runs through reflection, so its checks give tier 1 messages. To see the value of each part of a condition, move the checks into a `[Verify]` method in a `partial` class and call the method from the test. The [tiers guide](tiers.md) explains why.

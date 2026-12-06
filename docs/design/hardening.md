@@ -355,7 +355,7 @@ A step with TRX files serves the profiles whose projects it ran. The `build` job
 
 The tool joins the results to the inventory through its evidence:
 
-- A reference of the form `path#Type.Method` names one test. It takes the results of its project's test assembly, so the `CheckAndTierTests` of four samples stay apart. A case that another assembly runs as a row, such as an `NSubstituteComparison` case, takes the row whose argument is `"Type.Method"`.
+- A reference of the form `path#Type.Method` names one test. It takes the results of its project's test assembly, so the `ScopeTests` of four samples stay apart. A case that another assembly runs as a row, such as an `NSubstituteComparison` case, takes the row whose argument is `"Type.Method"`.
 - A path to a `.cs` file names every test the file declares. A case file that declares no test, such as a mock shape, takes the row whose argument is its file name.
 - Any other path names a project folder, a script or a workflow. It passes when every step of its profile succeeded.
 

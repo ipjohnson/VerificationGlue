@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs Stryker.NET, pinned in dotnet-tools.json, on samples/TestsMutation with the Microsoft.Testing.Platform
 # runner, as docs/guide/mutation-testing.md shows. Stryker mutates samples/MutationShop. The tests use data
-# rows, tier 3, [ServiceCollection<T>] and a DependencyModules module, and every mutant they reach is killed.
+# rows, fluent checks, [ServiceCollection<T>] and a DependencyModules module, and every mutant they reach is killed.
 #
 # Fails when Stryker fails, when it finds no test, when it kills no mutant, or when the score is below 100.
 # A score below 100 means a test that should fail under a mutant passed. Writes the reports to artifacts/stryker.

@@ -1,7 +1,7 @@
 using FixtureLedger;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -28,7 +28,7 @@ public partial class FailureFileTests
             Track(i, "item " + i);
         }
 
-        Verify(rates is null);
+        rates.Should().BeNull();
     }
 
     /// <summary>Tracks three lists of 100 strings of 4,000 characters, which pass the JSON file's limit of 1,048,576 bytes for one record.</summary>
@@ -40,9 +40,9 @@ public partial class FailureFileTests
             Track(Enumerable.Range(0, 100).Select(item => new string((char)('a' + list), 4_000)).ToList(), "list " + list);
         }
 
-        Verify(rates is null);
+        rates.Should().BeNull();
     }
 
     [VerifyTest]
-    public void Passes_and_clears_its_record() => Verify(Environment.ProcessId > 0);
+    public void Passes_and_clears_its_record() => Environment.ProcessId.Should().BePositive();
 }

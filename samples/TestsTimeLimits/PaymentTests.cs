@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 #region tests-time-limit-on-the-assembly
 [assembly: TimeLimit(30_000)]
@@ -24,11 +24,11 @@ public partial class PaymentTests
     public async Task Authorises(CancellationToken cancellationToken)
     {
         var client = new PaymentClient();
-        Verify(await client.AuthoriseAsync(100m, cancellationToken));
+        (await client.AuthoriseAsync(100m, cancellationToken)).Should().BeTrue();
     }
 
     [VerifyTest]
     [TimeLimit(0)]
-    public void Runs_without_a_limit(TestContext context) => Verify(context.TimeLimit is null);
+    public void Runs_without_a_limit(TestContext context) => context.TimeLimit.Should().BeNull();
 }
 #endregion

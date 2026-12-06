@@ -69,7 +69,7 @@ public class FailureFileSpecs
         Assert.Equal([1, 2], records.Select(record => record.GetProperty("test").GetProperty("attempt").GetInt32()));
         Assert.True(records[0].GetProperty("test").GetProperty("superseded").GetBoolean());
         Assert.False(records[1].GetProperty("test").TryGetProperty("superseded", out _));
-        Assert.All(records, record => Assert.Equal("Verify(count == 2)", record.GetProperty("checks")[0].GetProperty("text").GetString()));
+        Assert.All(records, record => Assert.Equal("count.Should().Be(2)", record.GetProperty("checks")[0].GetProperty("text").GetString()));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public class FailureFileSpecs
         Assert.Equal("""{"mocks":"dropped","params":"dropped","tracked":"dropped"}""", Compact(record.GetProperty("cut")));
         Assert.False(record.TryGetProperty("tracked", out _));
         Assert.False(record.TryGetProperty("params", out _));
-        Assert.Equal("Verify(rates is null)", record.GetProperty("checks")[0].GetProperty("text").GetString());
+        Assert.Equal("rates.Should().BeNull()", record.GetProperty("checks")[0].GetProperty("text").GetString());
 
         var uid = record.GetProperty("test").GetProperty("uid").GetString()!;
         var shown = Fixture.Run("--show-failure", uid, "--results-directory", run.Directory);
@@ -206,10 +206,10 @@ public class FailureFileSpecs
 
         var retried = Assert.Single(run.Records("Fails_on_its_first_attempt"));
         Assert.True(retried.GetProperty("test").GetProperty("superseded").GetBoolean());
-        Assert.Equal("Verify(context.Attempt == 2)", retried.GetProperty("checks")[0].GetProperty("text").GetString());
+        Assert.Equal("context.Attempt.Should().Be(2)", retried.GetProperty("checks")[0].GetProperty("text").GetString());
 
         var failed = Assert.Single(run.Records("Fails_a_check_in_its_own_process"));
-        Assert.Equal("Verify(total == 3)", failed.GetProperty("checks")[0].GetProperty("text").GetString());
+        Assert.Equal("total.Should().Be(3)", failed.GetProperty("checks")[0].GetProperty("text").GetString());
     }
 
     [Fact]

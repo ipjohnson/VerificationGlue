@@ -18,7 +18,7 @@ public class TaxTable(decimal rate)
     public decimal Gross(decimal amount) => amount + TaxOn(amount);
 }
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L8-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-target' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L9-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-target' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Pass the constructor arguments after the type. The mock calls the constructor that takes them:
@@ -28,10 +28,10 @@ Pass the constructor arguments after the type. The mock calls the constructor th
 ```cs
 var taxes = Mock.Of<TaxTable>(0.2m);
 
-Verify(taxes.TaxOn(100m) == 20m);
-Verify(taxes.Gross(100m) == 120m);
+taxes.TaxOn(100m).Should().Be(20m);
+taxes.Gross(100m).Should().Be(120m);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L59-L64' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-base' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L60-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-base' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The mock overrides each abstract and virtual member. A member that no setup answers calls the base member, so `TaxOn` returns 20. `Gross` is not virtual, so the class's own code runs, and its call to `TaxOn` reaches the mock.
@@ -48,11 +48,11 @@ Without arguments, the mock uses the parameterless constructor. A `[Mock]` param
 var taxes = Mock.Of<TaxTable>(0.2m);
 taxes.Setup().TaxOn(100m).Returns(5m);
 
-Verify(taxes.Gross(100m) == 105m);
-Verify(taxes.Gross(50m) == 60m);
-Verify(taxes.Calls().TaxOn(Arg<decimal>.Any()) == 2);
+taxes.Gross(100m).Should().Be(105m);
+taxes.Gross(50m).Should().Be(60m);
+taxes.Calls().TaxOn(Arg<decimal>.Any()).Count.Should().Be(2);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L70-L77' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-setup' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L71-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-setup' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A setup replaces the base call for the arguments it matches. Other arguments still reach the base member, so `Gross(50m)` is 60. `Received()` and `Calls()` count every call, whether a setup or the base member answered it.
@@ -78,10 +78,10 @@ using var client = new HttpClient(handler);
 
 var response = await client.PostAsync("https://shop.test/orders", null, TestContext.Current.CancellationToken);
 
-Verify(response.StatusCode == HttpStatusCode.Created);
-Verify(handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()) == 1);
+response.StatusCode.Should().Be(HttpStatusCode.Created);
+handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()).Count.Should().Be(1);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L83-L94' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-protected' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L84-L95' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-protected' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The setup answers each request to `/orders`. A request that no setup answers gets the auto-value of `Task<HttpResponseMessage>`, a task whose result is null, and `HttpClient` throws `InvalidOperationException`. `Calls()` counts the calls either way.
@@ -120,7 +120,7 @@ public abstract class Report
     public virtual string Describe(string title) => title + " (" + Rows() + " rows)";
 }
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L19-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract-target' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L20-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract-target' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-class-abstract -->
@@ -128,11 +128,11 @@ public abstract class Report
 ```cs
 var report = Mock.Of<Report>("Sales");
 
-Verify(report.Heading == "Sales (0 rows)");
+report.Heading.Should().Be("Sales (0 rows)");
 report.Rows().Returns(3);
-Verify(report.Describe("Sales") == "Sales (3 rows)");
+report.Describe("Sales").Should().Be("Sales (3 rows)");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L100-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L101-L107' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-abstract' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The base constructor's call to `Describe` reaches the mock in step 3. The mock records that call, and `Received()` and `Calls()` count it. No setup can answer it yet, so `Describe` calls the base member. `Rows` is abstract and has no base member, so it returns the auto-value an interface mock returns, 0 here. After `Mock.Of<T>()` returns, the setup on `Rows` answers the next call to `Describe`.
@@ -159,7 +159,7 @@ public class Account
     public virtual string Greeting() => "Hello, " + Owner;
 }
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L35-L52' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-throwing-target' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L36-L53' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-throwing-target' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: mocks-class-constructor-throws -->
@@ -167,10 +167,10 @@ public class Account
 ```cs
 var error = ThrowsExactly<ArgumentException>(() => Mock.Of<Account>(MockOptions.NoBase, ""));
 
-Verify(error.ParamName == "owner");
-Verify(Mock.Of<Account>("Ana").Greeting() == "Hello, Ana");
+error.ParamName.Should().Be("owner");
+Mock.Of<Account>("Ana").Greeting().Should().Be("Hello, Ana");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L135-L140' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-throws' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L136-L141' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-throws' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The first call passes [`MockOptions.NoBase`](#turn-the-base-calls-off). The options passed to `Mock.Of<T>()` belong to the mock it creates. A failed `Mock.Of<T>()` drops them, so the next mock gets only its own options and `Greeting` calls the base member.
@@ -184,11 +184,11 @@ Pass `MockOptions.NoBase` before the constructor arguments:
 ```cs
 var taxes = Mock.Of<TaxTable>(MockOptions.NoBase, 0.2m);
 
-Verify(taxes.TaxOn(100m) == 0m);
-Verify(taxes.Gross(100m) == 100m);
-Verify(taxes.Rate == 0.2m);
+taxes.TaxOn(100m).Should().Be(0m);
+taxes.Gross(100m).Should().Be(100m);
+taxes.Rate.Should().Be(0.2m);
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L112-L118' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-no-base' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L113-L119' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-no-base' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 With `NoBase`, each member the mock overrides answers as an interface mock does, with a setup or an auto-value. The constructor still runs, so `Rate` is set. `NoBase` applies to the calls the base constructor makes too:
@@ -198,10 +198,10 @@ With `NoBase`, each member the mock overrides answers as an interface mock does,
 ```cs
 var report = Mock.Of<Report>(MockOptions.NoBase, "Sales");
 
-Verify(report.Heading == "");
+report.Heading.Should().Be("");
 report.Received(1).Describe("Sales");
 ```
-<sup><a href='/samples/MocksGuide/ClassMocks.cs#L124-L129' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-calls' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/ClassMocks.cs#L125-L130' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-class-constructor-calls' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## What a class mock overrides

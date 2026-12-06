@@ -31,13 +31,13 @@ These tests share a database that takes two connections at a time, so their grou
 public partial class OrderRepositoryTests
 {
     [VerifyTest]
-    public async Task Saves_an_order() => Verify(await OrderDatabase.QueryAsync() <= 2);
+    public async Task Saves_an_order() => (await OrderDatabase.QueryAsync()).Should().BeLessThanOrEqualTo(2);
 
     [VerifyTest]
-    public async Task Loads_an_order() => Verify(await OrderDatabase.QueryAsync() <= 2);
+    public async Task Loads_an_order() => (await OrderDatabase.QueryAsync()).Should().BeLessThanOrEqualTo(2);
 
     [VerifyTest]
-    public async Task Deletes_an_order() => Verify(await OrderDatabase.QueryAsync() <= 2);
+    public async Task Deletes_an_order() => (await OrderDatabase.QueryAsync()).Should().BeLessThanOrEqualTo(2);
 }
 ```
 <sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L60-L73' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-schedule-group' title='Start of snippet'>anchor</a></sup>
@@ -58,11 +58,11 @@ public partial class PaymentTests
 {
     [VerifyTest]
     [Resource("payments-sandbox")]
-    public async Task Charges_a_card() => Verify(await PaymentsSandbox.UseAloneAsync());
+    public async Task Charges_a_card() => (await PaymentsSandbox.UseAloneAsync()).Should().BeTrue();
 
     [VerifyTest]
     [Resource("payments-sandbox")]
-    public async Task Refunds_a_card() => Verify(await PaymentsSandbox.UseAloneAsync());
+    public async Task Refunds_a_card() => (await PaymentsSandbox.UseAloneAsync()).Should().BeTrue();
 }
 ```
 <sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L75-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-resource' title='Start of snippet'>anchor</a></sup>
@@ -100,7 +100,7 @@ A test whose method or class has its own `[ScheduleGroup]` gets no class key, so
 public partial class DailyReportTests
 {
     [VerifyTest]
-    public void Starts_after_the_database_tests() => Verify(OrderDatabase.Open == 0);
+    public void Starts_after_the_database_tests() => OrderDatabase.Open.Should().Be(0);
 }
 ```
 <sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L88-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-run-after' title='Start of snippet'>anchor</a></sup>
@@ -127,8 +127,9 @@ public partial class RegionSettingTests
         try
         {
             await Task.Delay(100);
-            Verify(Environment.GetEnvironmentVariable("ORDERS_REGION") == "eu");
-            Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
+            Environment.GetEnvironmentVariable("ORDERS_REGION").Should().Be("eu");
+            OrderDatabase.Open.Should().Be(0);
+            PaymentsSandbox.Users.Should().Be(0);
         }
         finally
         {
@@ -137,10 +138,14 @@ public partial class RegionSettingTests
     }
 
     [VerifyTest]
-    public void Runs_with_no_test_of_another_group() => Verify(OrderDatabase.Open == 0 && PaymentsSandbox.Users == 0);
+    public void Runs_with_no_test_of_another_group()
+    {
+        OrderDatabase.Open.Should().Be(0);
+        PaymentsSandbox.Users.Should().Be(0);
+    }
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L98-L121' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-exclusive-group' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L98-L126' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-exclusive-group' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `OrderDatabase.Open` counts the running database queries and `PaymentsSandbox.Users` counts the running payment tests, so each test fails if a test of `database` or `default` ran beside it.

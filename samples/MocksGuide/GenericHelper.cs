@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
-using static VerificationGlue.VerifySyntax;
 
 #region mocks-generate-mock
 [assembly: GenerateMock(typeof(MocksGuide.IClock))]
@@ -25,7 +25,7 @@ public class GenericHelper
         var clock = Fakes.Fresh<IClock>();
         clock.Now.Returns(new DateTime(2026, 11, 17));
 
-        Verify(clock.Now.Year == 2026);
+        clock.Now.Year.Should().Be(2026);
         #endregion
     }
 }

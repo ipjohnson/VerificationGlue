@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsCi;
 
@@ -8,11 +8,11 @@ namespace TestsCi;
 public partial class CheckoutTests
 {
     [VerifyTest]
-    public void Adds_tax() => Verify(Prices.WithTax(100m) == 120m);
+    public void Adds_tax() => Prices.WithTax(100m).Should().Be(120m);
 
     [VerifyTest]
     [Trait("Category", "Manual")]
-    public void Prints_a_receipt() => Verify(ReceiptPrinter.Print("order 1"));
+    public void Prints_a_receipt() => ReceiptPrinter.Print("order 1").Should().BeTrue();
 }
 #endregion
 
@@ -22,7 +22,7 @@ public partial class CurrencyTests
     [VerifyTest]
     [Row("EUR")]
     [Row("GBP")]
-    public async Task Converts(string code) => Verify(await RateFeed.RateAsync(code) > 0m);
+    public async Task Converts(string code) => (await RateFeed.RateAsync(code)).Should().BeGreaterThan(0m);
 }
 #endregion
 

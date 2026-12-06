@@ -4,7 +4,7 @@ At the end of this page you can write fluent checks with `Should()` for values, 
 
 The checks take the names of FluentAssertions: `Should()`, the check methods, their `because` and `becauseArgs` parameters, `And` and `Which`. No code is generated for a check. `Should()` takes the subject's source text, file and line from the compiler, so a failure has them under every test framework and under Native AOT.
 
-[Fluent checks](../design/fluent-checks.md) is the design. `Verify(condition)` stays for a condition that has no fluent call, as [the messages page](messages.md) shows.
+[Fluent checks](../design/fluent-checks.md) is the design. A condition that has no fluent call takes `Should().BeTrue()`, as [the messages page](messages.md#a-condition-with-no-fluent-call) shows.
 
 ## Add the namespace
 
@@ -325,4 +325,4 @@ Inside a `VerifyScope`, a failed fluent check records its failure and the test g
 
 ## What the checks do not cover yet
 
-`BeEquivalentTo`, the checks that take a predicate such as `Match` and `OnlyContain`, and the checks of dates, order, events, XML and JSON are not in the first set. [Not in the first set](../design/fluent-checks.md#not-in-the-first-set) gives the reason for each. Until they come, use `VerifyEquivalent` and `Verify(condition)`.
+`BeEquivalentTo`, the checks that take a predicate such as `Match` and `OnlyContain`, and the checks of dates, order, events, XML and JSON are not in the first set. [Not in the first set](../design/fluent-checks.md#not-in-the-first-set) gives the reason for each. Until they come, use `VerifyEquivalent`, a `foreach` with a check for each item, or `Should().BeTrue()` on the condition.
