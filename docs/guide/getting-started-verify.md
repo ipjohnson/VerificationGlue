@@ -297,7 +297,8 @@ When the generator does not run, a fluent check gives the same message as with i
 The package reports a `VerifyEquivalent` option that the comparer cannot apply, and a type that it cannot walk:
 
 - [VG0010](../diagnostics/VG0010.md): an `Unordered` or `Ignore` lambda that is not a chain of member accesses, or that names a member the comparer does not read.
-- [VG0011](../diagnostics/VG0011.md): a type that the comparer compares by reference or with `ValueType.Equals`, because it has no public field or property or the generated code cannot name it, and an open generic type.
+- [VG0011](../diagnostics/VG0011.md): a type that the comparer compares by reference or with `ValueType.Equals`, because it has no public field or property or the generated code cannot name it.
+- [VG0016](../diagnostics/VG0016.md): a call whose type is or contains a type parameter, such as `T` in a generic helper.
 
 It reports a call of a `[VerifyHelper]` method whose line a failure cannot name:
 
