@@ -405,7 +405,11 @@ The guide tells the reader to register such a client with `AddHttpClient`. Detec
 When the test takes `OutboundHttp`, a call that no setup matches fails the test. No setting turns this off.
 
 1. Our handler throws `InvalidOperationException` to the app. Its message names the method, the URL and the client. The app takes its error path, and its log of the exception is in the test's output.
-2. The handler records the call. When the container is disposed, it throws one `InvalidOperationException` that lists each call with no setup and the setups the test made. The runner adds it to the test's failures, as it does for any container that fails to dispose. The test fails even when the app catches the exception and answers 200.
+2. The handler records the call. When the test ends, the container returns one `InvalidOperationException` that lists each call with no setup and the setups the test made. The runner adds it to the test's failures before it reads the failure record, so the record of that failure shows the app's calls. The test fails even when the app catches the exception and answers 200.
+
+The runner reaches this check through `IChecksAtTestEnd`, a new interface of `VerificationGlue.Tests` with one member, `Exception? CheckAtTestEnd()`. `WebAppContainer` implements it, and so does a child of a shared app. `TestRunner.RunAsync` calls it on the test's container right after `UnusedSetups.Check`, and before it decides whether the test failed and calls `FailureRecord.ReadAsync`. A non-null result is added to the test's failures. The failure record finds the container's requests the same way, through `IRecordsHttpExchanges` on `TestContext.Container`.
+
+`UnusedSetups.Check` runs only for a test that has not failed yet, because a test that failed may have stopped before the calls that its setups wait for. `CheckAtTestEnd` runs for every test. A call with no setup did happen, and it often explains why the test failed, such as an app that answered 500. A call that the app sends after the check is still thrown to the app, but the test does not report it. The app's stop, which runs when the container is disposed, can send such a call. The container's `DisposeAsync` reports no call with no setup, so a call is never reported twice.
 
 ```text
 ShopApi sent 1 request that no setup of OutboundHttp matches:
@@ -416,7 +420,7 @@ The setups are:
 
 A call that the app sent while it started is marked `while the app started` in the list, because a test cannot set it up. See [Not in the first cut](#not-in-the-first-cut).
 
-The exception is not an `HttpRequestException`. A resilience handler retries an `HttpRequestException` with a delay between tries, so the test would wait seconds before it fails. An app that catches `HttpRequestException` to fall back to a cached value would also hide the call. The test fails at disposal in either case, so the type of the exception changes only what the app does and how long the test takes.
+The exception is not an `HttpRequestException`. A resilience handler retries an `HttpRequestException` with a delay between tries, so the test would wait seconds before it fails. An app that catches `HttpRequestException` to fall back to a cached value would also hide the call. The test fails at its end in either case, so the type of the exception changes only what the app does and how long the test takes.
 
 The default is to fail, because a lenient answer such as a 404 lets the app take its error path without the test knowing. A test that checks the result of that path could then pass by accident. A test that takes `OutboundHttp` has said that it owns the app's network, so a call it did not set up is a fault in the test or in the app.
 
@@ -517,7 +521,7 @@ The handler matches a method, a URL, headers and a body. It uses no reflection a
 
 - The failure record's `http` section lists the app's calls to `OutboundHttp` after the test's own requests. Each line has the client, the method, the URL, and the status, the exception or `no setup`. The bodies follow the limits of [failure-record.md](failure-record.md).
 - [Per-test monitoring](monitoring.md#attribution) finds the test through `TestContext.Current` or the trace id. `OutboundHttp` uses neither. A per-test app's calls all belong to its test, and a shared app's calls find their test by the header. It therefore works on Kestrel, where `TestContext.Current` does not reach a shared app's requests.
-- `OutboundHttp` is not an `ITestObserver`. The runner creates an observer with `new T()` and does not give it to the bootstrap. `OutboundHttp` must be installed in the app while the app builds, so the container creates it. Its failure goes through the container's disposal, which the runner reports today, so it does not wait for the observer base of ipjohnson/VerificationGlue#299.
+- `OutboundHttp` is not an `ITestObserver`. The runner creates an observer with `new T()` and does not give it to the bootstrap. `OutboundHttp` must be installed in the app while the app builds, so the container creates it. Its failure goes through `IChecksAtTestEnd`, which needs one call in `TestRunner.RunAsync` and does not wait for the observer base of ipjohnson/VerificationGlue#299. The disposal of the container would be too late. The runner reads the failure record before it disposes the container, so a test whose only failure came from disposal would get no record.
 - The app's primary handler does not run for these calls. A `TestTrace` from ipjohnson/VerificationGlue#300 therefore has no `System.Net.Http` client span for them **(inference, from the System.Net.Http source)**. The app's own spans and the factory's log stay.
 
 ### Answers to the issue's questions
@@ -664,7 +668,8 @@ Needs: Phase 2. The shared app uses the startup filter's middleware of Phase 3.
 - [ ] ShopApi calls the rates service through the typed client `RatesClient`. A test in `samples/TestsAspNetCore` sets the rate and checks the request that the app sent.
 - [ ] An app in `test/VerificationGlue.Tests.AspNetCore.Apps` with a named client, a typed client, the client of `CreateClient()`, a keyed client, `ConfigureHttpClientDefaults`, a client with its own `ConfigurePrimaryHttpMessageHandler`, a client with a delegating handler of the app, and a `new HttpClient()`.
 - [ ] The filter, our handler, `OutboundHttp`, `OutboundSetup` and `OutboundRequest`. Specs check that each client of the factory reaches the test, that the app's delegating handler still runs, and that a test without the parameter reaches the app's own handler.
-- [ ] The failure of a call with no setup, both thrown to the app and from the container's disposal, with the setups in the message. A spec checks a call that the app catches, and one sent while the app starts.
+- [ ] `IChecksAtTestEnd` in `VerificationGlue.Tests`, and its call in `TestRunner.RunAsync` after `UnusedSetups.Check` and before `FailureRecord.ReadAsync`. A runner spec checks that its failure is in the record and that it runs for a test that already failed.
+- [ ] The failure of a call with no setup, both thrown to the app and from `CheckAtTestEnd`, with the setups in the message. Specs check a call that the app catches and answers 200, whose failure record lists the call. Other specs check a call sent while the app starts and a test whose body also failed.
 - [ ] The URL rules, the narrowing members, the response sequence, the last setup winning, and the JSON members with a `JsonTypeInfo<T>`.
 - [ ] The failure for an app that registers no `IHttpClientFactory`.
 - [ ] A shared app on TestServer and `[Kestrel]`, with tests that run at once and each get only their own calls, a client from `AsUser` that keeps the key, and a call from a `BackgroundService` that reaches the app's own handler.
