@@ -20,7 +20,7 @@ Value capture requires an eligible method in a `partial` containing-type chain. 
 
 Unavailable values are identified rather than re-evaluated. The [full call-site matrix](design/verification-glue.md#host-and-call-site-capabilities) also covers helpers called from rewritten bodies.
 
-The six packages ship from this repository with one version number. Five are for tests of an application. `VerificationGlue.Generators.Testing` is for tests of an incremental source generator.
+The seven packages ship from this repository with one version number. Six are for tests of an application. `VerificationGlue.Generators.Testing` is for tests of an incremental source generator.
 
 ## The problems
 
@@ -77,13 +77,13 @@ The props that `VerificationGlue` and `VerificationGlue.Mocks` need ship in `bui
 
 ## Decisions taken
 
-- All six packages target net10.0 and net8.0. .NET 10 is the current long-term support release. .NET 8 is the previous one, and many test projects still target it. .NET 9 is out of scope. On net8.0 the test framework uses the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` depends on the TestHost of the app's framework, 10.0.0 on net10.0 and 8.0.0 on net8.0.
+- All seven packages target net10.0 and net8.0. .NET 10 is the current long-term support release. .NET 8 is the previous one, and many test projects still target it. .NET 9 is out of scope. On net8.0 the test framework uses the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` depends on the TestHost of the app's framework, 10.0.0 on net10.0 and 8.0.0 on net8.0.
 - A net8.0 project builds with the .NET 10 SDK pinned in `global.json` and runs on the .NET 8 runtime. The .NET 8 SDK is not supported, because the generators need the Roslyn 4.14 compiler and `dotnet test` reads the test runner from `global.json` only from the .NET 10 SDK on. The `net8` job of `ci.yml` and `eng/pack-and-consume.sh` build and run the samples on net8.0.
 - `VerificationGlue.Tests` builds against the MTP 3 previews from Phase 1. 1.0.0 of `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` ships only after MTP 3 is stable. Until then `VerificationGlue` and `VerificationGlue.Mocks` release as 0.x.
 - Tier 3 is on by default. The owner decided this on 2026-12-02 and overrode the gate that kept it opt-in until every advertised IDE passed breakpoint binding and stepping and a user-approved cold-build budget passed at 100,000 calls. Visual Studio and VS Code are not checked, so the docs tell users to build with `-p:VerificationGlueRewrite=false` to debug there. The cold-build benchmark still reports the added seconds and the matched generator-off baseline ratio.
 - Phase 0 evidence pins the .NET 10 SDK, MTP 3, IDE and IDE-plugin versions and covers discovery, UID-filtered runs, navigation/debugging and warning-free Native AOT execution. Record the combined results and supported limitations in `docs/research/ide-report.md` before making release promises; the MTP 2.5.3 spike is historical evidence only.
 - Each MTP major version gets a VerificationGlue major version. The previous major stays on a release branch that receives fixes.
-- The six packages keep one version number. A major caused by MTP does not break the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. CI checks this through `PublicAPI.Shipped.txt`: such a major removes no entry from those two packages' files.
+- The seven packages keep one version number. A major caused by MTP does not break the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. CI checks this through `PublicAPI.Shipped.txt`: such a major removes no entry from those two packages' files.
 - This repository's `.Specs` projects run on `VerificationGlue.Tests`, and its conformance suites also run on xunit v3. See "Repository layout".
 - `Verify(cond)` throws at once. `Check(cond)` records a failure and lets the test continue. The test then fails at the end with every recorded failure listed.
 - `.WithMessage` and `.Because` outside a `[Verify]` method are build errors.

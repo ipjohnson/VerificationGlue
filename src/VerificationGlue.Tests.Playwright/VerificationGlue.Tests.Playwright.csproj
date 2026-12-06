@@ -13,7 +13,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../VerificationGlue.Tests.AspNetCore/VerificationGlue.Tests.AspNetCore.csproj" PrivateAssets="none" />
-    <PackageReference Include="Microsoft.Playwright" />
+    <!-- Its build files copy the Playwright driver and playwright.ps1 to the test project's output, so they flow to the test project. -->
+    <PackageReference Include="Microsoft.Playwright" PrivateAssets="none" />
     <None Include="llms.txt" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

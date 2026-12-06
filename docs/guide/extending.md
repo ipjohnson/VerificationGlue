@@ -123,7 +123,9 @@ public sealed class LogMiddleware : ITestMiddleware
 <sup><a href='/samples/TestsLifecycle/LifecycleTests.cs#L55-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-middleware' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`[Use<T>]` can go on the assembly, a class or a method, more than once. Middleware from the assembly runs outside middleware from the class, which runs outside middleware from the method. An exception that `next` throws reaches the middleware, and the runner reports it whether or not the middleware catches it. An exception the middleware throws on leaving is reported after it.
+`[Use<T>]` can go on the assembly, a class or a method, more than once. Middleware from the assembly runs outside middleware from the class, which runs outside middleware from the method.
+
+An attribute that implements `ITestMiddleware` runs around each test it applies to, in the same order as `[Use<T>]`. The runner creates the attributes for each test, so the attribute's fields hold the state of one test. An attribute that is also a parameter provider and a scope listener can open something in `InvokeAsync`, supply it as a parameter and close it in `OnDisposingAsync` of the test scope. `[Browser]` in [Test an app in a browser](test-an-app-in-a-browser.md) does this with a Playwright page. `test/VerificationGlue.Tests.Fixture/Support.cs` has `MiddlewareAndListenerAttribute`, which `ContainerSpecs` runs. An exception that `next` throws reaches the middleware, and the runner reports it whether or not the middleware catches it. An exception the middleware throws on leaving is reported after it.
 
 A test that calls `Skip` throws `SkipException`, and the exception passes through middleware as any other exception does. A middleware that catches exceptions should let `SkipException` through. When it throws another exception in its place, such as one that wraps it, the test is reported as failed and not as skipped. A middleware can also call `Skip` before it calls `next`, to skip the test. [Skip a test](test-lifecycle.md#skip-a-test) gives the rules.
 
@@ -165,7 +167,7 @@ public sealed class LogScopesAttribute : Attribute, ITestScopeListener
 
 `OnCreatedAsync` for a test scope runs before the runner creates mocks and builds the container. A listener can add an override there with `TestScope.AddOverride`, or a configuration setting with `TestScope.AddSetting`. On a class or assembly scope, an override or a setting reaches each container under that scope. After `OnCreatedAsync` of the scope's listeners, `AddOverride` and `AddSetting` throw. A listener also holds a value for the narrower scopes with `TestScope.SetValue`, and reads one with `TestScope.GetValue`. [Share a fixture across tests](share-a-fixture-across-tests.md) shows `[Fixture<T>]`, which starts a value once for a scope.
 
-`OnDisposingAsync` runs before the scope's containers are disposed. It runs for each listener whose `OnCreatedAsync` returned, in reverse order, even when the test failed. The values that the scope started with `GetOrStartAsync`, such as fixtures, are disposed after the containers.
+`OnDisposingAsync` runs before the scope's containers are disposed. It runs for each listener whose `OnCreatedAsync` returned, in reverse order, even when the test failed. For a test scope, `TestContext.Current.Failed` says whether the test failed: its setup, its body, a fluent check or a check at its end. A skipped test has not failed. The test is still running, so a listener can keep a file for a failed test with `TestContext.AddFile`. The values that the scope started with `GetOrStartAsync`, such as fixtures, are disposed after the containers.
 
 ## Data sources
 
