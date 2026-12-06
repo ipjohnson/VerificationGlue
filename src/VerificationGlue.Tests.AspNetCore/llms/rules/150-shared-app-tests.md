@@ -1,0 +1,1 @@
+- A test of a shared app gets its own `HttpClient` and its own service scope, and its scoped services are disposed when the test ends. Singletons are shared, so a test of a shared app must not expect an empty store.

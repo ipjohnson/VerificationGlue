@@ -1,0 +1,1 @@
+- `[WebApp<ShopApiEntry>(Scope = ContainerScope.Class)]` starts one app for the tests of the class. It starts with the first selected test of the class and stops after the last one. `Scope = ContainerScope.Assembly` starts one app for every class that names the same entry type with assembly scope, and stops it after the last test of the run.

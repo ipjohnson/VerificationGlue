@@ -1,0 +1,1 @@
+- Do not put a fluent check inside MSTest `Assert.Scope()` or TUnit `Assert.Multiple()`. The scope's failure replaces the `VerifyException`, so its message is lost. Use a `VerifyScope` instead. xunit `Assert.Multiple` and NUnit `Assert.EnterMultipleScope` keep the message, but a `VerifyScope` is the multiple-assertion form in every framework.

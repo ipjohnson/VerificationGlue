@@ -1,0 +1,1 @@
+- [Migrate from DependencyModules.xUnit](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-dependencymodules-xunit.md): move `[ModuleTest]` tests to `[VerifyTest]`, and what is not supported.

@@ -1,0 +1,1 @@
+- A module attribute takes the module's constructor arguments and properties, such as `[MailModule("smtp.example.com", 25, Sender = "shop@example.com")]`.

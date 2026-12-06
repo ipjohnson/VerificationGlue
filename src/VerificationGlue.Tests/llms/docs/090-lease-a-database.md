@@ -1,0 +1,1 @@
+- [Lease a database for each app test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/lease-a-database-for-each-app-test.md): a pool of databases whose `Configure` points the app or container of each test at the one it leased, with a setting or an override.

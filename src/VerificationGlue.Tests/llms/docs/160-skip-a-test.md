@@ -1,0 +1,1 @@
+- [Skip a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/skip-a-test.md): `Skip.When` in a body, `[Skip]`, `[SkipWhen<T>]`, `[SkipWhen<Not<T>>]`, the shipped conditions and what each condition costs.

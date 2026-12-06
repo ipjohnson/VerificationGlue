@@ -1,0 +1,1 @@
+- A `[Mock] IClock clock` parameter replaces the `IClock` registration for that test. With `[FromKeyedServices("key")]` it replaces the registration under that key. The mocks are registered after every source.

@@ -1,0 +1,1 @@
+- [Run a test in its own process](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/run-a-test-in-its-own-process.md): `[OwnProcess]`, when to use it, `[EnvironmentVariable]` and `IOwnProcessMiddleware`, what a child process gets, what it costs, and how a crash, a hang and a cancelled run are reported.

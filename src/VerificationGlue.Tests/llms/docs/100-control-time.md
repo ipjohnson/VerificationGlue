@@ -1,0 +1,1 @@
+- [Control time in a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/control-time-in-a-test.md): `[Fake<TService>]`, `FakeTimeProvider` in an app, and what a fake clock does not reach.

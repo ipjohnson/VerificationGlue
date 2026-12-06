@@ -1,0 +1,1 @@
+- A test of a shared app cannot take a `[Mock]` or `[Fake<TService>]` parameter. The build fails with VGT0008. Use the default scope for tests with mocks and fakes.

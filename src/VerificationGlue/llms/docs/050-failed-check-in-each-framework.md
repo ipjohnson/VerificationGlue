@@ -1,0 +1,1 @@
+- [A failed check in each test framework](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/failed-verify-in-each-framework.md): what xunit, NUnit, MSTest and TUnit report, alone and inside their multiple-assertion scopes, and whether each counts it as a failure or an error.

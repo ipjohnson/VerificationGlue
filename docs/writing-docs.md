@@ -38,6 +38,18 @@ An MSBuild `Error` task with a `VG` code in a package's `.targets` file, such as
 
 `test/Docs.Specs/DiagnosticPageSpecs.cs` fails when a descriptor or build error has no page, a page has neither, a help link is wrong, or a section is missing.
 
+## Each package's llms.txt is built from fragments
+
+The build writes the `llms.txt` of each package from files under `src/<Package>/llms`, and the package ships that file. Do not create or edit `src/<Package>/llms.txt`. Git ignores it.
+
+- `header.md` holds the title, the summary and the `## Rules` heading.
+- `rules/NNN-<slug>.md` holds one bullet of `## Rules`.
+- `docs/NNN-<slug>.md` holds one bullet of `## Docs`, a link to a guide page and what it covers.
+
+To add a rule or a doc link, add a new file under `rules/` or `docs/`. It holds exactly one line that starts with `- `. `NNN` is three digits that order the bullets, and the slug names the feature, such as `290-own-process.md`. Pick a number between its neighbours, such as `295`, so the change touches no file that another pull request edits. To change a rule, edit its file.
+
+`eng/LlmsTxt.targets` writes the result to `obj/<Configuration>/llms.txt` of the project during the build and before pack. `test/Docs.Specs/LlmsFragmentSpecs.cs` fails when a fragment is not a single bullet line, when its name has no three-digit prefix, or when a `src/<Package>/llms.txt` is tracked. The `llms.txt` at the repository root is hand-written and stays checked in.
+
 ## Links and style
 
 CI runs [lychee](https://lychee.cli.rs) on every markdown file outside `spikes/`. That includes the `AnalyzerReleases` files under `src/`, which link to the Roslyn release tracking help. The check covers relative links to files in the repository, anchors in those files, and links to other sites. Image URLs on `raw.githubusercontent.com` for this repository are checked against the files in the checkout.

@@ -1,0 +1,1 @@
+- [Scheduling groups and resources](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/scheduling-groups-and-resources.md): `[ScheduleGroup]`, `[Resource]`, `[RunAfter]`, `--vg-max-parallel`, and which classes `--partition` keeps together.

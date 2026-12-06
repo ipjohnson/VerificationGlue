@@ -1,0 +1,1 @@
+- [Configure the app for a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/configure-the-app-for-a-test.md): `[AppSetting]`, `[AppEnvironment]` and `[WatchAppConfiguration]`.

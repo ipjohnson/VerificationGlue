@@ -198,7 +198,7 @@ The rule behind this: **documentation is built from the product, not written bes
 | Diagnostics reference | `docs/diagnostics/VG0001.md` and so on | A user with a build error | Hand-written cause and fix, examples checked by the conformance suite |
 | API reference | Generated from XML doc comments | A user looking up a member | XML doc comments in source |
 | Extension guide | `docs/guide/extending.md` | Library authors, for example of a container bootstrap | Hand-written, with a sample adapter in `samples/` |
-| Agent guide | `llms.txt` at the repository root and in each package | AI agents writing code against the packages | Generated from the guides plus a hand-written rules section |
+| Agent guide | `llms.txt` at the repository root and in each package | AI agents writing code against the packages | The root file is hand-written. Each package's file is generated during the build from a header plus one fragment file for each rule and doc link under `src/<Package>/llms` |
 | Changelog | `CHANGELOG.md` | Users upgrading | One entry per pull request that changes behaviour |
 | Design documents | `docs/design/` | Contributors | Hand-written |
 

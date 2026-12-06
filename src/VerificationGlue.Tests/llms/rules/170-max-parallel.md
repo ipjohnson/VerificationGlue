@@ -1,0 +1,1 @@
+- `--vg-max-parallel 1` runs every test of one run one at a time, without a change to any attribute. Use it to chase a test that fails only beside other tests. `--vg-max-parallel n` runs at most `n` tests at once across groups, and a group whose `MaxParallel` is lower keeps its limit. Resources, `[RunAfter]` and exclusive groups apply as before. A value below 1 exits 5.

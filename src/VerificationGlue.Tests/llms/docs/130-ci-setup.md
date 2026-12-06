@@ -1,0 +1,1 @@
+- [CI setup with TRX and retries](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/ci-setup-with-trx-and-retries.md): the workflow, a job matrix with `--partition`, `--vg-filter`, `--filter`, TRX reports, retries, and when to use `[Retry]` or `--retry-failed-tests`.

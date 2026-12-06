@@ -1,0 +1,1 @@
+- [Share an app across a class](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/share-an-app-across-a-class.md): `Scope = ContainerScope.Class` and `ContainerScope.Assembly`, and what a shared app cannot do.

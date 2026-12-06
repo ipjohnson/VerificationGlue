@@ -19,6 +19,6 @@
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" />
     <None Include="build/VerificationGlue.Tests.props" Pack="true" PackagePath="build/" />
     <None Include="build/VerificationGlue.Tests.targets" Pack="true" PackagePath="build/" />
-    <None Include="llms.txt" Pack="true" PackagePath="/" />
+    <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,1 @@
+- A test takes any registered service as a parameter. `[FromKeyedServices("key")]` on a parameter resolves the keyed service.

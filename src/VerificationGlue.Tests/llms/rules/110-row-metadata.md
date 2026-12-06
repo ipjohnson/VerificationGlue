@@ -1,0 +1,1 @@
+- `[Row(2, 10, DisplayName = "a small order", Skip = "reason", Traits = new[] { "Size=Small" })]` gives one row its own display name, skip reason and traits. `TestRow` has the same properties. None of them changes the row's test ID, and identical rows with different metadata are VGT0001.
