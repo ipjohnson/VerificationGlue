@@ -616,7 +616,7 @@ internal sealed class ChildProcesses
 
         foreach (var (key, value) in _runParameters)
         {
-            yield return "--" + RunParameterOption.OptionName;
+            yield return "--" + TestRun.ParameterOptionName;
             yield return key + "=" + value;
         }
 
