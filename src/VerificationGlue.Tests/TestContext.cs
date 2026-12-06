@@ -101,6 +101,12 @@ public sealed class TestContext
     public IReadOnlyList<TestParameter> Parameters => _test.Parameters;
 
     /// <summary>
+    /// The values of <c>--test-parameter key=value</c>, by key, or an empty dictionary when the run sets none.
+    /// It is <see cref="TestRun.Parameters"/>, which code outside a test reads.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> RunParameters => TestRun.Parameters;
+
+    /// <summary>
     /// Copies the file under the results directory, to <c>files/&lt;test ID&gt;/</c>, and attaches the copy to the
     /// test's result. The TRX report lists it as a result file. The copy is made now, so the test's cleanup
     /// may delete the original.

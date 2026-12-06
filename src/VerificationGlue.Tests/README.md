@@ -94,7 +94,7 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 
 `Skip.When`, `Skip.Unless` and `Skip.Test` stop a test and report it as skipped with a reason. A failed check or a cleanup failure still reports the test as failed. [Test lifecycle](../../docs/guide/test-lifecycle.md#skip-a-test) gives the rules.
 
-`[Skip(reason)]` always skips, and `[SkipWhen<T>]` skips when the condition type `T` answers true. `T` is any class with a member named `Skip`, and `[SkipWhen<Not<T>>]` skips when it answers false. `OnWindows`, `OnLinux`, `OnMacOS`, `NativeAot` and `EnvironmentVariableCondition` ship in the package. A condition that takes nothing is asked before any scope is created. [Skip a test](../../docs/guide/skip-a-test.md) shows each form.
+`[Skip(reason)]` always skips, and `[SkipWhen<T>]` skips when the condition type `T` answers true. `T` is any class with a member named `Skip`, and `[SkipWhen<Not<T>>]` skips when it answers false. `OnWindows`, `OnLinux`, `OnMacOS`, `NativeAot`, `EnvironmentVariableCondition` and `RunParameterCondition` ship in the package. A condition that takes nothing is asked before any scope is created. [Skip a test](../../docs/guide/skip-a-test.md) shows each form.
 
 `[Explicit]` on a method or a class keeps the test out of a run with no filter. It runs when `--filter-uid`, an IDE, or a filter term without a wildcard names it. [Explicit tests](../../docs/guide/ci-setup-with-trx-and-retries.md#explicit-tests) lists the terms that name a test.
 
@@ -110,6 +110,7 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 - [Migrate from DependencyModules.xUnit](../../docs/guide/migrate-from-dependencymodules-xunit.md)
 - [Containers and scopes](../../docs/guide/containers-and-scopes.md)
 - [Parameters and where they come from](../../docs/guide/test-parameters.md)
+- [Pass values to a run with --test-parameter](../../docs/guide/pass-values-to-a-run.md)
 - [Data rows](../../docs/guide/data-rows.md)
 - [Test lifecycle](../../docs/guide/test-lifecycle.md)
 - [Skip a test](../../docs/guide/skip-a-test.md)

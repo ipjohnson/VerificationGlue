@@ -177,6 +177,7 @@ public class RunnerSpecs
         .. SnapshotSpecs.Explicit,
         .. RecordSpecs.Explicit,
         .. OwnProcessSpecs.Explicit,
+        .. RunParameterSpecs.Explicit,
     ];
 
     [Fact]
