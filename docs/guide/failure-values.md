@@ -60,7 +60,7 @@ The [messages page](messages.md) shows the message of each one.
 Under `VerificationGlue.Tests`, a failed test gets a [failure record](messages.md#the-failure-record-in-verificationgluetests). The record starts with the check's lines and adds what the runner holds:
 
 - each object the test named with `Track`, as it is when the test fails,
-- for `TrackFully`, each path whose value changed between checks,
+- for each `CaptureValue` that a `DiffValue` compared with, each path whose value changed,
 - the fields of the test class,
 - the parameters of the test and of the class constructor,
 - each call that a mock received, with its arguments and what it returned,

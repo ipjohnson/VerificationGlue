@@ -96,7 +96,7 @@ Each test gets its own browser context, which has its own cookies and storage. T
 
 ## Install the browser
 
-The first run on a machine finds no browser. The first test then runs `playwright install chromium` and writes `Installing chromium with playwright install, because it is not installed.` to its output. The download goes to the Playwright cache of the user, such as `~/.cache/ms-playwright` on Linux, and later runs find it there.
+The first run on a machine finds no browser. The first test then runs `playwright install chromium` and writes `Installing chromium with playwright install, because it is not installed.` to its output. The download goes to the Playwright cache of the user, such as `~/.cache/ms-playwright` on Linux, and later runs find it there. Test processes that start at once, such as the projects of one `dotnet test` run, wait while one of them installs the browser.
 
 On Linux the browser also needs system packages. Install them once, after the build, in a CI job:
 

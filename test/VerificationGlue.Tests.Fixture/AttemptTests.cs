@@ -87,7 +87,9 @@ public partial class AttemptTests
     public void Blocks_past_its_limit_once(TestContext context)
     {
         Log.Write($"Blocks_past_its_limit_once attempt {context.Attempt}");
-        Thread.Sleep(3_000);
+
+        // A finite sleep can end before the runner's grace period does on a loaded machine, and the runner then retries.
+        Thread.Sleep(Timeout.Infinite);
     }
 }
 
