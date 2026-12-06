@@ -131,7 +131,7 @@ public sealed class TestContext
     /// <summary>The start of the file names of this test's snapshots.</summary>
     internal string SnapshotName => _snapshotName ??= SnapshotNames.For(_test);
 
-    /// <summary>The values the test tracked with <c>Track</c> and <c>TrackFully</c>.</summary>
+    /// <summary>The values the test tracked with <c>Track</c> and captured with <c>CaptureValue</c>.</summary>
     internal Tracker Tracker { get; } = new();
 
     /// <summary>The tracked values and the class state, read when the test body failed, or null.</summary>
@@ -140,26 +140,17 @@ public sealed class TestContext
     /// <summary>True when the test body ran and passed, so a later failure finds no <see cref="State"/>.</summary>
     internal bool BodyPassed { get; set; }
 
-    /// <summary>Makes this test <see cref="Current"/> on the calling flow, and its <see cref="Tracker"/> the flow's check listener.</summary>
-    internal void Enter()
-    {
-        s_current.Value = this;
-        CheckReports.Listener = Tracker;
-    }
+    /// <summary>Makes this test <see cref="Current"/> on the calling flow.</summary>
+    internal void Enter() => s_current.Value = this;
 
     /// <summary>Clears <see cref="Current"/> on the calling flow, for work that belongs to no single test.</summary>
-    internal static void Leave()
-    {
-        s_current.Value = null;
-        CheckReports.Listener = null;
-    }
+    internal static void Leave() => s_current.Value = null;
 
     /// <summary>Ends the test: <see cref="IsRunning"/> becomes false and the calling flow has no <see cref="Current"/>.</summary>
     internal void End()
     {
         _running = false;
         s_current.Value = null;
-        CheckReports.Listener = null;
     }
 
     /// <summary>Keeps the value the runner supplied for <paramref name="parameter"/>, which a failure record shows.</summary>

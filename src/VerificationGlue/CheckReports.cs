@@ -4,8 +4,7 @@ using System.Threading;
 namespace VerificationGlue;
 
 /// <summary>
-/// Hears each run of one of our checks, whether it passes or fails. <c>VerificationGlue.Tests</c> sets one
-/// for each test, so <c>TrackFully</c> can take a snapshot after each check.
+/// Hears each run of one of our checks, whether it passes or fails. A runner can set one for each test.
 /// </summary>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public interface ICheckListener

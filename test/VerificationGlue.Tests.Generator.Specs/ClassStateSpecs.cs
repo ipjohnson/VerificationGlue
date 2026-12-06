@@ -1,4 +1,7 @@
 using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace VerificationGlue.Tests.Generator.Specs;
 
@@ -90,14 +93,42 @@ public class ClassStateSpecs
 
         public sealed class Unseen { public int Number { get; set; } }
 
+        public sealed class Coupon { public int Code { get; set; } }
+
+        public sealed class Voucher { public int Code { get; set; } }
+
         public class TrackTests
         {
             [VerifyTest]
             public void Runs()
             {
                 Track(new Receipt());
-                TrackSyntax.TrackFully(new Receipt());
+                CaptureValue(new Coupon());
+                TrackSyntax.DiffValue(new Voucher(), "before");
                 Other.Track(new Unseen());
+            }
+        }
+        """;
+
+    /// <summary>Calls of each overload of CaptureValue and DiffValue, which a .NET 8 project compiles with C# 12.</summary>
+    private const string KeyedCalls = """
+        using VerificationGlue.Tests;
+        using static VerificationGlue.Tests.TrackSyntax;
+
+        namespace Shop;
+
+        public sealed class Order { public int Total { get; set; } }
+
+        public static class KeyedCalls
+        {
+            public static void Run(Order order)
+            {
+                CaptureValue(order);
+                CaptureValue(order, "before");
+                CaptureValue(order, 2);
+                IReadOnlyList<ValueChange> unkeyed = DiffValue(order);
+                IReadOnlyList<ValueChange> named = DiffValue(order, "before");
+                IReadOnlyList<ValueChange> numbered = DiffValue(order, 2);
             }
         }
         """;
@@ -198,12 +229,38 @@ public class ClassStateSpecs
     }
 
     [VerifyTest]
-    public void The_type_argument_of_a_Track_call_gets_a_writer()
+    public void The_type_argument_of_a_Track_CaptureValue_or_DiffValue_call_gets_a_writer()
     {
         var text = Sources.Value["VerificationGlue.Tests.ValueWriters.g.cs"];
 
         Assert.Contains("AddGenerated<global::Shop.Receipt>", text);
+        Assert.Contains("AddGenerated<global::Shop.Coupon>", text);
+        Assert.Contains("AddGenerated<global::Shop.Voucher>", text);
         Assert.DoesNotContain("Shop.Unseen", text);
+    }
+
+    [VerifyTest]
+    [Row(LanguageVersion.CSharp12)]
+    [Row(LanguageVersion.Latest)]
+    public void A_string_or_int_key_binds_to_the_keyed_overload(LanguageVersion version)
+    {
+        // One compilation has one language version, so the runtime files compile on their own at the latest version.
+        var runtime = GeneratorHarness.Compilation([]);
+        var tree = CSharpSyntaxTree.ParseText(KeyedCalls, GeneratorHarness.ParseOptions.WithLanguageVersion(version), "/repo/Tests/KeyedCalls.cs");
+        var compilation = CSharpCompilation.Create(
+            "KeyedCalls",
+            [tree, CSharpSyntaxTree.ParseText("global using System.Collections.Generic;", GeneratorHarness.ParseOptions.WithLanguageVersion(version))],
+            [.. runtime.References, runtime.ToMetadataReference()],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+        var errors = compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).Select(diagnostic => diagnostic.ToString()).ToList();
+        Assert.Empty(errors);
+
+        var model = compilation.GetSemanticModel(tree);
+        var calls = tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Select(call => ((IMethodSymbol)model.GetSymbolInfo(call).Symbol!).TypeArguments.Length)
+            .ToList();
+        Assert.Equal([1, 2, 2, 1, 2, 2], calls);
     }
 
     private static object New(string typeName)

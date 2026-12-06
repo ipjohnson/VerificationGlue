@@ -16,9 +16,10 @@ internal static partial class FailureRecord
     {
         var state = new TestState();
         var tracked = context.Tracker.Values;
+        var captures = context.Tracker.Captures;
         foreach (var form in state.Forms)
         {
-            Guarded(form, "history", () => History(tracked, form));
+            Guarded(form, "history", () => History(captures, form));
             Guarded(form, "tracked", () => Tracked(tracked, form));
             Guarded(form, "class", () => ClassState(context.Test, instance, state, form));
         }
@@ -45,83 +46,39 @@ internal static partial class FailureRecord
     }
 
     /// <summary>
-    /// The <c>history</c> section: for each <c>TrackFully</c> value, each path whose value changed between its kept
-    /// snapshots, with the value and the line of each snapshot. A value that a snapshot does not have is left out.
+    /// The <c>history</c> section: for each <c>CaptureValue</c> key that a <c>DiffValue</c> compared with, each path whose
+    /// value changed, with the value and the line of the capture and of each kept <c>DiffValue</c>. A value that a
+    /// snapshot does not have is left out.
     /// </summary>
-    private static RecordNode? History(IReadOnlyList<TrackedValue> tracked, RecordForm form)
+    private static RecordNode? History(IReadOnlyList<(string Label, TrackSnapshot[] Snapshots)> captures, RecordForm form)
     {
         var changed = new List<RecordNode>();
-        foreach (var entry in tracked)
+        foreach (var (label, snapshots) in captures)
         {
-            if (entry.Fully && entry.Snapshots.Count > 1)
-            {
-                changed.AddRange(Changes(entry.Expression, entry.Snapshots));
-            }
-        }
-
-        return changed.Count == 0 ? null : Limited(changed, form.Limits.History, form, "history");
-    }
-
-    /// <summary>
-    /// The paths whose value is not the same in every snapshot, in the order they were first written. A member that a
-    /// snapshot left out because it was null or default is shown as the default of the kind of its other values.
-    /// </summary>
-    private static IEnumerable<RecordNode> Changes(string expression, IReadOnlyList<TrackSnapshot> snapshots)
-    {
-        var paths = new List<string>();
-        var found = new Dictionary<string, (string?[] Values, bool Member)>(StringComparer.Ordinal);
-        for (var s = 0; s < snapshots.Count; s++)
-        {
-            foreach (var (path, json, member) in snapshots[s].Leaves)
-            {
-                if (!found.TryGetValue(path, out var entry))
-                {
-                    entry = (new string?[snapshots.Count], member);
-                    found[path] = entry;
-                    paths.Add(path);
-                }
-
-                entry.Values[s] = json;
-            }
-        }
-
-        foreach (var path in paths)
-        {
-            var (values, member) = found[path];
-            var missing = member ? DefaultLike(values) : null;
-            var shown = values.Select(value => value ?? missing).ToArray();
-            if (shown.Distinct(StringComparer.Ordinal).Count() < 2)
+            if (snapshots.Length < 2)
             {
                 continue;
             }
 
-            var list = RecordNode.Array();
-            for (var s = 0; s < shown.Length; s++)
+            foreach (var (path, values) in TrackSnapshot.Changes(snapshots))
             {
-                var item = RecordNode.Object().Add("line", snapshots[s].Line);
-                if (shown[s] is { } json)
+                var list = RecordNode.Array();
+                for (var s = 0; s < values.Length; s++)
                 {
-                    item.Add("value", RecordNode.Parse(System.Text.Encoding.UTF8.GetBytes(json)));
+                    var item = RecordNode.Object().Add("line", snapshots[s].Line);
+                    if (values[s] is { } json)
+                    {
+                        item.Add("value", RecordNode.Parse(System.Text.Encoding.UTF8.GetBytes(json)));
+                    }
+
+                    list.Add(item);
                 }
 
-                list.Add(item);
+                changed.Add(RecordNode.Object().Add("object", label).Add("path", path).Add("values", list));
             }
-
-            var rest = path.StartsWith(expression, StringComparison.Ordinal) ? path.Substring(expression.Length).TrimStart('.') : path;
-            yield return RecordNode.Object().Add("object", expression).Add("path", rest).Add("values", list);
         }
-    }
 
-    /// <summary>The JSON default of the kind of <paramref name="values"/>: 0 for a number, false for a boolean, and null for any other.</summary>
-    private static string DefaultLike(string?[] values)
-    {
-        var sample = values.FirstOrDefault(value => value is not null) ?? "null";
-        return sample switch
-        {
-            "true" or "false" => "false",
-            _ when sample.Length > 0 && (char.IsDigit(sample[0]) || sample[0] == '-') => "0",
-            _ => "null",
-        };
+        return changed.Count == 0 ? null : Limited(changed, form.Limits.History, form, "history");
     }
 
     /// <summary>The <c>tracked</c> section: each tracked value, with the line that tracked it, as it is now.</summary>

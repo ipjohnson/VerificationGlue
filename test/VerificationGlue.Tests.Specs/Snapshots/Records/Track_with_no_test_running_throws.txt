@@ -1,6 +1,6 @@
 FAILED  Track_with_no_test_running_throws
   error     System.InvalidOperationException: Track(total) adds to the record of the running test, and no test is running on this flow. Call it from a [VerifyTest] method or code that the test runs.
-  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:75  Fixture.RecordStateTests.Track_with_no_test_running_throws
+  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:76  Fixture.RecordStateTests.Track_with_no_test_running_throws
   class     _draft = { "Id": 3, "Total": 10, "Lines": [] }
             Attempts = 2
             s_currency (shared) = "EUR"
