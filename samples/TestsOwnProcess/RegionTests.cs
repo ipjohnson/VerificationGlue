@@ -15,7 +15,7 @@ public partial class RegionSettingTests
 {
     [VerifyTest]
     [OwnProcess]
-    [EnvironmentVariable("SHOP_REGION", "eu-west")]
+    [EnvVar("SHOP_REGION", "eu-west")]
     public void Reads_the_region_from_the_environment() =>
         RegionReader.Region.Should().Be("eu-west");
 }

@@ -18,7 +18,7 @@ public partial class RegionSettingTests
 {
     [VerifyTest]
     [OwnProcess]
-    [EnvironmentVariable("SHOP_REGION", "eu-west")]
+    [EnvVar("SHOP_REGION", "eu-west")]
     public void Reads_the_region_from_the_environment() =>
         RegionReader.Region.Should().Be("eu-west");
 }
@@ -50,9 +50,9 @@ On a class, `[OwnProcess]` gives each test of the class a process of its own. It
 
 ## Set an environment variable for the child
 
-`[EnvironmentVariable(name, value)]` sets a variable of the child process before the child starts. Code that reads the variable once, such as a static initializer, sees the value. A variable that the test sets in its body with `Environment.SetEnvironmentVariable` comes too late for such code.
+`[EnvVar(name, value)]` sets a variable of the child process before the child starts. Code that reads the variable once, such as a static initializer, sees the value. A variable that the test sets in its body with `Environment.SetEnvironmentVariable` comes too late for such code.
 
-The attribute goes on the method, the class or the assembly, and more than one can be on each. Values add up from the assembly to the class to the method. A narrower value for the same name replaces a wider one, so a method's `[EnvironmentVariable("SHOP_REGION", "eu-west")]` replaces the class's value for `SHOP_REGION`. A null value removes the variable from the child, also when the runner has it.
+The attribute goes on the method, the class or the assembly, and more than one can be on each. Values add up from the assembly to the class to the method. A narrower value for the same name replaces a wider one, so a method's `[EnvVar("SHOP_REGION", "eu-west")]` replaces the class's value for `SHOP_REGION`. A null value removes the variable from the child, also when the runner has it.
 
 The attribute applies only to tests with `[OwnProcess]`. On an assembly it applies to each test with `[OwnProcess]` and leaves the other tests alone. On a method or a class that has no test with `[OwnProcess]`, it would never run, so the build fails with [VGT0020](../diagnostics/VGT0020.md).
 
@@ -113,7 +113,7 @@ public partial class ExportTests
 
 `OwnProcessContext` gives the test's `Uid` and `DisplayName`, the `Attempt` and `MaxAttempts`, the run's `CancellationToken`, and the test's `Output`, whose lines appear in the test's result. `Environment` holds the variables the child starts with. It starts as the runner's environment from the start of the run, and a change applies only to this child. A null value removes a variable. `WorkingDirectory` is the child's current directory.
 
-Middleware goes on the method, the class or the assembly, as `[EnvironmentVariable]` does, which is itself such middleware. Middleware from the assembly runs outside middleware from the class, which runs outside middleware from the method. A new instance of the attribute runs for each child, so a field holds what setup made for teardown.
+Middleware goes on the method, the class or the assembly, as `[EnvVar]` does, which is itself such middleware. Middleware from the assembly runs outside middleware from the class, which runs outside middleware from the method. A new instance of the attribute runs for each child, so a field holds what setup made for teardown.
 
 A failure in middleware before `next()` fails the test with its exception, and no child starts. A failure after `next()` fails the test too, also when the test passed in the child. Middleware that returns without calling `next()` fails the test, because no child ran it. The time middleware takes counts toward the test's duration, but not toward its `[TimeLimit]`, which starts in the child. No limit applies to middleware, so pass `context.CancellationToken` to what it awaits.
 
@@ -144,7 +144,7 @@ A test that needs something that other tests also use, such as a database server
 
 The runner treats the test as any other test when it schedules it. It holds the test's schedule group slot and `[Resource]` keys while the child runs, so `MaxParallel`, `Exclusive` and `[RunAfter]` apply. Several such tests can run at once, each in its own child.
 
-Each child starts with the environment variables and the current directory that the runner had when the run started, with the changes that `[EnvironmentVariable]` and other middleware make. A test that sets a variable in the runner's process therefore does not change a child that starts later.
+Each child starts with the environment variables and the current directory that the runner had when the run started, with the changes that `[EnvVar]` and other middleware make. A test that sets a variable in the runner's process therefore does not change a child that starts later.
 
 The runner passes each value of `--test-parameter` to the child, so `TestContext.RunParameters`, `TestRun.Parameters` and `[RunParameter]` read the same values there. [Pass values to a run](pass-values-to-a-run.md#a-test-in-its-own-process) shows it.
 
