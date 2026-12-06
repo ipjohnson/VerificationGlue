@@ -171,8 +171,8 @@ jobs:
           done
           exit $status
 
-  # Times cold builds with the generator off, tier 2 alone and tier 3 in this one job, so the
-  # ratios compare builds on the same machine. Fails when a configuration is over a limit in
+  # Times cold builds with the generator off and on in this one job, so the ratio compares builds
+  # on the same machine. Fails when the build with the generator on is over a limit in
   # test/ColdBuild/budgets.json. docs/design/verification-glue.md, Performance, has the figures.
   cold-build:
     runs-on: ubuntu-latest

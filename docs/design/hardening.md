@@ -22,14 +22,13 @@ The exercise does not block the open feature issues [#35](https://github.com/ipj
 
 | Area | Existing foundation | What it contributes |
 |---|---|---|
-| Assertions | [RewriteSpecs](../../test/VerificationGlue.Generator.Specs/RewriteSpecs.cs) | Cases for evaluation order, mutation, short-circuiting, async expressions, messages, and rewriting boundaries |
+| Assertions | [DirectCallSpecs](../../test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs) | The text, file and line of each `Verify`, `Check` and `Throws` failure with the generator |
 | Verify syntax | [VerificationGlue.Specs](../../test/VerificationGlue.Specs) | Runtime behavior of `Verify`, scopes, and package versions |
-| Generator contract | [Contract.Specs](../../test/Contract.Specs) | The will-rewrite contract between the assertion generator and other generators |
 | Mock behavior | [Behavior specs](../../test/VerificationGlue.Mocks.Specs/Behaviour) | Setup, matchers, callbacks, events, recursive mocks, verification, and async context isolation |
 | Mock compatibility | [Comparison specs](../../test/NSubstituteComparison.Specs/ComparisonSpecs.cs) | Comparisons with NSubstitute that require intentional differences to be recorded |
 | Fluent check compatibility | [Comparison specs](../../test/FluentAssertionsComparison.Specs/ComparisonSpecs.cs) | Comparisons with FluentAssertions 7.x that require intentional differences to be recorded |
 | Mock shapes | [Shape sweep](mocks-shape-sweep.md) and [shape specs](../../test/VerificationGlue.Mocks.Generator.Specs/ShapeSpecs.cs) | Compilation of real package interfaces and selected language shapes |
-| Test generator | [VerificationGlue.Tests.Generator.Specs](../../test/VerificationGlue.Tests.Generator.Specs) | Generated test code, parameter resolution, analyzers, tier 3 rewriting, and version mismatch diagnostics |
+| Test generator | [VerificationGlue.Tests.Generator.Specs](../../test/VerificationGlue.Tests.Generator.Specs) | Generated test code, parameter resolution, analyzers, and version mismatch diagnostics |
 | Generator snapshots | [Generator.Harness.Specs](../../test/Generator.Harness.Specs) | The snapshot harness that the generator specs use to describe and compare output |
 | Runner and lifecycle | [Runner specs](../../test/VerificationGlue.Tests.Specs/RunnerSpecs.cs) and [lifecycle specs](../../test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs) | Process-level tests of registration, execution, scopes, cleanup, and reporting |
 | Documentation | [Docs.Specs](../../test/Docs.Specs) | Checks that diagnostic and message pages match the code |
@@ -95,16 +94,10 @@ An assertion must preserve the evaluated expression's result, side effects, and 
 | Effects | Getters, increments, method calls, `ref` and `out`, callbacks, enumeration, exceptions, and awaits |
 | Placement | Consecutive assertions, branches, loops, helpers, lambdas, local functions, and async methods |
 | Assertion API | `Verify`, interpolated messages, `.Because`, `Check`, nested scopes, `Throws`, and `ThrowsAsync` |
-| Execution path | Generator absent, the library method with the generator, eligible rewritten methods, and documented fallback paths |
+| Execution path | Generator absent and the library method with the generator |
 | Outcome | Pass, assertion failure, expression exception, and cancellation where applicable |
 
 Include interactions between statements. For example, an assertion that assigns an `out` variable affects a later assertion. A failed `Check` must allow subsequent checks to run within a scope. A failed `Verify` must stop execution according to its contract.
-
-### Rewrite tier
-
-Each generated assertion case records the [rewrite tier](../guide/tiers.md) it actually ran under. The case checks that tier against the tier it expects. A case that expects tier 3 and runs under tier 1 fails, even when its result matches.
-
-Include a negative check. With the generator disabled, a case that requires rewriting must fail. This shows the tier check can detect a missing rewrite.
 
 ### Generated expression harness
 
@@ -116,11 +109,10 @@ Compare an ordinary C# baseline with the corresponding generated execution. Reco
 - An ordered trace of getter reads, calls, mutations, and awaits.
 - Final observable state.
 - Which branches ran and which were skipped.
-- The rewrite tier the generated execution ran under.
 
-The baseline should evaluate the expression without VerificationGlue's rewrite logic. For an expression that throws, compare the expression exception rather than treating it as an assertion failure. For a false expression, separately check the assertion failure contract.
+The baseline should evaluate the expression without VerificationGlue. For an expression that throws, compare the expression exception rather than treating it as an assertion failure. For a false expression, separately check the assertion failure contract.
 
-Check messages independently from semantic equivalence. Tiers intentionally offer different detail. Assert the promised source expression, file and line, captured values, skipped values, and unavailable values. Use snapshots for representative formatting, not as the sole behavioral oracle.
+Check messages independently from semantic equivalence. Assert the promised source expression, file and line. Use snapshots for representative formatting, not as the sole behavioral oracle.
 
 Exercise lazy messages with side effects on both passing and failing assertions. Include values whose formatting throws or mutates state and define the intended reporting behavior before accepting results.
 
@@ -132,20 +124,21 @@ Persist the seed, generated source, compiler configuration, and observation trac
 
 The [grammar](../../test/Hardening.Specs/Grammar.cs) builds boolean expressions over a [`Probe`](../../test/Hardening.Specs/Probe.cs). An expression uses `!`, `&&`, `||`, `?:`, comparisons, `+`, `-` and `/`, `??`, `?.`, relational and property patterns, `out var`, `await`, a cancelled `await`, a throwing call, a getter, a call that changes state, and a write to the local `n`. Each probe call records an event, so the trace holds the order of reads, calls, mutations and awaits. Depth grows from 1 to 4 across the cases of a run. Case `i` of a seed comes from its own random generator, so a replay builds one case without the others.
 
-Each batch of expressions compiles twice. The plain C# baseline compiles with no generator and no reference to VerificationGlue. The cases compile with `VerificationGlueGenerator` and tier 3 on, in each [form](../../test/Hardening.Specs/Forms.cs):
+Each batch of expressions compiles twice. The plain C# baseline compiles with no generator and no reference to VerificationGlue. The cases compile with `VerificationGlueGenerator`, in each [form](../../test/Hardening.Specs/Forms.cs). Each form is in an ordinary method:
 
-| Form | Expected tier |
+| Form | Assertion and placement |
 |---|---|
-| `Verify` and `Check` in a `[Verify]` method, called through its redirect | 3 |
-| `Verify` and `Check` twice, in an `if` without braces in a loop of a `[Verify]` method | 3 |
-| `Verify` and `Check` in an ordinary method | 2 |
-| `Verify` in a local function of a `[Verify]` method | 2 as a fallback |
+| `VerifyPlain` | `Verify(e)` |
+| `CheckPlain` | `Check(e)` |
+| `VerifyLocalFunction` | `Verify(e)` in a local function |
+| `VerifyLoop` | `Verify(e)` twice, in an `if` without braces in a loop |
+| `CheckLoop` | `Check(e)` twice, in an `if` without braces in a loop |
 
-Each form must match its baseline in outcome, trace, final state and skipped calls. The outcome is the result, the exception type and message, or the number of false results. Then the tier it ran under must be the tier it expects. The tier comes from the frame that made the first probe call: a `__Verified` copy is tier 3, and any other frame, including a lambda or local function inside a copy, is tier 1. A failure message must start with the condition's text and end with its file and line at every tier. It must list values when tier 3 ran, and only then. A form that falls back on purpose counts as fallback, not as a pass. With the generator off, every form that requires rewriting fails its tier check, and every form still matches plain C#.
+Each form must match its baseline in outcome, trace, final state and skipped calls. The outcome is the result, the exception type and message, or the number of false results. A failure message must start with the condition's text and end with its file and line. It must not list values.
 
 A mismatch prints the seed, the case and a replay command such as `HARDENING_SEED=20261119 HARDENING_CASES=300 HARDENING_CASE=57 dotnet test --project test/Hardening.Specs -c Release --vg-filter "name:A_fixed_seed_run_keeps_plain_CSharp_behavior"`. The harness shrinks the expression to one where no smaller expression gives the same kind of mismatch in the same form. It prints the `[Row(...)]` to add to [`RegressionSpecs`](../../test/Hardening.Specs/RegressionSpecs.cs). With `HARDENING_OUTPUT` set, it writes a report and, for each mismatch, the source, compiler configuration, environment and observations. The CI job keeps them for 30 days.
 
-The fixed-seed run has 300 cases and 2,100 form runs. It found no mismatch. The whole project takes 11 to 19 s on the development machine, depending on load. The `hardening` job fails when the step 2 cases take more than their 2-minute budget, after every case has run.
+The fixed-seed run has 300 cases and 1,500 form runs. It found no mismatch. The whole project takes 11 to 19 s on the development machine, depending on load. The `hardening` job fails when the step 2 cases take more than their 2-minute budget, after every case has run.
 
 ## Mock conformance
 
@@ -295,7 +288,7 @@ The 52 cases took 7.3 s on the development machine, after the fixture was built.
 
 ### Framework and package consumers
 
-Run the framework hooks in actual xunit, NUnit, MSTest, and TUnit projects. Include manual mock creation and attributed mock parameters. Verify that direct helper calls and reflection-invoked test methods receive the documented rewrite tier.
+Run the framework hooks in actual xunit, NUnit, MSTest, and TUnit projects. Include manual mock creation and attributed mock parameters.
 
 Run representative scenarios from packed packages, not only project references. Include generator discovery, build properties, version mismatch diagnostics, trimming, and Native AOT where supported. Record SDK, framework, operating system, and architecture in the compatibility matrix. Step 1 defines the supported matrix. An untested platform is not a release guarantee.
 
@@ -315,28 +308,26 @@ Pairwise coverage does not prove interactions involving three or more factors. A
 
 | Combination | Required observation |
 |---|---|
-| Awaited mock result inside a rewritten assertion with short-circuiting | The call occurs once and skipped branches remain skipped |
+| Awaited mock result inside a `Verify` condition with short-circuiting | The call occurs once and skipped branches remain skipped |
 | Constructor mock plus container-created SUT plus test parameter | Dependency identity follows the resolution contract |
 | Failed `Check` plus throwing body plus multiple cleanup failures | Every failure survives reporting and cleanup completes |
 | Recursive generic async member plus mixed setup styles | Setup, returned identity, and received calls remain consistent |
 | Child task plus pending verification plus background invocation | Context isolation and recording follow the declared rules |
-| Packed consumer plus rewriting plus trimming or AOT | Public generation and execution work together in the supported configuration |
+| Packed consumer plus the generators plus trimming or AOT | Public generation and execution work together in the supported configuration |
 
 Generate a coverage report from executed cases. Report valid combinations covered, exclusions, unverified combinations, and failures. Do not derive this report from the number of tests alone.
 
 ### The interaction cases as built
 
-[`test/Hardening.Specs/Interactions`](../../test/Hardening.Specs/Interactions) holds the cases for `MIX-001`, `MIX-002`, `MIX-004` and `MIX-005`. Each class has `[Trait("Step", "5")]`, and the `hardening` job runs them in their own step with a 30 s budget. The user kept that budget on top of the approved 5 minutes of steps 2 to 4, so the case budget is 5.5 minutes. The project now runs the VerificationGlue generator with `VerificationGlueRewrite` on, so these cases run as tier 3 copies. The step 2 and step 3 cases never call `Verify`, so the change leaves them as they were. `MIX-003` already had its evidence from step 4.
+[`test/Hardening.Specs/Interactions`](../../test/Hardening.Specs/Interactions) holds the cases for `MIX-001`, `MIX-002`, `MIX-004` and `MIX-005`. Each class has `[Trait("Step", "5")]`, and the `hardening` job runs them in their own step with a 30 s budget. The user kept that budget on top of the approved 5 minutes of steps 2 to 4, so the case budget is 5.5 minutes. `MIX-003` already had its evidence from step 4.
 
 | Scenario | Cases |
 |---|---|
-| `MIX-001` | A `[VerifyTest]` awaits the `Task<int>` and `ValueTask<int>` results of a mock inside `Verify` with `\|\|`, `&&` and `?:`. `Calls()` counts show that each awaited call ran once and each skipped call did not run. A failing `[Verify]` helper shows the awaited value and `<not evaluated>` for the skipped side, and the call count stays at one. The mock's factory records the stack of the call, which shows the call came from a `__Verified` copy. |
+| `MIX-001` | A `[VerifyTest]` awaits the `Task<int>` and `ValueTask<int>` results of a mock inside `Verify` with `\|\|`, `&&` and `?:`. `Calls()` counts show that each awaited call ran once and each skipped call did not run. A failing `Verify` names the condition, and the call count stays at one. |
 | `MIX-002` | One bootstrap builds the container at test, class and assembly scope. In each test, the constructor's `[Mock]`, the method's `[Mock]`, a plain parameter the container resolves and the clock of each container-created service are one mock. No two tests at a scope share a mock. The container's store belongs to one test at test scope, and the class or the assembly shares it at those scopes. Two classes share the assembly container. |
 | `MIX-004` | `ICatalog<Item>.Shelf(name)` returns a recursive mock of `IShelf<Item>`, whose members return `Task<Item>`, `ValueTask<int>` and the generic `Task<TResult>`. NSubstitute-style and typed setups overlap on one member, and the last matching one answers, as `CD-02` says. The recursive mock and each returned instance keep their identity, as `CD-03` says. `Calls()` and `Received` counts match the calls made and count no setup. |
 | `MIX-005` | A `Received`, `Received(n)`, `DidNotReceive` or setup is pending in a child task while another flow runs a call, a setup or a check. The step 3 interpreter's semaphores pick the point: before the mock call, or between a setup's mock call and `Returns`. The child is one task, a task inside a task, or a task with calls and an await around the statement. All 168 orderings that `CD-04` makes legal match the reference model. Two of them also state their observations in the spec. |
-| `MIX-006` | `samples/PackageConsumer` gets tier 3 by default. `AotTier3Tests.Reports_captured_values` checks the captured values, the skipped parts and the file of a tier 3 message. `eng/pack-and-consume.sh` runs it on the JIT and from the Native AOT binary, and now expects 7 tests. |
-
-The cases found one defect, which is fixed. In a tier 3 copy, a part that calls a member another generator adds, such as `shelf.Calls().CountAsync()`, got a local of the wrong type. The VerificationGlue generator cannot see `Calls()`. Roslyn's error recovery then binds the next call to an extension method of the same name, such as `Enumerable.Count` or `AsyncEnumerable.CountAsync`. The copy declared an `int` or a `ValueTask<int>` local for a `CallCount`, and the project failed to build with CS0029. A part with an unbound part inside it now takes the `var` declaration of rule 11 in [verification-glue.md](verification-glue.md). `WillRewriteContractSpecs.Every_runner_call_binds_and_runs` now also checks `Verify(calc.Calls().Count() == 2)` on the stand-in typed surface, and without the fix its two runs with rewriting on fail with CS0029.
+| `MIX-006` | `samples/PackageConsumer` builds from the packed packages with the generators. `AotTests.Reports_a_message` and `AotScopeTests.Collects_each_failure` check the messages of the failures that a `VerifyScope` collects. `eng/pack-and-consume.sh` runs them on the JIT and from the Native AOT binary. |
 
 The 14 step 5 cases take under 1 s on the development machine. All 95 cases of the project take about 33 s.
 
@@ -457,7 +448,7 @@ The gate is a job of the workflow. It blocks a merge once branch protection on `
 
 ## Test effectiveness and execution budgets
 
-Use targeted mutation testing to check whether the suite detects broken behavior. Candidate mutations include evaluating a skipped operand, recording setup as a call, reversing setup precedence, consuming a response during verification, and skipping a cleanup stage.
+Use targeted mutation testing to check whether the suite detects broken behavior. Candidate mutations include recording setup as a call, reversing setup precedence, consuming a response during verification, and skipping a cleanup stage.
 
 Review surviving mutations. They may expose missing assertions or an equivalent mutation. Record that distinction rather than accepting a percentage without explanation.
 
@@ -506,7 +497,6 @@ An explanation records why the suite once let a mutation survive. A missing asse
 
 | ID | Mutation | Change | Result | Explanation |
 |---|---|---|---|---|
-| `MUT-01` | Evaluate a skipped operand | The tier 3 copy writes `&` for `&&` and the or operator that does not short-circuit for the one that does, so the right operand runs when the left one decides the result. | Detected by 12 cases, such as `RewriteSpecs.Rule_5_the_skipped_side_is_not_evaluated` and `GeneratedExpressionSpecs.A_fixed_seed_run_keeps_plain_CSharp_behavior` | |
 | `MUT-02` | Record setup as a call | `Returns` and `Throws` leave the mock call they configure in the received calls. | Detected by 50 cases, such as `Setup.The_setup_call_is_not_a_received_call` and `MockInvariantSpecs.Each_mock_invariant_holds_on_a_fixed_seed_run` | |
 | `MUT-03` | Reverse setup precedence | A call takes the first matching response instead of the last. | Detected by 22 cases, such as `Setup.The_last_matching_setup_wins_whatever_its_style` and `MockSequenceSpecs.A_fixed_seed_run_of_mock_sequences_matches_the_reference_model` | |
 | `MUT-04` | Consume a response during verification | A `Received` or `DidNotReceive` check also runs the matching response, so a `Returns` sequence advances and a `Returns` factory runs. | Detected by 6 cases, such as `Verification.Checks_take_no_value_from_a_response_sequence_and_give_the_same_result_when_repeated` and `MockSchedulingSpecs.Every_legal_interleaving_of_a_statement_pair_matches_the_reference_model` | |
@@ -557,7 +547,7 @@ The outcome is a supported behavior contract that users can rely on, with a repe
 Each step has its own exit criterion and one issue.
 
 1. [Build the inventory](https://github.com/ipjohnson/VerificationGlue/issues/54) from public APIs, guides, diagnostics, and existing specs. Classify boundaries and map exact tests to contracts. Exit: the user approves the step 1 gate.
-2. [Add the assertion comparison harness](https://github.com/ipjohnson/VerificationGlue/issues/55). Exit: deterministic replay, shrinking, semantic traces, tier checks, and message checks work for an initial bounded grammar.
+2. [Add the assertion comparison harness](https://github.com/ipjohnson/VerificationGlue/issues/55). Exit: deterministic replay, shrinking, semantic traces, and message checks work for an initial bounded grammar.
 3. [Add the mock operation model and public consumer cases](https://github.com/ipjohnson/VerificationGlue/issues/56). Exit: sequence generation, explicit misuse outcomes, and regression checks for sweep classifications run in CI.
 4. [Fill lifecycle and resolution gaps](https://github.com/ipjohnson/VerificationGlue/issues/57). Exit: failure-injection cases and process-level evidence cover ownership, isolation, and reporting.
 5. [Add interaction selection and campaign reporting](https://github.com/ipjohnson/VerificationGlue/issues/58). Exit: reproducible CI jobs, measured budgets, targeted mutation results, and compatibility reports produce the completion report.
@@ -606,7 +596,7 @@ Each decision settles an observable behavior that no guide or design states. Its
 
 | ID | Decision | Proposed owner | Scenarios | Proposed answer |
 |---|---|---|---|---|
-| `CD-01` | What a failure message shows, and which exception surfaces, when formatting a captured value or an interpolated message hole throws or changes state. | verification-glue.md | `VERIFY-013`, `VERIFY-014` | The `VerifyException` still surfaces. The value shows a placeholder that names the formatting exception's type. |
+| `CD-01` | What a failure message shows, and which exception surfaces, when formatting an interpolated message hole throws or changes state. | verification-glue.md | `VERIFY-014` | The `VerifyException` still surfaces. The value shows a placeholder that names the formatting exception's type. |
 | `CD-02` | Which setup wins when typed and NSubstitute-style setups, or overlapping matchers, configure the same call. | mocks.md | `MOCK-008` | The last matching setup wins, whatever its style. |
 | `CD-03` | Which argument equality decides recursive mock identity, what a recursive member returns after its parent is reconfigured, and whether the default returned at the depth limit is a contract tests may rely on. | mocks.md | `MOCK-045`, `MOCK-048` | The equality that exact matching uses. A new setup on the parent replaces the recursive mock. The default at the limit is a contract. |
 | `CD-04` | Which orderings of pending setups, matchers and checks are legal across awaits, child tasks and parallel calls. | mocks.md | `MOCK-038`, `MOCK-039`, `MOCK-040`, `MOCK-041` | Step 3 writes the legal orderings into mocks.md before it generates cases. Other orderings are unsupported. |

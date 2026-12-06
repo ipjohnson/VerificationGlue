@@ -630,14 +630,14 @@ public class DependencyModulesSpecs
     /// <summary>The compilation the analyzer sees: the input with DependencyModules' output and without VerificationGlue's.</summary>
     internal static Compilation RunDependencyModules(Compilation input)
     {
-        GeneratorHarness.Driver(false, DependencyModulesGenerators.Value)
+        GeneratorHarness.Driver(DependencyModulesGenerators.Value)
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, CancellationToken.None);
         return output;
     }
 
     internal static Compilation Generate(IEnumerable<(string Path, string Text)> sources, IReadOnlyList<MetadataReference> references)
     {
-        GeneratorHarness.Driver(false, Generators())
+        GeneratorHarness.Driver(Generators())
             .RunGeneratorsAndUpdateCompilation(Input(sources, references), out var output, out _, CancellationToken.None);
         return output;
     }
@@ -667,7 +667,7 @@ public class DependencyModulesSpecs
             [CSharpSyntaxTree.ParseText(source, GeneratorHarness.ParseOptions)],
             [.. PlatformReferences.All, References[0], References[2]],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        GeneratorHarness.Driver(false, DependencyModulesGenerators.Value)
+        GeneratorHarness.Driver(DependencyModulesGenerators.Value)
             .RunGeneratorsAndUpdateCompilation(compilation, out var output, out _, CancellationToken.None);
 
         using var stream = new MemoryStream();

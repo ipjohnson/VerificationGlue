@@ -6,8 +6,8 @@ namespace ColdBuild;
 
 /// <summary>
 /// The test files of one benchmark assembly. Each class holds up to ten <c>[VerifyTest]</c> methods
-/// and one <c>[Verify]</c> helper that every test in it calls, so tier 3 has a call to redirect.
-/// Each test and each helper also has one <c>VerifyEquivalent</c> call, so the build writes comparers.
+/// and one helper that every test in it calls. Each test and each helper also has one
+/// <c>VerifyEquivalent</c> call, so the build writes comparers.
 /// </summary>
 public sealed class TestSources(string assemblyName, int tests, int callsPerTest)
 {
@@ -59,11 +59,10 @@ public sealed class TestSources(string assemblyName, int tests, int callsPerTest
 
             """);
 
-        // Stands in for [VerifyTest] from VerificationGlue.Tests, whose runner always calls the copy.
+        // Stands in for [VerifyTest] from VerificationGlue.Tests.
         yield return ("VerifyTestAttribute.cs", $$"""
             namespace {{assemblyName}};
 
-            [VerificationGlue.VerifyRewrite]
             [System.AttributeUsage(System.AttributeTargets.Method)]
             public sealed class VerifyTestAttribute : System.Attribute
             {
@@ -83,14 +82,12 @@ public sealed class TestSources(string assemblyName, int tests, int callsPerTest
     {
         var methods = string.Concat(testNumbers.Select(Test));
         return $$"""
-            using VerificationGlue;
             using static VerificationGlue.VerifySyntax;
 
             namespace {{assemblyName}};
 
             public partial class OrderTests{{index}}
             {
-                [Verify]
                 private static void VerifyOrder(Order order)
                 {
                     Verify(order.Lines.Count == 3);

@@ -232,7 +232,7 @@ public class AnalyzerSpecs
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", "using VerificationGlue.Tests;\npublic partial class OrderTests { [VerifyTest] internal void M() { } [VerifyTest] public void N() { } }")]);
 
-        var result = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
+        var result = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
 
         var registration = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith("OrderTests.Tests.g.cs", StringComparison.Ordinal)).ToString();
         Assert.Contains("\"OrderTests.N()\"", registration);
@@ -261,7 +261,7 @@ public class AnalyzerSpecs
             }
             """)]);
 
-        var result = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
+        var result = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
 
         Assert.DoesNotContain(result.GeneratedTrees, tree => tree.ToString().Contains("TestRegistry.Add(", StringComparison.Ordinal));
         await Task.CompletedTask;
@@ -320,7 +320,7 @@ public class AnalyzerSpecs
         Assert.Empty(input.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
 
         var diagnostics = await Analyze(source);
-        var registration = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult()
+        var registration = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult()
             .GeneratedTrees.Single(tree => tree.FilePath.EndsWith("OrderTests.Tests.g.cs", StringComparison.Ordinal)).ToString();
 
         var diagnostic = Assert.Single(diagnostics);
@@ -358,7 +358,7 @@ public class AnalyzerSpecs
             """;
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)], library);
 
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
+        GeneratorHarness.Driver(new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
 
         var diagnostic = Assert.Single(await Analyze(source, library));
         Assert.Equal("The attribute 'TaggedAttribute' is not passed to extension points, because an argument cannot be written as C#", diagnostic.GetMessage());
@@ -392,7 +392,7 @@ public class AnalyzerSpecs
             """;
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
 
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
+        GeneratorHarness.Driver(new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
 
         Assert.Empty(await Analyze(source));
         Assert.Empty(output.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));

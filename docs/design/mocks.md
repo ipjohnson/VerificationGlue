@@ -473,7 +473,7 @@ The phase is built in this order, and each preview ships when its items are done
 2. Preview B: typed surface.
    - [x] The typed `Setup()` and `Calls()` surface, with `Arg<T>.Any()`, `Arg<T>.Is(...)` and the call-count type.
 
-   The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs`, including a tier 3 `Verify` failure, and the VGM0002 error cases in `MockAnalyzerSpecs`. Not yet done: the `CallCount` case in `samples/Messages`, which is needed before `CallCount` is frozen.
+   The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs`, and the VGM0002 error cases in `MockAnalyzerSpecs`. Not yet done: the `CallCount` case in `samples/Messages`, which is needed before `CallCount` is frozen.
 3. Preview C: recursive mocks.
    - [x] Recursive mocks with `VerificationGlueMocksRecursionDepth`, its default set from the Phase 0 sweep, and analyzer VGM0007.
 

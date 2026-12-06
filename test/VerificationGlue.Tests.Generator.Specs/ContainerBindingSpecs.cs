@@ -303,13 +303,13 @@ public class ContainerBindingSpecs
         """;
 
     private static readonly Lazy<Dictionary<string, Func<Task<IReadOnlyList<Exception>>>>> Loaded =
-        new(() => Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator()));
+        new(() => Registrations.Load(Tests, new MockGenerator(), new TestGenerator()));
 
     [VerifyTest]
     public async Task A_service_reads_the_current_test_on_its_thread_and_after_an_await_and_null_after_it_ends()
     {
         // The tests share static state, so they run in this order on one load.
-        var tests = Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator());
+        var tests = Registrations.Load(Tests, new MockGenerator(), new TestGenerator());
 
         Assert.Empty(await Run(tests, "Current_is_the_test_on_its_thread_and_after_an_await"));
         Assert.Empty(await Run(tests, "Current_is_null_after_the_test_ends"));
@@ -375,7 +375,7 @@ public class ContainerBindingSpecs
     public async Task A_class_container_is_built_when_the_first_test_that_takes_from_it_starts()
     {
         // The input tests read a build count, so they run in this order on a load of their own.
-        var tests = Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator());
+        var tests = Registrations.Load(Tests, new MockGenerator(), new TestGenerator());
 
         Assert.Empty(await Run(tests, "First_takes_nothing"));
         Assert.Empty(await Run(tests, "Then_a_service_builds_the_class_container"));
@@ -451,7 +451,7 @@ public class ContainerBindingSpecs
     [VerifyTest]
     public async Task An_assembly_container_is_built_for_no_test_until_one_takes_from_it()
     {
-        var tests = Registrations.Load(AssemblyTests, rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(AssemblyTests, new TestGenerator());
 
         Assert.Empty(await Run(tests, "Takes_nothing"));
         Assert.Empty(await Run(tests, "Takes_nothing_either"));

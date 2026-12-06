@@ -3,8 +3,7 @@ using System.Reflection;
 namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
-/// <c>Fail</c> outside a tier 3 copy, where the library method gives the file name from caller
-/// info, and in a tier 3 copy, which gives the path from the project directory.
+/// <c>Fail</c>, where the library method gives the file name from caller info.
 /// </summary>
 public class FailSpecs
 {
@@ -41,33 +40,10 @@ public class FailSpecs
             public static void LineByName() => Fail("line by name", line: 5);
 
             public static void Qualified() => VerifySyntax.Fail("qualified");
-
-            [Verify]
-            public static int DiscountInCopy(string code)
-            {
-                if (code == "gold")
-                {
-                    return 1;
-                }
-
-                throw Fail($"no copied discount for {code}");
-            }
-
-            [Verify]
-            public static void StatementInCopy(int x)
-            {
-                Verify(x > 0);
-                Fail("reached the end of the copy");
-            }
-
-            [Verify]
-            public static void ForwardedInCopy() => Fail("forwarded in a copy", "/elsewhere/Helpers/OrderChecks.cs", 12);
         }
         """;
 
     private static readonly Lazy<Type> Direct = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.FailCases", throwOnError: true)!);
-
-    private static readonly Lazy<Type> Tier3 = new(() => GeneratorHarness.Load(rewrite: true, (Path, Source)).GetType("Sample.FailCases", throwOnError: true)!);
 
     public static IEnumerable<(string Method, string? Argument, string Call, string Expected)> DirectCases =>
     [
@@ -107,28 +83,6 @@ public class FailSpecs
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
 
         Assert.Empty(result.GeneratedTrees);
-    }
-
-    public static IEnumerable<(string Method, object? Argument, string Call, string Expected)> Tier3Cases =>
-    [
-        ("DiscountInCopy", "unknown", "throw Fail($\"no copied discount", "Fail: no copied discount for unknown\n  at Tests/Fail.cs:"),
-        ("StatementInCopy", 1, "Fail(\"reached the end of the copy\")", "Fail: reached the end of the copy\n  at Tests/Fail.cs:"),
-        ("ForwardedInCopy", null, "", "Fail: forwarded in a copy\n  at OrderChecks.cs:12"),
-    ];
-
-    [VerifyTest]
-    [RowSource(nameof(Tier3Cases))]
-    public void Fail_in_a_copy_reports_its_message_file_and_line(string method, object? argument, string call, string expected)
-    {
-        var failure = Throw(Tier3.Value, method + "__Verified", argument);
-
-        Assert.Equal(call.Length == 0 ? expected : expected + LineOf(call), failure.Message);
-    }
-
-    [VerifyTest]
-    public void A_copy_that_ends_in_Fail_returns_its_value_on_the_other_path()
-    {
-        Assert.Equal(1, Tier3.Value.GetMethod("DiscountInCopy__Verified")!.Invoke(null, ["gold"]));
     }
 
     private static VerifyException Throw(Type cases, string method, object? argument)

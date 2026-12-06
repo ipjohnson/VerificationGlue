@@ -4,7 +4,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
-using VerificationGlue.Shared;
 
 namespace VerificationGlue.Generator;
 
@@ -21,21 +20,16 @@ public sealed class HelperAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
-        context.RegisterCompilationStartAction(start =>
-        {
-            var rewrite = VerifyRewriteRules.IsEnabled(start.Options.AnalyzerConfigOptionsProvider.GlobalOptions);
-            start.RegisterOperationAction(operation => AnalyzeInvocation(operation, rewrite), OperationKind.Invocation);
-            start.RegisterOperationAction(AnalyzeReference, OperationKind.MethodReference);
-        });
+        context.RegisterOperationAction(AnalyzeInvocation, OperationKind.Invocation);
+        context.RegisterOperationAction(AnalyzeReference, OperationKind.MethodReference);
     }
 
-    private static void AnalyzeInvocation(OperationAnalysisContext context, bool rewrite)
+    private static void AnalyzeInvocation(OperationAnalysisContext context)
     {
         var invocation = (IInvocationOperation)context.Operation;
         if (invocation.Syntax is not InvocationExpressionSyntax syntax ||
             !VerifyHelpers.IsHelper(invocation.TargetMethod) ||
-            invocation.SemanticModel is not { } model ||
-            (rewrite && OnlyCopyRuns(syntax, invocation.TargetMethod, model, context)))
+            invocation.SemanticModel is not { } model)
         {
             return;
         }
@@ -66,15 +60,4 @@ public sealed class HelperAnalyzer : DiagnosticAnalyzer
             reference.Method.Name,
             "it is passed as a delegate, and a call through a delegate adds no line. Call it from a lambda instead"));
     }
-
-    /// <summary>
-    /// Whether the call is in a method that a runner always calls through its tier 3 copy, where
-    /// the copy adds the line of the call and the original never runs.
-    /// </summary>
-    private static bool OnlyCopyRuns(InvocationExpressionSyntax syntax, IMethodSymbol target, SemanticModel model, OperationAnalysisContext context) =>
-        !target.ReturnsByRef && !target.ReturnsByRefReadonly && !target.ReturnType.IsRefLikeType &&
-        syntax.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } declaration &&
-        model.GetDeclaredSymbol(declaration, context.CancellationToken) is { } method &&
-        VerifyRewriteRules.HasRewriteAttribute(method, out var runnerCallsCopy) && runnerCallsCopy &&
-        VerifyRewriteRules.WillRewrite(method);
 }

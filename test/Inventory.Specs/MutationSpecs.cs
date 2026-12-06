@@ -66,7 +66,7 @@ public class MutationSpecs
         var problems = catalog.Validate(RepositoryRoot.Path);
 
         Assert.Contains("MUT-99 is used by more than one mutation.", problems);
-        Assert.Contains("No mutation is of the kind 'Evaluate a skipped operand'.", problems);
+        Assert.Contains("No mutation is of the kind 'Record setup as a call'.", problems);
         Assert.Contains("MUT-99 has the kind 'Break everything', which docs/design/hardening.md does not name.", problems);
         Assert.Contains("MUT-99: the text it replaces is not in src/VerificationGlue.Mocks/MockAdapter.cs exactly once.", problems);
     }

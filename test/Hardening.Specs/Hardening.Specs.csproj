@@ -23,15 +23,10 @@
   </ItemGroup>
 
   <!--
-    The step 5 interaction cases in Interactions/ need tier 3 rewriting, so the project also runs the
-    VerificationGlue generator, as the VerificationGlue package adds it. The step 2 cases compile their
-    own sources and do not use it. The property is true here because test/Directory.Build.props sets
-    it to false for .Specs projects.
+    The step 5 interaction cases in Interactions/ run with the VerificationGlue generator, as the
+    VerificationGlue package adds it. The step 2 cases compile their own sources and do not use it.
   -->
   <Import Project="../../src/VerificationGlue/buildTransitive/VerificationGlue.props" />
-  <PropertyGroup>
-    <VerificationGlueRewrite>true</VerificationGlueRewrite>
-  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

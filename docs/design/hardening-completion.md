@@ -84,7 +84,7 @@ Each generator prints a replay command with its seed, its case count and the fai
 - The mock sequence harness prints the shrunk sequence to add to [`MockRegressionSpecs`](../../test/Hardening.Specs/Mocks/MockRegressionSpecs.cs).
 - A campaign issue gives the command that replays the whole run, as [Triage](hardening.md#triage) describes.
 
-Each defect the exercise found is fixed, and a case in the pull request run covers it:
+Each defect the exercise found is fixed. A case in the pull request run covers each one, apart from the step 5 defect, whose code was removed:
 
 | Step | Defect | Regression |
 |---|---|---|
@@ -95,7 +95,7 @@ Each defect the exercise found is fixed, and a case in the pull request run cove
 | 3 | The test registration wrote an extern-aliased `GenerateMock` argument with `global::` | The shape consumers and VGT0006 |
 | 3 | The test registration wrote extern-aliased parameter types with `global::` | The shape consumers |
 | 4 | MTP dropped every result published after a cancellation, so a cleanup failure after it was lost | The cancelled-cleanup cases of `test/Hardening.Lifecycle.Specs` |
-| 5 | A tier 3 copy declared a local of the wrong type for a part that calls a member another generator adds | `WillRewriteContractSpecs.Every_runner_call_binds_and_runs` |
+| 5 | A tier 3 copy declared a local of the wrong type for a part that calls a member another generator adds | None. The generator no longer writes tier 3 copies, and the regression case was removed with them. |
 
 ## Packed consumers and the compatibility matrix
 

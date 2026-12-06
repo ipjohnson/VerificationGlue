@@ -1,19 +1,27 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace VerificationGlue.Generator;
 
-/// <summary>Reports a <c>Verify</c> condition that has only literals, changes state, or compares floating-point values exactly.</summary>
+/// <summary>
+/// Reports a <c>Verify</c> condition that has only literals, changes state, or compares
+/// floating-point values exactly, a <c>.Because</c> or <c>.WithMessage</c> call on the result of
+/// <c>Verify</c>, and a <c>Check</c> that no scope can collect.
+/// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class VerifyAnalyzer : DiagnosticAnalyzer
 {
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(
+        Diagnostics.BecauseAddsNothing,
         Diagnostics.ConstantCondition,
         Diagnostics.SideEffect,
-        Diagnostics.FloatingPointEquality);
+        Diagnostics.FloatingPointEquality,
+        Diagnostics.CheckWithoutScope);
 
     public override void Initialize(AnalysisContext context)
     {
@@ -25,7 +33,25 @@ public sealed class VerifyAnalyzer : DiagnosticAnalyzer
     private static void AnalyzeInvocation(OperationAnalysisContext context)
     {
         var invocation = (IInvocationOperation)context.Operation;
-        if (VerifyCalls.KindOf(invocation.TargetMethod) is not (CallKind.Verify or CallKind.VerifyWithMessage))
+        if (invocation.TargetMethod is { Name: "Because" or "WithMessage", ContainingType: { Name: "VerifyResult", ContainingNamespace: { Name: "VerificationGlue", ContainingNamespace.IsGlobalNamespace: true } } } &&
+            invocation.Syntax is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax { Expression: InvocationExpressionSyntax } access })
+        {
+            context.ReportDiagnostic(Diagnostic.Create(Diagnostics.BecauseAddsNothing, access.Name.GetLocation(), invocation.TargetMethod.Name));
+            return;
+        }
+
+        var kind = VerifyCalls.KindOf(invocation.TargetMethod);
+        if (kind is { } found && VerifyCalls.IsCheck(found) && ScopelessMember(context.ContainingSymbol) is { } member)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                Diagnostics.CheckWithoutScope,
+                invocation.Syntax.GetLocation(),
+                invocation.TargetMethod.Name,
+                member,
+                found == CallKind.CheckEquivalent ? "VerifyEquivalent" : "Verify"));
+        }
+
+        if (kind is not (CallKind.Verify or CallKind.VerifyWithMessage))
         {
             return;
         }
@@ -110,6 +136,16 @@ public sealed class VerifyAnalyzer : DiagnosticAnalyzer
             }
         }
     }
+
+    /// <summary>A description of the member when no <c>VerifyScope</c> can be open while it runs.</summary>
+    private static string? ScopelessMember(ISymbol symbol) => symbol switch
+    {
+        IMethodSymbol { MethodKind: MethodKind.StaticConstructor } method => $"the static constructor of '{method.ContainingType.Name}'",
+        IMethodSymbol { MethodKind: MethodKind.Destructor } method => $"the finalizer of '{method.ContainingType.Name}'",
+        IMethodSymbol method when method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "System.Runtime.CompilerServices.ModuleInitializerAttribute") =>
+            $"the module initializer '{method.Name}'",
+        _ => null,
+    };
 
     private static string? FloatingPointName(ITypeSymbol? type) => type?.SpecialType switch
     {

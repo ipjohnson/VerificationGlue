@@ -36,7 +36,7 @@ namespace VerificationGlue.Tests.Generated
                 static context => new global::TestsContainers.CheckoutTests((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 0)!, (global::TestsContainers.OrderService)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 1)!),
                 static async (context, instance) =>
                 {
-                    ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock__Verified((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
+                    ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
                 },
                 container: new global::VerificationGlue.Tests.TestContainerBinding(
                     static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),

@@ -55,7 +55,7 @@ public class ExternAliasSpecs
     [VerifyTest]
     public async Task A_test_with_parameters_from_an_extern_aliased_assembly_compiles_and_runs()
     {
-        var tests = Registrations.Load(Tests, rewrite: false, [Library.Compile("Vendor", Vendor, "First")], new MockGenerator(), new TestGenerator());
+        var tests = Registrations.Load(Tests, [Library.Compile("Vendor", Vendor, "First")], new MockGenerator(), new TestGenerator());
 
         Assert.Equal(
             ["Shop.GatewayTests.Charges(Vendor.IGateway,Vendor.Level)", "Shop.GatewayTests.Each(Vendor.Level,Vendor.IGateway)#row(Vendor.Level:0)", "Shop.GatewayTests.Each(Vendor.Level,Vendor.IGateway)#row(Vendor.Level:1)"],
@@ -71,7 +71,7 @@ public class ExternAliasSpecs
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/GatewayTests.cs", Tests)], Library.Compile("Vendor", Vendor, "First").Reference);
 
-        GeneratorHarness.Driver(rewrite: false, new MockGenerator(), new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
+        GeneratorHarness.Driver(new MockGenerator(), new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
 
         Assert.Empty(output.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
         var registration = output.SyntaxTrees.Single(tree => tree.FilePath.EndsWith("Shop.GatewayTests.Tests.g.cs", StringComparison.Ordinal)).ToString();
