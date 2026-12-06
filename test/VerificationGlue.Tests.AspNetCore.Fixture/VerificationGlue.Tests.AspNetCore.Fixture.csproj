@@ -33,6 +33,7 @@
     <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/ReturnApp/ReturnApp.csproj" />
     <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/NoArgsApp/NoArgsApp.csproj" />
     <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/AuthApp/AuthApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/OutboundApp/OutboundApp.csproj" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>

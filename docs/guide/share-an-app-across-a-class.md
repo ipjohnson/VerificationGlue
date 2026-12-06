@@ -124,5 +124,6 @@ Under `[Kestrel]`, what a shared app logs while it serves a request is not in an
 - [Configure the app for a test](configure-the-app-for-a-test.md)
 - [Test an app on a real port](test-an-app-on-a-real-port.md)
 - [Sign in a test user](sign-in-a-test-user.md), which works under a shared app
+- [Set up the app's outbound calls](set-up-the-apps-outbound-calls.md), which also works under a shared app
 - [Containers and scopes](containers-and-scopes.md)
 - [The design of VerificationGlue.Tests.AspNetCore](../design/aspnet.md#scopes)

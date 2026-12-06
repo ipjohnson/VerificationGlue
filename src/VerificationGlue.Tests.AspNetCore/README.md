@@ -52,6 +52,7 @@ public sealed partial class ShopApiEntry;
 - [Share an app across a class](../../docs/guide/share-an-app-across-a-class.md)
 - [Share a fixture across tests](../../docs/guide/share-a-fixture-across-tests.md)
 - [Sign in a test user](../../docs/guide/sign-in-a-test-user.md)
+- [Set up the app's outbound calls](../../docs/guide/set-up-the-apps-outbound-calls.md)
 - [Generated entry types](../../docs/guide/generated/web-app-entry.md)
 - [Migrate from WebApplicationFactory](../../docs/guide/migrate-from-webapplicationfactory.md)
 - [The design of VerificationGlue.Tests.AspNetCore](../../docs/design/aspnet.md)
