@@ -29,8 +29,7 @@ namespace VerificationGlue.Generator;
 /// the type of an example expression, because an anonymous type has the same type wherever the
 /// same member names and types appear in one assembly.
 /// </para>
-/// <see cref="Unwalked"/> lists the types that fall back to an <c>Equals</c> they do not declare,
-/// and the types that contain a type parameter.
+/// <see cref="Unwalked"/> lists the types that fall back to an <c>Equals</c> they do not declare.
 /// </summary>
 internal sealed class EquivalenceBuilder
 {
@@ -112,7 +111,7 @@ internal sealed class EquivalenceBuilder
 
     /// <summary>
     /// The types that the comparer of a <c>VerifyEquivalent</c> call reaches and cannot walk, where the
-    /// type declares no <c>Equals</c> or is open, each once, in the order it reaches them.
+    /// type declares no <c>Equals</c>, each once, in the order it reaches them.
     /// </summary>
     public static List<UnwalkedType> Unwalked(IMethodSymbol method, Compilation compilation, ExpressionSyntax? options, SemanticModel model)
     {
@@ -361,11 +360,7 @@ internal sealed class EquivalenceBuilder
 
         if (type is not INamedTypeSymbol named || !Walks(named))
         {
-            if (Open(type))
-            {
-                Unwalked(type, "with Equals", "it is an open generic type, which the generator cannot walk");
-            }
-            else if (type is INamedTypeSymbol other && !Nameable(other) && EqualsFallback(other) is { } fallback)
+            if (type is INamedTypeSymbol other && !Nameable(other) && EqualsFallback(other) is { } fallback)
             {
                 Unwalked(other, fallback, "the generated code cannot name it");
             }
@@ -462,11 +457,6 @@ internal sealed class EquivalenceBuilder
             case Shape.Dictionaries:
                 return new PairResult(VisitPairEntries(Dictionary(actual, pair: true)!, Dictionary(expected, pair: true)!), false, null, null, true);
             default:
-                foreach (var side in new[] { actual, expected }.Where(Open))
-                {
-                    Unwalked(side, "with Equals", "it is an open generic type, which the generator cannot walk");
-                }
-
                 return new PairResult(null, false, "object", "object", false);
         }
     }
@@ -956,15 +946,6 @@ internal sealed class EquivalenceBuilder
         OverridesEquals(type)
             ? null
             : type.IsReferenceType ? "by reference" : "with ValueType.Equals";
-
-    /// <summary>Whether the type is or contains a type parameter.</summary>
-    private static bool Open(ITypeSymbol type) => type switch
-    {
-        ITypeParameterSymbol => true,
-        IArrayTypeSymbol array => Open(array.ElementType),
-        INamedTypeSymbol named => named.TypeArguments.Any(Open) || (named.ContainingType is { } outer && Open(outer)),
-        _ => false,
-    };
 
     private void Unwalked(ITypeSymbol type, string fallback, string reason)
     {

@@ -52,4 +52,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Info,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VG0015.md");
+
+    public static readonly DiagnosticDescriptor EquivalenceTypeParameter = new(
+        id: "VG0016",
+        title: "VerifyEquivalent is called with a type parameter",
+        messageFormat: "{0} compares '{1}' with Equals unless another call compares the closed type, because the generator cannot write a comparer for {2}",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VG0016.md");
 }

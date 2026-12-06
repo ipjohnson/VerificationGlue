@@ -762,21 +762,14 @@ public class EquivalenceSpecs
         var diagnostics = Analyze(
             "VerifyEquivalent(session, session);",
             "VerifyEquivalent(new Secret(), new Secret());",
-            "void Generic<T>(T actual, T expected) => VerifyEquivalent(actual, expected);",
-            "void Items<T>(List<T> actual, List<T> expected) => VerifyEquivalent(actual, expected);",
             "VerifyEquivalent(new Opaque(), new Opaque());",
-            "VerifyEquivalent(invoice, invoice);",
-            "void Pair<TActual, TExpected>(TActual actual, TExpected expected) => VerifyEquivalent(actual, expected);");
+            "VerifyEquivalent(invoice, invoice);");
 
         Assert.Equal(
             [
                 "VG0011: VerifyEquivalent compares 'Token' by reference, because it has no public field or property and does not implement IEquatable<Token>",
                 "VG0011: VerifyEquivalent compares 'Handle' with ValueType.Equals, because it has no public field or property and does not implement IEquatable<Handle>",
                 "VG0011: VerifyEquivalent compares 'Tests.Secret' by reference, because the generated code cannot name it",
-                "VG0011: VerifyEquivalent compares 'T' with Equals, because it is an open generic type, which the generator cannot walk",
-                "VG0011: VerifyEquivalent compares 'List<T>' with Equals, because it is an open generic type, which the generator cannot walk",
-                "VG0011: VerifyEquivalent compares 'TActual' with Equals, because it is an open generic type, which the generator cannot walk",
-                "VG0011: VerifyEquivalent compares 'TExpected' with Equals, because it is an open generic type, which the generator cannot walk",
             ],
             diagnostics.Select(diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"));
         Assert.All(diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
@@ -834,6 +827,84 @@ public class EquivalenceSpecs
             [
                 "VG0010: The CheckEquivalent option 'x => x.Customer!.Name.Length' is not applied, because the comparer compares 'Customer.Name' with Equals, so it does not read 'Length'",
                 "VG0011: CheckEquivalent compares 'Tests.Secret' by reference, because the generated code cannot name it",
+            ],
+            diagnostics.Select(diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"));
+    }
+
+    [VerifyTest]
+    public void VG0016_reports_a_call_whose_type_contains_a_type_parameter()
+    {
+        const string Fallback = "with Equals unless another call compares the closed type, because the generator cannot write a comparer for";
+        var diagnostics = Analyze(
+            "void Generic<T>(T actual, T expected) => VerifyEquivalent(actual, expected);",
+            "void Explicit<T>(T actual, T expected) => VerifyEquivalent<T>(actual, expected);",
+            "void Items<T>(List<T> actual, List<T> expected) => VerifyEquivalent(actual, expected);",
+            "void Entries<TKey, TValue>(Dictionary<TKey, TValue> actual, Dictionary<TKey, TValue> expected) where TKey : notnull => VerifyEquivalent(actual, expected);",
+            "void Checked<T>(T actual, T expected) => CheckEquivalent(actual, expected);",
+            "void Pair<TActual, TExpected>(TActual actual, TExpected expected) => VerifyEquivalent(actual, expected);",
+            "void CheckedPair<TActual, TExpected>(TActual actual, TExpected expected) => CheckEquivalent(actual, expected);",
+            "void Mixed<T>(Invoice actual, T expected) => VerifyEquivalent(actual, expected);",
+            "void Optioned<T>(T actual, T expected) => VerifyEquivalent(actual, expected, o => o);");
+
+        Assert.Equal(
+            [
+                $"VG0016: VerifyEquivalent compares 'T' {Fallback} the type parameter 'T'",
+                $"VG0016: VerifyEquivalent compares 'T' {Fallback} the type parameter 'T'",
+                $"VG0016: VerifyEquivalent compares 'List<T>' {Fallback} the type parameter 'T'",
+                $"VG0016: VerifyEquivalent compares 'Dictionary<TKey, TValue>' {Fallback} the type parameters 'TKey' and 'TValue'",
+                $"VG0016: CheckEquivalent compares 'T' {Fallback} the type parameter 'T'",
+                $"VG0016: VerifyEquivalent compares 'TActual' {Fallback} the type parameter 'TActual'",
+                $"VG0016: VerifyEquivalent compares 'TExpected' {Fallback} the type parameter 'TExpected'",
+                $"VG0016: CheckEquivalent compares 'TActual' {Fallback} the type parameter 'TActual'",
+                $"VG0016: CheckEquivalent compares 'TExpected' {Fallback} the type parameter 'TExpected'",
+                $"VG0016: VerifyEquivalent compares 'T' {Fallback} the type parameter 'T'",
+                $"VG0016: VerifyEquivalent compares 'T' {Fallback} the type parameter 'T'",
+            ],
+            diagnostics.Select(diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"));
+        Assert.All(diagnostics, diagnostic => Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity));
+        Assert.Equal("VerifyEquivalent(actual, expected)", diagnostics[0].Location.SourceTree!.GetText().ToString(diagnostics[0].Location.SourceSpan));
+    }
+
+    [VerifyTest]
+    public void VG0016_does_not_report_a_call_with_concrete_types()
+    {
+        Assert.Empty(Analyze(
+            "VerifyEquivalent(invoice, invoice);",
+            "VerifyEquivalent<Invoice>(invoice, invoice);",
+            "CheckEquivalent(invoice, invoice);",
+            "VerifyEquivalent(invoice, new { Id = 1 });",
+            "CheckEquivalent(invoice, new { Id = 1 });",
+            "VerifyEquivalent(new List<Invoice> { invoice }, new List<Invoice> { invoice });",
+            "void Generic<T>(T value) => VerifyEquivalent(invoice, invoice);"));
+    }
+
+    [VerifyTest]
+    public void VG0016_reports_a_call_in_a_VerifyHelper_method_and_in_a_generic_class()
+    {
+        var diagnostics = GeneratorHarness.Analyze("""
+            using VerificationGlue;
+            using static VerificationGlue.VerifySyntax;
+
+            public sealed record Invoice(int Id);
+
+            public static class InvoiceChecks
+            {
+                [VerifyHelper]
+                public static void CheckSame<T>(T actual, T expected) => VerifyEquivalent(actual, expected);
+
+                public static void Run(Invoice invoice) => CheckSame(invoice, invoice);
+            }
+
+            public sealed class Fixture<TItem>
+            {
+                public void Compare(TItem[] actual, TItem[] expected) => CheckEquivalent(actual, expected);
+            }
+            """);
+
+        Assert.Equal(
+            [
+                "VG0016: VerifyEquivalent compares 'T' with Equals unless another call compares the closed type, because the generator cannot write a comparer for the type parameter 'T'",
+                "VG0016: CheckEquivalent compares 'TItem[]' with Equals unless another call compares the closed type, because the generator cannot write a comparer for the type parameter 'TItem'",
             ],
             diagnostics.Select(diagnostic => $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}"));
     }

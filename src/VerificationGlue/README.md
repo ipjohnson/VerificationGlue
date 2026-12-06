@@ -71,4 +71,4 @@ Inside a `VerifyScope`, a failed check records its failure and the test continue
 - [Migrate from Shouldly](../../docs/guide/migrate-from-shouldly.md), with a code fix for the common calls.
 - [Generated interceptors](../../docs/guide/generated/interceptors.md), the code the generator writes.
 - [How a failure gets its values](../../docs/guide/failure-values.md), where each line of a failed check comes from.
-- Diagnostics [VG0007](../../docs/diagnostics/VG0007.md), [VG0010](../../docs/diagnostics/VG0010.md), [VG0011](../../docs/diagnostics/VG0011.md), [VG0012](../../docs/diagnostics/VG0012.md) and [VG0015](../../docs/diagnostics/VG0015.md). The pages of the removed diagnostics VG0001 to VG0006, VG0008, VG0009 and VG0013 say what replaced each one.
+- Diagnostics [VG0007](../../docs/diagnostics/VG0007.md), [VG0010](../../docs/diagnostics/VG0010.md), [VG0011](../../docs/diagnostics/VG0011.md), [VG0012](../../docs/diagnostics/VG0012.md), [VG0015](../../docs/diagnostics/VG0015.md) and [VG0016](../../docs/diagnostics/VG0016.md). The pages of the removed diagnostics VG0001 to VG0006, VG0008, VG0009 and VG0013 say what replaced each one.

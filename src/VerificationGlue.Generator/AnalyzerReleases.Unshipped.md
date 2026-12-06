@@ -7,6 +7,7 @@ Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 VG0012 | VerificationGlue | Warning | HelperAnalyzer
 VG0015 | VerificationGlue | Info | ShouldlyAnalyzer
+VG0016 | VerificationGlue | Warning | EquivalenceAnalyzer
 
 ### Removed Rules
 

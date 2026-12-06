@@ -204,6 +204,7 @@ Verify(IsSorted(prices));
 | VG0011 | Warning | A `VerifyEquivalent` type that the comparer cannot walk and compares with `Equals` |
 | VG0012 | Warning | A call of a `[VerifyHelper]` method that does not add its line to failures, such as a method group passed as a delegate |
 | VG0013 | Removed | Removed with the tier 3 copies, before it shipped. The ID is not reused for another diagnostic. |
+| VG0016 | Warning | A `VerifyEquivalent` call whose type is or contains a type parameter, which compares with `Equals` |
 
 ## Pipeline and caching
 

@@ -27,7 +27,7 @@ A third argument sets options for the comparison. Each option names a member wit
 | A type with no public field or property, or a type the generated code cannot name, such as a private nested type | `Equals` |
 | An open generic type, such as `T` in a generic helper | `Equals` |
 
-A type in the last two rows that has no `Equals` of its own compares by reference, so the build warns with [VG0011](../diagnostics/VG0011.md) at the call. So does an open generic type.
+A type with no public field or property, or one the generated code cannot name, compares by reference when it has no `Equals` of its own, so the build warns with [VG0011](../diagnostics/VG0011.md) at the call. A call whose type is an open generic type warns with [VG0016](../diagnostics/VG0016.md).
 
 Null on one side is a difference at that path. The [messages page](messages.md#verifyequivalent) shows a failure for members of records.
 
