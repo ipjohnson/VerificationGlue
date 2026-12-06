@@ -1,0 +1,1 @@
+- `[WebAppEntry]` alone names the one referenced assembly with an entry point. `[WebAppEntry("ShopApi")]` names the app by its assembly name and needs no access to its types. Prefer `[WebAppEntry<Program>]`, so the compiler catches a rename of the app.

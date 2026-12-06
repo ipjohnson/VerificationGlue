@@ -1,0 +1,1 @@
+- Open the app with a relative URL: `await page.GotoAsync("/orders/page")`. The base address is the `BaseAddress` of the test's `HttpClient`, so the page and the client call the same app, and a `[Mock]` reaches the app the page opens.

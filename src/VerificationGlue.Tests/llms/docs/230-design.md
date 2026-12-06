@@ -1,0 +1,1 @@
+- [Design](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/tests.md): the phases that are built and the ones that are planned.

@@ -1,0 +1,1 @@
+- [VGD0001](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/VGD0001.md) and [VGD0002](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/VGD0002.md)

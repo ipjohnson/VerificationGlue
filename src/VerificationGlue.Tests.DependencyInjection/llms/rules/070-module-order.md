@@ -1,0 +1,1 @@
+- Modules are applied from the assembly to the class to the method, so the method's module wins. Every module comes before the `Configure` methods.

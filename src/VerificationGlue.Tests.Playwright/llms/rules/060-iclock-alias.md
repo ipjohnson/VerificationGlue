@@ -1,0 +1,1 @@
+- `Microsoft.Playwright` has an `IClock` type. When the app also has one, name the app's with an alias: `using IClock = ShopApi.IClock;`.

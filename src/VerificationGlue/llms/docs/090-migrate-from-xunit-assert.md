@@ -1,0 +1,1 @@
+- [Migrate from xunit Assert](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-xunit-assert.md): the fluent check for each `Assert` call.

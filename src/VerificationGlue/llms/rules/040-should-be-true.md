@@ -1,0 +1,1 @@
+- A condition with no fluent call, such as a comparison that ignores case or a relation on a `DateTime`, takes `Should().BeTrue()` on the condition. Its failure gives the condition's text and `false`, but not the values of its parts, so check a part with a fluent call when one fits.

@@ -1,0 +1,1 @@
+- [Set up the app's outbound calls](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/set-up-the-apps-outbound-calls.md): `OutboundHttp`, its setups and the record of requests, and why a call with no setup fails the test.

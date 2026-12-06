@@ -1,0 +1,1 @@
+- `ServiceProviderContainer` is the `ITestContainer` over a service provider. A hand-written `[Container<T>]` bootstrap can return it, and `ServiceProviderContainer.AddOverrides` registers the test's overrides.

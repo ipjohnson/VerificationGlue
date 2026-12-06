@@ -7,3 +7,5 @@ BenchmarkDotNet.Artifacts/
 *.user
 .vs/
 .idea/
+# The build writes each package's llms.txt from src/<Package>/llms. See docs/writing-docs.md.
+src/*/llms.txt

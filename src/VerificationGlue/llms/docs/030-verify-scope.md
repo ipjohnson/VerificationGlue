@@ -1,0 +1,1 @@
+- [Soft checks in a VerifyScope](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/check.md)

@@ -1,0 +1,1 @@
+- Replace `Assert.Fail(message)` with `Fail(message)`. It throws a `VerifyException` with the message and the file and line, also inside a `VerifyScope`. Write `throw Fail("...")` to end a method that returns a value, such as the default branch of a `switch`. The compiler then needs no `return` after it.

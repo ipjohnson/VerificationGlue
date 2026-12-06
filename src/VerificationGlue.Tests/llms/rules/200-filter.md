@@ -1,0 +1,1 @@
+- `--filter` takes the VSTest filter syntax, as xunit.v3 does: `FullyQualifiedName`, `Name`, `DisplayName` or a trait name, then `=`, `!=`, `~` or `!~`, joined by `&` and `|`, compared without case. It has no schedule groups and no wildcards. With `--vg-filter`, a test runs only when it matches both. An expression that does not parse exits 5, and one that selects no test exits 8.

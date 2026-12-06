@@ -1,0 +1,1 @@
+- `[ServiceCollection]` without a type gives the tests a container from the sources of the assembly and the class. It adds no services itself.

@@ -1,0 +1,1 @@
+- Import the fluent checks with `using VerificationGlue.Fluent;`, and `Throws`, `Single`, `Fail`, `VerifyEquivalent` and the other calls that return a value with `using static VerificationGlue.VerifySyntax;`. Add `using VerificationGlue;` for `VerifyScope`, `VerifyException` and `[VerifyHelper]`.

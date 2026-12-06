@@ -1,0 +1,1 @@
+- Put `[ServiceCollection<ShopServices>]` on the assembly, a `partial` test class or a test method. Each test then builds its own container and disposes it when the test ends.

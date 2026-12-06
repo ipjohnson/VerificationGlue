@@ -1,0 +1,1 @@
+- [Observe the events of a real object](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/observe-events.md): `MonitorEvent`, its checks, `PropertyChanged`, events of other delegate types and disposal.

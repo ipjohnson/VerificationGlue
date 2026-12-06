@@ -1,0 +1,1 @@
+- `BeEquivalentTo` and predicate checks such as `Match` and `OnlyContain` do not exist yet. Use `VerifyEquivalent`, a `foreach` with a check for each item, or `Should().BeTrue()` there.

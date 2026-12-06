@@ -112,6 +112,8 @@
     </ItemGroup>
   </Target>
 
+  <Import Project="$(MSBuildThisFileDirectory)eng/LlmsTxt.targets" Condition="Exists('$(MSBuildProjectDirectory)/llms/header.md')" />
+
   <!-- It runs once for the package rather than once for each of its frameworks. -->
   <Target Name="AddGeneratorsToPackage" BeforeTargets="_GetPackageFiles" Condition="'$(IsPackable)' == 'true'">
     <MSBuild Projects="@(ProjectReference->WithMetadataValue('PackAsAnalyzer', 'true'))"

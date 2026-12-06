@@ -1,0 +1,1 @@
+- When the browser is not installed, the first test runs `playwright install <browser>` and writes that to its output. On Linux CI, run `pwsh bin/Release/net10.0/playwright.ps1 install --with-deps chromium` after the build for the system packages.

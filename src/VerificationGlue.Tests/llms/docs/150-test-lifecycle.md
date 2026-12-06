@@ -1,0 +1,1 @@
+- [Test lifecycle](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-lifecycle.md): the order of setup, run and cleanup, who disposes what, time limits, `[Retry]` and `[Repeat]`, and where console output and attached files go.

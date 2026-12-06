@@ -1,0 +1,1 @@
+- [Run a test under a culture](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/run-a-test-under-a-culture.md): `[Culture]` on a method, class or assembly, and what the runner sets and restores.

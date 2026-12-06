@@ -1,0 +1,1 @@
+- [Test an app in a browser](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-an-app-in-a-browser.md): a Playwright `IPage` with `VerificationGlue.Tests.Playwright`.

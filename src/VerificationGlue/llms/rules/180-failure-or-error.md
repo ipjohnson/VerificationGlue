@@ -1,0 +1,1 @@
+- xunit, NUnit and MSTest report a failed check as a failed test. TUnit reports it as an error, because it counts only exception types whose name contains `Assert` as assertion failures.
