@@ -1,0 +1,1 @@
+- Put `[WebApp<ShopApiEntry>]` on a `partial` test class. Each test then starts the app and stops it when the test ends.

@@ -1,0 +1,1 @@
+- `[Trait("Category", "Slow")]` labels a test. `--vg-filter` selects tests by `name:`, `trait:` and `group:`, and `--filter-uid` selects tests by ID.

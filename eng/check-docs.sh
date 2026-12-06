@@ -46,8 +46,11 @@ echo "== Links"
 accept='100..=103,200..=299,429,500..=599'
 # The package READMEs show images by their raw URL on main, because nuget.org does not resolve relative
 # paths. Those URLs are checked against the files in this checkout, so a branch that adds an image passes.
+# The package llms.txt fragments under src/*/llms link to guide pages by their URL on main, and those URLs
+# are checked against the checkout too, so a branch that adds a page and its link passes.
 lychee --no-progress --root-dir "$root" --include-fragments --accept "$accept" \
   --remap "^https://raw\.githubusercontent\.com/ipjohnson/VerificationGlue/main/(.*)\$ file://$root/\$1" \
+  --remap "^https://github\.com/ipjohnson/VerificationGlue/blob/main/(.*)\$ file://$root/\$1" \
   ${lychee_args[@]+"${lychee_args[@]}"} "${markdown[@]}"
 
 echo "== Style"

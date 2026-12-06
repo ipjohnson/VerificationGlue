@@ -1,0 +1,1 @@
+- [Run tests under Native AOT](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/run-tests-under-native-aot.md)

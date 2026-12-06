@@ -1,0 +1,1 @@
+- A `[Mock] IClock clock` parameter replaces the app's `IClock` registration for that test, in minimal API endpoints and in controllers alike. Set it up before the first request.

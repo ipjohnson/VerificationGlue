@@ -1,0 +1,1 @@
+- `[ServiceCollection<ShopServices>(Scope = ContainerScope.Class)]` builds one container for the tests of the class, from the attributes of the class and the assembly. `Scope = ContainerScope.Assembly` builds one from the attributes of the assembly. Each test gets its own service scope.

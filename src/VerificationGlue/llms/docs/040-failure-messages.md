@@ -1,0 +1,1 @@
+- [Failure messages](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/messages.md): the real output of each kind of failure.

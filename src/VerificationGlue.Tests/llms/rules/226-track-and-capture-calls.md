@@ -1,0 +1,1 @@
+- `Track`, `CaptureValue` and `DiffValue` need no `using` and throw `InvalidOperationException` when no test is running on the flow. A test class's own method named `CaptureValue` or `DiffValue` hides them. The `class` section shows the test class's fields and auto-properties with no annotation: directly for a `partial` class, through `[UnsafeAccessor]` otherwise.

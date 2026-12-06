@@ -1,0 +1,1 @@
+- Do not put a `[ServiceCollection]` attribute with `Scope = ContainerScope.Class` on a method, or with `Scope = ContainerScope.Assembly` on a class or a method. The build fails with VGD0002.

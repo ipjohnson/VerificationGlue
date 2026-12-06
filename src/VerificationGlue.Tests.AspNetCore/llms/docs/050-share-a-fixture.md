@@ -1,0 +1,1 @@
+- [Share a fixture across tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/share-a-fixture-across-tests.md): start a service once with `[Fixture<T>]` and hand its address to the app of each test with `TestScope.AddSetting`, which replaces an `[AppSetting]` of the same key.

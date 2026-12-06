@@ -1,0 +1,77 @@
+<Project>
+  <!--
+    Writes $(LlmsTxtFile) from llms/header.md, one `## Rules` bullet for each llms/rules/*.md and one
+    `## Docs` bullet for each llms/docs/*.md, each list sorted by file name. Directory.Build.targets imports
+    this file for a project with llms/header.md, and the project packs $(LlmsTxtFile) at PackagePath "/".
+    It runs in the build that packs, which for a multi-targeted project is the outer build.
+  -->
+  <PropertyGroup>
+    <LlmsTxtFile>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'llms.txt'))</LlmsTxtFile>
+    <_LlmsTxtFragmentList>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'llms.fragments.txt'))</_LlmsTxtFragmentList>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_LlmsTxtHeader Include="$(MSBuildProjectDirectory)/llms/header.md" />
+    <_LlmsTxtRule Include="$(MSBuildProjectDirectory)/llms/rules/*.md" />
+    <_LlmsTxtDoc Include="$(MSBuildProjectDirectory)/llms/docs/*.md" />
+  </ItemGroup>
+
+  <UsingTask TaskName="WriteLlmsTxt" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Header ParameterType="System.String" Required="true" />
+      <Rules ParameterType="Microsoft.Build.Framework.ITaskItem[]" />
+      <Docs ParameterType="Microsoft.Build.Framework.ITaskItem[]" />
+      <Destination ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Linq" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        Func<string, string> read = path => File.ReadAllText(path).Replace("\r\n", "\n").TrimEnd('\n', ' ', '\t');
+        Func<Microsoft.Build.Framework.ITaskItem[], string[]> sorted = items => (items ?? new Microsoft.Build.Framework.ITaskItem[0])
+            .Select(item => item.GetMetadata("FullPath"))
+            .OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal)
+            .ToArray();
+
+        var output = new StringBuilder();
+        output.Append(read(Header)).Append("\n\n");
+        foreach (var rule in sorted(Rules))
+        {
+            output.Append(read(rule)).Append('\n');
+        }
+
+        var docs = sorted(Docs);
+        if (docs.Length > 0)
+        {
+            output.Append("\n## Docs\n\n");
+            foreach (var doc in docs)
+            {
+                output.Append(read(doc)).Append('\n');
+            }
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Destination));
+        File.WriteAllText(Destination, output.ToString());
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- Deleting or renaming a fragment changes no input's timestamp, so the list of names is an input too. -->
+  <Target Name="_WriteLlmsTxtFragmentList">
+    <WriteLinesToFile File="$(_LlmsTxtFragmentList)" Lines="@(_LlmsTxtRule->'rules/%(Filename)%(Extension)');@(_LlmsTxtDoc->'docs/%(Filename)%(Extension)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="GenerateLlmsTxt"
+          DependsOnTargets="_WriteLlmsTxtFragmentList"
+          Inputs="@(_LlmsTxtHeader);@(_LlmsTxtRule);@(_LlmsTxtDoc);$(_LlmsTxtFragmentList);$(MSBuildThisFileFullPath)"
+          Outputs="$(LlmsTxtFile)">
+    <WriteLlmsTxt Header="@(_LlmsTxtHeader)" Rules="@(_LlmsTxtRule)" Docs="@(_LlmsTxtDoc)" Destination="$(LlmsTxtFile)" />
+  </Target>
+
+  <Target Name="_GenerateLlmsTxtForPack" BeforeTargets="_GetPackageFiles" DependsOnTargets="GenerateLlmsTxt" />
+
+  <Target Name="_GenerateLlmsTxtAfterBuild" AfterTargets="Build" DependsOnTargets="GenerateLlmsTxt"
+          Condition="'$(TargetFramework)' == '' or '$(TargetFrameworks)' == ''" />
+</Project>

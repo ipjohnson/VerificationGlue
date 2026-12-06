@@ -1,0 +1,1 @@
+- Sources add up. The container calls the `Configure` method of each `[ServiceCollection<T>]` on the assembly, then the class, then the method. A registration from the method comes last and wins.

@@ -1,0 +1,1 @@
+- Use `Throws<T>(() => ...)` and `await ThrowsAsync<T>(() => ...)` for exceptions. Both return the exception, and both accept a type derived from `T`. Use `ThrowsExactly<T>` and `ThrowsExactlyAsync<T>` when only exactly `T` should pass.

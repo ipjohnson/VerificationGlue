@@ -1,0 +1,1 @@
+- [Test a DependencyModules application](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/dependency-modules.md): module containers with and without `[ServiceCollection]`.

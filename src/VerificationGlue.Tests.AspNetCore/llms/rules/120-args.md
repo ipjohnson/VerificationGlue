@@ -1,0 +1,1 @@
+- These reach the app through `args`. An app that calls `WebApplication.CreateBuilder()` without `args` sees a test's values only from `Build()` on, and keeps its own environment name.

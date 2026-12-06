@@ -1,0 +1,1 @@
+- The app's log at level `Information` and above is in the test's output.

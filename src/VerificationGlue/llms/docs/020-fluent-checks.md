@@ -1,0 +1,1 @@
+- [Check values with Should()](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/fluent-checks.md): the fluent checks for values, numbers, strings, collections, dictionaries, types and exceptions, and the failure each gives.

@@ -1,0 +1,1 @@
+- [Parameters and where they come from](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/test-parameters.md): the order the runner resolves parameters in.

@@ -1,0 +1,1 @@
+- [Compare two values with VerifyEquivalent](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/verify-equivalent.md): what each type compares, a value of another type such as an anonymous object, the Unordered, Ignore, IgnoreEach and Tolerance options, the messages for arrays, lists and dictionaries, and CheckEquivalent.

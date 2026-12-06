@@ -1,0 +1,1 @@
+- Add context with `because` and `becauseArgs`: `order.Total.Should().Be(40, "order {0} has a discount", order.Id)`. Do not write a reason that only repeats the check.
