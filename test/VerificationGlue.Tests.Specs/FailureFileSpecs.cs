@@ -20,7 +20,7 @@ public class FailureFileSpecs
     [
         "RecordTests.A_check_fails",
         "RecordTests.Fails_each_attempt",
-        "RecordStateTests.TrackFully_shows_what_changed",
+        "RecordStateTests.DiffValue_shows_what_changed",
     ];
 
     private static readonly Lazy<FileRun> Records = new(

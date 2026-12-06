@@ -20,7 +20,7 @@ internal static class GeneratorHarness
         "RowAttribute.cs", "ValuesAttribute.cs", "NameFormatter.cs", "DataSource.cs", "TraitAttribute.cs", "ExplicitAttribute.cs", "CultureAttribute.cs", "Skip.cs", "SkipWhenAttribute.cs", "SkipConditions.cs",
         "TimeLimitAttribute.cs", "TimeLimit.cs", "RetryAttribute.cs", "RepeatAttribute.cs", "TestAttempts.cs", "FakeAttribute.cs",
         "Fixtures.cs", "Pools.cs", "FailureRecord.cs", "FailureRecord.State.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "RecordForm.cs", "RecordNode.cs", "RecordText.cs", "HttpExchange.cs",
-        "Tracker.cs", "TrackSyntax.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "EnvVarAttribute.cs", "RunParameters.cs", "ChildProcess.cs",
+        "Tracker.cs", "TrackSyntax.cs", "ValueChange.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "EnvVarAttribute.cs", "RunParameters.cs", "ChildProcess.cs",
     ];
 
     public static readonly CSharpParseOptions ParseOptions = new CSharpParseOptions(LanguageVersion.Latest)

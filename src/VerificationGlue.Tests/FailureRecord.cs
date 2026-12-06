@@ -153,7 +153,7 @@ internal static partial class FailureRecord
             record.AddFlag("framesHaveNoLines", noLines);
             if (state is { StateNotRead: true })
             {
-                record.Add("state", "not read: the test passed and its cleanup failed");
+                record.Add("state", "not read: the test body passed and a later step failed");
             }
 
             foreach (var (name, section) in form.Sections)
@@ -737,7 +737,10 @@ internal sealed class RecordState(int attempt, bool stillRunning, TestState stat
 
     public RecordForm[] Forms => state.Forms;
 
-    /// <summary>True when the test body passed and only its cleanup failed, so the tracked values and the class state were not read.</summary>
+    /// <summary>
+    /// True when the test body passed and only a later step failed, such as its cleanup or a container's
+    /// check at the end of the test, so the tracked values and the class state were not read.
+    /// </summary>
     public bool StateNotRead { get; init; }
 
     /// <summary>The exception that reading the sections threw, or null.</summary>

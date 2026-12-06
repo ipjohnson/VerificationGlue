@@ -531,8 +531,8 @@ A record has fixed sections in a fixed order, so a coding agent can read it as d
 | `check` | Each failed check: its text, then `at` with the file and line from the record root, then `because` and `detail` |
 | `message` | An assertion of another library, with the first frame in the test project |
 | `error` | Any other exception, with each frame in your code from the frame that threw to the test method, and each inner exception |
-| `history` | For each value of a `TrackFully` call, each path whose value changed between checks, with the value and the line of each snapshot |
-| `tracked` | Each value of a `Track` or `TrackFully` call, as it is when the test fails, after the line that tracked it |
+| `history` | For each `CaptureValue` that a `DiffValue` compared with, each path whose value changed, with the value and the line of the capture and of each `DiffValue` |
+| `tracked` | Each value of a `Track` call, as it is when the test fails, after the line that tracked it |
 | `class` | The fields and auto-properties of the test class, then its static ones marked `(shared)`. A `null` line names those that are null or default. |
 | `params` | The test method's parameters, then the class constructor's. A service from a project the test project references is marked `(under test)` with the folder of that project. |
 | `mocks` | Each `[Mock]` parameter, then each mock a field of the test class holds: each member it received calls on, and each call with its arguments and what it returned or threw |
@@ -663,7 +663,13 @@ FAILED  An_empty_cart_cannot_be_ordered
 
 ### A local that the test tracks
 
-`Track(order)` adds the order to the record, with the line that tracked it, and returns it. The record writes a reference type as it is when the test fails, and a value type as it was at the call. `TrackFully(order)` also writes the order after each of our checks, so the `history` section shows each path whose value changed and the line of the check that saw it. Each check writes each `TrackFully` value, so use it only for the values whose changes you need. A test calls both with no `using`, and both throw an `InvalidOperationException` when no test is running.
+`Track(order)` adds the order to the record, with the line that tracked it, and returns it. The record writes a reference type as it is when the test fails, and a value type as it was at the call.
+
+`CaptureValue(order)` writes the order as JSON at the call, keeps it in the running test, and returns it. `DiffValue(order)` writes it again and returns an `IReadOnlyList<ValueChange>`, one for each path whose value changed since the capture. A `ValueChange` has the `Path`, such as `Total`, and the `Captured` and `Current` values as JSON text. A path that one side does not have holds `(none)`. The list is empty when nothing changed. `DiffValue` does not change the capture, so each call compares with it. When the test fails, the `history` section shows each changed path with its value at the capture and at each `DiffValue`, and the line of each call. The record keeps the capture and the latest 19 `DiffValue` calls. A captured value does not appear in `tracked`, so call `Track` too when you want it there.
+
+A capture is kept by the type of the value. Pass a key to keep two captures of one type apart, as in `CaptureValue(order, "before")` and `DiffValue(order, "before")`. The key can be any value, such as a string or an `int`. The `history` section labels a keyed capture `Order["before"].Total`. Capturing the same key again replaces the capture. `DiffValue` with no capture of its key throws an `InvalidOperationException`, such as `DiffValue<Order>("before") found no CaptureValue<Order>("before") in this test.` A capture made in a helper that the test awaits is found by a `DiffValue` in the test body.
+
+A test calls `Track`, `CaptureValue` and `DiffValue` with no `using`. Each throws an `InvalidOperationException` when no test is running.
 
 <!-- snippet: record-track -->
 <a id='snippet-record-track'></a>
@@ -674,27 +680,29 @@ public void A_refund_restores_the_discounted_total(OrderService orders, [Mock] I
     var cart = new Cart();
     cart.Prices.AddRange([10, 20]);
     var order = orders.Create(cart);
-    TrackFully(order);
+    Track(order);
+    CaptureValue(order);
     order.Total.Should().Be(30);
 
     orders.ApplyDiscount(order, 0.1m);
     orders.RefundDiscount(order);
+    DiffValue(order);
     order.Total.Should().Be(30, "a refund restores the total");
 }
 ```
-<sup><a href='/samples/FailureRecords/Orders.Tests/OrderHistoryTests.cs#L10-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-track' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderHistoryTests.cs#L10-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-track' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- record: A_refund_restores_the_discounted_total -->
 ```text
 FAILED  A_refund_restores_the_discounted_total
   check     order.Total.Should().Be(30)
-  at        samples/FailureRecords/Orders.Tests/OrderHistoryTests.cs:22
+  at        samples/FailureRecords/Orders.Tests/OrderHistoryTests.cs:24
   actual    order.Total = 27.0
   expected  30
   because   a refund restores the total
   detail    3.0 less than expected
-  history   order.Total  30 at line 17, 27.0 at line 22
+  history   Order.Total  30 at line 18, 27.0 at line 23
   tracked   order (line 17) = { "Id": 1, "Total": 27.0 }
   params    orders = OrderService (under test)    project samples/FailureRecords/Orders
             clock = mock of IClock
@@ -704,6 +712,13 @@ FAILED  A_refund_restores_the_discounted_total
   rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderHistoryTests.A_refund_restores_the_discounted_total(Orders.OrderService,Orders.IClock)"
 ```
 <!-- endRecord -->
+
+`CaptureValue` and `DiffValue` have these limits:
+
+- A method named `CaptureValue` or `DiffValue` on the test class hides the one the package imports. Call `TrackSyntax.CaptureValue` there.
+- A member marked `[DoNotWrite]` or `[Redact]` never shows as changed, because its written value does not change.
+- A change past the cut of the JSON file's limits, such as item 101 of a list or the end of a string past 4,000 characters, is not reported.
+- The record shows the line of each `DiffValue`, and not which check first saw a change.
 
 A failure shows the state of the test class with no annotation. A `partial` class gets a generated implementation that reads its fields directly, including a primary constructor parameter that a member uses. A class that is not `partial` is read through `[UnsafeAccessor]` methods. Such a class cannot show a primary constructor parameter, a field of a type that only the class can name, or, on .NET 8, a field of a generic base class. The `class` section names those as `not readable`. A field that holds a mock shows as `mock of IClock`, and the `mocks` section lists its calls.
 

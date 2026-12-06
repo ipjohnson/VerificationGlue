@@ -20,7 +20,7 @@ namespace VerificationGlue.Tests.AspNetCore;
 /// <see cref="DiagnosticListener"/> named Microsoft.Extensions.Hosting, which it creates on the thread
 /// that builds the host, so each app's thread sees only its own host.
 /// </summary>
-internal sealed class HostCapture(IReadOnlyList<TestOverride> overrides, IReadOnlyDictionary<string, string?> settings, bool kestrel, bool shared, ITestOutput output) : IObserver<KeyValuePair<string, object?>>
+internal sealed class HostCapture(IReadOnlyList<TestOverride> overrides, IReadOnlyDictionary<string, string?> settings, bool kestrel, bool shared, ITestOutput output, OutboundRoute? outbound) : IObserver<KeyValuePair<string, object?>>
 {
     private static readonly AsyncLocal<HostCapture?> s_current = new();
     private static readonly IDisposable s_subscription = DiagnosticListener.AllListeners.Subscribe(new Listeners());
@@ -83,6 +83,9 @@ internal sealed class HostCapture(IReadOnlyList<TestOverride> overrides, IReadOn
                 services.AddSingleton(users);
                 services.AddSingleton<IStartupFilter>(new AppUserStartupFilter(users));
                 AppUserHandlerProvider.Wrap(services, users);
+
+                // A shared app gets this too, because it is built before a test takes OutboundHttp.
+                outbound?.Install(services);
             });
         }
         else if (value.Key == "HostBuilt")

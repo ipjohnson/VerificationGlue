@@ -1,6 +1,6 @@
 FAILED  A_mock_field_shows_its_calls
   check     _rates.RateOf("EUR").Should().Be(3)
-  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:51
+  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:52
   actual    _rates.RateOf("EUR") = 2
   expected  3
   detail    1 less than expected

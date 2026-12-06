@@ -1,6 +1,6 @@
 FAILED  A_plain_class_shows_its_fields
   check     _draft.Total.Should().Be(10)
-  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:91
+  at        test/VerificationGlue.Tests.Fixture/RecordStateTests.cs:92
   actual    _draft.Total = 12
   expected  10
   detail    2 more than expected

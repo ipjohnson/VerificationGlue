@@ -20,7 +20,7 @@ public class WebAppSpecs
             Assert.DoesNotContain("UnsafeAccessor", source);
             Assert.DoesNotContain("IWebAppEntry", source);
         });
-        Assert.Equal(13, sources.Sum(source => source.Split("[WebAppEntry(\"").Length - 1));
+        Assert.Equal(14, sources.Sum(source => source.Split("[WebAppEntry(\"").Length - 1));
     }
 
     private const string Started = "FixtureShop started in ";
@@ -47,7 +47,7 @@ public class WebAppSpecs
         AssertPassed("Second_app_lists_only_its_own_order");
         Assert.All(
             Fixture.Results.Where(result =>
-                result.Value.Outcome == "Passed" && result.Key != StartsAtOnce && !SharedAppSpecs.Tests.Contains(result.Key) && !AppUserSpecs.SharedTests.Contains(result.Key) && !HttpRecordSpecs.SharedTests.Contains(result.Key) && !TakesNothing.Contains(result.Key)),
+                result.Value.Outcome == "Passed" && result.Key != StartsAtOnce && !SharedAppSpecs.Tests.Contains(result.Key) && !AppUserSpecs.SharedTests.Contains(result.Key) && !HttpRecordSpecs.SharedTests.Contains(result.Key) && !OutboundHttpSpecs.SharedTests.Contains(result.Key) &&!TakesNothing.Contains(result.Key)),
             result => Assert.Single(Lines(result.Value.Output), line => line.Contains(" started in ", StringComparison.Ordinal)));
     }
 
@@ -183,8 +183,8 @@ public class WebAppSpecs
     [VerifyTest]
     public void The_other_tests_run_after_an_app_fails_to_start()
     {
-        Assert.Equal(83, Fixture.Results.Count);
-        Assert.Equal(70, Fixture.Results.Values.Count(result => result.Outcome == "Passed"));
+        Assert.Equal(102, Fixture.Results.Count);
+        Assert.Equal(84, Fixture.Results.Values.Count(result => result.Outcome == "Passed"));
     }
 
     private static void AssertPassed(string test)

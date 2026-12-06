@@ -1,0 +1,1 @@
+- Read the calls from `outbound.Requests`: `Method`, `Uri`, `ClientName` (a typed client's type name without namespace), `Headers`, `Body`, `Text`, `Json<T>()`, `StatusCode` and `Matched`.
