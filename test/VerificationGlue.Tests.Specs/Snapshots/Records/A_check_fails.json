@@ -1,0 +1,74 @@
+[
+  {
+    "version": 1,
+    "test": {
+      "uid": "Fixture.RecordTests.A_check_fails(FixtureLedger.Ledger,FixtureLedger.IRates)",
+      "name": "A_check_fails",
+      "attempt": 1,
+      "maxAttempts": 1
+    },
+    "checks": [
+      {
+        "text": "total.Should().Be(30)",
+        "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
+        "line": 20,
+        "subject": "total",
+        "actual": "20",
+        "expected": "30",
+        "because": "the rates add up",
+        "detail": [
+          "10 less than expected"
+        ]
+      }
+    ],
+    "params": [
+      {
+        "name": "ledger",
+        "type": "Ledger",
+        "underTest": true,
+        "assembly": "FixtureLedger",
+        "project": "test/VerificationGlue.Tests.FixtureLedger"
+      },
+      {
+        "name": "rates",
+        "mock": "IRates"
+      }
+    ],
+    "mocks": [
+      {
+        "name": "rates",
+        "type": "IRates",
+        "members": [
+          {
+            "member": "RateOf",
+            "calls": 2,
+            "received": [
+              {
+                "call": 1,
+                "arguments": [
+                  {
+                    "name": "currency",
+                    "value": "EUR"
+                  }
+                ],
+                "returned": 2
+              },
+              {
+                "call": 2,
+                "arguments": [
+                  {
+                    "name": "currency",
+                    "value": "USD"
+                  }
+                ],
+                "returned": 0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "rerun": "dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid \"Fixture.RecordTests.A_check_fails(FixtureLedger.Ledger,FixtureLedger.IRates)\"",
+    "cut": {}
+  }
+]

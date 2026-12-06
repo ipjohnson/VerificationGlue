@@ -494,6 +494,7 @@ public class OwnProcessSpecs
 
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
         start.Environment["NO_COLOR"] = "1";
+        start.Environment["VERIFICATIONGLUE_AGENT"] = "0";
         start.Environment["VG_FIXTURE_LOG"] = logPath;
         var process = System.Diagnostics.Process.Start(start)!;
         process.OutputDataReceived += (_, _) => { };
