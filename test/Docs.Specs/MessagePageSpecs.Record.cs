@@ -52,7 +52,7 @@ public partial class MessagePageSpecs
 
     /// <summary>The text of each part of a check that the record's <c>check</c> section shows.</summary>
     private static IEnumerable<string> Parts(CheckFailure check) =>
-        new[] { check.Text, check.SubjectText, check.Actual, check.Expected, check.Because, Path.GetFileName(check.File) + ":" + check.Line }
+        new[] { check.Text, check.SubjectText, check.Actual, check.SubjectText + " = " + check.Actual, check.Expected, check.Because, Path.GetFileName(check.File) + ":" + check.Line }
             .Concat(check.Detail)
             .OfType<string>();
 

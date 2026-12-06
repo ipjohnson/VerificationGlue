@@ -10,11 +10,14 @@
     },
     "checks": [
       {
-        "text": "Verify(count == 2)",
+        "text": "count.Should().Be(2)",
         "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
         "line": 73,
+        "subject": "count",
+        "actual": "1",
+        "expected": "2",
         "detail": [
-          "count → 1"
+          "1 less than expected"
         ]
       }
     ],
@@ -31,11 +34,14 @@
     },
     "checks": [
       {
-        "text": "Verify(count == 2)",
+        "text": "count.Should().Be(2)",
         "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
         "line": 73,
+        "subject": "count",
+        "actual": "1",
+        "expected": "2",
         "detail": [
-          "count → 1"
+          "1 less than expected"
         ]
       }
     ],

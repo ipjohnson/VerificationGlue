@@ -9,12 +9,15 @@
     },
     "checks": [
       {
-        "text": "Verify(total == 30)",
+        "text": "total.Should().Be(30)",
         "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
         "line": 20,
+        "subject": "total",
+        "actual": "20",
+        "expected": "30",
         "because": "the rates add up",
         "detail": [
-          "total → 20"
+          "10 less than expected"
         ]
       }
     ],
