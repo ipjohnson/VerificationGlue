@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Shop.Tests;
 
@@ -19,7 +19,7 @@ public partial class RegionTests
         var region = context.RunParameters.GetValueOrDefault("region", "us");
 
         Console.WriteLine($"Prices in {region}");
-        Verify(Prices.CurrencyOf(region) is "EUR" or "USD");
+        (Prices.CurrencyOf(region) is "EUR" or "USD").Should().BeTrue();
     }
 }
 #endregion
@@ -31,7 +31,7 @@ public partial class CheckoutTests
     public void Charges_in_the_currency_of_the_region([RunParameter("region")] string region = "us")
     {
         Console.WriteLine($"Charges in {Prices.CurrencyOf(region)}");
-        Verify(Prices.CurrencyOf(region).Length == 3);
+        Prices.CurrencyOf(region).Should().HaveLength(3);
     }
 }
 #endregion
@@ -43,7 +43,7 @@ public partial class VatTests
 {
     [VerifyTest]
     [SkipWhen<Not<InEurope>>("VAT applies only in the eu region.")]
-    public void Adds_vat() => Verify(Prices.WithVat(100m) == 120m);
+    public void Adds_vat() => Prices.WithVat(100m).Should().Be(120m);
 }
 #endregion
 
@@ -67,7 +67,7 @@ public partial class EndpointTests
     public void Calls_the_shop_that_the_run_names(ShopEndpoint shop)
     {
         Console.WriteLine($"Calls {shop.Address}");
-        Verify(shop.Address.IsAbsoluteUri);
+        shop.Address.IsAbsoluteUri.Should().BeTrue();
     }
 }
 #endregion
