@@ -30,11 +30,6 @@ internal enum CallKind
 /// <param name="Column">The 1-based column of the call in its source file, used in the interceptor name.</param>
 /// <param name="MappedPath">The file a <c>#line</c> directive maps the call to, or the source file.</param>
 /// <param name="MappedLine">The 1-based line that the message reports.</param>
-/// <param name="InRunnerCopy">
-/// True when the call is in a method that tier 3 rewrites and whose attribute carries
-/// <c>[VerifyRewrite]</c>. The runner always calls that method's copy, so with tier 3 enabled the
-/// call gets no interceptor.
-/// </param>
 /// <param name="Equivalence">The comparer of the call's type.</param>
 internal sealed record CallModel(
     string FilePath,
@@ -45,7 +40,6 @@ internal sealed record CallModel(
     int LocationVersion,
     string LocationData,
     CallKind Kind,
-    bool InRunnerCopy,
     EquivalenceModel Equivalence);
 
 /// <summary>The comparer of one <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> call.</summary>
@@ -154,28 +148,7 @@ internal sealed record ComparedTolerance(int Index, string CompareType, string R
 /// <summary>The <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> calls of one source file. <see cref="ProjectDirectory"/> makes the reported paths relative.</summary>
 internal sealed record FileCalls(string FilePath, string ProjectDirectory, EquatableArray<CallModel> Calls);
 
-/// <summary>One type around a copied method, written as <c>partial</c>.</summary>
-/// <param name="Keyword">The declaration keyword, such as <c>class</c> or <c>record struct</c>, with <c>ref</c> when the type has it.</param>
-internal sealed record TypeShell(string Keyword, string Name);
-
-/// <summary>A namespace around a copied method with the using directives declared in it.</summary>
-/// <param name="Name">The namespace name, or null for the compilation unit.</param>
-/// <param name="FileScoped">True for <c>namespace N;</c>.</param>
-internal sealed record NamespaceShell(string? Name, bool FileScoped, EquatableArray<string> Usings);
-
-/// <summary>
-/// A tier 3 copy of one method. <see cref="Body"/> is finished C# with <c>#line</c> directives,
-/// except that each path to show in a message is written between <see cref="CopyEmitter.PathMarker"/>
-/// characters, because the path is made relative to the project directory when the file is written.
-/// </summary>
-internal sealed record MethodModel(
-    string HintName,
-    EquatableArray<NamespaceShell> Namespaces,
-    EquatableArray<TypeShell> Types,
-    string Signature,
-    string Body);
-
-internal enum RedirectKind
+internal enum HelperKind
 {
     Static,
     Instance,
@@ -185,29 +158,28 @@ internal enum RedirectKind
 internal sealed record Parameter(string Type, string Name, string RefKind);
 
 /// <summary>
-/// A direct call from user source that an interceptor replaces: a call to a method that tier 3
-/// rewrites, which the interceptor sends to its copy when <see cref="CallsCopy"/> is true, or a call
-/// to a <c>[VerifyHelper]</c> method, whose line the interceptor adds to failures inside it.
+/// A direct call from user source of a <c>[VerifyHelper]</c> method, which an interceptor replaces
+/// to add the line of the call to failures inside the method.
 /// </summary>
 /// <param name="TypeArguments">The type arguments of a generic method, such as <c>&lt;global::System.Int32&gt;</c>, or an empty string.</param>
-/// <param name="CallsCopy">Whether the method has a tier 3 copy. The pipeline sets it to false when rewriting is off.</param>
-/// <param name="Helper">The line the call adds to failures, or null for a call that is not to a helper.</param>
-internal sealed record Redirect(
+/// <param name="MappedPath">The file a <c>#line</c> directive maps the call to, or the source file.</param>
+/// <param name="MappedLine">The 1-based line that failures inside the method add.</param>
+/// <param name="Access">How the interceptor reaches the method.</param>
+internal sealed record HelperCall(
     string FilePath,
     int Line,
     int Column,
     int LocationVersion,
     string LocationData,
-    RedirectKind Kind,
+    HelperKind Kind,
     string ContainingType,
     string Name,
     string? ReturnType,
     EquatableArray<Parameter> Parameters,
     string TypeArguments,
-    bool CallsCopy,
-    HelperCall? Helper);
+    string MappedPath,
+    int MappedLine,
+    HelperAccess Access);
 
-/// <summary>The line of a <c>[VerifyHelper]</c> call, as <c>#line</c> maps it, and how the interceptor reaches the method.</summary>
-internal sealed record HelperCall(string MappedPath, int MappedLine, HelperAccess Access);
-
-internal sealed record FileRedirects(string FilePath, string ProjectDirectory, EquatableArray<Redirect> Redirects);
+/// <summary>The <c>[VerifyHelper]</c> calls of one source file. <see cref="ProjectDirectory"/> makes the reported paths relative.</summary>
+internal sealed record FileHelperCalls(string FilePath, string ProjectDirectory, EquatableArray<HelperCall> Calls);

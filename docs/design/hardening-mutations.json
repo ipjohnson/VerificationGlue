@@ -1,14 +1,6 @@
 {
   "mutations": [
     {
-      "id": "MUT-01",
-      "kind": "Evaluate a skipped operand",
-      "change": "The tier 3 copy writes & for && and the or operator that does not short-circuit for the one that does, so the right operand runs when the left one decides the result.",
-      "file": "src/VerificationGlue.Generator/ConditionRewriter.cs",
-      "find": "return left.Text + \" \" + binary.OperatorToken.Text + \" \" + Visit(binary.Right, rightGuard, capture: true).Text;",
-      "replace": "return left.Text + (binary.IsKind(SyntaxKind.LogicalOrExpression) ? \" | \" : \" & \") + Visit(binary.Right, rightGuard, capture: true).Text;"
-    },
-    {
       "id": "MUT-02",
       "kind": "Record setup as a call",
       "change": "Returns and Throws leave the mock call they configure in the received calls.",

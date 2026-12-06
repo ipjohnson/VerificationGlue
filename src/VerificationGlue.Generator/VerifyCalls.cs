@@ -8,17 +8,7 @@ namespace VerificationGlue.Generator;
 internal static class VerifyCalls
 {
     public const string ConditionParameter = "condition";
-    public const string ActionParameter = "action";
-    public const string MessageParameter = "message";
-    public const string ExpressionParameter = "expression";
-    public const string ItemsParameter = "items";
     public const string PredicateParameter = "predicate";
-    public const string PredicateExpressionParameter = "predicateExpression";
-    public const string ValueParameter = "value";
-    public const string ActualParameter = "actual";
-    public const string ExpectedParameter = "expected";
-    public const string ActualExpressionParameter = "actualExpression";
-    public const string ExpectedExpressionParameter = "expectedExpression";
     public const string OptionsParameter = "options";
     public const string FileParameter = "file";
     public const string LineParameter = "line";
@@ -119,45 +109,6 @@ internal static class VerifyCalls
         }
 
         return arguments.Count > position ? arguments[position].Expression : null;
-    }
-
-    /// <summary>The method that a <c>.Because(...)</c> or <c>.WithMessage(...)</c> call on a <c>Verify</c> result names, or null.</summary>
-    public static string? ChainedName(InvocationExpressionSyntax verify) =>
-        verify.Parent is MemberAccessExpressionSyntax { Name.Identifier.ValueText: var name and ("Because" or "WithMessage") } access &&
-        access.Expression == verify && access.Parent is InvocationExpressionSyntax
-            ? name
-            : null;
-
-    /// <summary>
-    /// The statement that a tier 3 rewrite replaces for a <c>Verify</c> or <c>Check</c> call: the
-    /// call alone, or the call followed by <c>.Because(...)</c> or <c>.WithMessage(...)</c>, as an
-    /// expression statement or as the body of an expression-bodied method. Null when the call is
-    /// in a lambda or a local function, or is part of a larger expression.
-    /// </summary>
-    public static SyntaxNode? RewritableStatement(InvocationExpressionSyntax call, SyntaxNode methodBody)
-    {
-        SyntaxNode expression = ChainedName(call) is not null ? call.Parent!.Parent! : call;
-        var statement = expression.Parent switch
-        {
-            ExpressionStatementSyntax expressionStatement => expressionStatement,
-            ArrowExpressionClauseSyntax arrow when arrow == methodBody => (SyntaxNode)arrow,
-            _ => null,
-        };
-
-        if (statement is null)
-        {
-            return null;
-        }
-
-        for (var node = statement.Parent; node is not null && node != methodBody; node = node.Parent)
-        {
-            if (node is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax)
-            {
-                return null;
-            }
-        }
-
-        return statement;
     }
 
     private static string? MethodName(ExpressionSyntax expression) => expression switch

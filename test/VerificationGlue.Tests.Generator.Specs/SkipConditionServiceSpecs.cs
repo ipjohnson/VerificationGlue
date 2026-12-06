@@ -265,8 +265,8 @@ public class SkipConditionServiceSpecs
     {
         var source = Source("public sealed class C(IClock clock) { public bool Skip => clock.Offline; }", "[SkipWhen<C>]", true, "[Generated.Marker]");
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
-        GeneratorHarness.Driver(rewrite: false, new MarkerGenerator(), new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out _, out var diagnostics);
-        var tests = Registrations.Load(source, false, new MarkerGenerator(), new TestGenerator());
+        GeneratorHarness.Driver(new MarkerGenerator(), new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out _, out var diagnostics);
+        var tests = Registrations.Load(source, new MarkerGenerator(), new TestGenerator());
 
         Assert.Empty(diagnostics);
         Assert.Equal(
@@ -305,7 +305,7 @@ public class SkipConditionServiceSpecs
     private static Dictionary<string, string> Generated(string source)
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _);
+        GeneratorHarness.Driver(new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _);
         Assert.Empty(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
         return output.SyntaxTrees.Except(input.SyntaxTrees).ToDictionary(tree => Path.GetFileName(tree.FilePath), tree => tree.ToString());
     }

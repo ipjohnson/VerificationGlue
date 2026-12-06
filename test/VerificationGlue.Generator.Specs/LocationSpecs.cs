@@ -3,9 +3,8 @@ using System.Reflection;
 namespace VerificationGlue.Generator.Specs;
 
 /// <summary>
-/// The file and line that the compiler passes to each check. A tier 3 copy keeps its own location,
-/// the path from the project directory. A call that passes its own file or line gets no rewrite, so
-/// its failure names what it passed.
+/// The file and line that the compiler passes to each check. A call that passes its own file or line
+/// names what it passed.
 /// </summary>
 public class LocationSpecs
 {
@@ -30,27 +29,13 @@ public class LocationSpecs
             public static void ForwardedThrows() => Throws<InvalidOperationException>(() => { }, file: "/elsewhere/Helpers/OrderChecks.cs", line: 14);
 
             public static void ForwardedSingle(List<int> items) => Single(items, n => n > 0, file: "/elsewhere/Helpers/OrderChecks.cs", line: 16);
-
-            [Verify]
-            public static void PlainInCopy(int x)
-            {
-                Verify(x > 0);
-            }
-
-            [Verify]
-            public static void ForwardedInCopy(int x)
-            {
-                Verify(x > 0, file: "/elsewhere/Helpers/OrderChecks.cs", line: 12);
-            }
         }
         """;
 
     private static readonly Lazy<Type> Direct = new(() => GeneratorHarness.Load((Path, Source)).GetType("Sample.LocationCases", throwOnError: true)!);
 
-    private static readonly Lazy<Type> Tier3 = new(() => GeneratorHarness.Load(rewrite: true, (Path, Source)).GetType("Sample.LocationCases", throwOnError: true)!);
-
     [VerifyTest]
-    public void A_call_outside_a_copy_names_its_file_and_line()
+    public void A_call_names_its_file_and_line()
     {
         var failure = Throw(Direct.Value, "Plain", 0);
 
@@ -70,16 +55,6 @@ public class LocationSpecs
         Assert.Equal(
             "Single failed: items, n => n > 0\n  expected one match, but found 0\n  at OrderChecks.cs:16",
             Throw(Direct.Value, "ForwardedSingle", new List<int>()).Message);
-    }
-
-    [VerifyTest]
-    public void A_copy_rewrites_a_call_and_keeps_a_call_with_its_own_location()
-    {
-        var rewritten = Throw(Tier3.Value, "PlainInCopy__Verified", 0);
-        var kept = Throw(Tier3.Value, "ForwardedInCopy__Verified", 0);
-
-        Assert.Equal($"Verify failed: x > 0\n  x → 0\n  at Tests/Location.cs:{LineOf("    Verify(x > 0);")}", rewritten.Message);
-        Assert.Equal("Verify failed: x > 0\n  at OrderChecks.cs:12", kept.Message);
     }
 
     private static VerifyException Throw(Type cases, string method, object? argument)

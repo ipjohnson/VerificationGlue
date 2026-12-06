@@ -4,7 +4,7 @@ Status: partitions built, a process for one test built. Parent: [tests.md](tests
 
 `--partition 2/4` runs the second of four fixed parts of the tests, and four processes with `1/4` to `4/4` run each test exactly once. A class, and every class that shares a resource key, a limited schedule group or a `[RunAfter]` chain with it, stays in one partition. The partition of each such unit comes from a SHA-256 hash of its class names, so it does not depend on discovery order, filters or data rows. `ITestPartitioningCapability` is not declared, so `--shard-count` is not offered yet. `[OwnProcess]` runs one test in a child process of the test executable. The child writes the test's result, output and failures to a file that the parent reads, and the parent publishes them under the test's UID. A child that crashes fails only its own test, and the message gives the exit code.
 
-`src/VerificationGlue.Tests/Partitions.cs` builds the partitions. `src/VerificationGlue.Tests/ChildProcess.cs` builds `[OwnProcess]`: the record file, the middleware around a child, the start of a child, the reading of its records and the child's input. `OwnProcessMiddleware.cs` holds `IOwnProcessMiddleware`, `OwnProcessContext` and `[EnvironmentVariable]`. `ChildProcessOption.cs` registers the hidden options. `TestRunner` and `TestFramework` run a test in a child and run the child's one test.
+`src/VerificationGlue.Tests/Partitions.cs` builds the partitions. `src/VerificationGlue.Tests/ChildProcess.cs` builds `[OwnProcess]`: the record file, the middleware around a child, the start of a child, the reading of its records and the child's input. `OwnProcessMiddleware.cs` holds `IOwnProcessMiddleware` and `OwnProcessContext`. `EnvVarAttribute.cs` holds `[EnvVar]`. `ChildProcessOption.cs` registers the hidden options. `TestRunner` and `TestFramework` run a test in a child and run the child's one test.
 
 ## What the user gets
 
@@ -29,7 +29,7 @@ public partial class RegionSettingTests
 {
     [VerifyTest]
     [OwnProcess]
-    [EnvironmentVariable("SHOP_REGION", "eu-west")]
+    [EnvVar("SHOP_REGION", "eu-west")]
     public void Reads_the_region_from_the_environment() =>
         Verify(RegionReader.Region == "eu-west");
 }
@@ -147,7 +147,7 @@ The change is then one class that implements `ITestPartitioningCapability` with 
 | Attribute | Placement | Meaning |
 |---|---|---|
 | `[OwnProcess]` | Class, method | Each test runs in a child process of the test executable. Every other test stays in the runner's process. |
-| `[EnvironmentVariable(name, value)]` | Assembly, class, method, more than once | Sets or, with a null value, removes a variable of the child process of each test with `[OwnProcess]` it applies to. Under [Middleware in the parent](#middleware-in-the-parent). |
+| `[EnvVar(name, value)]` | Assembly, class, method, more than once | Sets or, with a null value, removes a variable of the child process of each test with `[OwnProcess]` it applies to. Under [Middleware in the parent](#middleware-in-the-parent). |
 
 On a class, each test of the class gets its own child process, not one process for the class. Each data row is a test with its own UID, so each row gets its own child process. The generator writes the flag into `TestDescriptor.OwnProcess`, as it writes the schedule group, and `ScheduledTest.OwnProcess` shows it to a custom scheduler. The runner reads no attribute to find it.
 
@@ -319,7 +319,7 @@ The middleware runs in the parent only, once for each child. The innermost `next
 | `Environment` | A mutable `IDictionary<string, string?>` seeded from the snapshot of the session. A null value removes the variable from the child. A change applies only to this child. Names ignore case on Windows. |
 | `WorkingDirectory` | The child's current directory, seeded from the snapshot. The child's arguments are absolute paths, so a change does not break its start. |
 
-`[EnvironmentVariable(string name, string? value)]` is the built-in middleware, with `AllowMultiple` on the assembly, the class and the method. It sets one entry of `Environment` before `next()`. Because assembly middleware runs first and method middleware last, values combine from the assembly to the class to the method, and a narrower value for the same name replaces a wider one, as `[AppSetting]` does. A null value removes the variable. On a class, the attribute applies to the tests of derived classes too.
+`[EnvVar(string name, string? value)]` is the built-in middleware, with `AllowMultiple` on the assembly, the class and the method. It sets one entry of `Environment` before `next()`. Because assembly middleware runs first and method middleware last, values combine from the assembly to the class to the method, and a narrower value for the same name replaces a wider one, as `[AppSetting]` does. A null value removes the variable. On a class, the attribute applies to the tests of derived classes too.
 
 Failures:
 
@@ -362,7 +362,7 @@ public sealed class TempFolderAttribute : Attribute, IOwnProcessMiddleware
 
 The time middleware takes counts toward the test's duration. It does not count toward `[TimeLimit]`, which starts when the child creates the test scope, or toward the parent's deadline, which starts at the `start` record.
 
-The analyzer reports [VGT0020](../diagnostics/VGT0020.md), an error, for `[EnvironmentVariable]` or any `IOwnProcessMiddleware` attribute on a test method or class none of whose tests runs with `[OwnProcess]`, because it would never run. It follows `[OwnProcess]` as the generator does: on the method, on the class or on a base class it inherits from. An attribute on a class with some tests that have `[OwnProcess]` runs for those tests and is not reported. An attribute on the assembly is never reported, because it applies only to the tests with `[OwnProcess]`.
+The analyzer reports [VGT0020](../diagnostics/VGT0020.md), an error, for `[EnvVar]` or any `IOwnProcessMiddleware` attribute on a test method or class none of whose tests runs with `[OwnProcess]`, because it would never run. It follows `[OwnProcess]` as the generator does: on the method, on the class or on a base class it inherits from. An attribute on a class with some tests that have `[OwnProcess]` runs for those tests and is not reported. An attribute on the assembly is never reported, because it applies only to the tests with `[OwnProcess]`.
 
 The MTP Retry extension starts the parent again with `--filter-uid`, and the new parent starts a new child as before.
 
@@ -399,7 +399,7 @@ A child costs about what a start of the executable costs, because it is one. On 
 | `TestOutcome` | Carries the state that a child reported. |
 | `ChildTestFailureException` | New internal type for a failure read from a child. `TestFailuresException` writes its `TypeName`. |
 | `OwnProcessAttribute` | New public attribute in `VerificationGlue.Tests`. |
-| `IOwnProcessMiddleware`, `OwnProcessContext`, `EnvironmentVariableAttribute` | New public types in `VerificationGlue.Tests`. `ChildProcesses.RunAsync` runs the middleware around the child. |
+| `IOwnProcessMiddleware`, `OwnProcessContext`, `EnvVarAttribute` | New public types in `VerificationGlue.Tests`. `ChildProcesses.RunAsync` runs the middleware around the child. |
 | `TestAnalyzer` | Reports VGT0020. |
 | `TestDescriptor`, `ScheduledTest` | `OwnProcess`. |
 | Generator | Reads `[OwnProcess]` and writes the flag into the descriptor. |
@@ -419,7 +419,7 @@ A child costs about what a start of the executable costs, because it is one. On 
 - [x] Specs in `test/VerificationGlue.Tests.Specs/OwnProcessSpecs.cs`: a test with `[OwnProcess]` changes an environment variable and a static field, and a test that runs after it sees neither. A child that calls `Environment.FailFast` fails only its own test, with the exit code in the message. A child that hangs is ended at the deadline. A tier 3 failure message reads the same in a child as in process. A cancelled run cancels the child, and the child's cleanup runs, and so does a child whose runner is killed. No line of MTP's terminal reaches the test's output. Each attempt and each row runs in its own child, a row that a new process does not return fails with its ID, a skipped test starts no child, a scope that fails to dispose in the child fails the test, a child that does not exit after its test is ended, and the hidden options are checked. `test/VerificationGlue.Tests.Generator.Specs/OwnProcessSpecs.cs` checks the descriptor flag.
 - [x] The start-up cost of a child for each test, measured on the JIT and under Native AOT, recorded under [Start-up cost](#start-up-cost).
 - [x] Pages: [Run a test in its own process](../guide/run-a-test-in-its-own-process.md), with `samples/TestsOwnProcess`, and `src/VerificationGlue.Tests/llms.txt`.
-- [x] [Middleware in the parent](#middleware-in-the-parent): `IOwnProcessMiddleware`, `OwnProcessContext`, `[EnvironmentVariable]` and VGT0020. Specs in `test/VerificationGlue.Tests.Specs/OwnProcessSpecs.cs`: a static field in the child reads a variable that `[EnvironmentVariable]` sets, a method value replaces a class value and a class value an assembly value, and a null value removes a variable of the runner. Middleware sets up before the child and tears down after it, also after a crash, a deadline and a cancelled run, and hands the child a value. Middleware that throws before `next()` fails the test and starts no child, middleware that throws after it fails a passed test, middleware that does not call `next()` fails the test, and each attempt under `[Retry]` runs the middleware again. `test/VerificationGlue.Tests.Generator.Specs/AnalyzerSpecs.cs` checks VGT0020. The guide and `samples/TestsOwnProcess` show both features.
+- [x] [Middleware in the parent](#middleware-in-the-parent): `IOwnProcessMiddleware`, `OwnProcessContext`, `[EnvVar]` and VGT0020. Specs in `test/VerificationGlue.Tests.Specs/OwnProcessSpecs.cs`: a static field in the child reads a variable that `[EnvVar]` sets, a method value replaces a class value and a class value an assembly value, and a null value removes a variable of the runner. Middleware sets up before the child and tears down after it, also after a crash, a deadline and a cancelled run, and hands the child a value. Middleware that throws before `next()` fails the test and starts no child, middleware that throws after it fails a passed test, middleware that does not call `next()` fails the test, and each attempt under `[Retry]` runs the middleware again. `test/VerificationGlue.Tests.Generator.Specs/AnalyzerSpecs.cs` checks VGT0020. The guide and `samples/TestsOwnProcess` show both features.
 
 ## Not decided here
 

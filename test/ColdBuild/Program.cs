@@ -12,14 +12,14 @@ using System.Text.Json;
 namespace ColdBuild;
 
 /// <summary>
-/// Writes the benchmark assemblies, rebuilds each one cold with the generator off, with tier 3 off
-/// and with tier 3, and reports the added seconds and the ratio to the generator-off build. With
-/// <c>--budget</c>, it exits with 1 when a configuration is over a limit in the budget file.
+/// Writes the benchmark assemblies, rebuilds each one cold with the generator off and on, and
+/// reports the added seconds and the ratio to the generator-off build. With <c>--budget</c>, it exits
+/// with 1 when the build with the generator on is over a limit in the budget file.
 /// </summary>
 /// <remarks>
 /// Options: <c>--tests</c> (10000), <c>--calls-per-test</c> (10), <c>--assemblies</c> (3),
 /// <c>--repeat</c> (3), <c>--output</c> (artifacts/cold-build) and <c>--budget</c> (none). <c>--writers</c>,
-/// which takes no value, runs <see cref="WritersBenchmark"/> in place of the tiers, with <c>--tests</c>,
+/// which takes no value, runs <see cref="WritersBenchmark"/> in place of these builds, with <c>--tests</c>,
 /// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>.
 /// </remarks>
 public static class Program
@@ -76,23 +76,23 @@ public static class Program
 
         Console.WriteLine($"Wrote {options.Tests:N0} tests with {calls:N0} calls, {equivalentCalls:N0} of them VerifyEquivalent, in {options.Assemblies} assemblies under {work}.");
 
-        var tiers = Enum.GetValues<Tier>();
+        var configurations = Enum.GetValues<Configuration>();
         var runs = new List<Run>();
-        var generated = new Dictionary<Tier, GeneratedCounts>();
+        var interceptors = new Dictionary<Configuration, int>();
         for (var repeat = 0; repeat < options.Repeat; repeat++)
         {
-            // Rotating the order spreads any drift in machine load across the three configurations.
-            for (var step = 0; step < tiers.Length; step++)
+            // Rotating the order spreads any drift in machine load across the configurations.
+            for (var step = 0; step < configurations.Length; step++)
             {
-                var tier = tiers[(repeat + step) % tiers.Length];
-                var seconds = projects.Select(project => Build(project, tier)).ToArray();
-                runs.Add(new Run(tier, repeat, seconds));
-                Console.WriteLine($"Run {repeat + 1}, {Report.Name(tier)}: {string.Join(" + ", seconds.Select(value => value.ToString("F1", CultureInfo.InvariantCulture)))} s");
-                generated[tier] = Count(projects);
+                var configuration = configurations[(repeat + step) % configurations.Length];
+                var seconds = projects.Select(project => Build(project, configuration)).ToArray();
+                runs.Add(new Run(configuration, repeat, seconds));
+                Console.WriteLine($"Run {repeat + 1}, {Report.Name(configuration)}: {string.Join(" + ", seconds.Select(value => value.ToString("F1", CultureInfo.InvariantCulture)))} s");
+                interceptors[configuration] = CountInterceptors(projects);
             }
         }
 
-        var report = new Report(options.Assemblies, options.Tests, calls, equivalentCalls, runs, generated, Describe());
+        var report = new Report(options.Assemblies, options.Tests, calls, equivalentCalls, runs, interceptors, Describe());
         Check(report);
         var markdown = report.ToMarkdown();
         IReadOnlyList<BudgetCheck> checks = options.Budget is null ? [] : Budgets.Load(options.Budget).Check(report);
@@ -112,15 +112,15 @@ public static class Program
             report.Environment,
             Results = report.Results.Select(result => new
             {
-                Build = Report.Name(result.Tier),
+                Build = Report.Name(result.Configuration),
                 result.MedianSeconds,
                 result.AddedSeconds,
                 result.AddedSecondsAt100000Calls,
                 result.RatioToGeneratorOff,
-                result.Generated,
+                result.Interceptors,
             }),
-            Runs = report.Runs.Select(run => new { Build = Report.Name(run.Tier), Run = run.Repeat + 1, run.AssemblySeconds, run.TotalSeconds }),
-            Budget = checks.Select(check => new { Build = Report.Name(check.Tier), check.Measure, check.Limit, check.Measured, check.Passed }),
+            Runs = report.Runs.Select(run => new { Build = Report.Name(run.Configuration), Run = run.Repeat + 1, run.AssemblySeconds, run.TotalSeconds }),
+            Budget = checks.Select(check => new { Build = Report.Name(Configuration.GeneratorOn), check.Measure, check.Limit, check.Measured, check.Passed }),
         }, new JsonSerializerOptions { WriteIndented = true }));
 
         if (System.Environment.GetEnvironmentVariable("GITHUB_STEP_SUMMARY") is { Length: > 0 } summary)
@@ -131,7 +131,7 @@ public static class Program
         var over = checks.Where(check => !check.Passed).ToArray();
         foreach (var check in over)
         {
-            Console.Error.WriteLine($"{Report.Name(check.Tier)} is over budget: {check.Measure} is {check.Measured.ToString("F2", CultureInfo.InvariantCulture)}, and the limit is {check.Limit.ToString("F2", CultureInfo.InvariantCulture)}.");
+            Console.Error.WriteLine($"{Report.Name(Configuration.GeneratorOn)} is over budget: {check.Measure} is {check.Measured.ToString("F2", CultureInfo.InvariantCulture)}, and the limit is {check.Limit.ToString("F2", CultureInfo.InvariantCulture)}.");
         }
 
         return over.Length == 0 ? 0 : 1;
@@ -144,28 +144,26 @@ public static class Program
             <Nullable>enable</Nullable>
             <LangVersion>latest</LangVersion>
             <InterceptorsNamespaces>$(InterceptorsNamespaces);VerificationGlue.Generated</InterceptorsNamespaces>
-            <VerificationGlueRewrite Condition="'$(ColdBuildTier)' != 'Tier3'">false</VerificationGlueRewrite>
           </PropertyGroup>
           <ItemGroup>
             <Reference Include="VerificationGlue" HintPath="../lib/VerificationGlue.dll" />
-            <Analyzer Include="../lib/VerificationGlue.Generator.dll" Condition="'$(ColdBuildTier)' != 'GeneratorOff'" />
-            <CompilerVisibleProperty Include="VerificationGlueRewrite" />
+            <Analyzer Include="../lib/VerificationGlue.Generator.dll" Condition="'$(ColdBuildConfiguration)' != 'GeneratorOff'" />
           </ItemGroup>
         </Project>
 
         """;
 
-    private static double Build(string project, Tier tier)
+    private static double Build(string project, Configuration configuration)
     {
         var timer = Stopwatch.StartNew();
-        Dotnet("build", project, "-c", "Release", "--no-restore", "--no-incremental", "--disable-build-servers", "--nologo", "-v:q", $"-p:ColdBuildTier={tier}");
+        Dotnet("build", project, "-c", "Release", "--no-restore", "--no-incremental", "--disable-build-servers", "--nologo", "-v:q", $"-p:ColdBuildConfiguration={configuration}");
         return timer.Elapsed.TotalSeconds;
     }
 
-    /// <summary>Counts the interceptors, copies and redirects in the assemblies the last build wrote.</summary>
-    private static GeneratedCounts Count(IEnumerable<string> projects)
+    /// <summary>Counts the <c>VerifyEquivalent</c> interceptors in the assemblies the last build wrote.</summary>
+    private static int CountInterceptors(IEnumerable<string> projects)
     {
-        int interceptors = 0, copies = 0, redirects = 0;
+        var interceptors = 0;
         foreach (var project in projects)
         {
             var name = Path.GetFileNameWithoutExtension(project);
@@ -177,12 +175,10 @@ public static class Program
             {
                 var method = metadata.GetString(metadata.GetMethodDefinition(handle).Name);
                 interceptors += method.StartsWith("VerifyEquivalent_", StringComparison.Ordinal) ? 1 : 0;
-                copies += method.EndsWith("__Verified", StringComparison.Ordinal) ? 1 : 0;
-                redirects += method.StartsWith("Redirect_", StringComparison.Ordinal) ? 1 : 0;
             }
         }
 
-        return new GeneratedCounts(interceptors, copies, redirects);
+        return interceptors;
     }
 
     /// <summary>Fails the run when a configuration did not get the generator output it is meant to time.</summary>
@@ -190,16 +186,10 @@ public static class Program
     {
         foreach (var result in report.Results)
         {
-            var generated = result.Generated;
-            var expected = result.Tier switch
+            var expected = result.Configuration == Configuration.GeneratorOff ? 0 : report.EquivalentCalls;
+            if (result.Interceptors != expected)
             {
-                Tier.GeneratorOff => generated is { Interceptors: 0, Copies: 0, Redirects: 0 },
-                Tier.Tier3Off => generated.Interceptors == report.EquivalentCalls && generated is { Copies: 0, Redirects: 0 },
-                _ => generated.Copies > 0 && generated.Redirects > 0 && generated.Interceptors < report.EquivalentCalls,
-            };
-            if (!expected)
-            {
-                throw new InvalidOperationException($"{Report.Name(result.Tier)} built with unexpected generator output: {generated}.");
+                throw new InvalidOperationException($"{Report.Name(result.Configuration)} built with {result.Interceptors} interceptors, not {expected}.");
             }
         }
     }

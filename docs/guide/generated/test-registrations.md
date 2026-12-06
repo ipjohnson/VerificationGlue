@@ -54,7 +54,7 @@ namespace VerificationGlue.Tests.Generated
                 static context => new global::TestsGettingStarted.CartTests(),
                 static async (context, instance) =>
                 {
-                    ((global::TestsGettingStarted.CartTests)instance!).Total_adds_the_line_prices__Verified();
+                    ((global::TestsGettingStarted.CartTests)instance!).Total_adds_the_line_prices();
                 }));
             global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
                 "TestsGettingStarted.CartTests.Checkout_empties_the_cart(System.Threading.CancellationToken)",
@@ -77,7 +77,7 @@ namespace VerificationGlue.Tests.Generated
                 static context => new global::TestsGettingStarted.CartTests(),
                 static async (context, instance) =>
                 {
-                    await ((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart__Verified((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
+                    await ((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
                 }));
         }
     }
@@ -86,9 +86,7 @@ namespace VerificationGlue.Tests.Generated
 <sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt#L1-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Both tests are eligible for tier 3, so each registration calls the `__Verified` copy, such as `Total_adds_the_line_prices__Verified()`. [Generated tier 3 copies](rewritten-methods.md) shows what a copy holds. With `VerificationGlueRewrite` set to `false`, or for a test that is not eligible, the registration calls the method itself.
-
-The registrations decide this without seeing the copies, which another generator writes. Both generators compile `WillRewrite` from `src/Shared.Generator/VerifyRewriteRules.cs`, so they make the same decision.
+Each registration calls the test method itself, such as `Total_adds_the_line_prices()`.
 
 The attributes of the assembly come from one more file, which the generator writes once per assembly. Its module initializer gives `TestRegistry` the function that creates them, and the attribute list of each scope starts with them:
 
@@ -158,7 +156,7 @@ namespace VerificationGlue.Tests.Generated
                 static context => new global::TestsContainers.CheckoutTests((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 0)!, (global::TestsContainers.OrderService)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 1)!),
                 static async (context, instance) =>
                 {
-                    ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock__Verified((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
+                    ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
                 },
                 container: new global::VerificationGlue.Tests.TestContainerBinding(
                     static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),

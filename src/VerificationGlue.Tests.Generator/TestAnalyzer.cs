@@ -23,7 +23,7 @@ namespace VerificationGlue.Tests.Generator;
 /// that do not fit the shape the generated code calls (VGT0013), negative <c>[TimeLimit]</c> values (VGT0014), and
 /// <c>[Retry]</c> and <c>[Repeat]</c> attributes that are not valid (VGT0015), <c>[Fake&lt;TService&gt;]</c> parameters whose
 /// fake the runner cannot create (VGT0016), <c>[Lease&lt;T&gt;]</c> attributes whose <c>T</c> has no pool (VGT0017), and
-/// leases and pools whose counts no pool can grant (VGT0018), and <c>[EnvironmentVariable]</c> and other
+/// leases and pools whose counts no pool can grant (VGT0018), and <c>[EnvVar]</c> and other
 /// <c>IOwnProcessMiddleware</c> attributes on a method or class none of whose tests has <c>[OwnProcess]</c> (VGT0020).
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]

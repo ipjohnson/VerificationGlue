@@ -93,6 +93,8 @@ The package's `buildTransitive/VerificationGlue.props` adds `VerificationGlue.Ge
 
 ### Tier 3: rewritten methods
 
+The owner removed tier 3 on 2026-12-03. The generator no longer writes copies or redirects, the test generator calls each test itself, and `src/Shared.Generator/VerifyRewriteRules.cs` and `test/Contract.Specs` are gone. This section and the next record the design as it was.
+
 Tier 3 is enabled unless the MSBuild property `VerificationGlueRewrite` is `false`, compared without case and surrounding spaces. A missing or empty value enables it. `VerifyRewriteRules.IsEnabled` makes this decision for every generator. When tier 3 is enabled, for each qualifying method in a `partial` type chain, the generator emits `{Name}__Verified` in the same type with the same signature. Its body is the original body with each `Verify` or `Check` statement replaced. Every other statement is copied as text, with the call changes below, and with `#line` directives that map it to the original file. Interceptors redirect direct calls of the original method to the copy. The test runner in `VerificationGlue.Tests` calls the copy directly.
 
 Interceptors cannot reach a call inside generated code, because `InterceptsLocation` needs a location in a source file of the compilation the generators receive. The rewriter therefore handles calls in copied text itself. A direct call to a method for which `WillRewrite` is true becomes a call to its `{Name}__Verified` copy. A `Verify` or `Check` call that the rewriter cannot rewrite, such as one inside a lambda or a local function, becomes a call of the `VerifyFailure` method that takes its text, path and line. Its failure gives the tier 1 message with the path from the project directory. Each copy carries a generated marker attribute with the contract version, and a call into another assembly is redirected only to a copy that carries that marker.
@@ -187,19 +189,19 @@ Verify(IsSorted(prices));
 
 | ID | Severity | Reports |
 |---|---|---|
-| VG0001 | Error | `.WithMessage` or `.Because` outside a method that tier 3 rewrites |
+| VG0001 | Error | `.WithMessage` or `.Because` on the result of `Verify`, whose text never reaches the message |
 | VG0002 | Warning | `Verify` on a condition that has only literals, such as `Verify(true)`. A condition that reads a `const`, an enum member, `nameof` or `sizeof` is not reported. |
 | VG0003 | Warning | A side effect in the condition, such as `i++` or an assignment |
 | VG0004 | Warning | `==` on `float` or `double`. The fix uses `Approx`. |
-| VG0005 | Info | A `[Verify]` method in a type that is not `partial`, with a code fix that adds `partial` up the chain |
-| VG0006 | Info | A sub-expression that cannot be captured |
+| VG0005 | Removed | Removed with the tier 3 copies, which the owner removed on 2026-12-03. The ID is not reused for another diagnostic. |
+| VG0006 | Removed | Removed with the tier 3 copies. The ID is not reused for another diagnostic. |
 | VG0007 | Warning | `Check` in a method that returns before any scope can report, such as a `static` constructor |
-| VG0008 | Info | A method that is not rewritten because its file declares a `file` type |
+| VG0008 | Removed | Removed with the tier 3 copies. The ID is not reused for another diagnostic. |
 | VG0009 | Removed | Removed with the lambda form, which the owner removed on 2026-12-03. The ID is not reused for another diagnostic. |
 | VG0010 | Error | A `VerifyEquivalent` option that does not name a member the comparer reads |
 | VG0011 | Warning | A `VerifyEquivalent` type that the comparer cannot walk and compares with `Equals` |
 | VG0012 | Warning | A call of a `[VerifyHelper]` method that does not add its line to failures, such as a method group passed as a delegate |
-| VG0013 | Off | A `Verify` or `Check` call whose failure will not list the value of each part, with the reason. `VerificationGlueTierSeverity` turns it on and sets the severity. |
+| VG0013 | Removed | Removed with the tier 3 copies, before it shipped. The ID is not reused for another diagnostic. |
 
 ## Pipeline and caching
 
@@ -280,6 +282,20 @@ The first `cold-build` run with this change measured more. Tier 3 off added 47.9
 On this Mac the product generator's generated code is the same size as the stand-in's for tier 2, 16.5 MB per assembly, and smaller for tier 3, 22.8 MB against 25.0 MB. Its single-assembly timings matched the stand-in's within the run-to-run noise of a shared machine.
 
 The default-enablement gate requires a separately user-approved limit on total added cold-build seconds at 100,000 calls, measured against the same generator-off build in the same job. Report that total and the matched-baseline ratio for tier 2 alone and tier 3. Benchmark results inform the proposed budget, but neither a measured result nor missing approval counts as acceptance.
+
+### After tier 3
+
+The owner removed tier 3 on 2026-12-03. The generator no longer writes copies or redirects, and `VerificationGlueRewrite` no longer changes what it writes. The benchmark now has two configurations, "Generator off" and "Generator on", and `budgets.json` holds one limit for the build with the generator on. The benchmark sources no longer declare `[Verify]` or `[VerifyRewrite]`.
+
+The build with the generator on writes what the build with tier 3 off wrote: the 11,002 `VerifyEquivalent` interceptors. It also still binds every invocation to find `[VerifyHelper]` calls. So the change was measured as before, in CPU seconds of a cold build of one benchmark assembly, with the generator of main at `d8627a0` and `VerificationGlueRewrite` set to `false`, and the generator of this change. Each figure is the median of three interleaved runs on a shared Mac:
+
+| Build | CPU seconds |
+|---|---:|
+| Generator off | 25.3 |
+| Main, tier 3 off | 55.1 |
+| This change | 61.1 |
+
+The two generators cost the same within the noise of the machine, so the CI figure for tier 3 off, 47.9 s at 100,000 calls with a ratio of 2.15, stands for the build with the generator on. The budget keeps the rule of 50% above that figure: at most 72 s added at 100,000 calls and a ratio of 3.2. The tier 3 limits of 120 s and 7.0 are gone, so 72 s and 3.2 is now the highest limit the job allows.
 
 ## Documentation
 

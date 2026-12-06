@@ -55,7 +55,7 @@ public class InheritedTestSpecs
     [VerifyTest]
     public async Task Each_inherited_test_runs_on_an_instance_of_its_own_class()
     {
-        var tests = Registrations.Load(Contract, rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Contract, new TestGenerator());
 
         Assert.Empty(await tests["Shop.MemoryOrderStoreTests.Saves_an_order()"]());
         Assert.Equal("VerifyException", Assert.Single(await tests["Shop.SqlOrderStoreTests.Saves_an_order()"]()).GetType().Name);
@@ -156,7 +156,7 @@ public class InheritedTestSpecs
 
                 public new void Hidden() => throw new System.InvalidOperationException("the hiding method ran");
             }
-            """, rewrite: false, new TestGenerator());
+            """, new TestGenerator());
 
         Assert.Equal(
             ["Shop.MemoryOrderTests.Hidden()", "Shop.MemoryOrderTests.Overridden()", "Shop.OrderTests.Hidden()", "Shop.OrderTests.Overridden()"],

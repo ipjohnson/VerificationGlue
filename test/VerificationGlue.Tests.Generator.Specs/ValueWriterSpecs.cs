@@ -308,7 +308,7 @@ public class ValueWriterSpecs
         var options = GeneratorHarness.ParseOptions.WithPreprocessorSymbols(symbols);
         compilation = compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(
             compilation.SyntaxTrees.Select(tree => CSharpSyntaxTree.ParseText(tree.GetText(), options, tree.FilePath)));
-        var result = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(compilation).GetRunResult();
+        var result = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(compilation).GetRunResult();
         return string.Join("\n", result.Results.SelectMany(run => run.GeneratedSources)
             .Where(generated => generated.HintName == "VerificationGlue.Tests.ValueWriters.g.cs")
             .Select(generated => generated.SourceText.ToString()));

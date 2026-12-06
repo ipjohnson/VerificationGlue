@@ -6,49 +6,27 @@ namespace Hardening.Specs;
 /// <summary>The assertion and placement each expression runs in.</summary>
 public enum Form
 {
-    /// <summary><c>Verify(e)</c> in a <c>[Verify]</c> method, called directly so the redirect runs its copy.</summary>
-    VerifyRewritten,
-
-    /// <summary><c>Check(e)</c> in a <c>[Verify]</c> method, called directly so the redirect runs its copy.</summary>
-    CheckRewritten,
-
     /// <summary><c>Verify(e)</c> in an ordinary method.</summary>
     VerifyPlain,
 
     /// <summary><c>Check(e)</c> in an ordinary method.</summary>
     CheckPlain,
 
-    /// <summary><c>Verify(e)</c> in a local function of a <c>[Verify]</c> method.</summary>
+    /// <summary><c>Verify(e)</c> in a local function.</summary>
     VerifyLocalFunction,
 
-    /// <summary><c>Verify(e)</c> twice, in an <c>if</c> without braces in a loop of a <c>[Verify]</c> method.</summary>
+    /// <summary><c>Verify(e)</c> twice, in an <c>if</c> without braces in a loop.</summary>
     VerifyLoop,
 
-    /// <summary><c>Check(e)</c> twice, in an <c>if</c> without braces in a loop of a <c>[Verify]</c> method.</summary>
+    /// <summary><c>Check(e)</c> twice, in an <c>if</c> without braces in a loop.</summary>
     CheckLoop,
-}
-
-/// <summary>The tier a form ran under.</summary>
-public enum Tier
-{
-    Tier1 = 1,
-    Tier3 = 3,
-}
-
-/// <summary>
-/// The tier a form should run under with the generator and tier 3 on. <see cref="Fallback"/> names the
-/// documented rule when the form falls back to tier 1 on purpose.
-/// </summary>
-public sealed record Expectation(Tier Tier, string? Fallback)
-{
-    public bool RequiresRewriting => Tier is Tier.Tier3;
 }
 
 public static class Forms
 {
     public static IReadOnlyList<Form> All { get; } = Enum.GetValues<Form>();
 
-    public static bool IsCheck(Form form) => form is Form.CheckRewritten or Form.CheckPlain or Form.CheckLoop;
+    public static bool IsCheck(Form form) => form is Form.CheckPlain or Form.CheckLoop;
 
     /// <summary>
     /// The baseline method a form compares with: <c>Once</c> evaluates the expression once,
@@ -60,17 +38,6 @@ public static class Forms
         Form.CheckLoop => "LoopCheck",
         _ => "Once",
     };
-
-    /// <summary>The rules come from docs/guide/tiers.md.</summary>
-    public static Expectation Expect(Form form, ExpressionCase expression) => form switch
-    {
-        Form.VerifyRewritten or Form.CheckRewritten or Form.VerifyLoop or Form.CheckLoop => new(Tier.Tier3, null),
-        Form.VerifyPlain or Form.CheckPlain => new(Tier.Tier1, null),
-        Form.VerifyLocalFunction => new(Tier.Tier1, "a call in a local function is not rewritten and lists no values"),
-        _ => throw new ArgumentOutOfRangeException(nameof(form)),
-    };
-
-    public static string Describe(Tier tier) => $"tier {(int)tier}";
 }
 
 /// <summary>
@@ -157,10 +124,9 @@ public sealed class CaseSource
         var body = $"var n = 0; try {{ {Call(form, e)} }} finally {{ p.Local = n; }}";
         return form switch
         {
-            Form.VerifyRewritten or Form.CheckRewritten => $"    [Verify] {signature} {form}(Probe p) {{ {body} }}",
-            Form.VerifyLoop or Form.CheckLoop => $"    [Verify] {signature} {form}(Probe p) {{ var n = 0; try {{ for (var i = 0; i < 2; i++) if (i < 2) {Call(form, e)} }} finally {{ p.Local = n; }} }}",
-            Form.VerifyLocalFunction when async => $"    [Verify] {signature} {form}(Probe p) {{ var n = 0; try {{ await Run(); }} finally {{ p.Local = n; }} async Task Run() {{ Verify({e}); }} }}",
-            Form.VerifyLocalFunction => $"    [Verify] {signature} {form}(Probe p) {{ var n = 0; try {{ Run(); }} finally {{ p.Local = n; }} void Run() {{ Verify({e}); }} }}",
+            Form.VerifyLoop or Form.CheckLoop => $"    {signature} {form}(Probe p) {{ var n = 0; try {{ for (var i = 0; i < 2; i++) if (i < 2) {Call(form, e)} }} finally {{ p.Local = n; }} }}",
+            Form.VerifyLocalFunction when async => $"    {signature} {form}(Probe p) {{ var n = 0; try {{ await Run(); }} finally {{ p.Local = n; }} async Task Run() {{ Verify({e}); }} }}",
+            Form.VerifyLocalFunction => $"    {signature} {form}(Probe p) {{ var n = 0; try {{ Run(); }} finally {{ p.Local = n; }} void Run() {{ Verify({e}); }} }}",
             _ => $"    {signature} {form}(Probe p) {{ {body} }}",
         };
     }

@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Hardening.Specs;
 
 /// <summary>
@@ -17,9 +15,6 @@ public sealed class Probe
 
     /// <summary>The number of false results a plain C# baseline counted.</summary>
     public int Failures { get; set; }
-
-    /// <summary>The type and method that called the probe first, which tells the tier that ran.</summary>
-    public (string Type, string Method)? Evaluator { get; private set; }
 
     public string FinalState => $"State={_state} Local={Local}";
 
@@ -97,44 +92,7 @@ public sealed class Probe
 
     public override string ToString() => "probe";
 
-    internal void Record(string item)
-    {
-        if (Trace.Count == 0)
-        {
-            Evaluator = FindEvaluator();
-        }
-
-        Trace.Add(item);
-    }
-
-    private static (string, string)? FindEvaluator()
-    {
-        foreach (var frame in new StackTrace(2, false).GetFrames())
-        {
-            var type = frame.GetMethod()?.DeclaringType;
-            if (type is null || IsProbe(type) || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
-            {
-                continue;
-            }
-
-            return (type.FullName ?? type.Name, frame.GetMethod()!.Name);
-        }
-
-        return null;
-    }
-
-    private static bool IsProbe(Type type)
-    {
-        for (var current = type; current is not null; current = current.DeclaringType)
-        {
-            if (current == typeof(Probe) || current == typeof(Box))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
+    internal void Record(string item) => Trace.Add(item);
 }
 
 public sealed class Box(Probe probe, int id, int value)

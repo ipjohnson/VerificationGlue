@@ -15,7 +15,7 @@ namespace ColdBuild;
 /// <summary>
 /// The <c>--writers</c> benchmark: tests built against VerificationGlue.Tests, rebuilt cold with the generated
 /// JSON writers off and on. Off defines <c>VERIFICATIONGLUE_NO_VALUE_WRITERS</c>, which stops the registration
-/// generator from looking for the writers' types and from writing them. Tier 3 is off in both builds.
+/// generator from looking for the writers' types and from writing them.
 /// </summary>
 public static class WritersBenchmark
 {
@@ -110,7 +110,6 @@ public static class WritersBenchmark
             <TargetFramework>net10.0</TargetFramework>
             <Nullable>enable</Nullable>
             <LangVersion>latest</LangVersion>
-            <VerificationGlueRewrite>false</VerificationGlueRewrite>
             <DefineConstants Condition="'$(ColdBuildWriters)' == 'Off'">$(DefineConstants);VERIFICATIONGLUE_NO_VALUE_WRITERS</DefineConstants>
           </PropertyGroup>
           <ItemGroup>
@@ -119,7 +118,6 @@ public static class WritersBenchmark
             <Reference Include="VerificationGlue.Tests" HintPath="../lib/VerificationGlue.Tests.dll" />
             <PackageReference Include="Microsoft.Testing.Platform" Version="$PlatformVersion$" />
             <Analyzer Include="../lib/VerificationGlue.Tests.Generator.dll" />
-            <CompilerVisibleProperty Include="VerificationGlueRewrite" />
           </ItemGroup>
         </Project>
 

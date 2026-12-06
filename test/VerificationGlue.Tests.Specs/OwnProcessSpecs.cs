@@ -8,7 +8,7 @@ namespace VerificationGlue.Tests.Specs;
 /// <c>[OwnProcess]</c> from docs/design/processes.md, run on the fixture's OwnProcessTests.cs. A test in a
 /// child process changes the environment and a static field and a later test sees neither, a crash fails
 /// only its own test, the deadline ends a child that does not end, and a cancelled or dead runner cancels
-/// its child, which still cleans up. <c>[EnvironmentVariable]</c> and <c>IOwnProcessMiddleware</c> run in the
+/// its child, which still cleans up. <c>[EnvVar]</c> and <c>IOwnProcessMiddleware</c> run in the
 /// runner's process around each child.
 /// </summary>
 public class OwnProcessSpecs
@@ -169,7 +169,7 @@ public class OwnProcessSpecs
     }
 
     [Fact]
-    public void A_static_field_in_the_child_reads_the_variable_that_EnvironmentVariable_sets_with_no_reset()
+    public void A_static_field_in_the_child_reads_the_variable_that_EnvVar_sets_with_no_reset()
     {
         var run = Run.Value;
 

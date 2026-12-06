@@ -12,7 +12,6 @@ public sealed record MutationCatalog
     // The candidate mutations that docs/design/hardening.md, Test effectiveness and execution budgets, names.
     public static readonly IReadOnlyList<string> Kinds =
     [
-        "Evaluate a skipped operand",
         "Record setup as a call",
         "Reverse setup precedence",
         "Consume a response during verification",

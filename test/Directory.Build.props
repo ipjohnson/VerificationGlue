@@ -52,16 +52,10 @@
   <!--
     These lines add what the VerificationGlue.Tests package adds to a project, without the
     VerificationGlue and VerificationGlue.Mocks generators, so the specs of those generators do not
-    run them on themselves. Assert comes from xunit.v3.assert. Without the VerificationGlue generator no
-    __Verified copy exists, so VerificationGlueRewrite is false and the test generator calls each test
-    itself. A project that adds the VerificationGlue generator can set it back to true.
+    run them on themselves. Assert comes from xunit.v3.assert.
   -->
   <Import Project="$(MSBuildThisFileDirectory)../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" Condition="'$(IsSpecsProject)' == 'true' and '$(SpecsRunner)' == 'VerificationGlue.Tests'" />
-  <PropertyGroup Condition="'$(IsSpecsProject)' == 'true' and '$(SpecsRunner)' == 'VerificationGlue.Tests'">
-    <VerificationGlueRewrite>false</VerificationGlueRewrite>
-  </PropertyGroup>
   <ItemGroup Condition="'$(IsSpecsProject)' == 'true' and '$(SpecsRunner)' == 'VerificationGlue.Tests'">
-    <CompilerVisibleProperty Include="VerificationGlueRewrite" />
     <!-- begin-snippet: migrate-from-xunit-keep-assert -->
     <PackageReference Include="xunit.v3.assert" />
     <!-- end-snippet -->

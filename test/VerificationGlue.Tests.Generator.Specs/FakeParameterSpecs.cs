@@ -170,7 +170,7 @@ public class FakeParameterSpecs
         """;
 
     private static readonly Lazy<Dictionary<string, Func<Task<IReadOnlyList<Exception>>>>> Loaded =
-        new(() => Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator()));
+        new(() => Registrations.Load(Tests, new MockGenerator(), new TestGenerator()));
 
     [VerifyTest]
     [Row("The_container_returns_the_fake")]
@@ -233,7 +233,6 @@ public class FakeParameterSpecs
                 }
             }
             """,
-            rewrite: false,
             new TestGenerator());
 
         var failure = Assert.Single(await Assert.Single(tests).Value());

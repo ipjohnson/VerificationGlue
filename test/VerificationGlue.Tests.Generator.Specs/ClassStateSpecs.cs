@@ -286,7 +286,7 @@ public class ClassStateSpecs
     private static Dictionary<string, string> GeneratedSources(string source)
     {
         var compilation = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
-        var result = GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGenerators(compilation).GetRunResult();
+        var result = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(compilation).GetRunResult();
         return result.Results.SelectMany(run => run.GeneratedSources).ToDictionary(generated => generated.HintName, generated => generated.SourceText.ToString());
     }
 }

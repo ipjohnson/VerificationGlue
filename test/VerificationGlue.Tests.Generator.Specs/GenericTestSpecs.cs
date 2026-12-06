@@ -47,7 +47,7 @@ public class GenericTestSpecs
     [VerifyTest]
     public async Task Each_closed_form_runs_with_its_own_type_arguments()
     {
-        var tests = Registrations.Load(Swap, rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Swap, new TestGenerator());
 
         Assert.Equal(4, tests.Count);
         foreach (var test in tests.Values)
@@ -145,7 +145,7 @@ public class GenericTestSpecs
     [VerifyTest]
     public async Task Each_closed_class_runs_the_generic_tests_with_its_type_arguments()
     {
-        var tests = Registrations.Load(Parsers, rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Parsers, new TestGenerator());
 
         Assert.Equal(6, tests.Count);
         foreach (var test in tests.Values)
@@ -184,7 +184,7 @@ public class GenericTestSpecs
     }
 
     private static IEnumerable<Microsoft.CodeAnalysis.SyntaxTree> Generate(string source) =>
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator())
+        GeneratorHarness.Driver(new TestGenerator())
             .RunGenerators(GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]))
             .GetRunResult().GeneratedTrees;
 

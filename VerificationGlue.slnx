@@ -2,7 +2,6 @@
   <Folder Name="/src/">
     <File Path="src/Shared.Generator/Shared.Generator.projitems" />
     <File Path="src/Shared.Generator/GeneratorVersion.cs" />
-    <File Path="src/Shared.Generator/VerifyRewriteRules.cs" />
     <Project Path="src/VerificationGlue.CodeFixes/VerificationGlue.CodeFixes.csproj" />
     <Project Path="src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <Project Path="src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
@@ -75,7 +74,6 @@
   <Folder Name="/test/">
     <Project Path="test/ColdBuild/ColdBuild.csproj" />
     <Project Path="test/ColdBuild.Specs/ColdBuild.Specs.csproj" />
-    <Project Path="test/Contract.Specs/Contract.Specs.csproj" />
     <Project Path="test/Docs.Specs/Docs.Specs.csproj" />
     <Project Path="test/Generator.Benchmarks/Generator.Benchmarks.csproj" />
     <Project Path="test/FluentAssertionsComparison/FluentAssertionsComparison.csproj" />

@@ -6,7 +6,7 @@
     { "prefix": "CHECK", "name": "Check" },
     { "prefix": "SCOPE", "name": "VerifyScope" },
     { "prefix": "THROWS", "name": "Throws and ThrowsAsync" },
-    { "prefix": "REWRITE", "name": "Tier 3 rewriting" },
+    { "prefix": "REWRITE", "name": "Because and WithMessage on a Verify result" },
     { "prefix": "MOCK", "name": "Mock behavior" },
     { "prefix": "SHAPE", "name": "Mock shapes and the shape sweep" },
     { "prefix": "PARAM", "name": "Test parameter resolution" },
@@ -18,10 +18,10 @@
   "decisions": [
     {
       "id": "CD-01",
-      "question": "What a failure message shows, and which exception surfaces, when formatting a captured value or an interpolated message hole throws or changes state.",
+      "question": "What a failure message shows, and which exception surfaces, when formatting an interpolated message hole throws or changes state.",
       "proposedOwner": "verification-glue.md",
       "approved": true,
-      "scenarios": ["VERIFY-013", "VERIFY-014"]
+      "scenarios": ["VERIFY-014"]
     },
     {
       "id": "CD-02",
@@ -117,13 +117,13 @@
     },
     {
       "id": "VERIFY-003",
-      "contract": "With the generator, a call outside a tier 3 copy gets no interceptor, and its failure gives the condition's source text, the file name and the line that the compiler passes.",
+      "contract": "With the generator, a call gets no interceptor, and its failure gives the condition's source text, the file name and the line that the compiler passes.",
       "source": "docs/guide/getting-started-verify.md#read-a-failure",
       "support": "supported",
       "dimensions": ["expression shape: each row of the table of replaced shapes", "execution path: library method with the generator"],
       "evidence": [
         "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Each_call_reports_its_text_file_and_line",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.No_call_gets_an_interceptor_with_tier_3_off_or_on",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.No_call_gets_an_interceptor",
         "test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#GeneratedCodeSpecs.No_interceptor_for_the_xunit_sample",
         "samples/VerifyInXunit/OrderTests.cs#OrderTests.A_failure_names_the_text_file_and_line"
       ]
@@ -143,11 +143,10 @@
       "contract": "A passing call neither throws nor formats its message, and the holes of an interpolated message run only when the condition is false.",
       "source": "docs/guide/getting-started-verify.md#write-checks",
       "support": "supported",
-      "dimensions": ["outcome: pass, failure", "execution path: generator absent, library method with the generator, tier 3 copy"],
+      "dimensions": ["outcome: pass, failure", "execution path: generator absent, library method with the generator"],
       "evidence": [
         "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Message_holes_run_only_on_failure",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Passing_calls_do_not_throw_or_format_the_message",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Message_holes_run_only_on_failure"
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Passing_calls_do_not_throw_or_format_the_message"
       ]
     },
     {
@@ -156,7 +155,7 @@
       "source": "docs/design/fluent-checks.md#what-verifycondition-keeps",
       "support": "supported",
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.An_interpolated_message_is_added",
+        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Each_call_reports_its_text_file_and_line",
         "test/Docs.Specs/MessagePageSpecs.cs#MessagePageSpecs.Every_message_on_the_page_matches_a_fresh_run"
       ]
     },
@@ -172,14 +171,13 @@
     },
     {
       "id": "VERIFY-008",
-      "contract": "Verify at tier 1 keeps C# evaluation: each part of the condition runs once, in order, with short-circuiting, and an exception from the condition propagates unchanged.",
+      "contract": "Verify keeps C# evaluation: each part of the condition runs once, in order, with short-circuiting, and an exception from the condition propagates unchanged.",
       "source": "docs/design/hardening.md#assertion-conformance",
       "support": "supported",
       "dimensions": ["expression shape", "values", "effects", "placement", "outcome: pass, failure, expression exception, cancellation"],
-      "constraints": "Tier 1 runs in the fixed-seed run with the generator on, and in the run with the generator off, which must match plain C# in everything but the tier.",
+      "constraints": "The fixed-seed run compiles the cases with the generator and compares each form with plain C#.",
       "evidence": [
         "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.A_fixed_seed_run_keeps_plain_CSharp_behavior",
-        "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.With_the_generator_off_every_case_that_requires_rewriting_fails",
         "test/Hardening.Specs/RegressionSpecs.cs#RegressionSpecs.A_regression_case_keeps_plain_CSharp_behavior"
       ]
     },
@@ -225,26 +223,15 @@
       ]
     },
     {
-      "id": "VERIFY-013",
-      "contract": "A captured value whose ToString throws or changes state still gives a failure that reports the original condition. The value shows a placeholder that names the formatting exception's type, and ToString runs once, on the failure path.",
-      "source": "docs/design/verification-glue.md#formatting-values",
-      "support": "supported",
-      "decision": "CD-01",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_captured_value_whose_ToString_throws_shows_a_placeholder"
-      ]
-    },
-    {
       "id": "VERIFY-014",
       "contract": "An interpolated message hole whose value throws while it is formatted does not hide the assertion failure. The hole shows a placeholder that names the formatting exception's type. A hole expression that throws surfaces its own exception, because C# evaluates it at the call site.",
       "source": "docs/design/verification-glue.md#surface",
       "support": "supported",
       "decision": "CD-01",
-      "dimensions": ["execution path: generator absent, tier 3 copy", "hole: plain, alignment, format, alignment and format"],
+      "dimensions": ["execution path: generator absent", "hole: plain, alignment, format, alignment and format"],
       "evidence": [
         "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.A_message_hole_whose_formatting_throws_shows_a_placeholder",
-        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.A_message_hole_whose_expression_throws_surfaces_its_own_exception",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_message_hole_whose_ToString_throws_shows_a_placeholder"
+        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.A_message_hole_whose_expression_throws_surfaces_its_own_exception"
       ]
     },
     {
@@ -292,16 +279,9 @@
       "support": "unsupported",
       "outcome": { "kind": "diagnostic", "detail": "VG0007 warns at the call. At run time Check throws at once, as with no scope." },
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0007_reports_Check_where_no_scope_can_be_open",
-        "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0007_does_not_report_Check_in_a_method"
+        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0007_reports_Check_where_no_scope_can_be_open",
+        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0007_does_not_report_Check_in_a_method"
       ]
-    },
-    {
-      "id": "CHECK-005",
-      "contract": "In a method that tier 3 rewrites, each failed Check lists its values.",
-      "source": "docs/design/fluent-checks.md#soft-checks-in-a-scope",
-      "support": "supported",
-      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Check_failures_are_reported_when_the_scope_ends"]
     },
     {
       "id": "CHECK-006",
@@ -484,239 +464,14 @@
       ]
     },
     {
-      "id": "THROWS-007",
-      "contract": "Throws in a method that tier 3 rewrites gives its tier 1 message, with the path from the project directory.",
-      "source": "docs/guide/tiers.md#what-tier-3-does",
-      "support": "supported",
-      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Throws_in_a_copy_reports_its_text_file_and_line"]
-    },
-    {
-      "id": "REWRITE-001",
-      "contract": "An eligible [Verify] method gets a __Verified copy, and each direct call, including an extension call, runs the copy.",
-      "source": "docs/guide/tiers.md#what-tier-3-does",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_direct_call_to_a_Verify_method_is_sent_to_its_copy",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_direct_call_to_an_extension_method_is_sent_to_its_copy",
-        "test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#GeneratedCodeSpecs.Rewritten_method_for_the_messages_sample",
-        "test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#GeneratedCodeSpecs.Redirects_for_the_messages_sample"
-      ]
-    },
-    {
-      "id": "REWRITE-002",
-      "contract": "A call to an eligible method from inside another copy calls the copy.",
-      "source": "docs/guide/tiers.md#when-the-copy-runs",
-      "support": "supported",
-      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_copy_to_a_Verify_method_calls_its_copy"]
-    },
-    {
-      "id": "REWRITE-003",
-      "contract": "In the copy each part of the condition runs once, in the original order, and nothing runs a second time to build the message.",
-      "source": "docs/guide/tiers.md#what-tier-3-does",
-      "support": "supported",
-      "dimensions": ["expression shape", "effects", "placement"],
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_1_each_part_runs_once_in_the_original_order",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_1_a_getter_that_throws_on_a_second_read_is_read_once",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_8_property_pattern_members_are_not_read_again_and_skipped_members_stay_unevaluated",
-        "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.A_fixed_seed_run_keeps_plain_CSharp_behavior",
-        "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.With_tier_3_off_every_case_that_expects_tier_3_fails",
-        "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.A_mismatch_shrinks_to_a_minimal_expression_and_prints_its_replay_command",
-        "test/Hardening.Specs/RegressionSpecs.cs#RegressionSpecs.A_regression_case_keeps_plain_CSharp_behavior"
-      ]
-    },
-    {
-      "id": "REWRITE-004",
-      "contract": "A passing check in the copy does not allocate, and constants and literals are not captured.",
-      "source": "docs/design/verification-glue.md",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_2_a_passing_check_does_not_allocate",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_3_constants_and_literals_are_not_captured"
-      ]
-    },
-    {
-      "id": "REWRITE-005",
-      "contract": "Rewriting keeps statement structure: an embedded statement gets braces, an out variable stays in scope after the call, and an await stays in the condition.",
-      "source": "docs/design/verification-glue.md",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_6_an_embedded_statement_is_wrapped_in_braces",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_6_an_out_variable_stays_in_scope_after_the_call",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_7_await_stays_in_the_condition"
-      ]
-    },
-    {
-      "id": "REWRITE-006",
-      "contract": "A part on the side of &&, ||, ?: or ?? that did not run is not evaluated and shows <not evaluated>.",
-      "source": "docs/guide/tiers.md#values-that-are-not-captured",
-      "support": "supported",
-      "dimensions": ["expression shape: &&, ||, ?:, ??"],
-      "evidence": [
-        "test/Docs.Specs/MessagePageSpecs.cs#MessagePageSpecs.Every_message_on_the_page_matches_a_fresh_run",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_5_the_skipped_side_is_not_evaluated",
-        "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.A_fixed_seed_run_keeps_plain_CSharp_behavior"
-      ]
-    },
-    {
-      "id": "REWRITE-007",
-      "contract": "A ref struct value, a pointer, or the receiver of a call on a mutable struct is not captured.",
-      "source": "docs/guide/tiers.md#values-that-are-not-captured",
-      "support": "unsupported",
-      "outcome": { "kind": "fallback", "detail": "The message shows <unavailable> for the part, and VG0006 reports it as information." },
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_9_a_ref_struct_is_not_captured",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_9_a_pointer_is_not_captured",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_10_a_mutable_struct_receiver_is_not_copied",
-        "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0006_reports_a_part_that_cannot_be_captured"
-      ]
-    },
-    {
-      "id": "REWRITE-008",
-      "contract": "A part whose type has no name is declared from the part, and one that declares a variable is reported as text only.",
-      "source": "docs/design/verification-glue.md",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_11_a_part_whose_type_has_no_name_is_declared_from_the_part",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Rule_11_a_part_with_no_type_name_that_declares_a_variable_is_text_only"
-      ]
-    },
-    {
-      "id": "REWRITE-009",
-      "contract": "A failure in the copy lists the captured values, and Because adds its reason.",
-      "source": "docs/guide/tiers.md#get-values-with-tier-3",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_failure_lists_the_captured_values",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Because_adds_its_reason"
-      ]
-    },
-    {
       "id": "REWRITE-010",
-      "contract": ".Because or .WithMessage after a Verify that tier 3 does not rewrite never runs.",
+      "contract": ".Because or .WithMessage on the result of Verify never runs.",
       "source": "docs/diagnostics/VG0001.md",
       "support": "unsupported",
       "outcome": { "kind": "diagnostic", "detail": "VG0001 warns at the chained call. The failure message has no reason." },
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0001_reports_Because_outside_a_rewritten_statement",
-        "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0001_does_not_report_Because_in_a_rewritten_statement"
-      ]
-    },
-    {
-      "id": "REWRITE-011",
-      "contract": "A [Verify] method in a type that is not partial is not rewritten.",
-      "source": "docs/diagnostics/VG0005.md",
-      "support": "unsupported",
-      "outcome": { "kind": "diagnostic", "detail": "VG0005 warns, with a code fix that makes each containing type partial. The method keeps tier 1 messages." },
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0005_reports_a_Verify_method_in_a_type_that_is_not_partial",
-        "test/VerificationGlue.Generator.Specs/MakePartialCodeFixSpecs.cs#MakePartialCodeFixSpecs.The_fix_adds_partial_to_a_type_with_no_modifiers",
-        "test/VerificationGlue.Generator.Specs/MakePartialCodeFixSpecs.cs#MakePartialCodeFixSpecs.The_fix_for_VG0005_makes_every_containing_type_partial"
-      ]
-    },
-    {
-      "id": "REWRITE-012",
-      "contract": "A [Verify] method whose file declares a file type is not rewritten.",
-      "source": "docs/diagnostics/VG0008.md",
-      "support": "unsupported",
-      "outcome": { "kind": "diagnostic", "detail": "VG0008 warns. The method keeps tier 1 messages." },
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteAnalyzerSpecs.cs#RewriteAnalyzerSpecs.VG0008_reports_a_Verify_method_whose_file_declares_a_file_type",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_method_whose_file_declares_a_file_type_is_not_rewritten"
-      ]
-    },
-    {
-      "id": "REWRITE-013",
-      "contract": "A [Verify] method with syntax errors is not copied.",
-      "source": "docs/guide/tiers.md#when-a-method-gets-tier-3",
-      "support": "unsupported",
-      "outcome": { "kind": "fallback", "detail": "No copy is written and the method keeps tier 1 messages. Other generators see WillRewrite as false." },
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_method_with_syntax_errors_is_not_copied",
-        "test/Contract.Specs/WillRewriteContractSpecs.cs#WillRewriteContractSpecs.A_test_with_syntax_errors_is_neither_copied_nor_called_through_a_copy"
-      ]
-    },
-    {
-      "id": "REWRITE-014",
-      "contract": "A [Verify] method that is generic, virtual, abstract, override or extern, returns by reference, is an instance method of a struct, has #if directives, sits in a generic, private or protected type, or uses a private nested, pointer or dynamic type in its signature is not rewritten.",
-      "source": "docs/guide/tiers.md#when-a-method-gets-tier-3",
-      "support": "unsupported",
-      "outcome": { "kind": "fallback", "detail": "No copy is written, no diagnostic is reported, and the method keeps tier 1 messages." },
-      "dimensions": ["member shape: each eligibility rule"],
-      "evidence": ["test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_method_that_breaks_an_eligibility_rule_is_not_rewritten"]
-    },
-    {
-      "id": "REWRITE-015",
-      "contract": "A Verify or Check inside a lambda or a local function in a copy gives a tier 1 message.",
-      "source": "docs/guide/tiers.md#when-a-method-gets-tier-3",
-      "support": "unsupported",
-      "outcome": { "kind": "fallback", "detail": "The call gives its text, the path from the project directory and the line, with no values." },
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_lambda_reports_its_text_file_and_line",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_call_in_a_local_function_reports_its_text_file_and_line"
-      ]
-    },
-    {
-      "id": "REWRITE-016",
-      "contract": "The original method still gives tier 1 messages, so a framework that calls a [Verify] test through reflection gets tier 1.",
-      "source": "docs/guide/tiers.md#when-the-copy-runs",
-      "support": "supported",
-      "dimensions": ["framework: xunit, NUnit, MSTest, TUnit"],
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.The_original_method_still_reports_its_text_file_and_line"
-      ]
-    },
-    {
-      "id": "REWRITE-017",
-      "contract": "The copy maps to the original file and line, passes the original name to CallerMemberName, and binds with the using aliases and extension methods of its file.",
-      "source": "docs/guide/tiers.md#what-tier-3-does",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.The_rewritten_check_maps_to_its_original_line",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_copied_call_passes_the_original_name_to_CallerMemberName",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_copy_binds_with_the_using_aliases_of_its_file",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_copy_calls_extension_methods_of_its_file"
-      ]
-    },
-    {
-      "id": "REWRITE-018",
-      "contract": "With VerificationGlueRewrite set to false, no copy, redirect or check interceptor is written.",
-      "source": "docs/guide/tiers.md#turn-tier-3-off",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.With_rewriting_off_no_copy_redirect_or_interceptor_is_written",
-        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.With_the_property_false_an_eligible_method_gets_no_copy_and_a_failure_gives_no_values"
-      ]
-    },
-    {
-      "id": "REWRITE-019",
-      "contract": "Other generators see WillRewrite true exactly when a copy exists, and each runner call binds and runs.",
-      "source": "docs/design/verification-glue.md",
-      "support": "supported",
-      "evidence": [
-        "test/Contract.Specs/WillRewriteContractSpecs.cs#WillRewriteContractSpecs.A_copy_exists_exactly_when_rewriting_is_on_and_WillRewrite_is_true",
-        "test/Contract.Specs/WillRewriteContractSpecs.cs#WillRewriteContractSpecs.Every_runner_call_binds_and_runs"
-      ]
-    },
-    {
-      "id": "REWRITE-020",
-      "contract": "A [VerifyTest] method runs its copy, because the runner calls it directly and only when WillRewrite is true.",
-      "source": "docs/guide/tiers.md#when-the-copy-runs",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Each_registration_calls_the_copy_only_when_WillRewrite_is_true",
-        "test/VerificationGlue.Tests.Specs/RunnerSpecs.cs#RunnerSpecs.Calls_the_rewritten_copy_when_WillRewrite_is_true",
-        "test/VerificationGlue.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.A_VerifyEquivalent_call_in_a_method_the_runner_calls_through_its_copy_gets_no_interceptor"
-      ]
-    },
-    {
-      "id": "REWRITE-021",
-      "contract": "Tier 3 is on unless VerificationGlueRewrite is false, so a project that sets nothing gets a copy of each eligible method and values from a failed Verify.",
-      "source": "docs/guide/tiers.md#the-tiers",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs#RewriteDefaultSpecs.Without_the_property_an_eligible_method_gets_a_copy_and_a_failure_lists_values",
-        "test/VerificationGlue.Tests.Generator.Specs/RewriteSpecs.cs#RewriteSpecs.Without_the_property_each_registration_calls_the_copy_as_with_true"
+        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0001_reports_Because_or_WithMessage_on_the_result_of_Verify",
+        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0001_does_not_report_Because_on_a_stored_result"
       ]
     },
     {
@@ -1011,12 +766,11 @@
     },
     {
       "id": "MOCK-028",
-      "contract": "Calls() counts the matching calls, and a failed Verify on the count lists up to 10 calls the member received.",
+      "contract": "Calls() counts the matching calls, and the text of the count lists up to 10 calls the member received.",
       "source": "docs/guide/choose-a-setup-style.md#the-typed-surface",
       "support": "supported",
       "evidence": [
         "test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs#TypedSurface.Calls_counts_the_matching_calls",
-        "test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs#TypedSurface.A_failed_Verify_lists_the_calls_the_member_received",
         "test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs#TypedSurface.The_call_count_lists_up_to_10_calls_to_the_member"
       ]
     },
@@ -2038,13 +1792,13 @@
     },
     {
       "id": "MIX-001",
-      "contract": "An awaited mock result inside a rewritten assertion with short-circuiting is called once, and skipped branches stay skipped.",
+      "contract": "An awaited mock result inside a Verify condition with short-circuiting is called once, and skipped branches stay skipped.",
       "source": "docs/design/hardening.md#interaction-coverage",
       "support": "supported",
       "dimensions": ["operator: &&, ||, ?:", "result: Task<int> and ValueTask<int>", "outcome: pass and failure"],
       "evidence": [
         "test/Hardening.Specs/Interactions/AwaitedMockResultSpecs.cs#AwaitedMockResultSpecs.A_passing_assertion_calls_the_awaited_member_once_and_skips_the_other_branch",
-        "test/Hardening.Specs/Interactions/AwaitedMockResultSpecs.cs#AwaitedMockResultSpecs.A_failing_assertion_reports_the_awaited_value_without_calling_the_member_again"
+        "test/Hardening.Specs/Interactions/AwaitedMockResultSpecs.cs#AwaitedMockResultSpecs.A_failing_assertion_names_the_condition_without_calling_the_member_again"
       ]
     },
     {
@@ -2096,7 +1850,7 @@
     },
     {
       "id": "MIX-006",
-      "contract": "A packed consumer with rewriting and Native AOT generates and runs in the supported configuration.",
+      "contract": "A packed consumer with the generators and Native AOT generates and runs in the supported configuration.",
       "source": "docs/design/hardening.md#interaction-coverage",
       "support": "supported",
       "constraints": "linux-x64 only, as for PKG-002.",
