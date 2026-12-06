@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -10,6 +10,7 @@ public partial class CombinedValueTests
     public void Converts([Values(1, 100)] int amount, [Values("EUR", "USD")] string currency, TestContext context)
     {
         Log.Write($"Converts({amount}, {currency}) ran");
-        Verify(amount > 0 && context.DisplayName.Contains(currency, StringComparison.Ordinal));
+        amount.Should().BePositive();
+        context.DisplayName.Should().Contain(currency);
     }
 }

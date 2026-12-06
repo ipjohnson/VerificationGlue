@@ -239,10 +239,14 @@ public partial class ShippingTests
     [VerifyTest]
     [Row(1, "standard")]
     [Row(5, "express")]
-    public void Ships(int days, string speed) => Verify(days > 0 && speed.Length > 0);
+    public void Ships(int days, string speed)
+    {
+        days.Should().BeGreaterThan(0);
+        speed.Length.Should().BeGreaterThan(0);
+    }
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L151-L160' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter-usage' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L151-L164' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-name-formatter-usage' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The two rows show as `Ships 1 / "standard"` and `Ships 5 / "express"`. Without the attribute, `DefaultNameFormatter` writes `Ships(days: 1, speed: "standard")`.
@@ -296,7 +300,7 @@ public sealed class ShardScheduler : ITestScheduler
     }
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L123-L143' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L128-L148' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Tests are ordered by UID, so every machine computes the same split. `test/VerificationGlue.Tests.Specs/SchedulerSpecs.cs` runs the sample with `VG_SHARD` set to `0/2` and `1/2`, and checks that each test runs on exactly one of them.

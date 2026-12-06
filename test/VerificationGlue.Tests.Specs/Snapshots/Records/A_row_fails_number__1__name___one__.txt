@@ -1,7 +1,9 @@
 FAILED  A_row_fails(number: 1, name: "one")
-  check     Verify(number == 2)
+  check     number.Should().Be(2)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:66
-  detail    number → 1
+  actual    number = 1
+  expected  2
+  detail    1 less than expected
   params    number = 1
             name = "one"
   rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.A_row_fails(System.Int32,System.String)#row(System.Int32:1,System.String:\"one\")"

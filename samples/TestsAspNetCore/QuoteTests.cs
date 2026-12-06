@@ -2,9 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Extensions.Time.Testing;
 using ShopApi;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsAspNetCore;
 
@@ -20,7 +20,7 @@ public partial class QuoteTests
         time.Advance(TimeSpan.FromMinutes(31));
 
         var response = await client.PostAsJsonAsync("/orders/from-quote", new AcceptQuote(quote!.Id));
-        Verify(response.StatusCode == HttpStatusCode.Gone);
+        response.StatusCode.Should().Be(HttpStatusCode.Gone);
     }
 
     [VerifyTest]
@@ -31,7 +31,7 @@ public partial class QuoteTests
         time.Advance(TimeSpan.FromMinutes(29));
 
         var response = await client.PostAsJsonAsync("/orders/from-quote", new AcceptQuote(quote!.Id));
-        Verify(response.StatusCode == HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }
 #endregion
@@ -47,7 +47,7 @@ public partial class QuoteDateTests
 
         var quote = await (await client.PostAsync("/quotes", null)).Content.ReadFromJsonAsync<Quote>();
 
-        Verify(quote!.Expires == new DateTimeOffset(2026, 12, 25, 0, 15, 0, TimeSpan.Zero));
+        quote!.Expires.Should().Be(new DateTimeOffset(2026, 12, 25, 0, 15, 0, TimeSpan.Zero));
     }
 }
 #endregion
@@ -61,7 +61,7 @@ public partial class ClockLimitTests
     {
         time.SetUtcNow(new DateTimeOffset(2100, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
-        Verify(DateTime.UtcNow.Year < 2100);
+        DateTime.UtcNow.Year.Should().BeLessThan(2100);
     }
 }
 #endregion

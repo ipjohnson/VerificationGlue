@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.DependencyInjection;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsSkipping;
 
@@ -45,6 +45,6 @@ public partial class ImageTests
     [VerifyTest]
     [SkipWhen<NoDockerDaemon>]
     public async Task Pulls_an_image(ImageStore store, CancellationToken cancellationToken) =>
-        Verify(await store.PullAsync("alpine", cancellationToken) == "alpine");
+        (await store.PullAsync("alpine", cancellationToken)).Should().Be("alpine");
 }
 #endregion

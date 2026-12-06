@@ -1,6 +1,6 @@
 using Checkout;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace MigrateFromXunit;
 
@@ -14,7 +14,7 @@ public abstract partial class DiscountContract
     [VerifyTest]
     public void Discounts_a_total_of_100()
     {
-        Verify(Pricing.Discounted(100, Code) == Expected);
+        Pricing.Discounted(100, Code).Should().Be(Expected);
     }
 }
 

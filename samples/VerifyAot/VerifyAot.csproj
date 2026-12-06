@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Built by eng/pack-and-consume.sh against the packed packages in a local feed. It publishes with
-    Native AOT and warnings as errors, then runs. Each Verify in Program.cs checks a message, so the
+    Native AOT and warnings as errors, then runs. Each check in Program.cs compares a message, so the
     run fails when a message lacks its shape, file or line.
   -->
   <PropertyGroup>

@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
-using static VerificationGlue.VerifySyntax;
 
 namespace MocksGuide;
 
@@ -19,9 +19,9 @@ public class Delegates
         format(1).Returns("one");
         format(Arg.Is<int>(n => n > 100)).Returns("many");
 
-        Verify(format(1) == "one");
-        Verify(format(250) == "many");
-        Verify(format(2) == "");
+        format(1).Should().Be("one");
+        format(250).Should().Be("many");
+        format(2).Should().Be("");
         #endregion
     }
 
@@ -50,8 +50,9 @@ public class Delegates
             return true;
         });
 
-        Verify(tryRead("pear", out var price) && price == 4m);
-        Verify(!tryRead("plum", out _));
+        tryRead("pear", out var price).Should().BeTrue();
+        price.Should().Be(4m);
+        tryRead("plum", out _).Should().BeFalse();
         tryRead.Received(1)("pear", out Arg.Any<decimal>());
         #endregion
     }
@@ -64,8 +65,8 @@ public class Delegates
         #region mocks-delegate-typed
         format.Setup().Invoke(Arg<int>.Is(n => n < 0)).Returns("negative");
 
-        Verify(format(-3) == "negative");
-        Verify(format.Calls().Invoke(Arg<int>.Any()) == 1);
+        format(-3).Should().Be("negative");
+        format.Calls().Invoke(Arg<int>.Any()).Count.Should().Be(1);
         #endregion
     }
 

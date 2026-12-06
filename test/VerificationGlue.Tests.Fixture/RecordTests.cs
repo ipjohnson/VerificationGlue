@@ -1,7 +1,7 @@
 using FixtureLedger;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -17,15 +17,15 @@ public partial class RecordTests
     {
         rates.RateOf("EUR").Returns(2m);
         var total = ledger.Convert(10, "EUR") + ledger.Convert(5, "USD");
-        Verify(total == 30, "the rates add up");
+        total.Should().Be(30, "the rates add up");
     }
 
     [VerifyTest]
     public void Two_checks_fail()
     {
         var total = 20;
-        Check(total == 30);
-        Check(total > 25);
+        total.Should().Be(30);
+        total.Should().BeGreaterThan(25);
     }
 
     [VerifyTest]
@@ -36,7 +36,7 @@ public partial class RecordTests
     {
         rates.RateOfAsync("EUR").Returns(Task.FromResult(3m));
         var total = await ledger.ConvertAsync(10, "EUR");
-        Verify(total == 20);
+        total.Should().Be(20);
     }
 
     [VerifyTest]
@@ -46,7 +46,7 @@ public partial class RecordTests
     public void A_fake_replaced_the_time([Fake<TimeProvider>] ManualTime time)
     {
         time.Advance(TimeSpan.FromDays(1));
-        Verify(time.GetUtcNow().Day == 1);
+        time.GetUtcNow().Day.Should().Be(1);
     }
 
     [VerifyTest]
@@ -58,19 +58,19 @@ public partial class RecordTests
         }
 
         ledger.Post(1);
-        Verify(rates is null);
+        rates.Should().BeNull();
     }
 
     [VerifyTest]
     [Row(1, "one")]
-    public void A_row_fails(int number, string name) => Verify(number == 2);
+    public void A_row_fails(int number, string name) => number.Should().Be(2);
 
     [VerifyTest]
     [Retry(1)]
     public void Fails_each_attempt()
     {
         var count = 1;
-        Verify(count == 2);
+        count.Should().Be(2);
     }
 
     [VerifyTest]
@@ -78,12 +78,12 @@ public partial class RecordTests
     {
         for (var i = 1; i <= 6; i++)
         {
-            Check(i == 0, $"check {i}");
+            i.Should().Be(0, $"check {i}");
         }
     }
 
     [VerifyTest]
-    public void Throws_deep_in_a_helper() => Verify(Depth.Down(12) == 0);
+    public void Throws_deep_in_a_helper() => Depth.Down(12).Should().Be(0);
 
     [VerifyTest]
     public void Fills_the_line_limit([Mock] IRates rates)
@@ -91,7 +91,7 @@ public partial class RecordTests
         var reason = string.Join("\n", Enumerable.Range(1, 30).Select(line => "line " + line));
         for (var i = 1; i <= 5; i++)
         {
-            Check(i == 0, reason);
+            i.Should().Be(0, reason);
         }
     }
 }

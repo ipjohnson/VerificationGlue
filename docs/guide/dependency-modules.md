@@ -53,8 +53,8 @@ public partial class CheckoutTests
 
         var order = sut.Create(quantity: 3, price: 4);
 
-        Verify(order.Created == new DateTime(2026, 12, 1, 10, 0, 0));
-        Verify(store.Orders.Contains(order));
+        order.Created.Should().Be(new DateTime(2026, 12, 1, 10, 0, 0));
+        store.Orders.Should().Contain(order);
     }
 }
 ```
@@ -111,20 +111,20 @@ public partial class TakesNothingTests
     [VerifyTest]
     public void Builds_no_container(TestContext context)
     {
-        Verify(context.Services is null);
+        context.Services.Should().BeNull();
     }
 
     [VerifyTest]
     public void A_service_parameter_keeps_the_container(IServiceProvider services)
     {
-        Verify(services.GetService(typeof(IOrderStore)) is not null);
+        services.GetService(typeof(IOrderStore)).Should().NotBeNull();
     }
 
     [VerifyTest]
     [SutModule]
     public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
     {
-        Verify(context.Services?.GetService(typeof(IOrderStore)) is not null);
+        (context.Services?.GetService(typeof(IOrderStore))).Should().NotBeNull();
     }
 }
 ```
@@ -146,15 +146,15 @@ public partial class OrderTotalTests
     [VerifyTest]
     public void Multiplies_the_price_by_the_quantity(OrderService sut)
     {
-        Verify(sut.Create(quantity: 3, price: 7).Total == 21);
+        sut.Create(quantity: 3, price: 7).Total.Should().Be(21);
     }
 
     [VerifyTest]
     [MailModule("smtp.example.com", 25)]
     public void Loads_the_module_attributes_in_scope_with_it(OrderService sut, MailSettings settings)
     {
-        Verify(sut.Create(quantity: 1, price: 1).Total == 1);
-        Verify(settings.Host == "smtp.example.com");
+        sut.Create(quantity: 1, price: 1).Total.Should().Be(1);
+        settings.Host.Should().Be("smtp.example.com");
     }
 }
 ```
@@ -185,7 +185,7 @@ public partial class NamedModuleTests
     {
         sut.Create(quantity: 1, price: 2);
 
-        Verify(store.Orders.Count == 1);
+        store.Orders.Should().HaveCount(1);
     }
 
     [VerifyTest]
@@ -194,7 +194,7 @@ public partial class NamedModuleTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17, 18, 5, 0));
 
-        Verify(printer.Print(3) == "3 at 18:05");
+        printer.Print(3).Should().Be("3 at 18:05");
     }
 }
 ```
@@ -238,14 +238,14 @@ public partial class RuntimeModeTests
     {
         clock.Now.Returns(new DateTime(2026, 12, 2));
 
-        Verify(sut.Create(quantity: 1, price: 5).Created == new DateTime(2026, 12, 2));
+        sut.Create(quantity: 1, price: 5).Created.Should().Be(new DateTime(2026, 12, 2));
     }
 
     [VerifyTest]
     [MailModule("smtp.example.com", 587, Sender = "orders@example.com")]
     public void A_method_module_gets_its_arguments(MailSettings settings)
     {
-        Verify(settings == new MailSettings("smtp.example.com", 587, "orders@example.com"));
+        settings.Should().Be(new MailSettings("smtp.example.com", 587, "orders@example.com"));
     }
 }
 ```
@@ -270,7 +270,7 @@ public partial class TestExportTests
     [VerifyTest]
     public void The_export_replaces_the_module_service(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 2).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 2).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 
     [VerifyTest]
@@ -278,7 +278,7 @@ public partial class TestExportTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 28));
 
-        Verify(sut.Create(quantity: 1, price: 2).Created == new DateTime(2026, 11, 28));
+        sut.Create(quantity: 1, price: 2).Created.Should().Be(new DateTime(2026, 11, 28));
     }
 }
 ```
@@ -295,8 +295,8 @@ DependencyModules' generator reports DM0021 when a `[Mock]` parameter and a `[Te
 [VerifyTest]
 public void Builds_an_unregistered_class([InjectValues("wholesale")] Quote quote)
 {
-    Verify(quote.Customer == "wholesale");
-    Verify(quote.Clock is SystemClock);
+    quote.Customer.Should().Be("wholesale");
+    quote.Clock.Should().BeOfType<SystemClock>();
 }
 ```
 <sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L42-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-inject-values' title='Start of snippet'>anchor</a></sup>
@@ -312,10 +312,10 @@ public void A_keyed_mock_reaches_the_service([Mock][FromKeyedServices("eu")] ICl
 {
     clock.Now.Returns(new DateTime(2026, 11, 28, 7, 0, 0));
 
-    Verify(regional.Now == new DateTime(2026, 11, 28, 7, 0, 0));
+    regional.Now.Should().Be(new DateTime(2026, 11, 28, 7, 0, 0));
 }
 ```
-<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L98-L106' title='Snippet source file'>snippet source</a> | <a href='#snippet-keyed-mock' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L104-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-keyed-mock' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 An `ITestServiceSetupAttribute`, an `ITestStartupAttribute`, an `IServiceProviderBuilderAttribute` and a parameter's `ITestParameterValueProvider` apply as they do under `DependencyModules.xUnit`. A test method parameter that is an unregistered class is built from the container, as it is under `DependencyModules.xUnit`. A test class constructor parameter gets a registered service or a mock only. Its DependencyModules parameter attributes, such as `[InjectValues]`, do not run.
@@ -338,8 +338,11 @@ public partial class SharedStoreTests
         clock.Now.Returns(new DateTime(2026, 11, 28, 9, 0, 0));
         Stores.Add(store);
 
-        Verify(sut.Create(quantity: 1, price: 3).Created == new DateTime(2026, 11, 28, 9, 0, 0));
-        Verify(Stores.All(seen => ReferenceEquals(seen, store)));
+        sut.Create(quantity: 1, price: 3).Created.Should().Be(new DateTime(2026, 11, 28, 9, 0, 0));
+        foreach (var seen in Stores)
+        {
+            seen.Should().BeSameAs(store);
+        }
     }
 
     [VerifyTest]
@@ -348,12 +351,15 @@ public partial class SharedStoreTests
         clock.Now.Returns(new DateTime(2026, 11, 28, 18, 0, 0));
         Stores.Add(store);
 
-        Verify(sut.Create(quantity: 2, price: 3).Created == new DateTime(2026, 11, 28, 18, 0, 0));
-        Verify(Stores.All(seen => ReferenceEquals(seen, store)));
+        sut.Create(quantity: 2, price: 3).Created.Should().Be(new DateTime(2026, 11, 28, 18, 0, 0));
+        foreach (var seen in Stores)
+        {
+            seen.Should().BeSameAs(store);
+        }
     }
 }
 ```
-<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L52-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-shared-module-container' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDependencyModules/TestingAttributeTests.cs#L52-L84' title='Snippet source file'>snippet source</a> | <a href='#snippet-shared-module-container' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A parameter without `[Shared]` gets the child's own instance. `Scope = ContainerScope.Assembly` shares one container across the assembly. `[TestExport(Shared = true)]` on the class or the assembly shares the exported service the same way. A module whose constructor needs arguments takes them from its attribute on the scope that owns the container: the class or the assembly for `Scope = ContainerScope.Class`, the assembly for `Scope = ContainerScope.Assembly`.
@@ -406,15 +412,15 @@ public partial class NotifierTests
     [VerifyTest]
     public void The_class_environment_registers_the_gated_service(INotifier notifier, IModuleEnvironment environment)
     {
-        Verify(notifier is CapturingNotifier);
-        Verify(environment.EnvironmentName == "Mailcatcher");
+        notifier.Should().BeOfType<CapturingNotifier>();
+        environment.EnvironmentName.Should().Be("Mailcatcher");
     }
 
     [VerifyTest]
     [TestEnvironment("Production")]
     public void The_method_environment_wins(INotifier notifier)
     {
-        Verify(notifier is EmailNotifier);
+        notifier.Should().BeOfType<EmailNotifier>();
     }
 }
 ```
@@ -435,8 +441,8 @@ public partial class SharedNotifierTests
     [VerifyTest]
     public void A_shared_service_comes_from_the_default_environment([Shared] INotifier notifier, IModuleEnvironment environment)
     {
-        Verify(notifier is EmailNotifier);
-        Verify(environment.EnvironmentName == "Mailcatcher");
+        notifier.Should().BeOfType<EmailNotifier>();
+        environment.EnvironmentName.Should().Be("Mailcatcher");
     }
 }
 ```
@@ -458,9 +464,9 @@ public partial class CurrentTestTests
     [VerifyTest]
     public void CurrentTest_answers_for_the_running_test(TestContext context)
     {
-        Verify(ReferenceEquals(CurrentTest.Key, context));
-        Verify(CurrentTest.DisplayName == context.DisplayName);
-        Verify(CurrentTest.TryWriteLine("This line is in the output of the test."));
+        CurrentTest.Key.Should().BeSameAs(context);
+        CurrentTest.DisplayName.Should().Be(context.DisplayName);
+        CurrentTest.TryWriteLine("This line is in the output of the test.").Should().BeTrue();
     }
 }
 ```
@@ -499,7 +505,7 @@ public partial class StartupTests
     [RecordStartup]
     public void A_startup_attribute_sees_the_running_test(StartupRecord record, TestContext context)
     {
-        Verify(record.DisplayName == context.DisplayName);
+        record.DisplayName.Should().Be(context.DisplayName);
     }
 }
 ```
@@ -520,7 +526,7 @@ public void A_module_service_receives_the_mock(
 {
     clock.Now.Returns(new DateTime(2026, 11, 28, 8, 0, 0));
 
-    Verify(sut.Create(quantity: 2, price: 5).Created == new DateTime(2026, 11, 28, 8, 0, 0));
+    sut.Create(quantity: 2, price: 5).Created.Should().Be(new DateTime(2026, 11, 28, 8, 0, 0));
 }
 ```
 <sup><a href='/samples/TestsDependencyModules/DependencyModulesMockTests.cs#L24-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-dependency-modules-mock-parameter' title='Start of snippet'>anchor</a></sup>
@@ -579,8 +585,8 @@ public partial class MockSupportTests
 
         var clock = (IClock)arguments[0]!;
         clock.Now.Returns(new DateTime(2026, 11, 30));
-        Verify(clock is IMock);
-        Verify(((OrderService)arguments[1]!).Create(quantity: 1, price: 2).Created == new DateTime(2026, 11, 30));
+        clock.Should().BeAssignableTo<IMock>();
+        ((OrderService)arguments[1]!).Create(quantity: 1, price: 2).Created.Should().Be(new DateTime(2026, 11, 30));
     }
 }
 ```

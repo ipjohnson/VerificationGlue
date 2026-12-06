@@ -1,4 +1,5 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 namespace VerificationGlue.Specs;
@@ -40,13 +41,13 @@ public class CheckFailureSpecs
     public void A_scope_holds_each_failed_check_in_order_and_no_check_of_its_own()
     {
         var scope = VerifyScope.Begin();
-        Check(1 == 2, file: "/src/Tests/A.cs", line: 1);
-        Check(3 == 4, file: "/src/Tests/A.cs", line: 2);
+        1.Should(file: "/src/Tests/A.cs", line: 1).Be(2);
+        3.Should(file: "/src/Tests/A.cs", line: 2).Be(4);
 
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
 
         Assert.Null(failure.Check);
-        Assert.Equal(["Check(1 == 2)", "Check(3 == 4)"], failure.Failures.Select(inner => inner.Check!.Text));
+        Assert.Equal(["1.Should().Be(2)", "3.Should().Be(4)"], failure.Failures.Select(inner => inner.Check!.Text));
     }
 
     [VerifyTest]

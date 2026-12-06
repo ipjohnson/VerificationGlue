@@ -128,8 +128,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(response.IsSuccessStatusCode);
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        response.IsSuccessStatusCode.Should().BeTrue();
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
 }
 ```
@@ -153,7 +153,7 @@ public partial class ClockTests
 
         var now = await client.GetFromJsonAsync<DateTime>("/clock");
 
-        Verify(now == new DateTime(2030, 1, 2));
+        now.Should().Be(new DateTime(2030, 1, 2));
     }
 }
 ```
@@ -175,7 +175,7 @@ public partial class StoreTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(3));
 
-        Verify(store.Orders is [{ Id: 1, Quantity: 3 }]);
+        store.Orders.Select(order => (order.Id, order.Quantity)).Should().Equal([(1, 3)]);
     }
 
     [VerifyTest]
@@ -183,7 +183,7 @@ public partial class StoreTests
     {
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is { Length: 0 });
+        orders.Should().BeEmpty();
     }
 }
 ```

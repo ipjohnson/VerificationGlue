@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
-using static VerificationGlue.VerifySyntax;
 
 namespace MocksGuide;
 
@@ -15,9 +15,9 @@ public class Matchers
         calc.Add(Arg.Any<int>(), Arg.Is<int>(x => x > 10)).Returns(-1);
         calc.Add(Arg.Is(7), 7).Returns(49);
 
-        Verify(calc.Add(3, 11) == -1);
-        Verify(calc.Add(3, 10) == 0);
-        Verify(calc.Add(7, 7) == 49);
+        calc.Add(3, 11).Should().Be(-1);
+        calc.Add(3, 10).Should().Be(0);
+        calc.Add(7, 7).Should().Be(49);
         #endregion
     }
 
@@ -29,8 +29,8 @@ public class Matchers
         #region mocks-matchers-position
         calc.Add(0, Arg.Any<int>()).Returns(5);
 
-        Verify(calc.Add(0, 9) == 5);
-        Verify(calc.Add(9, 0) == 0);
+        calc.Add(0, 9).Should().Be(5);
+        calc.Add(9, 0).Should().Be(0);
         #endregion
     }
 
@@ -44,8 +44,8 @@ public class Matchers
         calc.Setup().Add(Arg<int>.Any(), Arg<int>.Is(x => x > 10)).Returns(-1);
         calc.Setup().Since(Arg<IClock>.Is(clock)).Returns(TimeSpan.FromMinutes(5));
 
-        Verify(calc.Add(3, 11) == -1);
-        Verify(calc.Since(clock) == TimeSpan.FromMinutes(5));
+        calc.Add(3, 11).Should().Be(-1);
+        calc.Since(clock).Should().Be(TimeSpan.FromMinutes(5));
         #endregion
     }
 
@@ -63,8 +63,8 @@ public class Matchers
 
         var parsed = calc.TryParse("7", out var value);
 
-        Verify(parsed);
-        Verify(value == 7);
+        parsed.Should().BeTrue();
+        value.Should().Be(7);
         #endregion
     }
 
@@ -76,7 +76,7 @@ public class Matchers
         #region mocks-matchers-call-info
         calc.Add(Arg.Any<int>(), Arg.Any<int>()).Returns(call => call.ArgAt<int>(0) * call.ArgAt<int>(1));
 
-        Verify(calc.Add(3, 4) == 12);
+        calc.Add(3, 4).Should().Be(12);
         #endregion
     }
 
@@ -92,7 +92,7 @@ public class Matchers
         calc.Add(4, 1);
         calc.Add(5, 2);
 
-        Verify(seen.SequenceEqual([4]));
+        seen.Should().Equal([4]);
         #endregion
     }
 
@@ -105,10 +105,10 @@ public class Matchers
         tokenizer.Count("one").Returns(1);
         tokenizer.Setup().Count(SpanArg<char>.Is(text => text.IndexOf(' ') >= 0)).Returns(2);
 
-        Verify(tokenizer.Count("one") == 1);
-        Verify(tokenizer.Count("one two") == 2);
-        Verify(tokenizer.Count("three") == 0);
-        Verify(tokenizer.Calls().Count(SpanArg<char>.Is("one")) == 1);
+        tokenizer.Count("one").Should().Be(1);
+        tokenizer.Count("one two").Should().Be(2);
+        tokenizer.Count("three").Should().Be(0);
+        tokenizer.Calls().Count(SpanArg<char>.Is("one")).Count.Should().Be(1);
         #endregion
     }
 
@@ -128,8 +128,8 @@ public class Matchers
         Span<char> buffer = stackalloc char[8];
         var wrote = tokenizer.TryWrite(buffer, out var written);
 
-        Verify(wrote);
-        Verify(new string(buffer[..written]) == "ok");
+        wrote.Should().BeTrue();
+        new string(buffer[..written]).Should().Be("ok");
         #endregion
     }
 
@@ -141,7 +141,7 @@ public class Matchers
 
         #region mocks-matchers-received
         calc.Received().Add(Arg.Is<int>(x => x > 0), 2);
-        Verify(calc.Calls().Add(Arg<int>.Is(x => x > 0), 2) == 1);
+        calc.Calls().Add(Arg<int>.Is(x => x > 0), 2).Count.Should().Be(1);
         #endregion
     }
 }

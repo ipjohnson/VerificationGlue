@@ -1,6 +1,6 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
-using static VerificationGlue.VerifySyntax;
 
 namespace Hardening.Specs.Interactions;
 
@@ -48,28 +48,28 @@ public partial class RecursiveGenericAsyncSpecs
         shelf.Setup().MapAsync<string>(Arg<int>.Any()).Returns("any");
         shelf.MapAsync<int>(Arg.Any<int>()).Returns(7);
 
-        Verify(ReferenceEquals(catalog.Shelf("a"), shelf));
-        Verify(!ReferenceEquals(catalog.Shelf("b"), shelf));
-        Verify(ReferenceEquals(await catalog.Shelf("a").FindAsync(1), fallback));
-        Verify(ReferenceEquals(await shelf.FindAsync(3), three));
-        Verify(ReferenceEquals(await shelf.FindAsync(4), fallback));
-        Verify(await shelf.CountAsync() == 2);
-        Verify(await shelf.MapAsync<string>(1) == "any");
-        Verify(await shelf.MapAsync<string>(2) == "any");
-        Verify(await shelf.MapAsync<int>(1) == 7);
-        Verify(await catalog.Shelf("b").FindAsync(1) is null);
+        catalog.Shelf("a").Should().BeSameAs(shelf);
+        catalog.Shelf("b").Should().NotBeSameAs(shelf);
+        (await catalog.Shelf("a").FindAsync(1)).Should().BeSameAs(fallback);
+        (await shelf.FindAsync(3)).Should().BeSameAs(three);
+        (await shelf.FindAsync(4)).Should().BeSameAs(fallback);
+        (await shelf.CountAsync()).Should().Be(2);
+        (await shelf.MapAsync<string>(1)).Should().Be("any");
+        (await shelf.MapAsync<string>(2)).Should().Be("any");
+        (await shelf.MapAsync<int>(1)).Should().Be(7);
+        (await catalog.Shelf("b").FindAsync(1)).Should().BeNull();
 
-        Verify(shelf.Calls().FindAsync(Arg<int>.Any()) == 3);
-        Verify(shelf.Calls().FindAsync(1) == 1);
-        Verify(shelf.Calls().CountAsync() == 1);
-        Verify(shelf.Calls().MapAsync<string>(Arg<int>.Any()) == 2);
-        Verify(shelf.Calls().MapAsync<int>(Arg<int>.Any()) == 1);
+        shelf.Calls().FindAsync(Arg<int>.Any()).Count.Should().Be(3);
+        shelf.Calls().FindAsync(1).Count.Should().Be(1);
+        shelf.Calls().CountAsync().Count.Should().Be(1);
+        shelf.Calls().MapAsync<string>(Arg<int>.Any()).Count.Should().Be(2);
+        shelf.Calls().MapAsync<int>(Arg<int>.Any()).Count.Should().Be(1);
         _ = shelf.Received(1).FindAsync(3);
         _ = shelf.DidNotReceive().FindAsync(2);
-        Verify(MockAdapter.Of(shelf).ReceivedCalls().Count == 7);
-        Verify(catalog.Calls().Shelf("a") == 3);
-        Verify(catalog.Calls().Shelf("b") == 2);
-        Verify(MockAdapter.Of(catalog).ReceivedCalls().Count == 5);
+        MockAdapter.Of(shelf).ReceivedCalls().Count.Should().Be(7);
+        catalog.Calls().Shelf("a").Count.Should().Be(3);
+        catalog.Calls().Shelf("b").Count.Should().Be(2);
+        MockAdapter.Of(catalog).ReceivedCalls().Count.Should().Be(5);
     }
 
     [VerifyTest]
@@ -79,7 +79,7 @@ public partial class RecursiveGenericAsyncSpecs
         var shelf = catalog.Shelf("a");
         var other = Mock.Of<ICatalog<Item>>().Shelf("a");
 
-        Verify(await catalog.OpenAsync("a") is null);
+        (await catalog.OpenAsync("a")).Should().BeNull();
 
         catalog.OpenAsync("a").Returns(shelf);
         var first = await catalog.OpenAsync("a");
@@ -88,18 +88,18 @@ public partial class RecursiveGenericAsyncSpecs
         catalog.OpenAsync("a").Returns(shelf);
         var third = await catalog.OpenAsync("a");
 
-        Verify(ReferenceEquals(first, shelf));
-        Verify(ReferenceEquals(second, other));
-        Verify(ReferenceEquals(third, shelf));
-        Verify(ReferenceEquals(await catalog.OpenAsync("b"), other));
-        Verify(ReferenceEquals(catalog.Shelf("a"), shelf));
+        first.Should().BeSameAs(shelf);
+        second.Should().BeSameAs(other);
+        third.Should().BeSameAs(shelf);
+        (await catalog.OpenAsync("b")).Should().BeSameAs(other);
+        catalog.Shelf("a").Should().BeSameAs(shelf);
 
         third.Setup().FindAsync(5).Returns(new Item(5));
-        Verify((await shelf.FindAsync(5)).Id == 5);
-        Verify(catalog.Calls().OpenAsync("a") == 4);
-        Verify(catalog.Calls().OpenAsync(Arg<string>.Any()) == 5);
-        Verify(catalog.Calls().Shelf(Arg<string>.Any()) == 2);
-        Verify(shelf.Calls().FindAsync(5) == 1);
-        Verify(MockAdapter.Of(other).ReceivedCalls().Count == 0);
+        (await shelf.FindAsync(5)).Id.Should().Be(5);
+        catalog.Calls().OpenAsync("a").Count.Should().Be(4);
+        catalog.Calls().OpenAsync(Arg<string>.Any()).Count.Should().Be(5);
+        catalog.Calls().Shelf(Arg<string>.Any()).Count.Should().Be(2);
+        shelf.Calls().FindAsync(5).Count.Should().Be(1);
+        MockAdapter.Of(other).ReceivedCalls().Count.Should().Be(0);
     }
 }

@@ -25,7 +25,7 @@ public readonly struct ObjectShould<T>
     {
         if (!EqualityComparer<T>.Default.Equals(Subject, expected))
         {
-            FluentFailure.Throw(_site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), FluentFailure.Value(expected), because, becauseArgs);
+            FluentFailure.Fail(_site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), FluentFailure.Value(expected), because, becauseArgs);
         }
 
         return new(this);
@@ -39,7 +39,7 @@ public readonly struct ObjectShould<T>
     {
         if (EqualityComparer<T>.Default.Equals(Subject, unexpected))
         {
-            FluentFailure.Throw(_site, "NotBe(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "not " + FluentFailure.Value(unexpected), because, becauseArgs);
+            FluentFailure.Fail(_site, "NotBe(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "not " + FluentFailure.Value(unexpected), because, becauseArgs);
         }
 
         return new(this);
@@ -52,7 +52,7 @@ public readonly struct ObjectShould<T>
     {
         if (Subject is not null)
         {
-            FluentFailure.Throw(_site, "BeNull()", FluentFailure.Value(Subject), "null", because, becauseArgs);
+            FluentFailure.Fail(_site, "BeNull()", FluentFailure.Value(Subject), "null", because, becauseArgs);
         }
 
         return new(this);
@@ -65,7 +65,7 @@ public readonly struct ObjectShould<T>
     {
         if (Subject is null)
         {
-            FluentFailure.Throw(_site, "NotBeNull()", "null", "not null", because, becauseArgs);
+            FluentFailure.Fail(_site, "NotBeNull()", "null", "not null", because, becauseArgs);
         }
 
         return new(this);
@@ -79,7 +79,7 @@ public readonly struct ObjectShould<T>
     {
         if (!ReferenceEquals(Subject, expected))
         {
-            FluentFailure.Throw(_site, "BeSameAs(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), "the same instance as " + FluentFailure.Value(expected), because, becauseArgs);
+            FluentFailure.Fail(_site, "BeSameAs(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), "the same instance as " + FluentFailure.Value(expected), because, becauseArgs);
         }
 
         return new(this);
@@ -93,7 +93,7 @@ public readonly struct ObjectShould<T>
     {
         if (ReferenceEquals(Subject, unexpected))
         {
-            FluentFailure.Throw(_site, "NotBeSameAs(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "another instance than " + FluentFailure.Value(unexpected), because, becauseArgs);
+            FluentFailure.Fail(_site, "NotBeSameAs(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "another instance than " + FluentFailure.Value(unexpected), because, becauseArgs);
         }
 
         return new(this);
@@ -103,7 +103,7 @@ public readonly struct ObjectShould<T>
     /// <typeparam name="TExpected">The type the subject must have.</typeparam>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
-    /// <returns>A result whose <c>Which</c> is the subject as a <typeparamref name="TExpected"/>.</returns>
+    /// <returns>A result whose <c>Which</c> is the subject as a <typeparamref name="TExpected"/>, or default after a failure that a scope recorded.</returns>
     public ShouldResult<ObjectShould<T>, TExpected> BeOfType<TExpected>(string because = "", params object[] becauseArgs)
     {
         if (Subject is TExpected typed && typed.GetType() == typeof(TExpected))
@@ -111,15 +111,15 @@ public readonly struct ObjectShould<T>
             return new(this, typed);
         }
 
-        FluentFailure.ThrowOther(_site, "BeOfType<" + FluentFailure.TypeName<TExpected>() + ">()", RunTimeType(), FluentFailure.TypeName<TExpected>(), because, becauseArgs);
-        return default;
+        FluentFailure.FailOther(_site, "BeOfType<" + FluentFailure.TypeName<TExpected>() + ">()", RunTimeType(), FluentFailure.TypeName<TExpected>(), because, becauseArgs);
+        return new(this, default!);
     }
 
     /// <summary>Checks that the subject is a <typeparamref name="TExpected"/>, or of a type derived from it or that implements it.</summary>
     /// <typeparam name="TExpected">The type the subject must convert to.</typeparam>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
-    /// <returns>A result whose <c>Which</c> is the subject as a <typeparamref name="TExpected"/>.</returns>
+    /// <returns>A result whose <c>Which</c> is the subject as a <typeparamref name="TExpected"/>, or default after a failure that a scope recorded.</returns>
     public ShouldResult<ObjectShould<T>, TExpected> BeAssignableTo<TExpected>(string because = "", params object[] becauseArgs)
     {
         if (Subject is TExpected typed)
@@ -127,8 +127,8 @@ public readonly struct ObjectShould<T>
             return new(this, typed);
         }
 
-        FluentFailure.ThrowOther(_site, "BeAssignableTo<" + FluentFailure.TypeName<TExpected>() + ">()", RunTimeType(), FluentFailure.TypeName<TExpected>(), because, becauseArgs);
-        return default;
+        FluentFailure.FailOther(_site, "BeAssignableTo<" + FluentFailure.TypeName<TExpected>() + ">()", RunTimeType(), FluentFailure.TypeName<TExpected>(), because, becauseArgs);
+        return new(this, default!);
     }
 
     private string RunTimeType() => Subject is null ? "null" : VerifyFailure.TypeName(Subject.GetType());
@@ -155,7 +155,7 @@ public readonly struct BooleanShould
     {
         if (Subject != true)
         {
-            FluentFailure.Throw(_site, "BeTrue()", FluentFailure.Value(Subject), "true", because, becauseArgs);
+            FluentFailure.Fail(_site, "BeTrue()", FluentFailure.Value(Subject), "true", because, becauseArgs);
         }
 
         return new(this);
@@ -168,7 +168,7 @@ public readonly struct BooleanShould
     {
         if (Subject != false)
         {
-            FluentFailure.Throw(_site, "BeFalse()", FluentFailure.Value(Subject), "false", because, becauseArgs);
+            FluentFailure.Fail(_site, "BeFalse()", FluentFailure.Value(Subject), "false", because, becauseArgs);
         }
 
         return new(this);
@@ -182,7 +182,7 @@ public readonly struct BooleanShould
     {
         if (Subject != expected)
         {
-            FluentFailure.Throw(_site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), FluentFailure.Value(expected), because, becauseArgs);
+            FluentFailure.Fail(_site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), FluentFailure.Value(expected), because, becauseArgs);
         }
 
         return new(this);

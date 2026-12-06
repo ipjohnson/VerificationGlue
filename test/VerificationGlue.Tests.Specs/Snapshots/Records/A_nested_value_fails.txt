@@ -1,10 +1,9 @@
 FAILED  A_nested_value_fails
-  check     Verify(basket.Lines.Count == 0)
+  check     basket.Lines.Should().BeEmpty()
   at        test/VerificationGlue.Tests.Fixture/RecordValueTests.cs:14
-  detail    basket.Lines.Count → 1
-            basket.Lines       → 1 item
-                                   BasketLine { Sku = A-1, Quantity = 2 }
-            basket             → Fixture.Basket
+  actual    basket.Lines = [BasketLine { Sku = A-1, Quantity = 2 }]
+  expected  empty
+  detail    count 1
   params    basket =
               {
                 "Owner": {

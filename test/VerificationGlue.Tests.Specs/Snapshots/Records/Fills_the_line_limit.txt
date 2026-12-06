@@ -1,6 +1,8 @@
 FAILED  Fills_the_line_limit
-  check 1 of 5  Check(i == 0)
+  check 1 of 5  i.Should().Be(0)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  actual    i = 1
+  expected  0
   because   line 1
             line 2
             line 3
@@ -31,9 +33,11 @@ FAILED  Fills_the_line_limit
             line 28
             line 29
             line 30
-  detail    i → 1
-  check 2 of 5  Check(i == 0)
+  detail    1 more than expected
+  check 2 of 5  i.Should().Be(0)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  actual    i = 2
+  expected  0
   because   line 1
             line 2
             line 3
@@ -64,9 +68,11 @@ FAILED  Fills_the_line_limit
             line 28
             line 29
             line 30
-  detail    i → 2
-  check 3 of 5  Check(i == 0)
+  detail    2 more than expected
+  check 3 of 5  i.Should().Be(0)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  actual    i = 3
+  expected  0
   because   line 1
             line 2
             line 3
@@ -97,9 +103,11 @@ FAILED  Fills_the_line_limit
             line 28
             line 29
             line 30
-  detail    i → 3
-  check 4 of 5  Check(i == 0)
+  detail    3 more than expected
+  check 4 of 5  i.Should().Be(0)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  actual    i = 4
+  expected  0
   because   line 1
             line 2
             line 3
@@ -107,14 +115,6 @@ FAILED  Fills_the_line_limit
             line 5
             line 6
             line 7
-            line 8
-            line 9
-            line 10
-            line 11
-            line 12
-            line 13
-            line 14
-            line 15
   cut       check, params, mocks
   rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.Fills_the_line_limit(FixtureLedger.IRates)"
   hint      print the full record: dotnet run --project test/VerificationGlue.Tests.Fixture -- --show-failure "Fixture.RecordTests.Fills_the_line_limit(FixtureLedger.IRates)"

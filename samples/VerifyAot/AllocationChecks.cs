@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 // The code in docs/guide/measure-allocations.md, run on the JIT and under Native AOT. The byte counts
@@ -11,13 +12,13 @@ public static class AllocationChecks
     {
         #region allocated-sync
         var input = "12345";
-        Verify(Allocated(() => Keep(int.Parse(input.AsSpan()))) == 0);
-        Verify(Allocated(() => Keep(new byte[1000])) == 1024);
+        Allocated(() => Keep(int.Parse(input.AsSpan()))).Should().Be(0);
+        Allocated(() => Keep(new byte[1000])).Should().Be(1024);
         #endregion
 
         #region allocated-async
-        Verify(await AllocatedAsync(() => Task.CompletedTask) == 0);
-        Verify(await AllocatedAsync(() => Task.Run(() => Keep(new byte[100_000]))) >= 100_024);
+        (await AllocatedAsync(() => Task.CompletedTask)).Should().Be(0);
+        (await AllocatedAsync(() => Task.Run(() => Keep(new byte[100_000])))).Should().BeGreaterThanOrEqualTo(100_024);
         #endregion
 
         await ParallelFlows();
@@ -33,12 +34,12 @@ public static class AllocationChecks
             }, done, preferLocal: false);
             return done.Task;
         });
-        Verify(notCarried < 1024);
+        notCarried.Should().BeLessThan(1024);
         #endregion
 
         #region allocated-suspend
-        Verify(await AllocatedAsync(async () => await Task.CompletedTask) == 0);
-        Verify(await AllocatedAsync(async () => await Task.Yield()) > 0);
+        (await AllocatedAsync(async () => await Task.CompletedTask)).Should().Be(0);
+        (await AllocatedAsync(async () => await Task.Yield())).Should().BeGreaterThan(0);
         #endregion
     }
 
@@ -59,7 +60,7 @@ public static class AllocationChecks
         foreach (var (k, bytes) in runs)
         {
             var expected = baseline + (3 * k * ArrayBytes);
-            Verify(Math.Abs(bytes.Result - expected) <= 64, $"k = {k}: expected {expected}, measured {bytes.Result}");
+            bytes.Result.Should().BeInRange(expected - 64, expected + 64, $"k = {k}");
         }
         #endregion
     }

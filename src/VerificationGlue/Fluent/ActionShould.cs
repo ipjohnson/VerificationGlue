@@ -138,7 +138,10 @@ public readonly struct AsyncActionShould
     }
 }
 
-/// <summary>The checks of an exception that a <c>Throw</c> call caught.</summary>
+/// <summary>
+/// The checks of an exception that a <c>Throw</c> call caught. After a <c>Throw</c> call whose failure a
+/// <see cref="VerifyScope"/> recorded, there is no exception, and the checks here pass without looking.
+/// </summary>
 /// <typeparam name="TException">The type the check named.</typeparam>
 public readonly struct ExceptionShould<TException>
     where TException : Exception
@@ -155,7 +158,7 @@ public readonly struct ExceptionShould<TException>
         _name = name;
     }
 
-    /// <summary>The exception.</summary>
+    /// <summary>The exception, or null after a failure that a <see cref="VerifyScope"/> recorded.</summary>
     public TException Which { get; }
 
     /// <summary>The exception, to continue with its members.</summary>
@@ -176,10 +179,10 @@ public readonly struct ExceptionShould<TException>
     public ExceptionShould<TException> WithMessage(string pattern, string because = "", params object[] becauseArgs)
     {
         ArgumentNullException.ThrowIfNull(pattern);
-        if (!Wildcard.Matches(Which.Message.Replace("\r\n", "\n"), pattern.Replace("\r\n", "\n")))
+        if (Which is not null && !Wildcard.Matches(Which.Message.Replace("\r\n", "\n"), pattern.Replace("\r\n", "\n")))
         {
             var shown = FluentFailure.Value(pattern);
-            FluentFailure.ThrowOther(_site, Text + ".WithMessage(" + shown + ")", FluentFailure.Value(Which.Message), shown, because, becauseArgs, null, Which);
+            FluentFailure.FailOther(_site, Text + ".WithMessage(" + shown + ")", FluentFailure.Value(Which.Message), shown, because, becauseArgs, null, Which);
         }
 
         return this;
@@ -193,13 +196,18 @@ public readonly struct ExceptionShould<TException>
     public ExceptionShould<TInner> WithInnerException<TInner>(string because = "", params object[] becauseArgs)
         where TInner : Exception
     {
+        if (Which is null)
+        {
+            return default;
+        }
+
         if (Which.InnerException is TInner inner)
         {
             return new(inner, _site, Text, "WithInnerException");
         }
 
         var actual = Which.InnerException is { } other ? FluentFailure.Described(other) : "no inner exception";
-        FluentFailure.ThrowOther(_site, Text + ".WithInnerException<" + FluentFailure.TypeName<TInner>() + ">()", actual, FluentFailure.TypeName<TInner>(), because, becauseArgs, null, Which);
+        FluentFailure.FailOther(_site, Text + ".WithInnerException<" + FluentFailure.TypeName<TInner>() + ">()", actual, FluentFailure.TypeName<TInner>(), because, becauseArgs, null, Which);
         return default;
     }
 }
@@ -239,11 +247,14 @@ internal static class ThrowChecks
         var wanted = exactly ? "exactly " + type : type;
         if (missing)
         {
-            FluentFailure.Throw(site, call, "null", wanted, because, becauseArgs);
+            FluentFailure.Fail(site, call, "null", wanted, because, becauseArgs);
+        }
+        else
+        {
+            var actual = thrown is null ? "nothing thrown" : FluentFailure.Described(thrown);
+            FluentFailure.FailOther(site, call, actual, wanted, because, becauseArgs, null, thrown);
         }
 
-        var actual = thrown is null ? "nothing thrown" : FluentFailure.Described(thrown);
-        FluentFailure.ThrowOther(site, call, actual, wanted, because, becauseArgs, null, thrown);
         return default;
     }
 
@@ -251,12 +262,11 @@ internal static class ThrowChecks
     {
         if (missing)
         {
-            FluentFailure.Throw(site, name + "()", "null", "nothing thrown", because, becauseArgs);
+            FluentFailure.Fail(site, name + "()", "null", "nothing thrown", because, becauseArgs);
         }
-
-        if (thrown is not null)
+        else if (thrown is not null)
         {
-            FluentFailure.ThrowOther(site, name + "()", FluentFailure.Described(thrown), "nothing thrown", because, becauseArgs, null, thrown);
+            FluentFailure.FailOther(site, name + "()", FluentFailure.Described(thrown), "nothing thrown", because, becauseArgs, null, thrown);
         }
     }
 }

@@ -2,7 +2,7 @@
 
 At the end of this page you can publish a `VerificationGlue.Tests` project with Native AOT and run its tests from the published binary. That includes a project that tests an ASP.NET Core app with `VerificationGlue.Tests.AspNetCore`.
 
-The runner uses no reflection. The generator registers each test from a module initializer, creates the attributes of a test with `new`, and calls the test method directly. `Verify` messages and `Mock.Of<T>()` mocks are generated too. So the published binary runs the same tests as `dotnet test`.
+The runner uses no reflection. The generator registers each test from a module initializer, creates the attributes of a test with `new`, and calls the test method directly. A fluent check needs no generated code, and `Mock.Of<T>()` mocks are generated. So the published binary runs the same tests as `dotnet test`.
 
 ## Publish
 
@@ -111,8 +111,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2), ShopJson.Default.CreateOrder);
         var order = await response.Content.ReadFromJsonAsync(ShopJson.Default.Order);
 
-        Verify(response.IsSuccessStatusCode);
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        response.IsSuccessStatusCode.Should().BeTrue();
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
 
     [VerifyTest]
@@ -120,7 +120,9 @@ public partial class OrderTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(3), ShopJson.Default.CreateOrder);
 
-        Verify(store.Orders is [{ Id: 1, Quantity: 3 }]);
+        var saved = store.Orders.Should().ContainSingle().Which;
+        saved.Id.Should().Be(1);
+        saved.Quantity.Should().Be(3);
     }
 
     [VerifyTest]
@@ -128,7 +130,7 @@ public partial class OrderTests
     {
         var orders = await client.GetFromJsonAsync("/orders", ShopJson.Default.OrderArray);
 
-        Verify(orders is { Length: 0 });
+        orders.Should().BeEmpty();
     }
 
     [VerifyTest]
@@ -140,12 +142,12 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2), ShopJson.Default.CreateOrder);
         var order = await response.Content.ReadFromJsonAsync(ShopJson.Default.Order);
 
-        Verify(client.BaseAddress!.Host == "127.0.0.1");
-        Verify(order!.Created == new DateTime(2026, 11, 18));
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        order!.Created.Should().Be(new DateTime(2026, 11, 18));
     }
 }
 ```
-<sup><a href='/samples/AppTestsAot/Tests/OrderTests.cs#L10-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-app-tests-under-native-aot' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/AppTestsAot/Tests/OrderTests.cs#L10-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-app-tests-under-native-aot' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## On .NET 8
@@ -158,7 +160,7 @@ dotnet publish tests/Shop.Tests -c Release -o artifacts/tests -warnaserror -warn
 
 ## What CI checks
 
-`eng/pack-and-consume.sh` publishes `samples/PackageConsumer` with Native AOT and warnings as errors, against the packed packages. Its tests cover an awaited test, a `CancellationToken` and a `TestContext` parameter, attributes created for the test, a mock, a `Verify` message, the skip attributes, a `[RowSource]` that passes an argument to a method of another type, a generic method that two rows close with two types, and a closed class that runs the test of a generic class. The script runs the binary, lists the tests, runs one test, one row, both closed forms and the closed class's test by ID and checks the TRX report. CI adds the time of a full run to the job summary, next to the time of the same tests on the JIT.
+`eng/pack-and-consume.sh` publishes `samples/PackageConsumer` with Native AOT and warnings as errors, against the packed packages. Its tests cover an awaited test, a `CancellationToken` and a `TestContext` parameter, attributes created for the test, a mock, the message of a fluent check and of a `VerifyScope`, the skip attributes, a `[RowSource]` that passes an argument to a method of another type, a generic method that two rows close with two types, and a closed class that runs the test of a generic class. The script runs the binary, lists the tests, runs one test, one row, both closed forms and the closed class's test by ID and checks the TRX report. CI adds the time of a full run to the job summary, next to the time of the same tests on the JIT.
 
 The script also publishes `samples/AppTestsAot`, which tests an ASP.NET Core app with `VerificationGlue.Tests.AspNetCore`, for net10.0 and for net8.0. It runs the app tests on TestServer and Kestrel from each binary, and a `[Mock]` parameter in each of two tests sets the time the app writes on an order. On net8.0 it fails on any warning that does not come from Microsoft.Testing.Platform. CI adds the time of each app test run to the job summary, next to the time of the same tests on the JIT.
 
@@ -172,37 +174,43 @@ public partial class AotTests
     public void Runs_a_test()
     {
         var lines = new[] { 3, 4 };
-        Verify(lines.Sum() == 7);
+        lines.Sum().Should().Be(7);
     }
 
     [VerifyTest]
     public async Task Awaits_a_test(CancellationToken cancellationToken)
     {
         await Task.Delay(1, cancellationToken);
-        Verify(!cancellationToken.IsCancellationRequested);
+        cancellationToken.IsCancellationRequested.Should().BeFalse();
     }
 
     [VerifyTest]
     [Area("checkout")]
     public void Creates_attributes(TestContext context) =>
-        Verify(string.Join(",", context.Attributes.OfType<AreaAttribute>().Select(area => area.Name)) == "orders,checkout");
+        context.Attributes.OfType<AreaAttribute>().Select(area => area.Name).Should().Equal(["orders", "checkout"]);
 
     [VerifyTest]
     public void Uses_a_mock()
     {
         var clock = Mock.Of<IClock>();
         clock.Now.Returns(new DateTime(2026, 11, 17));
-        Verify(clock.Now.Day == 17);
+        clock.Now.Day.Should().Be(17);
     }
 
     [VerifyTest]
     public void Reports_a_message()
     {
         var total = 40;
-        var failure = Throws<VerifyException>(() => Verify(total == 30));
-        Verify(failure.Message.StartsWith("Verify failed: total == 30\n  at AotTests.cs:", StringComparison.Ordinal));
+        var failure = Throws<VerifyException>(() =>
+        {
+            using (VerifyScope.Begin())
+            {
+                total.Should().Be(30);
+            }
+        });
+        failure.Failures[0].Message.Should().StartWith("check     total.Should().Be(30)\nat        AotTests.cs:");
     }
 }
 ```
-<sup><a href='/samples/PackageConsumer/AotTests.cs#L21-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-under-native-aot' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/PackageConsumer/AotTests.cs#L22-L67' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-under-native-aot' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

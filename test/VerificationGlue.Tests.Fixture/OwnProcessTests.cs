@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: EnvironmentVariable("VG_FIXTURE_ENV_LEVEL", "assembly")]
 [assembly: EnvironmentVariable("VG_FIXTURE_ENV_CLASS", "assembly")]
@@ -45,14 +45,14 @@ public partial class OwnProcessTests
     public void Fails_a_check_in_its_own_process()
     {
         var total = 2;
-        Verify(total == 3);
+        total.Should().Be(3);
     }
 
     [VerifyTest]
     public void Fails_a_check_in_the_runner()
     {
         var total = 2;
-        Verify(total == 3);
+        total.Should().Be(3);
     }
 
     [VerifyTest]
@@ -61,7 +61,7 @@ public partial class OwnProcessTests
     public void Fails_on_its_first_attempt(TestContext context)
     {
         Log.Write($"attempt {context.Attempt} of {context.MaxAttempts} ran in process {Environment.ProcessId}");
-        Verify(context.Attempt == 2);
+        context.Attempt.Should().Be(2);
     }
 
     [VerifyTest]
@@ -118,8 +118,8 @@ public partial class OwnProcessAfterTests
         var variable = Environment.GetEnvironmentVariable("VG_FIXTURE_REGION");
         var field = OwnProcessTests.Region;
         Log.Write($"Sees_neither_change ran in process {Environment.ProcessId}: variable {variable ?? "unset"}, field {field ?? "unset"}");
-        Verify(variable == null);
-        Verify(field == null);
+        variable.Should().BeNull();
+        field.Should().BeNull();
     }
 }
 
@@ -185,7 +185,7 @@ public partial class OwnProcessEnvironmentTests
     public void Reads_a_variable_in_a_static_field()
     {
         Log.Write($"Reads_a_variable_in_a_static_field ran in process {Environment.ProcessId}: {EnvironmentRegion.Value ?? "unset"}");
-        Verify(EnvironmentRegion.Value == "eu-west");
+        EnvironmentRegion.Value.Should().Be("eu-west");
     }
 
     [VerifyTest]
@@ -193,7 +193,9 @@ public partial class OwnProcessEnvironmentTests
     public void Reads_the_narrowest_value()
     {
         Log.Write($"Reads_the_narrowest_value read level {Read("VG_FIXTURE_ENV_LEVEL")}, class {Read("VG_FIXTURE_ENV_CLASS")}, assembly {Read("VG_FIXTURE_ENV_ASSEMBLY")}, runner {Read("VG_FIXTURE_ENV_UNSET")}");
-        Verify(Read("VG_FIXTURE_ENV_LEVEL") == "method" && Read("VG_FIXTURE_ENV_CLASS") == "class" && Read("VG_FIXTURE_ENV_ASSEMBLY") == "assembly");
+        Read("VG_FIXTURE_ENV_LEVEL").Should().Be("method");
+        Read("VG_FIXTURE_ENV_CLASS").Should().Be("class");
+        Read("VG_FIXTURE_ENV_ASSEMBLY").Should().Be("assembly");
     }
 
     [VerifyTest]
@@ -201,7 +203,7 @@ public partial class OwnProcessEnvironmentTests
     public void Does_not_see_a_removed_variable()
     {
         Log.Write($"Does_not_see_a_removed_variable read {Read("VG_FIXTURE_ENV_UNSET")}");
-        Verify(Environment.GetEnvironmentVariable("VG_FIXTURE_ENV_UNSET") == null);
+        Environment.GetEnvironmentVariable("VG_FIXTURE_ENV_UNSET").Should().BeNull();
     }
 
     private static string Read(string name) => Environment.GetEnvironmentVariable(name) ?? "unset";
@@ -228,7 +230,7 @@ public partial class OwnProcessMiddlewareTests
         var value = Environment.GetEnvironmentVariable("VG_FIXTURE_MIDDLEWARE");
         Log.Write($"Reads_a_value_from_its_middleware ran in process {Environment.ProcessId}: {value ?? "unset"}");
         context.Output.WriteLine("written by the child");
-        Verify(value != null);
+        value.Should().NotBeNull();
     }
 
     [VerifyTest]
@@ -243,7 +245,7 @@ public partial class OwnProcessMiddlewareTests
     public void Fails_its_first_attempt_inside_middleware(TestContext context)
     {
         Log.Write($"Fails_its_first_attempt_inside_middleware attempt {context.Attempt} ran in process {Environment.ProcessId}");
-        Verify(context.Attempt == 2);
+        context.Attempt.Should().Be(2);
     }
 
     [VerifyTest]

@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: TestsContainers.Setting("assembly")]
 
@@ -14,18 +14,18 @@ public partial class ProviderOrderTests
 {
     [VerifyTest]
     [Setting("method")]
-    public void The_parameter_provider_comes_first([Setting("parameter")] string value) => Verify(value == "parameter");
+    public void The_parameter_provider_comes_first([Setting("parameter")] string value) => value.Should().Be("parameter");
 
     [VerifyTest]
     [Setting("method")]
-    public void The_method_provider_comes_before_the_class_and_the_assembly(string value) => Verify(value == "method");
+    public void The_method_provider_comes_before_the_class_and_the_assembly(string value) => value.Should().Be("method");
 
     [VerifyTest]
-    public void The_class_provider_comes_before_the_assembly(string value) => Verify(value == "class");
+    public void The_class_provider_comes_before_the_assembly(string value) => value.Should().Be("class");
 }
 
 public partial class AssemblyProviderTests
 {
     [VerifyTest]
-    public void The_assembly_provider_supplies_what_nothing_narrower_does(string value) => Verify(value == "assembly");
+    public void The_assembly_provider_supplies_what_nothing_narrower_does(string value) => value.Should().Be("assembly");
 }

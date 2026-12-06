@@ -1,4 +1,5 @@
 using System.Net;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
 using static VerificationGlue.VerifySyntax;
@@ -59,8 +60,8 @@ public class ClassMocks
         #region mocks-class-base
         var taxes = Mock.Of<TaxTable>(0.2m);
 
-        Verify(taxes.TaxOn(100m) == 20m);
-        Verify(taxes.Gross(100m) == 120m);
+        taxes.TaxOn(100m).Should().Be(20m);
+        taxes.Gross(100m).Should().Be(120m);
         #endregion
     }
 
@@ -71,9 +72,9 @@ public class ClassMocks
         var taxes = Mock.Of<TaxTable>(0.2m);
         taxes.Setup().TaxOn(100m).Returns(5m);
 
-        Verify(taxes.Gross(100m) == 105m);
-        Verify(taxes.Gross(50m) == 60m);
-        Verify(taxes.Calls().TaxOn(Arg<decimal>.Any()) == 2);
+        taxes.Gross(100m).Should().Be(105m);
+        taxes.Gross(50m).Should().Be(60m);
+        taxes.Calls().TaxOn(Arg<decimal>.Any()).Count.Should().Be(2);
         #endregion
     }
 
@@ -89,8 +90,8 @@ public class ClassMocks
 
         var response = await client.PostAsync("https://shop.test/orders", null, TestContext.Current.CancellationToken);
 
-        Verify(response.StatusCode == HttpStatusCode.Created);
-        Verify(handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()) == 1);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        handler.Calls().SendAsync(Arg<HttpRequestMessage>.Any(), Arg<CancellationToken>.Any()).Count.Should().Be(1);
         #endregion
     }
 
@@ -100,9 +101,9 @@ public class ClassMocks
         #region mocks-class-abstract
         var report = Mock.Of<Report>("Sales");
 
-        Verify(report.Heading == "Sales (0 rows)");
+        report.Heading.Should().Be("Sales (0 rows)");
         report.Rows().Returns(3);
-        Verify(report.Describe("Sales") == "Sales (3 rows)");
+        report.Describe("Sales").Should().Be("Sales (3 rows)");
         #endregion
     }
 
@@ -112,9 +113,9 @@ public class ClassMocks
         #region mocks-class-no-base
         var taxes = Mock.Of<TaxTable>(MockOptions.NoBase, 0.2m);
 
-        Verify(taxes.TaxOn(100m) == 0m);
-        Verify(taxes.Gross(100m) == 100m);
-        Verify(taxes.Rate == 0.2m);
+        taxes.TaxOn(100m).Should().Be(0m);
+        taxes.Gross(100m).Should().Be(100m);
+        taxes.Rate.Should().Be(0.2m);
         #endregion
     }
 
@@ -124,7 +125,7 @@ public class ClassMocks
         #region mocks-class-constructor-calls
         var report = Mock.Of<Report>(MockOptions.NoBase, "Sales");
 
-        Verify(report.Heading == "");
+        report.Heading.Should().Be("");
         report.Received(1).Describe("Sales");
         #endregion
     }
@@ -135,8 +136,8 @@ public class ClassMocks
         #region mocks-class-constructor-throws
         var error = ThrowsExactly<ArgumentException>(() => Mock.Of<Account>(MockOptions.NoBase, ""));
 
-        Verify(error.ParamName == "owner");
-        Verify(Mock.Of<Account>("Ana").Greeting() == "Hello, Ana");
+        error.ParamName.Should().Be("owner");
+        Mock.Of<Account>("Ana").Greeting().Should().Be("Hello, Ana");
         #endregion
     }
 }

@@ -1,8 +1,8 @@
 using ModulesShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.DependencyInjection;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsDependencyModules;
 
@@ -15,7 +15,7 @@ public partial class OrderTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17));
 
-        Verify(sut.Create(quantity: 2, price: 10).Created == clock.Now);
+        sut.Create(quantity: 2, price: 10).Created.Should().Be(clock.Now);
     }
 }
 #endregion
@@ -29,7 +29,7 @@ public partial class ReceiptTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17, 9, 30, 0));
 
-        Verify(printer.Print(12) == "12 at 09:30");
+        printer.Print(12).Should().Be("12 at 09:30");
     }
 }
 #endregion
@@ -40,7 +40,7 @@ public partial class AuditTests
     [VerifyTest]
     public void Every_test_gets_the_assembly_module(IAuditLog log)
     {
-        Verify(log is AuditLog);
+        log.Should().BeOfType<AuditLog>();
     }
 }
 
@@ -50,7 +50,7 @@ public partial class QuietAuditTests
     [VerifyTest]
     public void The_class_module_is_applied_after_the_assembly_module(IAuditLog log)
     {
-        Verify(log is QuietAuditLog);
+        log.Should().BeOfType<QuietAuditLog>();
     }
 }
 #endregion
@@ -62,21 +62,21 @@ public partial class ClockTests
     [VerifyTest]
     public void Gets_the_clock_of_the_class_module(IClock clock)
     {
-        Verify(clock is SystemClock);
+        clock.Should().BeOfType<SystemClock>();
     }
 
     [VerifyTest]
     [FixedClockModule]
     public void The_method_module_wins(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 3).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 3).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 
     [VerifyTest]
     [ServiceCollection<FixedClockServices>]
     public void Configure_is_called_after_the_modules(IClock clock)
     {
-        Verify(clock is FixedClock);
+        clock.Should().BeOfType<FixedClock>();
     }
 }
 #endregion
@@ -88,14 +88,14 @@ public partial class ModuleArgumentTests
     [VerifyTest]
     public void A_referenced_module_gets_its_arguments(MailSettings settings)
     {
-        Verify(settings == new MailSettings("smtp.example.com", 25, "shop@example.com"));
+        settings.Should().Be(new MailSettings("smtp.example.com", 25, "shop@example.com"));
     }
 
     [VerifyTest]
     [GreetingModule("Hello", 2, Punctuation = "!")]
     public void A_test_project_module_gets_its_arguments(Greeting greeting)
     {
-        Verify(greeting.Text == "Hello! Hello!");
+        greeting.Text.Should().Be("Hello! Hello!");
     }
 }
 #endregion
@@ -109,7 +109,7 @@ public partial class NamedModuleTests
     {
         sut.Create(quantity: 1, price: 2);
 
-        Verify(store.Orders.Count == 1);
+        store.Orders.Should().HaveCount(1);
     }
 
     [VerifyTest]
@@ -118,7 +118,7 @@ public partial class NamedModuleTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 17, 18, 5, 0));
 
-        Verify(printer.Print(3) == "3 at 18:05");
+        printer.Print(3).Should().Be("3 at 18:05");
     }
 }
 #endregion

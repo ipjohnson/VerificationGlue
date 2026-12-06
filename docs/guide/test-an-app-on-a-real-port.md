@@ -25,8 +25,8 @@ public partial class RealPortTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(client.BaseAddress!.Host == "127.0.0.1");
-        Verify(order!.Created == new DateTime(2026, 11, 18));
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        order!.Created.Should().Be(new DateTime(2026, 11, 18));
     }
 }
 ```
@@ -55,7 +55,7 @@ public partial class OwnClientTests
 
         var orders = await own.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is { Length: 0 });
+        orders.Should().BeEmpty();
     }
 }
 ```

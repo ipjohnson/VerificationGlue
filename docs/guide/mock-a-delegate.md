@@ -14,9 +14,9 @@ var format = Mock.Of<Func<int, string>>();
 format(1).Returns("one");
 format(Arg.Is<int>(n => n > 100)).Returns("many");
 
-Verify(format(1) == "one");
-Verify(format(250) == "many");
-Verify(format(2) == "");
+format(1).Should().Be("one");
+format(250).Should().Be("many");
+format(2).Should().Be("");
 ```
 <sup><a href='/samples/MocksGuide/Delegates.cs#L16-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-delegate-func' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -67,11 +67,12 @@ tryRead("pear", out Arg.Any<decimal>()).Returns(call =>
     return true;
 });
 
-Verify(tryRead("pear", out var price) && price == 4m);
-Verify(!tryRead("plum", out _));
+tryRead("pear", out var price).Should().BeTrue();
+price.Should().Be(4m);
+tryRead("plum", out _).Should().BeFalse();
 tryRead.Received(1)("pear", out Arg.Any<decimal>());
 ```
-<sup><a href='/samples/MocksGuide/Delegates.cs#L44-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-delegate-declared' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/Delegates.cs#L44-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-delegate-declared' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Throws`, `When(...).Do(...)`, `Arg.Do`, `ClearReceivedCalls` and `Received.InOrder` work on a delegate mock too. A delegate that returns an interface returns a [recursive mock](recursive-mocks.md) when no setup answers.
@@ -85,10 +86,10 @@ The typed surface has one member, `Invoke`:
 ```cs
 format.Setup().Invoke(Arg<int>.Is(n => n < 0)).Returns("negative");
 
-Verify(format(-3) == "negative");
-Verify(format.Calls().Invoke(Arg<int>.Any()) == 1);
+format(-3).Should().Be("negative");
+format.Calls().Invoke(Arg<int>.Any()).Count.Should().Be(1);
 ```
-<sup><a href='/samples/MocksGuide/Delegates.cs#L64-L69' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-delegate-typed' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/Delegates.cs#L65-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-delegate-typed' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 [Choose a setup style](choose-a-setup-style.md) compares the two styles.

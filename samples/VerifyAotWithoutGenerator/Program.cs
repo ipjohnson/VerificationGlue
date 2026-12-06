@@ -1,14 +1,14 @@
 using System.Runtime.CompilerServices;
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
-// The project removes the VerificationGlue generator. Each message still ends with the file and line,
+// The project removes the VerificationGlue generator. Each message still names the file and line,
 // which the compiler passes to the call.
 var wrong = 0;
 
-void Expect(VerifyException failure, string expected, int line)
+void ExpectText(VerifyException failure, string text)
 {
-    var text = expected + $"\n  at Program.cs:{line}";
     if (failure.Message != text)
     {
         Console.Error.WriteLine($"Expected:\n{text}\nFound:\n{failure.Message}\n");
@@ -16,23 +16,21 @@ void Expect(VerifyException failure, string expected, int line)
     }
 }
 
+void Expect(VerifyException failure, string expected, int line) => ExpectText(failure, expected + $"\n  at Program.cs:{line}");
+
 static int Next([CallerLineNumber] int line = 0) => line + 1;
 
 var total = 40;
 var line = Next();
-var failure = Throws<VerifyException>(() => Verify(total == 30));
+var failure = Throws<VerifyException>(() => total.Should().Be(30));
 Console.WriteLine(failure.Message);
-Expect(failure, "Verify failed: total == 30", line);
-
-line = Next();
-failure = Throws<VerifyException>(() => Verify(total == 30, $"total is {total}"));
-Expect(failure, "Verify failed: total == 30\n  total is 40", line);
+ExpectText(failure, $"check     total.Should().Be(30)\nat        Program.cs:{line}\nactual    total = 40\nexpected  30\ndetail    10 more than expected");
 
 var scope = VerifyScope.Begin();
 line = Next();
-Check(total == 30, "the first check");
+total.Should().Be(30, "the first check");
 failure = Throws<VerifyException>(scope.Dispose);
-Expect(failure, "1 check failed\n\nCheck failed: total == 30\n  the first check", line);
+ExpectText(failure, $"1 check failed\n\ncheck     total.Should().Be(30)\nat        Program.cs:{line}\nactual    total = 40\nexpected  30\nbecause   the first check\ndetail    10 more than expected");
 
 line = Next();
 failure = Throws<VerifyException>(() => Throws<InvalidOperationException>(() => throw new FormatException("bad digit")));

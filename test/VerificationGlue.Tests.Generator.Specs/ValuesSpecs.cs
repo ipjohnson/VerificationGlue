@@ -9,8 +9,8 @@ public class ValuesSpecs
     private const string Method = "Shop.MoneyTests.Converts(System.Int32,System.String,VerificationGlue.Tests.TestContext)";
 
     private static string Source(string parameters, string attributes = "") => $$"""
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -20,7 +20,7 @@ public class ValuesSpecs
         {
             [VerifyTest]
             {{attributes}}
-            public void Converts({{parameters}}) => Verify(context.DisplayName.StartsWith("Converts(", StringComparison.Ordinal));
+            public void Converts({{parameters}}) => context.DisplayName.Should().StartWith("Converts(");
         }
         """;
 

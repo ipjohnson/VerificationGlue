@@ -157,7 +157,7 @@ public partial class CurrencyTests
     [VerifyTest]
     [Row("EUR")]
     [Row("GBP")]
-    public async Task Converts(string code) => Verify(await RateFeed.RateAsync(code) > 0m);
+    public async Task Converts(string code) => (await RateFeed.RateAsync(code)).Should().BeGreaterThan(0m);
 }
 ```
 <sup><a href='/samples/TestsCi/CheckoutTests.cs#L19-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-ci-rows' title='Start of snippet'>anchor</a></sup>
@@ -213,11 +213,11 @@ In a pattern, `*` matches any run of characters. Matching is case-sensitive. `!`
 public partial class CheckoutTests
 {
     [VerifyTest]
-    public void Adds_tax() => Verify(Prices.WithTax(100m) == 120m);
+    public void Adds_tax() => Prices.WithTax(100m).Should().Be(120m);
 
     [VerifyTest]
     [Trait("Category", "Manual")]
-    public void Prints_a_receipt() => Verify(ReceiptPrinter.Print("order 1"));
+    public void Prints_a_receipt() => ReceiptPrinter.Print("order 1").Should().BeTrue();
 }
 ```
 <sup><a href='/samples/TestsCi/CheckoutTests.cs#L6-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-ci-traits' title='Start of snippet'>anchor</a></sup>
@@ -315,7 +315,7 @@ public partial class MaintenanceTests
 {
     [VerifyTest]
     [Explicit]
-    public void Rebuilds_the_search_index() => Verify(SearchIndex.Rebuild() > 0);
+    public void Rebuilds_the_search_index() => SearchIndex.Rebuild().Should().BeGreaterThan(0);
 }
 ```
 

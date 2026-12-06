@@ -1,7 +1,7 @@
 using MutationShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsMutation;
 
@@ -13,12 +13,12 @@ public partial class ModuleTests
     {
         clock.Now.Returns(new DateTime(2026, 12, 1));
 
-        Verify(sut.Create(quantity: 3, price: 4).Created == new DateTime(2026, 12, 1));
+        sut.Create(quantity: 3, price: 4).Created.Should().Be(new DateTime(2026, 12, 1));
     }
 
     [VerifyTest]
     public void The_module_registers_the_system_clock(IClock clock)
     {
-        Verify(clock is SystemClock);
+        clock.Should().BeOfType<SystemClock>();
     }
 }

@@ -1,4 +1,5 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using static VerificationGlue.VerifySyntax;
@@ -145,7 +146,7 @@ public sealed partial class StaleState
     public void A_leaves_pending_state(ICalculator shared, ITestOutput output)
     {
         output.WriteLine("output of A");
-        Check(shared.Add(1, 1) == 5);
+        shared.Add(1, 1).Should().Be(5);
         _ = shared.Add(7, 7);
 #pragma warning disable VGM0002 // The matchers are left queued on purpose.
         _ = Arg.Any<int>();
@@ -160,13 +161,13 @@ public sealed partial class StaleState
     [VerifyTest]
     public void B_sees_no_pending_state(ICalculator shared, TestContext context)
     {
-        Verify(VerifyScope.Current!.Failures.Count == 0);
-        Verify(context.Uid.Contains(".B_sees_no_pending_state(", StringComparison.Ordinal));
+        VerifyScope.Current!.Failures.Should().BeEmpty();
+        context.Uid.Should().Contain(".B_sees_no_pending_state(");
 #pragma warning disable VGM0005 // Returns with no mock call before it in this test must fail.
         Throws<MockSetupException>(() => 0.Returns(1));
 #pragma warning restore VGM0005
         shared.Add(2, 3).Returns(9);
-        Verify(shared.Add(2, 3) == 9);
-        Verify(shared.Add(4, 4) == 0);
+        shared.Add(2, 3).Should().Be(9);
+        shared.Add(4, 4).Should().Be(0);
     }
 }

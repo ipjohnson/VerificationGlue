@@ -1,10 +1,12 @@
 using System.Runtime.CompilerServices;
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 namespace VerificationGlue.Specs;
 
-// This project does not run the generator, so every call here gives a tier 1 message.
+// The Check cases are the evidence of CHECK-001 to CHECK-003 and go with Check(bool). The other
+// cases use fluent checks.
 public class VerifyScopeSpecs
 {
     [VerifyTest]
@@ -20,7 +22,7 @@ public class VerifyScopeSpecs
         Check(name.Length > 1);
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
 
-        Assert.Equal("2 checks failed\n\nCheck failed: count == 3" + At(line) + "\n\nCheck failed: name.Length > 1" + At(line + 2), failure.Message);
+        Assert.Equal("2 checks failed\n\nCheck failed: count == 3" + AtTier1(line) + "\n\nCheck failed: name.Length > 1" + AtTier1(line + 2), failure.Message);
     }
 
     [VerifyTest]
@@ -37,23 +39,23 @@ public class VerifyScopeSpecs
     }
 
     [VerifyTest]
-    public Task A_scope_with_no_failures_ends_quietly() => OutsideTheRunnersScope(() =>
-    {
-        using (VerifyScope.Begin())
-        {
-            Check(1 + 1 == 2);
-        }
-
-        Assert.Null(VerifyScope.Current);
-    });
-
-    [VerifyTest]
     public Task Check_with_no_scope_throws_like_Verify() => OutsideTheRunnersScope(() =>
     {
         var line = NextLine();
         var failure = Assert.Throws<VerifyException>(() => Check(1 > 2));
 
-        Assert.Equal("Check failed: 1 > 2" + At(line), failure.Message);
+        Assert.Equal("Check failed: 1 > 2" + AtTier1(line), failure.Message);
+    });
+
+    [VerifyTest]
+    public Task A_scope_with_no_failures_ends_quietly() => OutsideTheRunnersScope(() =>
+    {
+        using (VerifyScope.Begin())
+        {
+            (1 + 1).Should().Be(2);
+        }
+
+        Assert.Null(VerifyScope.Current);
     });
 
     [VerifyTest]
@@ -74,7 +76,7 @@ public class VerifyScopeSpecs
             "1 check failed\n\n" +
             "CheckEquivalent failed: actual is not equivalent to new Point(1, 3)\n" +
             "  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
+            "  compared with Equals, because the VerificationGlue generator did not run" + AtTier1(line),
             failure.Message);
     }
 
@@ -91,15 +93,16 @@ public class VerifyScopeSpecs
     [VerifyTest]
     public void An_inner_scope_reports_its_own_failures_and_restores_the_outer_scope()
     {
+        var ready = false;
         var outer = VerifyScope.Begin();
         var inner = VerifyScope.Begin();
         var line = NextLine();
-        Check(false);
+        ready.Should().BeTrue();
 
         var failure = Assert.Throws<VerifyException>(inner.Dispose);
 
         Assert.Same(outer, VerifyScope.Current);
-        Assert.Equal("1 check failed\n\nCheck failed: false" + At(line), failure.Message);
+        Assert.Equal("1 check failed\n\ncheck     ready.Should().BeTrue()" + At(line) + "\nactual    ready = false\nexpected  true", failure.Message);
         Assert.Empty(outer.Failures);
         outer.Dispose();
     }
@@ -117,8 +120,9 @@ public class VerifyScopeSpecs
     [VerifyTest]
     public void Ending_a_scope_twice_reports_once()
     {
+        var ready = false;
         var scope = VerifyScope.Begin();
-        Check(false);
+        ready.Should().BeTrue();
         Assert.Throws<VerifyException>(scope.Dispose);
 
         scope.Dispose();
@@ -159,15 +163,16 @@ public class VerifyScopeSpecs
 
         var failure = Assert.Throws<VerifyException>(Body);
 
-        Assert.Equal("1 check failed\n\nCheck failed: 1 > 2" + At(_bodyCheckLine), failure.Message);
+        Assert.Equal("1 check failed\n\ncheck     count.Should().BeGreaterThan(2)" + At(_bodyCheckLine) + "\nactual    count = 1\nexpected  greater than 2", failure.Message);
         Assert.Same(thrown, failure.InnerException);
 
         void Body()
         {
+            var count = 1;
             using (VerifyScope.Begin())
             {
                 _bodyCheckLine = NextLine();
-                Check(1 > 2);
+                count.Should().BeGreaterThan(2);
                 throw thrown;
             }
         }
@@ -191,9 +196,10 @@ public class VerifyScopeSpecs
     [VerifyTest]
     public Task An_exception_caught_in_the_scope_is_not_the_InnerException() => OutsideTheRunnersScope(() =>
     {
+        var count = 1;
         var scope = VerifyScope.Begin();
         Throws<InvalidOperationException>(() => throw new InvalidOperationException());
-        Check(1 > 2);
+        count.Should().BeGreaterThan(2);
 
         var failure = Assert.Throws<VerifyException>(scope.Dispose);
 
@@ -213,7 +219,7 @@ public class VerifyScopeSpecs
             start.SignalAndWait();
             for (var round = 0; round < Rounds; round++)
             {
-                Check(index < 0);
+                index.Should().BeNegative();
             }
         })).ToList();
         children.ForEach(child => child.Start());
@@ -238,7 +244,10 @@ public class VerifyScopeSpecs
 
     private static int NextLine([CallerLineNumber] int line = 0) => line + 1;
 
-    private static string At(int line) => $"\n  at VerifyScopeSpecs.cs:{line}";
+    private static string At(int line) => $"\nat        VerifyScopeSpecs.cs:{line}";
+
+    // This project does not run the generator, so CheckEquivalent gives a tier 1 message.
+    private static string AtTier1(int line) => $"\n  at VerifyScopeSpecs.cs:{line}";
 
     // VerificationGlue.Tests runs each test inside a VerifyScope. The body runs without the
     // execution context, so it starts with no scope.
@@ -261,7 +270,7 @@ public class VerifyScopeSpecs
     private static async Task CheckLater(int value)
     {
         await Task.Yield();
-        Check(value > 0);
+        value.Should().BePositive();
     }
 
     private static async Task ThrowLater()

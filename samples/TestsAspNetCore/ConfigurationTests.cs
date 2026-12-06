@@ -4,9 +4,9 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Hosting;
 using ShopApi;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 #region app-setting-assembly
 [assembly: AppSetting("Orders:MaxQuantity", "20")]
@@ -24,7 +24,7 @@ public partial class MaxQuantityTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(6));
 
-        Verify(response.StatusCode == HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [VerifyTest]
@@ -32,7 +32,7 @@ public partial class MaxQuantityTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(20));
 
-        Verify(response.IsSuccessStatusCode);
+        response.IsSuccessStatusCode.Should().BeTrue();
     }
 }
 #endregion
@@ -46,7 +46,8 @@ public partial class AppSettingsFileTests
         var file = ((IConfigurationRoot)configuration).Providers.OfType<JsonConfigurationProvider>()
             .First(provider => provider.Source.Path == "appsettings.json");
 
-        Verify(file.TryGet("Orders:MaxQuantity", out var maxQuantity) && maxQuantity == "10");
+        file.TryGet("Orders:MaxQuantity", out var maxQuantity).Should().BeTrue();
+        maxQuantity.Should().Be("10");
     }
 }
 
@@ -58,14 +59,14 @@ public partial class EnvironmentTests
     [VerifyTest]
     public void The_class_sets_the_environment_name(IHostEnvironment environment)
     {
-        Verify(environment.IsStaging());
+        environment.IsStaging().Should().BeTrue();
     }
 
     [VerifyTest]
     [AppEnvironment("Production")]
     public void The_method_name_wins_over_the_class_name(IHostEnvironment environment)
     {
-        Verify(environment.IsProduction());
+        environment.IsProduction().Should().BeTrue();
     }
 }
 #endregion
@@ -80,7 +81,7 @@ public partial class WatchTests
     {
         var files = ((IConfigurationRoot)configuration).Providers.OfType<FileConfigurationProvider>();
 
-        Verify(files.All(file => file.Source.ReloadOnChange));
+        files.All(file => file.Source.ReloadOnChange).Should().BeTrue();
     }
 }
 #endregion

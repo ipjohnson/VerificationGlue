@@ -1,281 +1,182 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 #region verify-under-native-aot
 var total = 40;
-var failure = Throws<VerifyException>(() => Verify(total == 30, $"total is {total}"));
+var failure = Throws<VerifyException>(() => total.Should().Be(30, "a refund restores the total"));
 Console.WriteLine(failure.Message);
 #endregion
 
-Verify(failure.Message == """
-    Verify failed: total == 30
-      total is 40
-      at Program.cs:6
+failure.Message.Should().Be("""
+    check     total.Should().Be(30)
+    at        Program.cs:7
+    actual    total = 40
+    expected  30
+    because   a refund restores the total
+    detail    10 more than expected
     """);
 
 var wrong = Throws<VerifyException>(() => Throws<InvalidOperationException>(() => throw new FormatException("bad digit")));
-Verify(wrong.Message == """
+wrong.Message.Should().Be("""
     Throws failed: () => throw new FormatException("bad digit")
       expected InvalidOperationException
       it threw System.FormatException: bad digit
-      at Program.cs:16
+      at Program.cs:20
     """);
 
 var none = await ThrowsAsync<VerifyException>(() => ThrowsAsync<TimeoutException>(() => Task.CompletedTask));
-Verify(none.Message == """
+none.Message.Should().Be("""
     ThrowsAsync failed: () => Task.CompletedTask
       expected TimeoutException
       no exception was thrown
-      at Program.cs:24
+      at Program.cs:28
     """);
 
 var derived = Throws<VerifyException>(() => ThrowsExactly<ArgumentException>(() => throw new ArgumentNullException("name")));
-Verify(derived.Message == """
+derived.Message.Should().Be("""
     ThrowsExactly failed: () => throw new ArgumentNullException("name")
       expected exactly ArgumentException, but ArgumentNullException was thrown
-      at Program.cs:32
+      at Program.cs:36
     """);
 
 var derivedAsync = await ThrowsAsync<VerifyException>(() => ThrowsExactlyAsync<ArgumentException>(() => Task.FromException(new ArgumentNullException("name"))));
-Verify(derivedAsync.Message == """
+derivedAsync.Message.Should().Be("""
     ThrowsExactlyAsync failed: () => Task.FromException(new ArgumentNullException("name"))
       expected exactly ArgumentException, but ArgumentNullException was thrown
-      at Program.cs:39
+      at Program.cs:43
     """);
 
 List<string> names = ["Ann", "Bo"];
 var several = Throws<VerifyException>(() => Single(names));
-Verify(several.Message == """
+several.Message.Should().Be("""
     Single failed: names
       expected one item, but found 2: ["Ann", "Bo"]
-      at Program.cs:47
+      at Program.cs:51
     """);
 
 var noMatch = Throws<VerifyException>(() => Single(names, n => n.Length > 5));
-Verify(noMatch.Message == """
+noMatch.Message.Should().Be("""
     Single failed: names, n => n.Length > 5
       expected one match, but found 0
-      at Program.cs:54
+      at Program.cs:58
     """);
 
 object shape = new List<int>();
 var wrongType = Throws<VerifyException>(() => Is<Dictionary<string, int>>(shape));
-Verify(wrongType.Message == """
+wrongType.Message.Should().Be("""
     Is failed: shape
       expected Dictionary<String, Int32>, but it was List<Int32>
-      at Program.cs:62
+      at Program.cs:66
     """);
 
 string? label = null;
 var missing = Throws<VerifyException>(() => NotNull(label));
-Verify(missing.Message == """
+missing.Message.Should().Be("""
     NotNull failed: label
-      at Program.cs:70
+      at Program.cs:74
     """);
 
 int? count = null;
 var noValue = Throws<VerifyException>(() => NotNull(count));
-Verify(noValue.Message == """
+noValue.Message.Should().Be("""
     NotNull failed: count
-      at Program.cs:77
+      at Program.cs:81
     """);
 
-// Tier 3: the rewritten copy of a [Verify] method adds the tolerance line before the values.
-var apart = Throws<VerifyException>(() => ToleranceChecks.VerifyLeft(new Box(120.5625, 40)));
-Verify(apart.Message == """
-    Verify failed: Math.Abs(box.X - 120.5) <= 0.01
-      box.X differs from 120.5 by 0.0625, tolerance 0.01
-      Math.Abs(box.X - 120.5) → 0.0625
-      box.X - 120.5           → 0.0625
-      box.X                   → 120.5625
-      box                     → Box { X = 120.5625, Y = 40 }
-      at Program.cs:299
+Single(names, n => n.Length == 2).Should().Be("Bo");
+Is<List<int>>(shape).Should().BeEmpty();
+NotNull((int?)3).Should().Be(3);
+
+// A VerifyScope collects the failure of each fluent check and reports them all when it ends.
+var shipping = "standard";
+var scoped = Throws<VerifyException>(() =>
+{
+    using (VerifyScope.Begin())
+    {
+        total.Should().Be(30);
+        shipping.Should().Be("express");
+        names.Should().HaveCount(2);
+    }
+});
+scoped.Message.Should().Be("""
+    2 checks failed
+
+    check     total.Should().Be(30)
+    at        Program.cs:97
+    actual    total = 40
+    expected  30
+    detail    10 more than expected
+
+    check     shipping.Should().Be("express")
+    at        Program.cs:98
+    actual    shipping = "standard"
+    expected  "express"
+    detail    first difference at index 0: 's' in actual, 'e' in expected
     """);
-
-// Tier 3: a failed == on two strings shows where they first differ.
-var differ = Throws<VerifyException>(() => StringChecks.VerifyText("a\r\nb\r\nc", "a\nb\nc"));
-Verify(differ.Message == """
-    Verify failed: written == expected
-      written  → "a\r\nb\r\nc"
-      expected → "a\nb\nc"
-      first difference at line 1, column 2
-      - 1   a\r
-      + 1   a
-      - 2   b\r
-      + 2   b
-        3   c
-      at Program.cs:308
-    """);
-
-// Tier 3: a failed SequenceEqual or SetEquals says which items differ.
-var sequence = Throws<VerifyException>(() => CollectionChecks.VerifyLines([10, 20, 25], [10, 20, 30, 40]));
-Verify(sequence.Message == """
-    Verify failed: lines.SequenceEqual(expected)
-      first difference at index 2: lines has 25, expected has 30
-      lines has 3 items, expected has 4
-      expected has 1 item past the end of lines: 40
-      lines    → 3 items: 10, 20, 25
-      expected → 4 items: 10, 20, 30, 40
-      at Program.cs:317
-    """);
-
-var set = Throws<VerifyException>(() => CollectionChecks.VerifyTags(["gift", "fragile", "express"], ["gift", "priority"]));
-Verify(set.Message == """
-    Verify failed: tags.SetEquals(expected)
-      tags is missing 1 item that expected has: "priority"
-      tags has 2 items that expected does not: "fragile", "express"
-      tags     → 3 items: "gift", "fragile", "express"
-      expected → 2 items: "gift", "priority"
-      at Program.cs:323
-    """);
-
-// Tier 3: a failed count, Any or Contains lists the items, and a failed All names the first item that fails.
-var counted = Throws<VerifyException>(() => CollectionChecks.VerifyLineCount([10, 20]));
-Verify(counted.Message == """
-    Verify failed: lines.Count == 3
-      lines.Count → 2
-      lines       → 2 items: 10, 20
-      at Program.cs:329
-    """);
-
-var every = Throws<VerifyException>(() => CollectionChecks.VerifyQuantities([2, 5, 0, 3]));
-Verify(every.Message == """
-    Verify failed: quantities.All(quantity => quantity > 0)
-      first item that fails at index 2: 0
-      quantities → 4 items: 2, 5, 0, 3
-      at Program.cs:335
-    """);
-
-var some = Throws<VerifyException>(() => CollectionChecks.VerifyBackorder([2, 5, 3]));
-Verify(some.Message == """
-    Verify failed: quantities.Any(quantity => quantity > 10)
-      quantities → 3 items: 2, 5, 3
-      at Program.cs:341
-    """);
-
-var contained = Throws<VerifyException>(() => CollectionChecks.VerifyExpress(["gift", "fragile"]));
-Verify(contained.Message == """
-    Verify failed: tags.Contains("express")
-      tags → 2 items: "gift", "fragile"
-      at Program.cs:347
-    """);
-
-Verify(Single(names, n => n.Length == 2) == "Bo");
-Verify(Is<List<int>>(shape).Count == 0);
-Verify(NotNull((int?)3) == 3);
-
-// Tier 3: the copy lists the value of each part, and each part runs once.
-var captured = Throws<VerifyException>(() => ValueChecks.VerifySum(total, 60));
-Verify(captured.Message == """
-    Verify failed: total + 10 == expected
-      total + 10 → 50
-      total      → 40
-      expected   → 60
-      at Program.cs:374
-    """);
-
-var queue = new Queue<int>([1, 2, 3]);
-var once = Throws<VerifyException>(() => ValueChecks.VerifyNext(queue));
-Verify(queue.Count == 2);
-Verify(once.Message.Contains("queue.Dequeue() → 1"));
-
-var members = Throws<VerifyException>(() => new Counter().Check());
-Verify(members.Message == """
-    Verify failed: _count == 3
-      _count → 2
-      at Program.cs:391
-    """);
-
-// Tier 3: a collection value shows its count and items. A lazy sequence shows its type and is not read again.
-var listed = Throws<VerifyException>(() => CollectionChecks.VerifyNoProblems(["flowchart/a: box differs", "pie/b: missing label"]));
-Verify(listed.Message == """
-    Verify failed: problems.Count == 0
-      problems.Count → 2
-      problems       → 2 items
-                         "flowchart/a: box differs"
-                         "pie/b: missing label"
-      at Program.cs:353
-    """);
-
-var kinds = Throws<VerifyException>(() => CollectionChecks.VerifyNoStock(new() { ["gift"] = 3 }, [1, 2]));
-Verify(kinds.Message == """
-    Verify failed: stock.Count == 0 || ids.Contains(3)
-      stock.Count == 0 → false
-      stock.Count      → 1
-      stock            → 1 item: "gift": 3
-      ids.Contains(3)  → false
-      ids              → 2 items: 1, 2
-      at Program.cs:359
-    """);
-
-// The runtime picks the type of a LINQ iterator, and Native AOT picks a different one, so only the note is checked.
-var lazy = Throws<VerifyException>(() => CollectionChecks.VerifyNoneDoubled(names.Select(name => name + name)));
-Verify(lazy.Message.Contains("\n  doubled.Count() → 2\n  doubled         → "));
-Verify(lazy.Message.Contains("Iterator<String, String> (not read again, because reading it could run its code)\n"));
+scoped.Failures.Should().HaveCount(2);
 
 // VerifyEquivalent calls a generated comparer, which compares lists and arrays item by item. docs/guide/verify-equivalent.md has the same message.
 var parsed = new Invoice(7, [new InvoiceLine("A-1", 1)], ["gift", "fragile"]);
 var expectedInvoice = new Invoice(7, [new InvoiceLine("A-1", 2), new InvoiceLine("B-2", 3)], ["gift"]);
 var notEquivalent = Throws<VerifyException>(() => VerifyEquivalent(parsed, expectedInvoice));
-Verify(notEquivalent.Message == """
+notEquivalent.Message.Should().Be("""
     VerifyEquivalent failed: parsed is not equivalent to expectedInvoice
       Lines: expected 2 items, found 1 item
       Lines[0].Quantity: expected 2, found 1
       Tags: expected 1 item, found 2 items
-      at Program.cs:219
+      at Program.cs:122
     """);
 
 // A dictionary compares by key and a set compares without order. docs/guide/messages.md has the same lines.
 var parsedStock = new Stock(new() { ["gift"] = 3, ["wrap"] = 1 }, ["fragile", "gift"]);
 var expectedStock = new Stock(new() { ["gift"] = 5, ["card"] = 2 }, ["gift", "express"]);
 var notEquivalentStock = Throws<VerifyException>(() => VerifyEquivalent(parsedStock, expectedStock));
-Verify(notEquivalentStock.Message == """
+notEquivalentStock.Message.Should().Be("""
     VerifyEquivalent failed: parsedStock is not equivalent to expectedStock
       Levels["gift"]: expected 5, found 3
       Levels: missing "card": 2
       Levels: extra "wrap": 1
       Tags: missing "express"
       Tags: extra "fragile"
-      at Program.cs:231
+      at Program.cs:134
     """);
 
 // Fail throws with its message, file and line, in a lambda and at the end of a method that returns a value.
 var stopped = Throws<VerifyException>(() => Fail("stop here"));
-Verify(stopped.Message == """
+stopped.Message.Should().Be("""
     Fail: stop here
-      at Program.cs:243
+      at Program.cs:146
     """);
 
 var failed = Throws<VerifyException>(() => FailChecks.Discount("unknown"));
-Verify(failed.Message == """
+failed.Message.Should().Be("""
     Fail: no discount for unknown
       at FailChecks.cs:14
     """);
 
-var failedInCopy = Throws<VerifyException>(() => FailChecks.DiscountInCopy("unknown"));
-Verify(failedInCopy.Message == """
-    Fail: no copied discount for unknown
-      at FailChecks.cs:26
-    """);
-Verify(FailChecks.Discount("gold") + FailChecks.DiscountInCopy("gold") == 2);
+FailChecks.Discount("gold").Should().Be(1);
 
-// CheckEquivalent records its failure in the scope like Check. docs/guide/messages.md has the same lines.
+// CheckEquivalent records its failure in the scope like a fluent check. docs/guide/messages.md has the same lines.
 var collected = EquivalentChecks.CheckInScope();
-Verify(collected.Message == """
+collected.Message.Should().Be("""
     2 checks failed
 
     CheckEquivalent failed: parsed is not equivalent to expected
       Lines[0].Quantity: expected 2, found 1
-      at EquivalentChecks.cs:14
+      at EquivalentChecks.cs:15
 
-    Check failed: parsed.Lines.Count == 2
-      at EquivalentChecks.cs:16
+    check     parsed.Lines.Should().HaveCount(2)
+    at        EquivalentChecks.cs:17
+    actual    parsed.Lines = [InvoiceLine { Sku = A-1, Quantity = 1 }]
+    expected  count 2
+    detail    count 1
     """);
 
 // IgnoreEach skips a member of each item of one list, and Unordered still counts duplicates. EquivalentChecks.cs has the checks.
 EquivalentChecks.IgnoreEachLine();
 
-// A DTO against anonymous objects, with a tolerance for one member, with tier 3 off and on. EquivalentChecks.cs has the checks.
+// A DTO against anonymous objects, with a tolerance for one member. EquivalentChecks.cs has the checks.
 OtherTypeChecks.Run();
 
 // A failure inside a [VerifyHelper] method names each line that called it. HelperChecks.cs has the checks.
@@ -288,109 +189,6 @@ await AllocationChecks.Run();
 EventChecks.Run();
 
 Console.WriteLine("VerifyAot passed.");
-
-public sealed record Box(double X, double Y);
-
-public static partial class ToleranceChecks
-{
-    [Verify]
-    public static void VerifyLeft(Box box)
-    {
-        Verify(Math.Abs(box.X - 120.5) <= 0.01);
-    }
-}
-
-public static partial class StringChecks
-{
-    [Verify]
-    public static void VerifyText(string written, string expected)
-    {
-        Verify(written == expected);
-    }
-}
-
-public static partial class CollectionChecks
-{
-    [Verify]
-    public static void VerifyLines(int[] lines, int[] expected)
-    {
-        Verify(lines.SequenceEqual(expected));
-    }
-
-    [Verify]
-    public static void VerifyTags(HashSet<string> tags, string[] expected)
-    {
-        Verify(tags.SetEquals(expected));
-    }
-
-    [Verify]
-    public static void VerifyLineCount(List<int> lines)
-    {
-        Verify(lines.Count == 3);
-    }
-
-    [Verify]
-    public static void VerifyQuantities(int[] quantities)
-    {
-        Verify(quantities.All(quantity => quantity > 0));
-    }
-
-    [Verify]
-    public static void VerifyBackorder(int[] quantities)
-    {
-        Verify(quantities.Any(quantity => quantity > 10));
-    }
-
-    [Verify]
-    public static void VerifyExpress(string[] tags)
-    {
-        Verify(tags.Contains("express"));
-    }
-
-    [Verify]
-    public static void VerifyNoProblems(List<string> problems)
-    {
-        Verify(problems.Count == 0);
-    }
-
-    [Verify]
-    public static void VerifyNoStock(Dictionary<string, int> stock, HashSet<int> ids)
-    {
-        Verify(stock.Count == 0 || ids.Contains(3));
-    }
-
-    [Verify]
-    public static void VerifyNoneDoubled(IEnumerable<string> doubled)
-    {
-        Verify(doubled.Count() == 0);
-    }
-}
-
-public static partial class ValueChecks
-{
-    [Verify]
-    public static void VerifySum(int total, int expected)
-    {
-        Verify(total + 10 == expected);
-    }
-
-    [Verify]
-    public static void VerifyNext(Queue<int> queue)
-    {
-        Verify(queue.Dequeue() == 7);
-    }
-}
-
-sealed partial class Counter
-{
-    private readonly int _count = 2;
-
-    [Verify]
-    public void Check()
-    {
-        Verify(_count == 3);
-    }
-}
 
 public sealed record InvoiceLine(string Sku, int Quantity);
 

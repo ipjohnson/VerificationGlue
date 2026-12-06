@@ -6,19 +6,19 @@ namespace Docs.Specs;
 
 /// <summary>
 /// <c>docs/guide/failed-verify-in-each-framework.md</c> has a table from a run of the projects under
-/// <c>samples/VerifyFailureReports</c>. Each project has a failed <c>Verify</c> alone and one inside the
-/// framework's multiple-assertion scope, and a test with two failed <c>Check</c> calls in a <c>VerifyScope</c>.
-/// These specs build and run the projects. They check whether each run reports the <c>Verify</c> message of
-/// the scoped test, as the table says, and that it lists both <c>Check</c> failures.
+/// <c>samples/VerifyFailureReports</c>. Each project has a failed fluent check alone and one inside the
+/// framework's multiple-assertion scope, and a test with two failed fluent checks in a <c>VerifyScope</c>.
+/// These specs build and run the projects. They check whether each run reports the message of the check in
+/// the framework's scope, as the table says, and that it lists both failures of the <c>VerifyScope</c>.
 /// </summary>
 public class FrameworkReportSpecs
 {
     /// <summary>The key of the specs that build a sample solution, whose builds share the projects under src.</summary>
     internal const string SampleBuild = "sample-build";
 
-    private const string VerifyMessage = "Verify failed: order.Total == 30";
+    private const string VerifyMessage = "check     order.Total.Should().Be(30)";
 
-    private static readonly string[] CheckMessages = ["2 checks failed", "Check failed: order.Id == 8", "Check failed: order.Total == 30"];
+    private static readonly string[] CheckMessages = ["2 checks failed", "check     order.Id.Should().Be(8)", "check     order.Total.Should().Be(35)"];
 
     private static readonly string SamplesDirectory = Path.Combine(RepositoryRoot.Path, "samples", "VerifyFailureReports");
 

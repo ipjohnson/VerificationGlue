@@ -159,13 +159,13 @@ These FluentAssertions calls have no fluent check. Each row gives the form to wr
 | FluentAssertions | VerificationGlue | Section |
 | --- | --- | --- |
 | `BeEquivalentTo` and `NotBeEquivalentTo` on an object or a collection | `VerifyEquivalent(actual, expected)` | [Equivalence](#equivalence) |
-| `OnlyContain`, `Contain(predicate)`, `AllSatisfy`, `Match`, `Satisfy` | `Verify` with `All` or `Any`, or a fluent check in a `foreach` | [Predicates](#predicates) |
-| `AssertionScope` | `VerifyScope` with `Check` | [Several checks at once](#several-checks-at-once) |
-| `BeCloseTo`, `BeAfter`, `BeBefore` and the other date and time checks | `Verify` with a difference and `Duration()` | [Dates and times](#dates-and-times) |
-| `BeEquivalentTo`, `StartWithEquivalentOf` and the other string checks that ignore case | `Verify` with `StringComparison.OrdinalIgnoreCase` | [Strings without case](#strings-without-case) |
-| `BeInAscendingOrder` and the other order checks | `Verify(items.SequenceEqual(items.Order()))` | |
+| `OnlyContain`, `Contain(predicate)`, `AllSatisfy`, `Match`, `Satisfy` | `Should().BeTrue()` on `All` or `Any`, or a fluent check in a `foreach` | [Predicates](#predicates) |
+| `new AssertionScope()` | `VerifyScope.Begin()`, with the same fluent checks inside | [Several checks at once](#several-checks-at-once) |
+| `BeCloseTo`, `BeAfter`, `BeBefore` and the other date and time checks | `Should().BeTrue()` on a comparison of the difference and `Duration()` | [Dates and times](#dates-and-times) |
+| `BeEquivalentTo`, `StartWithEquivalentOf` and the other string checks that ignore case | `Should().BeTrue()` on a comparison with `StringComparison.OrdinalIgnoreCase` | [Strings without case](#strings-without-case) |
+| `BeInAscendingOrder` and the other order checks | `items.SequenceEqual(items.Order()).Should().BeTrue()` | |
 | `Monitor` and `Raise` | `MonitorEvent` | [Observe events](observe-events.md) |
-| `ExecutionTime` and `CompleteWithinAsync` | `Verify(watch.Elapsed < limit)` after a `Stopwatch` times the call | |
+| `ExecutionTime` and `CompleteWithinAsync` | `(watch.Elapsed < limit).Should().BeTrue()` after a `Stopwatch` times the call | |
 | XML and JSON checks, and custom assertions written against FluentAssertions' extension points | A custom check on the struct `Should()` returns | [Custom checks](../design/fluent-checks.md#custom-checks) |
 
 ### Equivalence
@@ -204,19 +204,19 @@ _order.Total.Should().Match(total => total % 10 == 0);
 <!-- snippet: fluentassertions-predicates-after -->
 <a id='snippet-fluentassertions-predicates-after'></a>
 ```cs
-Verify(_order.Lines.All(line => line > 0));
-Verify(_order.Lines.Any(line => line > 20));
+_order.Lines.All(line => line > 0).Should().BeTrue();
+_order.Lines.Any(line => line > 20).Should().BeTrue();
 foreach (var line in _order.Lines)
 {
     line.Should().BeGreaterThan(0);
 }
 
-Verify(_order.Total % 10 == 0);
+(_order.Total % 10).Should().Be(0);
 ```
 <sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L26-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-predicates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A fluent check cannot show the text of a predicate, so these calls are not in the first set. `Verify` shows the text of its condition, and a fluent check inside a `foreach` shows the value of the item that fails.
+A fluent check cannot show the text of a predicate, so these calls are not in the first set. `Should().BeTrue()` on the condition shows the condition's text, and a fluent check inside a `foreach` shows the value of the item that fails.
 
 ### Several checks at once
 
@@ -237,14 +237,14 @@ using (new AssertionScope())
 ```cs
 using (VerifyScope.Begin())
 {
-    Check(_order.Total == 40);
-    Check(_order.Shipping == "express");
+    _order.Total.Should().Be(40);
+    _order.Shipping.Should().Be("express");
 }
 ```
 <sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L41-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-scope-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Inside a `VerifyScope` a fluent check throws at once. `Check` records the failure and the scope reports every failure when it ends. The [Check guide](check.md) explains scopes.
+Inside a `VerifyScope` a failed fluent check records its failure and the test goes on, and the scope reports every failure when it ends. `VerificationGlue.Tests` opens a scope for each test, so a test there needs no `using` block. [Soft checks in a VerifyScope](check.md) explains scopes.
 
 ### Dates and times
 
@@ -260,8 +260,8 @@ _order.PlacedAt.Should().BeAfter(Placed.AddDays(-1));
 <!-- snippet: fluentassertions-dates-after -->
 <a id='snippet-fluentassertions-dates-after'></a>
 ```cs
-Verify((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1));
-Verify(_order.PlacedAt > Placed.AddDays(-1));
+((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
+(_order.PlacedAt > Placed.AddDays(-1)).Should().BeTrue();
 ```
 <sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L53-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -280,8 +280,8 @@ _order.Shipping.Should().StartWithEquivalentOf("EXP");
 <!-- snippet: fluentassertions-case-after -->
 <a id='snippet-fluentassertions-case-after'></a>
 ```cs
-Verify(string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase));
-Verify(_order.Shipping.StartsWith("EXP", StringComparison.OrdinalIgnoreCase));
+string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+_order.Shipping.StartsWith("EXP", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
 ```
 <sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L62-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-case-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Shop.Tests;
 
@@ -39,7 +39,7 @@ public partial class ExportTests
         var folder = Environment.GetEnvironmentVariable("SHOP_EXPORT_FOLDER")!;
         File.WriteAllText(Path.Combine(folder, "orders.csv"), "id,total\n1,10\n");
 
-        Verify(File.ReadAllText(Path.Combine(folder, "orders.csv")) == "id,total\n1,10\n");
+        File.ReadAllText(Path.Combine(folder, "orders.csv")).Should().Be("id,total\n1,10\n");
     }
 }
 // end-snippet

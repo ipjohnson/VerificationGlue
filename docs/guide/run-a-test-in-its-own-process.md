@@ -20,7 +20,7 @@ public partial class RegionSettingTests
     [OwnProcess]
     [EnvironmentVariable("SHOP_REGION", "eu-west")]
     public void Reads_the_region_from_the_environment() =>
-        Verify(RegionReader.Region == "eu-west");
+        RegionReader.Region.Should().Be("eu-west");
 }
 ```
 <sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L12-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-on-a-method' title='Start of snippet'>anchor</a></sup>
@@ -36,11 +36,14 @@ The child process starts with `SHOP_REGION` set to `eu-west`, so `RegionReader` 
 public partial class DefaultRegionTests
 {
     [VerifyTest]
-    public void Uses_the_default_region() =>
-        Verify(Environment.GetEnvironmentVariable("SHOP_REGION") == null && RegionReader.Region == "us-east");
+    public void Uses_the_default_region()
+    {
+        Environment.GetEnvironmentVariable("SHOP_REGION").Should().BeNull();
+        RegionReader.Region.Should().Be("us-east");
+    }
 }
 ```
-<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L24-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-later-test' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L24-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-later-test' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 On a class, `[OwnProcess]` gives each test of the class a process of its own. It does not run the class in one process. Each data row is a test with its own ID, so each row gets a process of its own too. A class that derives from a class with `[OwnProcess]` gets it as well.
@@ -101,7 +104,7 @@ public partial class ExportTests
         var folder = Environment.GetEnvironmentVariable("SHOP_EXPORT_FOLDER")!;
         File.WriteAllText(Path.Combine(folder, "orders.csv"), "id,total\n1,10\n");
 
-        Verify(File.ReadAllText(Path.Combine(folder, "orders.csv")) == "id,total\n1,10\n");
+        File.ReadAllText(Path.Combine(folder, "orders.csv")).Should().Be("id,total\n1,10\n");
     }
 }
 ```

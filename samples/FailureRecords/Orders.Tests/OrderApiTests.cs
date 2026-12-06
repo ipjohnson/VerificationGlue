@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Orders.Tests;
 
@@ -19,7 +19,7 @@ public partial class OrderApiTests
         var created = await client.PostAsJsonAsync("/orders", new { Prices = new[] { 10, 20 } });
         var read = await client.GetAsync(created.Headers.Location);
 
-        Verify(read.StatusCode == HttpStatusCode.OK);
+        read.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 }
 #endregion

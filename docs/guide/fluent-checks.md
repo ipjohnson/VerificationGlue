@@ -4,7 +4,7 @@ At the end of this page you can write fluent checks with `Should()` for values, 
 
 The checks take the names of FluentAssertions: `Should()`, the check methods, their `because` and `becauseArgs` parameters, `And` and `Which`. No code is generated for a check. `Should()` takes the subject's source text, file and line from the compiler, so a failure has them under every test framework and under Native AOT.
 
-[Fluent checks](../design/fluent-checks.md) is the design. `Verify(condition)` stays for a condition that has no fluent call, as [the messages page](messages.md) shows.
+[Fluent checks](../design/fluent-checks.md) is the design. A condition that has no fluent call takes `Should().BeTrue()`, as [the messages page](messages.md#a-condition-with-no-fluent-call) shows.
 
 ## Add the namespace
 
@@ -35,20 +35,20 @@ cart.Should().NotBeNull();
 <sup><a href='/samples/TestsGettingStarted/FluentCartTests.cs#L20-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluent-values' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A failed check throws a `VerifyException`. Its message has one labelled line for each part:
+A failed check gives a `VerifyException`. It throws the exception, or records it in the open `VerifyScope`, as [See every failure of a test at once](#see-every-failure-of-a-test-at-once) describes. Its message has one labelled line for each part:
 
 <!-- snippet: message-fluent-value -->
 <a id='snippet-message-fluent-value'></a>
 ```cs
 order.Total.Should().Be(30, "a refund restores the total");
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L11-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-value' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L12-L14' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-value' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-value -->
 ```text
 check     order.Total.Should().Be(30)
-at        FluentMessages.cs:12
+at        FluentMessages.cs:13
 actual    order.Total = 27
 expected  30
 because   a refund restores the total
@@ -67,13 +67,13 @@ A check that names a relation shows the relation as the expected value:
 ```cs
 order.Total.Should().BeInRange(30, 50);
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L19-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-relation' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L20-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-relation' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-relation -->
 ```text
 check     order.Total.Should().BeInRange(30, 50)
-at        FluentMessages.cs:20
+at        FluentMessages.cs:21
 actual    order.Total = 27
 expected  between 30 and 50
 ```
@@ -86,13 +86,13 @@ expected  between 30 and 50
 ```cs
 rate.Should().BeApproximately(0.2, 0.001);
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L27-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-approximately' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L28-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-approximately' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-approximately -->
 ```text
 check     rate.Should().BeApproximately(0.2, 0.001)
-at        FluentMessages.cs:28
+at        FluentMessages.cs:29
 actual    rate = 0.205
 expected  0.2 within 0.001
 detail    differs by 0.005
@@ -140,13 +140,13 @@ sku.Should().Contain("le-").And.NotContain(" ");
 ```cs
 order.Shipping.Should().Be("standart");
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L35-L37' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-string' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L36-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-string' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-string -->
 ```text
 check     order.Shipping.Should().Be("standart")
-at        FluentMessages.cs:36
+at        FluentMessages.cs:37
 actual    order.Shipping = "standard"
 expected  "standart"
 detail    first difference at index 7: 'd' in actual, 't' in expected
@@ -162,13 +162,13 @@ detail    first difference at index 7: 'd' in actual, 't' in expected
 ```cs
 order.Should().NotBeNull();
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L43-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-null' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L44-L46' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-null' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-null -->
 ```text
 check     order.Should().NotBeNull()
-at        FluentMessages.cs:44
+at        FluentMessages.cs:45
 actual    order = null
 expected  not null
 ```
@@ -192,13 +192,13 @@ A failed type check shows the run-time type and the expected type:
 ```cs
 item.Should().BeOfType<Order>();
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L51-L53' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-type' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L52-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-type' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-type -->
 ```text
 check     item.Should().BeOfType<Order>()
-at        FluentMessages.cs:52
+at        FluentMessages.cs:53
 actual    Cart
 expected  Order
 ```
@@ -228,13 +228,13 @@ A failure shows up to 10 items. `Equal` gives the first index that differs, or t
 ```cs
 order.Lines.Should().Equal([10, 25]);
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L59-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-equal' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L60-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-equal' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-equal -->
 ```text
 check     order.Lines.Should().Equal([10, 25])
-at        FluentMessages.cs:60
+at        FluentMessages.cs:61
 actual    order.Lines = [10, 20]
 expected  [10, 25]
 detail    first difference at index 1: 20 in actual, 25 in expected
@@ -248,13 +248,13 @@ detail    first difference at index 1: 20 in actual, 25 in expected
 ```cs
 stock.Should().ContainKey("C-3");
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L67-L69' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-key' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L68-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-key' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-key -->
 ```text
 check     stock.Should().ContainKey("C-3")
-at        FluentMessages.cs:68
+at        FluentMessages.cs:69
 actual    stock.Keys = ["A-1", "B-2"]
 expected  contains key "C-3"
 ```
@@ -289,13 +289,13 @@ A failure shows the type and message of the exception thrown, or `nothing thrown
 Action refund = () => throw new InvalidOperationException($"Order {order.Id} has no line 9.");
 refund.Should().Throw<ArgumentOutOfRangeException>();
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L75-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-throw' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L76-L79' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-throw' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-throw -->
 ```text
 check     refund.Should().Throw<ArgumentOutOfRangeException>()
-at        FluentMessages.cs:77
+at        FluentMessages.cs:78
 actual    InvalidOperationException: Order 7 has no line 9.
 expected  ArgumentOutOfRangeException
 ```
@@ -307,20 +307,22 @@ expected  ArgumentOutOfRangeException
 Action refund = () => throw new ArgumentOutOfRangeException("line", "Line 9 is not on the order.");
 refund.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*quantity*");
 ```
-<sup><a href='/samples/Messages/FluentMessages.cs#L83-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-with-message' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/Messages/FluentMessages.cs#L84-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-with-message' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- message: fluent-with-message -->
 ```text
 check     refund.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*quantity*")
-at        FluentMessages.cs:85
+at        FluentMessages.cs:86
 actual    "Line 9 is not on the order. (Parameter 'line')"
 expected  "*quantity*"
 ```
 <!-- endMessage -->
 
+## See every failure of a test at once
+
+Inside a `VerifyScope`, a failed fluent check records its failure and the test goes on. The scope fails the test with every failure when it ends, as `AssertionScope` does in FluentAssertions. `VerificationGlue.Tests` opens one scope for each attempt of a test. Under another framework a check throws at once unless the test opens a scope. [Soft checks in a VerifyScope](check.md) shows how.
+
 ## What the checks do not cover yet
 
-`BeEquivalentTo`, the checks that take a predicate such as `Match` and `OnlyContain`, `AssertionScope`, and the checks of dates, order, events, XML and JSON are not in the first set. [Not in the first set](../design/fluent-checks.md#not-in-the-first-set) gives the reason for each. Until they come, use `VerifyEquivalent` and `Verify(condition)`.
-
-Inside a `VerifyScope`, a fluent check throws at once, as `Verify` does. `Check(condition)` is the form that a scope collects.
+`BeEquivalentTo`, the checks that take a predicate such as `Match` and `OnlyContain`, and the checks of dates, order, events, XML and JSON are not in the first set. [Not in the first set](../design/fluent-checks.md#not-in-the-first-set) gives the reason for each. Until they come, use `VerifyEquivalent`, a `foreach` with a check for each item, or `Should().BeTrue()` on the condition.

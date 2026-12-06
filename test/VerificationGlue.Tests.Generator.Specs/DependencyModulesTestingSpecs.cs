@@ -22,9 +22,9 @@ public class DependencyModulesTestingSpecs
         using Microsoft.Extensions.DependencyInjection;
         using Microsoft.Extensions.Logging;
         using Shop;
+        using VerificationGlue.Fluent;
         using VerificationGlue.Mocks;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
         using MockAttribute = VerificationGlue.Mocks.MockAttribute;
 
         namespace Shop.Tests
@@ -42,20 +42,20 @@ public class DependencyModulesTestingSpecs
                 [TestExport(typeof(IClock), Implementation = typeof(FixedClock))]
                 public void Overrides_a_registration_for_one_test(IClock clock)
                 {
-                    Verify(clock is FixedClock);
+                    clock.Should().BeOfType<FixedClock>();
                 }
 
                 [VerifyTest]
                 public void The_override_does_not_leak_into_the_next_test(IClock clock)
                 {
-                    Verify(clock is SystemClock);
+                    clock.Should().BeOfType<SystemClock>();
                 }
 
                 [VerifyTest]
                 [TestExport(typeof(IClock), Implementation = typeof(FixedClock), Lifetime = ServiceLifetime.Singleton)]
                 public void Honours_the_lifetime_it_is_given(IClock first, IServiceProvider services)
                 {
-                    Verify(ReferenceEquals(services.GetRequiredService<IClock>(), first));
+                    services.GetRequiredService<IClock>().Should().BeSameAs(first);
                 }
             }
 
@@ -67,7 +67,7 @@ public class DependencyModulesTestingSpecs
                 [VerifyTest]
                 public void The_module_service_receives_the_export(OrderService sut)
                 {
-                    Verify(sut.Create() == new DateTime(2030, 1, 1));
+                    sut.Create().Should().Be(new DateTime(2030, 1, 1));
                 }
 
                 [VerifyTest]
@@ -75,7 +75,7 @@ public class DependencyModulesTestingSpecs
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 28));
 
-                    Verify(sut.Create() == new DateTime(2026, 11, 28));
+                    sut.Create().Should().Be(new DateTime(2026, 11, 28));
                 }
             }
 
@@ -88,9 +88,9 @@ public class DependencyModulesTestingSpecs
                 [VerifyTest]
                 public void Inject_test_value([InjectValues("Hello World!")] InjectModel injectModel)
                 {
-                    Verify(injectModel is not null);
-                    Verify(injectModel!.Clock is SystemClock);
-                    Verify(injectModel.StringValue == "Hello World!");
+                    injectModel.Should().NotBeNull();
+                    injectModel!.Clock.Should().BeOfType<SystemClock>();
+                    injectModel.StringValue.Should().Be("Hello World!");
                 }
             }
 
@@ -102,13 +102,13 @@ public class DependencyModulesTestingSpecs
                 [Environment("Staging")]
                 public void A_gated_registration_applies_under_the_seeded_environment(IServiceProvider provider)
                 {
-                    Verify(provider.GetService<IAudit>() is StagingAudit);
+                    provider.GetService<IAudit>().Should().BeOfType<StagingAudit>();
                 }
 
                 [VerifyTest]
                 public void The_same_registration_is_absent_without_a_seed(IServiceProvider provider)
                 {
-                    Verify(provider.GetService<IAudit>() is null);
+                    provider.GetService<IAudit>().Should().BeNull();
                 }
             }
 
@@ -119,14 +119,14 @@ public class DependencyModulesTestingSpecs
                 [VerifyTest]
                 public void A_class_level_seed_applies(IModuleEnvironment environment)
                 {
-                    Verify(environment.EnvironmentName == "outer-environment");
+                    environment.EnvironmentName.Should().Be("outer-environment");
                 }
 
                 [VerifyTest]
                 [Environment("inner-environment")]
                 public void The_methods_seed_beats_the_classes(IModuleEnvironment environment)
                 {
-                    Verify(environment.EnvironmentName == "inner-environment");
+                    environment.EnvironmentName.Should().Be("inner-environment");
                 }
             }
 
@@ -174,8 +174,8 @@ public class DependencyModulesTestingSpecs
                 [SeedOrders(3)]
                 public void The_startup_attribute_runs_against_the_built_container(IOrderStore store, OrderService sut)
                 {
-                    Verify(store.Count == 3);
-                    Verify(sut.Orders == 3);
+                    store.Count.Should().Be(3);
+                    sut.Orders.Should().Be(3);
                 }
 
                 // DependencyModules.xUnit builds a container before xUnit runs its test, so CurrentTest.Key is null
@@ -184,10 +184,10 @@ public class DependencyModulesTestingSpecs
                 [RecordCurrentTestAtStartup]
                 public void The_startup_attribute_sees_the_test_method(TestContext context)
                 {
-                    Verify(RecordCurrentTestAtStartupAttribute.Recorded);
-                    Verify(RecordCurrentTestAtStartupAttribute.Method == nameof(The_startup_attribute_sees_the_test_method));
-                    Verify(ReferenceEquals(RecordCurrentTestAtStartupAttribute.Key, context));
-                    Verify(RecordCurrentTestAtStartupAttribute.Assembly == typeof(StartupTests).Assembly);
+                    RecordCurrentTestAtStartupAttribute.Recorded.Should().BeTrue();
+                    RecordCurrentTestAtStartupAttribute.Method.Should().Be(nameof(The_startup_attribute_sees_the_test_method));
+                    RecordCurrentTestAtStartupAttribute.Key.Should().BeSameAs(context);
+                    RecordCurrentTestAtStartupAttribute.Assembly.Should().Be(typeof(StartupTests).Assembly);
                 }
             }
 
@@ -216,32 +216,32 @@ public class DependencyModulesTestingSpecs
                 [VerifyTest]
                 public void Takes_nothing_and_runs_no_startup(TestContext context)
                 {
-                    Verify(context.Services is null);
-                    Verify(!CountStartupAttribute.Ran.Contains(nameof(Takes_nothing_and_runs_no_startup)));
+                    context.Services.Should().BeNull();
+                    CountStartupAttribute.Ran.Should().NotContain(nameof(Takes_nothing_and_runs_no_startup));
                 }
 
                 [VerifyTest]
                 public void A_service_provider_keeps_the_container(IServiceProvider services, TestContext context)
                 {
-                    Verify(context.Services is not null);
-                    Verify(CountStartupAttribute.Ran.Contains(nameof(A_service_provider_keeps_the_container)));
+                    context.Services.Should().NotBeNull();
+                    CountStartupAttribute.Ran.Should().Contain(nameof(A_service_provider_keeps_the_container));
                 }
 
                 [VerifyTest]
                 [SutModule]
                 public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
                 {
-                    Verify(context.Services is not null);
-                    Verify(CountStartupAttribute.Ran.Contains(nameof(A_module_attribute_on_the_method_keeps_the_container)));
+                    context.Services.Should().NotBeNull();
+                    CountStartupAttribute.Ran.Should().Contain(nameof(A_module_attribute_on_the_method_keeps_the_container));
                 }
 
                 [VerifyTest]
                 [Container<SutModule>]
-                public void A_container_on_the_method_keeps_the_container(TestContext context) => Verify(context.Services is not null);
+                public void A_container_on_the_method_keeps_the_container(TestContext context) => context.Services.Should().NotBeNull();
 
                 [VerifyTest]
                 [CountStartup]
-                public void A_testing_attribute_on_the_method_keeps_the_container(TestContext context) => Verify(context.Services is not null);
+                public void A_testing_attribute_on_the_method_keeps_the_container(TestContext context) => context.Services.Should().NotBeNull();
             }
 
             [Container<SutModule>(Scope = ContainerScope.Class)]
@@ -249,10 +249,10 @@ public class DependencyModulesTestingSpecs
             public partial class ClassScopeTakesNothingTests
             {
                 [VerifyTest]
-                public void Takes_nothing_under_a_class_scope(TestContext context) => Verify(context.Services is null);
+                public void Takes_nothing_under_a_class_scope(TestContext context) => context.Services.Should().BeNull();
 
                 [VerifyTest]
-                public void A_mock_keeps_the_class_container([Mock] IClock clock, TestContext context) => Verify(context.Services is not null);
+                public void A_mock_keeps_the_class_container([Mock] IClock clock, TestContext context) => context.Services.Should().NotBeNull();
             }
 
             public sealed class DisposalProbe : IDisposable
@@ -309,13 +309,13 @@ public class DependencyModulesTestingSpecs
                 [ScopeStampingProvider("method")]
                 public void Method_beats_class(ProviderBuiltBy builtBy)
                 {
-                    Verify(builtBy.Scope == "method");
+                    builtBy.Scope.Should().Be("method");
                 }
 
                 [VerifyTest]
                 public void Class_applies_when_the_method_declares_none(ProviderBuiltBy builtBy)
                 {
-                    Verify(builtBy.Scope == "class");
+                    builtBy.Scope.Should().Be("class");
                 }
             }
 
@@ -328,25 +328,25 @@ public class DependencyModulesTestingSpecs
                 [VerifyTest]
                 public void Key_is_the_running_test(TestContext context)
                 {
-                    Verify(ReferenceEquals(CurrentTest.Key, context));
+                    CurrentTest.Key.Should().BeSameAs(context);
                 }
 
                 [VerifyTest]
                 public void Display_name_is_the_display_name(TestContext context)
                 {
-                    Verify(CurrentTest.DisplayName == context.DisplayName);
+                    CurrentTest.DisplayName.Should().Be(context.DisplayName);
                 }
 
                 [VerifyTest]
                 public void Assembly_is_the_assembly_of_the_test_class()
                 {
-                    Verify(CurrentTest.Assembly == typeof(CurrentTestTests).Assembly);
+                    CurrentTest.Assembly.Should().Be(typeof(CurrentTestTests).Assembly);
                 }
 
                 [VerifyTest]
                 public void A_line_is_written_to_the_output_of_the_test()
                 {
-                    Verify(CurrentTest.TryWriteLine("written through CurrentTest"));
+                    CurrentTest.TryWriteLine("written through CurrentTest").Should().BeTrue();
                 }
 
                 [VerifyTest]
@@ -361,10 +361,10 @@ public class DependencyModulesTestingSpecs
                 public void Each_data_row_has_a_key_of_its_own(int row)
                 {
                     var key = CurrentTest.Key;
-                    Verify(key is not null);
+                    key.Should().NotBeNull();
                     lock (RowKeys)
                     {
-                        Verify(!RowKeys.Any(earlier => ReferenceEquals(earlier, key)));
+                        RowKeys.Any(earlier => ReferenceEquals(earlier, key)).Should().BeFalse();
                         RowKeys.Add(key!);
                     }
                 }
@@ -393,8 +393,8 @@ public class DependencyModulesTestingSpecs
                     }
 
                     var (bound, ambient) = await read;
-                    Verify(ReferenceEquals(bound, context));
-                    Verify(ambient is null);
+                    bound.Should().BeSameAs(context);
+                    ambient.Should().BeNull();
                 }
             }
 
@@ -421,7 +421,7 @@ public class DependencyModulesTestingSpecs
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 28));
 
-                    Verify(reader.Now == new DateTime(2026, 11, 28));
+                    reader.Now.Should().Be(new DateTime(2026, 11, 28));
                 }
             }
 
@@ -441,7 +441,7 @@ public class DependencyModulesTestingSpecs
                 public void First_saves_an_order([Mock] IClock clock, OrderService sut, [Shared] IOrderStore store)
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 1));
-                    Verify(sut.Create() == new DateTime(2026, 11, 1));
+                    sut.Create().Should().Be(new DateTime(2026, 11, 1));
                     Seen.Stores.Add(store);
                     Seen.Clocks.Add(clock);
                 }
@@ -450,7 +450,7 @@ public class DependencyModulesTestingSpecs
                 public void Second_saves_an_order([Mock] IClock clock, OrderService sut, [Shared] IOrderStore store)
                 {
                     clock.Now.Returns(new DateTime(2026, 11, 2));
-                    Verify(sut.Create() == new DateTime(2026, 11, 2));
+                    sut.Create().Should().Be(new DateTime(2026, 11, 2));
                     Seen.Stores.Add(store);
                     Seen.Clocks.Add(clock);
                 }
@@ -458,8 +458,8 @@ public class DependencyModulesTestingSpecs
                 [VerifyTest]
                 public void Without_Shared_a_test_gets_its_own_store(IOrderStore store)
                 {
-                    Verify(store.Count == 0);
-                    Verify(!Seen.Stores.Contains(store));
+                    store.Count.Should().Be(0);
+                    Seen.Stores.Should().NotContain(store);
                 }
             }
 

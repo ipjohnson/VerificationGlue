@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using FixtureShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -26,7 +26,7 @@ public partial class HttpRecordTests
         await client.GetAsync("/orders");
         var accepted = await client.PostAsync("/quotes/99/accept", null);
 
-        Verify(accepted.StatusCode == HttpStatusCode.OK);
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [VerifyTest]
@@ -40,7 +40,7 @@ public partial class HttpRecordTests
 
         var orders = await client.GetAsync("/orders");
 
-        Verify(orders.StatusCode == HttpStatusCode.Created);
+        orders.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     // Outside Development the app has no developer exception page, so TestServer throws the app's exception in the client.
@@ -59,7 +59,8 @@ public partial class HttpRecordTests
             threw = true;
         }
 
-        Verify(orders is { Length: 1 } && !threw);
+        orders.Should().HaveCount(1);
+        threw.Should().BeFalse();
     }
 
     [VerifyTest]
@@ -68,7 +69,7 @@ public partial class HttpRecordTests
     {
         var accepted = await client.PostAsync("/quotes/5/accept?via=kestrel", null);
 
-        Verify(accepted.StatusCode == HttpStatusCode.OK);
+        accepted.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [VerifyTest]
@@ -77,7 +78,7 @@ public partial class HttpRecordTests
     {
         var response = await client.PostAsync("/quotes", context.Scope.GetValue<CountingContent>());
 
-        Verify(response.StatusCode == HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [VerifyTest]
@@ -86,7 +87,7 @@ public partial class HttpRecordTests
     {
         var response = await client.PostAsync("/quotes", context.Scope.GetValue<CountingContent>());
 
-        Verify(response.StatusCode == HttpStatusCode.Gone);
+        response.StatusCode.Should().Be(HttpStatusCode.Gone);
     }
 }
 
@@ -99,7 +100,7 @@ public partial class SharedHttpRecordTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(5));
 
-        Verify(response.IsSuccessStatusCode);
+        response.IsSuccessStatusCode.Should().BeTrue();
     }
 
     [VerifyTest]
@@ -107,7 +108,7 @@ public partial class SharedHttpRecordTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(6));
 
-        Verify(response.StatusCode == HttpStatusCode.Created);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 }
 

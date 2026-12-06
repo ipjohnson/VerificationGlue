@@ -133,7 +133,7 @@ public readonly struct NullableNumericShould<T>
     {
         if (Subject is null)
         {
-            FluentFailure.Throw(Site, "HaveValue()", "null", "a value", because, becauseArgs);
+            FluentFailure.Fail(Site, "HaveValue()", "null", "a value", because, becauseArgs);
         }
 
         return new(this);
@@ -146,7 +146,7 @@ public readonly struct NullableNumericShould<T>
     {
         if (Subject is not null)
         {
-            FluentFailure.Throw(Site, "NotHaveValue()", FluentFailure.Value(Subject), "null", because, becauseArgs);
+            FluentFailure.Fail(Site, "NotHaveValue()", FluentFailure.Value(Subject), "null", because, becauseArgs);
         }
 
         return new(this);
@@ -318,7 +318,7 @@ internal static class Numbers
     {
         if (!Nullable.Equals(actual, expected))
         {
-            FluentFailure.Throw(site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(actual), FluentFailure.Value(expected), because, becauseArgs, Difference(actual, expected));
+            FluentFailure.Fail(site, "Be(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(actual), FluentFailure.Value(expected), because, becauseArgs, Difference(actual, expected));
         }
     }
 
@@ -327,7 +327,7 @@ internal static class Numbers
     {
         if (Nullable.Equals(actual, unexpected))
         {
-            FluentFailure.Throw(site, "NotBe(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(actual), "not " + FluentFailure.Value(unexpected), because, becauseArgs);
+            FluentFailure.Fail(site, "NotBe(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(actual), "not " + FluentFailure.Value(unexpected), because, becauseArgs);
         }
     }
 
@@ -353,7 +353,7 @@ internal static class Numbers
             _ => ("BeLessThanOrEqualTo", "less than or equal to "),
         };
         var shown = FluentFailure.Value(bound);
-        FluentFailure.Throw(site, name + "(" + shown + ")", FluentFailure.Value(actual), words + shown, because, becauseArgs);
+        FluentFailure.Fail(site, name + "(" + shown + ")", FluentFailure.Value(actual), words + shown, because, becauseArgs);
     }
 
     public static void InRange<T>(ShouldSite site, T? actual, T minimum, T maximum, string because, object[] becauseArgs)
@@ -366,7 +366,7 @@ internal static class Numbers
 
         var low = FluentFailure.Value(minimum);
         var high = FluentFailure.Value(maximum);
-        FluentFailure.Throw(site, "BeInRange(" + low + ", " + high + ")", FluentFailure.Value(actual), "between " + low + " and " + high, because, becauseArgs);
+        FluentFailure.Fail(site, "BeInRange(" + low + ", " + high + ")", FluentFailure.Value(actual), "between " + low + " and " + high, because, becauseArgs);
     }
 
     public static void Sign<T>(ShouldSite site, T? actual, bool positive, string because, object[] becauseArgs)
@@ -377,7 +377,7 @@ internal static class Numbers
             return;
         }
 
-        FluentFailure.Throw(site, positive ? "BePositive()" : "BeNegative()", FluentFailure.Value(actual), (positive ? "greater than " : "less than ") + FluentFailure.Value(T.Zero), because, becauseArgs);
+        FluentFailure.Fail(site, positive ? "BePositive()" : "BeNegative()", FluentFailure.Value(actual), (positive ? "greater than " : "less than ") + FluentFailure.Value(T.Zero), because, becauseArgs);
     }
 
     public static void Approximately<T>(ShouldSite site, T? actual, T expected, T precision, string because, object[] becauseArgs)
@@ -401,7 +401,7 @@ internal static class Numbers
         var shownExpected = FluentFailure.Value(expected);
         var shownPrecision = FluentFailure.Value(precision);
         var detail = actual is { } found ? "differs by " + Shown(T.Abs(found - expected)) : null;
-        FluentFailure.Throw(site, "BeApproximately(" + shownExpected + ", " + shownPrecision + ")", FluentFailure.Value(actual), shownExpected + " within " + shownPrecision, because, becauseArgs, detail);
+        FluentFailure.Fail(site, "BeApproximately(" + shownExpected + ", " + shownPrecision + ")", FluentFailure.Value(actual), shownExpected + " within " + shownPrecision, because, becauseArgs, detail);
     }
 
     /// <summary>

@@ -1,7 +1,9 @@
 FAILED  Awaits_a_mock
-  check     Verify(total == 20)
+  check     total.Should().Be(20)
   at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:39
-  detail    total → 30
+  actual    total = 30
+  expected  20
+  detail    10 more than expected
   params    ledger = Ledger (under test)    project test/VerificationGlue.Tests.FixtureLedger
             rates = mock of IRates
   mocks     rates  IRates.RateOfAsync  1 call

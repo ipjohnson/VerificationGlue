@@ -100,7 +100,7 @@ public class OwnProcessSpecs
         var child = run.Results["Fails_a_check_in_its_own_process"];
         var runner = run.Results["Fails_a_check_in_the_runner"];
         Assert.Equal("Failed", child.Outcome);
-        Assert.Contains("  detail    total → 2", child.Message);
+        Assert.Contains("  actual    total = 2", child.Message);
         Assert.Equal(Normalize(runner.Message), Normalize(child.Message));
 
         static string Normalize(string message) =>
@@ -114,7 +114,7 @@ public class OwnProcessSpecs
 
         var result = run.Results["Fails_on_its_first_attempt"];
         Assert.Equal("Passed", result.Outcome);
-        Assert.StartsWith("Passed on attempt 2 of 2.\n\nAttempt 1 failed:\nVerifyException: Verify failed: context.Attempt == 2", result.Output);
+        Assert.StartsWith("Passed on attempt 2 of 2.\n\nAttempt 1 failed:\nVerifyException: 1 check failed\n\ncheck     context.Attempt.Should().Be(2)\n", result.Output);
         var first = ProcessOf(run.Log, "attempt 1 of 2 ran in process ");
         var second = ProcessOf(run.Log, "attempt 2 of 2 ran in process ");
         Assert.NotEqual(first, second);

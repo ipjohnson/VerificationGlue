@@ -26,7 +26,7 @@ public partial class SharedOrderTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(4));
 
-        Verify(response.StatusCode == HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [VerifyTest]
@@ -35,7 +35,7 @@ public partial class SharedOrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(store.Orders.Contains(order!));
+        store.Orders.Should().Contain(order!);
     }
 
     [VerifyTest]
@@ -45,7 +45,7 @@ public partial class SharedOrderTests
 
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders!.Any(order => order.Quantity == 1));
+        orders!.Select(order => order.Quantity).Should().Contain(1);
     }
 }
 ```
@@ -79,7 +79,7 @@ public partial class ReportTests
     {
         var response = await client.GetAsync("/orders");
 
-        Verify(response.IsSuccessStatusCode);
+        response.IsSuccessStatusCode.Should().BeTrue();
     }
 }
 
@@ -91,7 +91,7 @@ public partial class ClockReportTests
     {
         var now = await client.GetFromJsonAsync<DateTime>("/clock");
 
-        Verify(now.Year >= 2026);
+        now.Year.Should().BeGreaterThanOrEqualTo(2026);
     }
 }
 ```

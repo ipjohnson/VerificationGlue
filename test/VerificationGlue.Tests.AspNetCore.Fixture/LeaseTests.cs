@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
 using FixtureShop;
 using Microsoft.Extensions.Configuration;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: Pool<Fixture.LeasedShop>(Size = 2)]
 [assembly: Pool<Fixture.LeasedConnection>(Size = 1)]
@@ -130,10 +130,10 @@ public partial class LeasedAppTests
 
             var response = await client.PostAsJsonAsync("/orders", new CreateOrder(1));
 
-            Verify(response.IsSuccessStatusCode);
-            Verify(configuration.GetConnectionString("Shop") == shop.Name);
-            Verify(ReferenceEquals(store, shop));
-            Verify(shop.Orders.Count == 1);
+            response.IsSuccessStatusCode.Should().BeTrue();
+            configuration.GetConnectionString("Shop").Should().Be(shop.Name);
+            store.Should().BeSameAs(shop);
+            shop.Orders.Should().HaveCount(1);
         }
         finally
         {
@@ -148,7 +148,7 @@ public partial class LeasedAppTests
 public partial class SharedAppLeasedOverrideTests
 {
     [VerifyTest]
-    public void A_leased_override_fails_its_test_under_a_shared_app(HttpClient client) => Verify(client is not null);
+    public void A_leased_override_fails_its_test_under_a_shared_app(HttpClient client) => client.Should().NotBeNull();
 }
 
 [WebApp<FixtureShopEntry>(Scope = ContainerScope.Class)]
@@ -156,5 +156,5 @@ public partial class SharedAppLeasedOverrideTests
 public partial class SharedAppLeasedSettingTests
 {
     [VerifyTest]
-    public void A_leased_setting_fails_its_test_under_a_shared_app(HttpClient client) => Verify(client is not null);
+    public void A_leased_setting_fails_its_test_under_a_shared_app(HttpClient client) => client.Should().NotBeNull();
 }

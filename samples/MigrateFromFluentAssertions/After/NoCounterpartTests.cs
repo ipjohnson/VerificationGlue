@@ -24,14 +24,14 @@ public class NoCounterpartTests
     public void Predicates()
     {
         #region fluentassertions-predicates-after
-        Verify(_order.Lines.All(line => line > 0));
-        Verify(_order.Lines.Any(line => line > 20));
+        _order.Lines.All(line => line > 0).Should().BeTrue();
+        _order.Lines.Any(line => line > 20).Should().BeTrue();
         foreach (var line in _order.Lines)
         {
             line.Should().BeGreaterThan(0);
         }
 
-        Verify(_order.Total % 10 == 0);
+        (_order.Total % 10).Should().Be(0);
         #endregion
     }
 
@@ -41,8 +41,8 @@ public class NoCounterpartTests
         #region fluentassertions-scope-after
         using (VerifyScope.Begin())
         {
-            Check(_order.Total == 40);
-            Check(_order.Shipping == "express");
+            _order.Total.Should().Be(40);
+            _order.Shipping.Should().Be("express");
         }
         #endregion
     }
@@ -51,8 +51,8 @@ public class NoCounterpartTests
     public void Dates()
     {
         #region fluentassertions-dates-after
-        Verify((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1));
-        Verify(_order.PlacedAt > Placed.AddDays(-1));
+        ((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
+        (_order.PlacedAt > Placed.AddDays(-1)).Should().BeTrue();
         #endregion
     }
 
@@ -60,8 +60,8 @@ public class NoCounterpartTests
     public void Ignoring_case()
     {
         #region fluentassertions-case-after
-        Verify(string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase));
-        Verify(_order.Shipping.StartsWith("EXP", StringComparison.OrdinalIgnoreCase));
+        string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+        _order.Shipping.StartsWith("EXP", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
         #endregion
     }
 }

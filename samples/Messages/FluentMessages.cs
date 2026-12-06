@@ -1,3 +1,4 @@
+using VerificationGlue;
 using VerificationGlue.Fluent;
 
 namespace Messages;
@@ -83,6 +84,36 @@ public static class FluentMessages
         #region message-fluent-with-message
         Action refund = () => throw new ArgumentOutOfRangeException("line", "Line 9 is not on the order.");
         refund.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*quantity*");
+        #endregion
+    }
+
+    public static void Scope()
+    {
+        #region check-fluent-scope
+        var order = new Order(7, 30, "standard");
+
+        using (VerifyScope.Begin())
+        {
+            order.Total.Should().Be(40);
+            order.Shipping.Should().Be("express");
+            order.Lines.Should().HaveCount(2);
+        }
+        #endregion
+    }
+
+    public static void Condition()
+    {
+        var order = new Order(7, 30, "standard");
+        #region message-fluent-be-true
+        order.Shipping.Equals("EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+        #endregion
+    }
+
+    public static void BecauseArguments()
+    {
+        var order = new Order(7, 30, "standard");
+        #region message-fluent-because-args
+        order.Total.Should().Be(40, "order {0} has the wrong total", order.Id);
         #endregion
     }
 }
