@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Playwright;
 using VerificationGlue.Tests;
@@ -23,7 +24,8 @@ internal sealed class BrowserHost : IAsyncDisposable
 
     /// <summary>
     /// Starts the Playwright driver and launches the browser. When the browser is not installed, it runs
-    /// <c>playwright install</c> for it and launches it again.
+    /// <c>playwright install</c> for it and launches it again. Test processes on one machine launch and install
+    /// one at a time, so a process waits while another installs.
     /// </summary>
     /// <param name="browserType"><c>chromium</c>, <c>firefox</c> or <c>webkit</c>.</param>
     /// <param name="headless">False shows the browser's window.</param>
@@ -36,6 +38,7 @@ internal sealed class BrowserHost : IAsyncDisposable
             var type = playwright[browserType];
             var options = new BrowserTypeLaunchOptions { Headless = headless };
             IBrowser browser;
+            await using var installLock = await LockInstallAsync();
             try
             {
                 browser = await type.LaunchAsync(options);
@@ -61,6 +64,26 @@ internal sealed class BrowserHost : IAsyncDisposable
         {
             playwright.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Opens a lock file that one process at a time can hold. A browser launched while another process installs
+    /// it starts, but each of its pages crashes.
+    /// </summary>
+    private static async Task<FileStream> LockInstallAsync()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "VerificationGlue.Tests.Playwright.install.lock");
+        while (true)
+        {
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(250));
+            }
         }
     }
 
