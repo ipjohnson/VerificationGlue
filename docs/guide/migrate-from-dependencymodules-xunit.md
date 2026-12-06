@@ -102,7 +102,7 @@ public void Create_saves_the_order(OrderService sut, IOrderStore store)
 {
     var order = sut.Create(quantity: 2, price: 10);
 
-    Verify(store.Orders.Contains(order));
+    store.Orders.Should().Contain(order);
 }
 ```
 <sup><a href='/samples/MigrateFromDependencyModulesXunit/After/OrderServiceTests.cs#L16-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-dependencymodules-xunit-module-test-after' title='Start of snippet'>anchor</a></sup>
@@ -125,20 +125,20 @@ public partial class TakesNothingTests
     [VerifyTest]
     public void Builds_no_container(TestContext context)
     {
-        Verify(context.Services is null);
+        context.Services.Should().BeNull();
     }
 
     [VerifyTest]
     public void A_service_parameter_keeps_the_container(IServiceProvider services)
     {
-        Verify(services.GetService(typeof(IOrderStore)) is not null);
+        services.GetService(typeof(IOrderStore)).Should().NotBeNull();
     }
 
     [VerifyTest]
     [SutModule]
     public void A_module_attribute_on_the_method_keeps_the_container(TestContext context)
     {
-        Verify(context.Services?.GetService(typeof(IOrderStore)) is not null);
+        (context.Services?.GetService(typeof(IOrderStore))).Should().NotBeNull();
     }
 }
 ```
@@ -172,7 +172,7 @@ public void Reads_the_mail_settings(MailSettings settings)
 [MailModule("smtp.example.com", 25, Sender = "shop@example.com")]
 public void Reads_the_mail_settings(MailSettings settings)
 {
-    Verify(settings == new MailSettings("smtp.example.com", 25, "shop@example.com"));
+    settings.Should().Be(new MailSettings("smtp.example.com", 25, "shop@example.com"));
 }
 ```
 <sup><a href='/samples/MigrateFromDependencyModulesXunit/After/OrderServiceTests.cs#L49-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-dependencymodules-xunit-module-attribute-after' title='Start of snippet'>anchor</a></sup>
@@ -215,7 +215,7 @@ public void Create_stamps_the_order_with_the_clock([Mock] IClock clock, OrderSer
 {
     clock.Now.Returns(new DateTime(2026, 11, 17));
 
-    Verify(sut.Create(quantity: 1, price: 1).Created == new DateTime(2026, 11, 17));
+    sut.Create(quantity: 1, price: 1).Created.Should().Be(new DateTime(2026, 11, 17));
 }
 ```
 <sup><a href='/samples/MigrateFromDependencyModulesXunit/After/OrderServiceTests.cs#L27-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-dependencymodules-xunit-mock-after' title='Start of snippet'>anchor</a></sup>
@@ -250,7 +250,7 @@ public void Totals(int quantity, int price, int expected, OrderService sut)
 [Row(3, 5, 15)]
 public void Totals(int quantity, int price, int expected, OrderService sut)
 {
-    Verify(sut.Create(quantity, price).Total == expected);
+    sut.Create(quantity, price).Total.Should().Be(expected);
 }
 ```
 <sup><a href='/samples/MigrateFromDependencyModulesXunit/After/OrderServiceTests.cs#L38-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-dependencymodules-xunit-rows-after' title='Start of snippet'>anchor</a></sup>
@@ -286,7 +286,7 @@ public partial class FixedClockTests
     [VerifyTest]
     public void The_export_replaces_the_clock(OrderService sut)
     {
-        Verify(sut.Create(quantity: 1, price: 1).Created == new DateTime(2030, 1, 1));
+        sut.Create(quantity: 1, price: 1).Created.Should().Be(new DateTime(2030, 1, 1));
     }
 }
 ```
@@ -316,7 +316,7 @@ public void Knows_its_name(ITestCaseInfo info)
 [Container<SutModule>]
 public void Knows_its_name(TestContext context)
 {
-    Verify(context.Method?.Name == nameof(Knows_its_name));
+    (context.Method?.Name).Should().Be(nameof(Knows_its_name));
 }
 ```
 <sup><a href='/samples/MigrateFromDependencyModulesXunit/After/OrderServiceTests.cs#L59-L66' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-dependencymodules-xunit-test-info-after' title='Start of snippet'>anchor</a></sup>
@@ -339,7 +339,7 @@ public partial class StoreTests(IOrderStore store)
     {
         var order = sut.Create(quantity: 1, price: 2);
 
-        Verify(store.Orders.Contains(order));
+        store.Orders.Should().Contain(order);
     }
 }
 ```

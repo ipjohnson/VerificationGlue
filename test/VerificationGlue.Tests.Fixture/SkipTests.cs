@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: Fixture.SkipAssemblyWhenSet]
 
@@ -59,7 +59,7 @@ public partial class SkipTests
     public void Skips_one_literal_row(int qty)
     {
         Skip.When(qty == 2, "Row 2 is skipped.");
-        Verify(qty != 2);
+        qty.Should().NotBe(2);
     }
 
     public static IEnumerable<string> Regions() => ["us", "eu", "ap"];
@@ -69,7 +69,7 @@ public partial class SkipTests
     public void Skips_one_source_row(string region)
     {
         Skip.When(region == "eu", "The eu region is skipped.");
-        Verify(region != "eu");
+        region.Should().NotBe("eu");
     }
 }
 
@@ -80,7 +80,7 @@ public partial class SkipAndFailTests
     public void Check_failed_before_the_skip()
     {
         var total = 2;
-        Check(total == 3);
+        total.Should().Be(3);
         Skip.Test("Skipped after a failed check.");
     }
 

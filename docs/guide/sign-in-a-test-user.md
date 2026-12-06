@@ -72,8 +72,8 @@ public partial class RefundTests
         var response = await client.PostAsync("/orders/7/refund", null);
         var refund = await response.Content.ReadFromJsonAsync<Refund>();
 
-        Verify(response.StatusCode == HttpStatusCode.OK);
-        Verify(refund == new Refund(7, "alice"));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        refund.Should().Be(new Refund(7, "alice"));
     }
 
     [VerifyTest]
@@ -81,7 +81,7 @@ public partial class RefundTests
     {
         var response = await client.PostAsync("/orders/7/refund", null);
 
-        Verify(response.StatusCode == HttpStatusCode.Unauthorized);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [VerifyTest]
@@ -90,7 +90,7 @@ public partial class RefundTests
     {
         var response = await client.PostAsync("/orders/7/refund", null);
 
-        Verify(response.StatusCode == HttpStatusCode.Forbidden);
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }
 ```
@@ -123,7 +123,7 @@ public partial class SharedRefundTests
     {
         var refund = await (await client.PostAsync("/orders/1/refund", null)).Content.ReadFromJsonAsync<Refund>();
 
-        Verify(refund!.RefundedBy == "alice");
+        refund!.RefundedBy.Should().Be("alice");
     }
 
     [VerifyTest]
@@ -132,7 +132,7 @@ public partial class SharedRefundTests
     {
         var refund = await (await client.PostAsync("/orders/2/refund", null)).Content.ReadFromJsonAsync<Refund>();
 
-        Verify(refund!.RefundedBy == "carol");
+        refund!.RefundedBy.Should().Be("carol");
     }
 }
 ```

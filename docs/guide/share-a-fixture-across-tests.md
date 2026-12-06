@@ -95,7 +95,7 @@ public partial class PriceTests
     {
         var price = await client.GetFromJsonAsync<Price>("/prices/EUR");
 
-        Verify(price!.Amount == 20m);
+        price!.Amount.Should().Be(20m);
     }
 
     [VerifyTest]
@@ -103,13 +103,13 @@ public partial class PriceTests
     {
         var price = await client.GetFromJsonAsync<Price>("/prices/USD");
 
-        Verify(price!.Amount == 40m);
+        price!.Amount.Should().Be(40m);
     }
 
     [VerifyTest]
     public void Each_app_reads_the_address_of_the_one_rates_server(IConfiguration configuration, RatesServer rates)
     {
-        Verify(configuration["Rates:Address"] == rates.Address);
+        configuration["Rates:Address"].Should().Be(rates.Address);
     }
 }
 ```

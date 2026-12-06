@@ -119,7 +119,7 @@ public class LifecycleSpecs
         // The record puts the failed check first, then each other failure in the order it happened.
         var positions = new[]
         {
-            "  check     Check(total == 3)",
+            "  check     total.Should().Be(3)",
             "  error     VerificationGlue.Tests.TestTimeLimitException: The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitCleanupTests.Fails_at_its_limit_and_cleans_up.",
             "InvalidOperationException: The test instance failed to dispose.",
             "InvalidOperationException: The middleware failed on leaving.",
@@ -215,7 +215,7 @@ public class LifecycleSpecs
         // The record puts the failed check first, then each other failure in the order it happened.
         var positions = new[]
         {
-            "  check     Check(total == 3)",
+            "  check     total.Should().Be(3)",
             "The test threw after a failed check.",
             "InvalidOperationException: The test instance failed to dispose.",
             "InvalidOperationException: The middleware failed on leaving.",
@@ -350,6 +350,7 @@ public class LifecycleSpecs
         "--filter-uid",
         FailsOnceTest,
         FailsEachAttemptTest,
+        "Fixture.AttemptTests.Fails_fluent_checks_on_each_attempt(VerificationGlue.Tests.TestContext)",
         "Fixture.AttemptTests.Skips_after_a_failed_attempt(VerificationGlue.Tests.TestContext)",
         "Fixture.AttemptTests.Passes_each_repeat(VerificationGlue.Tests.TestContext)",
         "Fixture.AttemptTests.Fails_on_the_second_repeat(VerificationGlue.Tests.TestContext)",
@@ -367,8 +368,9 @@ public class LifecycleSpecs
         var result = run.Results["Fails_once_then_passes"];
         Assert.Equal("Passed", result.Outcome);
         Assert.StartsWith(
-            "Passed on attempt 2 of 3.\n\nAttempt 1 failed:\nVerifyException: 1 check failed\n\nCheck failed: attempts > 1\n  attempts → 1\n",
+            "Passed on attempt 2 of 3.\n\nAttempt 1 failed:\nVerifyException: 1 check failed\n\ncheck     attempts.Should().BeGreaterThan(1)\n",
             result.Output);
+        Assert.Contains("actual    attempts = 1\n", result.Output);
         LifecycleLog.AssertInOrder(
             result.Output.Split('\n'),
             "Output of attempt 1:",
@@ -412,10 +414,10 @@ public class LifecycleSpecs
         var run = Attempts.Value;
 
         Assert.True(run.Result.ExitCode == 2, run.Result.Output);
-        Assert.Equal(10, run.Results.Count);
-        Assert.Equal(10, run.Counters["total"]);
+        Assert.Equal(11, run.Results.Count);
+        Assert.Equal(11, run.Counters["total"]);
         Assert.Equal(5, run.Counters["passed"]);
-        Assert.Equal(4, run.Counters["failed"]);
+        Assert.Equal(5, run.Counters["failed"]);
         Assert.Equal(1, run.Counters["timeout"]);
     }
 
@@ -430,6 +432,24 @@ public class LifecycleSpecs
         Assert.StartsWith("FAILED  Fails_each_attempt  attempt 2 of 2\n", result.Message);
         Assert.StartsWith("Failed on each of 2 attempts.\n\nAttempt 1 failed:\nInvalidOperationException: Attempt 1 failed.\n", result.Output);
         Assert.Equal(["Fails_each_attempt attempt 1 of 2", "Fails_each_attempt attempt 2 of 2"], run.Log.Where(line => line.StartsWith("Fails_each_attempt", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Each_attempt_records_its_own_fluent_check_failures()
+    {
+        var result = Attempts.Value.Results["Fails_fluent_checks_on_each_attempt"];
+
+        Assert.Equal("Failed", result.Outcome);
+        Assert.StartsWith("FAILED  Fails_fluent_checks_on_each_attempt  attempt 2 of 2\n", result.Message);
+        Assert.Contains("  actual    attempt = 2\n", result.Message);
+        Assert.DoesNotContain("attempt = 1", result.Message);
+        Assert.DoesNotContain("only on attempt 1", result.Message);
+        Assert.StartsWith(
+            "Failed on each of 2 attempts.\n\nAttempt 1 failed:\nVerifyException: 2 checks failed\n\n" +
+            "check     attempt.Should().Be(0)\n",
+            result.Output);
+        Assert.Contains("actual    attempt = 1\n", result.Output);
+        Assert.Contains("check     \"first\".Should().Be(\"only on attempt 1\")\n", result.Output);
     }
 
     [Fact]

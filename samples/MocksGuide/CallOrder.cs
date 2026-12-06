@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using Xunit;
-using static VerificationGlue.VerifySyntax;
 
 namespace MocksGuide;
 
@@ -42,7 +42,7 @@ public class CallOrder
             #endregion
         );
 
-        Verify(error.Message == """
+        error.Message.Should().Be("""
             Expected these calls in this order:
               1. MocksGuide_INotifier_Mock.Notify(7)
               2. MocksGuide_IOrders_Mock.Save(Order { Id = 7 })

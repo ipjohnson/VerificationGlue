@@ -8,8 +8,8 @@ namespace VerificationGlue.Tests.Generator.Specs;
 public class GenericTestSpecs
 {
     private const string Swap = """
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -18,16 +18,16 @@ public class GenericTestSpecs
             [VerifyTest]
             [Row(1, 2)]
             [Row("a", "b")]
-            public void Swap_exchanges_the_values<T>(T left, T right) => Verify(!Equals(left, right));
+            public void Swap_exchanges_the_values<T>(T left, T right) => left.Should().NotBe(right);
 
             [VerifyTest]
             [Row(1, 2L)]
-            public static void Widens<T>(T first, T second) => Verify(typeof(T) == typeof(long) && first is long);
+            public static void Widens<T>(T first, T second) { typeof(T).Should().Be(typeof(long)); first.Should().BeOfType<long>(); }
 
             [VerifyTest]
             [Row(new[] { 1, 2 })]
             [Row(3)]
-            public void Counts<T>(T[] values) where T : struct => Verify(values.Length > 0);
+            public void Counts<T>(T[] values) where T : struct => values.Should().NotBeEmpty();
         }
         """;
 
@@ -95,8 +95,8 @@ public class GenericTestSpecs
     }
 
     private const string Parsers = """
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop;
 
@@ -105,15 +105,15 @@ public class GenericTestSpecs
             protected abstract T Parse(string text);
 
             [VerifyTest]
-            public void Parses() => Verify(Parse("7") is T);
+            public void Parses() => Parse("7").Should().BeOfType<T>();
 
             [VerifyTest]
             [Row(7)]
-            public void Echoes(T value) => Verify(Equals(Parse("7"), value));
+            public void Echoes(T value) => Parse("7").Should().Be(value);
 
             [VerifyTest]
             [Row(7, "seven")]
-            public void Pairs<U>(T value, U name) => Verify(Equals(Parse("7"), value) && name is string);
+            public void Pairs<U>(T value, U name) { Parse("7").Should().Be(value); name.Should().BeOfType<string>(); }
         }
 
         public partial class Int32ParserTests : ParserTests<int>

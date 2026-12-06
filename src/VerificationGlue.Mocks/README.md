@@ -49,10 +49,10 @@ calc.Setup().Mode.Returns(Mode.Scientific);
 
 var sum = calc.Add(1, 2);
 
-Verify(calc.Calls().Add(1, 2) == 1);
-Verify(calc.Calls().Reset() == 0);
+calc.Calls().Add(1, 2).Count.Should().Be(1);
+calc.Calls().Reset().Count.Should().Be(0);
 ```
-<sup><a href='/samples/MocksGuide/SetupStyles.cs#L31-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-style-typed' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MocksGuide/SetupStyles.cs#L32-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-style-typed' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Mocks as test parameters

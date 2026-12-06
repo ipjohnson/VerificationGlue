@@ -1,8 +1,8 @@
 # Getting started with Verify
 
-At the end of this page you can write checks with `Verify`, `Throws`, `ThrowsExactly` and `ThrowsAsync` in xunit, NUnit, MSTest or TUnit. You can also read the message a failed check gives, including under Native AOT.
+At the end of this page you can write fluent checks with `Should()`, and checks with `Throws`, `ThrowsExactly` and `ThrowsAsync`, in xunit, NUnit, MSTest or TUnit. You can also read the message a failed check gives, including under Native AOT.
 
-This page covers messages built from the source text and the shape of each check. [Soft checks with Check](check.md) covers `Check`, and [How tiers work](tiers.md) covers messages with captured values.
+[Check values with Should()](fluent-checks.md) lists every fluent check, and [Soft checks in a VerifyScope](check.md) covers the soft form.
 
 ## Install
 
@@ -26,13 +26,13 @@ The package adds a source generator and needs no other setup. Its `buildTransiti
 
 ## Write checks
 
-Import the methods with `using static VerificationGlue.VerifySyntax;`. The checks are the same in every test framework. Only the test attribute changes.
+Import the fluent checks with `using VerificationGlue.Fluent;`, and the other calls with `using static VerificationGlue.VerifySyntax;`. The checks are the same in every test framework. Only the test attribute changes.
 
 | Call | What it does |
 |---|---|
-| `Verify(condition)` | Throws a `VerifyException` when `condition` is false. The message gives the source text and the shape of `condition`, and in a method that tier 3 rewrites, the value of each part. |
-| `Verify(condition, "...")` | Adds the message to the failure. The failure still shows the source text of `condition`. |
-| `Verify(condition, $"...")` | Adds the interpolated message to the failure. Its holes run only when `condition` is false. |
+| `value.Should().Be(expected)` | Throws a `VerifyException` when `value` is not `expected`. The message gives the source text of the check, the file and line, and both values. Each subject type has its own checks, such as `BeGreaterThan` for a number, `StartWith` for a string and `Contain` for a collection. [Check values with Should()](fluent-checks.md) lists them. |
+| `value.Should().Be(expected, "...")` | Adds the reason to the failure, on a `because` line. |
+| `condition.Should().BeTrue()` | Checks a condition that no fluent call fits. The message gives the condition's text and its value. |
 | `Throws<T>(action)` | Returns the exception that `action` throws. Fails when it throws nothing, or throws an exception that is not a `T` or derived from `T`. |
 | `ThrowsAsync<T>(action)` | Awaits `action` and does the same as `Throws<T>`. |
 | `ThrowsExactly<T>(action)` | Returns the exception that `action` throws. Fails unless its type is exactly `T`, so an exception derived from `T` fails. |
@@ -48,9 +48,9 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 | `MonitorEvent<TArgs>(subscribe, unsubscribe)` | Records each raise of an event of a real object until it is disposed. Its `NotRaised`, `RaisedOnce` and `Raised` checks name the event and list each raise. [Observe the events of a real object](observe-events.md) has the details. |
 | `VerifySnapshot(text)` | Compares the text with the reviewed file `Snapshots/{Class}.{Method}.verified.txt` in the test project. A missing or different file fails, writes the text to a received file and shows the lines that differ. `CheckSnapshot` is its `Check` form. [Compare output with a reviewed snapshot](compare-with-a-snapshot.md) has the details. |
 
-`Throws`, `Single`, `Is`, `IsExactly` and `NotNull` return a value, so they throw on failure also inside a `VerifyScope`. `VerifyEquivalent` throws there too, like `Verify`. The [messages page](messages.md#single) shows what each one reports.
+`Throws`, `Single`, `Is`, `IsExactly` and `NotNull` return a value, so they throw on failure also inside a `VerifyScope`. `VerifyEquivalent` throws there too. The [messages page](messages.md#single) shows what each one reports.
 
-`Verify(condition)` tells the compiler that `condition` is true on the next line, so `Verify(order is not null)` lets the next lines use `order` without a null check.
+`NotNull(value)` tells the compiler that the value is not null, so `var found = NotNull(order);` lets the next lines use `found` without a null check.
 
 ### xunit
 
@@ -61,23 +61,23 @@ Import the methods with `using static VerificationGlue.VerifySyntax;`. The check
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(order.Total == 40);
-    Verify(order.Id > 0, $"order {order.Id} has no id");
+    order.Total.Should().Be(40);
+    order.Id.Should().BeGreaterThan(0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(error.Message == "The cart is empty.");
+    error.Message.Should().Be("The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(exact.Message == "The cart is empty.");
+    exact.Message.Should().Be("The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(timeout.Message.Contains("/orders/7"));
+    timeout.Message.Should().Contain("/orders/7");
 }
 ```
-<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-xunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L11-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-To make several checks and see every failure, use `Check` with a `VerifyScope` in place of xunit's `Assert.Multiple`. The test fails when the scope ends, with one message that lists each failed `Check`:
+To make several checks and see every failure, put the fluent checks in a `VerifyScope` in place of xunit's `Assert.Multiple`. The test fails when the scope ends, with one message that lists each failed check:
 
 <!-- snippet: check-in-xunit -->
 <a id='snippet-check-in-xunit'></a>
@@ -89,8 +89,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(order.Id == 8);
-        Check(order.Total == 30);
+        order.Id.Should().Be(8);
+        order.Total.Should().Be(35);
     }
 }
 ```
@@ -106,23 +106,23 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(order.Total == 40);
-    Verify(order.Id > 0, $"order {order.Id} has no id");
+    order.Total.Should().Be(40);
+    order.Id.Should().BeGreaterThan(0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(error.Message == "The cart is empty.");
+    error.Message.Should().Be("The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(exact.Message == "The cart is empty.");
+    exact.Message.Should().Be("The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(timeout.Message.Contains("/orders/7"));
+    timeout.Message.Should().Contain("/orders/7");
 }
 ```
-<sup><a href='/samples/VerifyInNUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-nunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyInNUnit/OrderTests.cs#L11-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-nunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-To make several checks and see every failure, use `Check` with a `VerifyScope` in place of NUnit's `Assert.EnterMultipleScope()`. The test fails when the scope ends, with one message that lists each failed `Check`:
+To make several checks and see every failure, put the fluent checks in a `VerifyScope` in place of NUnit's `Assert.EnterMultipleScope()`. The test fails when the scope ends, with one message that lists each failed check:
 
 <!-- snippet: check-in-nunit -->
 <a id='snippet-check-in-nunit'></a>
@@ -134,8 +134,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(order.Id == 8);
-        Check(order.Total == 30);
+        order.Id.Should().Be(8);
+        order.Total.Should().Be(35);
     }
 }
 ```
@@ -151,23 +151,23 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(order.Total == 40);
-    Verify(order.Id > 0, $"order {order.Id} has no id");
+    order.Total.Should().Be(40);
+    order.Id.Should().BeGreaterThan(0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(error.Message == "The cart is empty.");
+    error.Message.Should().Be("The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(exact.Message == "The cart is empty.");
+    exact.Message.Should().Be("The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(timeout.Message.Contains("/orders/7"));
+    timeout.Message.Should().Contain("/orders/7");
 }
 ```
-<sup><a href='/samples/VerifyInMSTest/OrderTests.cs#L11-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-mstest' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyInMSTest/OrderTests.cs#L12-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-mstest' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-To make several checks and see every failure, use `Check` with a `VerifyScope` in place of MSTest's `Assert.Scope()`. A `Verify` inside `Assert.Scope()` loses its message. The test fails when the scope ends, with one message that lists each failed `Check`:
+To make several checks and see every failure, put the fluent checks in a `VerifyScope` in place of MSTest's `Assert.Scope()`. A fluent check inside `Assert.Scope()` loses its message. The test fails when the scope ends, with one message that lists each failed check:
 
 <!-- snippet: check-in-mstest -->
 <a id='snippet-check-in-mstest'></a>
@@ -179,8 +179,8 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(order.Id == 8);
-        Check(order.Total == 30);
+        order.Id.Should().Be(8);
+        order.Total.Should().Be(35);
     }
 }
 ```
@@ -196,23 +196,23 @@ public void Failed_checks_in_a_VerifyScope()
 public async Task Checkout_reports_an_empty_cart()
 {
     var order = new Order(Id: 7, Total: 40);
-    Verify(order.Total == 40);
-    Verify(order.Id > 0, $"order {order.Id} has no id");
+    order.Total.Should().Be(40);
+    order.Id.Should().BeGreaterThan(0, $"order {order.Id} has no id");
 
     var error = Throws<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(error.Message == "The cart is empty.");
+    error.Message.Should().Be("The cart is empty.");
 
     var exact = ThrowsExactly<InvalidOperationException>(() => new Cart().Checkout());
-    Verify(exact.Message == "The cart is empty.");
+    exact.Message.Should().Be("The cart is empty.");
 
     var timeout = await ThrowsAsync<TimeoutException>(() => new Client().GetAsync("/orders/7"));
-    Verify(timeout.Message.Contains("/orders/7"));
+    timeout.Message.Should().Contain("/orders/7");
 }
 ```
-<sup><a href='/samples/VerifyInTUnit/OrderTests.cs#L10-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-tunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyInTUnit/OrderTests.cs#L11-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-in-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-To make several checks and see every failure, use `Check` with a `VerifyScope` in place of TUnit's `Assert.Multiple()`. A `Verify` inside `Assert.Multiple()` loses its message. The test fails when the scope ends, with one message that lists each failed `Check`:
+To make several checks and see every failure, put the fluent checks in a `VerifyScope` in place of TUnit's `Assert.Multiple()`. A fluent check inside `Assert.Multiple()` loses its message. The test fails when the scope ends, with one message that lists each failed check:
 
 <!-- snippet: check-in-tunit -->
 <a id='snippet-check-in-tunit'></a>
@@ -224,19 +224,19 @@ public void Failed_checks_in_a_VerifyScope()
 
     using (VerifyScope.Begin())
     {
-        Check(order.Id == 8);
-        Check(order.Total == 30);
+        order.Id.Should().Be(8);
+        order.Total.Should().Be(35);
     }
 }
 ```
 <sup><a href='/samples/VerifyFailureReports/TUnit/FailureTests.cs#L32-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-check-in-tunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The `Verify` samples run in CI with the framework's own runner. The `Check` samples fail on purpose. `test/Docs.Specs` runs them and checks that each result lists both failures.
+The first sample of each framework runs in CI with the framework's own runner. The scope samples fail on purpose. `test/Docs.Specs` runs them and checks that each result lists both failures.
 
-[A failed Verify in each test framework](failed-verify-in-each-framework.md) shows what each framework reports when a `Verify` or a `Check` fails, alone and inside the framework's multiple-assertion scope. TUnit counts the failure as an error, and the other three count it as a failed assertion.
+[A failed check in each test framework](failed-verify-in-each-framework.md) shows what each framework reports when a check fails, alone and inside the framework's multiple-assertion scope or a `VerifyScope`. TUnit counts the failure as an error, and the other three count it as a failed assertion.
 
-[Soft checks with Check](check.md) covers `Check` and `VerifyScope` in detail.
+[Soft checks in a VerifyScope](check.md) covers `VerifyScope` in detail.
 
 ## Read a failure
 
@@ -250,18 +250,21 @@ public void A_failure_names_the_text_file_and_line()
 {
     var order = new Order(Id: 7, Total: 40);
 
-    var failure = Throws<VerifyException>(() => Verify(order.Total == 30));
+    var failure = Throws<VerifyException>(() => order.Total.Should().Be(30));
 
-    Verify(failure.Message == """
-        Verify failed: order.Total == 30
-          at OrderTests.cs:35
+    failure.Message.Should().Be("""
+        check     order.Total.Should().Be(30)
+        at        OrderTests.cs:36
+        actual    order.Total = 40
+        expected  30
+        detail    10 more than expected
         """);
 }
 ```
-<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L29-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-failure-in-xunit' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyInXunit/OrderTests.cs#L30-L46' title='Snippet source file'>snippet source</a> | <a href='#snippet-failure-in-xunit' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The first line names the call and shows the source text of its argument. The last line gives the file name and the line of the call. A `Verify` call with a message adds the message before the file and line. A call written on several lines reports the line where it starts. The compiler passes the text, the file and the line through `[CallerArgumentExpression]`, `[CallerFilePath]` and `[CallerLineNumber]`, so no code is generated for the call.
+The `check` line shows the source text of the check, and the `at` line gives the file name and the line of the call. The `actual` and `expected` lines give both values, and the `detail` line says how they differ. A check with a reason adds a `because` line. A call written on several lines reports the line where it starts. The compiler passes the text, the file and the line through `[CallerArgumentExpression]`, `[CallerFilePath]` and `[CallerLineNumber]`, so no code is generated for the call.
 
 A `Throws`, `ThrowsAsync`, `ThrowsExactly` or `ThrowsExactlyAsync` failure adds the expected type, such as `expected InvalidOperationException`, and a line that says what happened: `no exception was thrown`, or the type and message of the exception that was thrown. That exception is also the `InnerException` of the `VerifyException`. `ThrowsExactly<T>` names both types when the call throws a type derived from `T`: `expected exactly T, but U was thrown`.
 
@@ -275,53 +278,23 @@ The compiler fixes the text, the file and the line at compile time, so a Native 
 <a id='snippet-verify-under-native-aot'></a>
 ```cs
 var total = 40;
-var failure = Throws<VerifyException>(() => Verify(total == 30, $"total is {total}"));
+var failure = Throws<VerifyException>(() => total.Should().Be(30, "a refund restores the total"));
 Console.WriteLine(failure.Message);
 ```
-<sup><a href='/samples/VerifyAot/Program.cs#L4-L8' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-under-native-aot' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/VerifyAot/Program.cs#L5-L9' title='Snippet source file'>snippet source</a> | <a href='#snippet-verify-under-native-aot' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `eng/pack-and-consume.sh` publishes this sample with Native AOT and warnings as errors, runs it, and checks each message it prints.
 
 ## Without the generator
 
-When the generator does not run, `Verify` gives the same message as with it, because the message needs no generated code:
-
-<!-- snippet: tier-1-message -->
-<a id='snippet-tier-1-message'></a>
-```cs
-var count = 2;
-
-var failure = Assert.Throws<VerifyException>(() => Verify(count == 3));
-
-Assert.Equal("Verify failed: count == 3\n  at VerifySyntaxSpecs.cs:24", failure.Message);
-```
-<sup><a href='/test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#L21-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-tier-1-message' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
+When the generator does not run, a fluent check gives the same message as with it, because the message needs no generated code. `samples/VerifyAotWithoutGenerator` removes the generator, and `eng/pack-and-consume.sh` checks its messages on Native AOT and the JIT.
 
 `VerifyEquivalent` without the generator compares the two values with `Equals`, so a record compares member by member and a class compares by reference. Its message gives both values and says that the generator did not run. The [messages page](messages.md#verifyequivalent) shows the message with the generator.
 
-## Captured values
-
-`Verify(condition)` in a `[Verify]` method in a `partial` type lists the value of each part of its condition, because tier 3 is on by default. xunit, NUnit, MSTest and TUnit run a test method itself, not its tier 3 copy, so put the checks that need values in a `[Verify]` helper and call it from the test. [How tiers work](tiers.md) explains when a method gets tier 3 and how to turn it off, and the [messages page](messages.md) shows each message.
-
 ## Build warnings
 
-The package reports conditions that cannot check what they seem to check:
-
-- [VG0002](../diagnostics/VG0002.md): the condition has only literals, such as `Verify(true)`. A condition that reads a `const` is not reported.
-- [VG0003](../diagnostics/VG0003.md): the condition changes state.
-- [VG0004](../diagnostics/VG0004.md): the condition compares `float` or `double` values with `==` or `!=`.
-
-It also reports what keeps a method from tier 3, and a misplaced `Check`:
-
-- [VG0001](../diagnostics/VG0001.md): `.Because` or `.WithMessage` where tier 3 does not rewrite the call.
-- [VG0005](../diagnostics/VG0005.md): a `[Verify]` method in a type that is not `partial`.
-- [VG0006](../diagnostics/VG0006.md): a part of a condition that cannot be captured.
-- [VG0007](../diagnostics/VG0007.md): `Check` where no `VerifyScope` can be open.
-- [VG0008](../diagnostics/VG0008.md): a `[Verify]` method in a file that declares a `file` type.
-
-It reports a `VerifyEquivalent` option that the comparer cannot apply, and a type that it cannot walk:
+The package reports a `VerifyEquivalent` option that the comparer cannot apply, and a type that it cannot walk:
 
 - [VG0010](../diagnostics/VG0010.md): an `Unordered` or `Ignore` lambda that is not a chain of member accesses, or that names a member the comparer does not read.
 - [VG0011](../diagnostics/VG0011.md): a type that the comparer compares by reference or with `ValueType.Equals`, because it has no public field or property or the generated code cannot name it, and an open generic type.
@@ -330,6 +303,4 @@ It reports a call of a `[VerifyHelper]` method whose line a failure cannot name:
 
 - [VG0012](../diagnostics/VG0012.md): a helper passed as a delegate, or a call that generated code cannot reach.
 
-It can report every check whose failure will not list values. This is off unless the project sets `VerificationGlueTierSeverity`:
-
-- [VG0013](../diagnostics/VG0013.md): a `Verify` or `Check` call whose failure will not list the value of each part, with the reason. Set `VerificationGlueTierSeverity` to `warning` and `TreatWarningsAsErrors` to `true` to make sure every check gets values.
+The analyzers from VG0001 to VG0008, and VG0013, report on `Verify(condition)`, `Check(condition)` and `[Verify]` methods, which go with tier 3 in this major version. A fluent check needs none of them.

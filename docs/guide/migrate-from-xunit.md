@@ -120,13 +120,13 @@ public void Total_multiplies_quantity_and_price()
 [VerifyTest]
 public void Total_multiplies_quantity_and_price()
 {
-    Verify(Pricing.Total(2, 10) == 20);
+    Pricing.Total(2, 10).Should().Be(20);
 }
 ```
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L9-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-fact-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The checks in the samples also move from `Assert` to `Verify`. That step is optional. [Keep xunit's Assert](#keep-xunits-assert) shows how to leave the checks as they are.
+The checks in the samples also move from `Assert` to fluent checks with `Should()`. That step is optional. [Keep xunit's Assert](#keep-xunits-assert) shows how to leave the checks as they are.
 
 ## Rows
 
@@ -152,7 +152,7 @@ public void Totals(int qty, int price, int expected)
 [Row(3, 5, 15)]
 public void Totals(int qty, int price, int expected)
 {
-    Verify(Pricing.Total(qty, price) == expected);
+    Pricing.Total(qty, price).Should().Be(expected);
 }
 ```
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L17-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-inline-data-after' title='Start of snippet'>anchor</a></sup>
@@ -194,7 +194,7 @@ public static IEnumerable<(string Code, int Expected)> Codes =>
 [RowSource(nameof(Codes))]
 public void Discounts(string code, int expected)
 {
-    Verify(Pricing.Discounted(100, code) == expected);
+    Pricing.Discounted(100, code).Should().Be(expected);
 }
 ```
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L27-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-member-data-after' title='Start of snippet'>anchor</a></sup>
@@ -207,7 +207,7 @@ public void Discounts(string code, int expected)
 ```csharp
 [VerifyTest]
 [RowSource(nameof(OrderCases.Above), 10, MemberType = typeof(OrderCases))]
-public void Bills_large_orders(int qty, int price) => Verify(Pricing.Total(qty, price) > 30);
+public void Bills_large_orders(int qty, int price) => Pricing.Total(qty, price).Should().BeGreaterThan(30);
 ```
 
 xunit finds the member by reflection when the test runs. VerificationGlue.Tests writes a typed call to it, so a missing member, arguments that do not fit, or rows of the wrong shape fail the build with [VGT0005](../diagnostics/VGT0005.md). [Rows from another type, with arguments](data-rows.md#rows-from-another-type-with-arguments) gives the rules.
@@ -263,7 +263,7 @@ public abstract partial class DiscountContract
     [VerifyTest]
     public void Discounts_a_total_of_100()
     {
-        Verify(Pricing.Discounted(100, Code) == Expected);
+        Pricing.Discounted(100, Code).Should().Be(Expected);
     }
 }
 
@@ -321,7 +321,7 @@ public partial class ReceiptTests
         var receipt = await new Receipts().PrintAsync(20, cancellationToken);
 
         output.WriteLine(receipt);
-        Verify(receipt == "Total: 20");
+        receipt.Should().Be("Total: 20");
     }
 }
 ```
@@ -374,7 +374,7 @@ public partial class ReceiptLogTests
         var receipt = await new Receipts().PrintAsync(20, cancellationToken);
 
         ReceiptLog.Write(receipt);
-        Verify(TestContext.Current is not null);
+        TestContext.Current.Should().NotBeNull();
     }
 }
 ```
@@ -459,7 +459,7 @@ public partial class TakeTests
     public async Task Taking_two_leaves_eight()
     {
         Stock.Reset(10);
-        Verify(await Stock.TakeAsync(2) == 8);
+        (await Stock.TakeAsync(2)).Should().Be(8);
     }
 }
 
@@ -470,7 +470,7 @@ public partial class RestockTests
     public async Task Taking_five_leaves_five()
     {
         Stock.Reset(10);
-        Verify(await Stock.TakeAsync(5) == 5);
+        (await Stock.TakeAsync(5)).Should().Be(5);
     }
 }
 ```
@@ -524,7 +524,7 @@ public partial class TaxTests
         TaxRate.Percent = 20;
         try
         {
-            Verify(TaxRate.WithTax(100) == 120);
+            TaxRate.WithTax(100).Should().Be(120);
         }
         finally
         {
@@ -560,7 +560,7 @@ public void Unknown_code_keeps_the_total()
 [Trait("Speed", "Fast")]
 public void Unknown_code_keeps_the_total()
 {
-    Verify(Pricing.Discounted(100, "NONE") == 100);
+    Pricing.Discounted(100, "NONE").Should().Be(100);
 }
 ```
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L42-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-trait-after' title='Start of snippet'>anchor</a></sup>
@@ -613,7 +613,7 @@ public sealed partial class PriceListTests : IAsyncInitializer, IAsyncDisposable
     [VerifyTest]
     public void Pen_costs_two()
     {
-        Verify(_prices["pen"] == 2);
+        _prices["pen"].Should().Be(2);
     }
 }
 ```
@@ -650,7 +650,7 @@ public void Refunds_through_the_sandbox()
 {
     var url = Sandbox.Url;
     Skip.Unless(url is not null, "Set PAYMENTS_SANDBOX_URL to run the sandbox tests.");
-    Verify(url.StartsWith("https://", StringComparison.Ordinal));
+    url.Should().StartWith("https://");
 }
 ```
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L54-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-unless-after' title='Start of snippet'>anchor</a></sup>
@@ -680,7 +680,7 @@ public void Writes_unix_line_endings()
 public void Writes_unix_line_endings()
 {
     Skip.When(OperatingSystem.IsWindows(), "Windows writes CRLF line endings.");
-    Verify(Environment.NewLine == "\n");
+    Environment.NewLine.Should().Be("\n");
 }
 ```
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L64-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-when-after' title='Start of snippet'>anchor</a></sup>
@@ -762,14 +762,14 @@ public partial class SkippedFactTests
     [SkipWhen<Not<HasSandbox>>("Set PAYMENTS_SANDBOX_URL to run the sandbox tests.")]
     public void Charges_through_the_sandbox()
     {
-        Verify(Sandbox.Url!.StartsWith("https://", StringComparison.Ordinal));
+        Sandbox.Url.Should().StartWith("https://");
     }
 
     [VerifyTest]
     [SkipWhen<OnWindows>("Windows writes CRLF line endings.")]
     public void Writes_unix_line_endings_to_the_receipt()
     {
-        Verify(Environment.NewLine == "\n");
+        Environment.NewLine.Should().Be("\n");
     }
 }
 
@@ -799,7 +799,7 @@ becomes:
 ```cs
 [VerifyTest]
 [Explicit]
-public void Rebuilds_the_search_index() => Verify(SearchIndex.Rebuild() > 0);
+public void Rebuilds_the_search_index() => SearchIndex.Rebuild().Should().BeGreaterThan(0);
 ```
 
 A run with no filter leaves the test out, and running the test alone in an IDE runs it, as in xunit. xunit's `--explicit on` and `--explicit only` have no equivalent. A filter runs the test when it names the test by its ID, by its exact name or by an exact trait value. A wildcard or a `~` condition does not. [Explicit tests](ci-setup-with-trx-and-retries.md#explicit-tests) lists each filter that names a test.
@@ -816,7 +816,7 @@ The `xunit.v3.assert` package holds `Assert` without the xunit runner. Reference
 <sup><a href='/test/Directory.Build.props#L65-L67' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-keep-assert' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Assert` is in the `Xunit` namespace, so keep `using Xunit;`. A failed `Assert` fails the test as it did on xunit. To move the checks to `Verify` later, follow [Migrate from xunit Assert](migrate-from-xunit-assert.md).
+`Assert` is in the `Xunit` namespace, so keep `using Xunit;`. A failed `Assert` fails the test as it did on xunit. To move the checks to fluent checks later, follow [Migrate from xunit Assert](migrate-from-xunit-assert.md).
 
 ## Moving a large project
 

@@ -12,9 +12,9 @@ After reading this page you can match any value or a value that passes a test, s
 calc.Add(Arg.Any<int>(), Arg.Is<int>(x => x > 10)).Returns(-1);
 calc.Add(Arg.Is(7), 7).Returns(49);
 
-Verify(calc.Add(3, 11) == -1);
-Verify(calc.Add(3, 10) == 0);
-Verify(calc.Add(7, 7) == 49);
+calc.Add(3, 11).Should().Be(-1);
+calc.Add(3, 10).Should().Be(0);
+calc.Add(7, 7).Should().Be(49);
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L14-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-any-is' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -32,8 +32,8 @@ The generator reads the position of each `Arg` call from the source, so the matc
 ```cs
 calc.Add(0, Arg.Any<int>()).Returns(5);
 
-Verify(calc.Add(0, 9) == 5);
-Verify(calc.Add(9, 0) == 0);
+calc.Add(0, 9).Should().Be(5);
+calc.Add(9, 0).Should().Be(0);
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L29-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-position' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -52,8 +52,8 @@ The typed surface takes `Arg<T>` for each parameter. Its matchers are `Arg<T>.An
 calc.Setup().Add(Arg<int>.Any(), Arg<int>.Is(x => x > 10)).Returns(-1);
 calc.Setup().Since(Arg<IClock>.Is(clock)).Returns(TimeSpan.FromMinutes(5));
 
-Verify(calc.Add(3, 11) == -1);
-Verify(calc.Since(clock) == TimeSpan.FromMinutes(5));
+calc.Add(3, 11).Should().Be(-1);
+calc.Since(clock).Should().Be(TimeSpan.FromMinutes(5));
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L43-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-typed' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -75,8 +75,8 @@ calc.TryParse("7", out Arg.Any<int>()).Returns(call =>
 
 var parsed = calc.TryParse("7", out var value);
 
-Verify(parsed);
-Verify(value == 7);
+parsed.Should().BeTrue();
+value.Should().Be(7);
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L57-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-out' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -90,7 +90,7 @@ A `Returns` factory receives a `CallInfo`. `ArgAt<T>(index)` reads an argument, 
 ```cs
 calc.Add(Arg.Any<int>(), Arg.Any<int>()).Returns(call => call.ArgAt<int>(0) * call.ArgAt<int>(1));
 
-Verify(calc.Add(3, 4) == 12);
+calc.Add(3, 4).Should().Be(12);
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L76-L80' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-call-info' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -107,10 +107,10 @@ A mock supports a member with a `Span<T>` or `ReadOnlySpan<T>` parameter or retu
 tokenizer.Count("one").Returns(1);
 tokenizer.Setup().Count(SpanArg<char>.Is(text => text.IndexOf(' ') >= 0)).Returns(2);
 
-Verify(tokenizer.Count("one") == 1);
-Verify(tokenizer.Count("one two") == 2);
-Verify(tokenizer.Count("three") == 0);
-Verify(tokenizer.Calls().Count(SpanArg<char>.Is("one")) == 1);
+tokenizer.Count("one").Should().Be(1);
+tokenizer.Count("one two").Should().Be(2);
+tokenizer.Count("three").Should().Be(0);
+tokenizer.Calls().Count(SpanArg<char>.Is("one")).Count.Should().Be(1);
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L104-L112' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-span' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -132,8 +132,8 @@ tokenizer.Setup().TryWrite(SpanArg<char>.Any(), Arg<int>.Any()).Returns(call =>
 Span<char> buffer = stackalloc char[8];
 var wrote = tokenizer.TryWrite(buffer, out var written);
 
-Verify(wrote);
-Verify(new string(buffer[..written]) == "ok");
+wrote.Should().BeTrue();
+new string(buffer[..written]).Should().Be("ok");
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L120-L133' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-span-write' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -159,7 +159,7 @@ calc.Add(Arg.Do<int>(seen.Add), 1);
 calc.Add(4, 1);
 calc.Add(5, 2);
 
-Verify(seen.SequenceEqual([4]));
+seen.Should().Equal([4]);
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L88-L96' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-arg-do' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -178,7 +178,7 @@ Verify(seen.SequenceEqual([4]));
 <a id='snippet-mocks-matchers-received'></a>
 ```cs
 calc.Received().Add(Arg.Is<int>(x => x > 0), 2);
-Verify(calc.Calls().Add(Arg<int>.Is(x => x > 0), 2) == 1);
+calc.Calls().Add(Arg<int>.Is(x => x > 0), 2).Count.Should().Be(1);
 ```
 <sup><a href='/samples/MocksGuide/Matchers.cs#L142-L145' title='Snippet source file'>snippet source</a> | <a href='#snippet-mocks-matchers-received' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

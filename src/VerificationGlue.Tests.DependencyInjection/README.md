@@ -17,8 +17,8 @@ public partial class OrderServiceTests
 
         var order = sut.Create(quantity: 2, price: 10);
 
-        Verify(order.Created == new DateTime(2026, 11, 17));
-        Verify(store.Orders.Count == 1);
+        order.Created.Should().Be(new DateTime(2026, 11, 17));
+        store.Orders.Should().HaveCount(1);
     }
 }
 ```

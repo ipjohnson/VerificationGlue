@@ -20,7 +20,7 @@ public partial class MaxQuantityTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(6));
 
-        Verify(response.StatusCode == HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [VerifyTest]
@@ -28,7 +28,7 @@ public partial class MaxQuantityTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(20));
 
-        Verify(response.IsSuccessStatusCode);
+        response.IsSuccessStatusCode.Should().BeTrue();
     }
 }
 ```
@@ -63,18 +63,18 @@ public partial class EnvironmentTests
     [VerifyTest]
     public void The_class_sets_the_environment_name(IHostEnvironment environment)
     {
-        Verify(environment.IsStaging());
+        environment.IsStaging().Should().BeTrue();
     }
 
     [VerifyTest]
     [AppEnvironment("Production")]
     public void The_method_name_wins_over_the_class_name(IHostEnvironment environment)
     {
-        Verify(environment.IsProduction());
+        environment.IsProduction().Should().BeTrue();
     }
 }
 ```
-<sup><a href='/samples/TestsAspNetCore/ConfigurationTests.cs#L53-L71' title='Snippet source file'>snippet source</a> | <a href='#snippet-app-environment' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsAspNetCore/ConfigurationTests.cs#L54-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-app-environment' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `[AppEnvironment]` goes on the test, the class or the assembly. The narrowest one wins, so the method's `Production` replaces the class's `Staging`.
@@ -95,11 +95,11 @@ public partial class WatchTests
     {
         var files = ((IConfigurationRoot)configuration).Providers.OfType<FileConfigurationProvider>();
 
-        Verify(files.All(file => file.Source.ReloadOnChange));
+        files.All(file => file.Source.ReloadOnChange).Should().BeTrue();
     }
 }
 ```
-<sup><a href='/samples/TestsAspNetCore/ConfigurationTests.cs#L73-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-watch-app-configuration' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsAspNetCore/ConfigurationTests.cs#L74-L87' title='Snippet source file'>snippet source</a> | <a href='#snippet-watch-app-configuration' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `[WatchAppConfiguration]` goes on the test, the class or the assembly.

@@ -2,9 +2,9 @@ using DependencyModules.Runtime;
 using DependencyModules.Testing.Impl;
 using Microsoft.Extensions.DependencyInjection;
 using ModulesShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 using DependencyModulesMock = DependencyModules.Testing.Attributes.MockAttribute;
 
 namespace TestsDependencyModules;
@@ -33,8 +33,8 @@ public partial class MockSupportTests
 
         var clock = (IClock)arguments[0]!;
         clock.Now.Returns(new DateTime(2026, 11, 30));
-        Verify(clock is IMock);
-        Verify(((OrderService)arguments[1]!).Create(quantity: 1, price: 2).Created == new DateTime(2026, 11, 30));
+        clock.Should().BeAssignableTo<IMock>();
+        ((OrderService)arguments[1]!).Create(quantity: 1, price: 2).Created.Should().Be(new DateTime(2026, 11, 30));
     }
 }
 #endregion

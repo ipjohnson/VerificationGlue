@@ -6,7 +6,8 @@ namespace Docs.Specs;
 
 /// <summary>
 /// <c>docs/guide/messages.md</c>, <c>docs/guide/verify-equivalent.md</c>,
-/// <c>docs/guide/migrate-from-xunit-assert.md</c> and <c>docs/guide/observe-events.md</c> show the real output of
+/// <c>docs/guide/migrate-from-xunit-assert.md</c>, <c>docs/guide/observe-events.md</c>, <c>docs/guide/fluent-checks.md</c>
+/// and <c>docs/guide/check.md</c> show the real output of
 /// <c>samples/Messages</c>. Each message on a page sits in a block marked with the name of its case
 /// in <see cref="Gallery"/>. Run with <c>VERIFICATIONGLUE_ACCEPT_MESSAGES=1</c> to write the fresh
 /// messages into the pages.
@@ -15,7 +16,7 @@ public partial class MessagePageSpecs
 {
     private const string AcceptVariable = "VERIFICATIONGLUE_ACCEPT_MESSAGES";
 
-    private static readonly string[] Pages = ["messages.md", "verify-equivalent.md", "migrate-from-xunit-assert.md", "observe-events.md", "fluent-checks.md"];
+    private static readonly string[] Pages = ["messages.md", "verify-equivalent.md", "migrate-from-xunit-assert.md", "observe-events.md", "fluent-checks.md", "check.md"];
 
     [VerifyTest]
     public void Every_case_has_one_block_and_every_block_has_a_case()
@@ -63,18 +64,38 @@ public partial class MessagePageSpecs
 
     private static string Read(string page) => File.ReadAllText(PathOf(page)).Replace("\r\n", "\n");
 
+    /// <summary>
+    /// Runs a case on a thread without the execution context, so it starts with no <see cref="VerifyScope"/>.
+    /// In the runner's scope a fluent check would record its failure and not throw. A task would not do,
+    /// because waiting for it can run it inline on this thread, in the runner's context.
+    /// </summary>
     private static string Message(Action run)
     {
-        try
+        Exception? thrown = null;
+        Thread thread;
+        using (ExecutionContext.SuppressFlow())
         {
-            run();
-        }
-        catch (VerifyException failure)
-        {
-            return failure.Message;
+            thread = new Thread(() =>
+            {
+                try
+                {
+                    run();
+                }
+                catch (Exception failure)
+                {
+                    thrown = failure;
+                }
+            });
+            thread.Start();
         }
 
-        throw new InvalidOperationException("The case passed. Each case in samples/Messages must fail.");
+        thread.Join();
+        return thrown switch
+        {
+            VerifyException failure => failure.Message,
+            null => throw new InvalidOperationException("The case passed. Each case in samples/Messages must fail."),
+            _ => throw new InvalidOperationException("A case in samples/Messages threw an exception that is not a VerifyException.", thrown),
+        };
     }
 
     [GeneratedRegex("<!-- message: (?<name>[a-z0-9-]+) -->\n```text\n(?<body>.*?)\n```\n<!-- endMessage -->", RegexOptions.Singleline)]

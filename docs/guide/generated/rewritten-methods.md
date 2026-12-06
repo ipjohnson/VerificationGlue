@@ -27,7 +27,7 @@ public static void VerifyShipping(Order order)
     Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3);
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L25-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#L132-L138' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 the generator writes this file:

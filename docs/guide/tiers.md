@@ -4,7 +4,7 @@ This guide explains which message a failed check gives and why. After reading it
 
 ## The tiers
 
-Each call gets the best message its call site allows. The [messages page](messages.md) shows an example of each.
+Each `Verify(condition)` and `Check(condition)` call gets the best message its call site allows. A fluent check gives both values with no tier 3 copy, as [Check values with Should()](fluent-checks.md) shows, and the samples and the other guides use fluent checks.
 
 | Tier | Applies to | Message |
 |---|---|---|
@@ -28,7 +28,7 @@ public static void VerifyShipping(Order order)
     Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3);
 }
 ```
-<sup><a href='/samples/Messages/Tier3Messages.cs#L25-L31' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#L132-L138' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A failed check in that method lists each value:
@@ -37,8 +37,6 @@ A failed check in that method lists each value:
 Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
   order.Shipping.StartsWith("express") → false
 ```
-
-The [messages page](messages.md#values) has the full message.
 
 ## What tier 3 does
 
@@ -73,7 +71,7 @@ The copy runs only when something calls it.
 | A TUnit test method marked `[Verify]` | The original, because TUnit calls it from code that its own generator writes, and the VerificationGlue generator cannot see that code. Its checks give tier 1 messages. |
 | A `[VerifyTest]` method in `VerificationGlue.Tests` | The copy, because the runner calls it directly |
 
-In xunit, NUnit, MSTest and TUnit, put the checks that need values in a `[Verify]` helper and call it from the test. A `Verify(condition)` in the test body itself gets tier 1. `CheckAndTierTests.cs` in each of `samples/VerifyInXunit`, `samples/VerifyInNUnit`, `samples/VerifyInMSTest` and `samples/VerifyInTUnit` checks both cases.
+In xunit, NUnit, MSTest and TUnit, put the checks that need values in a `[Verify]` helper and call it from the test. A `Verify(condition)` in the test body itself gets tier 1.
 
 ## Values that are not captured
 
@@ -106,17 +104,13 @@ To keep a check in the test body on purpose, suppress VG0013 for it with `#pragm
 
 Set `VerificationGlueRewrite` to `false` in the project:
 
-<!-- snippet: turn-off-tier-3 -->
-<a id='snippet-turn-off-tier-3'></a>
-```csproj
+```xml
 <PropertyGroup>
   <VerificationGlueRewrite>false</VerificationGlueRewrite>
 </PropertyGroup>
 ```
-<sup><a href='/samples/RewriteOff/RewriteOff.csproj#L6-L10' title='Snippet source file'>snippet source</a> | <a href='#snippet-turn-off-tier-3' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
 
-The generator then writes no `__Verified` copy, and every check gives its tier 1 message. `samples/RewriteOff` sets the property, and `test/Docs.Specs/TierSettingSpecs.cs` checks that its `[Verify]` method gets no copy and a message with no values.
+The generator then writes no `__Verified` copy, and every check gives its tier 1 message. `test/VerificationGlue.Generator.Specs/RewriteDefaultSpecs.cs` checks that an eligible method then gets no copy and a message with no values.
 
 ## Turn tier 3 off for one IDE
 

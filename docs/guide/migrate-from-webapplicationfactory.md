@@ -4,7 +4,7 @@ At the end of this page you can move a test that uses `WebApplicationFactory<TEn
 
 Each pair comes from two test projects that CI builds and runs: [`samples/MigrateFromWebApplicationFactory/Before`](../../samples/MigrateFromWebApplicationFactory/Before), which uses xunit v3 and `WebApplicationFactory`, and [`samples/MigrateFromWebApplicationFactory/After`](../../samples/MigrateFromWebApplicationFactory/After), which uses `VerificationGlue.Tests.AspNetCore`. Both test the app in [`samples/ShopApi`](../../samples/ShopApi), which [Getting started with VerificationGlue.Tests.AspNetCore](getting-started-aspnetcore.md#the-app) shows.
 
-This page covers the app and its host. `[Fact]` becomes `[VerifyTest]` and `Assert` becomes `Verify`, as [Migrate from xunit](migrate-from-xunit.md) and [Migrate from xunit assertions](migrate-from-xunit-assert.md) describe.
+This page covers the app and its host. `[Fact]` becomes `[VerifyTest]` and `Assert` becomes a fluent check with `Should()`, as [Migrate from xunit](migrate-from-xunit.md) and [Migrate from xunit assertions](migrate-from-xunit-assert.md) describe.
 
 ## Change the project
 
@@ -98,8 +98,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(response.IsSuccessStatusCode);
-        Verify(order!.Quantity == 2);
+        response.IsSuccessStatusCode.Should().BeTrue();
+        order!.Quantity.Should().Be(2);
     }
 }
 ```
@@ -139,11 +139,13 @@ public partial class StoreTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(3));
 
-        Verify(store.Orders is [{ Id: 1, Quantity: 3 }]);
+        var order = store.Orders.Should().ContainSingle().Which;
+        order.Id.Should().Be(1);
+        order.Quantity.Should().Be(3);
     }
 }
 ```
-<sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L60-L72' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-services-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L60-L74' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-services-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 A scoped service comes from a scope that the test owns. A test can also take `IHost`.
@@ -187,11 +189,11 @@ public partial class ReportTests
 
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders!.Any(order => order.Quantity == 1));
+        orders!.Any(order => order.Quantity == 1).Should().BeTrue();
     }
 }
 ```
-<sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L74-L88' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-shared-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L76-L90' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-shared-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ContainerScope.Assembly` shares one app across the test project, as an xunit assembly fixture does. A test of a shared app cannot take a `[Mock]` parameter, and a configuration attribute on its method fails the build. [What a shared app cannot do](share-an-app-across-a-class.md#what-a-shared-app-cannot-do) gives both rules.
@@ -228,7 +230,7 @@ public async Task Post_stamps_the_order_with_the_clock(HttpClient client, [Mock]
     var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
     var order = await response.Content.ReadFromJsonAsync<Order>();
 
-    Verify(order!.Created == new DateTime(2026, 11, 17));
+    order!.Created.Should().Be(new DateTime(2026, 11, 17));
 }
 ```
 <sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L30-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-replace-service-after' title='Start of snippet'>anchor</a></sup>
@@ -291,7 +293,7 @@ public partial class FixedClockTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
 }
 ```
@@ -334,10 +336,10 @@ public async Task Post_rejects_more_than_the_maximum(HttpClient client)
 {
     var response = await client.PostAsJsonAsync("/orders", new CreateOrder(6));
 
-    Verify(response.StatusCode == HttpStatusCode.BadRequest);
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 }
 ```
-<sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L93-L102' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-setting-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromWebApplicationFactory/After/OrderTests.cs#L95-L104' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-waf-setting-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `[AppSetting]` also goes on the class or the assembly. The app receives the value as a command-line argument. [Configure the app for a test](configure-the-app-for-a-test.md) gives the placement rules and shows how the values reach the app.
@@ -395,7 +397,7 @@ public partial class StagingTests
     [VerifyTest]
     public void The_app_runs_as_staging(IHostEnvironment environment)
     {
-        Verify(environment.IsStaging());
+        environment.IsStaging().Should().BeTrue();
     }
 
     [VerifyTest]
@@ -403,7 +405,7 @@ public partial class StagingTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(4));
 
-        Verify(response.StatusCode == HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 }
 ```

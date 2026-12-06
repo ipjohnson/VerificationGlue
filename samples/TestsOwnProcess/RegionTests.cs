@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Shop.Tests;
 
@@ -24,7 +24,7 @@ public partial class RegionSettingTests
         Environment.SetEnvironmentVariable("SHOP_REGION", "eu-west");
         RegionReader.Clear();
 
-        Verify(RegionReader.Region == "eu-west");
+        RegionReader.Region.Should().Be("eu-west");
     }
 }
 // end-snippet
@@ -35,7 +35,10 @@ public partial class RegionSettingTests
 public partial class DefaultRegionTests
 {
     [VerifyTest]
-    public void Uses_the_default_region() =>
-        Verify(Environment.GetEnvironmentVariable("SHOP_REGION") == null && RegionReader.Region == "us-east");
+    public void Uses_the_default_region()
+    {
+        Environment.GetEnvironmentVariable("SHOP_REGION").Should().BeNull();
+        RegionReader.Region.Should().Be("us-east");
+    }
 }
 // end-snippet

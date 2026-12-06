@@ -1,4 +1,5 @@
 using VerificationGlue;
+using VerificationGlue.Fluent;
 using static VerificationGlue.VerifySyntax;
 
 namespace Messages;
@@ -106,7 +107,7 @@ public static class EquivalentMessages
         {
             CheckEquivalent(parsed, expected, options => options.Ignore(x => x.Id));
             CheckEquivalent(parsed.Tags, expected.Tags);
-            Check(parsed.Lines.Count == 2);
+            parsed.Lines.Should().HaveCount(2);
         }
         #endregion
     }

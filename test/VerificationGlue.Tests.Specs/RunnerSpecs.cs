@@ -165,6 +165,7 @@ public class RunnerSpecs
         "Times_out_in_its_setup",
         "Fails_once_then_passes",
         "Fails_each_attempt",
+        "Fails_fluent_checks_on_each_attempt",
         "Skips_after_a_failed_attempt",
         "Passes_each_repeat",
         "Fails_on_the_second_repeat",

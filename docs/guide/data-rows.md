@@ -12,7 +12,7 @@ Put a `[Row]` attribute on a `[VerifyTest]` method for each set of values. The g
 [VerifyTest]
 [Row(2, 10, 20)]
 [Row(3, 5, 15)]
-public void Totals(int qty, int price, int expected) => Verify(Pricing.Total(qty, price) == expected);
+public void Totals(int qty, int price, int expected) => Pricing.Total(qty, price).Should().Be(expected);
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L22-L27' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-literal-rows' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -39,7 +39,7 @@ The values of a row go to the method's first parameters, in order. The other par
 public void Discounts(string code, int expected, ITestOutput output)
 {
     output.WriteLine($"Applying {code} to 100");
-    Verify(Pricing.Discounted(100, code) == expected);
+    Pricing.Discounted(100, code).Should().Be(expected);
 }
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L47-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-and-other-parameters' title='Start of snippet'>anchor</a></sup>
@@ -86,7 +86,7 @@ A `[Row]` takes three named properties. Each applies to that row only, and the o
 [Row(2, 10, DisplayName = "a small order")]
 [Row(0, 10, Skip = "zero quantity is not decided yet")]
 [Row(500, 10, Traits = new[] { "Size=Bulk" })]
-public void Charges(int qty, int price) => Verify(Pricing.Total(qty, price) > 0);
+public void Charges(int qty, int price) => Pricing.Total(qty, price).Should().BeGreaterThan(0);
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L29-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-metadata' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -127,7 +127,7 @@ Put `[Values]` on a parameter to list its values. The generator registers one te
 ```cs
 [VerifyTest]
 public void Labels([Values(1, 100)] int amount, [Values("EUR", "USD")] string currency) =>
-    Verify(Pricing.Label(amount, currency).EndsWith(currency));
+    Pricing.Label(amount, currency).Should().EndWith(currency);
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L37-L41' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-values' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -167,15 +167,15 @@ Put `[Row]` on the class to give values to its constructor. Every test of the cl
 public partial class LabelTests(string currency)
 {
     [VerifyTest]
-    public void Ends_with_the_currency() => Verify(Pricing.Label(5, currency).EndsWith(currency));
+    public void Ends_with_the_currency() => Pricing.Label(5, currency).Should().EndWith(currency);
 
     [VerifyTest]
     [Row(1)]
     [Row(100)]
-    public void Starts_with_the_amount(int amount) => Verify(Pricing.Label(amount, currency).StartsWith($"{amount} "));
+    public void Starts_with_the_amount(int amount) => Pricing.Label(amount, currency).Should().StartWith($"{amount} ");
 }
 ```
-<sup><a href='/samples/TestsDataRows/PricingTests.cs#L162-L175' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-class-rows' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/PricingTests.cs#L166-L179' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-class-rows' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Two class rows and two tests, one of them with two rows of its own, give six results:
@@ -219,7 +219,7 @@ public static IEnumerable<(int Qty, int Price, int Expected)> Orders() =>
 
 [VerifyTest]
 [RowSource(nameof(Orders))]
-public void Order_totals(int qty, int price, int expected) => Verify(Pricing.Total(qty, price) == expected);
+public void Order_totals(int qty, int price, int expected) => Pricing.Total(qty, price).Should().Be(expected);
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L58-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -248,14 +248,14 @@ public partial class InvoiceTests
 {
     [VerifyTest]
     [RowSource(nameof(OrderCases.Above), 10, MemberType = typeof(OrderCases))]
-    public void Bills_large_orders(int qty, int price) => Verify(Pricing.Total(qty, price) > 30);
+    public void Bills_large_orders(int qty, int price) => Pricing.Total(qty, price).Should().BeGreaterThan(30);
 }
 
 public partial class WarehouseTests
 {
     [VerifyTest]
     [RowSource(nameof(OrderCases.Above), 100, MemberType = typeof(OrderCases))]
-    public void Splits_bulk_orders(int qty, int price) => Verify(qty > 100);
+    public void Splits_bulk_orders(int qty, int price) => qty.Should().BeGreaterThan(100);
 }
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L77-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-shared' title='Start of snippet'>anchor</a></sup>
@@ -298,7 +298,7 @@ Put the attribute on a test method:
 ```cs
 [VerifyTest]
 [Customers]
-public void Earns_points(Customer customer) => Verify(customer.Points >= 0);
+public void Earns_points(Customer customer) => customer.Points.Should().BeGreaterThanOrEqualTo(0);
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L70-L74' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-data-source-usage' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -342,10 +342,11 @@ A generic test method runs once for each set of type arguments its rows give it.
 public void Swaps<T>(T left, T right)
 {
     var (first, second) = (right, left);
-    Verify(Equals(first, right) && Equals(second, left));
+    first.Should().Be(right);
+    second.Should().Be(left);
 }
 ```
-<sup><a href='/samples/TestsDataRows/GenericTests.cs#L8-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-generic-method' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/GenericTests.cs#L8-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-generic-method' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 The two rows close the method twice, as `Swaps<int>` and `Swaps<string>`. Each closed form is its own test, with the type arguments in its ID and its display name:
@@ -368,15 +369,15 @@ public abstract partial class ParserTests<T>
     where T : IParsable<T>
 {
     [VerifyTest]
-    public void Parses_seven() => Verify(T.Parse("7", null).ToString() == "7");
+    public void Parses_seven() => T.Parse("7", null).ToString().Should().Be("7");
 }
 
 public partial class Int32ParserTests : ParserTests<int>;
 ```
-<sup><a href='/samples/TestsDataRows/GenericTests.cs#L20-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-generic-class' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsDataRows/GenericTests.cs#L21-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-generic-class' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Int32ParserTests` runs `Parses_seven` with `T` as `int`, under its own test ID `TestsDataRows.Int32ParserTests.Parses_seven()`. A generic class that no closed class derives from reports VGT0004. Checks in a generic method or in a generic class give [tier 2](tiers.md) messages, because tier 3 does not copy generic code.
+`Int32ParserTests` runs `Parses_seven` with `T` as `int`, under its own test ID `TestsDataRows.Int32ParserTests.Parses_seven()`. A generic class that no closed class derives from reports VGT0004. A fluent check in a generic method or in a generic class gives the same message as anywhere else.
 
 ## Display names
 

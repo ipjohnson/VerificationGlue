@@ -44,7 +44,6 @@
     <Project Path="samples/ModulesShop/ModulesShop.csproj" />
     <Project Path="samples/MutationShop/MutationShop.csproj" />
     <Project Path="samples/OrdersApi/OrdersApi.csproj" />
-    <Project Path="samples/RewriteOff/RewriteOff.csproj" />
     <Project Path="samples/Shop/Shop.csproj" />
     <Project Path="samples/ShopApi/ShopApi.csproj" />
     <Project Path="samples/TestsAspNetCore/TestsAspNetCore.csproj" />

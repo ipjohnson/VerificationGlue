@@ -1,7 +1,7 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Shop;
 using VerificationGlue;
-using static VerificationGlue.VerifySyntax;
+using VerificationGlue.Fluent;
 
 namespace VerifyFailureReports.MSTest;
 
@@ -10,22 +10,22 @@ public class FailureTests
 {
     #region failed-verify-in-mstest
     [TestMethod]
-    public void A_failed_Verify()
+    public void A_failed_check()
     {
         var order = new Order(Id: 7, Total: 40);
 
-        Verify(order.Total == 30);
+        order.Total.Should().Be(30);
     }
 
     [TestMethod]
-    public void A_failed_Verify_in_Assert_Scope()
+    public void A_failed_check_in_Assert_Scope()
     {
         var order = new Order(Id: 7, Total: 40);
 
         using (Assert.Scope())
         {
             Assert.AreEqual(8, order.Id);
-            Verify(order.Total == 30);
+            order.Total.Should().Be(30);
             Assert.AreEqual(30, order.Total);
         }
     }
@@ -39,8 +39,8 @@ public class FailureTests
 
         using (VerifyScope.Begin())
         {
-            Check(order.Id == 8);
-            Check(order.Total == 30);
+            order.Id.Should().Be(8);
+            order.Total.Should().Be(35);
         }
     }
     #endregion

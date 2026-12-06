@@ -1,6 +1,6 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsContainers;
 
@@ -15,8 +15,8 @@ public partial class OrderServiceTests
 
         var order = sut.Create(quantity: 2, price: 10);
 
-        Verify(order.Created == new DateTime(2026, 11, 17));
-        Verify(store.Orders.Count == 1);
+        order.Created.Should().Be(new DateTime(2026, 11, 17));
+        store.Orders.Should().HaveCount(1);
     }
 }
 #endregion
@@ -32,8 +32,8 @@ public partial class OrderHistoryTests
 
         var order = sut.Create(quantity: 1, price: 5);
 
-        Verify(order.Created.Year == 2026);
-        Verify(store.Orders.Contains(order));
+        order.Created.Year.Should().Be(2026);
+        store.Orders.Should().Contain(order);
     }
 
     [VerifyTest]
@@ -41,7 +41,7 @@ public partial class OrderHistoryTests
     {
         var order = sut.Create(quantity: 3, price: 2);
 
-        Verify(store.Orders.Contains(order));
+        store.Orders.Should().Contain(order);
     }
 }
 #endregion
@@ -55,7 +55,7 @@ public partial class ReportTests
     {
         sut.Create(quantity: 4, price: 1);
 
-        Verify(store.Orders.Any(order => order.Total == 4));
+        store.Orders.Select(order => order.Total).Should().Contain(4);
     }
 }
 #endregion
@@ -68,14 +68,14 @@ public partial class TaxTests
     [Row(100, 20)]
     public void Builds_no_container(int net, int tax, TestContext context)
     {
-        Verify(net * 20 / 100 == tax);
-        Verify(context.Services is null);
+        (net * 20 / 100).Should().Be(tax);
+        context.Services.Should().BeNull();
     }
 
     [VerifyTest]
     public void Builds_the_container_for_a_service(OrderService sut, TestContext context)
     {
-        Verify(context.Services is not null);
+        context.Services.Should().NotBeNull();
     }
 }
 #endregion

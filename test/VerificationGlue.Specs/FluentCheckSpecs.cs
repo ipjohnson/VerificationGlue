@@ -51,7 +51,7 @@ public class FluentCheckSpecs
     {
         var count = 2;
 
-        var failure = Assert.Throws<VerifyException>(() => count.Should().Be(3));
+        var failure = FailureOf(() => count.Should().Be(3));
 
         Assert.Null(failure.Check!.Because);
         Assert.DoesNotContain("because", failure.Message);
@@ -71,14 +71,110 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
-    public void A_check_inside_a_scope_throws_as_Verify_does()
+    public void Failed_checks_inside_a_scope_are_recorded_and_reported_together_when_it_ends()
+    {
+        var total = 27m;
+        var name = "order-7";
+        var reached = false;
+
+        var scope = VerifyScope.Begin();
+        var line = NextLine();
+        total.Should().Be(30);
+        name.Should().StartWith("invoice");
+        reached = true;
+        var failure = Assert.Throws<VerifyException>(scope.Dispose);
+
+        Assert.True(reached);
+        Assert.Equal(2, failure.Failures.Count);
+        AssertBothValues(failure.Failures[0], line);
+        AssertBothValues(failure.Failures[1], line + 1);
+        Assert.Equal(
+            "2 checks failed\n\n" +
+            "check     total.Should().Be(30)\n" +
+            $"at        FluentCheckSpecs.cs:{line}\n" +
+            "actual    total = 27\n" +
+            "expected  30\n" +
+            "detail    3 less than expected\n\n" +
+            "check     name.Should().StartWith(\"invoice\")\n" +
+            $"at        FluentCheckSpecs.cs:{line + 1}\n" +
+            "actual    name = \"order-7\"\n" +
+            "expected  starts with \"invoice\"",
+            failure.Message);
+    }
+
+    [VerifyTest]
+    public Task A_check_with_no_scope_throws() => OutsideTheRunnersScope(() =>
     {
         var count = 2;
-        var scope = VerifyScope.Begin();
+        var reached = false;
 
-        Fails(() => count.Should().Be(3));
+        var failure = Assert.Throws<VerifyException>(() =>
+        {
+            count.Should().Be(3);
+            reached = true;
+        });
 
-        scope.Dispose();
+        Assert.False(reached);
+        Assert.Equal("count.Should().Be(3)", failure.Check!.Text);
+        Assert.Null(VerifyScope.Current);
+    });
+
+    [VerifyTest]
+    public void An_inner_scope_reports_its_own_checks_and_restores_the_outer_scope()
+    {
+        var count = 2;
+        var outer = VerifyScope.Begin();
+        var inner = VerifyScope.Begin();
+        count.Should().Be(3);
+
+        var failure = Assert.Throws<VerifyException>(inner.Dispose);
+
+        Assert.Equal("count.Should().Be(3)", Assert.Single(failure.Failures).Check!.Text);
+        Assert.Same(outer, VerifyScope.Current);
+        Assert.Empty(outer.Failures);
+        count.Should().Be(4);
+        Assert.Equal("count.Should().Be(4)", Assert.Single(outer.Failures).Check!.Text);
+        Assert.Throws<VerifyException>(outer.Dispose);
+    }
+
+    [VerifyTest]
+    public void A_failed_check_inside_a_scope_continues_the_chain_on_the_same_subject()
+    {
+        object shape = new List<int> { 1, 2 };
+        int[] lines = [10, 25];
+
+        var failures = Recorded(() =>
+        {
+            var typed = shape.Should().BeOfType<string>();
+            Assert.Null(typed.Which);
+            typed.And.NotBeNull();
+            var single = lines.Should().ContainSingle();
+            Assert.Equal(0, single.Which);
+            single.And.HaveCount(3);
+        });
+
+        Assert.Equal(["shape.Should().BeOfType<String>()", "lines.Should().ContainSingle()", "lines.Should().HaveCount(3)"], failures.Select(failure => failure.Check!.Text));
+    }
+
+    [VerifyTest]
+    public async Task A_failed_Throw_inside_a_scope_records_one_failure_and_skips_the_checks_of_its_exception()
+    {
+        Action nothing = () => { };
+        Action none = null!;
+        Func<Task> quiet = () => Task.CompletedTask;
+
+        var failures = Recorded(() =>
+        {
+            var thrown = nothing.Should().Throw<FormatException>().WithMessage("bad*").WithInnerException<ArgumentException>().WithMessage("*");
+            Assert.Null(thrown.Which);
+            none.Should().Throw<FormatException>().WithMessage("bad*");
+            none.Should().NotThrow();
+        });
+        var awaited = await RecordedAsync(() => quiet.Should().ThrowAsync<FormatException>().WithMessage("bad*"));
+
+        Assert.Equal(["nothing.Should().Throw<FormatException>()", "none.Should().Throw<FormatException>()", "none.Should().NotThrow()"], failures.Select(failure => failure.Check!.Text));
+        Assert.Equal(("null", "FormatException"), Values(failures[1].Check!));
+        Assert.Equal("quiet.Should().ThrowAsync<FormatException>()", Assert.Single(awaited).Check!.Text);
     }
 
     [VerifyTest]
@@ -644,7 +740,7 @@ public class FluentCheckSpecs
         Action refund = () => throw new FormatException("bad digit");
         Action nothing = () => { };
 
-        var wrong = Assert.Throws<VerifyException>(() => refund.Should().Throw<ArgumentException>());
+        var wrong = FailureOf(() => refund.Should().Throw<ArgumentException>());
         var none = Fails(() => nothing.Should().Throw<ArgumentException>());
 
         var check = wrong.Check!;
@@ -726,17 +822,9 @@ public class FluentCheckSpecs
     {
         Action fail = () => throw new InvalidOperationException(message);
 
-        var passed = true;
-        try
-        {
-            fail.Should().Throw<InvalidOperationException>().WithMessage(pattern);
-        }
-        catch (VerifyException)
-        {
-            passed = false;
-        }
+        var failures = Recorded(() => fail.Should().Throw<InvalidOperationException>().WithMessage(pattern));
 
-        Assert.Equal(matches, passed);
+        Assert.Equal(matches, failures.Count == 0);
     }
 
     [VerifyTest]
@@ -824,6 +912,8 @@ public class FluentCheckSpecs
 
     private static (string? Actual, string? Expected) Values(CheckFailure check) => (check.Actual, check.Expected);
 
+    private static int NextLine([CallerLineNumber] int line = 0) => line + 1;
+
     /// <summary>
     /// Runs a check that must fail, and checks that its failure names this file and the line of the
     /// call, has both values, and gives them in its message.
@@ -832,7 +922,7 @@ public class FluentCheckSpecs
 
     private static (VerifyException Failure, int Line) FailsWithLine(Action check, [CallerLineNumber] int line = 0)
     {
-        var failure = Assert.Throws<VerifyException>(check);
+        var failure = FailureOf(check);
         Assert.Contains($"\nat        FluentCheckSpecs.cs:{line}\n", failure.Message);
         AssertBothValues(failure, line);
         return (failure, line);
@@ -840,9 +930,68 @@ public class FluentCheckSpecs
 
     private static async Task<CheckFailure> FailsAsync(Func<Task> check, [CallerLineNumber] int line = 0)
     {
-        var failure = await Assert.ThrowsAsync<VerifyException>(check);
+        var failure = Assert.Single(await RecordedAsync(check));
         AssertBothValues(failure, line);
         return failure.Check!;
+    }
+
+    /// <summary>The one failure that <paramref name="check"/> records in a scope of its own.</summary>
+    private static VerifyException FailureOf(Action check) => Assert.Single(Recorded(check));
+
+    /// <summary>
+    /// Runs <paramref name="check"/> in a scope of its own and returns the failures it recorded. The test
+    /// runs inside the runner's scope, which would otherwise take them.
+    /// </summary>
+    private static IReadOnlyList<VerifyException> Recorded(Action check)
+    {
+        var scope = VerifyScope.Begin();
+        try
+        {
+            check();
+            return scope.Failures;
+        }
+        finally
+        {
+            EndQuietly(scope);
+        }
+    }
+
+    private static async Task<IReadOnlyList<VerifyException>> RecordedAsync(Func<Task> check)
+    {
+        var scope = VerifyScope.Begin();
+        try
+        {
+            await check();
+            return scope.Failures;
+        }
+        finally
+        {
+            EndQuietly(scope);
+        }
+    }
+
+    /// <summary>Ends a scope whose failures the caller already read.</summary>
+    private static void EndQuietly(VerifyScope scope)
+    {
+        try
+        {
+            scope.Dispose();
+        }
+        catch (VerifyException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Runs <paramref name="body"/> without the execution context, so it starts with no scope, as a
+    /// test under another framework does.
+    /// </summary>
+    private static Task OutsideTheRunnersScope(Action body)
+    {
+        using (ExecutionContext.SuppressFlow())
+        {
+            return Task.Run(body);
+        }
     }
 
     private static void AssertBothValues(VerifyException failure, int line)

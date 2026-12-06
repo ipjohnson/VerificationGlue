@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
 using AotShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace AppTestsAot;
 
@@ -22,8 +22,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2), ShopJson.Default.CreateOrder);
         var order = await response.Content.ReadFromJsonAsync(ShopJson.Default.Order);
 
-        Verify(response.IsSuccessStatusCode);
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        response.IsSuccessStatusCode.Should().BeTrue();
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
 
     [VerifyTest]
@@ -31,7 +31,9 @@ public partial class OrderTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(3), ShopJson.Default.CreateOrder);
 
-        Verify(store.Orders is [{ Id: 1, Quantity: 3 }]);
+        var saved = store.Orders.Should().ContainSingle().Which;
+        saved.Id.Should().Be(1);
+        saved.Quantity.Should().Be(3);
     }
 
     [VerifyTest]
@@ -39,7 +41,7 @@ public partial class OrderTests
     {
         var orders = await client.GetFromJsonAsync("/orders", ShopJson.Default.OrderArray);
 
-        Verify(orders is { Length: 0 });
+        orders.Should().BeEmpty();
     }
 
     [VerifyTest]
@@ -51,8 +53,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2), ShopJson.Default.CreateOrder);
         var order = await response.Content.ReadFromJsonAsync(ShopJson.Default.Order);
 
-        Verify(client.BaseAddress!.Host == "127.0.0.1");
-        Verify(order!.Created == new DateTime(2026, 11, 18));
+        client.BaseAddress!.Host.Should().Be("127.0.0.1");
+        order!.Created.Should().Be(new DateTime(2026, 11, 18));
     }
 }
 #endregion

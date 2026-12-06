@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -52,7 +52,7 @@ public static class Sources
         var line = $"{source} ran {row} in attempt ";
         var attempt = Log.Lines.Count(logged => logged.StartsWith(line, StringComparison.Ordinal)) + 1;
         Log.Write(line + attempt);
-        Verify(!(s_failFirst && first && attempt == 1));
+        (s_failFirst && first && attempt == 1).Should().BeFalse();
     }
 }
 

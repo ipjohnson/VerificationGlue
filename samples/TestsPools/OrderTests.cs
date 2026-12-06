@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
 using Microsoft.Extensions.Configuration;
 using OrdersApi;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsPools;
 
@@ -17,13 +17,13 @@ public partial class OrderTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(2));
 
-        Verify(await database.CountOrdersAsync() == 1);
+        (await database.CountOrdersAsync()).Should().Be(1);
     }
 
     [VerifyTest]
     public void The_app_reads_the_connection_string_of_the_leased_database(IConfiguration configuration, OrdersDatabase database)
     {
-        Verify(configuration.GetConnectionString("Orders") == database.ConnectionString);
+        configuration.GetConnectionString("Orders").Should().Be(database.ConnectionString);
     }
 
     [VerifyTest]
@@ -34,7 +34,7 @@ public partial class OrderTests
 
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is [{ Quantity: 1 }, { Quantity: 5 }]);
+        orders!.Select(order => order.Quantity).Should().Equal([1, 5]);
     }
 }
 #endregion
@@ -46,7 +46,7 @@ public partial class OrderTests
     {
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders is []);
+        orders.Should().BeEmpty();
     }
 
     [VerifyTest]
@@ -55,7 +55,7 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(3));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(order is { Id: 1, Quantity: 3 });
+        order.Should().Be(new Order(1, 3));
     }
 
     [VerifyTest]
@@ -66,6 +66,6 @@ public partial class OrderTests
             await client.PostAsJsonAsync("/orders", new CreateOrder(quantity));
         }
 
-        Verify(await database.CountOrdersAsync() == 3);
+        (await database.CountOrdersAsync()).Should().Be(3);
     }
 }

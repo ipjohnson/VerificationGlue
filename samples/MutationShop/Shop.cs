@@ -1,6 +1,6 @@
 using DependencyModules.Runtime.Attributes;
 using VerificationGlue;
-using static VerificationGlue.VerifySyntax;
+using VerificationGlue.Fluent;
 
 namespace MutationShop;
 
@@ -54,10 +54,11 @@ public sealed class OrderService(IClock clock)
 #region mutation-order-rules
 public static partial class OrderRules
 {
-    [Verify]
     public static void Valid(Order order)
     {
-        Verify(order.Total >= order.Price);
+        // A failed check throws when this scope ends, also when the caller is a test with its own scope.
+        using var scope = VerifyScope.Begin();
+        order.Total.Should().BeGreaterThanOrEqualTo(order.Price);
     }
 }
 #endregion

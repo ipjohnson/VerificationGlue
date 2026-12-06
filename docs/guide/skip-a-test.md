@@ -18,7 +18,7 @@ public void Reads_the_sandbox_catalog()
 {
     var url = Environment.GetEnvironmentVariable("CATALOG_SANDBOX_URL");
     Skip.Unless(url is not null, "Set CATALOG_SANDBOX_URL to run the catalog tests.");
-    Verify(url.Length > 0);
+    url.Length.Should().BeGreaterThan(0);
 }
 ```
 <sup><a href='/samples/TestsSkipping/SkipTests.cs#L9-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-in-a-body' title='Start of snippet'>anchor</a></sup>
@@ -33,7 +33,7 @@ public void Reads_the_sandbox_catalog()
 public void Writes_a_unix_path()
 {
     Skip.When<OnWindows>("Windows paths use backslashes.");
-    Verify(Path.Combine("a", "b") == "a/b");
+    Path.Combine("a", "b").Should().Be("a/b");
 }
 ```
 <sup><a href='/samples/TestsSkipping/SkipTests.cs#L19-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-when-of-a-condition-in-a-body' title='Start of snippet'>anchor</a></sup>
@@ -71,10 +71,10 @@ public sealed class SlowDisk
 public partial class ImportTests
 {
     [VerifyTest]
-    public void Imports_a_large_file() => Verify(new string('x', 1000).Length == 1000);
+    public void Imports_a_large_file() => new string('x', 1000).Length.Should().Be(1000);
 
     [VerifyTest]
-    public void Imports_many_small_files() => Verify(Enumerable.Range(0, 100).Count() == 100);
+    public void Imports_many_small_files() => Enumerable.Range(0, 100).Count().Should().Be(100);
 }
 ```
 <sup><a href='/samples/TestsSkipping/SkipTests.cs#L52-L67' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-when-static-members' title='Start of snippet'>anchor</a></sup>
@@ -255,7 +255,7 @@ public void Cancels_the_run()
 
 [VerifyTest]
 [SkipWhen<NativeAot>]
-public void Compiles_an_expression() => Verify(System.Linq.Expressions.Expression.Lambda<Func<int>>(System.Linq.Expressions.Expression.Constant(1)).Compile()() == 1);
+public void Compiles_an_expression() => System.Linq.Expressions.Expression.Lambda<Func<int>>(System.Linq.Expressions.Expression.Constant(1)).Compile()().Should().Be(1);
 ```
 <sup><a href='/samples/TestsSkipping/SkipTests.cs#L39-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-when-shipped' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
@@ -317,7 +317,7 @@ public partial class ImageTests
     [VerifyTest]
     [SkipWhen<NoDockerDaemon>]
     public async Task Pulls_an_image(ImageStore store, CancellationToken cancellationToken) =>
-        Verify(await store.PullAsync("alpine", cancellationToken) == "alpine");
+        (await store.PullAsync("alpine", cancellationToken)).Should().Be("alpine");
 }
 ```
 <sup><a href='/samples/TestsSkipping/ServiceConditionTests.cs#L25-L50' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-when-takes-a-service' title='Start of snippet'>anchor</a></sup>

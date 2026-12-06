@@ -1,6 +1,6 @@
 using TestsSkippingConditions;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsSkipping;
 
@@ -12,7 +12,7 @@ public partial class BodyTests
     {
         var url = Environment.GetEnvironmentVariable("CATALOG_SANDBOX_URL");
         Skip.Unless(url is not null, "Set CATALOG_SANDBOX_URL to run the catalog tests.");
-        Verify(url.Length > 0);
+        url.Length.Should().BeGreaterThan(0);
     }
     #endregion
 
@@ -21,7 +21,7 @@ public partial class BodyTests
     public void Writes_a_unix_path()
     {
         Skip.When<OnWindows>("Windows paths use backslashes.");
-        Verify(Path.Combine("a", "b") == "a/b");
+        Path.Combine("a", "b").Should().Be("a/b");
     }
     #endregion
 }
@@ -45,7 +45,7 @@ public partial class AttributeTests
 
     [VerifyTest]
     [SkipWhen<NativeAot>]
-    public void Compiles_an_expression() => Verify(System.Linq.Expressions.Expression.Lambda<Func<int>>(System.Linq.Expressions.Expression.Constant(1)).Compile()() == 1);
+    public void Compiles_an_expression() => System.Linq.Expressions.Expression.Lambda<Func<int>>(System.Linq.Expressions.Expression.Constant(1)).Compile()().Should().Be(1);
     #endregion
 }
 
@@ -59,10 +59,10 @@ public sealed class SlowDisk
 public partial class ImportTests
 {
     [VerifyTest]
-    public void Imports_a_large_file() => Verify(new string('x', 1000).Length == 1000);
+    public void Imports_a_large_file() => new string('x', 1000).Length.Should().Be(1000);
 
     [VerifyTest]
-    public void Imports_many_small_files() => Verify(Enumerable.Range(0, 100).Count() == 100);
+    public void Imports_many_small_files() => Enumerable.Range(0, 100).Count().Should().Be(100);
 }
 #endregion
 

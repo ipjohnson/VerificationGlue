@@ -18,8 +18,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(response.IsSuccessStatusCode);
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        response.IsSuccessStatusCode.Should().BeTrue();
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
 }
 ```

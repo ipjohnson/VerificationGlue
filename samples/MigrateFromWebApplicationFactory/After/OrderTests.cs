@@ -1,10 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using ShopApi;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.AspNetCore;
-using static VerificationGlue.VerifySyntax;
 
 namespace MigrateFromWebApplicationFactory.After;
 
@@ -18,8 +18,8 @@ public partial class OrderTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(response.IsSuccessStatusCode);
-        Verify(order!.Quantity == 2);
+        response.IsSuccessStatusCode.Should().BeTrue();
+        order!.Quantity.Should().Be(2);
     }
 }
 #endregion
@@ -36,7 +36,7 @@ public partial class ClockTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
     #endregion
 }
@@ -52,7 +52,7 @@ public partial class FixedClockTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(order!.Created == new DateTime(2026, 11, 17));
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
     }
 }
 #endregion
@@ -66,7 +66,9 @@ public partial class StoreTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(3));
 
-        Verify(store.Orders is [{ Id: 1, Quantity: 3 }]);
+        var order = store.Orders.Should().ContainSingle().Which;
+        order.Id.Should().Be(1);
+        order.Quantity.Should().Be(3);
     }
 }
 #endregion
@@ -82,7 +84,7 @@ public partial class ReportTests
 
         var orders = await client.GetFromJsonAsync<Order[]>("/orders");
 
-        Verify(orders!.Any(order => order.Quantity == 1));
+        orders!.Any(order => order.Quantity == 1).Should().BeTrue();
     }
 }
 #endregion
@@ -97,7 +99,7 @@ public partial class MaxQuantityTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(6));
 
-        Verify(response.StatusCode == HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
     #endregion
 }

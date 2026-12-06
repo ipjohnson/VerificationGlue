@@ -257,17 +257,17 @@ The code fix leaves these calls alone. Each row gives the form to write by hand.
 
 | Shouldly | VerificationGlue | Section |
 | --- | --- | --- |
-| `ShouldBe(expected, StringCompareShould.IgnoreCase)`, and `ShouldNotContain` on a string without `Case.Sensitive` | `Verify` with `StringComparison.OrdinalIgnoreCase` | [Strings without case](#strings-without-case) |
+| `ShouldBe(expected, StringCompareShould.IgnoreCase)`, and `ShouldNotContain` on a string without `Case.Sensitive` | `Should().BeTrue()` or `Should().BeFalse()` on a comparison with `StringComparison.OrdinalIgnoreCase` | [Strings without case](#strings-without-case) |
 | `ShouldBe(expected, ignoreOrder: true)` | `Equal` on the two sequences in order | [Sequences in any order](#sequences-in-any-order) |
 | `ShouldContain(item)` and `ShouldNotContain(item)` on a collection typed as an interface | `Should().Contain(item)` when the collection compares with `Equals` | [Collections typed as an interface](#collections-typed-as-an-interface) |
-| `ShouldAllBe`, `ShouldContain(predicate)`, `ShouldBeOneOf`, `ShouldMatch` | `Verify` with `All`, `Any`, a pattern or `Regex.IsMatch` | [Predicates](#predicates) |
-| `ShouldSatisfyAllConditions` | `VerifyScope` with `Check` | [Several checks at once](#several-checks-at-once) |
-| `ShouldBe(expected, tolerance)` on a `DateTime`, `DateTimeOffset` or `TimeSpan` | `Verify` with a difference and `Duration()` | [Dates and times](#dates-and-times) |
+| `ShouldAllBe`, `ShouldContain(predicate)`, `ShouldBeOneOf`, `ShouldMatch` | `Should().BeTrue()` on `All`, `Any`, a pattern or `Regex.IsMatch` | [Predicates](#predicates) |
+| `ShouldSatisfyAllConditions` | Fluent checks inside a `VerifyScope` | [Several checks at once](#several-checks-at-once) |
+| `ShouldBe(expected, tolerance)` on a `DateTime`, `DateTimeOffset` or `TimeSpan` | `Should().BeTrue()` on a comparison of the difference and `Duration()` | [Dates and times](#dates-and-times) |
 | `Should.NotThrow` | `NotThrow()` on an `Action` | [Nothing thrown](#nothing-thrown) |
 | `ShouldBeEquivalentTo` | `VerifyEquivalent(actual, expected)` | [Compare two values with VerifyEquivalent](verify-equivalent.md) |
-| `ShouldBe` on a `float` with a tolerance | `Verify(Math.Abs(actual - expected) <= tolerance)` | |
+| `ShouldBe` on a `float` with a tolerance | `actual.Should().BeApproximately(expected, tolerance)` | |
 | `ShouldBe` and `ShouldNotBe` on a type that implements `IComparable`, on `object` or on an interface | `Should().Be(expected)`, which uses `Equals`, when `Equals` and `CompareTo` agree for the type | |
-| `ShouldNotStartWith`, `ShouldNotEndWith`, `ShouldBeInOrder`, `ShouldBeUnique`, `ShouldBeSubsetOf`, `ShouldCompleteIn`, `ShouldMatchApproved` | `Verify` with the condition, or `VerifySnapshot` for an approved file | [Compare with a snapshot](compare-with-a-snapshot.md) |
+| `ShouldNotStartWith`, `ShouldNotEndWith`, `ShouldBeInOrder`, `ShouldBeUnique`, `ShouldBeSubsetOf`, `ShouldCompleteIn`, `ShouldMatchApproved` | `Should().BeTrue()` on the condition, or `VerifySnapshot` for an approved file | [Compare with a snapshot](compare-with-a-snapshot.md) |
 
 [VG0015](../diagnostics/VG0015.md#calls-the-fix-leaves-alone) gives the reason the fix leaves each call alone.
 
@@ -285,10 +285,10 @@ _order.Shipping.ShouldNotContain("X1");
 <!-- snippet: shouldly-case-after -->
 <a id='snippet-shouldly-case-after'></a>
 ```cs
-Verify(string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase));
-Verify(!_order.Shipping.Contains("X1", StringComparison.OrdinalIgnoreCase));
+string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
+_order.Shipping.Contains("X1", StringComparison.OrdinalIgnoreCase).Should().BeFalse();
 ```
-<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L19-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-case-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L18-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-case-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Sequences in any order
@@ -306,7 +306,7 @@ _order.Lines.ShouldBe(new[] { 30, 10 }, ignoreOrder: true);
 ```cs
 _order.Lines.Order().ToList().Should().Equal(new[] { 30, 10 }.Order());
 ```
-<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L28-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-order-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L27-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-order-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Order()` returns an `IOrderedEnumerable<T>`, which gets the checks of any value, so `ToList()` gives the collection checks.
@@ -328,7 +328,7 @@ _order.Lines.ShouldNotContain(99);
 _order.Lines.Should().Contain(10);
 _order.Lines.Should().NotContain(99);
 ```
-<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L36-L39' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-interfaces-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L35-L38' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-interfaces-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Shouldly calls the collection's own `Contains`. `Contain` compares each item with `Equals`. The two agree for a list or an array. They differ for a set with its own comparer, such as `new HashSet<string>(StringComparer.OrdinalIgnoreCase)`.
@@ -349,12 +349,12 @@ _order.Shipping.ShouldMatch("^ex");
 <!-- snippet: shouldly-predicates-after -->
 <a id='snippet-shouldly-predicates-after'></a>
 ```cs
-Verify(_order.Lines.All(line => line > 0));
-Verify(_order.Lines.Any(line => line > 20));
-Verify(_order.Total is 40 or 50);
-Verify(Regex.IsMatch(_order.Shipping, "^ex"));
+_order.Lines.All(line => line > 0).Should().BeTrue();
+_order.Lines.Any(line => line > 20).Should().BeTrue();
+(_order.Total is 40 or 50).Should().BeTrue();
+Regex.IsMatch(_order.Shipping, "^ex").Should().BeTrue();
 ```
-<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L45-L50' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-predicates-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L44-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-predicates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Several checks at once
@@ -374,14 +374,14 @@ _order.ShouldSatisfyAllConditions(
 ```cs
 using (VerifyScope.Begin())
 {
-    Check(_order.Total == 40);
-    Check(_order.Shipping == "express");
+    _order.Total.Should().Be(40);
+    _order.Shipping.Should().Be("express");
 }
 ```
-<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L56-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-all-conditions-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L55-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-all-conditions-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Check` records each failure, and the scope reports them all when it ends. The [Check guide](check.md) explains scopes.
+Inside a `VerifyScope` a failed fluent check records its failure and the test goes on, and the scope reports every failure when it ends. `VerificationGlue.Tests` opens a scope for each test, so a test there needs no `using` block. [Soft checks in a VerifyScope](check.md) explains scopes.
 
 ### Dates and times
 
@@ -396,9 +396,9 @@ _order.PlacedAt.ShouldBe(Placed, TimeSpan.FromSeconds(1));
 <!-- snippet: shouldly-dates-after -->
 <a id='snippet-shouldly-dates-after'></a>
 ```cs
-Verify((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1));
+((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
 ```
-<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L68-L70' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-dates-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L67-L69' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-dates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Nothing thrown
@@ -423,5 +423,5 @@ cart.Items.Add(10);
 Action checkout = () => cart.Checkout();
 checkout.Should().NotThrow();
 ```
-<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L76-L82' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-not-throw-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L75-L81' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-not-throw-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->

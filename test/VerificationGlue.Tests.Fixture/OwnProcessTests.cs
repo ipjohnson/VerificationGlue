@@ -1,5 +1,5 @@
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -41,14 +41,14 @@ public partial class OwnProcessTests
     public void Fails_a_check_in_its_own_process()
     {
         var total = 2;
-        Verify(total == 3);
+        total.Should().Be(3);
     }
 
     [VerifyTest]
     public void Fails_a_check_in_the_runner()
     {
         var total = 2;
-        Verify(total == 3);
+        total.Should().Be(3);
     }
 
     [VerifyTest]
@@ -57,7 +57,7 @@ public partial class OwnProcessTests
     public void Fails_on_its_first_attempt(TestContext context)
     {
         Log.Write($"attempt {context.Attempt} of {context.MaxAttempts} ran in process {Environment.ProcessId}");
-        Verify(context.Attempt == 2);
+        context.Attempt.Should().Be(2);
     }
 
     [VerifyTest]
@@ -114,19 +114,22 @@ public partial class OwnProcessAfterTests
         var variable = Environment.GetEnvironmentVariable("VG_FIXTURE_REGION");
         var field = OwnProcessTests.Region;
         Log.Write($"Sees_neither_change ran in process {Environment.ProcessId}: variable {variable ?? "unset"}, field {field ?? "unset"}");
-        Verify(variable == null);
-        Verify(field == null);
+        variable.Should().BeNull();
+        field.Should().BeNull();
     }
 }
 
-/// <summary>The class scope of the child process hangs while it is disposed, after the test's result.</summary>
+/// <summary>
+/// The class scope of the child process hangs while it is disposed, after the test passed. The time limit
+/// is long enough that a loaded CI machine does not fail the test itself before the hang.
+/// </summary>
 [Explicit]
 [OwnProcess]
 [HangOnClassDisposing]
 public partial class OwnProcessDeadlineTests
 {
     [VerifyTest]
-    [TimeLimit(100)]
+    [TimeLimit(2000)]
     public void Hangs_after_its_result() => Log.Write($"Hangs_after_its_result ran in process {Environment.ProcessId}");
 }
 

@@ -2,8 +2,8 @@ using DependencyModules.Testing.Attributes.Interfaces;
 using DependencyModules.Testing.Impl;
 using Microsoft.Extensions.DependencyInjection;
 using ModulesShop;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsModuleContainers;
 
@@ -14,9 +14,9 @@ public partial class CurrentTestTests
     [VerifyTest]
     public void CurrentTest_answers_for_the_running_test(TestContext context)
     {
-        Verify(ReferenceEquals(CurrentTest.Key, context));
-        Verify(CurrentTest.DisplayName == context.DisplayName);
-        Verify(CurrentTest.TryWriteLine("This line is in the output of the test."));
+        CurrentTest.Key.Should().BeSameAs(context);
+        CurrentTest.DisplayName.Should().Be(context.DisplayName);
+        CurrentTest.TryWriteLine("This line is in the output of the test.").Should().BeTrue();
     }
 }
 #endregion
@@ -47,7 +47,7 @@ public partial class StartupTests
     [RecordStartup]
     public void A_startup_attribute_sees_the_running_test(StartupRecord record, TestContext context)
     {
-        Verify(record.DisplayName == context.DisplayName);
+        record.DisplayName.Should().Be(context.DisplayName);
     }
 }
 #endregion

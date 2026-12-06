@@ -90,7 +90,7 @@ public class OwnProcessSpecs
         var child = run.Results["Fails_a_check_in_its_own_process"];
         var runner = run.Results["Fails_a_check_in_the_runner"];
         Assert.Equal("Failed", child.Outcome);
-        Assert.Contains("  detail    total → 2", child.Message);
+        Assert.Contains("  actual    total = 2", child.Message);
         Assert.Equal(Normalize(runner.Message), Normalize(child.Message));
 
         static string Normalize(string message) =>
@@ -104,7 +104,7 @@ public class OwnProcessSpecs
 
         var result = run.Results["Fails_on_its_first_attempt"];
         Assert.Equal("Passed", result.Outcome);
-        Assert.StartsWith("Passed on attempt 2 of 2.\n\nAttempt 1 failed:\nVerifyException: Verify failed: context.Attempt == 2", result.Output);
+        Assert.StartsWith("Passed on attempt 2 of 2.\n\nAttempt 1 failed:\nVerifyException: 1 check failed\n\ncheck     context.Attempt.Should().Be(2)\n", result.Output);
         var first = ProcessOf(run.Log, "attempt 1 of 2 ran in process ");
         var second = ProcessOf(run.Log, "attempt 2 of 2 ran in process ");
         Assert.NotEqual(first, second);
@@ -165,8 +165,8 @@ public class OwnProcessSpecs
 
         var result = run.Results["Hangs_after_its_result"];
         Assert.Equal("Failed", result.Outcome);
-        Assert.Equal("The child process for this test did not end within 2 × 100 ms + 15 s of the test's start, so the runner ended it.", result.Message);
-        Assert.True(result.Duration >= TimeSpan.FromSeconds(15), result.Duration.ToString());
+        Assert.Equal("The child process for this test did not end within 2 × 2000 ms + 15 s of the test's start, so the runner ended it.", result.Message);
+        Assert.True(result.Duration >= TimeSpan.FromSeconds(19), result.Duration.ToString());
         Assert.Equal(1, run.Counters["timeout"]);
         var child = ProcessOf(run.Log, "Hangs_after_its_result ran in process ");
         Assert.False(IsRunning(child), $"The child process {child} still runs.");
@@ -292,11 +292,22 @@ public class OwnProcessSpecs
         }
     }
 
+    /// <summary>
+    /// The log's lines while the fixture may still write it. File.ReadAllLines shares the file for reading
+    /// only, so on Windows an append from the child at that moment fails and the child's test fails.
+    /// </summary>
     private static string[] Lines(string path)
     {
         try
         {
-            return File.Exists(path) ? File.ReadAllLines(path) : [];
+            if (!File.Exists(path))
+            {
+                return [];
+            }
+
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries);
         }
         catch (IOException)
         {

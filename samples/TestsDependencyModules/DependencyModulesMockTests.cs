@@ -3,8 +3,8 @@ using ModulesShop;
 using DependencyModules.Testing.Attributes;
 using VerificationGlue.Mocks;
 #endregion
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsDependencyModules;
 
@@ -18,7 +18,7 @@ public partial class DependencyModulesMockTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 28));
 
-        Verify(sut.Create(quantity: 1, price: 4).Created == new DateTime(2026, 11, 28));
+        sut.Create(quantity: 1, price: 4).Created.Should().Be(new DateTime(2026, 11, 28));
     }
 
     #region dependency-modules-mock-parameter
@@ -29,7 +29,7 @@ public partial class DependencyModulesMockTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 28, 8, 0, 0));
 
-        Verify(sut.Create(quantity: 2, price: 5).Created == new DateTime(2026, 11, 28, 8, 0, 0));
+        sut.Create(quantity: 2, price: 5).Created.Should().Be(new DateTime(2026, 11, 28, 8, 0, 0));
     }
     #endregion
 
@@ -38,7 +38,7 @@ public partial class DependencyModulesMockTests
         IClock resolved,
         [DependencyModules.Testing.Attributes.Mock] IClock clock)
     {
-        Verify(resolved == clock);
-        Verify(clock is not SystemClock);
+        resolved.Should().BeSameAs(clock);
+        (clock is not SystemClock).Should().BeTrue();
     }
 }

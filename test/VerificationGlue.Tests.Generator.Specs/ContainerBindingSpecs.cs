@@ -10,9 +10,9 @@ public class ContainerBindingSpecs
 {
     private const string Tests = """
         using System.Runtime.CompilerServices;
+        using VerificationGlue.Fluent;
         using VerificationGlue.Mocks;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         namespace Shop
         {
@@ -101,13 +101,13 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public async Task Current_is_the_test_on_its_thread_and_after_an_await(Probe probe, TestContext context)
                 {
-                    Verify(probe.AtConstruction == context);
-                    Verify(probe.Read() == context);
+                    probe.AtConstruction.Should().BeSameAs(context);
+                    probe.Read().Should().BeSameAs(context);
                     await Task.Yield();
-                    Verify(probe.Read() == context);
+                    probe.Read().Should().BeSameAs(context);
                     await Task.Delay(1).ConfigureAwait(false);
-                    Verify(probe.Read() == context);
-                    Verify(await Task.Run(() => probe.Read()) == context);
+                    probe.Read().Should().BeSameAs(context);
+                    (await Task.Run(() => probe.Read())).Should().BeSameAs(context);
 
                     // Task.Run copies this flow, so only IsRunning can make Current null here.
                     CurrentWasNullAfterTheTestEnded = Task.Run(async () =>
@@ -124,8 +124,8 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public async Task Current_is_null_after_the_test_ends(Probe probe, TestContext context)
                 {
-                    Verify(await CurrentWasNullAfterTheTestEnded!);
-                    Verify(probe.Read() == context);
+                    (await CurrentWasNullAfterTheTestEnded!).Should().BeTrue();
+                    probe.Read().Should().BeSameAs(context);
                 }
             }
 
@@ -135,10 +135,10 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public void A_test_container_is_built_for_the_test(BuiltFor builtFor, TestContext context)
                 {
-                    Verify(builtFor.Test == context);
-                    Verify(context.TestClass == typeof(TestScopedTests));
-                    Verify(context.Method is null);
-                    Verify(context.IsRunning);
+                    builtFor.Test.Should().BeSameAs(context);
+                    context.TestClass.Should().Be(typeof(TestScopedTests));
+                    context.Method.Should().BeNull();
+                    context.IsRunning.Should().BeTrue();
                 }
             }
 
@@ -148,10 +148,10 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public void A_class_container_is_built_for_no_test([Mock] IClock clock, BuiltFor builtFor, TestContext context)
                 {
-                    Verify(SharedBootstrap.Builds == 1);
-                    Verify(SharedBootstrap.BuiltFor is null);
-                    Verify(SharedBootstrap.CurrentDuringBuild is null);
-                    Verify(builtFor.Test == context);
+                    SharedBootstrap.Builds.Should().Be(1);
+                    SharedBootstrap.BuiltFor.Should().BeNull();
+                    SharedBootstrap.CurrentDuringBuild.Should().BeNull();
+                    builtFor.Test.Should().BeSameAs(context);
                 }
             }
 
@@ -160,28 +160,28 @@ public class ContainerBindingSpecs
             {
                 [VerifyTest]
                 [Container<MarkerBootstrap>]
-                public void The_method_container_wins(Marker marker) => Verify(marker is not null);
+                public void The_method_container_wins(Marker marker) => marker.Should().NotBeNull();
             }
 
             [ShopContainer]
             public partial class DerivedAttributeTests
             {
                 [VerifyTest]
-                public void A_derived_attribute_builds_with_its_bootstrap(Marker marker) => Verify(marker is not null);
+                public void A_derived_attribute_builds_with_its_bootstrap(Marker marker) => marker.Should().NotBeNull();
             }
 
             [Container<ExplicitBootstrap>]
             public partial class ExplicitTests
             {
                 [VerifyTest]
-                public void An_explicit_build_method_is_called(Marker marker) => Verify(marker is not null);
+                public void An_explicit_build_method_is_called(Marker marker) => marker.Should().NotBeNull();
             }
 
             [Container<NotABootstrap>]
             public partial class NotABootstrapTests
             {
                 [VerifyTest]
-                public void Fails_before_it_runs(Marker marker) => Verify(false);
+                public void Fails_before_it_runs(Marker marker) => false.Should().BeTrue("the test must not run");
             }
 
             [Container<TestBootstrap>]
@@ -190,44 +190,44 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public void Built_in_values_build_no_container(TestContext context, CancellationToken token, ITestOutput output)
                 {
-                    Verify(context.Container is null);
-                    Verify(context.Services is null);
-                    Verify(context.Method is null);
+                    context.Container.Should().BeNull();
+                    context.Services.Should().BeNull();
+                    context.Method.Should().BeNull();
                 }
 
                 [VerifyTest]
                 [Row(3)]
-                public void A_row_value_builds_no_container(int count, TestContext context) => Verify(context.Services is null);
+                public void A_row_value_builds_no_container(int count, TestContext context) => context.Services.Should().BeNull();
 
                 [VerifyTest]
-                public static void A_static_test_without_parameters_builds_no_container() => Verify(TestContext.Current!.Services is null);
+                public static void A_static_test_without_parameters_builds_no_container() => TestContext.Current!.Services.Should().BeNull();
 
                 [VerifyTest]
-                public void A_service_builds_the_container(BuiltFor builtFor, TestContext context) => Verify(context.Services is not null);
+                public void A_service_builds_the_container(BuiltFor builtFor, TestContext context) => context.Services.Should().NotBeNull();
 
                 [VerifyTest]
-                public void A_mock_builds_the_container([Mock] IClock clock, TestContext context) => Verify(context.Services is not null);
+                public void A_mock_builds_the_container([Mock] IClock clock, TestContext context) => context.Services.Should().NotBeNull();
 
                 [VerifyTest]
-                public void A_parameter_with_a_default_value_builds_the_container(TestContext context, string name = "x") => Verify(context.Services is not null);
+                public void A_parameter_with_a_default_value_builds_the_container(TestContext context, string name = "x") => context.Services.Should().NotBeNull();
 
                 [VerifyTest]
                 [Container<MarkerBootstrap>]
-                public void A_container_on_the_method_builds_it(TestContext context) => Verify(context.Services?.GetService(typeof(Marker)) is not null);
+                public void A_container_on_the_method_builds_it(TestContext context) => (context.Services?.GetService(typeof(Marker))).Should().NotBeNull();
             }
 
             [Container<TestBootstrap>]
             public partial class ConstructorServiceTests(BuiltFor builtFor)
             {
                 [VerifyTest]
-                public void A_constructor_service_builds_the_container(TestContext context) => Verify(builtFor.Test == context);
+                public void A_constructor_service_builds_the_container(TestContext context) => builtFor.Test.Should().BeSameAs(context);
             }
 
             [Container<TestBootstrap>]
             public partial class ConstructorBuiltInTests(TestContext context)
             {
                 [VerifyTest]
-                public void A_constructor_built_in_value_builds_no_container() => Verify(context.Services is null);
+                public void A_constructor_built_in_value_builds_no_container() => context.Services.Should().BeNull();
             }
 
             public sealed class ClassCountingBootstrap : ITestContainerBootstrap, ISupportsChildOverrides
@@ -247,15 +247,15 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public void First_takes_nothing(TestContext context)
                 {
-                    Verify(context.Services is null);
-                    Verify(ClassCountingBootstrap.Builds == 0);
+                    context.Services.Should().BeNull();
+                    ClassCountingBootstrap.Builds.Should().Be(0);
                 }
 
                 [VerifyTest]
                 public void Then_a_service_builds_the_class_container(BuiltFor builtFor, TestContext context)
                 {
-                    Verify(builtFor.Test == context);
-                    Verify(ClassCountingBootstrap.Builds == 1);
+                    builtFor.Test.Should().BeSameAs(context);
+                    ClassCountingBootstrap.Builds.Should().Be(1);
                 }
             }
 
@@ -382,8 +382,8 @@ public class ContainerBindingSpecs
     }
 
     private const string AssemblyTests = """
+        using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
-        using static VerificationGlue.VerifySyntax;
 
         [assembly: Container<Shop.CountingBootstrap>(Scope = ContainerScope.Assembly)]
 
@@ -424,8 +424,8 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public void Takes_nothing(TestContext context)
                 {
-                    Verify(context.Services is null);
-                    Verify(CountingBootstrap.Builds == 0);
+                    context.Services.Should().BeNull();
+                    CountingBootstrap.Builds.Should().Be(0);
                 }
             }
 
@@ -434,15 +434,15 @@ public class ContainerBindingSpecs
                 [VerifyTest]
                 public void Takes_nothing_either(TestContext context)
                 {
-                    Verify(context.Services is null);
-                    Verify(CountingBootstrap.Builds == 0);
+                    context.Services.Should().BeNull();
+                    CountingBootstrap.Builds.Should().Be(0);
                 }
 
                 [VerifyTest]
                 public void Takes_a_service(Service service, TestContext context)
                 {
-                    Verify(context.Services is not null);
-                    Verify(CountingBootstrap.Builds == 1);
+                    context.Services.Should().NotBeNull();
+                    CountingBootstrap.Builds.Should().Be(1);
                 }
             }
         }

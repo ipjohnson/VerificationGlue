@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace TestsContainers;
 
@@ -23,6 +23,6 @@ public sealed class OrderDatabaseBootstrap : ITestContainerBootstrap
 public partial class OrderDatabaseTests
 {
     [VerifyTest]
-    public void Starts_empty(IOrderStore store) => Verify(store.Orders.Count == 0);
+    public void Starts_empty(IOrderStore store) => store.Orders.Should().BeEmpty();
 }
 #endregion

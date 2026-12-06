@@ -1,7 +1,7 @@
 using Orders;
 using VerificationGlue.Mocks;
+using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
-using static VerificationGlue.VerifySyntax;
 
 namespace Orders.Tests;
 
@@ -21,7 +21,7 @@ public partial class OrderTests
         orders.ApplyDiscount(order, 0.1m);
         orders.RefundDiscount(order);
 
-        Verify(order.Total == 30, "a refund restores the total");
+        order.Total.Should().Be(30, "a refund restores the total");
     }
     #endregion
 
@@ -31,7 +31,7 @@ public partial class OrderTests
     {
         var order = orders.Create(new Cart());
 
-        Verify(order.Total == 0);
+        order.Total.Should().Be(0);
     }
     #endregion
 }

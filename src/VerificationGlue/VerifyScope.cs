@@ -8,11 +8,11 @@ using System.Threading;
 namespace VerificationGlue;
 
 /// <summary>
-/// Collects the failures of <c>Check</c> calls. Disposing the scope throws one
+/// Collects the failures of fluent checks and of <c>Check</c> calls. Disposing the scope throws one
 /// <see cref="VerifyException"/> that lists every failure, or nothing when there is none.
 /// </summary>
 /// <remarks>
-/// The scope flows with the async context, so a <c>Check</c> in a method that the scope's owner
+/// The scope flows with the async context, so a check in a method that the scope's owner
 /// calls or awaits reports to it. A scope begun inside another reports its own failures when it
 /// ends, and the outer scope becomes current again. <c>VerificationGlue.Tests</c> opens one scope
 /// per test. Other hosts open one with <see cref="Begin"/>.

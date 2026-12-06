@@ -2,10 +2,10 @@ using DependencyModules.Runtime.Attributes;
 using DependencyModules.Runtime.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
 using ModulesConsumer;
+using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
 using VerificationGlue.Tests.DependencyInjection;
-using static VerificationGlue.VerifySyntax;
 
 [assembly: ServiceCollection]
 [assembly: ClockModule]
@@ -55,7 +55,7 @@ public partial class ModuleTests
     [VerifyTest]
     public void The_assembly_module_registers_the_clock(IClock clock)
     {
-        Verify(clock is SystemClock);
+        clock.Should().BeOfType<SystemClock>();
     }
 
     [VerifyTest]
@@ -63,21 +63,21 @@ public partial class ModuleTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 27));
 
-        Verify(stamper.Stamp("shipped") == "shipped 2026-11-27");
+        stamper.Stamp("shipped").Should().Be("shipped 2026-11-27");
     }
 
     [VerifyTest]
     [BannerModule("sale", 6, Fill = '*')]
     public void A_module_gets_its_arguments(Banner banner)
     {
-        Verify(banner.Text == "**sale");
+        banner.Text.Should().Be("**sale");
     }
 
     [VerifyTest]
     [ServiceCollection<FreeBannerModule>]
     public void A_named_module_adds_its_services(Banner banner)
     {
-        Verify(banner.Text == "free");
+        banner.Text.Should().Be("free");
     }
 }
 
@@ -89,8 +89,8 @@ public partial class ModuleContainerTests
     [VerifyTest]
     public void The_module_container_adds_the_module_and_the_assembly_module(Banner banner, IClock clock)
     {
-        Verify(banner.Text == "free");
-        Verify(clock is SystemClock);
+        banner.Text.Should().Be("free");
+        clock.Should().BeOfType<SystemClock>();
     }
 
     [VerifyTest]
@@ -98,14 +98,14 @@ public partial class ModuleContainerTests
     {
         clock.Now.Returns(new DateTime(2026, 11, 28));
 
-        Verify(stamper.Stamp("packed") == "packed 2026-11-28");
+        stamper.Stamp("packed").Should().Be("packed 2026-11-28");
     }
 
     [VerifyTest]
     [Environment("Staging")]
     public void The_environment_provider_registers_the_gated_service(IAudit audit)
     {
-        Verify(audit is StagingAudit);
+        audit.Should().BeOfType<StagingAudit>();
     }
 }
 
