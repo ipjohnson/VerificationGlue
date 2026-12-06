@@ -1,5 +1,7 @@
 # How tiers work and how to get values
 
+> The generator no longer writes tier 3 copies, so every `Verify(condition)` and `Check(condition)` failure gives the tier 1 message. This page describes tier 3 as it was, until a page on how a failure gets its values replaces it. To see both values in a failure, use a fluent check, as [Check values with Should()](fluent-checks.md) shows.
+
 This guide explains which message a failed check gives and why. After reading it you can get captured values for a method, tell why a method still gives a message without them, make the build fail when a check gets none, and turn tier 3 off.
 
 ## The tiers
@@ -19,8 +21,6 @@ There is no tier 2 any more. It was an interceptor that the generator wrote for 
 
 Tier 3 is on by default. Mark each method whose checks should report values with `[Verify]`, and make every type that contains it `partial`:
 
-<!-- snippet: message-tier3-values -->
-<a id='snippet-message-tier3-values'></a>
 ```cs
 [Verify]
 public static void VerifyShipping(Order order)
@@ -28,8 +28,6 @@ public static void VerifyShipping(Order order)
     Verify(order.Shipping.StartsWith("express") && order.Lines.Count < 3);
 }
 ```
-<sup><a href='/test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#L132-L138' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-tier3-values' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
 
 A failed check in that method lists each value:
 
@@ -43,8 +41,6 @@ Verify failed: order.Shipping.StartsWith("express") && order.Lines.Count < 3
 For each eligible method, the generator writes a copy named `{Name}__Verified` into the same type. In the copy, each `Verify` or `Check` statement stores each part of its condition in a local as it runs. The condition keeps its shape, so each part runs as often and in the same order as in the original. On failure the message reads those locals. Nothing in the condition runs a second time.
 
 The generator also sends each direct call of the method to the copy. A call from your code, such as `VerifyShipping(order)`, runs `VerifyShipping__Verified(order)`. `#line` directives map the copy to your file, so breakpoints and stack traces point at your source. A stack frame shows the `__Verified` name.
-
-The [generated code page](generated/rewritten-methods.md) shows a copy.
 
 ## When a method gets tier 3
 

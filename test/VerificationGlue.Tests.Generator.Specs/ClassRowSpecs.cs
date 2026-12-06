@@ -43,7 +43,7 @@ public class ClassRowSpecs
                 (Totals + "#class-row(System.String:\"Postgres\")#row(System.Int32:2)", "Totals(quantity: 2) [database: \"Postgres\"]"),
             ],
             Registrations.Names(source));
-        var tests = Registrations.Load(source, rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(source, new TestGenerator());
         Assert.Equal(4, tests.Count);
         foreach (var test in tests.Values)
         {
@@ -158,7 +158,7 @@ public class ClassRowSpecs
                 public static void Runs_once_for_each_class_row(TestContext context) =>
                     context.Scope.Parent!.Uid.Should().Be(context.Uid.Replace(".Runs_once_for_each_class_row(VerificationGlue.Tests.TestContext)", "", StringComparison.Ordinal));
             """);
-        var tests = Registrations.Load(source, rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(source, new TestGenerator());
 
         Assert.Equal(
             [
@@ -208,7 +208,7 @@ public class ClassRowSpecs
                 [VerifyTest]
                 public void Runs_on_an_instance() => context.Uid.Should().Be("Shop.OrderStoreTests.Runs_on_an_instance()");
             }
-            """, rewrite: false, new TestGenerator());
+            """, new TestGenerator());
 
         foreach (var test in tests.Values)
         {

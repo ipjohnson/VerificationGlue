@@ -185,11 +185,9 @@ public class EquivalenceSpecs
 
             public static void CheckCross() => CheckEquivalent(Dto(), new { Id = 8, Total = 31m }, o => o.Tolerance(x => x.Total, 0.5m));
 
-            [Verify]
-            public static void InCopyCross() => VerifyEquivalent(Dto(), new { Id = 8, Total = 31m }, o => o.Tolerance(x => x.Total, 0.5m));
+            public static void VerifyCross() => VerifyEquivalent(Dto(), new { Id = 8, Total = 31m }, o => o.Tolerance(x => x.Total, 0.5m));
 
-            [Verify]
-            public static void InCopyToleranceSameType() => VerifyEquivalent(Dto(), new OrderDto { Id = 7, Total = 31m, Weight = 2.5, PlacedAt = Placed }, o => o.Ignore(x => x.Totals).Ignore(x => x.Lines).Ignore(x => x.Stock).Ignore(x => x.Tags).Tolerance(x => x.Total, 0.5m));
+            public static void VerifyToleranceSameType() => VerifyEquivalent(Dto(), new OrderDto { Id = 7, Total = 31m, Weight = 2.5, PlacedAt = Placed }, o => o.Ignore(x => x.Totals).Ignore(x => x.Lines).Ignore(x => x.Stock).Ignore(x => x.Tags).Tolerance(x => x.Total, 0.5m));
 
             private static Invoice Invoice(string city, Status status = Status.Open) => new(7, new Customer("Ada", new Address(city, "High St")), status);
 
@@ -252,8 +250,6 @@ public class EquivalenceSpecs
 
             private static Route Stops(params Address[] stops) => new("R1", [.. stops]);
 
-            [Verify]
-            public static void InCopyWithOptions() => VerifyEquivalent(Invoice("London"), Invoice("Paris", Status.Paid), o => o.Ignore(x => x.Customer!.Address.City));
 
             private static Order Lines(params OrderLine[] lines) => new() { Lines = [.. lines] };
 
@@ -303,8 +299,7 @@ public class EquivalenceSpecs
 
             public static void CheckIgnoreEach() => CheckEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 3)), o => o.IgnoreEach(x => x.Lines, line => line.Id));
 
-            [Verify]
-            public static void InCopyIgnoreEach() => VerifyEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 3)), o => o.IgnoreEach(x => x.Lines, line => line.Id));
+            public static void VerifyIgnoreEach() => VerifyEquivalent(Lines(new(1, "A", 2), new(2, "B", 1)), Lines(new(10, "A", 2), new(20, "B", 3)), o => o.IgnoreEach(x => x.Lines, line => line.Id));
 
             private static Route Route(string street) => new("R1", [new Address("London", "High St"), new Address("Paris", street)]);
 
@@ -349,8 +344,6 @@ public class EquivalenceSpecs
             public static void ParentLinksPass() => VerifyEquivalent(new Folder { Name = "root" }.Add("a").Add("b"), new Folder { Name = "root" }.Add("a").Add("b"));
             public static void ParentLinksUnordered() => VerifyEquivalent(new Folder { Name = "root" }.Add("a").Add("b"), new Folder { Name = "root" }.Add("b").Add("a"), o => o.Unordered(x => x.Children));
 
-            [Verify]
-            public static void InCopy() => VerifyEquivalent(Invoice("London"), Invoice("Paris"));
 
             public static void CheckThree()
             {
@@ -361,14 +354,12 @@ public class EquivalenceSpecs
 
             public static void CheckWithOptions() => CheckEquivalent(Invoice("London"), Invoice("Paris", Status.Paid), o => o.Ignore(x => x.Customer!.Address.City));
 
-            [Verify]
-            public static void CheckInCopy() => CheckEquivalent(Invoice("London"), Invoice("Paris"));
 
             private sealed record Hidden(int Value);
         }
         """;
 
-    private static readonly Lazy<Assembly> Assembly = new(() => GeneratorHarness.Load(rewrite: true, (Path, Source)));
+    private static readonly Lazy<Assembly> Assembly = new(() => GeneratorHarness.Load((Path, Source)));
 
     [VerifyTest]
     public void Nested_records_list_the_path_of_each_member_that_differs()
@@ -554,19 +545,6 @@ public class EquivalenceSpecs
     }
 
     [VerifyTest]
-    public void A_call_in_a_tier_3_copy_calls_the_generated_comparer()
-    {
-        var thrown = Assert.Throws<TargetInvocationException>(() => Assembly.Value.GetType("Sample.Cases")!.GetMethod("InCopy__Verified")!.Invoke(null, null));
-
-        Assert.Equal(
-            Lines(
-                "VerifyEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\")",
-                "  Customer.Address.City: expected \"Paris\", found \"London\"",
-                $"  at Tests/Equivalence.cs:{LineOf("InCopy()")}"),
-            thrown.InnerException!.Message);
-    }
-
-    [VerifyTest]
     public void An_unordered_list_counts_duplicates_and_lists_missing_and_extra_items()
     {
         Run("UnorderedPass");
@@ -648,7 +626,7 @@ public class EquivalenceSpecs
     }
 
     [VerifyTest]
-    public void CheckEquivalent_and_a_tier_3_copy_apply_IgnoreEach()
+    public void CheckEquivalent_and_VerifyEquivalent_apply_IgnoreEach()
     {
         var scope = VerifyScope.Begin();
         Run("CheckIgnoreEach");
@@ -664,7 +642,7 @@ public class EquivalenceSpecs
                 $"  at Tests/Equivalence.cs:{LineOf("CheckIgnoreEach()")}"),
             failure.Message);
 
-        var thrown = Assert.Throws<TargetInvocationException>(() => Assembly.Value.GetType("Sample.Cases")!.GetMethod("InCopyIgnoreEach__Verified")!.Invoke(null, null));
+        var thrown = Assert.Throws<TargetInvocationException>(() => Assembly.Value.GetType("Sample.Cases")!.GetMethod("VerifyIgnoreEach")!.Invoke(null, null));
         Assert.Equal("  Lines[1].Quantity: expected 3, found 1", string.Join("\n", thrown.InnerException!.Message.Split('\n')[1..^1]));
     }
 
@@ -703,19 +681,6 @@ public class EquivalenceSpecs
         Assert.Equal(
             Lines("VerifyEquivalent failed: 3 is not equivalent to 4", "  expected 4, found 3", $"  at Tests/Equivalence.cs:{LineOf("PrimitiveWithOptions()")}"),
             Fail("PrimitiveWithOptions").Message);
-    }
-
-    [VerifyTest]
-    public void A_call_with_options_in_a_tier_3_copy_applies_them()
-    {
-        var thrown = Assert.Throws<TargetInvocationException>(() => Assembly.Value.GetType("Sample.Cases")!.GetMethod("InCopyWithOptions__Verified")!.Invoke(null, null));
-
-        Assert.Equal(
-            Lines(
-                "VerifyEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\", Status.Paid)",
-                "  Status: expected Paid, found Open",
-                $"  at Tests/Equivalence.cs:{LineOf("InCopyWithOptions()")}"),
-            thrown.InnerException!.Message);
     }
 
     [VerifyTest]
@@ -857,24 +822,6 @@ public class EquivalenceSpecs
             Fail("CheckWithOptions").Message);
         Assert.StartsWith("CheckEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\")\n", Fail("CheckThree").Message);
     });
-
-    [VerifyTest]
-    public void CheckEquivalent_in_a_tier_3_copy_records_its_failure_in_the_scope()
-    {
-        var scope = VerifyScope.Begin();
-        Assembly.Value.GetType("Sample.Cases")!.GetMethod("CheckInCopy__Verified")!.Invoke(null, null);
-
-        var failure = Assert.Throws<VerifyException>(scope.Dispose);
-
-        Assert.Equal(
-            Lines(
-                "1 check failed",
-                "",
-                "CheckEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\")",
-                "  Customer.Address.City: expected \"Paris\", found \"London\"",
-                $"  at Tests/Equivalence.cs:{LineOf("CheckInCopy()")}"),
-            failure.Message);
-    }
 
     [VerifyTest]
     public void VG0010_and_VG0011_name_CheckEquivalent_at_its_call()
@@ -1083,7 +1030,7 @@ public class EquivalenceSpecs
     }
 
     [VerifyTest]
-    public void CheckEquivalent_and_a_tier_3_copy_compare_two_types_with_a_tolerance()
+    public void CheckEquivalent_and_VerifyEquivalent_compare_two_types_with_a_tolerance()
     {
         var scope = VerifyScope.Begin();
         Run("CheckCross");
@@ -1103,9 +1050,9 @@ public class EquivalenceSpecs
                 "VerifyEquivalent failed: Dto() is not equivalent to new { Id = 8, Total = 31m }",
                 "  Id: expected 8, found 7",
                 "  Total: expected 31 within 0.5, found 30.004",
-                $"  at Tests/Equivalence.cs:{LineOf("InCopyCross()")}"),
-            Fail("InCopyCross__Verified").Message);
-        Assert.Equal("  Total: expected 31 within 0.5, found 30.004", string.Join("\n", Fail("InCopyToleranceSameType__Verified").Message.Split('\n')[1..^1]));
+                $"  at Tests/Equivalence.cs:{LineOf("VerifyCross()")}"),
+            Fail("VerifyCross").Message);
+        Assert.Equal("  Total: expected 31 within 0.5, found 30.004", string.Join("\n", Fail("VerifyToleranceSameType").Message.Split('\n')[1..^1]));
     }
 
     [VerifyTest]

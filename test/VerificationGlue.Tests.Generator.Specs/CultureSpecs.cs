@@ -69,7 +69,7 @@ public class CultureSpecs
                 [VerifyTest]
                 public void From_the_assembly() => Culture.Expect("de-DE", "de-DE", "test");
             }
-            """, rewrite: false, new TestGenerator());
+            """, new TestGenerator());
 
         Assert.Equal(5, tests.Count);
         foreach (var (uid, run) in tests)
@@ -113,7 +113,7 @@ public class CultureSpecs
                     throw new InvalidOperationException("culture " + CultureInfo.CurrentCulture.Name + "/" + CultureInfo.CurrentUICulture.Name);
                 }
             }
-            """, rewrite: false, new TestGenerator());
+            """, new TestGenerator());
 
         var before = (CultureInfo.CurrentCulture.Name, CultureInfo.CurrentUICulture.Name);
         var french = tests["Shop.PartnerTests.In_french()"]();
@@ -158,7 +158,7 @@ public class CultureSpecs
                     throw new InvalidOperationException("failed under " + CultureInfo.CurrentCulture.Name);
                 }
             }
-            """, rewrite: false, new TestGenerator());
+            """, new TestGenerator());
 
         var before = $"disposing under {CultureInfo.CurrentCulture.Name}/{CultureInfo.CurrentUICulture.Name}";
         foreach (var uid in new[] { "Shop.OrderTests.Throws()", "Shop.OrderTests.Throws_after_an_await()" })
@@ -186,7 +186,7 @@ public class CultureSpecs
                 [VerifyTest]
                 public void Plain() { }
             }
-            """, rewrite: false, new TestGenerator());
+            """, new TestGenerator());
 
         Assert.IsType<CultureNotFoundException>(Assert.Single(await tests["Shop.OrderTests.Bad_name()"]()));
         Assert.Empty(await tests["Shop.OrderTests.Plain()"]());

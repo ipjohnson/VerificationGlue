@@ -172,15 +172,12 @@ public class DirectCallSpecs
     });
 
     [VerifyTest]
-    public void No_call_gets_an_interceptor_with_tier_3_off_or_on()
+    public void No_call_gets_an_interceptor()
     {
-        foreach (var rewrite in new bool?[] { false, null })
-        {
-            var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _, rewrite);
+        var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
 
-            Assert.Null(Assert.Single(result.Results).Exception);
-            Assert.Empty(result.GeneratedTrees);
-        }
+        Assert.Null(Assert.Single(result.Results).Exception);
+        Assert.Empty(result.GeneratedTrees);
     }
 
     [VerifyTest]
@@ -290,7 +287,6 @@ public class DirectCallSpecs
 
         public static partial class Lambdas
         {
-            [VerificationGlue.Verify]
             public static void M(int count)
             {
                 Verify(() => count == 3);
@@ -304,25 +300,11 @@ public class DirectCallSpecs
     {
         var compilation = GeneratorHarness.Compilation((Path, LambdaSource));
 
-        var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _, rewrite: false);
+        var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _);
 
         Assert.Equal(["CS1660", "CS1660"], Errors(compilation));
         Assert.Null(Assert.Single(result.Results).Exception);
         Assert.Empty(result.GeneratedTrees);
-    }
-
-    [VerifyTest]
-    public void A_tier_3_copy_keeps_a_lambda_call_as_written_and_it_stays_a_build_error()
-    {
-        var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, LambdaSource)), new VerificationGlueGenerator(), out var output, rewrite: true);
-
-        Assert.Null(Assert.Single(result.Results).Exception);
-        var copy = Assert.Single(result.GeneratedTrees).ToString();
-        Assert.Contains("Verify(() => count == 3);", copy, StringComparison.Ordinal);
-        Assert.Contains("Check(() => count == 3, \"the count is wrong\");", copy, StringComparison.Ordinal);
-        Assert.DoesNotContain("VerifyFailure", copy, StringComparison.Ordinal);
-        Assert.NotEmpty(Errors(output));
-        Assert.All(Errors(output), id => Assert.Equal("CS1660", id));
     }
 
     private static IEnumerable<string> Errors(Microsoft.CodeAnalysis.Compilation compilation) =>

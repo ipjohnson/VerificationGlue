@@ -101,7 +101,6 @@ internal sealed record TestMethodModel(
     ReturnKind Return,
     string ReturnTypeName,
     EquatableArray<ParameterModel> Parameters,
-    bool WillRewrite,
     EquatableArray<AttributeModel> Attributes,
     bool HasRows,
     EquatableArray<RowModel> Rows,

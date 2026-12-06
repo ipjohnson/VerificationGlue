@@ -303,7 +303,7 @@ public class ScheduleSpecs
     private static Dictionary<string, T> Descriptors<T>(string source, Func<Func<string, string>, T> project)
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator())
+        GeneratorHarness.Driver(new TestGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics, CancellationToken.None);
         Assert.Empty(diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
 

@@ -41,7 +41,7 @@ public class GeneratedCodeSpecs
             MetadataReference.CreateFromFile(typeof(IServiceCollection).Assembly.Location));
 
         // Several tests share the result, so one test's token does not cancel it.
-        var driver = GeneratorHarness.Driver(rewrite: true, new VerificationGlueGenerator(), new MockGenerator(), new TestGenerator())
+        var driver = GeneratorHarness.Driver(new VerificationGlueGenerator(), new MockGenerator(), new TestGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, CancellationToken.None);
 
         var errors = output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();

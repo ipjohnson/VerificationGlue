@@ -44,9 +44,6 @@ public sealed class TestGenerator : IIncrementalGenerator
             }
         });
 
-        var rewrite = context.AnalyzerConfigOptionsProvider
-            .Select(static (options, _) => VerifyRewriteRules.IsEnabled(options.GlobalOptions));
-
         var declared = context.SyntaxProvider
             .ForAttributeWithMetadataName(
                 KnownTypes.VerifyTestAttribute,
@@ -81,8 +78,8 @@ public sealed class TestGenerator : IIncrementalGenerator
                 .Select(group => new TestClassFile(group.First().Class, group.Select(entry => entry.Method).ToArray())))
             .WithTrackingName(ClassesStep);
 
-        context.RegisterSourceOutput(classes.Combine(rewrite), static (output, pair) =>
-            output.AddSource(TestEmitter.HintName(pair.Left.Class), TestEmitter.Emit(pair.Left, pair.Right)));
+        context.RegisterSourceOutput(classes, static (output, file) =>
+            output.AddSource(TestEmitter.HintName(file.Class), TestEmitter.Emit(file)));
 
         context.RegisterSourceOutput(classes, static (output, file) =>
         {

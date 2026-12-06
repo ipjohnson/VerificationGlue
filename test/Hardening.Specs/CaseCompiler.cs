@@ -11,18 +11,6 @@ using VerificationGlue.Generator;
 
 namespace Hardening.Specs;
 
-public enum GeneratorMode
-{
-    /// <summary>The generator runs with <c>VerificationGlueRewrite</c> set to true, as the cases expect.</summary>
-    Rewrite,
-
-    /// <summary>The generator runs with <c>VerificationGlueRewrite</c> set to false, so tier 3 is off.</summary>
-    NoRewrite,
-
-    /// <summary>The generator does not run.</summary>
-    Off,
-}
-
 /// <summary>
 /// Compiles a <see cref="CaseSource"/> the way a project that references VerificationGlue does, and its
 /// baseline as plain C# with no generator and no reference to VerificationGlue.
@@ -37,8 +25,6 @@ public static class CaseCompiler
     private static readonly CSharpParseOptions ParseOptions = new CSharpParseOptions(LanguageVersion.Latest)
         .WithFeatures([new("InterceptorsNamespaces", GeneratedNamespace)]);
 
-    // Debug keeps the JIT from inlining a case method into its caller, which would hide the frame
-    // that tells the tier.
     private static readonly CSharpCompilationOptions Options =
         new(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Debug, nullableContextOptions: NullableContextOptions.Enable);
 
@@ -46,7 +32,7 @@ public static class CaseCompiler
 
     private static readonly MetadataReference VerifyReference = MetadataReference.CreateFromFile(typeof(VerifySyntax).Assembly.Location);
 
-    public static CompiledBatch Compile(CaseSource source, GeneratorMode mode)
+    public static CompiledBatch Compile(CaseSource source)
     {
         var compilation = CSharpCompilation.Create(
             "HardeningCases",
@@ -54,16 +40,12 @@ public static class CaseCompiler
             [.. PlatformReferences.All, ProbeReference, VerifyReference],
             Options);
 
-        Compilation output = compilation;
-        if (mode != GeneratorMode.Off)
-        {
-            GeneratorDriver driver = CSharpGeneratorDriver.Create(
-                [new VerificationGlueGenerator().AsSourceGenerator()],
-                parseOptions: ParseOptions,
-                optionsProvider: new ProjectOptions(mode == GeneratorMode.Rewrite));
-            driver.RunGeneratorsAndUpdateCompilation(compilation, out output, out var generatorDiagnostics);
-            Fail(generatorDiagnostics, "the generator");
-        }
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [new VerificationGlueGenerator().AsSourceGenerator()],
+            parseOptions: ParseOptions,
+            optionsProvider: new ProjectOptions());
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var generatorDiagnostics);
+        Fail(generatorDiagnostics, "the generator");
 
         var baseline = CSharpCompilation.Create(
             "HardeningBaseline",
@@ -97,26 +79,21 @@ public static class CaseCompiler
         }
     }
 
-    private sealed class ProjectOptions(bool rewrite) : AnalyzerConfigOptionsProvider
+    private sealed class ProjectOptions : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(rewrite);
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(global: true);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Options.Empty;
 
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Options.Empty;
 
-        private sealed class Options(bool rewrite, bool global = true) : AnalyzerConfigOptions
+        private sealed class Options(bool global) : AnalyzerConfigOptions
         {
-            public static readonly Options Empty = new(false, global: false);
+            public static readonly Options Empty = new(global: false);
 
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                value = key switch
-                {
-                    VerificationGlueGenerator.ProjectDirectoryProperty when global => "/repo/Project/",
-                    "build_property.VerificationGlueRewrite" when global => rewrite ? "true" : "false",
-                    _ => null,
-                };
+                value = global && key == VerificationGlueGenerator.ProjectDirectoryProperty ? "/repo/Project/" : null;
                 return value is not null;
             }
         }

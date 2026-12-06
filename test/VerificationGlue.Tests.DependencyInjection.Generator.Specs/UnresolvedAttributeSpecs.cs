@@ -203,7 +203,7 @@ public class UnresolvedAttributeSpecs
     /// <summary>Runs the Tests and the package generators, then adds the other generator's output.</summary>
     private static Compilation RunWithStandIn(string source, params MetadataReference[] references)
     {
-        CSharpGeneratorDriver.Create([new TestGenerator().AsSourceGenerator(), new ConfigureGenerator().AsSourceGenerator()], parseOptions: GeneratorHarness.ParseOptions, optionsProvider: GeneratorHarness.TierTwo)
+        CSharpGeneratorDriver.Create([new TestGenerator().AsSourceGenerator(), new ConfigureGenerator().AsSourceGenerator()], parseOptions: GeneratorHarness.ParseOptions)
             .RunGeneratorsAndUpdateCompilation(GeneratorHarness.Compilation(GeneratorHarness.Usings + source, Declarations, references), out var output, out _, CancellationToken.None);
         return output.AddSyntaxTrees(CSharpSyntaxTree.ParseText(StandIn, GeneratorHarness.ParseOptions, StandInPath));
     }

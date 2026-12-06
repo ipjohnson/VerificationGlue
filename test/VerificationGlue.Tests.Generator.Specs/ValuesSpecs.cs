@@ -38,7 +38,7 @@ public class ValuesSpecs
                 (Method + "#row(System.Int32:100,System.String:\"USD\")", "Converts(amount: 100, currency: \"USD\")"),
             ],
             names);
-        foreach (var test in Registrations.Load(source, rewrite: false, new TestGenerator()).Values)
+        foreach (var test in Registrations.Load(source, new TestGenerator()).Values)
         {
             Assert.Empty(await test());
         }
@@ -103,7 +103,7 @@ public class ValuesSpecs
             names.Select(name => name.Uid),
             Registrations.Names(Source("bool express, Speed? speed, TestContext context", "[Row(false, Speed.Slow)] [Row(false, Speed.Fast)] [Row(false, null)] [Row(true, Speed.Slow)] [Row(true, Speed.Fast)] [Row(true, null)]"))
                 .Select(name => name.Uid));
-        foreach (var test in Registrations.Load(source, rewrite: false, new TestGenerator()).Values)
+        foreach (var test in Registrations.Load(source, new TestGenerator()).Values)
         {
             Assert.Empty(await test());
         }

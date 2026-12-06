@@ -33,30 +33,21 @@ internal static class GeneratorHarness
             References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true));
 
-    /// <summary>
-    /// Runs <paramref name="generator"/> with <c>VerificationGlueRewrite</c> set to
-    /// <paramref name="rewrite"/>, or with the property not set when it is null.
-    /// </summary>
-    public static GeneratorDriverRunResult Generate(CSharpCompilation compilation, IIncrementalGenerator generator, out Compilation output, bool? rewrite = false)
+    /// <summary>Runs <paramref name="generator"/> with the project directory set.</summary>
+    public static GeneratorDriverRunResult Generate(CSharpCompilation compilation, IIncrementalGenerator generator, out Compilation output)
     {
         GeneratorDriver driver = CSharpGeneratorDriver.Create(
             [generator.AsSourceGenerator()],
             parseOptions: ParseOptions,
-            optionsProvider: new ProjectOptions(ProjectDirectory, rewrite));
+            optionsProvider: new ProjectOptions(ProjectDirectory));
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out output, out _);
         return driver.GetRunResult();
     }
 
     /// <summary>Generates, compiles and loads the sources. Fails on any compile warning or error.</summary>
-    public static Assembly Load(params (string Path, string Text)[] sources) => Load(rewrite: false, sources);
-
-    /// <summary>
-    /// Generates, compiles and loads the sources, with <c>VerificationGlueRewrite</c> set to
-    /// <paramref name="rewrite"/>, or not set when it is null. Fails on any compile warning or error.
-    /// </summary>
-    public static Assembly Load(bool? rewrite, params (string Path, string Text)[] sources)
+    public static Assembly Load(params (string Path, string Text)[] sources)
     {
-        var result = Generate(Compilation(sources), new VerificationGlueGenerator(), out var output, rewrite);
+        var result = Generate(Compilation(sources), new VerificationGlueGenerator(), out var output);
         Assert.Empty(result.Diagnostics);
         using var stream = new MemoryStream();
         var emitted = output.Emit(stream);
@@ -71,7 +62,7 @@ internal static class GeneratorHarness
     }
 
     /// <summary>Runs the analyzer over the source and returns its diagnostics in source order.</summary>
-    public static ImmutableArray<Diagnostic> Analyze(string source, bool rewrite = false, bool allowErrors = false)
+    public static ImmutableArray<Diagnostic> Analyze(string source, bool allowErrors = false)
     {
         var compilation = Compilation(("/repo/Project/Input.cs", source));
         if (!allowErrors)
@@ -80,33 +71,28 @@ internal static class GeneratorHarness
         }
 
         return compilation
-            .WithAnalyzers([new VerifyAnalyzer(), new RewriteAnalyzer(), new EquivalenceAnalyzer(), new HelperAnalyzer()],new AnalyzerOptions([], new ProjectOptions(ProjectDirectory, rewrite)))
+            .WithAnalyzers([new VerifyAnalyzer(), new EquivalenceAnalyzer(), new HelperAnalyzer()], new AnalyzerOptions([], new ProjectOptions(ProjectDirectory)))
             .GetAnalyzerDiagnosticsAsync().Result
             .OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start)
             .ToImmutableArray();
     }
 
-    /// <summary>The project directory and <c>VerificationGlueRewrite</c>, which is not set when <paramref name="rewrite"/> is null.</summary>
-    internal sealed class ProjectOptions(string projectDirectory, bool? rewrite) : AnalyzerConfigOptionsProvider
+    /// <summary>The project directory.</summary>
+    internal sealed class ProjectOptions(string projectDirectory) : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(projectDirectory, rewrite);
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Options(projectDirectory);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Options.Empty;
 
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Options.Empty;
 
-        private sealed class Options(string? projectDirectory, bool? rewrite) : AnalyzerConfigOptions
+        private sealed class Options(string? projectDirectory) : AnalyzerConfigOptions
         {
-            public static readonly Options Empty = new(null, null);
+            public static readonly Options Empty = new(null);
 
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                value = key switch
-                {
-                    VerificationGlueGenerator.ProjectDirectoryProperty => projectDirectory,
-                    "build_property.VerificationGlueRewrite" when rewrite is { } on => on ? "true" : "false",
-                    _ => null,
-                };
+                value = key == VerificationGlueGenerator.ProjectDirectoryProperty ? projectDirectory : null;
                 return value is not null;
             }
         }

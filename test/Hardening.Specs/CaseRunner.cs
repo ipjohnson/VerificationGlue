@@ -12,32 +12,26 @@ public sealed record Observation(string Outcome, IReadOnlyList<string> Trace, st
 
 public enum Classification
 {
-    /// <summary>The form kept plain C# behavior under the tier it expects.</summary>
+    /// <summary>The form kept plain C# behavior.</summary>
     Passed,
-
-    /// <summary>The form kept plain C# behavior under the tier 1 fallback that a documented rule gives it.</summary>
-    Fallback,
 
     Mismatch,
 }
 
 /// <summary>
 /// The comparison of one form of one expression with the plain C# baseline. <see cref="MismatchKind"/>
-/// is outcome, trace, state, skipped, tier or message, or null when they all match.
+/// is outcome, trace, state, skipped or message, or null when they all match.
 /// </summary>
 public sealed record FormResult(
     ExpressionCase Case,
     Form Form,
-    Expectation Expected,
-    Tier? Ran,
     Observation Baseline,
     Observation Actual,
     string? Message,
     string? MismatchKind,
     string? Detail)
 {
-    public Classification Classification =>
-        MismatchKind is not null ? Classification.Mismatch : Expected.Fallback is not null ? Classification.Fallback : Classification.Passed;
+    public Classification Classification => MismatchKind is not null ? Classification.Mismatch : Classification.Passed;
 }
 
 public static class CaseRunner
@@ -49,11 +43,10 @@ public static class CaseRunner
     /// </summary>
     public static async Task<IReadOnlyList<FormResult>> RunAsync(
         IReadOnlyList<ExpressionCase> cases,
-        GeneratorMode mode = GeneratorMode.Rewrite,
         Func<string, string>? assertedText = null)
     {
         var source = new CaseSource(cases, assertedText);
-        using var batch = CaseCompiler.Compile(source, mode);
+        using var batch = CaseCompiler.Compile(source);
         var results = new List<FormResult>();
         foreach (var expression in cases)
         {
@@ -127,19 +120,12 @@ public static class CaseRunner
         }
 
         var actual = Observe(expression, probe, Outcome(thrown, failures));
-        var expected = Forms.Expect(form, expression);
         var site = batch.Source.Site(expression.Name, form);
-        var ran = TierOf(probe.Evaluator);
-        var (kind, detail) = Compare(baseline, actual, expected, ran, message, check, asserted, site.Line);
-        if (kind == "tier")
-        {
-            detail += $", from the first probe call in {probe.Evaluator?.Type}.{probe.Evaluator?.Method}";
-        }
-
-        return new FormResult(expression, form, expected, ran, baseline, actual, message, kind, detail);
+        var (kind, detail) = Compare(baseline, actual, message, check, asserted, site.Line);
+        return new FormResult(expression, form, baseline, actual, message, kind, detail);
     }
 
-    private static (string?, string?) Compare(Observation baseline, Observation actual, Expectation expected, Tier? ran, string? message, bool check, string asserted, int line)
+    private static (string?, string?) Compare(Observation baseline, Observation actual, string? message, bool check, string asserted, int line)
     {
         if (actual.Outcome != baseline.Outcome)
         {
@@ -161,12 +147,7 @@ public static class CaseRunner
             return ("skipped", $"plain C# skips [{string.Join(", ", baseline.Skipped)}], the assertion skips [{string.Join(", ", actual.Skipped)}]");
         }
 
-        if (ran != expected.Tier)
-        {
-            return ("tier", $"expected {Forms.Describe(expected.Tier)}, ran under {(ran is { } tier ? Forms.Describe(tier) : "no known tier")}");
-        }
-
-        if (message is not null && MessageProblem(message, check, asserted, ran.Value, line) is { } problem)
+        if (message is not null && MessageProblem(message, check, asserted, line) is { } problem)
         {
             return ("message", problem);
         }
@@ -174,7 +155,7 @@ public static class CaseRunner
         return (null, null);
     }
 
-    private static string? MessageProblem(string message, bool check, string asserted, Tier ran, int line)
+    private static string? MessageProblem(string message, bool check, string asserted, int line)
     {
         var lines = message.Split('\n');
         var first = $"{(check ? "Check" : "Verify")} failed: {asserted}";
@@ -183,37 +164,13 @@ public static class CaseRunner
             return $"the first line is '{lines[0]}', not '{first}'";
         }
 
-        // Both tiers end with the location, so only the values tell tier 3 apart.
+        if (lines.Any(text => text.Contains(" → ", StringComparison.Ordinal)))
+        {
+            return $"the message lists values: {message}";
+        }
+
         var location = $"  at Cases.cs:{line}";
-        var values = lines.Any(text => text.Contains(" → ", StringComparison.Ordinal));
-        if (values != (ran == Tier.Tier3))
-        {
-            return $"the message {(values ? "lists" : "does not list")} values, but {Forms.Describe(ran)} ran: {message}";
-        }
-
         return lines[^1] != location ? $"the last line is '{lines[^1]}', not '{location}'" : null;
-    }
-
-    /// <summary>
-    /// The tier that ran, from the frame that made the first probe call. A tier 3 copy is a method named
-    /// <c>{Name}__Verified</c>. A lambda or local function inside it, and any other method, gives tier 1.
-    /// </summary>
-    public static Tier? TierOf((string Type, string Method)? evaluator)
-    {
-        if (evaluator is not var (type, method))
-        {
-            return null;
-        }
-
-        var name = method;
-        if (method == "MoveNext")
-        {
-            var nested = type[(type.LastIndexOf('+') + 1)..];
-            var stateMachine = Regex.Match(nested, @"^<(\w+)>d__\d+$");
-            name = stateMachine.Success ? stateMachine.Groups[1].Value : nested;
-        }
-
-        return Regex.IsMatch(name, @"^\w+__Verified$") ? Tier.Tier3 : Tier.Tier1;
     }
 
     private static Observation Observe(ExpressionCase expression, Probe probe, string outcome)

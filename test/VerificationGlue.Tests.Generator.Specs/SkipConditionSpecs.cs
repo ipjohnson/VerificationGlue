@@ -213,7 +213,7 @@ public class SkipConditionSpecs
     public void A_suppressed_VGT0013_fails_the_test_with_the_reason()
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", Source("public sealed class C;", "[SkipWhen<C>]", true))]);
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _);
+        GeneratorHarness.Driver(new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _);
         var registration = output.SyntaxTrees.Single(tree => tree.FilePath.EndsWith("OrderTests.Tests.g.cs", StringComparison.Ordinal)).ToString();
 
         Assert.Contains("throw new global::System.InvalidOperationException(\"VGT0013: The skip condition 'C' has no member named Skip or SkipAsync.\")", registration);
@@ -223,7 +223,7 @@ public class SkipConditionSpecs
     public void A_condition_that_another_generator_writes_reports_VGT0013_from_the_generator()
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", Source("", "[SkipWhen<Generated.Flag>]", true))]);
-        GeneratorHarness.Driver(rewrite: false, new FlagGenerator(), new TestGenerator())
+        GeneratorHarness.Driver(new FlagGenerator(), new TestGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics);
 
         var diagnostic = Assert.Single(diagnostics);
@@ -264,7 +264,7 @@ public class SkipConditionSpecs
     private static Dictionary<string, string> Generated(string source)
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
-        GeneratorHarness.Driver(rewrite: false, new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _);
+        GeneratorHarness.Driver(new TestGenerator()).RunGeneratorsAndUpdateCompilation(input, out var output, out _);
         Assert.Empty(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
         return output.SyntaxTrees.Except(input.SyntaxTrees).ToDictionary(tree => Path.GetFileName(tree.FilePath), tree => tree.ToString());
     }

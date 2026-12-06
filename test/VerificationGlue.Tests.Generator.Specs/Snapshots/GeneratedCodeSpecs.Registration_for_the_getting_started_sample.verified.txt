@@ -27,7 +27,7 @@ namespace VerificationGlue.Tests.Generated
                 static context => new global::TestsGettingStarted.CartTests(),
                 static async (context, instance) =>
                 {
-                    ((global::TestsGettingStarted.CartTests)instance!).Total_adds_the_line_prices__Verified();
+                    ((global::TestsGettingStarted.CartTests)instance!).Total_adds_the_line_prices();
                 }));
             global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
                 "TestsGettingStarted.CartTests.Checkout_empties_the_cart(System.Threading.CancellationToken)",
@@ -50,7 +50,7 @@ namespace VerificationGlue.Tests.Generated
                 static context => new global::TestsGettingStarted.CartTests(),
                 static async (context, instance) =>
                 {
-                    await ((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart__Verified((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
+                    await ((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
                 }));
         }
     }
