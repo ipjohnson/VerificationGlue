@@ -245,6 +245,13 @@ public class EquivalenceSpecs
             public static void IgnoreAll() => VerifyEquivalent(Invoice("London"), Invoice("Paris", Status.Paid), o => o.Ignore(x => x.Customer).Ignore(x => x.Status));
             public static void PrimitiveWithOptions() => VerifyEquivalent(3, 4, o => o);
             public static void UnappliedOption() => VerifyEquivalent(Invoice("London"), Invoice("Paris", Status.Paid), o => o.Ignore(x => x.Customer!.Name.Trim()).Ignore(x => x.Status));
+            public static void UnreadOption() => VerifyEquivalent(Invoice("London"), Invoice("Paris", Status.Paid), o => o.Ignore(x => x.Customer!.Name.Length));
+
+            public static void OptionsFromVariable()
+            {
+                Func<EquivalenceOptions<Invoice>, EquivalenceOptions<Invoice>> options = o => o.Ignore(x => x.Status);
+                VerifyEquivalent(Invoice("London"), Invoice("Paris", Status.Paid), options);
+            }
 
             private static readonly Address London = new("London", "High St");
             private static readonly Address Paris = new("Paris", "Quai");
@@ -688,6 +695,20 @@ public class EquivalenceSpecs
         Assert.Equal(
             Lines("VerifyEquivalent failed: 3 is not equivalent to 4", "  expected 4, found 3", $"  at Equivalence.cs:{LineOf("PrimitiveWithOptions()")}"),
             Fail("PrimitiveWithOptions").Message);
+    }
+
+    [VerifyTest]
+    public void An_option_that_names_a_member_the_comparer_does_not_read_has_no_effect()
+    {
+        Assert.Equal(
+            "  Customer.Address.City: expected \"Paris\", found \"London\"\n  Status: expected Paid, found Open",
+            string.Join("\n", Fail("UnreadOption").Message.Split('\n')[1..^1]));
+    }
+
+    [VerifyTest]
+    public void An_options_argument_that_is_not_a_lambda_runs_and_applies()
+    {
+        Assert.Equal("  Customer.Address.City: expected \"Paris\", found \"London\"", string.Join("\n", Fail("OptionsFromVariable").Message.Split('\n')[1..^1]));
     }
 
     [VerifyTest]
