@@ -130,7 +130,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             : await SelectPartitionAsync(TestRegistry.Tests);
         if (_child is null && registered.Any(test => test.OwnProcess))
         {
-            _processes = ChildProcesses.Snapshot(_resultsDirectory);
+            _processes = ChildProcesses.Snapshot(_resultsDirectory, TestRun.Parameters);
         }
 
         var expanded = TestLeases.Check(await RowExpansion.ExpandAsync(registered, context.CancellationToken), TestRegistry.CreateAssemblyAttributes);

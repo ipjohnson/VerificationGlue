@@ -399,26 +399,30 @@ internal sealed class ChildProcesses
     private readonly string _fileName;
     private readonly string[] _leadingArguments;
     private readonly KeyValuePair<string, string>[] _environment;
+    private readonly KeyValuePair<string, string>[] _runParameters;
     private readonly string _directory;
     private readonly string _resultsDirectory;
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "vg-children-" + Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
 
-    private ChildProcesses(string fileName, string[] leadingArguments, KeyValuePair<string, string>[] environment, string directory, string resultsDirectory)
+    private ChildProcesses(
+        string fileName, string[] leadingArguments, KeyValuePair<string, string>[] environment, KeyValuePair<string, string>[] runParameters, string directory, string resultsDirectory)
     {
         _fileName = fileName;
         _leadingArguments = leadingArguments;
         _environment = environment;
+        _runParameters = runParameters;
         _directory = directory;
         _resultsDirectory = resultsDirectory;
     }
 
     /// <summary>
-    /// Reads the executable, the environment and the current directory of this process. When the process is
-    /// the <c>dotnet</c> host, the child gets the entry assembly as its first argument. The variables whose
-    /// names start with <c>TESTINGPLATFORM_</c> are left out, because MTP sets them to connect its own
-    /// processes, and a child that inherits them would connect to the runner's host.
+    /// Reads the executable, the environment and the current directory of this process, and the run
+    /// parameters that each child gets as a <c>--test-parameter</c>. When the process is the <c>dotnet</c>
+    /// host, the child gets the entry assembly as its first argument. The variables whose names start with
+    /// <c>TESTINGPLATFORM_</c> are left out, because MTP sets them to connect its own processes, and a child
+    /// that inherits them would connect to the runner's host.
     /// </summary>
-    public static ChildProcesses Snapshot(string resultsDirectory)
+    public static ChildProcesses Snapshot(string resultsDirectory, IReadOnlyDictionary<string, string> runParameters)
     {
         var fileName = Environment.ProcessPath ?? throw new InvalidOperationException("The runner cannot start a child process, because Environment.ProcessPath is null.");
         var leading = Path.GetFileNameWithoutExtension(fileName).Equals("dotnet", StringComparison.OrdinalIgnoreCase)
@@ -433,7 +437,7 @@ internal sealed class ChildProcesses
             }
         }
 
-        return new ChildProcesses(fileName, leading, [.. environment], Directory.GetCurrentDirectory(), Path.GetFullPath(resultsDirectory));
+        return new ChildProcesses(fileName, leading, [.. environment], [.. runParameters], Directory.GetCurrentDirectory(), Path.GetFullPath(resultsDirectory));
     }
 
     /// <summary>Deletes the folder of the record files.</summary>
@@ -712,6 +716,12 @@ internal sealed class ChildProcesses
         {
             yield return "--" + ChildMode.AttemptOptionName;
             yield return attempt.ToString(CultureInfo.InvariantCulture) + "/" + test.MaxAttempts.ToString(CultureInfo.InvariantCulture);
+        }
+
+        foreach (var (key, value) in _runParameters)
+        {
+            yield return "--" + TestRun.ParameterOptionName;
+            yield return key + "=" + value;
         }
 
         yield return "--results-directory";

@@ -178,6 +178,7 @@ public class RunnerSpecs
         .. RecordSpecs.Explicit,
         .. FailureFileSpecs.Explicit,
         .. OwnProcessSpecs.Explicit,
+        .. RunParameterSpecs.Explicit,
     ];
 
     [Fact]

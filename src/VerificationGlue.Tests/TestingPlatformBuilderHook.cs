@@ -35,17 +35,22 @@ public static class TestApplicationBuilderExtensions
         builder.CommandLine.AddProvider(() => new PartitionOption());
         builder.CommandLine.AddProvider(() => new ChildProcessOption());
         builder.CommandLine.AddProvider(() => new ShowFailureOption());
+        builder.CommandLine.AddProvider(() => new RunParameterOption());
         builder.RegisterTestFramework(
             _ => new TestFrameworkCapabilities(trx),
-            (_, services) => new TestFramework(
-                trx,
-                services.GetConfiguration().GetTestResultDirectory(),
-                TestFramework.ReadSelection(services.GetCommandLineOptions()),
-                services.GetOutputDevice(),
-                MaxParallelOption.Read(services.GetCommandLineOptions()),
-                TestPartition.Read(services.GetCommandLineOptions()),
-                ChildProcessOption.Read(services.GetCommandLineOptions()),
-                AgentVariables.Detected(System.Environment.GetEnvironmentVariable),
-                ShowFailureOption.Read(services.GetCommandLineOptions())));
+            (_, services) =>
+            {
+                TestRun.Parameters = RunParameterOption.Read(services.GetCommandLineOptions());
+                return new TestFramework(
+                    trx,
+                    services.GetConfiguration().GetTestResultDirectory(),
+                    TestFramework.ReadSelection(services.GetCommandLineOptions()),
+                    services.GetOutputDevice(),
+                    MaxParallelOption.Read(services.GetCommandLineOptions()),
+                    TestPartition.Read(services.GetCommandLineOptions()),
+                    ChildProcessOption.Read(services.GetCommandLineOptions()),
+                    AgentVariables.Detected(System.Environment.GetEnvironmentVariable),
+                    ShowFailureOption.Read(services.GetCommandLineOptions()));
+            });
     }
 }

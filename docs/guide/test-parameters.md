@@ -7,7 +7,7 @@ At the end of this page you can write tests and test classes that take services,
 The runner supplies each parameter of a test method, and each parameter of its class's constructor, from the first source in this list that has a value:
 
 1. The value from the test's [data row](data-rows.md), for a method parameter that a `[Row]`, a `[RowSource]` member or an `ITestDataSource` gives a value.
-2. A parameter-level provider: `[Mock]`, which creates `Mock.Of<T>()`, [`[Fake<TService>]`](control-time-in-a-test.md), which creates the parameter's class with its parameterless constructor, or an attribute on the parameter that implements `ITestParameterProvider`.
+2. A parameter-level provider: `[Mock]`, which creates `Mock.Of<T>()`, [`[Fake<TService>]`](control-time-in-a-test.md), which creates the parameter's class with its parameterless constructor, [`[RunParameter("name")]`](pass-values-to-a-run.md#take-a-value-as-a-parameter), which takes the value of `--test-parameter name=value` for a `string` parameter, or an attribute on the parameter that implements `ITestParameterProvider`. `[RunParameter]` passes the parameter to the next source when the run does not set the name.
 3. Attributes that implement `ITestParameterProvider` on the method, then the class, then the assembly.
 4. The test's [container](containers-and-scopes.md).
 5. The built-in values: `CancellationToken`, `TestContext` and `ITestOutput`.
@@ -160,7 +160,7 @@ The test ID names the type fully qualified, as it does for any other type, such 
 ## Built-in values
 
 - `CancellationToken` is cancelled when the run is cancelled.
-- `TestContext` holds the test ID, its attributes, its scope and its container.
+- `TestContext` holds the test ID, its attributes, its scope, its container and the run's `RunParameters`.
 - `ITestOutput` writes lines to the test's result. TRX reports show them as standard output.
 
 ## When no source has a value
@@ -185,5 +185,6 @@ The test body does not run. Cleanup still runs: the middleware leaves, the scope
 
 ## Next
 
+- [Pass values to a run with --test-parameter](pass-values-to-a-run.md)
 - [Containers and scopes](containers-and-scopes.md)
 - [Extending VerificationGlue.Tests](extending.md)
