@@ -1,6 +1,6 @@
 # Failure messages
 
-This page shows the message each kind of failure gives. Under `VerificationGlue.Tests` a failed test also gets [a failure record](#the-failure-record-in-verificationgluetests) around the message.
+This page shows the message each kind of failure gives. Under `VerificationGlue.Tests` a failed test also gets [a failure record](#the-failure-record-in-verificationgluetests), whose `check` section holds every line of the message, as [What each message is in the record](#what-each-message-is-in-the-record) shows.
 
 Every message here is the real output of a check in [`samples/Messages`](../../samples/Messages) that fails on purpose. `test/Docs.Specs/MessagePageSpecs.cs` runs them and fails when this page differs from a fresh run.
 
@@ -544,9 +544,47 @@ A record has fixed sections in a fixed order, so a coding agent can read it as d
 
 Paths are relative to the record root, the MSBuild property `VerificationGlueRecordRoot`. It defaults to the nearest folder above the test project that holds a `.git` entry.
 
-The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. The `http` section shows the latest 3 requests and 200 characters of each body. Each cut says what it left out. The `tracked` section shows 5 values, the `class` section 20 fields and the `history` section 10 paths. When anything was cut, the hint names the command that prints the whole record. That command is not built yet.
+The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. The `check` section shows 5 checks and an exception 8 frames. The `http` section shows the latest 3 requests and 200 characters of each body. The `tracked` section shows 5 values, the `class` section 20 fields and the `history` section 10 paths. Each cut says how much it left out, as in `... 4 more calls`. When anything was cut, the hint names the command that prints the whole record.
 
-A test that fails and then passes on a `[Retry]` attempt gets no `FAILED` record. The terminal prints its failed attempt as `failed (try 1)`, and that record starts with `RETRIED`, because the attempt is not the test's result.
+### The JSON file and the whole record
+
+The runner also writes the whole record to `failures/<test ID>.json` under the results directory, and attaches the file to the test's result. The file holds an array with one record for each failed attempt, in order, with the sections of the console as JSON properties. Its limits are larger: 4,000 characters of a string, 100 items of a collection, 50 tracked values, 200 fields, 100 calls of a member of a mock, 50 frames of an exception, 20 requests and 4,000 characters of a body. A list that left out entries ends with `{ "$cut": 7 }`, and the record's `cut` object counts the entries each section left out. A record of more than 1 MiB drops sections from the end, and `cut` names each one with `"dropped"`. A test that passes deletes the file an earlier run wrote.
+
+`--show-failure` prints the records of one test from that file as text, with the larger limits, and runs no test. The hint gives the command:
+
+```sh
+dotnet run --project tests/Shop.Tests -- --show-failure "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)"
+```
+
+Pass the same `--results-directory` as the run that failed. The command exits with 1 when the folder has no record of the test.
+
+### The output for a coding agent
+
+When a coding agent runs the tests, the runner prints the failures and leaves out the rest. It knows an agent by a variable such as `CLAUDECODE`, `CURSOR_AGENT`, `GEMINI_CLI` or `CODEX_SANDBOX`. `src/VerificationGlue.Tests/AgentVariables.cs` lists them all. `VERIFICATIONGLUE_AGENT=1` turns the output on, and `VERIFICATIONGLUE_AGENT=0` turns it off whatever else is set.
+
+- A failed test shows its record, with no stack trace and no captured output.
+- A test that fails and then passes on a `[Retry]` attempt shows one line, `FLAKY   Fails_once  passed on attempt 2 of 3`, and no record. Its failed attempt is in the JSON file.
+- A passed or skipped test shows nothing.
+- The runner's own summary line counts each test once, by its last attempt: `SUMMARY 4 tests: 1 failed, 1 flaky, 2 passed, 0 skipped`.
+
+The terminal of Microsoft.Testing.Platform still writes its own line before each record, its own summary and the list of attached files. It writes to the console through a stream of its own, so the runner cannot leave them out. Under `dotnet test`, the SDK prints the results and the runner's `FLAKY` and `SUMMARY` lines may not appear.
+
+A test that fails and then passes on a `[Retry]` attempt gets no `FAILED` record. Outside the output for a coding agent, the terminal prints its failed attempt as `failed (try 1)`, and that record starts with `RETRIED`, because the attempt is not the test's result.
+
+### What each message is in the record
+
+Every message on this page has a counterpart in the record: the `check` section. The runner writes it from the `CheckFailure` on the exception's `Check` property, and not from the message's text. `test/Docs.Specs/MessagePageSpecs.Record.cs` runs each case on this page and fails when a line of its message is not in its `CheckFailure`.
+
+| A line of the message | Its place in the `check` section |
+|---|---|
+| `check`, the first line of each message, such as `order.Total.Should().Be(40)` | `check`, with the call as written |
+| `at FluentMessages.cs:116` | `at`, with the path from the record root in place of the file name |
+| `actual` and `expected` of a fluent check | `actual`, with the subject's text before the value, and `expected` |
+| `because` | `because` |
+| `detail`, the lines of `Throws`, `Single`, `Is`, the equivalence differences, the bytes of `Allocated`, the raises of an event monitor and each `called from` line of a helper | `detail`, or `actual` and `expected` for a fluent check |
+| `2 checks failed` at the top of a `VerifyScope` | The numbers of the checks, as in `check 1 of 2` and `check 2 of 2` |
+
+A message that is not on this page has no `check` section when its exception has no `CheckFailure`. That is the case for a `VerifyException` that a custom check creates with only a message, and for an assertion of another library. The record shows such an exception in its `error` or `message` section, with its type, its message and its frames.
 
 ### A failed check
 

@@ -4,7 +4,6 @@ using System.Text;
 using CSharpAuthor;
 using CSharpAuthor.Collections;
 using CSharpAuthor.Expressions;
-using VerificationGlue.Shared;
 
 namespace VerificationGlue.Tests.Generator;
 

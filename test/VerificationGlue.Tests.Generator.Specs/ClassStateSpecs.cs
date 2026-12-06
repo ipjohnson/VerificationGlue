@@ -221,7 +221,7 @@ public class ClassStateSpecs
 
     private static string[] Shown(object state) =>
         ((System.Collections.IEnumerable)Member(state, "Members")).Cast<object>()
-            .Select(member => (string)member.GetType().GetProperty("Shown")!.GetValue(member)!)
+            .Select(member => (string)member.GetType().GetProperty("Name")!.GetValue(member)! + ((bool)member.GetType().GetProperty("IsShared")!.GetValue(member)! ? " (shared)" : ""))
             .ToArray();
 
     private static string[] Defaults(object state) => ((IEnumerable<string>)Member(state, "Defaults")).ToArray();

@@ -133,6 +133,9 @@ internal static class Fixture
         }
 
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
+
+        // A coding agent that runs these specs would otherwise turn on the output for an agent.
+        start.Environment["VERIFICATIONGLUE_AGENT"] = "0";
         start.Environment["VerificationGlueTargetFramework"] = s_targetFramework;
         if (log is not null)
         {

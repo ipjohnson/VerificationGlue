@@ -69,7 +69,10 @@ public partial class MessagePageSpecs
     /// In the runner's scope a fluent check would record its failure and not throw. A task would not do,
     /// because waiting for it can run it inline on this thread, in the runner's context.
     /// </summary>
-    private static string Message(Action run)
+    private static string Message(Action run) => Thrown(run).Message;
+
+    /// <summary>The <see cref="VerifyException"/> that a case throws, run as <see cref="Message"/> runs it.</summary>
+    private static VerifyException Thrown(Action run)
     {
         Exception? thrown = null;
         Thread thread;
@@ -92,7 +95,7 @@ public partial class MessagePageSpecs
         thread.Join();
         return thrown switch
         {
-            VerifyException failure => failure.Message,
+            VerifyException failure => failure,
             null => throw new InvalidOperationException("The case passed. Each case in samples/Messages must fail."),
             _ => throw new InvalidOperationException("A case in samples/Messages threw an exception that is not a VerifyException.", thrown),
         };

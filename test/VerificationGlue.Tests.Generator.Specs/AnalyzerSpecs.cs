@@ -703,6 +703,65 @@ public class AnalyzerSpecs
         Assert.Equal(first * second * third, Registrations.Names(source).Length);
     }
 
+    /// <summary>A source with <paramref name="declarations"/> in the namespace <c>Shop</c>, beside an <c>IOwnProcessMiddleware</c> attribute <c>[TempFolder]</c>.</summary>
+    private static string OwnProcessSource(string declarations, string assemblyAttributes = "") => $$"""
+        using VerificationGlue.Tests;
+
+        {{assemblyAttributes}}
+
+        namespace Shop;
+
+        [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+        public sealed class TempFolderAttribute : Attribute, IOwnProcessMiddleware
+        {
+            public ValueTask InvokeAsync(OwnProcessContext context, Func<ValueTask> next) => next();
+        }
+
+        {{declarations}}
+        """;
+
+    [VerifyTest]
+    [Row(
+        "public partial class RegionTests { [VerifyTest] [EnvVar(\"SHOP_REGION\", \"eu-west\")] public void Reads_the_region() { } }",
+        "[EnvVar(\"SHOP_REGION\", \"eu-west\")]",
+        "The [EnvVar] on Shop.RegionTests.Reads_the_region never runs")]
+    [Row(
+        "[TempFolder] public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } [VerifyTest] public void Writes_the_region() { } }",
+        "[TempFolder]",
+        "The [TempFolder] on Shop.RegionTests never runs")]
+    [Row(
+        "[EnvVar(\"SHOP_REGION\", null)] public abstract class RegionBase { } public partial class RegionTests : RegionBase { [VerifyTest] public void Reads_the_region() { } }",
+        "[EnvVar(\"SHOP_REGION\", null)]",
+        "The [EnvVar] on Shop.RegionBase never runs")]
+    [Row(
+        "[OwnProcess] public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } } public partial class OtherTests { [VerifyTest] [TempFolder] public void Writes() { } }",
+        "[TempFolder]",
+        "The [TempFolder] on Shop.OtherTests.Writes never runs")]
+    public async Task An_own_process_middleware_attribute_on_tests_without_OwnProcess_reports_VGT0020(string declarations, string attribute, string start, CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze(OwnProcessSource(declarations));
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0020", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(start + ", because no test it applies to has [OwnProcess]. It runs in the runner's process around the child process of a test with [OwnProcess].", diagnostic.GetMessage());
+        Assert.Equal(attribute, "[" + diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan) + "]");
+    }
+
+    [VerifyTest]
+    [Row("public partial class RegionTests { [VerifyTest] [OwnProcess] [EnvVar(\"SHOP_REGION\", \"eu-west\")] [TempFolder] public void Reads_the_region() { } }", "")]
+    [Row("[OwnProcess] [EnvVar(\"SHOP_REGION\", \"eu-west\")] [TempFolder] public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } }", "")]
+    [Row("[EnvVar(\"SHOP_REGION\", \"eu-west\")] public partial class RegionTests { [VerifyTest] [OwnProcess] public void Reads_the_region() { } [VerifyTest] public void Totals() { } }", "")]
+    [Row("[OwnProcess] public abstract class RegionBase { } [TempFolder] public partial class RegionTests : RegionBase { [VerifyTest] [EnvVar(\"SHOP_REGION\", null)] public void Reads_the_region() { } }", "")]
+    [Row("public abstract class RegionBase { [VerifyTest] [TempFolder] public void Reads_the_region() { } } [OwnProcess] public partial class RegionTests : RegionBase { } public partial class OtherRegionTests : RegionBase { }", "")]
+    [Row("public partial class RegionTests { [VerifyTest] public void Reads_the_region() { } }", "[assembly: EnvVar(\"SHOP_REGION\", \"eu-west\")] [assembly: Shop.TempFolder]")]
+    public async Task An_own_process_middleware_attribute_that_a_test_with_OwnProcess_runs_reports_nothing(string declarations, string assemblyAttributes)
+    {
+        var diagnostics = await Analyze(OwnProcessSource(declarations, assemblyAttributes));
+
+        Assert.Empty(diagnostics);
+    }
+
     [VerifyTest]
     [Row("[RowSource(\"Missing\")]", "names 'Missing', which is not a method, property or field of OrderTests")]
     [Row("[RowSource(\"\")]", "names no member")]

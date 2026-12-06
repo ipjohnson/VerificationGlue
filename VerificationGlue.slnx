@@ -60,6 +60,7 @@
     <Project Path="samples/TestsOwnProcess/TestsOwnProcess.csproj" />
     <Project Path="samples/TestsPartitions/TestsPartitions.csproj" />
     <Project Path="samples/TestsPools/TestsPools.csproj" />
+    <Project Path="samples/TestsRunParameters/TestsRunParameters.csproj" />
     <Project Path="samples/TestsScheduling/TestsScheduling.csproj" />
     <Project Path="samples/TestsSkipping/TestsSkipping.csproj" />
     <Project Path="samples/TestsSkippingConditions/TestsSkippingConditions.csproj" />

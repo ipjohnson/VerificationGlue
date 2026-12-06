@@ -7,16 +7,7 @@ namespace VerificationGlue.Generator;
 /// <summary>Finds calls to the methods of <c>VerificationGlue.VerifySyntax</c>.</summary>
 internal static class VerifyCalls
 {
-    public const string ActionParameter = "action";
-    public const string ExpressionParameter = "expression";
-    public const string ItemsParameter = "items";
     public const string PredicateParameter = "predicate";
-    public const string PredicateExpressionParameter = "predicateExpression";
-    public const string ValueParameter = "value";
-    public const string ActualParameter = "actual";
-    public const string ExpectedParameter = "expected";
-    public const string ActualExpressionParameter = "actualExpression";
-    public const string ExpectedExpressionParameter = "expectedExpression";
     public const string OptionsParameter = "options";
     public const string FileParameter = "file";
     public const string LineParameter = "line";

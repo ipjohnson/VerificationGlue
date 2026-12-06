@@ -20,3 +20,6 @@ VG0005 | VerificationGlue | Info | RewriteAnalyzer
 VG0006 | VerificationGlue | Info | RewriteAnalyzer
 VG0008 | VerificationGlue | Info | RewriteAnalyzer
 VG0009 | VerificationGlue | Warning | LambdaAnalyzer
+
+; VG0013 (TierAnalyzer) was added and removed in this release. It never shipped, so release
+; tracking (RS2007) allows no Removed entry for it.

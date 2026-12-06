@@ -15,7 +15,7 @@ The generator writes an interceptor for two kinds of call:
 
 Each method carries `[InterceptsLocation]`, so the compiler calls it in place of the method at that location. A call that passes its own `file` or `line` gets no `VerifyEquivalent` interceptor.
 
-The generator writes one file of each kind for each source file that has such calls. The helper calls have the file that ends in `.Redirects.g.cs`. The `VerifyEquivalent` calls have the file that ends in `.Interceptors.g.cs`. A method name ends in the line and column of the call, such as `Redirect_13_9`. A stack trace through a failed check shows that name.
+The generator writes one file of each kind for each source file that has such calls. The helper calls have the file that ends in `.Helpers.g.cs`. The `VerifyEquivalent` calls have the file that ends in `.Interceptors.g.cs`. A method name ends in the line and column of the call, such as `Helper_13_9`. A stack trace through a failed check shows that name.
 
 ## A helper call
 
@@ -36,10 +36,10 @@ namespace System.Runtime.CompilerServices
 }
 namespace VerificationGlue.Generated
 {
-    file static class Redirects
+    file static class HelperCalls
     {
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmFIBAABIZWxwZXJNZXNzYWdlcy5jcw==")]
-        public static void Redirect_13_9(global::Messages.Order p0, int p1)
+        public static void Helper_13_9(global::Messages.Order p0, int p1)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 13))
             {
@@ -48,7 +48,7 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmFgCAABIZWxwZXJNZXNzYWdlcy5jcw==")]
-        public static void Redirect_24_36(global::Messages.Order p0)
+        public static void Helper_24_36(global::Messages.Order p0)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 24))
             {
@@ -57,7 +57,7 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmPcCAABIZWxwZXJNZXNzYWdlcy5jcw==")]
-        public static void Redirect_30_9(global::Messages.Order p0, int p1)
+        public static void Helper_30_9(global::Messages.Order p0, int p1)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 30))
             {
@@ -66,7 +66,7 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmHwDAABIZWxwZXJNZXNzYWdlcy5jcw==")]
-        public static global::System.Threading.Tasks.Task Redirect_35_47(global::Messages.Order p0)
+        public static global::System.Threading.Tasks.Task Helper_35_47(global::Messages.Order p0)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 35))
             {
@@ -75,7 +75,7 @@ namespace VerificationGlue.Generated
         }
 
         [global::System.Runtime.CompilerServices.InterceptsLocation(1, "ZukmXuV8m+IOYLR8Hz5nmBsFAABIZWxwZXJNZXNzYWdlcy5jcw==")]
-        public static void Redirect_49_33(global::Messages.Order p0, int p1)
+        public static void Helper_49_33(global::Messages.Order p0, int p1)
         {
             using (global::VerificationGlue.VerifyHelperCall.Enter("HelperMessages.cs", 49))
             {

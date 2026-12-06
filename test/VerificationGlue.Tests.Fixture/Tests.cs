@@ -81,7 +81,6 @@ public partial class FailingTests
     private static int Total(int value) => value + 1;
 }
 
-
 [ScheduleGroup("disposable", MaxParallel = 1)]
 public sealed class DisposableTests : IDisposable
 {

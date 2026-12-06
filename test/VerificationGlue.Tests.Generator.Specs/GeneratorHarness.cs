@@ -19,8 +19,8 @@ internal static class GeneratorHarness
         "TestScope.cs", "TestContainer.cs", "ContainerAttribute.cs", "ExtensionPoints.cs", "TestRunner.cs", "TestOutput.cs",
         "RowAttribute.cs", "ValuesAttribute.cs", "NameFormatter.cs", "DataSource.cs", "TraitAttribute.cs", "ExplicitAttribute.cs", "CultureAttribute.cs", "Skip.cs", "SkipWhenAttribute.cs", "SkipConditions.cs",
         "TimeLimitAttribute.cs", "TimeLimit.cs", "RetryAttribute.cs", "RepeatAttribute.cs", "TestAttempts.cs", "FakeAttribute.cs",
-        "Fixtures.cs", "Pools.cs", "FailureRecord.cs", "FailureRecord.State.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "HttpExchange.cs",
-        "Tracker.cs", "TrackSyntax.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "ChildProcess.cs",
+        "Fixtures.cs", "Pools.cs", "FailureRecord.cs", "FailureRecord.State.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "RecordForm.cs", "RecordNode.cs", "RecordText.cs", "HttpExchange.cs",
+        "Tracker.cs", "TrackSyntax.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "EnvVarAttribute.cs", "RunParameters.cs", "ChildProcess.cs",
     ];
 
     public static readonly CSharpParseOptions ParseOptions = new CSharpParseOptions(LanguageVersion.Latest)
@@ -78,23 +78,19 @@ internal static class GeneratorHarness
     /// <summary>The project directory.</summary>
     private sealed class Options : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values();
+        public override AnalyzerConfigOptions GlobalOptions { get; } = Values.Instance;
 
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Values.Empty;
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Values.Instance;
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Values.Empty;
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Values.Instance;
 
         private sealed class Values : AnalyzerConfigOptions
         {
-            public static readonly Values Empty = new();
+            public static readonly Values Instance = new();
 
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                value = key switch
-                {
-                    "build_property.ProjectDir" => "/repo/Tests/",
-                    _ => null,
-                };
+                value = key == "build_property.ProjectDir" ? "/repo/Tests/" : null;
                 return value is not null;
             }
         }

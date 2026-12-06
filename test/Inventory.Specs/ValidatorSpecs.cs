@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TestRun = Hardening.Reports.TestRun;
 
 namespace Inventory.Specs;
 

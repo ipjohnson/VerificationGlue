@@ -145,7 +145,7 @@ internal sealed record ComparedTolerance(int Index, string CompareType, string R
 /// <summary>The <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> calls of one source file. <see cref="ProjectDirectory"/> makes the reported paths relative.</summary>
 internal sealed record FileCalls(string FilePath, string ProjectDirectory, EquatableArray<CallModel> Calls);
 
-internal enum RedirectKind
+internal enum HelperKind
 {
     Static,
     Instance,
@@ -155,26 +155,28 @@ internal enum RedirectKind
 internal sealed record Parameter(string Type, string Name, string RefKind);
 
 /// <summary>
-/// A direct call from user source to a <c>[VerifyHelper]</c> method, which an interceptor replaces
-/// to add the line of the call to failures inside it.
+/// A direct call from user source of a <c>[VerifyHelper]</c> method, which an interceptor replaces
+/// to add the line of the call to failures inside the method.
 /// </summary>
 /// <param name="TypeArguments">The type arguments of a generic method, such as <c>&lt;global::System.Int32&gt;</c>, or an empty string.</param>
-/// <param name="Helper">The line the call adds to failures.</param>
-internal sealed record Redirect(
+/// <param name="MappedPath">The file a <c>#line</c> directive maps the call to, or the source file.</param>
+/// <param name="MappedLine">The 1-based line that failures inside the method add.</param>
+/// <param name="Access">How the interceptor reaches the method.</param>
+internal sealed record HelperCall(
     string FilePath,
     int Line,
     int Column,
     int LocationVersion,
     string LocationData,
-    RedirectKind Kind,
+    HelperKind Kind,
     string ContainingType,
     string Name,
     string? ReturnType,
     EquatableArray<Parameter> Parameters,
     string TypeArguments,
-    HelperCall Helper);
+    string MappedPath,
+    int MappedLine,
+    HelperAccess Access);
 
-/// <summary>The line of a <c>[VerifyHelper]</c> call, as <c>#line</c> maps it, and how the interceptor reaches the method.</summary>
-internal sealed record HelperCall(string MappedPath, int MappedLine, HelperAccess Access);
-
-internal sealed record FileRedirects(string FilePath, string ProjectDirectory, EquatableArray<Redirect> Redirects);
+/// <summary>The <c>[VerifyHelper]</c> calls of one source file. <see cref="ProjectDirectory"/> makes the reported paths relative.</summary>
+internal sealed record FileHelperCalls(string FilePath, string ProjectDirectory, EquatableArray<HelperCall> Calls);

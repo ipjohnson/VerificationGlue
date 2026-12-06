@@ -25,7 +25,7 @@ public class GeneratedCodeSpecs
     [VerifyTest]
     public void Interceptors_for_the_helper_sample(CancellationToken cancellationToken)
     {
-        var interceptors = Single(GenerateMessages("HelperMessages.cs", "Order.cs"), ".Redirects.g.cs");
+        var interceptors = Single(GenerateMessages("HelperMessages.cs", "Order.cs"), ".Helpers.g.cs");
 
         Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Interceptors_for_the_helper_sample), interceptors.GetText(cancellationToken).ToString());
     }
@@ -42,7 +42,7 @@ public class GeneratedCodeSpecs
     [Row("ThrowsExactly")]
     [Row("VerifyEquivalent")]
     [Row("CheckEquivalent")]
-    public void A_verify_helper_named_like_a_VerifySyntax_method_still_gets_a_redirect(string name, CancellationToken cancellationToken)
+    public void A_verify_helper_named_like_a_VerifySyntax_method_still_gets_an_interceptor(string name, CancellationToken cancellationToken)
     {
         var source = $$"""
             using VerificationGlue;
@@ -62,9 +62,10 @@ public class GeneratedCodeSpecs
 
         var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out _);
 
-        var redirects = Single(result, ".Redirects.g.cs").GetText(cancellationToken).ToString();
-        Assert.Contains($"Helpers.{name}(p0)", redirects);
-        Assert.Contains("VerifyHelperCall.Enter(", redirects);
+        var interceptors = Single(result, ".Helpers.g.cs").GetText(cancellationToken).ToString();
+        Assert.Contains($"global::Helpers.{name}(p0)", interceptors);
+        Assert.Contains("VerifyHelperCall.Enter(", interceptors);
+        Assert.DoesNotContain(result.GeneratedTrees, tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal));
     }
 
     private static Microsoft.CodeAnalysis.GeneratorDriverRunResult GenerateMessages(params string[] files)

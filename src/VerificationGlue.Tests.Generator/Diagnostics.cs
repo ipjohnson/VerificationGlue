@@ -172,6 +172,16 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0019.md");
 
+    public static readonly DiagnosticDescriptor OwnProcessMiddlewareNeverRuns = new(
+        id: "VGT0020",
+        title: "An [EnvVar] or IOwnProcessMiddleware attribute is on tests without [OwnProcess]",
+        messageFormat: "The [{0}] on {1} never runs, because no test it applies to has [OwnProcess]. It runs in the runner's process around the child process of a test with [OwnProcess].",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0020.md",
+        customTags: WellKnownDiagnosticTags.CompilationEnd);
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

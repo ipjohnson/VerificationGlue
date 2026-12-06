@@ -37,9 +37,16 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// <summary>The test, record file and attempt of this process when <c>--vg-child</c> makes it a child process, or null.</summary>
     private readonly ChildMode? _child;
     private readonly LeftRunningTasks _leftRunning = new();
+    /// <summary>The output for a coding agent, or null when the run detected none. A child process never has it.</summary>
+    private readonly AgentOutput? _agent;
+    /// <summary>The value of <c>--show-failure</c>, or null when it is not set.</summary>
+    private readonly string? _showFailure;
+    /// <summary>The JSON record of each failed attempt of a test whose last attempt has not been published, by test ID.</summary>
+    private readonly Dictionary<string, List<(IReadOnlyList<Exception> Failures, RecordNode Record)>> _failureRecords = new(StringComparer.Ordinal);
     private IReadOnlyList<TestDescriptor> _tests = [];
     /// <summary>Starts the child processes of the tests with <c>[OwnProcess]</c>, or is null when no test has it.</summary>
     private ChildProcesses? _processes;
+    private bool _ran;
 
     public TestFramework(
         TrxCapability trx,
@@ -48,7 +55,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         IOutputDevice? outputDevice = null,
         int maxParallel = 0,
         TestPartition? partition = null,
-        ChildMode? child = null)
+        ChildMode? child = null,
+        bool agent = false,
+        string? showFailure = null)
     {
         _trx = trx;
         _resultsDirectory = resultsDirectory;
@@ -57,6 +66,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         _maxParallel = maxParallel;
         _partition = partition;
         _child = child;
+        _agent = agent && child is null ? new AgentOutput() : null;
+        _showFailure = showFailure;
         _leftRunning.OnFailure = (uid, failure) => _ = DisplayAsync(
             $"{uid} failed after its result was published, in code that ran past its time limit. The test run summary does not count this failure.\n  " +
             $"{failure.GetType().Name}: {failure.Message}\n{failure.StackTrace}");
@@ -109,12 +120,17 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// </summary>
     public async Task<CreateTestSessionResult> CreateTestSessionAsync(CreateTestSessionContext context)
     {
+        if (_showFailure is { } uid)
+        {
+            ShowFailure(uid);
+        }
+
         var registered = _child is { } child
             ? TestRegistry.Tests.Where(child.Selects).ToArray()
             : await SelectPartitionAsync(TestRegistry.Tests);
         if (_child is null && registered.Any(test => test.OwnProcess))
         {
-            _processes = ChildProcesses.Snapshot(_resultsDirectory);
+            _processes = ChildProcesses.Snapshot(_resultsDirectory, TestRun.Parameters);
         }
 
         var expanded = TestLeases.Check(await RowExpansion.ExpandAsync(registered, context.CancellationToken), TestRegistry.CreateAssemblyAttributes);
@@ -157,8 +173,43 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     }
 
     /// <summary>
+    /// Prints the record of each failed attempt of the test with the ID <paramref name="uid"/> from the results
+    /// directory, in full, and ends the process: with exit code 0, or with 1 when the directory has no record of
+    /// the test. No test runs.
+    /// </summary>
+    private void ShowFailure(string uid)
+    {
+        IReadOnlyList<RecordNode>? records;
+        try
+        {
+            records = FailureFiles.Read(_resultsDirectory, uid);
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Console.Error.WriteLine($"The failure record of {uid} at {FailureFiles.PathOf(_resultsDirectory, uid)} cannot be read: {failure.Message}");
+            Console.Error.Flush();
+            Environment.Exit(1);
+            return;
+        }
+
+        if (records is null)
+        {
+            Console.Error.WriteLine(
+                $"No failure record of {uid} is at {FailureFiles.PathOf(_resultsDirectory, uid)}. " +
+                "The test passed or did not run in the last run, or that run had another --results-directory.");
+            Console.Error.Flush();
+            Environment.Exit(1);
+            return;
+        }
+
+        Console.Out.WriteLine(string.Join("\n\n", records.Select(record => RecordText.Write(record, lineLimit: null))));
+        Console.Out.Flush();
+        Environment.Exit(0);
+    }
+
+    /// <summary>
     /// Names the tests whose code ran past their time limit and has not stopped. It ends with the process.
-    /// Deletes the folder of the child processes' record files.
+    /// Deletes the folder of the child processes' record files. A run for a coding agent ends with its summary line.
     /// </summary>
     public async Task<CloseTestSessionResult> CloseTestSessionAsync(CloseTestSessionContext context)
     {
@@ -166,6 +217,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         if (_leftRunning.StillRunning() is { Count: > 0 } running)
         {
             await DisplayAsync("The code of these tests ran past their time limit and is still running. It ends with the process:\n  " + string.Join("\n  ", running));
+        }
+
+        if (_agent is not null && _ran && _outputDevice is not null)
+        {
+            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(_agent.Summary()), CancellationToken.None);
         }
 
         return new CloseTestSessionResult { IsSuccess = true };
@@ -220,6 +276,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// </summary>
     private async Task RunAsync(ExecuteRequestContext context, SessionUid session, TestDescriptor[] selected)
     {
+        _ran = true;
         using var console = TestConsole.Capture();
         var cancellationToken = context.CancellationToken;
         var runner = new TestRunner(selected, _resultsDirectory, _leftRunning, cancellationToken, _processes)
@@ -340,7 +397,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         }
 
         var (state, _, record) = Decide(test, outcome);
-        records.Result(StateName(state), outcome.Start, outcome.Duration, outcome.SkipReason, record, (state as TimeoutTestNodeStateProperty)?.Timeout, outcome.Failures);
+        var failureRecord = record is null ? null : FailureRecord.Json(test, outcome.Failures, outcome.Record, superseded: false);
+        records.Result(StateName(state), outcome.Start, outcome.Duration, outcome.SkipReason, record, (state as TimeoutTestNodeStateProperty)?.Timeout, outcome.Failures, failureRecord);
         foreach (var scopeFailure in await runner.DisposeAsync())
         {
             records.Scope(scopeFailure.Scope.Kind == TestScopeKind.Class ? "class" : "assembly", scopeFailure.Scope.Uid, scopeFailure.Failures);
@@ -433,13 +491,100 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// <summary>
     /// Publishes the result of a test or of one of its attempts, with its state, timing and output. An
     /// attempt carries a <see cref="RetryAttemptProperty"/>, superseded when another attempt follows it.
+    /// The result of the last attempt carries the JSON file of the failure record when an attempt failed.
+    /// For a coding agent, a superseded attempt is not published, and a failed test is published with its
+    /// record and without its exception and output, so the terminal prints the record alone.
     /// </summary>
-    private Task PublishOutcome(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestOutcome outcome)
+    private async Task PublishOutcome(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestOutcome outcome)
     {
         var timing = new TimingProperty(new TimingInfo(outcome.Start, outcome.Start + outcome.Duration, outcome.Duration));
         var (state, failure, record) = Decide(test, outcome);
+        var failureFile = _child is null ? await SaveRecordAsync(test, outcome) : null;
         var attempt = outcome.Attempt > 0 ? new RetryAttemptProperty(outcome.Attempt, outcome.IsSuperseded) : null;
-        return Publish(context, session, test, state, failure, timing, outcome.Output, attempt, record);
+        if (_agent is not { } agent)
+        {
+            await Publish(context, session, test, state, failure, timing, outcome.Output, attempt, record, failureFile);
+            return;
+        }
+
+        if (outcome.IsSuperseded)
+        {
+            return;
+        }
+
+        if (agent.Count(test, outcome, state) is { } flaky && _outputDevice is not null)
+        {
+            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(flaky), CancellationToken.None);
+        }
+
+        await Publish(context, session, test, AgentOutput.WithoutException(state), failure, timing, outcome.Output, attempt, record, failureFile, terminalOutput: false);
+    }
+
+    /// <summary>
+    /// Keeps the JSON record of a failed attempt, and when <paramref name="outcome"/> is the test's last attempt,
+    /// writes the records of the test's failed attempts to its file and returns the file's path. A test with no
+    /// failed attempt gets no file, and the file of an earlier run is deleted.
+    /// </summary>
+    private async Task<string?> SaveRecordAsync(TestDescriptor test, TestOutcome outcome)
+    {
+        List<(IReadOnlyList<Exception> Failures, RecordNode Record)>? records;
+        lock (_failureRecords)
+        {
+            if (outcome.SkipReason is null && outcome.Failures.Count > 0)
+            {
+                if (!_failureRecords.TryGetValue(test.Uid, out records))
+                {
+                    records = [];
+                    _failureRecords[test.Uid] = records;
+                }
+
+                // A result whose last attempt skipped carries the failures of the attempt before it.
+                if (!records.Exists(entry => ReferenceEquals(entry.Failures, outcome.Failures)))
+                {
+                    records.Add((outcome.Failures, JsonRecord(test, outcome)));
+                }
+            }
+
+            if (outcome.IsSuperseded)
+            {
+                return null;
+            }
+
+            _failureRecords.Remove(test.Uid, out records);
+        }
+
+        try
+        {
+            if (records is null)
+            {
+                FailureFiles.Delete(_resultsDirectory, test.Uid);
+                return null;
+            }
+
+            return FailureFiles.Write(_resultsDirectory, test.Uid, records.Select(entry => entry.Record));
+        }
+        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+        {
+            await DisplayAsync($"The failure record of {test.Uid} was not written to {FailureFiles.PathOf(_resultsDirectory, test.Uid)}: {failure.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>The JSON record of a failed attempt. A child process wrote the record of a test that ran in it.</summary>
+    private static RecordNode JsonRecord(TestDescriptor test, TestOutcome outcome)
+    {
+        if (outcome.Child?.FailureRecord is not { } fromChild)
+        {
+            return FailureRecord.Json(test, outcome.Failures, outcome.Child is null ? outcome.Record : null, outcome.IsSuperseded);
+        }
+
+        if (outcome.IsSuperseded && fromChild["test"] is { } header && !header.IsTrue("superseded"))
+        {
+            var after = header.Members.FindIndex(member => member.Key == "maxAttempts");
+            header.Members.Insert(after + 1, new KeyValuePair<string, RecordNode>("superseded", RecordNode.Bool(true)));
+        }
+
+        return fromChild;
     }
 
     /// <summary>
@@ -503,6 +648,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             properties.Add(new TrxExceptionProperty(failure!.Message, failure.StackTrace));
         }
 
+        _agent?.CountScope();
         var kind = scope.Kind == TestScopeKind.Class ? "class" : "assembly";
         var node = new TestNode { Uid = scope.Uid + "#" + kind + "-scope", DisplayName = $"Disposing the {kind} scope {scope.Uid}", Properties = properties };
         await context.MessageBus.PublishAsync(this, new TestNodeUpdateMessage(session, node));
@@ -543,7 +689,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         TimingProperty? timing = null,
         TestOutput? testOutput = null,
         RetryAttemptProperty? attempt = null,
-        string? record = null)
+        string? record = null,
+        string? failureFile = null,
+        bool terminalOutput = true)
     {
         var output = testOutput?.Text;
         var error = testOutput?.Error;
@@ -575,12 +723,12 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             properties.Add(attempt);
         }
 
-        if (!string.IsNullOrEmpty(output))
+        if (terminalOutput && !string.IsNullOrEmpty(output))
         {
             properties.Add(new StandardOutputProperty(output));
         }
 
-        if (!string.IsNullOrEmpty(error))
+        if (terminalOutput && !string.IsNullOrEmpty(error))
         {
             properties.Add(new StandardErrorProperty(error));
         }
@@ -588,6 +736,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         foreach (var file in testOutput?.Files ?? [])
         {
             properties.Add(new FileArtifactProperty(new FileInfo(file.Path), Path.GetFileName(file.Path), file.Description));
+        }
+
+        if (failureFile is not null)
+        {
+            properties.Add(new FileArtifactProperty(new FileInfo(failureFile), Path.GetFileName(failureFile), "The failure record of each failed attempt"));
         }
 
         if (_trx.IsEnabled)

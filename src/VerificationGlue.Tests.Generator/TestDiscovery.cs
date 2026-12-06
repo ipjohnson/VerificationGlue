@@ -1023,11 +1023,15 @@ internal static class TestDiscovery
             method.TypeArguments.Select(names.Write).ToArray(),
             method.TypeArguments.Select(DisplayTypeName).ToArray(),
             SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition(),
-            method.GetAttributes().Concat(ClassAttributes(type))
-                .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.OwnProcessAttribute));
+            OwnProcess(method, type));
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }
+
+    /// <summary>True when <c>[OwnProcess]</c> is on <paramref name="method"/>, on <paramref name="type"/> or on a base class that <paramref name="type"/> inherits it from.</summary>
+    public static bool OwnProcess(IMethodSymbol method, INamedTypeSymbol type) =>
+        method.GetAttributes().Concat(ClassAttributes(type))
+            .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.OwnProcessAttribute);
 
     /// <summary>
     /// The schedule group of <paramref name="method"/> from the narrowest <c>[ScheduleGroup]</c>: the

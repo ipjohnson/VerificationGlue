@@ -92,11 +92,7 @@ internal static class GeneratorHarness
 
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                value = key switch
-                {
-                    VerificationGlueGenerator.ProjectDirectoryProperty => projectDirectory,
-                    _ => null,
-                };
+                value = key == VerificationGlueGenerator.ProjectDirectoryProperty ? projectDirectory : null;
                 return value is not null;
             }
         }

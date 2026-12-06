@@ -13,7 +13,10 @@ internal static class Registrations
     // runs. Each loaded assembly keeps its context here until the assembly itself is collected.
     private static readonly ConditionalWeakTable<System.Reflection.Assembly, AssemblyLoadContext> Contexts = new();
 
-    /// <summary>The emitted tests by ID, each as a function that runs it through the runner and returns its failures.</summary>
+    /// <summary>
+    /// The emitted tests by ID, each as a function that runs it through the runner and returns its
+    /// failures.
+    /// </summary>
     public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(string source, params IIncrementalGenerator[] generators) =>
         Load(source, [], generators);
 
@@ -27,7 +30,7 @@ internal static class Registrations
         IReadOnlyList<Library> libraries,
         IReadOnlyList<MetadataReference> references,
         params IIncrementalGenerator[] generators) =>
-        Tests(Compile(sources,generators, libraries, references));
+        Tests(Compile(sources, generators, libraries, references));
 
     /// <summary>The same, with each test's output as well as its failures.</summary>
     public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>> LoadOutcomes(
@@ -35,12 +38,12 @@ internal static class Registrations
         IReadOnlyList<Library> libraries,
         IReadOnlyList<MetadataReference> references,
         params IIncrementalGenerator[] generators) =>
-        Outcomes(Compile(sources,generators, libraries, references));
+        Outcomes(Compile(sources, generators, libraries, references));
 
     /// <summary>The emitted tests of <paramref name="source"/> by ID, each as a function that runs it and returns its failures and its skip reason.</summary>
     public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string? SkipReason)>>> LoadSkips(string source)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         var runnerType = assembly.GetType("VerificationGlue.Tests.TestRunner", throwOnError: true)!;
         var descriptors = Expand(assembly);
@@ -105,12 +108,12 @@ internal static class Registrations
 
     /// <summary>The assembly compiled from <paramref name="source"/> with the test generator, loaded and not run.</summary>
     public static System.Reflection.Assembly Assembly(string source) =>
-        Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
 
     /// <summary>The ID and display name of each emitted test, in registration order.</summary>
     public static (string Uid, string DisplayName)[] Names(string source)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (string)descriptorType.GetProperty("DisplayName")!.GetValue(descriptor)!))
@@ -120,7 +123,7 @@ internal static class Registrations
     /// <summary>The ID of each emitted test and its traits, each as <c>Name=Value</c> and joined with <c>", "</c>, in registration order.</summary>
     public static (string Uid, string Traits)[] Traits(string source)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => (
@@ -132,7 +135,7 @@ internal static class Registrations
     /// <summary>The ID of each emitted test and its <c>IsExplicit</c>, in registration order.</summary>
     public static (string Uid, bool IsExplicit)[] Explicit(string source)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (bool)descriptorType.GetProperty("IsExplicit")!.GetValue(descriptor)!))
@@ -142,7 +145,7 @@ internal static class Registrations
     /// <summary>The ID of each emitted test and its <c>OwnProcess</c>, in registration order.</summary>
     public static (string Uid, bool OwnProcess)[] OwnProcess(string source)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (bool)descriptorType.GetProperty("OwnProcess")!.GetValue(descriptor)!))
@@ -152,7 +155,7 @@ internal static class Registrations
     /// <summary>The ID of each emitted test with its <c>TimeLimit</c> and <c>TimeLimitSource</c>, in registration order.</summary>
     public static (string Uid, int TimeLimit, string Source)[] TimeLimits(string source)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => (
@@ -165,7 +168,7 @@ internal static class Registrations
     /// <summary>The ID of each emitted test with its <c>Retry</c>, <c>RetryDelay</c> and <c>Repeat</c>, in registration order.</summary>
     public static (string Uid, int Retry, int RetryDelay, int Repeat)[] Attempts(string source)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)],[new TestGenerator()], [], []);
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         return Expand(assembly)
             .Select(descriptor => (

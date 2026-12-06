@@ -166,12 +166,12 @@ public class HelperSpecs
     public void A_private_helper_is_called_through_an_unsafe_accessor()
     {
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
-        var redirects = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Redirects.g.cs", StringComparison.Ordinal)).ToString();
+        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Helpers.g.cs", StringComparison.Ordinal)).ToString();
 
-        Assert.Contains("UnsafeAccessorKind.StaticMethod, Name = \"CheckTotal\"", redirects);
-        Assert.Contains("UnsafeAccessorKind.Method, Name = \"CheckOwnTotal\"", redirects);
-        Assert.Contains("global::Sample.HelperCases.CheckSame<int>(p0, p1)", redirects);
-        Assert.DoesNotContain("Name = \"CheckCount\"", redirects);
+        Assert.Contains("UnsafeAccessorKind.StaticMethod, Name = \"CheckTotal\"", interceptors);
+        Assert.Contains("UnsafeAccessorKind.Method, Name = \"CheckOwnTotal\"", interceptors);
+        Assert.Contains("global::Sample.HelperCases.CheckSame<int>(p0, p1)", interceptors);
+        Assert.DoesNotContain("Name = \"CheckCount\"", interceptors);
     }
 
     /// <summary>

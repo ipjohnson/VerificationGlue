@@ -147,7 +147,8 @@ public class RowSourceSpecs
                 """
                 [VerifyTest] [RowSource(nameof(Quantities))] [RowSource(nameof(Pairs))] [RowSource(nameof(Later))] [Row(5, "e")]
                 public void Labels(int qty, string label = "none") { qty.Should().BePositive(); label.Should().NotBeEmpty(); }
-                """),            new TestGenerator());
+                """),
+            new TestGenerator());
 
         const string Labels = "Shop.OrderTests.Labels(System.Int32,System.String)";
         Assert.Equal(
@@ -216,7 +217,8 @@ public class RowSourceSpecs
                     [RowSource(nameof(OrderCases.Inherited), MemberType = typeof(OrderCases))] [RowSource(nameof(Cases<int>.Defaults), MemberType = typeof(Cases<int>))]
                     public void Bills(int qty, string item = "box") { qty.Should().BeGreaterThanOrEqualTo(0); item.Should().HaveLength(3); }
                 }
-                """,            new TestGenerator());
+                """,
+            new TestGenerator());
 
         const string Adds = "Shop.CartTests.Adds(System.Int32,System.String)";
         const string Bills = "Shop.InvoiceTests.Bills(System.Int32,System.String)";
@@ -258,7 +260,8 @@ public class RowSourceSpecs
                     [RowSource(nameof(OrderCases.Priced), 2, "gift", 3, MemberType = typeof(OrderCases))]
                     public void Prices(decimal price, string label) { price.Should().BePositive(); label.Should().NotBeEmpty(); }
                 }
-                """,            new TestGenerator());
+                """,
+            new TestGenerator());
 
         const string Counts = "Shop.OrderTests.Counts(System.Int32)";
         const string Prices = "Shop.OrderTests.Prices(System.Decimal,System.String)";
@@ -290,7 +293,8 @@ public class RowSourceSpecs
                     [VerifyTest] [RowSource(nameof(OrderCases.Offline), "the list is offline", MemberType = typeof(OrderCases))]
                     public void Counts(int qty) => qty.Should().BePositive();
                 }
-                """,            new TestGenerator());
+                """,
+            new TestGenerator());
 
         var test = Assert.Single(tests);
         Assert.Equal("Shop.OrderTests.Counts(System.Int32)", test.Key);
@@ -327,7 +331,8 @@ public class RowSourceSpecs
                 [VerifyTest] [RowSource(nameof(Catalog.Rows.Sizes), 2, MemberType = typeof(Catalog.Rows))]
                 public void Counts(int qty) => qty.Should().BePositive();
             }
-            """,            [library],
+            """,
+            [library],
             new TestGenerator());
 
         Assert.Equal(["Shop.OrderTests.Counts(System.Int32)#row(System.Int32:1)", "Shop.OrderTests.Counts(System.Int32)#row(System.Int32:2)"], tests.Keys);
