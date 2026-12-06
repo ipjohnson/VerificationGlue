@@ -48,7 +48,7 @@ The build writes the `llms.txt` of each package from files under `src/<Package>/
 
 To add a rule or a doc link, add a new file under `rules/` or `docs/`. It holds exactly one line that starts with `- `. `NNN` is three digits that order the bullets, and the slug names the feature, such as `290-own-process.md`. Pick a number between its neighbours, such as `295`, so the change touches no file that another pull request edits. To change a rule, edit its file.
 
-`eng/LlmsTxt.targets` writes the result to `obj/<Configuration>/llms.txt` of the project during the build and before pack. `test/Docs.Specs/LlmsFragmentSpecs.cs` fails when a fragment is not a single bullet line, when its name has no three-digit prefix, or when a `src/<Package>/llms.txt` is tracked. The `llms.txt` at the repository root is hand-written and stays checked in.
+`eng/LlmsTxt.targets` writes the result to `obj/<Configuration>/llms.txt` of the project during the build and before pack. `test/Docs.Specs/LlmsFragmentSpecs.cs` fails when a fragment is not a single bullet line, when its name has no three-digit prefix, or when a `src/<Package>/llms.txt` is tracked. The `llms.txt` at the repository root is hand-written and stays checked in. lychee reads no relative link from a `.txt` file, so the same spec fails when a link in the root `llms.txt` names no file or folder of the repository.
 
 ## Links and style
 

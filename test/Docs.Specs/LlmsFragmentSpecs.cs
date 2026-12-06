@@ -5,10 +5,13 @@ namespace Docs.Specs;
 /// <summary>
 /// The build writes each package's llms.txt from <c>src/&lt;Package&gt;/llms/header.md</c> and one file for each bullet
 /// under <c>llms/rules</c> and <c>llms/docs</c>, as <c>eng/LlmsTxt.targets</c> does. These specs check the fragment
-/// files and that no generated llms.txt under src is tracked.
+/// files, that no generated llms.txt under src is tracked, and that each link of the hand-written root llms.txt
+/// names a file or folder of the repository.
 /// </summary>
 public partial class LlmsFragmentSpecs
 {
+    private const string GitHubMain = "https://github.com/ipjohnson/VerificationGlue/blob/main/";
+
     private static readonly string SourceDirectory = Path.Combine(RepositoryRoot.Path, "src");
 
     [VerifyTest]
@@ -82,6 +85,55 @@ public partial class LlmsFragmentSpecs
         Assert.True(File.Exists(Path.Combine(RepositoryRoot.Path, "llms.txt")), "The root llms.txt is hand-written for readers on GitHub.");
     }
 
+    /// <summary>lychee reads no relative link from a .txt file, so eng/check-docs.sh does not cover the root llms.txt.</summary>
+    [VerifyTest]
+    public void Each_link_of_the_root_llms_txt_names_a_file_or_folder_of_the_repository()
+    {
+        var text = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "llms.txt"));
+
+        Assert.Empty(DeadLinks(text));
+        Assert.Contains(LinkTargets(text), target => target == "src/VerificationGlue/README.md");
+    }
+
+    [VerifyTest]
+    [Row("- [A](src/VerificationGlue/README.md): text.")]
+    [Row("- [A](src/VerificationGlue/llms): text.")]
+    [Row("- [A](docs/writing-docs.md#links-and-style)")]
+    [Row("- [A](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/writing-docs.md)")]
+    [Row("- [A](https://example.com/not-checked.md)")]
+    public void A_live_link_passes(string text)
+    {
+        Assert.Empty(DeadLinks(text));
+    }
+
+    [VerifyTest]
+    [Row("- [A](src/VerificationGlue/llms.txt): text.", "src/VerificationGlue/llms.txt")]
+    [Row("- [A](docs/no-such-page.md#anchor)", "docs/no-such-page.md#anchor")]
+    [Row("- [A](https://github.com/ipjohnson/VerificationGlue/blob/main/src/VerificationGlue.Tests/llms.txt)", "https://github.com/ipjohnson/VerificationGlue/blob/main/src/VerificationGlue.Tests/llms.txt")]
+    public void A_dead_link_fails(string text, string target)
+    {
+        Assert.Contains(DeadLinks(text), dead => dead == target);
+    }
+
+    internal static IReadOnlyList<string> DeadLinks(string text) =>
+        LinkTargets(text)
+            .Where(target =>
+            {
+                var path = target.StartsWith(GitHubMain, StringComparison.Ordinal) ? target[GitHubMain.Length..] : target;
+                if (path.Contains("://", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+
+                var anchor = path.IndexOf('#', StringComparison.Ordinal);
+                path = Path.Combine(RepositoryRoot.Path, anchor < 0 ? path : path[..anchor]);
+                return !File.Exists(path) && !Directory.Exists(path);
+            })
+            .ToList();
+
+    private static IEnumerable<string> LinkTargets(string text) =>
+        MarkdownLink().Matches(text).Select(match => match.Groups[1].Value);
+
     internal static IReadOnlyList<string> Problems(string fragment, string text)
     {
         var problems = new List<string>();
@@ -128,4 +180,7 @@ public partial class LlmsFragmentSpecs
 
     [GeneratedRegex(@"^[0-9]{3}-")]
     private static partial Regex OrderPrefix();
+
+    [GeneratedRegex(@"\]\(([^)\s]+)\)")]
+    private static partial Regex MarkdownLink();
 }
