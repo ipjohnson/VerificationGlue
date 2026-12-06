@@ -186,7 +186,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator("VerifyEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalent("VerifyEquivalent", actual, expected, null, actualExpression, expectedExpression, file, line);
 
     /// <summary>
     /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
@@ -212,7 +212,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator("VerifyEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalent("VerifyEquivalent", actual, expected, options, actualExpression, expectedExpression, file, line);
 
     /// <summary>
     /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="actual"/> is
@@ -234,7 +234,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator("CheckEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalent("CheckEquivalent", actual, expected, null, actualExpression, expectedExpression, file, line);
 
     /// <summary>
     /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="actual"/> is
@@ -259,7 +259,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator("CheckEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalent("CheckEquivalent", actual, expected, options, actualExpression, expectedExpression, file, line);
 
     // The two-type overloads take their values as in parameters. When both values have the same
     // type, both overloads take them with an identity conversion, and a by-value parameter beats an
@@ -298,7 +298,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator<object?>("VerifyEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalentPair("VerifyEquivalent", actual, expected, null, actualExpression, expectedExpression, file, line);
 
     /// <summary>
     /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
@@ -328,7 +328,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator<object?>("VerifyEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalentPair("VerifyEquivalent", actual, expected, options, actualExpression, expectedExpression, file, line);
 
     /// <summary>
     /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="actual"/> is
@@ -356,7 +356,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator<object?>("CheckEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalentPair("CheckEquivalent", actual, expected, null, actualExpression, expectedExpression, file, line);
 
     /// <summary>
     /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="actual"/> is
@@ -386,7 +386,7 @@ public static class VerifySyntax
         [CallerArgumentExpression(nameof(expected))] string? expectedExpression = null,
         [CallerFilePath] string? file = null,
         [CallerLineNumber] int line = 0) =>
-        VerifyFailure.EquivalentWithoutGenerator<object?>("CheckEquivalent", actual, expected, actualExpression, expectedExpression, file, line);
+        VerifyFailure.CompareEquivalentPair("CheckEquivalent", actual, expected, options, actualExpression, expectedExpression, file, line);
 
     /// <summary>
     /// Compares <paramref name="actual"/> with the reviewed file
