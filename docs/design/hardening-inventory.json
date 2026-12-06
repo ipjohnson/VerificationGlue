@@ -2,11 +2,10 @@
   "baseline": "b28d1d6fcc103afd8687b9d860ef16ee77c9a0fd",
   "allowGaps": false,
   "areas": [
-    { "prefix": "VERIFY", "name": "Verify, messages and the assertion analyzers" },
-    { "prefix": "CHECK", "name": "Check" },
+    { "prefix": "VERIFY", "name": "Checks, messages and diagnostic pages" },
+    { "prefix": "CHECK", "name": "Soft checks" },
     { "prefix": "SCOPE", "name": "VerifyScope" },
     { "prefix": "THROWS", "name": "Throws and ThrowsAsync" },
-    { "prefix": "REWRITE", "name": "Because and WithMessage on a Verify result" },
     { "prefix": "MOCK", "name": "Mock behavior" },
     { "prefix": "SHAPE", "name": "Mock shapes and the shape sweep" },
     { "prefix": "PARAM", "name": "Test parameter resolution" },
@@ -16,13 +15,6 @@
     { "prefix": "MIX", "name": "Higher-order interactions" }
   ],
   "decisions": [
-    {
-      "id": "CD-01",
-      "question": "What a failure message shows, and which exception surfaces, when formatting an interpolated message hole throws or changes state.",
-      "proposedOwner": "verification-glue.md",
-      "approved": true,
-      "scenarios": ["VERIFY-014"]
-    },
     {
       "id": "CD-02",
       "question": "Which setup wins when typed and NSubstitute-style setups, or overlapping matchers, configure the same call.",
@@ -60,7 +52,7 @@
     },
     {
       "id": "CD-07",
-      "question": "How a scope collects Check failures from child tasks that run in parallel, and in what order it reports them.",
+      "question": "How a scope collects check failures from child tasks that run in parallel, and in what order it reports them.",
       "proposedOwner": "verification-glue.md",
       "approved": true,
       "scenarios": ["SCOPE-007"]
@@ -90,12 +82,12 @@
   "scenarios": [
     {
       "id": "VERIFY-001",
-      "contract": "Verify returns without effect when the condition is true.",
-      "source": "docs/guide/getting-started-verify.md#write-checks",
+      "contract": "A passing check returns without effect.",
+      "source": "docs/guide/fluent-checks.md",
       "support": "supported",
       "dimensions": ["framework: xunit, NUnit, MSTest, TUnit"],
       "evidence": [
-        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Verify_passes_when_the_condition_holds",
+        "test/VerificationGlue.Specs/FluentCheckSpecs.cs#FluentCheckSpecs.The_checks_of_any_type_pass",
         "samples/VerifyInXunit/OrderTests.cs#OrderTests.Checkout_reports_an_empty_cart",
         "samples/VerifyInNUnit",
         "samples/VerifyInMSTest",
@@ -104,81 +96,25 @@
     },
     {
       "id": "VERIFY-002",
-      "contract": "Without the generator, a false condition throws VerifyException with 'Verify failed: ' and the condition's source text, no shape line, and the file name and line that the compiler passes, also under Native AOT.",
-      "source": "docs/guide/getting-started-verify.md#without-the-generator",
+      "contract": "Without the generator, a failed check throws VerifyException whose message gives the check's text, the file name and line that the compiler passes, and the actual and expected values, also under Native AOT.",
+      "source": "docs/guide/fluent-checks.md",
       "support": "supported",
       "dimensions": ["execution path: generator absent", "runtime: JIT, Native AOT"],
       "constraints": "Native AOT is checked on linux-x64 only, in the build job.",
       "evidence": [
-        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Verify_reports_the_source_text_and_the_file_name_and_line",
+        "test/VerificationGlue.Specs/FluentCheckSpecs.cs#FluentCheckSpecs.A_failed_check_gives_the_check_section_as_its_message",
         "eng/pack-and-consume.sh",
         "samples/VerifyAotWithoutGenerator/Program.cs"
       ]
     },
     {
       "id": "VERIFY-003",
-      "contract": "With the generator, a call gets no interceptor, and its failure gives the condition's source text, the file name and the line that the compiler passes.",
-      "source": "docs/guide/getting-started-verify.md#read-a-failure",
+      "contract": "With the generator, a check gets no generated code, and its failure gives the check's text and the file name and line that the compiler passes.",
+      "source": "docs/guide/fluent-checks.md",
       "support": "supported",
-      "dimensions": ["expression shape: each row of the table of replaced shapes", "execution path: library method with the generator"],
+      "dimensions": ["execution path: library method with the generator"],
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Each_call_reports_its_text_file_and_line",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.No_call_gets_an_interceptor",
-        "test/VerificationGlue.Generator.Specs/GeneratedCodeSpecs.cs#GeneratedCodeSpecs.No_interceptor_for_the_xunit_sample",
         "samples/VerifyInXunit/OrderTests.cs#OrderTests.A_failure_names_the_text_file_and_line"
-      ]
-    },
-    {
-      "id": "VERIFY-004",
-      "contract": "A call written on several lines reports the line where it starts, and an operand written on several lines is shown as written.",
-      "source": "docs/guide/getting-started-verify.md#read-a-failure",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.A_multi_line_call_reports_the_line_where_it_starts",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.An_operand_on_several_lines_is_shown_as_written"
-      ]
-    },
-    {
-      "id": "VERIFY-005",
-      "contract": "A passing call neither throws nor formats its message, and the holes of an interpolated message run only when the condition is false.",
-      "source": "docs/guide/getting-started-verify.md#write-checks",
-      "support": "supported",
-      "dimensions": ["outcome: pass, failure", "execution path: generator absent, library method with the generator"],
-      "evidence": [
-        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Message_holes_run_only_on_failure",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Passing_calls_do_not_throw_or_format_the_message"
-      ]
-    },
-    {
-      "id": "VERIFY-006",
-      "contract": "An interpolated message appears in the failure before the file and line.",
-      "source": "docs/design/fluent-checks.md#what-verifycondition-keeps",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Each_call_reports_its_text_file_and_line",
-        "test/Docs.Specs/MessagePageSpecs.cs#MessagePageSpecs.Every_message_on_the_page_matches_a_fresh_run"
-      ]
-    },
-    {
-      "id": "VERIFY-007",
-      "contract": "A method of another type named Verify is neither intercepted nor analyzed.",
-      "source": "docs/guide/getting-started-verify.md#write-checks",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.A_method_of_another_type_named_Verify_is_not_intercepted",
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.Another_method_named_Verify_reports_nothing"
-      ]
-    },
-    {
-      "id": "VERIFY-008",
-      "contract": "Verify keeps C# evaluation: each part of the condition runs once, in order, with short-circuiting, and an exception from the condition propagates unchanged.",
-      "source": "docs/design/hardening.md#assertion-conformance",
-      "support": "supported",
-      "dimensions": ["expression shape", "values", "effects", "placement", "outcome: pass, failure, expression exception, cancellation"],
-      "constraints": "The fixed-seed run compiles the cases with the generator and compares each form with plain C#.",
-      "evidence": [
-        "test/Hardening.Specs/GeneratedExpressionSpecs.cs#GeneratedExpressionSpecs.A_fixed_seed_run_keeps_plain_CSharp_behavior",
-        "test/Hardening.Specs/RegressionSpecs.cs#RegressionSpecs.A_regression_case_keeps_plain_CSharp_behavior"
       ]
     },
     {
@@ -201,43 +137,9 @@
       "evidence": ["eng/pack-and-consume.sh", "samples/VerifyAot"]
     },
     {
-      "id": "VERIFY-011",
-      "contract": "VG0002 warns about a condition that has only literals, and VG0003 about a condition with a side effect. Plain conditions and constant conditions that read a named constant report nothing.",
-      "source": "docs/guide/getting-started-verify.md#build-warnings",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0002_reports_a_condition_of_literals",
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.A_constant_condition_that_reads_a_named_constant_reports_nothing",
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0003_reports_a_side_effect",
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.Plain_conditions_report_nothing"
-      ]
-    },
-    {
-      "id": "VERIFY-012",
-      "contract": "VG0004 warns about an exact == or != comparison of float or double values, with a code fix that compares the difference with a tolerance.",
-      "source": "docs/diagnostics/VG0004.md",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0004_reports_an_exact_floating_point_comparison",
-        "test/VerificationGlue.Generator.Specs/ToleranceCodeFixSpecs.cs#ToleranceCodeFixSpecs.The_fix_for_VG0004_compares_the_difference_with_a_tolerance"
-      ]
-    },
-    {
-      "id": "VERIFY-014",
-      "contract": "An interpolated message hole whose value throws while it is formatted does not hide the assertion failure. The hole shows a placeholder that names the formatting exception's type. A hole expression that throws surfaces its own exception, because C# evaluates it at the call site.",
-      "source": "docs/design/verification-glue.md#surface",
-      "support": "supported",
-      "decision": "CD-01",
-      "dimensions": ["execution path: generator absent", "hole: plain, alignment, format, alignment and format"],
-      "evidence": [
-        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.A_message_hole_whose_formatting_throws_shows_a_placeholder",
-        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.A_message_hole_whose_expression_throws_surfaces_its_own_exception"
-      ]
-    },
-    {
       "id": "VERIFY-015",
       "contract": "Every diagnostic has a page with the standard sections, and each descriptor links to it.",
-      "source": "docs/guide/getting-started-verify.md#build-warnings",
+      "source": "docs/guide/getting-started-verify.md",
       "support": "supported",
       "evidence": [
         "test/Docs.Specs/DiagnosticPageSpecs.cs#DiagnosticPageSpecs.Every_descriptor_has_a_page",
@@ -248,51 +150,26 @@
       ]
     },
     {
-      "id": "CHECK-001",
-      "contract": "A failed Check records the failure in the current scope and lets the code after it run.",
-      "source": "docs/design/fluent-checks.md#soft-checks-in-a-scope",
-      "support": "supported",
-      "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_lets_the_code_after_it_run"]
-    },
-    {
-      "id": "CHECK-002",
-      "contract": "When the scope ends, it throws one VerifyException that gives the count and lists every failed Check in order.",
-      "source": "docs/guide/check.md#a-failed-check-records-its-failure-and-the-test-goes-on",
-      "support": "supported",
-      "evidence": [
-        "test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_failures_are_reported_together_when_the_scope_ends",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.A_check_in_a_scope_is_reported_when_the_scope_ends",
-        "test/Docs.Specs/MessagePageSpecs.cs#MessagePageSpecs.Every_message_on_the_page_matches_a_fresh_run"
-      ]
-    },
-    {
-      "id": "CHECK-003",
-      "contract": "With no open scope, Check throws at once, as Verify does.",
-      "source": "docs/design/fluent-checks.md#soft-checks-in-a-scope",
-      "support": "supported",
-      "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Check_with_no_scope_throws_like_Verify"]
-    },
-    {
       "id": "CHECK-004",
-      "contract": "A Check in a static constructor, a finalizer or a module initializer runs where no scope can be open.",
+      "contract": "A CheckEquivalent in a static constructor, a finalizer or a module initializer runs where no scope can be open.",
       "source": "docs/diagnostics/VG0007.md",
       "support": "unsupported",
-      "outcome": { "kind": "diagnostic", "detail": "VG0007 warns at the call. At run time Check throws at once, as with no scope." },
+      "outcome": { "kind": "diagnostic", "detail": "VG0007 warns at the call. At run time CheckEquivalent throws at once, as with no scope." },
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0007_reports_Check_where_no_scope_can_be_open",
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0007_does_not_report_Check_in_a_method"
+        "test/VerificationGlue.Generator.Specs/CheckScopeAnalyzerSpecs.cs#CheckScopeAnalyzerSpecs.VG0007_reports_CheckEquivalent_where_no_scope_can_be_open",
+        "test/VerificationGlue.Generator.Specs/CheckScopeAnalyzerSpecs.cs#CheckScopeAnalyzerSpecs.VG0007_does_not_report_CheckEquivalent_in_a_method"
       ]
     },
     {
       "id": "CHECK-006",
-      "contract": "In VerificationGlue.Tests, Check needs no setup, and its failures are reported with the test that made them.",
+      "contract": "In VerificationGlue.Tests, a fluent check records its failure in the test's scope with no setup, and its failures are reported with the test that made them.",
       "source": "docs/guide/check.md#open-a-scope",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Tests.Specs/ContainerSpecs.cs#ContainerSpecs.Check_failures_are_reported_with_their_own_test"]
     },
     {
       "id": "CHECK-007",
-      "contract": "Check with VerifyScope.Begin() works the same in xunit, NUnit, MSTest and TUnit.",
+      "contract": "A fluent check inside VerifyScope.Begin() works the same in xunit, NUnit, MSTest and TUnit.",
       "source": "docs/guide/check.md#open-a-scope",
       "support": "supported",
       "dimensions": ["framework: xunit, NUnit, MSTest, TUnit"],
@@ -320,7 +197,7 @@
     },
     {
       "id": "SCOPE-003",
-      "contract": "The scope flows with async and await, so a Check in an awaited method reports to the caller's scope.",
+      "contract": "The scope flows with async and await, so a fluent check in an awaited method reports to the caller's scope.",
       "source": "docs/guide/check.md#open-a-scope",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.A_check_in_an_awaited_method_reports_to_the_scope"]
@@ -334,10 +211,10 @@
     },
     {
       "id": "SCOPE-005",
-      "contract": "Verify inside a scope still throws at the first failure.",
+      "contract": "Single, Is, IsExactly and NotNull inside a scope still throw at the first failure and record nothing in the scope.",
       "source": "docs/guide/check.md#checks-that-give-a-value",
       "support": "supported",
-      "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Verify_still_throws_inside_a_scope"]
+      "evidence": ["test/VerificationGlue.Specs/VerifyScopeSpecs.cs#VerifyScopeSpecs.Single_Is_IsExactly_and_NotNull_throw_inside_a_scope_and_record_nothing"]
     },
     {
       "id": "SCOPE-006",
@@ -355,7 +232,7 @@
     },
     {
       "id": "SCOPE-007",
-      "contract": "Check failures from child tasks that run in parallel inside one scope are all reported. Their order is not part of the contract.",
+      "contract": "Fluent check failures from child tasks that run in parallel inside one scope are all reported. Their order is not part of the contract.",
       "source": "docs/guide/check.md#open-a-scope",
       "support": "supported",
       "decision": "CD-07",
@@ -454,24 +331,13 @@
     },
     {
       "id": "THROWS-006",
-      "contract": "A Throws or ThrowsAsync failure reports 'expected T' and what happened, with the file and line, and a type parameter T names the type at run time.",
-      "source": "docs/guide/messages.md#throws",
+      "contract": "A Throws or ThrowsAsync failure reports 'expected T' and what happened, with the file and line.",
+      "source": "docs/guide/messages.md",
       "support": "supported",
       "evidence": [
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.ThrowsAsync_reports_its_text_file_and_line",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Throws_with_a_type_parameter_names_the_type_at_run_time",
-        "test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs#DirectCallSpecs.Each_call_reports_its_text_file_and_line"
-      ]
-    },
-    {
-      "id": "REWRITE-010",
-      "contract": ".Because or .WithMessage on the result of Verify never runs.",
-      "source": "docs/diagnostics/VG0001.md",
-      "support": "unsupported",
-      "outcome": { "kind": "diagnostic", "detail": "VG0001 warns at the chained call. The failure message has no reason." },
-      "evidence": [
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0001_reports_Because_or_WithMessage_on_the_result_of_Verify",
-        "test/VerificationGlue.Generator.Specs/VerifyAnalyzerSpecs.cs#VerifyAnalyzerSpecs.VG0001_does_not_report_Because_on_a_stored_result"
+        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Throws_reports_no_exception",
+        "test/VerificationGlue.Specs/VerifySyntaxSpecs.cs#VerifySyntaxSpecs.Throws_reports_a_different_exception",
+        "test/Docs.Specs/MessagePageSpecs.cs#MessagePageSpecs.Every_message_on_the_page_matches_a_fresh_run"
       ]
     },
     {
@@ -766,7 +632,7 @@
     },
     {
       "id": "MOCK-028",
-      "contract": "Calls() counts the matching calls, and the text of the count lists up to 10 calls the member received.",
+      "contract": "Calls() counts the matching calls, and the count lists up to 10 calls the member received.",
       "source": "docs/guide/choose-a-setup-style.md#the-typed-surface",
       "support": "supported",
       "evidence": [
@@ -1569,7 +1435,7 @@
     },
     {
       "id": "LIFE-008",
-      "contract": "A failed Check or a cleanup failure fails a test that otherwise passed, and a later test starts with no failed checks.",
+      "contract": "A failed fluent check or a cleanup failure fails a test that otherwise passed, and a later test starts with no failed checks.",
       "source": "docs/guide/test-lifecycle.md#a-test-with-more-than-one-failure",
       "support": "supported",
       "evidence": [
@@ -1792,13 +1658,13 @@
     },
     {
       "id": "MIX-001",
-      "contract": "An awaited mock result inside a Verify condition with short-circuiting is called once, and skipped branches stay skipped.",
+      "contract": "An awaited mock result inside a checked condition with short-circuiting is called once, skipped branches stay skipped, and a failed check reports the awaited value without calling the member again.",
       "source": "docs/design/hardening.md#interaction-coverage",
       "support": "supported",
       "dimensions": ["operator: &&, ||, ?:", "result: Task<int> and ValueTask<int>", "outcome: pass and failure"],
       "evidence": [
-        "test/Hardening.Specs/Interactions/AwaitedMockResultSpecs.cs#AwaitedMockResultSpecs.A_passing_assertion_calls_the_awaited_member_once_and_skips_the_other_branch",
-        "test/Hardening.Specs/Interactions/AwaitedMockResultSpecs.cs#AwaitedMockResultSpecs.A_failing_assertion_names_the_condition_without_calling_the_member_again"
+        "test/Hardening.Specs/Interactions/AwaitedMockResultSpecs.cs#AwaitedMockResultSpecs.A_passing_check_calls_the_awaited_member_once_and_skips_the_other_branch",
+        "test/Hardening.Specs/Interactions/AwaitedMockResultSpecs.cs#AwaitedMockResultSpecs.A_failing_check_reports_the_awaited_value_without_calling_the_member_again"
       ]
     },
     {
@@ -1820,7 +1686,7 @@
     },
     {
       "id": "MIX-003",
-      "contract": "A failed Check, a throwing body and several cleanup failures all survive reporting, and cleanup completes.",
+      "contract": "A failed fluent check in the test's scope, a throwing body and several cleanup failures all survive reporting, and cleanup completes.",
       "source": "docs/design/hardening.md#interaction-coverage",
       "support": "supported",
       "evidence": ["test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs#LifecycleSpecs.Invocation_cleanup_and_check_failures_are_all_kept_in_order"]

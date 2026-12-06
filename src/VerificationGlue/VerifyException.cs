@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace VerificationGlue;
 
-/// <summary>Thrown when a <c>Verify</c>, <c>Throws</c> or <c>ThrowsAsync</c> call fails, and by <c>Fail</c>.</summary>
+/// <summary>Thrown when a fluent check or a <c>VerifySyntax</c> call such as <c>Throws</c> fails, and by <c>Fail</c>.</summary>
 public sealed class VerifyException : Exception, IAssertionException
 {
     /// <summary>Creates the exception with the failure message.</summary>

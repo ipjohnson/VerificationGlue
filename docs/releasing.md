@@ -52,4 +52,13 @@ A pull request with a breaking change adds an entry here. The next release copie
 
 ### Breaking changes
 
-- `Verify` and `Check` take a `bool` and no longer take a `Func<bool>`. `Verify(() => cond)` becomes `Verify(cond)`, and `Check(() => cond)` becomes `Check(cond)`. A call that passes a lambda fails to build with CS1660. The message of a failed `Verify(cond)` shows the same text as the lambda's body did, and in a method that tier 3 rewrites it also lists the values of the condition's parts.
+- `Verify` and `Check` are removed in every form, with tier 3. A call of either fails to build. Each becomes a fluent check from `using VerificationGlue.Fluent;`, which shows the actual value and the expected value with no generated code. [How a failure gets its values](guide/failure-values.md) explains what a failure shows.
+- `Verify(cond)` becomes the fluent check for the condition. `Verify(order.Total == 30)` becomes `order.Total.Should().Be(30)`, and `Verify(name.StartsWith("order"))` becomes `name.Should().StartWith("order")`. [What replaced the tier 2 shapes](guide/messages.md#what-replaced-the-tier-2-shapes) gives the check for each shape.
+- A condition with no fluent call becomes `Should().BeTrue()` on the condition. `Verify(order.Lines.All(line => line.Quantity > 0))` becomes `order.Lines.All(line => line.Quantity > 0).Should().BeTrue()`.
+- `Verify(cond, "message")` and `Verify(cond, $"message")` pass the message as the `because` argument. `Verify(order.Total == 30, "a refund restores the total")` becomes `order.Total.Should().Be(30, "a refund restores the total")`.
+- `Verify(() => cond)` and `Check(() => cond)` become the fluent check for `cond`, as `Verify(cond)` does.
+- `Check(cond)` becomes the fluent check inside a `VerifyScope`. `VerificationGlue.Tests` opens one for each attempt of a test. In another framework, `using var scope = VerifyScope.Begin();` opens one. `Check(order.Total == 30)` becomes `order.Total.Should().Be(30)`.
+- `VerifyResult` is removed with its `Because` and `WithMessage`. `Verify(order.Total == 40).Because("the discount applies")` becomes `order.Total.Should().Be(40, "the discount applies")`, and `.WithMessage("...")` becomes the same `because` argument.
+- `[Verify]`, `[VerifyRewrite]` and `[VerifiedCopy]` are removed, and the generator writes no `__Verified` copy. Remove `[Verify]` from each method. A type no longer needs `partial` for its checks. `[VerifyTest]` runs the test method itself.
+- The MSBuild properties `VerificationGlueRewrite` and `VerificationGlueTierSeverity` are no longer read. Remove them from the project.
+- The diagnostics VG0001, VG0002, VG0003, VG0004, VG0005, VG0006, VG0008 and VG0013 are removed, with the code fixes of VG0004 and VG0005. Remove their `.editorconfig` entries and pragmas. VG0004's tolerance check becomes `value.Should().BeApproximately(expected, precision)`. VG0007 now reports only `CheckEquivalent`.

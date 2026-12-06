@@ -71,7 +71,7 @@ internal static class GeneratorHarness
         }
 
         return compilation
-            .WithAnalyzers([new VerifyAnalyzer(), new EquivalenceAnalyzer(), new HelperAnalyzer()], new AnalyzerOptions([], new ProjectOptions(ProjectDirectory)))
+            .WithAnalyzers([new CheckScopeAnalyzer(), new EquivalenceAnalyzer(), new HelperAnalyzer()], new AnalyzerOptions([], new ProjectOptions(ProjectDirectory)))
             .GetAnalyzerDiagnosticsAsync().Result
             .OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start)
             .ToImmutableArray();

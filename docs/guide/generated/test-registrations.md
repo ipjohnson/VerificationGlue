@@ -20,7 +20,7 @@ Each descriptor holds:
 
 ## Example
 
-For `CartTests` in `samples/TestsGettingStarted/CartTests.cs`, with tier 3 on, the generator writes this file:
+For `CartTests` in `samples/TestsGettingStarted/CartTests.cs`, the generator writes this file:
 
 <!-- snippet: GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt -->
 <a id='snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt'></a>
@@ -170,4 +170,4 @@ namespace VerificationGlue.Tests.Generated
 
 The registration never names a generated mock class, because the mock generator writes those and this generator cannot see them. It calls `Mock.Of<IClock>()`, and the mock generator writes the mock for each `[Mock]` parameter. The runner creates one mock for both `clock` parameters, because they have the same type and no key. It registers that mock as an override before it builds the container, so the `OrderService` from the container receives it too. The `container:` argument calls `ShopBootstrap.BuildAsync`, because the class has `[Container<ShopBootstrap>]`.
 
-`test/VerificationGlue.Tests.Generator.Specs/GeneratedCodeSpecs.cs` checks that these snapshots match a fresh run of the generator. `RewriteSpecs.cs` next to it runs registrations with tier 3 on and off and checks which method each one calls.
+`test/VerificationGlue.Tests.Generator.Specs/GeneratedCodeSpecs.cs` checks that these snapshots match a fresh run of the generator.

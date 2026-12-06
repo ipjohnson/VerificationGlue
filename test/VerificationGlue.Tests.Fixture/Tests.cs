@@ -62,6 +62,13 @@ public partial class PassingTests
 public partial class FailingTests
 {
     [VerifyTest]
+    public void Fails_a_check()
+    {
+        var quantity = 2;
+        Total(quantity).Should().Be(5);
+    }
+
+    [VerifyTest]
     public void Throws() => throw new InvalidOperationException("The test threw.");
 
     [VerifyTest]
@@ -70,16 +77,6 @@ public partial class FailingTests
     [VerifyTest]
     [Throwing]
     public void Has_an_attribute_that_throws(TestContext context) => context.Attributes.Should().NotBeEmpty();
-}
-
-public class NotPartialTests
-{
-    [VerifyTest]
-    public void Fails_in_the_original()
-    {
-        var quantity = 2;
-        Verify(Total(quantity) == 5);
-    }
 
     private static int Total(int value) => value + 1;
 }

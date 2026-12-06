@@ -60,7 +60,7 @@ internal static class FluentFailure
         VerifyScope.Report(Create(site, call, subjectText, actual, expected, because, becauseArgs, null, null));
 
     /// <summary>The value as a failure shows it.</summary>
-    public static string Value<T>(T value) => VerifyFailureBuilder.Format(value);
+    public static string Value<T>(T value) => ValueFormat.Format(value);
 
     /// <summary>The type name and message of an exception, such as <c>FormatException: bad digit</c>.</summary>
     public static string Described(Exception exception) => VerifyFailure.TypeName(exception.GetType()) + ": " + exception.Message;

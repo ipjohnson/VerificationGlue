@@ -35,7 +35,7 @@
     {
       "id": "MUT-06",
       "kind": "Skip a cleanup stage",
-      "change": "The runner does not end a test's VerifyScope, so the test's Check failures are dropped.",
+      "change": "The runner does not end a test's VerifyScope, so the failures of the test's fluent checks are dropped.",
       "file": "src/VerificationGlue.Tests/TestRunner.cs",
       "find": "        try\n        {\n            checks.Dispose();\n        }\n        catch (VerifyException failure)\n        {\n            failures.Add(failure);\n        }\n\n",
       "replace": ""

@@ -1,13 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The harness of docs/design/hardening.md, steps 2, 3 and 5. It is not in VerificationGlue.slnx, so the
+    The harness of docs/design/hardening.md, steps 3 and 5. It is not in VerificationGlue.slnx, so the
     build job's `dotnet test` leaves it out. The hardening job in .github/workflows/ci.yml runs it.
   -->
   <!-- The hardening job writes a TRX report of each step, and test/Hardening.Reports builds the run report from them. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
-    <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
   </ItemGroup>
@@ -22,10 +21,7 @@
     <ProjectReference Include="../../src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
-  <!--
-    The step 5 interaction cases in Interactions/ run with the VerificationGlue generator, as the
-    VerificationGlue package adds it. The step 2 cases compile their own sources and do not use it.
-  -->
+  <!-- The project runs the VerificationGlue generator as the VerificationGlue package adds it. -->
   <Import Project="../../src/VerificationGlue/buildTransitive/VerificationGlue.props" />
   <ItemGroup>
     <ProjectReference Include="../../src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

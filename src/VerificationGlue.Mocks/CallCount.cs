@@ -7,8 +7,8 @@ namespace VerificationGlue.Mocks;
 
 /// <summary>
 /// The number of recorded calls that match a typed <c>Calls()</c> member, such as
-/// <c>calc.Calls().Add(1, 2)</c>. It compares with an <see cref="int"/>, so a check is a plain
-/// condition: <c>Verify(calc.Calls().Add(1, 2) == 1)</c>.
+/// <c>calc.Calls().Add(1, 2)</c>. It compares with an <see cref="int"/>, and a fluent check reads
+/// its <see cref="Count"/>: <c>calc.Calls().Add(1, 2).Count.Should().Be(1)</c>.
 /// </summary>
 /// <remarks>
 /// <see cref="ToString"/> gives the count and up to 10 of the calls the member received, so a

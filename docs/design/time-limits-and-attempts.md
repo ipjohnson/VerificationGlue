@@ -16,16 +16,16 @@ public partial class PaymentTests
     public async Task Authorises(PaymentClient client, CancellationToken cancellationToken)
     {
         var result = await client.AuthoriseAsync(100m, cancellationToken);
-        Verify(result.Approved);
+        result.Approved.Should().BeTrue();
     }
 
     [VerifyTest]
     [Retry(2)]
-    public async Task Reads_the_sandbox_rate(RateFeed feed) => Verify(await feed.RateAsync("GBP") > 0m);
+    public async Task Reads_the_sandbox_rate(RateFeed feed) => (await feed.RateAsync("GBP")).Should().BePositive();
 
     [VerifyTest]
     [Repeat(20)]
-    public void Orders_lines_by_number(Basket basket) => Verify(basket.Lines.SequenceEqual(basket.Lines.OrderBy(line => line.Number)));
+    public void Orders_lines_by_number(Basket basket) => basket.Lines.Should().Equal(basket.Lines.OrderBy(line => line.Number));
 }
 ```
 

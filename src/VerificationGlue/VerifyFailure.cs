@@ -23,144 +23,6 @@ public static class VerifyFailure
 {
     private const int MaxListedItems = 10;
 
-    /// <summary>The failure of a <c>Verify</c> call with no values.</summary>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call, or null.</param>
-    /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
-    /// <param name="userMessage">The message from the call, or null.</param>
-    public static VerifyException Static(string? expression, string? file, int line, string? userMessage = null) =>
-        Failed("Verify", expression, null, null, userMessage, file, line);
-
-    /// <summary>The failure of a <c>Verify</c> call with an interpolated message.</summary>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call, or null.</param>
-    /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
-    /// <param name="userMessage">The interpolated message from the call.</param>
-    public static VerifyException Static(string? expression, string? file, int line, ref VerifyMessageHandler userMessage) =>
-        Failed("Verify", expression, null, null, userMessage.ToStringAndClear(), file, line);
-
-    /// <summary>
-    /// Records the failure of a <c>Check</c> call with no values in the current
-    /// <see cref="VerifyScope"/>, or throws it when no scope is open.
-    /// </summary>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call, or null.</param>
-    /// <param name="line">The line of the call. Ignored when <paramref name="file"/> is null.</param>
-    /// <param name="userMessage">The message from the call, or null.</param>
-    public static void CheckFailed(string? expression, string? file, int line, string? userMessage = null) =>
-        VerifyScope.Report(Failed("Check", expression, null, null, userMessage, file, line));
-
-    /// <summary>
-    /// A <c>Verify</c> inside a rewritten copy that tier 3 cannot rewrite, such as one in a lambda.
-    /// </summary>
-    /// <param name="condition">The condition that must hold.</param>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call.</param>
-    /// <param name="line">The line of the call.</param>
-    /// <returns>A value whose <see cref="VerifyResult.Because"/> does nothing here.</returns>
-    public static VerifyResult Verify([DoesNotReturnIf(false)] bool condition, string? expression, string? file, int line)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            throw Static(expression, file, line);
-        }
-
-        return default;
-    }
-
-    /// <summary>A <c>Verify</c> with a string message inside a rewritten copy that tier 3 cannot rewrite.</summary>
-    /// <param name="condition">The condition that must hold.</param>
-    /// <param name="userMessage">The message from the call, or null.</param>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call.</param>
-    /// <param name="line">The line of the call.</param>
-    /// <returns>A value whose <see cref="VerifyResult.Because"/> does nothing here.</returns>
-    public static VerifyResult Verify([DoesNotReturnIf(false)] bool condition, string? userMessage, string? expression, string? file, int line)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            throw Static(expression, file, line, userMessage);
-        }
-
-        return default;
-    }
-
-    /// <summary>A <c>Verify</c> with an interpolated message inside a rewritten copy that tier 3 cannot rewrite.</summary>
-    /// <param name="condition">The condition that must hold.</param>
-    /// <param name="userMessage">The interpolated message from the call. Its holes run only on failure.</param>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call.</param>
-    /// <param name="line">The line of the call.</param>
-    /// <returns>A value whose <see cref="VerifyResult.Because"/> does nothing here.</returns>
-    public static VerifyResult Verify(
-        [DoesNotReturnIf(false)] bool condition,
-        [InterpolatedStringHandlerArgument(nameof(condition))] ref VerifyMessageHandler userMessage,
-        string? expression,
-        string? file,
-        int line)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            throw Static(expression, file, line, ref userMessage);
-        }
-
-        return default;
-    }
-
-    /// <summary>A <c>Check</c> inside a rewritten copy that tier 3 cannot rewrite.</summary>
-    /// <param name="condition">The condition that should hold.</param>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call.</param>
-    /// <param name="line">The line of the call.</param>
-    public static void Check(bool condition, string? expression, string? file, int line)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            CheckFailed(expression, file, line);
-        }
-    }
-
-    /// <summary>A <c>Check</c> with a string message inside a rewritten copy that tier 3 cannot rewrite.</summary>
-    /// <param name="condition">The condition that should hold.</param>
-    /// <param name="userMessage">The message from the call, or null.</param>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call.</param>
-    /// <param name="line">The line of the call.</param>
-    public static void Check(bool condition, string? userMessage, string? expression, string? file, int line)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            CheckFailed(expression, file, line, userMessage);
-        }
-    }
-
-    /// <summary>Starts the tier 3 failure of a <c>Verify</c> call. Only the failure path calls it.</summary>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call.</param>
-    /// <param name="line">The line of the call.</param>
-    /// <returns>A builder that takes the captured values.</returns>
-    public static VerifyFailureBuilder Start(string expression, string file, int line)
-    {
-        CheckReports.Ran(file, line);
-        return new("Verify", expression, file, line);
-    }
-
-    /// <summary>Starts the tier 3 failure of a <c>Check</c> call. Only the failure path calls it.</summary>
-    /// <param name="expression">The source text of the condition.</param>
-    /// <param name="file">The file of the call.</param>
-    /// <param name="line">The line of the call.</param>
-    /// <returns>A builder that takes the captured values.</returns>
-    public static VerifyFailureBuilder StartCheck(string expression, string file, int line)
-    {
-        CheckReports.Ran(file, line);
-        return new("Check", expression, file, line);
-    }
-
     /// <summary>Runs <paramref name="action"/> and returns the <typeparamref name="T"/> it throws.</summary>
     /// <typeparam name="T">The exception type, or a base type of it.</typeparam>
     /// <param name="action">The code that must throw.</param>
@@ -532,7 +394,7 @@ public static class VerifyFailure
         text.Append(": [");
         for (var index = 0; index < listed.Count; index++)
         {
-            text.Append(index == 0 ? "" : ", ").Append(VerifyFailureBuilder.Format(listed[index]));
+            text.Append(index == 0 ? "" : ", ").Append(ValueFormat.Format(listed[index]));
         }
 
         return text.Append(count > listed.Count ? ", …]" : "]").ToString();
@@ -588,7 +450,7 @@ public static class VerifyFailure
         return new VerifyException(text.ToString(), check, innerException);
     }
 
-    /// <summary>The file name of a rooted path, and a relative path as it is, since tier 3 gives a path from the project directory.</summary>
+    /// <summary>The file name of a rooted path, and a relative path as it is.</summary>
     internal static string Shown(string file) =>
         file.Length > 0 && (file[0] is '/' or '\\' || (file.Length > 1 && file[1] == ':')) ? FileName(file)! : file;
 

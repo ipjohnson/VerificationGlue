@@ -8,8 +8,8 @@ namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
 /// Snapshots of the registrations for <c>CartTests</c> in <c>samples/TestsGettingStarted</c> and
-/// <c>CheckoutTests</c> in <c>samples/TestsContainers</c>, with tier 3 rewriting enabled.
-/// <c>docs/guide/generated/test-registrations.md</c> shows them.
+/// <c>CheckoutTests</c> in <c>samples/TestsContainers</c>. <c>docs/guide/generated/test-registrations.md</c>
+/// shows them.
 /// </summary>
 public class GeneratedCodeSpecs
 {

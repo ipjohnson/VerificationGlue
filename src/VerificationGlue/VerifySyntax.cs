@@ -13,88 +13,11 @@ namespace VerificationGlue;
 /// <remarks>
 /// Each method here gives a message from the source text of its argument, the name of the calling
 /// file and the line of the call. The compiler fills in all three, so the message has them under
-/// Native AOT and without the generator. In a method that tier 3 rewrites, the message also lists
-/// the values of the condition's parts and names the file by its path from the project directory.
+/// Native AOT and without the generator. A condition is checked with a fluent check from
+/// <c>VerificationGlue.Fluent</c>, such as <c>order.Total.Should().Be(30)</c>.
 /// </remarks>
 public static class VerifySyntax
 {
-    /// <summary>
-    /// Throws a <see cref="VerifyException"/> when <paramref name="condition"/> is false. The failure
-    /// includes <paramref name="message"/> when it is given.
-    /// </summary>
-    /// <param name="condition">The condition that must hold.</param>
-    /// <param name="message">A string added to the failure message, or null.</param>
-    /// <param name="expression">The source text of <paramref name="condition"/>. The compiler fills it in.</param>
-    /// <param name="file">The file of the call. The compiler fills it in.</param>
-    /// <param name="line">The line of the call. The compiler fills it in.</param>
-    /// <returns>A value whose <see cref="VerifyResult.Because"/> adds a reason in tier 3.</returns>
-    public static VerifyResult Verify(
-        [DoesNotReturnIf(false)] bool condition,
-        string? message = null,
-        [CallerArgumentExpression(nameof(condition))] string? expression = null,
-        [CallerFilePath] string? file = null,
-        [CallerLineNumber] int line = 0)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            throw VerifyFailure.Static(expression, file, line, message);
-        }
-
-        return default;
-    }
-
-    /// <summary>
-    /// Throws a <see cref="VerifyException"/> that includes <paramref name="message"/> when
-    /// <paramref name="condition"/> is false. The holes of the message run only on failure.
-    /// </summary>
-    /// <param name="condition">The condition that must hold.</param>
-    /// <param name="message">An interpolated string added to the failure message.</param>
-    /// <param name="expression">The source text of <paramref name="condition"/>. The compiler fills it in.</param>
-    /// <param name="file">The file of the call. The compiler fills it in.</param>
-    /// <param name="line">The line of the call. The compiler fills it in.</param>
-    /// <returns>A value whose <see cref="VerifyResult.Because"/> adds a reason in tier 3.</returns>
-    public static VerifyResult Verify(
-        [DoesNotReturnIf(false)] bool condition,
-        [InterpolatedStringHandlerArgument(nameof(condition))] ref VerifyMessageHandler message,
-        [CallerArgumentExpression(nameof(condition))] string? expression = null,
-        [CallerFilePath] string? file = null,
-        [CallerLineNumber] int line = 0)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            throw VerifyFailure.Static(expression, file, line, ref message);
-        }
-
-        return default;
-    }
-
-    /// <summary>
-    /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="condition"/>
-    /// is false, and returns so the caller continues. With no open scope it throws a
-    /// <see cref="VerifyException"/> like <c>Verify</c>. The failure includes
-    /// <paramref name="message"/> when it is given.
-    /// </summary>
-    /// <param name="condition">The condition that should hold.</param>
-    /// <param name="message">A string added to the failure message, or null.</param>
-    /// <param name="expression">The source text of <paramref name="condition"/>. The compiler fills it in.</param>
-    /// <param name="file">The file of the call. The compiler fills it in.</param>
-    /// <param name="line">The line of the call. The compiler fills it in.</param>
-    public static void Check(
-        bool condition,
-        string? message = null,
-        [CallerArgumentExpression(nameof(condition))] string? expression = null,
-        [CallerFilePath] string? file = null,
-        [CallerLineNumber] int line = 0)
-    {
-        CheckReports.Ran(file, line);
-        if (!condition)
-        {
-            VerifyFailure.CheckFailed(expression, file, line, message);
-        }
-    }
-
     /// <summary>
     /// Runs <paramref name="action"/> and returns the exception it throws. Throws a
     /// <see cref="VerifyException"/> when it throws nothing, or throws an exception that is not a
@@ -248,7 +171,7 @@ public static class VerifySyntax
     /// with a comparer written for <typeparamref name="T"/>, and the message lists the path of each
     /// member that differs. Without the generator, they compare with <see cref="EqualityComparer{T}.Default"/>.
     /// </summary>
-    /// <remarks>It throws inside a <see cref="VerifyScope"/> too, like <c>Verify</c>. <c>CheckEquivalent</c> records the failure in the scope instead.</remarks>
+    /// <remarks>It throws inside a <see cref="VerifyScope"/> too. <c>CheckEquivalent</c> records the failure in the scope instead.</remarks>
     /// <typeparam name="T">The type of the two values.</typeparam>
     /// <param name="actual">The value the code produced.</param>
     /// <param name="expected">The value it should equal member by member.</param>
@@ -272,7 +195,7 @@ public static class VerifySyntax
     /// the options from the call and never runs the member lambdas. Without the generator, the options have
     /// no effect and the two compare with <see cref="EqualityComparer{T}.Default"/>.
     /// </summary>
-    /// <remarks>It throws inside a <see cref="VerifyScope"/> too, like <c>Verify</c>. <c>CheckEquivalent</c> records the failure in the scope instead.</remarks>
+    /// <remarks>It throws inside a <see cref="VerifyScope"/> too. <c>CheckEquivalent</c> records the failure in the scope instead.</remarks>
     /// <typeparam name="T">The type of the two values.</typeparam>
     /// <param name="actual">The value the code produced.</param>
     /// <param name="expected">The value it should equal member by member.</param>
@@ -607,7 +530,7 @@ public static class VerifySyntax
 
     /// <summary>
     /// Returns the bytes that <paramref name="body"/> allocates on the calling thread. Compare the
-    /// result in a check: <c>Verify(Allocated(() =&gt; parser.Parse(input)) == 0);</c>
+    /// result in a check: <c>Allocated(() =&gt; parser.Parse(input)).Should().Be(0);</c>
     /// </summary>
     /// <remarks>
     /// It calls <paramref name="body"/> once to warm up and then measures it
@@ -643,7 +566,7 @@ public static class VerifySyntax
 
     /// <summary>
     /// Returns the bytes that the async flow of <paramref name="body"/> allocates, on every thread it
-    /// runs on. Compare the result in a check: <c>Verify(await AllocatedAsync(() =&gt; client.SendAsync(request)) == 0);</c>
+    /// runs on. Compare the result in a check: <c>(await AllocatedAsync(() =&gt; client.SendAsync(request))).Should().Be(0);</c>
     /// </summary>
     /// <remarks>
     /// It calls <paramref name="body"/> once to warm up and then measures it <see cref="AllocatedRuns"/>

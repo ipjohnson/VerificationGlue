@@ -7,7 +7,7 @@ namespace VerificationGlue.Generator;
 
 /// <summary>
 /// Writes the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> comparers of a compilation into
-/// one internal class, which the interceptors and the tier 3 copies call, and the interceptors of
+/// one internal class, which the interceptors call, and the interceptors of
 /// those calls in one file for each source file.
 /// </summary>
 internal static class EquivalenceEmitter

@@ -180,7 +180,7 @@ public sealed class WritersReport(int assemblies, int tests, int classes, IReadO
     {
         var text = new StringBuilder();
         text.Append("## Cold-build benchmark of the JSON writers\n\n");
-        text.Append(CultureInfo.InvariantCulture, $"{Tests:N0} `[VerifyTest]` methods in {Classes:N0} classes and {Assemblies} assemblies, built against VerificationGlue.Tests with tier 3 off. ");
+        text.Append(CultureInfo.InvariantCulture, $"{Tests:N0} `[VerifyTest]` methods in {Classes:N0} classes and {Assemblies} assemblies, built against VerificationGlue.Tests. ");
         text.Append("Each class has one field of a nested type, and each test has one parameter of a type the runner constructs. ");
         text.Append(CultureInfo.InvariantCulture, $"Each build is a cold rebuild with build servers off, run {Runs.Count(run => !run.On)} times per configuration in rotating order. ");
         text.Append(CultureInfo.InvariantCulture, $"Seconds are the median over runs of the summed build time of all assemblies. {Environment}\n\n");

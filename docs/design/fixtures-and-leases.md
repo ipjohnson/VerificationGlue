@@ -19,7 +19,7 @@ public partial class OrderTests
     {
         await client.PostAsJsonAsync("/orders", new CreateOrder(2));
 
-        Verify(await database.CountAsync("orders") == 1);
+        (await database.CountAsync("orders")).Should().Be(1);
     }
 }
 ```

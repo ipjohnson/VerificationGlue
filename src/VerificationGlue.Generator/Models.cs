@@ -4,9 +4,6 @@ namespace VerificationGlue.Generator;
 
 internal enum CallKind
 {
-    Verify,
-    VerifyWithMessage,
-    Check,
     Throws,
     ThrowsAsync,
     ThrowsExactly,
