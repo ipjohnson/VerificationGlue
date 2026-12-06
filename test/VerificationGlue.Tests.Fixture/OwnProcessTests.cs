@@ -1,9 +1,9 @@
 using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 
-[assembly: EnvironmentVariable("VG_FIXTURE_ENV_LEVEL", "assembly")]
-[assembly: EnvironmentVariable("VG_FIXTURE_ENV_CLASS", "assembly")]
-[assembly: EnvironmentVariable("VG_FIXTURE_ENV_ASSEMBLY", "assembly")]
+[assembly: EnvVar("VG_FIXTURE_ENV_LEVEL", "assembly")]
+[assembly: EnvVar("VG_FIXTURE_ENV_CLASS", "assembly")]
+[assembly: EnvVar("VG_FIXTURE_ENV_ASSEMBLY", "assembly")]
 
 namespace Fixture;
 
@@ -171,17 +171,17 @@ public partial class OwnProcessCancelTests
 }
 
 /// <summary>
-/// Reads environment variables that <c>[EnvironmentVariable]</c> sets on the assembly, the class and the method.
+/// Reads environment variables that <c>[EnvVar]</c> sets on the assembly, the class and the method.
 /// OwnProcessSpecs runs the fixture with <c>VG_FIXTURE_ENV_UNSET</c> set.
 /// </summary>
 [Explicit]
 [OwnProcess]
-[EnvironmentVariable("VG_FIXTURE_ENV_LEVEL", "class")]
-[EnvironmentVariable("VG_FIXTURE_ENV_CLASS", "class")]
+[EnvVar("VG_FIXTURE_ENV_LEVEL", "class")]
+[EnvVar("VG_FIXTURE_ENV_CLASS", "class")]
 public partial class OwnProcessEnvironmentTests
 {
     [VerifyTest]
-    [EnvironmentVariable("VG_FIXTURE_ENV_REGION", "eu-west")]
+    [EnvVar("VG_FIXTURE_ENV_REGION", "eu-west")]
     public void Reads_a_variable_in_a_static_field()
     {
         Log.Write($"Reads_a_variable_in_a_static_field ran in process {Environment.ProcessId}: {EnvironmentRegion.Value ?? "unset"}");
@@ -189,7 +189,7 @@ public partial class OwnProcessEnvironmentTests
     }
 
     [VerifyTest]
-    [EnvironmentVariable("VG_FIXTURE_ENV_LEVEL", "method")]
+    [EnvVar("VG_FIXTURE_ENV_LEVEL", "method")]
     public void Reads_the_narrowest_value()
     {
         Log.Write($"Reads_the_narrowest_value read level {Read("VG_FIXTURE_ENV_LEVEL")}, class {Read("VG_FIXTURE_ENV_CLASS")}, assembly {Read("VG_FIXTURE_ENV_ASSEMBLY")}, runner {Read("VG_FIXTURE_ENV_UNSET")}");
@@ -199,7 +199,7 @@ public partial class OwnProcessEnvironmentTests
     }
 
     [VerifyTest]
-    [EnvironmentVariable("VG_FIXTURE_ENV_UNSET", null)]
+    [EnvVar("VG_FIXTURE_ENV_UNSET", null)]
     public void Does_not_see_a_removed_variable()
     {
         Log.Write($"Does_not_see_a_removed_variable read {Read("VG_FIXTURE_ENV_UNSET")}");

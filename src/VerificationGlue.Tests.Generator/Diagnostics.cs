@@ -174,7 +174,7 @@ internal static class Diagnostics
 
     public static readonly DiagnosticDescriptor OwnProcessMiddlewareNeverRuns = new(
         id: "VGT0020",
-        title: "An [EnvironmentVariable] or IOwnProcessMiddleware attribute is on tests without [OwnProcess]",
+        title: "An [EnvVar] or IOwnProcessMiddleware attribute is on tests without [OwnProcess]",
         messageFormat: "The [{0}] on {1} never runs, because no test it applies to has [OwnProcess]. It runs in the runner's process around the child process of a test with [OwnProcess].",
         category: Category,
         defaultSeverity: DiagnosticSeverity.Error,
