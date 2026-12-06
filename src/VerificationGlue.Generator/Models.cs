@@ -28,6 +28,11 @@ internal enum CallKind
 /// <param name="MappedPath">The file a <c>#line</c> directive maps the call to, or the source file.</param>
 /// <param name="MappedLine">The 1-based line that the message reports.</param>
 /// <param name="Equivalence">The comparer of the call's type.</param>
+/// <param name="Registration">The comparer that the module initializer registers for the call's pair of types, or null when the generated code can neither name the types nor write an example of them.</param>
+/// <param name="Intercepted">
+/// False for a call that passes its own file or line, or that the compiler cannot intercept. Such a
+/// call gets no interceptor, and its <paramref name="LocationVersion"/> and <paramref name="LocationData"/> are empty.
+/// </param>
 internal sealed record CallModel(
     string FilePath,
     int Line,
@@ -37,7 +42,34 @@ internal sealed record CallModel(
     int LocationVersion,
     string LocationData,
     CallKind Kind,
-    EquivalenceModel Equivalence);
+    EquivalenceModel Equivalence,
+    Registration? Registration,
+    bool Intercepted);
+
+/// <summary>
+/// The comparer that the module initializer registers for the pair of types of a <c>VerifyEquivalent</c>
+/// or <c>CheckEquivalent</c> call. It holds nothing about where the call is, so calls of the same pair
+/// of types anywhere give equal registrations.
+/// </summary>
+/// <param name="Pair">The two types as the registration writes them, which orders and identifies the registrations.</param>
+/// <param name="ActualType">The fully qualified actual type, or null when <paramref name="ActualExample"/> gives it.</param>
+/// <param name="ExpectedType">The fully qualified expected type, or null when <paramref name="ExpectedExample"/> gives it.</param>
+/// <param name="ActualExample">An expression of the actual type, when the generated code cannot name it.</param>
+/// <param name="ExpectedExample">An expression of the expected type, when the generated code cannot name it.</param>
+/// <param name="Root">The <see cref="ComparedType.Key"/> of the comparer of the pair, or null when the values compare with <c>Equals</c>.</param>
+/// <param name="EqualsType">The type argument of <c>Equal</c> for a pair that compares with <c>Equals</c> as another type, or null.</param>
+/// <param name="Types">Every type the comparer walks, without options.</param>
+/// <param name="Helpers">The methods that the examples of anonymous types call to write a generic type around one.</param>
+internal sealed record Registration(
+    string Pair,
+    string? ActualType,
+    string? ExpectedType,
+    string? ActualExample,
+    string? ExpectedExample,
+    string? Root,
+    string? EqualsType,
+    EquatableArray<ComparedType> Types,
+    EquatableArray<string> Helpers);
 
 /// <summary>The comparer of one <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> call.</summary>
 /// <param name="Arity">The number of type parameters of the called method: 1 when both values have one type, 2 when they have two.</param>
@@ -133,7 +165,14 @@ internal sealed record ComparedEntries(string? Type, bool Nullable, string? Equa
 /// <param name="EqualType">The type argument of <c>Equal</c> when the two member types differ and compare with <c>Equals</c>; otherwise null.</param>
 /// <param name="Missing">True when the expected type has the member and the actual type does not.</param>
 /// <param name="Tolerance">The tolerance that a <c>Tolerance</c> option sets for the member, or null.</param>
-internal sealed record ComparedMember(string Name, string Access, string? Type, bool Nullable, string? EqualType = null, bool Missing = false, ComparedTolerance? Tolerance = null);
+/// <param name="Near">How the member compares when a <c>Tolerance</c> option names it at run time, or null when no <c>Tolerance</c> overload takes its type.</param>
+internal sealed record ComparedMember(string Name, string Access, string? Type, bool Nullable, string? EqualType = null, bool Missing = false, ComparedTolerance? Tolerance = null, ComparedNear? Near = null);
+
+/// <summary>How a member of a number or a time type compares within a tolerance that the options give at run time.</summary>
+/// <param name="Type">The type that both values convert to, without <c>?</c>, such as <c>decimal</c> or <c>global::System.DateTime</c>.</param>
+/// <param name="Nullable">True when either value is a <c>Nullable&lt;T&gt;</c> of <paramref name="Type"/>.</param>
+/// <param name="Number">True for a number, whose tolerance can be any number type the member converts to. False for a <c>TimeSpan</c>, a <c>DateTime</c> or a <c>DateTimeOffset</c>, whose tolerance is a <c>TimeSpan</c>.</param>
+internal sealed record ComparedNear(string Type, bool Nullable, bool Number);
 
 /// <summary>How a member with a tolerance compares.</summary>
 /// <param name="Index">The position of the <c>Tolerance</c> call among those of the options lambda, which is the position of its value at run time.</param>

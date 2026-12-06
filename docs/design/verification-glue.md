@@ -85,7 +85,7 @@ Tier 2 was one interceptor for each `Verify`, `Check`, `Throws`, `Single`, `Is`,
 
 The generator still writes an interceptor for three kinds of call. Each is written with `[InterceptsLocation(1, data)]`, where `data` comes from `SemanticModel.GetInterceptableLocation`:
 
-- A `VerifyEquivalent` or `CheckEquivalent` call, which the interceptor sends to the comparer written for its type. Without it the call compares with `Equals`. The comparers move to a lookup by type when the fluent checks need them, as [fluent-checks.md](fluent-checks.md#not-in-the-first-set) says.
+- A `VerifyEquivalent` or `CheckEquivalent` call, which the interceptor sends to the comparer written for its type. Without it the call compares with `Equals`. The comparers move to a lookup by type when the fluent checks need them, as [fluent-checks.md](fluent-checks.md#not-in-the-first-set) says. The generator also writes one comparer for each pair of compared types, which reads the options of the call at run time by member path, and a `[ModuleInitializer]` that registers each one with `EquivalenceComparers`. A call that passes its own line, which gets no interceptor, compares with the registered comparer. The interceptors go when every call uses the registered comparers.
 - A call of a `[VerifyHelper]` method, which the interceptor wraps in `VerifyHelperCall.Enter` with the call's path and line. A failure inside the helper then names each line that called it. This is one interceptor for each call of a helper, not for each check. The design that needs none is the helper that takes `[CallerFilePath]` and `[CallerLineNumber]` and calls `VerifyHelperCall.Enter` itself, as [fluent-checks.md](fluent-checks.md#custom-checks) describes. That asks each helper author to change the helper's signature, so the interceptor stays until the fluent checks ship.
 - A direct call of a method that tier 3 rewrites, which the interceptor sends to the copy.
 
@@ -212,7 +212,7 @@ The generator has three independent pipelines. Neither model holds a Roslyn obje
 
 | Pipeline | Discovered with | Model | Output |
 |---|---|---|---|
-| Equivalence calls | `CreateSyntaxProvider` on invocations named `VerifyEquivalent` or `CheckEquivalent`, then a semantic check of the target | `CallModel`: file path, line, interceptable location data, and the comparer of the call's type | One file per source file holding its interceptors, and one file of comparers |
+| Equivalence calls | `CreateSyntaxProvider` on invocations named `VerifyEquivalent` or `CheckEquivalent`, then a semantic check of the target | `CallModel`: file path, line, interceptable location data, the comparer of the call's type, and the `Registration` of its pair of types, which holds no location | One file per source file holding its interceptors, one file of comparers, and one file of registered comparers that does not change when a call moves |
 | Methods | `ForAttributeWithMetadataName` on `[Verify]`, plus a second provider for attributes marked `[VerifyRewrite]` | `VerifyMethodModel`: containing type chain, signature, body statements (text, line, and for `Verify` statements a capture tree of `ITypeDefinition` and texts) | One file per rewritten method |
 | Redirects | `CreateSyntaxProvider` on invocations whose name matches a rewritten method, then a semantic check of the target | The call's file path, interceptable location data, and the copy it calls | One file per source file holding all its redirects |
 

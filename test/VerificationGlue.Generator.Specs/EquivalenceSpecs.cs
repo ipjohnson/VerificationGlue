@@ -7,9 +7,9 @@ namespace VerificationGlue.Generator.Specs;
 
 public class EquivalenceSpecs
 {
-    private const string Path = "/repo/Project/Tests/Equivalence.cs";
+    internal const string Path = "/repo/Project/Tests/Equivalence.cs";
 
-    private const string Source = """
+    internal const string Source = """
         using System;
         using System.Collections.Generic;
         using VerificationGlue;

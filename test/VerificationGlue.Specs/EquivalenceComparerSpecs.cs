@@ -159,6 +159,39 @@ public class EquivalenceComparerSpecs
     }
 
     [VerifyTest]
+    public void Reaches_says_whether_an_option_names_a_member_at_or_below_a_path()
+    {
+        var options = new EquivalenceOptions<Invoice>()
+            .Ignore(x => x.Customer.Name)
+            .Tolerance(x => x.Total, 1m)
+            .IgnoreEach(x => x.Lines, line => line.Sku);
+        var unordered = new EquivalenceOptions<Invoice>().Unordered(x => x.Lines);
+
+        Assert.True(options.Reaches(""));
+        Assert.True(options.Reaches("Customer"));
+        Assert.True(options.Reaches("Customer.Name"));
+        Assert.True(options.Reaches("Total"));
+        Assert.True(options.Reaches("Lines"));
+        Assert.False(options.Reaches("Cust"));
+        Assert.False(options.Reaches("Customer.Id"));
+        Assert.False(options.Reaches("IssuedAt"));
+        Assert.True(unordered.Reaches("Lines"));
+        Assert.False(unordered.Reaches("Customer"));
+    }
+
+    [VerifyTest]
+    public void ReachesOnEach_says_whether_an_IgnoreEach_names_a_member_at_or_below_a_path_of_each_item()
+    {
+        var options = new EquivalenceOptions<Invoice>().IgnoreEach(x => x.Lines, line => line.Sku);
+
+        Assert.True(options.ReachesOnEach("Lines", ""));
+        Assert.True(options.ReachesOnEach("Lines", "Sku"));
+        Assert.False(options.ReachesOnEach("Lines", "Quantity"));
+        Assert.False(options.ReachesOnEach("Customer", ""));
+        Assert.False(new EquivalenceOptions<Invoice>().Ignore(x => x.Lines).ReachesOnEach("Lines", ""));
+    }
+
+    [VerifyTest]
     public void The_options_lambda_runs_once()
     {
         var runs = 0;

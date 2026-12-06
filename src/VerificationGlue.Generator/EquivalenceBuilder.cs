@@ -100,6 +100,44 @@ internal sealed class EquivalenceBuilder
             nameable && shape is Shape.Same or Shape.Converted ? common.ToDisplayString(KeyFormat) : "object");
     }
 
+    /// <summary>
+    /// The comparer that the module initializer registers for the pair of types of a <c>VerifyEquivalent</c>
+    /// call. It walks the types without options, because it reads the options of each call at run time.
+    /// Null when the generated code can neither name one of the types nor write an example of it.
+    /// </summary>
+    public static Registration? Registration(IMethodSymbol method, Compilation compilation)
+    {
+        var builder = new EquivalenceBuilder(compilation);
+        var (actual, expected) = Compared(method);
+        var actualType = builder.Nameable(actual) ? actual.ToDisplayString(KeyFormat) : null;
+        var expectedType = builder.Nameable(expected) ? expected.ToDisplayString(KeyFormat) : null;
+        var actualExample = actualType is null ? builder.Example(actual) : null;
+        var expectedExample = expectedType is null ? builder.Example(expected) : null;
+        if ((actualType ?? actualExample) is not { } actualText || (expectedType ?? expectedExample) is not { } expectedText)
+        {
+            return null;
+        }
+
+        var root = builder.Root(method, []);
+        var (shape, common) = builder.ShapeOf(actual, expected);
+        string? equalsType = null;
+        if (root is null && method.TypeArguments.Length == 2 && shape != Shape.Same)
+        {
+            equalsType = actualType is not null && expectedType is not null && shape == Shape.Converted ? common.ToDisplayString(KeyFormat) : "object";
+        }
+
+        return new Registration(
+            actualText + ", " + expectedText,
+            actualType,
+            expectedType,
+            actualExample,
+            expectedExample,
+            root,
+            equalsType,
+            new EquatableArray<ComparedType>(builder._types.Where(type => type is not null).Select(type => type!).ToArray()),
+            new EquatableArray<string>(builder._helpers.Values.ToArray()));
+    }
+
     /// <summary>The options of a <c>VerifyEquivalent</c> call that the comparer does not apply, each with the reason.</summary>
     public static List<OptionProblem> Problems(IMethodSymbol method, Compilation compilation, ExpressionSyntax? options, SemanticModel model)
     {
@@ -329,6 +367,25 @@ internal sealed class EquivalenceBuilder
         return (new ComparedTolerance(option.ToleranceIndex, date.ToDisplayString(KeyFormat) + (nullable ? "?" : ""), TimeSpan, TimeSpan), null);
     }
 
+    /// <summary>
+    /// How a member compares when a <c>Tolerance</c> option names it at run time, or null when the two
+    /// member types do not convert to one number, <c>TimeSpan</c>, <c>DateTime</c> or <c>DateTimeOffset</c>.
+    /// </summary>
+    private ComparedNear? NearOf(ITypeSymbol actual, ITypeSymbol expected)
+    {
+        var (shape, common) = ShapeOf(actual, expected);
+        if (shape is not (Shape.Same or Shape.Converted))
+        {
+            return null;
+        }
+
+        var value = Underlying(common);
+        var time = value is INamedTypeSymbol { Name: "TimeSpan" or "DateTime" or "DateTimeOffset", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
+        return time || Tolerable(value)
+            ? new ComparedNear(value.ToDisplayString(KeyFormat), !SymbolEqualityComparer.Default.Equals(value, common), !time)
+            : null;
+    }
+
     /// <summary>Whether a <c>Tolerance</c> option can compare a value of the type: a number or a <c>TimeSpan</c>.</summary>
     private static bool Tolerable(ITypeSymbol type) =>
         type.SpecialType is SpecialType.System_SByte or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16 or
@@ -399,7 +456,7 @@ internal sealed class EquivalenceBuilder
             }
 
             var (memberKey, isNullable) = Compared(memberType, Below(below, member.Name));
-            members.Add(new ComparedMember(member.Name, access, memberKey, isNullable));
+            members.Add(new ComparedMember(member.Name, access, memberKey, isNullable, Near: memberKey is null ? NearOf(memberType, memberType) : null));
         }
 
         // A type with nothing to walk, such as one that keeps its state in private fields, compares
@@ -525,7 +582,7 @@ internal sealed class EquivalenceBuilder
             }
 
             var compared = ComparedPair(actualType, memberType, Below(below, member.Name));
-            members.Add(new ComparedMember(member.Name, access, compared.Key, compared.Nullable, compared.EqualType));
+            members.Add(new ComparedMember(member.Name, access, compared.Key, compared.Nullable, compared.EqualType, Near: compared.Key is null ? NearOf(actualType, memberType) : null));
         }
 
         _types[index] = new ComparedType(
