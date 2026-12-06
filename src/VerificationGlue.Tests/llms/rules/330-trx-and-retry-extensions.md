@@ -1,0 +1,1 @@
+- Add `Microsoft.Testing.Extensions.TrxReport` for `--report-trx` and `Microsoft.Testing.Extensions.Retry` for `--retry-failed-tests`. A retry runs the same rows in a fresh process.

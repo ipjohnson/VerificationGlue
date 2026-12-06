@@ -1,0 +1,1 @@
+- `Is<T>` accepts a type derived from `T`, like `Assert.IsAssignableFrom<T>`. `IsExactly<T>` passes only for exactly `T`, like `Assert.IsType<T>`. `NotNull(value)` tells the compiler that the value is not null afterwards.

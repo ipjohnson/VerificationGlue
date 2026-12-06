@@ -1,0 +1,1 @@
+- The app does not watch its configuration files. `[WatchAppConfiguration]` turns the watcher on.

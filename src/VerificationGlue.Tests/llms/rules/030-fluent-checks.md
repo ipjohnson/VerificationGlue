@@ -1,0 +1,1 @@
+- Check with fluent checks such as `order.Total.Should().Be(30)`, and with `Verify` and `Throws`, from `VerificationGlue`. The runner opens a `VerifyScope` for each attempt of a test, so a failed fluent check records its failure, the test goes on, and every failure is reported when the attempt ends.

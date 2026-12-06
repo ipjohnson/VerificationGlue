@@ -1,0 +1,1 @@
+- [Getting started](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/getting-started-verify.md): install and the first check in each test framework.

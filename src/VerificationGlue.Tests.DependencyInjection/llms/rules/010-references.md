@@ -1,0 +1,1 @@
+- Reference `VerificationGlue.Tests` and `VerificationGlue.Tests.DependencyInjection` from the test project. Both packages have the same version. Follow the `llms.txt` of `VerificationGlue.Tests` and `VerificationGlue` for `[VerifyTest]`, `Verify` and `[Mock]`.

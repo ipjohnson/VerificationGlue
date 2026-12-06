@@ -1,0 +1,1 @@
+- Set the environment name with `[AppEnvironment("Staging")]`. The narrowest one wins. The default is `Development`.

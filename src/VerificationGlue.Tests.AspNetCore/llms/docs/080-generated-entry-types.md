@@ -1,0 +1,1 @@
+- [Generated entry types](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/web-app-entry.md): the code the generator writes for each entry point shape.

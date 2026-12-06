@@ -1,0 +1,1 @@
+- [Pass values to a run with --test-parameter](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/pass-values-to-a-run.md): `--test-parameter key=value`, `TestContext.RunParameters`, `TestRun.Parameters`, `[RunParameter]`, `RunParameterCondition` and child processes.

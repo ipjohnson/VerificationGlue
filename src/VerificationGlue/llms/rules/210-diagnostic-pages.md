@@ -1,0 +1,1 @@
+- Each diagnostic ID links to a page under `docs/diagnostics/` with the fix.

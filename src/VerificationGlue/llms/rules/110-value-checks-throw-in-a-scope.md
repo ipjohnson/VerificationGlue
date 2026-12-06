@@ -1,0 +1,1 @@
+- `Throws`, `Single`, `Is`, `IsExactly` and `NotNull` throw on failure also inside a `VerifyScope`, because a failure has no value to return.

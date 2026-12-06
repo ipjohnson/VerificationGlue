@@ -1,0 +1,1 @@
+- VGT0007 means `VerificationGlue` or `VerificationGlue.Mocks` has another version than `VerificationGlue.Tests`. Reference only `VerificationGlue.Tests`, which brings both.

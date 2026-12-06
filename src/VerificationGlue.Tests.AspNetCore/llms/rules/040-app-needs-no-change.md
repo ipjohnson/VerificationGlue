@@ -1,0 +1,1 @@
+- The app needs no change. It does not need `InternalsVisibleTo`, and with `[WebAppEntry("ShopApi")]` or `[WebAppEntry]` it does not need `public partial class Program`. Top-level statements, an explicit `Main` and `Host.CreateDefaultBuilder` with `UseStartup` all work.

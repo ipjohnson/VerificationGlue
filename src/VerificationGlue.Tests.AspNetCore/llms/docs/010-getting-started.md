@@ -1,0 +1,1 @@
+- [Getting started](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/getting-started-aspnetcore.md): install, name the app and write a test with a mock.

@@ -1,0 +1,1 @@
+- [Generated interceptors](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/interceptors.md)

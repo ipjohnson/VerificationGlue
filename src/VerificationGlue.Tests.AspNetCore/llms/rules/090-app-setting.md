@@ -1,0 +1,1 @@
+- Set a configuration value with `[AppSetting("Orders:MaxQuantity", "5")]` on the test, the class or the assembly. Values add up, and a narrower value for the same key wins. It replaces the value from `appsettings.json`.

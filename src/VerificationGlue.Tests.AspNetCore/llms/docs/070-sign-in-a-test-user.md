@@ -1,0 +1,1 @@
+- [Sign in a test user](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/sign-in-a-test-user.md): `[AppUser]`.

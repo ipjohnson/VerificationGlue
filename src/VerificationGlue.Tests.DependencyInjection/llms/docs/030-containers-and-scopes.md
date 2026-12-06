@@ -1,0 +1,1 @@
+- [Containers and scopes](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/containers-and-scopes.md): `[Container<T>]` and how the runner picks a container.

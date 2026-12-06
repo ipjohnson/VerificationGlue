@@ -1,0 +1,1 @@
+- [Run mutation testing with Stryker](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/mutation-testing.md): `dotnet stryker` with the `mtp` runner, and which features were checked with Stryker.NET 5.2.0.

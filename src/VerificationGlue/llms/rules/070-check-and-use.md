@@ -1,0 +1,1 @@
+- Use `Single(items)`, `Single(items, predicate)`, `Is<T>(value)`, `IsExactly<T>(value)` and `NotNull(value)` to check a value and use it in one step: `var node = Single(doc.Nodes, n => n.Id == "A");`. Each returns what it checked. Do not check `items.Should().HaveCount(1)` and then read `items[0]`, or check a type and then cast.
