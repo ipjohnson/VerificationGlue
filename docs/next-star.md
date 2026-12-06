@@ -70,7 +70,7 @@ So this star stops generating code for each check. Generated code is written for
 
 Most tests are now written and fixed by coding agents. An agent can read code. It cannot read what happened at run time, and every attempt costs it a build and a run. This goal gives it a fast build and a complete record.
 
-Two design pages hold the details. [The failure record](design/failure-record.md) gives the record's sections and their order, the size limits, `Track` and `TrackFully`, the JSON writers and the class state. [Fluent checks](design/fluent-checks.md) gives the first set of calls, how each reports both values, what `Verify(condition)` keeps, `Eventually` and custom checks. Each page states the added cold-build seconds of each part.
+Two design pages hold the details. [The failure record](design/failure-record.md) gives the record's sections and their order, the size limits, `Track`, `CaptureValue` and `DiffValue`, the JSON writers and the class state. [Fluent checks](design/fluent-checks.md) gives the first set of calls, how each reports both values, what `Verify(condition)` keeps, `Eventually` and custom checks. Each page states the added cold-build seconds of each part.
 
 ### What the user gets
 
@@ -115,7 +115,7 @@ Each part is one thing a user or an agent can do.
 2. **Fluent checks that hold both sides.** A check such as `order.Total.Should().Be(30)` has the actual value, the expected value and the source text of each. The failure shows both with no generator. The surface is small and typed, so a comparison of an `int` with a `string` is a build error.
 3. **The plain form stays.** `Verify(condition)` works for any condition that has no fluent method. It shows the text, the file and the line. The lambda forms `Verify(() => ...)` and `Check(() => ...)` were removed by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. The code goes with per-call generation in step 7 of the order of work. `Check(bool)` goes too, by the owner's decision of 2026-12-04, because a fluent check inside a `VerifyScope` records its failure and the test goes on (open decision 11).
 4. **`Track` for a local.** `Track(order)` records the object and its source text in the test's `TestContext`. When the test passes it costs one list entry. When a check fails, the record shows the object as it is at that moment. `Track` ships in `VerificationGlue.Tests`, because only the runner can start and end the context. Open decision 5 holds what it does with no test running.
-5. **`TrackFully` for history.** It takes a snapshot of the object at each check. A failure shows what changed between two checks, by path. It costs run time at every check, so a test asks for it by name.
+5. **`CaptureValue` and `DiffValue` for history.** `CaptureValue(order)` writes the object at the call and keeps it in the test's `TestContext`. `DiffValue(order)` writes it again and returns each path whose value changed since the capture, with both values as JSON. A failure shows each changed path with its value at the capture and at each `DiffValue`. A key, as in `CaptureValue(order, "before")`, keeps two captures of one type apart. Each call costs one write, and a check costs nothing.
 6. **The state of the test class, with no annotation.** The registration generator writes one method for each test class that writes its private fields as JSON. A `partial` class gets it as an interface implementation. A class that is not `partial` gets it through `[UnsafeAccessor]`. A value that a test keeps in a field appears in every failure of that test.
 7. **What the runner already holds.** The record shows the test's parameters, the class under test, each mock with the calls it received, and the services that a mock or a fake replaced. For an app test it shows the requests the test's `HttpClient` sent, the responses, and the app's log lines.
 8. **A JSON writer for each type.** The generator writes one writer for each tracked type, each field type of a test class and each parameter type. It writes to a `Utf8JsonWriter`, with no reflection. It only writes. Members come out in declaration order, so the same state gives the same text.
@@ -127,7 +127,7 @@ Each part is one thing a user or an agent can do.
 | | `VerificationGlue.Tests` | Another runner |
 |---|---|---|
 | **Our checks** | The whole record | The check, both values, the file and the line, in the exception message |
-| **Other checks** | Their message, with tracked objects, class state, parameters and mock calls. No line under Native AOT, and no snapshot at each check. | Nothing from us |
+| **Other checks** | Their message, with tracked objects, the history of captured values, class state, parameters and mock calls. No line under Native AOT. | Nothing from us |
 
 ### Rules for the JSON writers
 

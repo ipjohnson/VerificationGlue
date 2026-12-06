@@ -14,11 +14,13 @@ public class OrderHistoryTests
         var cart = new Cart();
         cart.Prices.AddRange([10, 20]);
         var order = orders.Create(cart);
-        TrackFully(order);
+        Track(order);
+        CaptureValue(order);
         order.Total.Should().Be(30);
 
         orders.ApplyDiscount(order, 0.1m);
         orders.RefundDiscount(order);
+        DiffValue(order);
         order.Total.Should().Be(30, "a refund restores the total");
     }
     #endregion

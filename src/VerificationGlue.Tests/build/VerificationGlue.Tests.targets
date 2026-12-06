@@ -10,7 +10,7 @@
     <Using Include="VerificationGlue.Mocks.MockAttribute" Alias="MockAttribute" />
   </ItemGroup>
 
-  <!-- Track and TrackFully, which a test calls with no using directive. -->
+  <!-- Track, CaptureValue and DiffValue, which a test calls with no using directive. -->
   <ItemGroup>
     <Using Include="VerificationGlue.Tests.TrackSyntax" Static="true" />
   </ItemGroup>
