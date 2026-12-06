@@ -118,6 +118,35 @@ public class ContainerSpecs
         Assert.Equal("Passed", results["Starts_with_no_failed_checks"].Outcome);
     }
 
+    [Fact]
+    public void An_attribute_that_implements_middleware_runs_around_the_test()
+    {
+        var result = Results.Value["Runs_inside_an_attribute_that_is_middleware"];
+
+        Assert.Equal("Passed", result.Outcome);
+        Assert.Equal(
+            "building the Test container\nattribute middleware enter, failed False\nthe test ran\nattribute middleware leave\ndisposing, failed False\n",
+            result.Output);
+    }
+
+    [Fact]
+    public void A_listener_reads_that_the_test_failed_when_its_scope_is_disposing()
+    {
+        var result = Results.Value["Tells_the_disposing_listener_that_a_check_failed"];
+
+        Assert.Equal("Failed", result.Outcome);
+        Assert.EndsWith("the test ran\nattribute middleware leave\ndisposing, failed True\n", result.Output);
+    }
+
+    [Fact]
+    public void A_skipped_test_has_not_failed()
+    {
+        var result = Results.Value["Tells_the_disposing_listener_that_a_skipped_test_did_not_fail"];
+
+        Assert.Equal("NotExecuted", result.Outcome);
+        Assert.EndsWith("disposing, failed False\n", result.Output);
+    }
+
     private static string DatabaseOf(string test)
     {
         var prefix = test + " used database ";

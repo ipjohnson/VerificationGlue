@@ -192,6 +192,24 @@ public partial class OutputTests
     public void Writes_its_output_in_order(ITestOutput output, OrderService service) => output.WriteLine("the test ran");
 }
 
+[Container<FixtureBootstrap>]
+[MiddlewareAndListener]
+public partial class AttributeMiddlewareTests
+{
+    [VerifyTest]
+    public void Runs_inside_an_attribute_that_is_middleware(ITestOutput output, OrderService service) => output.WriteLine("the test ran");
+
+    [VerifyTest]
+    public void Tells_the_disposing_listener_that_a_check_failed(ITestOutput output, OrderService service)
+    {
+        output.WriteLine("the test ran");
+        1.Should().Be(2);
+    }
+
+    [VerifyTest]
+    public void Tells_the_disposing_listener_that_a_skipped_test_did_not_fail(OrderService service) => Skip.Test("skipped on purpose");
+}
+
 public partial class CheckTests
 {
     [VerifyTest]

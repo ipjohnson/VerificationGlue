@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Runs test/VerificationGlue.Tests.Playwright.Fixture as a process and reads its TRX report, because
+    some of the fixture's tests fail on purpose.
+  -->
+  <ItemGroup>
+    <AssemblyMetadata Include="VerificationGlue.Configuration" Value="$(Configuration)" />
+    <AssemblyMetadata Include="VerificationGlue.TargetFramework" Value="$(TargetFramework)" />
+    <Compile Include="../VerificationGlue.Tests.Specs/Record.cs" Link="Record.cs" />
+  </ItemGroup>
+</Project>
