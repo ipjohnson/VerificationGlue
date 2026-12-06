@@ -1,6 +1,6 @@
 # Run a test in its own process
 
-At the end of this page you can run a test that changes process state, such as an environment variable or a static field, in a process of its own, and know what that costs.
+At the end of this page you can run a test that changes process state, such as an environment variable or a static field, in a process of its own, start that process with the environment variables the test needs, run setup and teardown around it in the runner's process, and know what that costs.
 
 `[OwnProcess]` runs a test in a child process of the test executable. Every other test stays in the runner's process. The test's result, output and failure message appear under the same test, as for any other test.
 
@@ -18,19 +18,15 @@ public partial class RegionSettingTests
 {
     [VerifyTest]
     [OwnProcess]
-    public void Reads_the_region_from_the_environment()
-    {
-        Environment.SetEnvironmentVariable("SHOP_REGION", "eu-west");
-        RegionReader.Clear();
-
+    [EnvironmentVariable("SHOP_REGION", "eu-west")]
+    public void Reads_the_region_from_the_environment() =>
         RegionReader.Region.Should().Be("eu-west");
-    }
 }
 ```
-<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L16-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-on-a-method' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L12-L22' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-on-a-method' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The test sets `SHOP_REGION` and clears the static cache of `RegionReader`. Both changes stay in the child process. A test that runs after it sees neither:
+The child process starts with `SHOP_REGION` set to `eu-west`, so `RegionReader` reads it into its static property on first use, with no call to reset it. The variable and the property stay in the child process. A test that runs after it in the runner's process sees neither:
 
 <!-- snippet: own-process-later-test -->
 <a id='snippet-own-process-later-test'></a>
@@ -47,10 +43,81 @@ public partial class DefaultRegionTests
     }
 }
 ```
-<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L32-L44' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-later-test' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsOwnProcess/RegionTests.cs#L24-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-later-test' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 On a class, `[OwnProcess]` gives each test of the class a process of its own. It does not run the class in one process. Each data row is a test with its own ID, so each row gets a process of its own too. A class that derives from a class with `[OwnProcess]` gets it as well.
+
+## Set an environment variable for the child
+
+`[EnvironmentVariable(name, value)]` sets a variable of the child process before the child starts. Code that reads the variable once, such as a static initializer, sees the value. A variable that the test sets in its body with `Environment.SetEnvironmentVariable` comes too late for such code.
+
+The attribute goes on the method, the class or the assembly, and more than one can be on each. Values add up from the assembly to the class to the method. A narrower value for the same name replaces a wider one, so a method's `[EnvironmentVariable("SHOP_REGION", "eu-west")]` replaces the class's value for `SHOP_REGION`. A null value removes the variable from the child, also when the runner has it.
+
+The attribute applies only to tests with `[OwnProcess]`. On an assembly it applies to each test with `[OwnProcess]` and leaves the other tests alone. On a method or a class that has no test with `[OwnProcess]`, it would never run, so the build fails with [VGT0020](../diagnostics/VGT0020.md).
+
+## Run code in the runner around each child
+
+An attribute that implements `IOwnProcessMiddleware` runs in the runner's process around each child process. Its `InvokeAsync` gets an `OwnProcessContext` and a `next`. Code before `next()` runs before the child starts. `next()` starts the child and returns after the child exits, also after a crash, a timeout or a cancelled run, so code after it is teardown. This attribute creates a folder, passes its path to the child, and deletes it after the child exits:
+
+<!-- snippet: own-process-middleware -->
+<a id='snippet-own-process-middleware'></a>
+```cs
+/// <summary>
+/// Creates a folder in the runner's process before the child starts, passes its path to the child in
+/// <c>SHOP_EXPORT_FOLDER</c>, and deletes the folder after the child exits.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class TempFolderAttribute : Attribute, IOwnProcessMiddleware
+{
+    public async ValueTask InvokeAsync(OwnProcessContext context, Func<ValueTask> next)
+    {
+        var folder = Directory.CreateTempSubdirectory("shop-export-");
+        context.Environment["SHOP_EXPORT_FOLDER"] = folder.FullName;
+        context.Output.WriteLine($"Created {folder.FullName}");
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+}
+```
+<sup><a href='/samples/TestsOwnProcess/ExportTests.cs#L6-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-middleware' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The test reads the path from the variable:
+
+<!-- snippet: own-process-middleware-test -->
+<a id='snippet-own-process-middleware-test'></a>
+```cs
+public partial class ExportTests
+{
+    [VerifyTest]
+    [OwnProcess]
+    [TempFolder]
+    public void Writes_the_export_to_the_folder_from_the_environment()
+    {
+        var folder = Environment.GetEnvironmentVariable("SHOP_EXPORT_FOLDER")!;
+        File.WriteAllText(Path.Combine(folder, "orders.csv"), "id,total\n1,10\n");
+
+        File.ReadAllText(Path.Combine(folder, "orders.csv")).Should().Be("id,total\n1,10\n");
+    }
+}
+```
+<sup><a href='/samples/TestsOwnProcess/ExportTests.cs#L31-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-middleware-test' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`OwnProcessContext` gives the test's `Uid` and `DisplayName`, the `Attempt` and `MaxAttempts`, the run's `CancellationToken`, and the test's `Output`, whose lines appear in the test's result. `Environment` holds the variables the child starts with. It starts as the runner's environment from the start of the run, and a change applies only to this child. A null value removes a variable. `WorkingDirectory` is the child's current directory.
+
+Middleware goes on the method, the class or the assembly, as `[EnvironmentVariable]` does, which is itself such middleware. Middleware from the assembly runs outside middleware from the class, which runs outside middleware from the method. A new instance of the attribute runs for each child, so a field holds what setup made for teardown.
+
+A failure in middleware before `next()` fails the test with its exception, and no child starts. A failure after `next()` fails the test too, also when the test passed in the child. Middleware that returns without calling `next()` fails the test, because no child ran it. The time middleware takes counts toward the test's duration, but not toward its `[TimeLimit]`, which starts in the child. No limit applies to middleware, so pass `context.CancellationToken` to what it awaits.
+
+`ITestMiddleware`, `[Use<T>]` and `ITestScopeListener` from [Extending VerificationGlue.Tests](extending.md) run inside the child, as for a test in the runner's process. `IOwnProcessMiddleware` is the only extension point that runs in the runner for a test with `[OwnProcess]`.
 
 ## When to use it
 
@@ -77,7 +144,7 @@ A test that needs something that other tests also use, such as a database server
 
 The runner treats the test as any other test when it schedules it. It holds the test's schedule group slot and `[Resource]` keys while the child runs, so `MaxParallel`, `Exclusive` and `[RunAfter]` apply. Several such tests can run at once, each in its own child.
 
-Each child starts with the environment variables and the current directory that the runner had when the run started. A test that sets a variable in the runner's process therefore does not change a child that starts later.
+Each child starts with the environment variables and the current directory that the runner had when the run started, with the changes that `[EnvironmentVariable]` and other middleware make. A test that sets a variable in the runner's process therefore does not change a child that starts later.
 
 `[Skip]`, `[SkipWhen<T>]` with a condition that needs no context, and a data source that fails are decided in the runner's process, and start no child.
 
@@ -107,7 +174,7 @@ When the run is cancelled, with Ctrl+C or `--timeout`, each child cancels its te
 
 ## Retries
 
-With `[Retry]` or `[Repeat]`, each attempt runs in a new child process. `TestContext.Attempt` gives its number. The class and assembly scopes are created again for each attempt. `--retry-failed-tests` runs the executable again, which starts a new child for each failed test.
+With `[Retry]` or `[Repeat]`, each attempt runs in a new child process. `TestContext.Attempt` gives its number. The class and assembly scopes are created again for each attempt, and `IOwnProcessMiddleware` runs again around each child, with `OwnProcessContext.Attempt` set. `--retry-failed-tests` runs the executable again, which starts a new child for each failed test.
 
 ## Debugging
 
