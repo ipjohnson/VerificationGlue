@@ -355,10 +355,101 @@ public static class VerifyFailure
     }
 
     /// <summary>
+    /// The <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> of two values of one type. It compares
+    /// with the comparer registered for the type, or with <see cref="EqualityComparer{T}.Default"/>
+    /// when none is registered.
+    /// </summary>
+    internal static void CompareEquivalent<T>(
+        string kind,
+        T actual,
+        T expected,
+        Func<EquivalenceOptions<T>, EquivalenceOptions<T>>? options,
+        string? actualExpression,
+        string? expectedExpression,
+        string? file,
+        int line)
+    {
+        if (EquivalenceComparers.Find<T, T>() is { } comparer)
+        {
+            EquivalentWithComparer(kind, comparer, actual, expected, options, actualExpression, expectedExpression, file, line);
+        }
+        else
+        {
+            EquivalentWithoutGenerator(kind, actual, expected, actualExpression, expectedExpression, file, line);
+        }
+    }
+
+    /// <summary>
+    /// The <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> of two values of different types. It
+    /// compares with the comparer registered for the pair, or with <see cref="object.Equals(object, object)"/>
+    /// when none is registered.
+    /// </summary>
+    internal static void CompareEquivalentPair<TActual, TExpected>(
+        string kind,
+        in TActual actual,
+        in TExpected expected,
+        Func<EquivalenceOptions<TExpected>, EquivalenceOptions<TExpected>>? options,
+        string? actualExpression,
+        string? expectedExpression,
+        string? file,
+        int line)
+    {
+        if (EquivalenceComparers.Find<TActual, TExpected>() is { } comparer)
+        {
+            EquivalentWithComparer(kind, comparer, actual, expected, options, actualExpression, expectedExpression, file, line);
+        }
+        else
+        {
+            EquivalentWithoutGenerator<object?>(kind, actual, expected, actualExpression, expectedExpression, file, line);
+        }
+    }
+
+    /// <summary>
+    /// The <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> of a pair of types with a registered
+    /// comparer. It runs <paramref name="options"/> once and passes what they record to the comparer.
+    /// </summary>
+    /// <exception cref="ArgumentException">A member lambda of the options is not a chain of member accesses on its parameter.</exception>
+    private static void EquivalentWithComparer<TActual, TExpected>(
+        string kind,
+        Action<TActual, TExpected, EquivalenceOptions<TExpected>?, EquivalenceDifferences> comparer,
+        TActual actual,
+        TExpected expected,
+        Func<EquivalenceOptions<TExpected>, EquivalenceOptions<TExpected>>? options,
+        string? actualExpression,
+        string? expectedExpression,
+        string? file,
+        int line)
+    {
+        EquivalenceOptions<TExpected>? recorded = null;
+        if (options is not null)
+        {
+            recorded = new EquivalenceOptions<TExpected>();
+            options(recorded);
+            if (recorded.Unread.Count > 0)
+            {
+                throw new ArgumentException(
+                    "The " + kind + " option '" + recorded.Unread[0] + "' does not name a member. Pass a lambda that is a chain of member accesses on its parameter, such as 'x => x.Lines'.",
+                    nameof(options));
+            }
+        }
+
+        var differences = new EquivalenceDifferences();
+        comparer(actual, expected, recorded, differences);
+        if (kind == "CheckEquivalent")
+        {
+            CheckEquivalent(differences, actualExpression, expectedExpression, file, line);
+        }
+        else
+        {
+            Equivalent(differences, actualExpression, expectedExpression, file, line);
+        }
+    }
+
+    /// <summary>
     /// The <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> of a project without the generator,
     /// which compares with <see cref="EqualityComparer{T}.Default"/>.
     /// </summary>
-    internal static void EquivalentWithoutGenerator<T>(string kind, T actual, T expected, string? actualExpression, string? expectedExpression, string? file, int line)
+    private static void EquivalentWithoutGenerator<T>(string kind, T actual, T expected, string? actualExpression, string? expectedExpression, string? file, int line)
     {
         CheckReports.Ran(file, line);
         var differences = EqualsDifferences(actual, expected);
