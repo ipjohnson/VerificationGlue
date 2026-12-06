@@ -268,7 +268,7 @@ The `check` line shows the source text of the check, and the `at` line gives the
 
 A `Throws`, `ThrowsAsync`, `ThrowsExactly` or `ThrowsExactlyAsync` failure adds the expected type, such as `expected InvalidOperationException`, and a line that says what happened: `no exception was thrown`, or the type and message of the exception that was thrown. That exception is also the `InnerException` of the `VerifyException`. `ThrowsExactly<T>` names both types when the call throws a type derived from `T`: `expected exactly T, but U was thrown`.
 
-[`DirectCallSpecs.cs`](../../test/VerificationGlue.Generator.Specs/DirectCallSpecs.cs) checks the message of each kind of call. The [messages page](messages.md#what-replaced-the-tier-2-shapes) lists the lines that earlier versions added for the shape of a condition, and what replaced each one.
+[`VerifySyntaxSpecs.cs`](../../test/VerificationGlue.Specs/VerifySyntaxSpecs.cs) checks the message of each kind of call. The [messages page](messages.md#what-replaced-the-tier-2-shapes) lists the lines that earlier versions added for the shape of a condition, and what replaced each one.
 
 ## Native AOT
 
@@ -303,4 +303,8 @@ It reports a call of a `[VerifyHelper]` method whose line a failure cannot name:
 
 - [VG0012](../diagnostics/VG0012.md): a helper passed as a delegate, or a call that generated code cannot reach.
 
-The analyzers from VG0001 to VG0008, and VG0013, report on `Verify(condition)`, `Check(condition)` and `[Verify]` methods, which go with tier 3 in this major version. A fluent check needs none of them.
+It reports a `CheckEquivalent` call where no `VerifyScope` can be open:
+
+- [VG0007](../diagnostics/VG0007.md): a `CheckEquivalent` call in a static constructor, a finalizer or a module initializer.
+
+VG0001 to VG0006, VG0008 and VG0013 were removed with `Verify(bool)` and `Check(bool)`. [How a failure gets its values](failure-values.md) explains where the values of a failed check come from now.

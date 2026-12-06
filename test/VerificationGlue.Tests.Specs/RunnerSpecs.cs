@@ -122,8 +122,7 @@ public class RunnerSpecs
 
     internal static readonly string[] Failing =
     [
-        "Fails_in_the_original",
-        "Fails_in_the_rewritten_copy",
+        "Fails_a_check",
         "Has_an_attribute_that_throws",
         "Needs_a_service",
         "Throws",
@@ -214,18 +213,13 @@ public class RunnerSpecs
     }
 
     [Fact]
-    public void Calls_the_rewritten_copy_when_WillRewrite_is_true()
+    public void Calls_the_test_method_and_reports_its_check()
     {
         var results = Trx();
 
-        var rewritten = results["Fails_in_the_rewritten_copy"];
-        Assert.Contains("Total(quantity) → 3", rewritten.Message);
-        Assert.Contains("Fails_in_the_rewritten_copy__Verified", rewritten.StackTrace);
-
-        var original = results["Fails_in_the_original"];
-        Assert.Contains("\n  check     Verify(Total(quantity) == 5)\n  at        test/VerificationGlue.Tests.Fixture/", original.Message);
-        Assert.DoesNotContain("  detail", original.Message);
-        Assert.DoesNotContain("__Verified", original.StackTrace);
+        var failed = results["Fails_a_check"];
+        Assert.Contains("\n  check     Total(quantity).Should().Be(5)\n  at        test/VerificationGlue.Tests.Fixture/", failed.Message);
+        Assert.Contains("\n  actual    Total(quantity) = 3\n", failed.Message);
     }
 
     [Fact]

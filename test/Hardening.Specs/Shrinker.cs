@@ -1,6 +1,6 @@
 namespace Hardening.Specs;
 
-/// <summary>The shrinking that the step 2 expressions and the step 3 mock sequences share.</summary>
+/// <summary>The shrinking of the step 3 mock sequences.</summary>
 public static class Shrinker
 {
     /// <summary>

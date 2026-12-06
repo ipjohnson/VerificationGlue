@@ -307,7 +307,7 @@ public class GeneratedTypeParameterSpecs
             """;
 
         var input = GeneratorHarness.Compilation([("/repo/Tests/Container.cs", Container), ("/repo/Tests/A.cs", orders), ("/repo/Tests/B.cs", payments)]);
-        GeneratorHarness.Driver(rewrite: false, new OptionsGenerator(), new TestGenerator())
+        GeneratorHarness.Driver(new OptionsGenerator(), new TestGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
 
         var error = Assert.Single(output.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).DistinctBy(diagnostic => diagnostic.Id));
@@ -395,7 +395,7 @@ public class GeneratedTypeParameterSpecs
         Assert.Contains("Test parameter 'options' of type Shop.Legacy.IOrdersOptions has no value", failure.Message, StringComparison.Ordinal);
 
         var input = GeneratorHarness.Compilation(sources);
-        GeneratorHarness.Driver(rewrite: false, new OptionsGenerator(), new TestGenerator())
+        GeneratorHarness.Driver(new OptionsGenerator(), new TestGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
         var type = output.GetTypeByMetadataName("Shop.Tests.OverloadTests")!;
         Assert.Equal(
@@ -458,7 +458,7 @@ public class GeneratedTypeParameterSpecs
     private static string Generate(IEnumerable<(string Path, string Text)> sources, string hintName, CancellationToken cancellationToken)
     {
         var input = GeneratorHarness.Compilation(sources);
-        GeneratorHarness.Driver(rewrite: false, new OptionsGenerator(), new MockGenerator(), new TestGenerator())
+        GeneratorHarness.Driver(new OptionsGenerator(), new MockGenerator(), new TestGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, cancellationToken);
 
         Assert.Empty(output.GetDiagnostics(cancellationToken).Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));

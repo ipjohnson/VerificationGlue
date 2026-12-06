@@ -41,7 +41,7 @@ export default defineConfig({
     outline: { level: [2, 3], label: 'On this page' },
     sidebar: [
       { text: 'Start here', items: [{ text: 'Choose your path', link: '/start' }] },
-      group('Verify', [['Getting started', 'getting-started-verify'], ['Soft checks', 'check'], ['Read failure messages', 'messages'], ['How tiers work', 'tiers']]),
+      group('Verify', [['Getting started', 'getting-started-verify'], ['Soft checks', 'check'], ['Read failure messages', 'messages'], ['How a failure gets its values', 'failure-values']]),
       group('Mocks', [['Getting started', 'getting-started-mocks'], ['Choose a setup style', 'choose-a-setup-style'], ['Arguments & matchers', 'arguments-and-matchers'], ['Async members', 'mock-async-members'], ['Recursive mocks', 'recursive-mocks'], ['Generic helpers', 'mock-a-type-from-a-generic-helper']]),
       group('Tests', [['Getting started', 'getting-started-tests'], ['Parameters', 'test-parameters'], ['Lifecycle', 'test-lifecycle'], ['Containers & scopes', 'containers-and-scopes'], ['Run with Native AOT', 'run-tests-under-native-aot']]),
       group('Migration', [['From xunit assertions', 'migrate-from-xunit-assert'], ['From NSubstitute', 'migrate-from-nsubstitute'], ['From WebApplicationFactory', 'migrate-from-webapplicationfactory'],['NSubstitute differences', 'nsubstitute-differences'], ['FluentAssertions differences', 'fluentassertions-differences']]),

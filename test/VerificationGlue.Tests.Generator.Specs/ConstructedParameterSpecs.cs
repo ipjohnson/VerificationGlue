@@ -206,7 +206,7 @@ public class ConstructedParameterSpecs
         """;
 
     private static readonly Lazy<Dictionary<string, Func<Task<IReadOnlyList<Exception>>>>> Loaded =
-        new(() => Registrations.Load(Tests, rewrite: false, new MockGenerator(), new TestGenerator()));
+        new(() => Registrations.Load(Tests, new MockGenerator(), new TestGenerator()));
 
     [VerifyTest]
     [Row("Constructs_with_the_mock")]

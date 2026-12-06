@@ -4,6 +4,8 @@ This report measures the [hardening exercise](hardening.md) against each of its 
 
 The evidence of record for a commit is the `completion-gate` job of that commit's CI run. Its artifact holds `completion.md` and `completion.json`, with the decision for each inventory entry. [The completion gate](hardening.md#the-completion-gate) describes the job. The figures below come from a replay of every CI step that writes a run report, on the development machine on 2026-11-21, at commit `e04c852` of the step 5 completion branch, which is based on `main` at `c56fc09`. The replay ran on macOS arm64, so its reports were relabelled `os=linux-x64` before the gate read them, apart from the release candidate report.
 
+On 2026-12-06, `Verify(bool)`, `Check(bool)` and the generated `__Verified` copies of methods were removed, by the owner's decision of 2026-12-04. Step 2 of the exercise, the generated expression harness, went with them, with its `expressions` campaign run, its regression cases and the mutation `MUT-01`. The inventory lost the area of the copies and the scenarios of the removed calls. It now holds 145 entries, of which 22 are unsupported. The counts, replays and results below are those of the 2026-11-21 replay, apart from the budgets and the campaign runs, which are current.
+
 ## Summary
 
 | Criterion | Result |
@@ -27,7 +29,7 @@ The [inventory](hardening-inventory.json) holds 166 entries. 136 are supported, 
 | `CHECK` | 7 | 1 |
 | `SCOPE` | 7 | 0 |
 | `THROWS` | 7 | 0 |
-| `REWRITE` | 20 | 7 |
+| The area of the removed copies | 20 | 7 |
 | `MOCK` | 54 | 7 |
 | `SHAPE` | 10 | 8 |
 | `PARAM` | 11 | 2 |
@@ -51,7 +53,7 @@ The [configuration matrix](hardening.md#the-configuration-matrix) gives each pro
 
 ## Unsupported boundaries
 
-Each of the 30 unsupported entries names its expected outcome, and each passed in the replay. The outcomes are the VGM0001 refusal of a mock shape, a diagnostic, a throwing member, a fallback to a lower tier or a documented failure. [Review unsupported boundaries](hardening.md#coverage-inventory) lists the sources. The [mock shape report](mocks-shape-sweep.md) records the 39 refused interfaces of the sweep, and the `mock-sweep` job fails on any change of outcome.
+Each of the 30 unsupported entries names its expected outcome, and each passed in the replay. The outcomes are the VGM0001 refusal of a mock shape, a diagnostic, a throwing member, a fallback or a documented failure. [Review unsupported boundaries](hardening.md#coverage-inventory) lists the sources. The [mock shape report](mocks-shape-sweep.md) records the 39 refused interfaces of the sweep, and the `mock-sweep` job fails on any change of outcome.
 
 ## Combinations and higher-order scenarios
 
@@ -80,7 +82,6 @@ The release candidate matrix runs the specs and the framework samples on macOS a
 
 Each generator prints a replay command with its seed, its case count and the failing case, and shrinks the failure before it prints it:
 
-- The expression harness prints the `[Row(...)]` to add to [`RegressionSpecs`](../../test/Hardening.Specs/RegressionSpecs.cs).
 - The mock sequence harness prints the shrunk sequence to add to [`MockRegressionSpecs`](../../test/Hardening.Specs/Mocks/MockRegressionSpecs.cs).
 - A campaign issue gives the command that replays the whole run, as [Triage](hardening.md#triage) describes.
 
@@ -95,7 +96,7 @@ Each defect the exercise found is fixed, and a case in the pull request run cove
 | 3 | The test registration wrote an extern-aliased `GenerateMock` argument with `global::` | The shape consumers and VGT0006 |
 | 3 | The test registration wrote extern-aliased parameter types with `global::` | The shape consumers |
 | 4 | MTP dropped every result published after a cancellation, so a cleanup failure after it was lost | The cancelled-cleanup cases of `test/Hardening.Lifecycle.Specs` |
-| 5 | A tier 3 copy declared a local of the wrong type for a part that calls a member another generator adds | `WillRewriteContractSpecs.Every_runner_call_binds_and_runs` |
+| 5 | A generated `__Verified` copy declared a local of the wrong type for a part that calls a member another generator adds | None since 2026-12-06, when the copies were removed |
 
 ## Packed consumers and the compatibility matrix
 
@@ -133,13 +134,11 @@ The other open issues are outside the declared contracts. `#139` is about the pa
 | Budget | Limit | Where |
 |---|---|---|
 | `hardening` job | 10 minutes | `timeout-minutes` in `ci.yml` |
-| Step 2 cases | 120 s | `STEP2_BUDGET_SECONDS` |
 | Step 3 cases | 120 s | `STEP3_BUDGET_SECONDS` |
 | Step 4 cases | 60 s | `STEP4_BUDGET_SECONDS` |
 | Step 5 cases | 30 s | `STEP5_BUDGET_SECONDS` |
-| Case budget in all | 5.5 minutes | The user approved 5 minutes at the step 1 gate and kept the 30 s of step 5 |
-| Cold build with tier 3 off | 72 s added at 100,000 calls, and 3.2 times the build without the generator | `test/ColdBuild/budgets.json` |
-| Tier 3 cold build | 120 s added at 100,000 calls, and 7.0 times the build without the generator | `test/ColdBuild/budgets.json` |
+| Case budget in all | 3.5 minutes | The user approved 5 minutes at the step 1 gate and kept the 30 s of step 5. The 2 minutes of step 2 went with it on 2026-12-06. |
+| Cold build | The budget of each build configuration | `test/ColdBuild/budgets.json` |
 | Mock generator, cold run | 2,500 ms | `test/Generator.Benchmarks/mock-budgets.json` |
 | Mock generator, run after an unrelated edit | 1,000 ms | `test/Generator.Benchmarks/mock-budgets.json` |
 | Mock generator, compile of the generated code | 4,500 ms | `test/Generator.Benchmarks/mock-budgets.json` |
@@ -148,7 +147,6 @@ A step over its budget still runs every case, then fails and reports the overrun
 
 | Campaign run | Cases | Limit |
 |---|---|---|
-| `expressions` | 3,000 | 30 minutes |
 | `mock-sequences` | 100,000 | 15 minutes |
 | `mock-invariants` | 20,000 | 15 minutes |
 | `mutations` | Every mutation | 60 minutes |

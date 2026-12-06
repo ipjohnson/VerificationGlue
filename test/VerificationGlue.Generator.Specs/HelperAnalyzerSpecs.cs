@@ -11,10 +11,6 @@ public class HelperAnalyzerSpecs
         using VerificationGlue;
         using static VerificationGlue.VerifySyntax;
 
-        [AttributeUsage(AttributeTargets.Method)]
-        [VerifyRewrite]
-        public sealed class RunnerTestAttribute : Attribute { }
-
         """;
 
     [VerifyTest]
@@ -67,23 +63,14 @@ public class HelperAnalyzerSpecs
     [Row("public static void M(List<int> items) => items.ForEach(item => Check(item));")]
     [Row("public void M() => Private(1); [VerifyHelper] private void Private(int value) { }")]
     [Row("public static void M() => Generic(1); [VerifyHelper] public static void Generic<T>(T value) { }")]
-    [Row("public static void M() => Verify(Returns(1));  [VerifyHelper] internal static bool Returns(int value) => true;")]
+    [Row("public static bool M() => Returns(1) && Returns(2);  [VerifyHelper] internal static bool Returns(int value) => true;")]
     public void VG0012_does_not_report_a_call_that_names_its_line(string members)
     {
         Assert.Empty(Analyze("public partial class Tests { " + members + " [VerifyHelper] internal static void Check(int value) { } }"));
     }
 
-    [VerifyTest]
-    public void VG0012_does_not_report_a_call_in_a_runner_method_whose_copy_runs()
-    {
-        const string source = "public partial class Tests { [RunnerTest] public void M() => Generic(1); [VerifyHelper] private static void Generic<T>(T value) { } }";
-
-        Assert.Empty(Analyze(source, rewrite: true));
-        Assert.Single(Analyze(source, rewrite: false));
-    }
-
-    private static IReadOnlyList<Diagnostic> Analyze(string source, bool rewrite = false) =>
-        GeneratorHarness.Analyze(Header + source, rewrite).Where(diagnostic => diagnostic.Id == "VG0012").ToList();
+    private static IReadOnlyList<Diagnostic> Analyze(string source) =>
+        GeneratorHarness.Analyze(Header + source).Where(diagnostic => diagnostic.Id == "VG0012").ToList();
 
     private static string Text(Diagnostic diagnostic) =>
         diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan);

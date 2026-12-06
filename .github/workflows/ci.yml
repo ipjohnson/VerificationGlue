@@ -171,8 +171,8 @@ jobs:
           done
           exit $status
 
-  # Times cold builds with the generator off, tier 2 alone and tier 3 in this one job, so the
-  # ratios compare builds on the same machine. Fails when a configuration is over a limit in
+  # Times cold builds with the generator off and with the generator on in this one job, so the
+  # ratio compares builds on the same machine. Fails when a configuration is over a limit in
   # test/ColdBuild/budgets.json. docs/design/verification-glue.md, Performance, has the figures.
   cold-build:
     runs-on: ubuntu-latest
@@ -231,16 +231,15 @@ jobs:
           path: artifacts/stryker/reports/
           if-no-files-found: ignore
 
-  # Runs the pull request cases of docs/design/hardening.md beside cold-build. The step 2 cases in
-  # test/Hardening.Specs have a 2-minute budget, its step 3 cases, marked [Trait("Step", "3")], have a
-  # 2-minute budget, and the step 4 cases in test/Hardening.Lifecycle.Specs have a 1-minute budget. A
+  # Runs the pull request cases of docs/design/hardening.md beside cold-build. The step 3 cases in
+  # test/Hardening.Specs, marked [Trait("Step", "3")], have a 2-minute budget, its step 5 cases have a
+  # 30-second budget, and the step 4 cases in test/Hardening.Lifecycle.Specs have a 1-minute budget. A
   # run over its budget still runs every case, then fails and reports the overrun. Each step writes a
   # TRX file, and the last steps build the run report and the coverage report from them.
   hardening:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      STEP2_BUDGET_SECONDS: 120
       STEP3_BUDGET_SECONDS: 120
       STEP4_BUDGET_SECONDS: 60
       STEP5_BUDGET_SECONDS: 30
@@ -258,26 +257,6 @@ jobs:
           dotnet build test/Hardening.Specs -c Release
           dotnet build test/Hardening.Lifecycle.Specs -c Release
           dotnet build test/Hardening.Lifecycle.Fixture -c Release
-
-      - name: Run the step 2 cases
-        id: step2
-        env:
-          HARDENING_OUTPUT: ${{ github.workspace }}/artifacts/hardening/step2
-        run: |
-          start=$(date +%s)
-          status=0
-          dotnet test --project test/Hardening.Specs -c Release --no-build --vg-filter "!trait:Step=3&!trait:Step=5" \
-            --report-trx --report-trx-filename results.trx --results-directory "$HARDENING_OUTPUT" || status=$?
-          elapsed=$(( $(date +%s) - start ))
-          if [ -f "$HARDENING_OUTPUT/report.md" ]; then
-            cat "$HARDENING_OUTPUT/report.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-          echo "The step 2 cases took $elapsed s of their $STEP2_BUDGET_SECONDS s budget." >> "$GITHUB_STEP_SUMMARY"
-          if [ "$elapsed" -gt "$STEP2_BUDGET_SECONDS" ]; then
-            echo "::error::The step 2 cases took $elapsed s, over their $STEP2_BUDGET_SECONDS s budget. Every case ran."
-            status=1
-          fi
-          exit $status
 
       - name: Run the step 3 cases
         id: step3
@@ -344,7 +323,6 @@ jobs:
         run: |
           status=0
           dotnet run --project test/Hardening.Reports -c Release -- --output "$OUT" \
-            --step step2 hardening-specs "${{ steps.step2.outcome || 'missing' }}" "$OUT/step2" \
             --step step3 hardening-specs "${{ steps.step3.outcome || 'missing' }}" "$OUT/step3" \
             --step step4 hardening-lifecycle "${{ steps.step4.outcome || 'missing' }}" "$OUT/step4" \
             --step step5 hardening-specs "${{ steps.step5.outcome || 'missing' }}" "$OUT/step5" || status=$?

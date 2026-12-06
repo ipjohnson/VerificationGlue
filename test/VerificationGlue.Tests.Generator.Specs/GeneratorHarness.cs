@@ -55,12 +55,12 @@ internal static class GeneratorHarness
             ],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
 
-    /// <summary>A driver for <paramref name="generators"/> with <c>VerificationGlueRewrite</c> set to <paramref name="rewrite"/>, or not set when it is null.</summary>
-    public static GeneratorDriver Driver(bool? rewrite, params IIncrementalGenerator[] generators) =>
+    /// <summary>A driver for <paramref name="generators"/> with the project directory set.</summary>
+    public static GeneratorDriver Driver(params IIncrementalGenerator[] generators) =>
         CSharpGeneratorDriver.Create(
             generators.Select(generator => generator.AsSourceGenerator()),
             parseOptions: ParseOptions,
-            optionsProvider: new Options(rewrite));
+            optionsProvider: new Options());
 
     private static string FindRoot()
     {
@@ -75,25 +75,24 @@ internal static class GeneratorHarness
         throw new InvalidOperationException($"No VerificationGlue.slnx above {AppContext.BaseDirectory}.");
     }
 
-    /// <summary>The project directory and <c>VerificationGlueRewrite</c>, which is not set when <paramref name="rewrite"/> is null.</summary>
-    private sealed class Options(bool? rewrite) : AnalyzerConfigOptionsProvider
+    /// <summary>The project directory.</summary>
+    private sealed class Options : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values(rewrite);
+        public override AnalyzerConfigOptions GlobalOptions { get; } = new Values();
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Values.Empty;
 
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Values.Empty;
 
-        private sealed class Values(bool? rewrite) : AnalyzerConfigOptions
+        private sealed class Values : AnalyzerConfigOptions
         {
-            public static readonly Values Empty = new(null);
+            public static readonly Values Empty = new();
 
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
                 value = key switch
                 {
                     "build_property.ProjectDir" => "/repo/Tests/",
-                    "build_property.VerificationGlueRewrite" when rewrite is { } on => on ? "true" : "false",
                     _ => null,
                 };
                 return value is not null;

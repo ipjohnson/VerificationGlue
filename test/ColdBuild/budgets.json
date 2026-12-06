@@ -1,4 +1,3 @@
 {
-  "Tier3Off": { "MaxAddedSecondsAt100000Calls": 72, "MaxRatioToGeneratorOff": 3.2 },
-  "Tier3": { "MaxAddedSecondsAt100000Calls": 120, "MaxRatioToGeneratorOff": 7.0 }
+  "GeneratorOn": { "MaxAddedSecondsAt100000Calls": 72, "MaxRatioToGeneratorOff": 3.2 }
 }

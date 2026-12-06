@@ -34,7 +34,6 @@
         "test/VerificationGlue.Generator.Specs",
         "test/VerificationGlue.Mocks.Generator.Specs",
         "test/VerificationGlue.Tests.Generator.Specs",
-        "test/Contract.Specs",
         "test/Docs.Specs",
         "samples/Messages",
         "test/NSubstituteComparison.Specs",

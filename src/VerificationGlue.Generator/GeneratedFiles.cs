@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace VerificationGlue.Generator;
 
@@ -21,6 +22,9 @@ internal static class GeneratedFiles
         "    {\n" +
         "    }\n" +
         "}\n";
+
+    /// <summary>The C# string literal of <paramref name="text"/>.</summary>
+    public static string Literal(string text) => SymbolDisplay.FormatLiteral(text, quote: true);
 
     /// <summary>A hint name that is unique per source path, since two folders can hold files of the same name.</summary>
     public static string HintName(string path, string suffix)

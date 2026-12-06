@@ -175,8 +175,8 @@ calc.Setup().Add(1, Arg<int>.Any()).Returns(3);
 calc.Setup().Divide(Arg<int>.Any(), 0).Throws(new DivideByZeroException());
 calc.Setup().Mode.Returns(Mode.Scientific);
 
-Verify(calc.Calls().Add(1, 2) == 1);
-Verify(calc.Calls().Reset() == 0);
+calc.Calls().Add(1, 2).Count.Should().Be(1);
+calc.Calls().Reset().Count.Should().Be(0);
 ```
 
 How it works:
@@ -185,7 +185,7 @@ How it works:
 - Each member on those types takes `Arg<T>` for each parameter. `Arg<T>` is a struct with an implicit conversion from `T`, so `1` becomes an exact match and `Arg<int>.Any()` becomes a wildcard. Each matcher arrives as its own argument, so its position is known with no interceptor. C# applies no user-defined conversion from an interface type, so an exact match on an interface-typed parameter is written `Arg<IClock>.Is(clock)`. A `Span<T>` or `ReadOnlySpan<T>` parameter takes `SpanArg<T>` instead, and a member that returns a span gets `MockSetup<T[]>`.
 - The surface has a member for each method, and for each property and indexer with a getter. It leaves out events, members that throw (VGM0003), members with a pointer type, and a member whose C# signature an earlier one already has, such as `M(int)` after `M(out int)`. For a class mock it has the protected members too, because it reaches each member through the adapter and does not call it. It leaves out a member whose signature has a type the test assembly cannot name, such as a protected nested type.
 - `Setup()` members return a typed builder, `MockSetup<int>` for `Add`, with `Returns`, `Throws` and `Does`. A `void` member returns `MockSetup`, with `Throws` and `Does`. The value type is checked at compile time, and `Returns(25)` on a `Task<int>` member wraps the value.
-- `Calls()` members return `CallCount`, the number of matching recorded calls, which compares with `int` through `==`, `!=`, `<`, `<=`, `>` and `>=`, so verification is a plain `Verify`. Its `ToString` lists up to 10 recorded calls to that member, such as `0 (Add received 2 calls: Add(3, 4), Add(5, 6))`, so a failed tier 3 `Verify` shows what the mock did receive. The failure text is checked through `samples/Messages` before the type is frozen in `PublicAPI.Shipped.txt`.
+- `Calls()` members return `CallCount`, the number of matching recorded calls, which compares with `int` through `==`, `!=`, `<`, `<=`, `>` and `>=`, and whose `Count` takes a fluent check. Its `ToString` lists up to 10 recorded calls to that member, such as `0 (Add received 2 calls: Add(3, 4), Add(5, 6))`, so a failure that writes it shows what the mock did receive. The failure text is checked through `samples/Messages` before the type is frozen in `PublicAPI.Shipped.txt`.
 - The typed matchers are static members of the `Arg<T>` struct: `Arg<int>.Any()`, `Arg<int>.Is(x => x > 10)` and `Arg<int>.Is(5)`. They return `Arg<T>` and queue nothing. `Arg.Any<T>()` cannot serve both styles, because C# does not overload on return type, and two `Any<T>()` methods that differ only in return type fail with CS0111.
 - An NSubstitute-style `Arg.Any<int>()` passed to a `Setup()` or `Calls()` parameter still compiles through the implicit conversion. It becomes an exact match on `0` and leaves a matcher queued, so VGM0002 reports it as an error. The diagnostics layer has a case through `Setup()` and one through `Calls()`.
 
@@ -455,7 +455,7 @@ The results and the triage are in [mocks-shape-sweep.md](mocks-shape-sweep.md).
 
 When done, a user in any framework writes `Mock.Of<T>()` with either the NSubstitute-style setup or the typed `Setup()` and `Calls()` surface, gets recursive mocks for unconfigured members, and it runs under Native AOT.
 
-Needs: Phase 0. Nothing from the other packages for the release. Values for `Verify(calc.Calls()...)` in a `[VerifyTest]` need the tier 3 rewrite from `verification-glue.md` Phase 2. `tests.md` Phase 2 and Phase 4 need this phase for `[Mock]` parameters.
+Needs: Phase 0. Nothing from the other packages for the release. `tests.md` Phase 2 and Phase 4 need this phase for `[Mock]` parameters.
 
 The phase is built in this order, and each preview ships when its items are done:
 
@@ -473,7 +473,7 @@ The phase is built in this order, and each preview ships when its items are done
 2. Preview B: typed surface.
    - [x] The typed `Setup()` and `Calls()` surface, with `Arg<T>.Any()`, `Arg<T>.Is(...)` and the call-count type.
 
-   The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs`, including a tier 3 `Verify` failure, and the VGM0002 error cases in `MockAnalyzerSpecs`. Not yet done: the `CallCount` case in `samples/Messages`, which is needed before `CallCount` is frozen.
+   The behaviour cases are in `test/VerificationGlue.Mocks.Specs/Behaviour/TypedSurface.cs`, and the VGM0002 error cases in `MockAnalyzerSpecs`. Not yet done: the `CallCount` case in `samples/Messages`, which is needed before `CallCount` is frozen.
 3. Preview C: recursive mocks.
    - [x] Recursive mocks with `VerificationGlueMocksRecursionDepth`, its default set from the Phase 0 sweep, and analyzer VGM0007.
 

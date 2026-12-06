@@ -7,7 +7,7 @@ namespace VerificationGlue.Generator;
 
 /// <summary>
 /// Writes the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> comparers of a compilation into
-/// one internal class, which the interceptors and the tier 3 copies call, and the interceptors of
+/// one internal class, which the interceptors call, and the interceptors of
 /// those calls in one file for each source file.
 /// </summary>
 internal static class EquivalenceEmitter
@@ -131,7 +131,7 @@ internal static class EquivalenceEmitter
             if (type.IsReference)
             {
                 text.Append("            if (differences.Settled(path, actual, expected")
-                    .Append(type.HasOptions ? ", " + CopyBuilder.Literal(type.Key) : "")
+                    .Append(type.HasOptions ? ", " + GeneratedFiles.Literal(type.Key) : "")
                     .Append("))\n            {\n                return;\n            }\n\n");
             }
 
@@ -203,7 +203,7 @@ internal static class EquivalenceEmitter
 
     private static void Member(StringBuilder text, ComparedMember member, int index)
     {
-        var name = CopyBuilder.Literal(member.Name);
+        var name = GeneratedFiles.Literal(member.Name);
         if (member.Missing)
         {
             text.Append("            differences.NoMember(path, ").Append(name).Append(", expected.").Append(member.Access).Append(");\n");
@@ -368,7 +368,7 @@ internal static class EquivalenceEmitter
             var passing = model.Arity == 2 ? "in " : "";
             text.Append(first ? "" : "\n")
                 .Append("        [global::System.Runtime.CompilerServices.InterceptsLocation(")
-                .Append(call.LocationVersion.ToString(CultureInfo.InvariantCulture)).Append(", ").Append(CopyBuilder.Literal(call.LocationData)).Append(")]\n")
+                .Append(call.LocationVersion.ToString(CultureInfo.InvariantCulture)).Append(", ").Append(GeneratedFiles.Literal(call.LocationData)).Append(")]\n")
                 .Append("        public static void ").Append(call.Kind.ToString()).Append('_').Append(call.Line.ToString(CultureInfo.InvariantCulture)).Append('_').Append(call.Column.ToString(CultureInfo.InvariantCulture))
                 .Append(model.Generic ? (model.Arity == 1 ? "<T>" : "<TActual, TExpected>") : "")
                 .Append('(').Append(passing).Append(model.ActualType).Append(" actual, ").Append(passing).Append(model.ExpectedType)
@@ -382,7 +382,7 @@ internal static class EquivalenceEmitter
                     "options",
                     "actualExpression",
                     "expectedExpression",
-                    CopyBuilder.Literal(GeneratedFiles.DisplayPath(call.MappedPath, file.ProjectDirectory)),
+                    GeneratedFiles.Literal(GeneratedFiles.DisplayPath(call.MappedPath, file.ProjectDirectory)),
                     call.MappedLine.ToString(CultureInfo.InvariantCulture),
                     model.Generic))
                 .Append(";\n        }\n");

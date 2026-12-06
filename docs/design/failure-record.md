@@ -205,7 +205,7 @@ Rules:
 2. A reference type is read when the record is built. A value type is copied when it is tracked, so the record shows a struct as it was at the `Track` call. The `(line 9)` before the value says when that was.
 3. Tracking the same reference again under the same source text keeps one entry with the latest line. A different source text is another entry.
 4. `TrackFully` keeps the first snapshot and the latest 19 for each object. It costs one write of each of its objects for each check, which is why a test asks for it by name.
-5. Our checks report each run through a hook in `VerificationGlue` that the runner sets for each test. With no runner, the hook costs one `AsyncLocal` read per check. Checks of other libraries do not call it, so they take no snapshot. Goal 3 of the next star uses the same hook to mark a test that ran no check. The hook is `CheckReports.Listener`. A fluent check reports when `Should()` is called, because the calls after it only read the subject. A check that runs code, such as `Throws` or `Should().Throw()`, reports after the code ran. A `Verify` that tier 3 rewrote reports only when it fails.
+5. Our checks report each run through a hook in `VerificationGlue` that the runner sets for each test. With no runner, the hook costs one `AsyncLocal` read per check. Checks of other libraries do not call it, so they take no snapshot. Goal 3 of the next star uses the same hook to mark a test that ran no check. The hook is `CheckReports.Listener`. A fluent check reports when `Should()` is called, because the calls after it only read the subject. A check that runs code, such as `Throws` or `Should().Throw()`, reports after the code ran.
 6. Inside `Eventually`, only the last attempt reports to the hook, so a poll does not fill the history.
 7. A snapshot is written with the console limits. When a snapshot left out a member because it was null or default, `history` shows the default of the kind of the member's other values: `0` for a number, `false` for a boolean and `null` for anything else. An array item that a snapshot does not have is shown as `(none)`.
 8. The runner reads the tracked values and the class state when the test body ends with a failure, or when `Check` recorded one, before it disposes the test class.
@@ -307,7 +307,7 @@ A suite can move to `VerificationGlue.Tests` and keep xunit `Assert`, FluentAsse
 
 ## Cold-build cost
 
-The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tests with 37,342 checks, the unit of the [build-cost report](../research/verify-build-cost.md#how-to-read-this). A plain build of that assembly costs about 26 CPU seconds, and tier 3 adds about 125. The benchmark's 10,000 tests are three such assemblies, so the figures for the whole benchmark are about three times these.
+The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tests with 37,342 checks, the unit of the [build-cost report](../research/verify-build-cost.md#how-to-read-this). A plain build of that assembly costs about 26 CPU seconds, and tier 3 added about 125 before it was removed on 2026-12-04. The benchmark's 10,000 tests are three such assemblies, so the figures for the whole benchmark are about three times these.
 
 | Part | Code generated | Added CPU seconds, one assembly | Measured or estimated |
 |---|---|---:|---|

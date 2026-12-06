@@ -5,48 +5,8 @@ using static VerificationGlue.VerifySyntax;
 
 namespace VerificationGlue.Specs;
 
-// The Check cases are the evidence of CHECK-001 to CHECK-003 and go with Check(bool). The other
-// cases use fluent checks.
 public class VerifyScopeSpecs
 {
-    [VerifyTest]
-    public void Check_failures_are_reported_together_when_the_scope_ends()
-    {
-        var count = 2;
-        var name = "a";
-
-        var scope = VerifyScope.Begin();
-        var line = NextLine();
-        Check(count == 3);
-        Check(name == "a");
-        Check(name.Length > 1);
-        var failure = Assert.Throws<VerifyException>(scope.Dispose);
-
-        Assert.Equal("2 checks failed\n\nCheck failed: count == 3" + AtTier1(line) + "\n\nCheck failed: name.Length > 1" + AtTier1(line + 2), failure.Message);
-    }
-
-    [VerifyTest]
-    public void Check_lets_the_code_after_it_run()
-    {
-        var reached = false;
-
-        var scope = VerifyScope.Begin();
-        Check(false);
-        reached = true;
-
-        Assert.Throws<VerifyException>(scope.Dispose);
-        Assert.True(reached);
-    }
-
-    [VerifyTest]
-    public Task Check_with_no_scope_throws_like_Verify() => OutsideTheRunnersScope(() =>
-    {
-        var line = NextLine();
-        var failure = Assert.Throws<VerifyException>(() => Check(1 > 2));
-
-        Assert.Equal("Check failed: 1 > 2" + AtTier1(line), failure.Message);
-    });
-
     [VerifyTest]
     public Task A_scope_with_no_failures_ends_quietly() => OutsideTheRunnersScope(() =>
     {
@@ -126,15 +86,6 @@ public class VerifyScopeSpecs
         Assert.Throws<VerifyException>(scope.Dispose);
 
         scope.Dispose();
-    }
-
-    [VerifyTest]
-    public void Verify_still_throws_inside_a_scope()
-    {
-        using var scope = VerifyScope.Begin();
-
-        Assert.Throws<VerifyException>(() => Verify(false));
-        Assert.Empty(scope.Failures);
     }
 
     [VerifyTest]

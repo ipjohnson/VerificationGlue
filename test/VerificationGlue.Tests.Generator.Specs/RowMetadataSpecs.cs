@@ -149,7 +149,7 @@ public class RowMetadataSpecs
         "Row 0 of the data source CustomersAttribute of " + Bills + " has a trait with no name.")]
     public async Task A_data_source_row_whose_metadata_cannot_apply_fails_under_the_method_id(string rows, string message)
     {
-        var tests = Registrations.Load(Customers(rows), rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Customers(rows), new TestGenerator());
 
         var test = Assert.Single(tests);
         Assert.Equal(Bills, test.Key);

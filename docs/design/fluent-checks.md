@@ -2,7 +2,7 @@
 
 Status: design, 2026-12-03. Parent: [Goal 1 of the next star](../next-star.md#goal-1-failures-an-agent-can-act-on), parts 1 to 3. Companion: [failure-record.md](failure-record.md), which writes the values of a failed check and the record around it. Evidence: [What generating code for each Verify call costs](../research/verify-build-cost.md).
 
-A fluent check shows its actual value, its expected value, its source text, its file and its line, with no code generated for it. The checks take the names of FluentAssertions, `Should()` and its calls, as the owner decided on 2026-12-03. `Verify(condition)` stays for a condition that has no fluent call. `Verify(() => ...)` and `Check(() => ...)` are removed, by the owner's decision of the same day.
+A fluent check shows its actual value, its expected value, its source text, its file and its line, with no code generated for it. The checks take the names of FluentAssertions, `Should()` and its calls, as the owner decided on 2026-12-03. A condition that has no fluent call takes `Should().BeTrue()`. `Verify(() => ...)` and `Check(() => ...)` are removed, by the owner's decision of the same day. `Verify(bool)` and `Check(bool)` are removed with tier 3, by the owner's decision of 2026-12-04, and each becomes a fluent check.
 
 Inside a `VerifyScope`, a failed fluent check records its failure and the test goes on, and the scope fails the test with every failure when it ends, as `AssertionScope` does in FluentAssertions. This replaces `Check(condition)` as the soft form, by the owner's decision of 2026-12-04. [Soft checks in a scope](#soft-checks-in-a-scope) gives the rules.
 
@@ -20,7 +20,7 @@ order.Total.Should().Be("30");                                              // b
 var refund = () => orders.Refund(order, line: 9);
 refund.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*line*");
 await Eventually(() => queue.Count.Should().Be(3), TimeSpan.FromSeconds(2));
-Verify(order.Lines.All(line => line.Quantity > 0));                         // no fluent call fits, so the plain form
+order.Lines.All(line => line.Quantity > 0).Should().BeTrue();               // no fluent call fits, so the condition's value
 ```
 
 Under any test framework, a failed check gives a `VerifyException` whose message is the `check` section of the record. With no open scope the check throws it:
@@ -77,7 +77,7 @@ The surface is typed. `Be` on a `NumericShould<int>` takes an `int`, so `count.S
 | Member | Holds |
 |---|---|
 | `Text` | The check's text, such as `order.Total.Should().Be(30)` |
-| `File`, `Line` | The caller info of `Should()`, or of `Verify` |
+| `File`, `Line` | The caller info of `Should()`, or of the `VerifySyntax` call |
 | `SubjectText` | The subject's source text, such as `order.Total` |
 | `Actual` | The subject, written by the value writers of [failure-record.md](failure-record.md#how-a-value-appears-in-a-failure) |
 | `Expected` | The argument or the description |
@@ -120,7 +120,7 @@ A subject whose static type is a collection type not in the table, such as `Immu
 
 A failed fluent check passes its `VerifyException` to `VerifyScope`. When a scope is open in the current async flow, the scope records the failure and the check returns, so the code after it runs. When the scope ends, it throws one `VerifyException` whose message gives the count and the `check` section of each failure, and whose `Failures` holds each failure in the order the checks failed. With no open scope, the check throws its failure at once, as before.
 
-The scope is the one that `Check(condition)` reports to today, so the rules of `VerifyScope` hold unchanged:
+The scope is the one that `Check(bool)` reported to before its removal, so the rules of `VerifyScope` hold unchanged:
 
 - The scope flows with `async` and `await`, and with the tasks and threads that start inside it.
 - A scope begun inside another reports its own failures when it ends, by throwing, and the outer scope becomes current again. The inner scope's failures do not move to the outer one.
@@ -136,20 +136,20 @@ A check that returns after a failure must leave the chain usable:
 | `Throw`, `ThrowExactly`, `ThrowAsync`, `ThrowExactlyAsync`, `WithInnerException` | `Which` is null. `WithMessage` and `WithInnerException` on it pass without looking, so one missing exception gives one failure. |
 | A check on a null `Action` or `Func<Task>` | One failure with the actual value `null`. |
 
-`Verify(condition)`, `Throws`, `ThrowsAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail` and `VerifyEquivalent` still throw inside a scope. Each of them is either the plain form a test writes to stop at the first failure, or returns a value that the test uses next.
+`Throws`, `ThrowsAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail` and `VerifyEquivalent` still throw inside a scope. Each of them is either the form a test writes to stop at the first failure, or returns a value that the test uses next.
 
-`Check(condition)` is removed by the owner's decision of 2026-12-04, because a fluent check is now the soft form. [What Verify(condition) keeps](#what-verifycondition-keeps) lists it with the calls that go. Until the removal ships, it records in the scope as before. `CheckEquivalent` stays until `BeEquivalentTo` joins the fluent checks.
+`Check(bool)` is removed by the owner's decision of 2026-12-04, because a fluent check is now the soft form. [What the other calls keep](#what-the-other-calls-keep) lists it with the calls that go. `CheckEquivalent` stays until `BeEquivalentTo` joins the fluent checks.
 
-## What Verify(condition) keeps
+## What the other calls keep
 
 | | Calls |
 |---|---|
-| **Stays** | `Verify(bool, string? message)` and its interpolated message form, with `[DoesNotReturnIf(false)]`. `Throws`, `ThrowsAsync`, `ThrowsExactly`, `ThrowsExactlyAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail`, `VerifyEquivalent`, `CheckEquivalent`, `Allocated`, `AllocatedAsync`, `MonitorEvent` and `VerifyScope`. |
+| **Stays** | `Throws`, `ThrowsAsync`, `ThrowsExactly`, `ThrowsExactlyAsync`, `Single`, `Is`, `IsExactly`, `NotNull`, `Fail`, `VerifyEquivalent`, `CheckEquivalent`, `VerifySnapshot`, `CheckSnapshot`, `Allocated`, `AllocatedAsync`, `MonitorEvent` and `VerifyScope`. |
 | **Gains** | `[CallerFilePath]` and `[CallerLineNumber]` on each of them, after the parameters they have today, so the file and line are in the message under every host with no generated code. |
-| **Shows** | The condition's source text, the file, the line and the message, as the `check` section of the record. No values. Under `VerificationGlue.Tests` the record around it holds the tracked objects, the class state and the parameters. |
-| **Goes with tier 3** | `.Because` and `.WithMessage` on `VerifyResult`, which work only in a method that tier 3 rewrites. Open decision 3 of the next star holds the timing. |
+| **Shows** | The argument's source text, the file, the line and what the call found, as the `check` section of the record. Under `VerificationGlue.Tests` the record around it holds the tracked objects, the class state and the parameters. |
 | **Went with tier 2** | The message for the shape of a condition, such as `x can not be null`, which an interceptor on each call wrote. Removed with tier 2 by the owner's decision of 2026-12-03. [The messages page](../guide/messages.md#what-replaced-the-tier-2-shapes) gives what replaced each shape. |
-| **Removed** | `Verify(Func<bool>)` and `Check(Func<bool>)`, by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. VG0009, which suggests the lambda form, and the lambda code fix of VG0013 go with them. `Check(bool, string? message)`, by the owner's decision of 2026-12-04, because a fluent check inside a `VerifyScope` is now the soft form. |
+| **Went with tier 3** | `Verify(bool, string? message)`, its interpolated message form with `VerifyMessageHandler`, `Check(bool, string? message)`, and `VerifyResult` with `.Because` and `.WithMessage`. Removed with tier 3 by the owner's decision of 2026-12-04. Without tier 3, `Verify(bool)` showed only the condition's text, and `Should().BeTrue()` on the condition shows that text and its value. A fluent check inside a `VerifyScope` is the soft form that `Check(bool)` was. `[Verify]`, `[VerifyRewrite]`, `VerificationGlueRewrite`, `VerificationGlueTierSeverity` and the analyzers VG0001 to VG0006, VG0008 and VG0013 went with them. The [release notes](../releasing.md#notes-for-the-next-release) give the fluent check for each form. |
+| **Removed** | `Verify(Func<bool>)` and `Check(Func<bool>)`, by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. VG0009, which suggests the lambda form, and the lambda code fix of VG0013 go with them. |
 
 `Approx` of verification-glue.md was never built. `BeApproximately` takes its place.
 
@@ -221,7 +221,7 @@ The figures are CPU seconds added to one assembly of `test/ColdBuild`, 3,334 tes
 |---|---|---:|---|
 | Fluent checks and `Track` calls, in the stand-in's call shape | None | 6 | Measured ([section 7 of the report](../research/verify-build-cost.md#fluent-checks-and-track)) for 37,008 checks and 3,334 `Track` calls in one build. The checks had the shape `That(order.Id).Is(1)`: a static method that takes the subject, then a check method. A stand-in class of about 40 lines supplied them, with caller-info attributes and no real messages. The 6 seconds include the `Track` calls, which [failure-record.md](failure-record.md#cold-build-cost) does not count again. |
 | `Should()` as an extension method and every overload of the first set | None | up to 10 for the checks and `Track` together | Estimated. No build has measured the `Should()` shape. Each `Should()` call is an extension method lookup among about 35 overloads in place of the stand-in's static method, which costs more binding for each call. |
-| `Verify(condition)` and the other calls that stay, with caller info | None | 0 | Estimated. The report's generator-off build compiles them today. Two more caller-info parameters add constants to each call. |
+| The `VerifySyntax` calls that stay, with caller info | None | 0 | Estimated. The report's generator-off build compiles them today. Two more caller-info parameters add constants to each call. |
 | `Eventually` | None | 0 | Estimated. A call compiles as any method call, and the benchmark has none. |
 | Custom checks | None | 0 | Estimated. A custom check is the user's own method. |
 | VG0014 | None | under 0.5 | Estimated. The report measured 0.3 to 0.5 seconds for `VerifyAnalyzer`, which binds every `Verify` call. VG0014 binds only a call that matches its syntax. |
@@ -230,7 +230,7 @@ The fluent checks and the `Track` calls add 6 CPU seconds measured in the stand-
 
 ## Delivery
 
-The fluent checks are step 5 of the next star's [order of work](../next-star.md#order-of-work). `CheckFailure`, `VerifyException.Check` and the caller info of `Verify` come first, in step 3, because the record's `check` section reads them.
+The fluent checks are step 5 of the next star's [order of work](../next-star.md#order-of-work). `CheckFailure`, `VerifyException.Check` and the caller info of the `VerifySyntax` calls come first, in step 3, because the record's `check` section reads them.
 
 Acceptance, beyond the next star's list for Goal 1:
 
@@ -243,4 +243,4 @@ Acceptance, beyond the next star's list for Goal 1:
 
 - The namespace `VerificationGlue.Fluent` and the names of the structs, `ObjectShould<T>`, `NumericShould<T>`, `StringShould`, `CollectionShould<T>`, `ShouldResult<TShould>` and the others, are proposals of this page.
 - Whether `VerificationGlue.Tests` adds `VerificationGlue.Fluent` as a global using. It would save a line in each file. It would also make `Should()` ambiguous in a file that still uses FluentAssertions during a move.
-- Tier 2 is removed, and `Verify(condition)` gives no message for the shape of its condition. Whether it gets one again, built from the condition's text when it fails, is open. The build-cost report notes that this needs no generated code.
+- Tier 2 and `Verify(bool)` are removed, so `Should().BeTrue()` on a condition gives no message for the shape of the condition. Whether it gets one, built from the condition's text when it fails, is open. The build-cost report notes that this needs no generated code.

@@ -57,7 +57,7 @@ public class RowSourceSpecs
     [VerifyTest]
     public async Task Each_row_of_a_tuple_source_is_a_test_with_an_id_from_its_values()
     {
-        var tests = Registrations.Load(Tuples("(2, 10, \"gift\"), (3, 5, null)"), rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Tuples("(2, 10, \"gift\"), (3, 5, null)"), new TestGenerator());
 
         Assert.Equal(
             [
@@ -94,7 +94,7 @@ public class RowSourceSpecs
     [VerifyTest]
     public async Task A_keyed_data_source_attribute_gives_ids_from_its_keys_that_survive_a_reorder()
     {
-        var tests = Registrations.Load(Customers("\"\""), rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Customers("\"\""), new TestGenerator());
         var reversed = Registrations.Names(Customers("\"reversed\""));
 
         Assert.Equal([Bills + "#key(\"ann\")", Bills + "#key(\"bob\")"], tests.Keys);
@@ -122,7 +122,7 @@ public class RowSourceSpecs
     [Row("\"wrong type\"", "Row 0 of the data source CustomersAttribute of " + Bills + " gives \"ann\" (System.String) for the parameter 'customer' of type Shop.Customer.")]
     public async Task A_source_that_cannot_give_each_row_a_stable_id_fails_under_the_method_id_and_runs_no_row(string arguments, string message)
     {
-        var tests = Registrations.Load(Customers(arguments), rewrite: false, new TestGenerator());
+        var tests = Registrations.Load(Customers(arguments), new TestGenerator());
 
         var test = Assert.Single(tests);
         Assert.Equal(Bills, test.Key);
@@ -147,9 +147,7 @@ public class RowSourceSpecs
                 """
                 [VerifyTest] [RowSource(nameof(Quantities))] [RowSource(nameof(Pairs))] [RowSource(nameof(Later))] [Row(5, "e")]
                 public void Labels(int qty, string label = "none") { qty.Should().BePositive(); label.Should().NotBeEmpty(); }
-                """),
-            rewrite: false,
-            new TestGenerator());
+                """),            new TestGenerator());
 
         const string Labels = "Shop.OrderTests.Labels(System.Int32,System.String)";
         Assert.Equal(
@@ -218,9 +216,7 @@ public class RowSourceSpecs
                     [RowSource(nameof(OrderCases.Inherited), MemberType = typeof(OrderCases))] [RowSource(nameof(Cases<int>.Defaults), MemberType = typeof(Cases<int>))]
                     public void Bills(int qty, string item = "box") { qty.Should().BeGreaterThanOrEqualTo(0); item.Should().HaveLength(3); }
                 }
-                """,
-            rewrite: false,
-            new TestGenerator());
+                """,            new TestGenerator());
 
         const string Adds = "Shop.CartTests.Adds(System.Int32,System.String)";
         const string Bills = "Shop.InvoiceTests.Bills(System.Int32,System.String)";
@@ -262,9 +258,7 @@ public class RowSourceSpecs
                     [RowSource(nameof(OrderCases.Priced), 2, "gift", 3, MemberType = typeof(OrderCases))]
                     public void Prices(decimal price, string label) { price.Should().BePositive(); label.Should().NotBeEmpty(); }
                 }
-                """,
-            rewrite: false,
-            new TestGenerator());
+                """,            new TestGenerator());
 
         const string Counts = "Shop.OrderTests.Counts(System.Int32)";
         const string Prices = "Shop.OrderTests.Prices(System.Decimal,System.String)";
@@ -296,9 +290,7 @@ public class RowSourceSpecs
                     [VerifyTest] [RowSource(nameof(OrderCases.Offline), "the list is offline", MemberType = typeof(OrderCases))]
                     public void Counts(int qty) => qty.Should().BePositive();
                 }
-                """,
-            rewrite: false,
-            new TestGenerator());
+                """,            new TestGenerator());
 
         var test = Assert.Single(tests);
         Assert.Equal("Shop.OrderTests.Counts(System.Int32)", test.Key);
@@ -335,9 +327,7 @@ public class RowSourceSpecs
                 [VerifyTest] [RowSource(nameof(Catalog.Rows.Sizes), 2, MemberType = typeof(Catalog.Rows))]
                 public void Counts(int qty) => qty.Should().BePositive();
             }
-            """,
-            rewrite: false,
-            [library],
+            """,            [library],
             new TestGenerator());
 
         Assert.Equal(["Shop.OrderTests.Counts(System.Int32)#row(System.Int32:1)", "Shop.OrderTests.Counts(System.Int32)#row(System.Int32:2)"], tests.Keys);

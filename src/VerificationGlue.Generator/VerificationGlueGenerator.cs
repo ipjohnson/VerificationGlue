@@ -4,24 +4,19 @@ using CSharpAuthor.Collections;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using VerificationGlue.Shared;
 
 namespace VerificationGlue.Generator;
 
 /// <summary>
-/// A <c>Verify</c>, <c>Check</c> or other <c>VerifySyntax</c> call gets no interceptor: the library
-/// method reports the text, file and line that the compiler passes it. A <c>VerifyEquivalent</c> or
-/// <c>CheckEquivalent</c> call gets an interceptor that calls the comparer written for its type.
-/// Tier 3, unless the <c>VerificationGlueRewrite</c> property is false: a <c>__Verified</c> copy of
-/// each eligible method that reports captured values, and interceptors that send direct calls of
-/// those methods to their copies. At either setting: an interceptor for each direct call of a
-/// <c>[VerifyHelper]</c> method that adds the call's line to failures inside it.
+/// A <c>VerifySyntax</c> call gets no interceptor: the library method reports the text, file and
+/// line that the compiler passes it. A <c>VerifyEquivalent</c> or <c>CheckEquivalent</c> call gets
+/// an interceptor that calls the comparer written for its type. Each direct call of a
+/// <c>[VerifyHelper]</c> method gets an interceptor that adds the call's line to failures inside it.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class VerificationGlueGenerator : IIncrementalGenerator
 {
     public const string CallsStep = "Calls";
-    public const string MethodsStep = "Methods";
     public const string RedirectsStep = "Redirects";
     public const string ProjectDirectoryProperty = "build_property.ProjectDir";
 
@@ -29,7 +24,6 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
     {
         var projectDirectory = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
             options.GlobalOptions.TryGetValue(ProjectDirectoryProperty, out var value) ? value : "");
-        var rewrite = context.AnalyzerConfigOptionsProvider.Select(static (options, _) => VerifyRewriteRules.IsEnabled(options.GlobalOptions));
 
         var calls = context.SyntaxProvider
             .CreateSyntaxProvider(static (node, _) => VerifyCalls.IsEquivalentCandidate(node), static (syntax, token) => ToCall(syntax, token))
@@ -37,8 +31,6 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             .Select(static (call, _) => call!)
             .WithTrackingName(CallsStep);
 
-        // A tier 3 copy calls the comparer of each VerifyEquivalent call in it, so the comparers
-        // come from every call, including those that get no interceptor.
         var equivalence = calls
             .Select(static (call, _) => call.Equivalence)
             .Collect();
@@ -50,28 +42,16 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             }
         });
 
-        var files = calls.Collect().Combine(projectDirectory).Combine(rewrite).SelectMany(static (pair, _) =>
-            pair.Left.Left
-                .Where(call => !(pair.Right && call.InRunnerCopy))
+        var files = calls.Collect().Combine(projectDirectory).SelectMany(static (pair, _) =>
+            pair.Left
                 .GroupBy(call => call.FilePath)
                 .Select(group => new FileCalls(
                     group.Key,
-                    pair.Left.Right,
+                    pair.Right,
                     new EquatableArray<CallModel>(group.OrderBy(call => call.Line).ThenBy(call => call.Column).ToArray()))));
 
         context.RegisterSourceOutput(files, static (output, file) =>
             output.AddSource(GeneratedFiles.HintName(file.FilePath, "Interceptors.g.cs"), EquivalenceEmitter.Interceptors(file)));
-
-        var verifyMethods = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "VerificationGlue.VerifyAttribute",
-            static (node, _) => node is MethodDeclarationSyntax,
-            static (syntax, token) => ToMethod(syntax.TargetNode, syntax.SemanticModel, runnerOnly: false, token));
-        var runnerMethods = context.SyntaxProvider.CreateSyntaxProvider(
-            static (node, _) => node is MethodDeclarationSyntax { AttributeLists.Count: > 0 },
-            static (syntax, token) => ToMethod(syntax.Node, syntax.SemanticModel, runnerOnly: true, token));
-
-        RegisterMethods(context, verifyMethods, rewrite, projectDirectory);
-        RegisterMethods(context, runnerMethods, rewrite, projectDirectory);
 
         var redirects = context.SyntaxProvider
             .CreateSyntaxProvider(static (node, _) => node is InvocationExpressionSyntax, static (syntax, token) => ToRedirect(syntax, token))
@@ -79,10 +59,8 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             .Select(static (redirect, _) => redirect!)
             .WithTrackingName(RedirectsStep);
 
-        var redirectFiles = redirects.Collect().Combine(rewrite).Combine(projectDirectory).SelectMany(static (pair, _) =>
-            pair.Left.Left
-                .Select(redirect => redirect.CallsCopy && !pair.Left.Right ? redirect with { CallsCopy = false } : redirect)
-                .Where(redirect => redirect.CallsCopy || redirect.Helper is not null)
+        var redirectFiles = redirects.Collect().Combine(projectDirectory).SelectMany(static (pair, _) =>
+            pair.Left
                 .GroupBy(redirect => redirect.FilePath)
                 .Select(group => new FileRedirects(
                     group.Key,
@@ -90,26 +68,7 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
                     new EquatableArray<Redirect>(group.OrderBy(redirect => redirect.Line).ThenBy(redirect => redirect.Column).ToArray()))));
 
         context.RegisterSourceOutput(redirectFiles, static (output, file) =>
-            output.AddSource(GeneratedFiles.HintName(file.FilePath, "Redirects.g.cs"), CopyEmitter.Redirects(file)));
-    }
-
-    private static void RegisterMethods(
-        IncrementalGeneratorInitializationContext context,
-        IncrementalValuesProvider<MethodModel?> methods,
-        IncrementalValueProvider<bool> rewrite,
-        IncrementalValueProvider<string> projectDirectory)
-    {
-        var enabled = methods
-            .Where(static method => method is not null)
-            .Select(static (method, _) => method!)
-            .WithTrackingName(MethodsStep)
-            .Combine(rewrite)
-            .Where(static pair => pair.Right)
-            .Select(static (pair, _) => pair.Left)
-            .Combine(projectDirectory);
-
-        context.RegisterSourceOutput(enabled, static (output, pair) =>
-            output.AddSource(pair.Left.HintName, CopyEmitter.Copy(pair.Left, pair.Right)));
+            output.AddSource(GeneratedFiles.HintName(file.FilePath, "Redirects.g.cs"), HelperEmitter.Redirects(file)));
     }
 
     private static CallModel? ToCall(GeneratorSyntaxContext syntax, CancellationToken token)
@@ -126,11 +85,6 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
 
         var span = invocation.GetLocation().GetLineSpan();
         var equivalence = EquivalenceBuilder.Build(method, syntax.SemanticModel.Compilation, VerifyCalls.Options(invocation, method), syntax.SemanticModel);
-        var inRunnerCopy = invocation.FirstAncestorOrSelf<MethodDeclarationSyntax>() is { } declaration &&
-            syntax.SemanticModel.GetDeclaredSymbol(declaration, token) is { } enclosing &&
-            VerifyRewriteRules.HasRewriteAttribute(enclosing, out var runnerCallsCopy) && runnerCallsCopy &&
-            VerifyRewriteRules.WillRewrite(enclosing);
-
         var mapped = invocation.GetLocation().GetMappedLineSpan();
         return new CallModel(
             invocation.SyntaxTree.FilePath,
@@ -141,52 +95,23 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             location.Version,
             location.Data,
             kind,
-            inRunnerCopy,
             equivalence);
-    }
-
-    /// <summary>
-    /// The copy of a method that tier 3 rewrites. A method with both <c>[Verify]</c> and an
-    /// attribute marked <c>[VerifyRewrite]</c> is taken by the second provider only.
-    /// </summary>
-    private static MethodModel? ToMethod(SyntaxNode node, SemanticModel model, bool runnerOnly, CancellationToken token)
-    {
-        if (node is not MethodDeclarationSyntax declaration ||
-            model.GetDeclaredSymbol(declaration, token) is not { } method ||
-            !VerifyRewriteRules.HasRewriteAttribute(method, out var runnerCallsCopy) ||
-            runnerOnly != runnerCallsCopy ||
-            !VerifyRewriteRules.WillRewrite(method))
-        {
-            return null;
-        }
-
-        return CopyBuilder.Build(declaration, method, model, token);
     }
 
     private static Redirect? ToRedirect(GeneratorSyntaxContext syntax, CancellationToken token)
     {
         var invocation = (InvocationExpressionSyntax)syntax.Node;
         if (syntax.SemanticModel.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol target ||
-            VerifyCalls.KindOf(target) is not null)
-        {
-            return null;
-        }
-
-        var callsCopy = VerifyRewriteRules.WillRewrite(target);
-        HelperCall? helper = null;
-        if (VerifyHelpers.IsHelper(target) &&
-            VerifyHelpers.WhyNotIntercepted(target, invocation, syntax.SemanticModel.Compilation, out var access) is null)
-        {
-            var mapped = invocation.GetLocation().GetMappedLineSpan();
-            helper = new HelperCall(mapped.Path, mapped.StartLinePosition.Line + 1, access);
-        }
-
-        if ((!callsCopy && helper is null) ||
+            VerifyCalls.KindOf(target) is not null ||
+            !VerifyHelpers.IsHelper(target) ||
+            VerifyHelpers.WhyNotIntercepted(target, invocation, syntax.SemanticModel.Compilation, out var access) is not null ||
             syntax.SemanticModel.GetInterceptableLocation(invocation, token) is not { } location)
         {
             return null;
         }
 
+        var mapped = invocation.GetLocation().GetMappedLineSpan();
+        var helper = new HelperCall(mapped.Path, mapped.StartLinePosition.Line + 1, access);
         var declared = VerifyHelpers.Unreduced(target);
         var kind = target.ReducedFrom is not null ? RedirectKind.Extension : target.IsStatic ? RedirectKind.Static : RedirectKind.Instance;
         var span = invocation.GetLocation().GetLineSpan();
@@ -212,7 +137,6 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
                     _ => "",
                 })).ToArray()),
             declared.IsGenericMethod ? "<" + string.Join(", ", declared.TypeArguments.Select(type => type.ToDisplayString(TypeNames.Format))) + ">" : "",
-            callsCopy,
             helper);
     }
 }

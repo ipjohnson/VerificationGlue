@@ -62,10 +62,10 @@ public partial class PassingTests
 public partial class FailingTests
 {
     [VerifyTest]
-    public void Fails_in_the_rewritten_copy()
+    public void Fails_a_check()
     {
         var quantity = 2;
-        Verify(Total(quantity) == 5);
+        Total(quantity).Should().Be(5);
     }
 
     [VerifyTest]
@@ -81,17 +81,6 @@ public partial class FailingTests
     private static int Total(int value) => value + 1;
 }
 
-public class NotPartialTests
-{
-    [VerifyTest]
-    public void Fails_in_the_original()
-    {
-        var quantity = 2;
-        Verify(Total(quantity) == 5);
-    }
-
-    private static int Total(int value) => value + 1;
-}
 
 [ScheduleGroup("disposable", MaxParallel = 1)]
 public sealed class DisposableTests : IDisposable

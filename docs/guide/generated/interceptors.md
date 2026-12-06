@@ -6,17 +6,16 @@ This page shows the interceptors the generator writes. After reading it you can 
 
 A fluent check gets no interceptor, and neither does a `Throws`, `Single`, `Is`, `NotNull` or `Fail` call. The library method runs, and the compiler passes it the source text, the file and the line through `[CallerArgumentExpression]`, `[CallerFilePath]` and `[CallerLineNumber]`. For a fluent check, `Should()` takes them. The [messages page](../messages.md) shows what each call reports.
 
-The generator writes an interceptor for three kinds of call:
+The generator writes an interceptor for two kinds of call:
 
 | Call | What the interceptor does |
 |---|---|
 | A call of a `[VerifyHelper]` method | Adds the line of the call to each failure inside the helper |
 | A `VerifyEquivalent` or `CheckEquivalent` call | Sends the two values to the comparer that the generator writes for their type |
-| A direct call of a method that tier 3 rewrites | Calls the method's `__Verified` copy, as the [rewritten methods page](rewritten-methods.md) shows |
 
 Each method carries `[InterceptsLocation]`, so the compiler calls it in place of the method at that location. A call that passes its own `file` or `line` gets no `VerifyEquivalent` interceptor.
 
-The generator writes one file of each kind for each source file that has such calls. The redirects to copies and the helper calls share the file that ends in `.Redirects.g.cs`. The `VerifyEquivalent` calls have the file that ends in `.Interceptors.g.cs`. A method name ends in the line and column of the call, such as `Redirect_13_9`. A stack trace through a failed check shows that name.
+The generator writes one file of each kind for each source file that has such calls. The helper calls have the file that ends in `.Redirects.g.cs`. The `VerifyEquivalent` calls have the file that ends in `.Interceptors.g.cs`. A method name ends in the line and column of the call, such as `Redirect_13_9`. A stack trace through a failed check shows that name.
 
 ## A helper call
 

@@ -44,14 +44,14 @@ Behind:
 
 - Every check is an example a person wrote. Nothing searches for a failing input.
 - Nothing measures whether a suite would notice a wrong change. Mutation testing is a guide for an outside tool.
-- A cold build with tier 3, the default, takes 3.49 times as long as the same build with the generator off on the CI runner, and 7.08 times as long on the development Mac. The other frameworks pay far less at build time. The fixes inside today's design remove less than half of the added time.
+- A cold build with tier 3, then the default, took 3.49 times as long as the same build with the generator off on the CI runner, and 7.08 times as long on the development Mac. The other frameworks pay far less at build time. The fixes inside that design removed less than half of the added time. The owner removed tier 3 on 2026-12-04 with `Verify(bool)` and `Check(bool)`, as open decision 3 records.
 - No published comparison, no stable release, C# only, and IDE results for Rider only.
 
 ## Why the checks change
 
 The owner asked for this direction on 2026-12-02, after the measurements in [the build-cost report](research/verify-build-cost.md). The details below are a proposal.
 
-The north star's first promise is `Verify(order.Total == 20)` with the values of its sub-expressions in the failure. A C# source generator can only add code, so we get those values by writing a second copy of each test method and wiring it in with interceptors. pytest, Swift Testing and Kotlin do the same job inside the compiler, in one compile.
+The north star's first promise was `Verify(order.Total == 20)` with the values of its sub-expressions in the failure. A C# source generator can only add code, so we got those values by writing a second copy of each test method and wiring it in with interceptors. pytest, Swift Testing and Kotlin do the same job inside the compiler, in one compile.
 
 What that costs, for one benchmark assembly of 3,334 tests:
 
@@ -113,7 +113,7 @@ Each part is one thing a user or an agent can do.
 
 1. **File, line and text from the compiler.** A check gets its source text from `[CallerArgumentExpression]`, as today, and its file and line from `[CallerFilePath]` and `[CallerLineNumber]`. No code is generated for a check, and the location is there under Native AOT, where a stack trace has no line.
 2. **Fluent checks that hold both sides.** A check such as `order.Total.Should().Be(30)` has the actual value, the expected value and the source text of each. The failure shows both with no generator. The surface is small and typed, so a comparison of an `int` with a `string` is a build error.
-3. **The plain form stays.** `Verify(condition)` works for any condition that has no fluent method. It shows the text, the file and the line. The lambda forms `Verify(() => ...)` and `Check(() => ...)` were removed by the owner's decision of 2026-12-03. Their values came from an interceptor on each call. The code goes with per-call generation in step 7 of the order of work. `Check(bool)` goes too, by the owner's decision of 2026-12-04, because a fluent check inside a `VerifyScope` records its failure and the test goes on (open decision 11).
+3. **No plain form.** A condition that has no fluent method takes `Should().BeTrue()`, which shows the condition's text, its value, the file and the line. The lambda forms `Verify(() => ...)` and `Check(() => ...)` were removed by the owner's decision of 2026-12-03, because their values came from an interceptor on each call. `Verify(bool)` and `Check(bool)` were removed with tier 3 by the owner's decision of 2026-12-04 (open decision 3). A fluent check inside a `VerifyScope` records its failure and the test goes on, so it replaces `Check(bool)` as the soft form (open decision 11).
 4. **`Track` for a local.** `Track(order)` records the object and its source text in the test's `TestContext`. When the test passes it costs one list entry. When a check fails, the record shows the object as it is at that moment. `Track` ships in `VerificationGlue.Tests`, because only the runner can start and end the context. Open decision 5 holds what it does with no test running.
 5. **`TrackFully` for history.** It takes a snapshot of the object at each check. A failure shows what changed between two checks, by path. It costs run time at every check, so a test asks for it by name.
 6. **The state of the test class, with no annotation.** The registration generator writes one method for each test class that writes its private fields as JSON. A `partial` class gets it as an interface implementation. A class that is not `partial` gets it through `[UnsafeAccessor]`. A value that a test keeps in a field appears in every failure of that test.
@@ -141,12 +141,14 @@ Each part is one thing a user or an agent can do.
 
 ### What this retires
 
-These go when the fluent checks and the record replace them. Open decision 3 holds the timing.
+These went when the fluent checks and the record replaced them. The owner decided the timing on 2026-12-04, as open decision 3 records.
 
-- The tier 2 interceptor for each call, which is gone, and the tier 3 copy of each method with its redirects.
+- The tier 2 interceptor for each call, and the tier 3 copy of each method with its redirects.
+- `Verify(bool)`, its interpolated message form, `Check(bool)`, and `VerifyResult` with `Because` and `WithMessage`.
+- `[Verify]`, `[VerifyRewrite]` and the `VerificationGlueRewrite` property.
 - The rule that a class must be `partial` to get values, and the table of which host gets which tier.
 - `__Verified` in stack frames, and the IDE debugging checks that tier 3 needed.
-- Most of `src/VerificationGlue.Generator` and the analyzers that repeat its rewrite. The comparers for `VerifyEquivalent` stay, because they are written for each type.
+- Most of `src/VerificationGlue.Generator` and the analyzers that repeat its rewrite: VG0001 to VG0006, VG0008 and VG0013. The comparers for `VerifyEquivalent` and the `[VerifyHelper]` interceptors stay, because they are written for each type or each helper call.
 
 ### What it gives up
 
@@ -333,13 +335,14 @@ These continue the seven principles of the north star.
 
 ## What this changes in the north star
 
-The north star stays as written until the owner decides the open decisions below. These are the parts Goal 1 would change:
+The owner's decision of 2026-12-04 on open decision 3 changed these parts of the north star:
 
-- The first line of what a developer can do, `Verify(order.Total == 20)` with captured sub-expression values.
-- The table of hosts and tiers, and the rule that value capture needs a `partial` type chain.
+- The first line of what a developer can do. It was `Verify(order.Total == 20)` with captured sub-expression values, and is now a fluent check that shows both values.
+- The table of hosts and tiers, and the rule that value capture needs a `partial` type chain. The table now gives what a fluent check shows on each host.
 - "Tier 3 is on by default", which the owner decided on 2026-12-02 before these measurements.
-- Problem 9, "assertion messages are poor or hand-written". The answer becomes the failure record and not a rewritten condition.
 - The feature set and the acceptance checks of `VerificationGlue` in the release table.
+
+Problem 9, "assertion messages are poor or hand-written", stays as written. Its answer becomes the failure record and not a rewritten condition.
 
 ## Not in this star
 
@@ -360,7 +363,7 @@ Each step says what a user or a reader can do when it ends.
 4. **JSON writers and `Track`.** A test names a local, and the record shows it as data.
 5. **Fluent checks.** A check shows both of its values with no generated code, and the comparison suite runs against the library whose names it takes.
 6. **The record for an agent.** The JSON file, the size limits, the command that prints one failure, and the output for a detected agent.
-7. **Per-call generation retired,** as open decision 3 settles it.
+7. **Per-call generation retired.** Open decision 3 settles it: tier 3 goes with `Verify(bool)` and `Check(bool)`, and each of them becomes a fluent check.
 8. **Checks that observe nothing, and flaky as an outcome.** Both are small and need no new engine.
 9. **The engine spike and the design for Goal 2.** A design under `docs/design` with the spike's results, before any code under `src`.
 10. **Generated inputs, reduction, replay, stored cases and rows.** Parts 1 to 6 of Goal 2.
@@ -372,14 +375,14 @@ Each step says what a user or a reader can do when it ends.
 
 Wider hardening runs beside every step. A step is done when its entries are in the inventory with evidence.
 
-Goal 1 overlaps the open Verify plan. Its phases for comparisons, for the migration off FluentAssertions and Shouldly, and for new kinds of checks were written for `Verify(condition)` with captured values. They need a review against this page before more of them run. This page changes no plan. The work for `[VerifyFormatter]`, `Eventually` and `VerifyOutcome` in Phase 3 of [verification-glue.md](design/verification-glue.md) was cancelled on 2026-12-03, because it bound to each call site. The design pages of Goal 1 replace it.
+Goal 1 overlaps the open Verify plan. Its phases for comparisons, for the migration off FluentAssertions and Shouldly, and for new kinds of checks were written for `Verify(condition)` with captured values, which is removed. They need a review against this page before more of them run. This page changes no plan. The work for `[VerifyFormatter]`, `Eventually` and `VerifyOutcome` in Phase 3 of [verification-glue.md](design/verification-glue.md) was cancelled on 2026-12-03, because it bound to each call site. The design pages of Goal 1 replace it.
 
 ## Open decisions
 
 1. **Ship 1.0.0 on MTP 2.5, and 2.0.0 on MTP 3?** Recommended: yes. The product builds and passes on MTP 2.5.3 with no source change. The other choices are to wait for MTP 3, or to give `VerificationGlue` and `VerificationGlue.Mocks` their own version and release them alone.
 2. **Whose names do the fluent checks take?** Decided by the owner on 2026-12-03: FluentAssertions' names, `Should()` and its calls. It is the fluent style with the most downloads, 834 million against 147 million for Shouldly on 2026-12-02, and agents already write it. The mocks took NSubstitute's syntax for the same reason. The checks match names only and copy no FluentAssertions code or documentation, as [Names, not code](design/fluent-checks.md#names-not-code) sets out. On the same day the owner removed `Verify(() => ...)` and `Check(() => ...)`.
-3. **When does per-call generation go?** The owner decided the tier 2 part on 2026-12-03: tier 2 is replaced by caller-info attributes, and the generator writes no interceptor for each check. Recommended for the rest: tier 3 returns to opt-in and is removed in the major version that ships the fluent checks. The other choice is to keep tier 3 as an opt-in feature for good.
-4. **Does `Verify(condition)` ever get automatic values again?** Recommended: not in this star. Two ways exist if users ask. Rewriting the compiled assembly cost 1.5 CPU seconds in a probe and is not source generation. Copies written only for failed tests, on a second build, reuse today's code and lose a failure that does not repeat.
+3. **When does per-call generation go?** The owner decided the tier 2 part on 2026-12-03: tier 2 is replaced by caller-info attributes, and the generator writes no interceptor for each check. The owner decided the rest on 2026-12-04: tier 3 is removed, and `Verify(bool)` and `Check(bool)` are removed with it. Without tier 3, `Verify(bool)` showed only the condition's text, which `Should().BeTrue()` on the condition shows too, with its value. So each becomes a fluent check, and nothing in the product generates code for a check. `VerifyResult` with `Because` and `WithMessage`, `[Verify]`, `[VerifyRewrite]`, `VerificationGlueRewrite` and the analyzers of tier 3 go with them. The release notes in [releasing.md](releasing.md#notes-for-the-next-release) give the fluent check for each form. The choices that were not taken were to return tier 3 to opt-in until the next major version, or to keep it as an opt-in feature for good.
+4. **Does a condition ever get the values of its parts again?** Recommended: not in this star. `Verify(bool)` is removed, so the question is about `Should().BeTrue()` on a condition. Two ways exist if users ask. Rewriting the compiled assembly cost 1.5 CPU seconds in a probe and is not source generation. Copies written only for failed tests, on a second build, would bring back the tier 3 code that was removed and lose a failure that does not repeat.
 5. **What does `Track` do with no test running?** Recommended: throw, with a message that says so. A call that does nothing hides a missing value until the failure where it was wanted.
 6. **Build the search engine or adopt one?** Recommended: decide after the spike of step 9, with the surface ours in either case.
 7. **Where do searching checks ship?** Recommended: a new package, so `VerificationGlue` keeps no dependency and a project that does not use them pays nothing.

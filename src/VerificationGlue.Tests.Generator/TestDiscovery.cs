@@ -1001,7 +1001,6 @@ internal static class TestDiscovery
             method.ReturnsVoid ? ReturnKind.Void : ReturnKind.Awaitable,
             method.ReturnsVoid ? "System.Void" : TypeName(method.ReturnType),
             parameters,
-            VerifyRewriteRules.WillRewrite(method),
             AttributeMaterializer.Materialize(method.GetAttributes().Where(attribute => !RowReader.IsRow(attribute)).ToImmutableArray(), compilation, fromSyntax),
             rows.Count > 0,
             rows.Where(row => row.Row is not null).Select(row => row.Row!).ToArray(),

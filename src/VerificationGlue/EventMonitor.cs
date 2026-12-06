@@ -303,10 +303,10 @@ public sealed class EventMonitor<TArgs> : IDisposable
             case null:
                 return "null";
             case PropertyChangedEventArgs changed:
-                return VerifyFailure.TypeName(value.GetType()) + " { PropertyName = " + VerifyFailureBuilder.Format(changed.PropertyName) + " }";
+                return VerifyFailure.TypeName(value.GetType()) + " { PropertyName = " + ValueFormat.Format(changed.PropertyName) + " }";
         }
 
-        var text = VerifyFailureBuilder.Format(value);
+        var text = ValueFormat.Format(value);
         var type = value.GetType();
         return text == type.ToString() ? VerifyFailure.TypeName(type) : text;
     }

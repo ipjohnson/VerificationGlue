@@ -12,15 +12,13 @@ namespace VerificationGlue.Specs;
 public class CheckFailureSpecs
 {
     [VerifyTest]
-    public void A_failed_Verify_holds_its_text_its_path_its_line_and_its_message()
+    public void A_Fail_holds_its_text_its_path_its_line_and_its_message()
     {
-        var count = 2;
+        var failure = Assert.Throws<VerifyException>(() => Fail("the count is three", file: "/src/Tests/OrderTests.cs", line: 12));
 
-        var failure = Assert.Throws<VerifyException>(() => Verify(count == 3, "the count is three", file: "/src/Tests/OrderTests.cs", line: 12));
-
-        Assert.Equal("Verify failed: count == 3\n  the count is three\n  at OrderTests.cs:12", failure.Message);
+        Assert.Equal("Fail: the count is three\n  at OrderTests.cs:12", failure.Message);
         var check = Assert.IsType<CheckFailure>(failure.Check);
-        Assert.Equal("Verify(count == 3)", check.Text);
+        Assert.Equal("Fail", check.Text);
         Assert.Equal("/src/Tests/OrderTests.cs", check.File);
         Assert.Equal(12, check.Line);
         Assert.Equal("the count is three", check.Because);
@@ -53,9 +51,9 @@ public class CheckFailureSpecs
     [VerifyTest]
     public void A_call_with_no_file_has_no_file_and_line_zero()
     {
-        var failure = Assert.Throws<VerifyException>(() => Verify(false, file: "", line: 5));
+        var failure = Assert.Throws<VerifyException>(() => Throws<InvalidOperationException>(() => { }, file: "", line: 5));
 
-        Assert.Equal("Verify failed: false", failure.Message);
+        Assert.Equal("Throws failed: () => { }\n  expected InvalidOperationException\n  no exception was thrown", failure.Message);
         Assert.Null(failure.Check!.File);
         Assert.Equal(0, failure.Check.Line);
     }

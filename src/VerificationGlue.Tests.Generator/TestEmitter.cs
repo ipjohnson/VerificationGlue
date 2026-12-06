@@ -29,7 +29,7 @@ internal static partial class TestEmitter
 
     public static string HintName(TestClassModel testClass) => testClass.MetadataName + ".Tests.g.cs";
 
-    public static string Emit(TestClassFile file, bool rewrite)
+    public static string Emit(TestClassFile file)
     {
         var testClass = file.Class;
         var scope = Scope(file);
@@ -83,12 +83,12 @@ internal static partial class TestEmitter
                 foreach (var row in method.Rows)
                 {
                     register.AddIndentedStatement(Descriptor(
-                        testClass, method, uid + row.Segment, Ex.NewArray(Object, row.Arguments.Select(Code).ToArray()), rewrite, null, classRow, row));
+                        testClass, method, uid + row.Segment, Ex.NewArray(Object, row.Arguments.Select(Code).ToArray()), null, classRow, row));
                 }
 
                 if (method.IsPlain || method.ExpandsAtDiscovery)
                 {
-                    register.AddIndentedStatement(Descriptor(testClass, method, uid, NoRow, rewrite, method.ExpandsAtDiscovery ? DataSources(method) : null, classRow, null));
+                    register.AddIndentedStatement(Descriptor(testClass, method, uid, NoRow, method.ExpandsAtDiscovery ? DataSources(method) : null, classRow, null));
                 }
             }
         }
@@ -209,7 +209,7 @@ internal static partial class TestEmitter
             Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".With", new ArgumentLines([Ex.Id("test")], members.ToArray())));
     }
 
-    private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, bool rewrite, Ex? dataSources, RowModel? classRow, RowModel? rowModel)
+    private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, Ex? dataSources, RowModel? classRow, RowModel? rowModel)
     {
         var traits = method.Traits.Concat(classRow?.Traits ?? []).Concat(rowModel?.Traits ?? []).Distinct().ToList();
         var skips = method.Skips.Select(SkipCondition).ToList();
@@ -240,7 +240,7 @@ internal static partial class TestEmitter
             Parameters(method.IsStatic ? [] : testClass.ConstructorParameters, isConstructor: true),
             Parameters(method.Parameters, isConstructor: false),
             CreateInstance(testClass, method),
-            ExLambda.Of("context", "instance").Static().Async().Block(new IndentedStatementComponent(Invoke(testClass, method, rewrite))),
+            ExLambda.Of("context", "instance").Static().Async().Block(new IndentedStatementComponent(Invoke(testClass, method))),
         };
 
         AddSchedule(arguments, method.Schedule);
@@ -455,11 +455,11 @@ internal static partial class TestEmitter
         return Lambda("context", Ex.New(testClass.Type, Arguments(testClass.ConstructorParameters, "ConstructorArgument")));
     }
 
-    private static Ex Invoke(TestClassModel testClass, TestMethodModel method, bool rewrite)
+    private static Ex Invoke(TestClassModel testClass, TestMethodModel method)
     {
         var declaring = method.DeclaringType ?? testClass.Type;
         var target = method.IsStatic ? Ex.Type(declaring) : Ex.Paren(Ex.Cast(declaring, Ex.SuppressNullWarning(Ex.Id("instance"))));
-        var name = method.Name + (rewrite && method.WillRewrite ? VerifyRewriteRules.Suffix : "");
+        var name = method.Name;
         if (method.TypeArguments.Count > 0)
         {
             name += "<" + string.Join(", ", method.TypeArguments) + ">";

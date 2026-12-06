@@ -15,9 +15,6 @@ internal static class FailureFrames
 {
     private const string GeneratedNamespace = "VerificationGlue.Tests.Generated.";
 
-    /// <summary>The suffix of the tier 3 copy of a method, which the record leaves out of the method's name.</summary>
-    private const string RewriteSuffix = "__Verified";
-
     private static readonly HashSet<string> s_ours = new(StringComparer.Ordinal)
     {
         "VerificationGlue",
@@ -68,8 +65,7 @@ internal static class FailureFrames
 
             var (outer, source) = SourceName(type, name);
             var file = frame.GetFileName();
-            var written = source.EndsWith(RewriteSuffix, StringComparison.Ordinal) ? source.Substring(0, source.Length - RewriteSuffix.Length) : source;
-            kept.Add(new Frame(outer.Replace('+', '.') + "." + written,string.IsNullOrEmpty(file) ? null : file, frame.GetFileLineNumber(), assembly == testAssembly));
+            kept.Add(new Frame(outer.Replace('+', '.') + "." + source, string.IsNullOrEmpty(file) ? null : file, frame.GetFileLineNumber(), assembly == testAssembly));
             if (testClasses.Contains(outer) && IsTestMethod(type, name, source, test.MethodName))
             {
                 break;
@@ -84,7 +80,7 @@ internal static class FailureFrames
     /// inside the test method is not the test method, so the frames below it are kept.
     /// </summary>
     private static bool IsTestMethod(string type, string name, string source, string testMethod) =>
-        (source == testMethod || source.StartsWith(testMethod + "__", StringComparison.Ordinal)) &&
+        source == testMethod &&
         (!name.StartsWith("<", StringComparison.Ordinal) || (name == "MoveNext" && type.Contains("+<", StringComparison.Ordinal)));
 
     /// <summary>

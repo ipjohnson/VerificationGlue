@@ -31,9 +31,9 @@ public partial class OrderEndpointTests
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2, 10));
         var order = await response.Content.ReadFromJsonAsync<Order>();
 
-        Verify(response.StatusCode == HttpStatusCode.OK);
-        Verify(order!.Created == new DateTime(2026, 11, 17));
-        Verify(store.Orders.Count == 1);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        order!.Created.Should().Be(new DateTime(2026, 11, 17));
+        store.Orders.Should().HaveCount(1);
     }
 }
 ```
@@ -231,7 +231,7 @@ public partial class RefundTests
     {
         var response = await client.PostAsync("/orders/7/refund", null);
 
-        Verify(response.StatusCode == HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [VerifyTest]
@@ -239,7 +239,7 @@ public partial class RefundTests
     {
         var response = await client.PostAsync("/orders/7/refund", null);
 
-        Verify(response.StatusCode == HttpStatusCode.Unauthorized);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [VerifyTest]
@@ -252,7 +252,7 @@ public partial class RefundTests
         var bob = client.AsUser("bob", "clerk");
         var refund = await bob.PostAsync($"/orders/{order!.Id}/refund", null);
 
-        Verify(refund.StatusCode == HttpStatusCode.Forbidden);
+        refund.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 }
 ```

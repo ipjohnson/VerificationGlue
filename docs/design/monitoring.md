@@ -23,9 +23,9 @@ public partial class OrderTests
     {
         var response = await client.PostAsJsonAsync("/orders", new CreateOrder("SKU-7", 2));
 
-        Verify(response.StatusCode == HttpStatusCode.Created);
-        Verify(metrics.Sum("shop.orders") == 1);
-        Verify(log.Entries.Count(entry => entry.Level == LogLevel.Warning) == 0);
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        metrics.Sum("shop.orders").Should().Be(1);
+        log.Entries.Count(entry => entry.Level == LogLevel.Warning).Should().Be(0);
     }
 }
 ```

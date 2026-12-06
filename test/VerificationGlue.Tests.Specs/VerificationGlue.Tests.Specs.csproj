@@ -7,8 +7,4 @@
     <AssemblyMetadata Include="VerificationGlue.Configuration" Value="$(Configuration)" />
     <AssemblyMetadata Include="VerificationGlue.TargetFramework" Value="$(TargetFramework)" />
   </ItemGroup>
-  <!-- The runtime alone, for OpenDefectSpecs. Without the generator its checks give tier 1 messages. -->
-  <ItemGroup>
-    <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
-  </ItemGroup>
 </Project>
