@@ -183,6 +183,69 @@ public sealed class EquivalenceOptions<T>
     public bool IsUnordered(string member) => _unordered.Contains(member);
 
     /// <summary>
+    /// Whether an option names the member at <paramref name="member"/> or a member below it, or an
+    /// <c>IgnoreEach</c> call names an array or list there or below it.
+    /// </summary>
+    /// <param name="member">The member path, such as <c>Customer</c>, or an empty string for the value itself.</param>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool Reaches(string member)
+    {
+        foreach (var path in _ignored)
+        {
+            if (Under(path, member))
+            {
+                return true;
+            }
+        }
+
+        foreach (var path in _unordered)
+        {
+            if (Under(path, member))
+            {
+                return true;
+            }
+        }
+
+        foreach (var path in _toleranceOf.Keys)
+        {
+            if (Under(path, member))
+            {
+                return true;
+            }
+        }
+
+        foreach (var (collection, _) in _ignoredOnEach)
+        {
+            if (Under(collection, member))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an <c>IgnoreEach</c> call names the member at <paramref name="member"/> or a member below
+    /// it on each item of the array or list at <paramref name="collection"/>.
+    /// </summary>
+    /// <param name="collection">The member path of the array or list, or an empty string for the value itself.</param>
+    /// <param name="member">The member path on each item, or an empty string for the item itself.</param>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public bool ReachesOnEach(string collection, string member)
+    {
+        foreach (var (each, path) in _ignoredOnEach)
+        {
+            if (each == collection && Under(path, member))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Gets the tolerance of the last <c>Tolerance</c> call that names the member at
     /// <paramref name="member"/>, and returns false when no call names it.
     /// </summary>
@@ -209,6 +272,11 @@ public sealed class EquivalenceOptions<T>
             ? "A tolerance of a VerifyEquivalent option is null."
             : $"The tolerance of '{member}' is a {value.GetType().Name}, not a {typeof(TTolerance).Name}.");
     }
+
+    /// <summary>Whether <paramref name="path"/> is <paramref name="member"/> or a path below it.</summary>
+    private static bool Under(string path, string member) =>
+        member.Length == 0 ||
+        (path.StartsWith(member, StringComparison.Ordinal) && (path.Length == member.Length || path[member.Length] == '.'));
 
     private string? Read(string? memberExpression)
     {
