@@ -290,7 +290,7 @@ Console.WriteLine(failure.Message);
 
 When the generator does not run, a fluent check gives the same message as with it, because the message needs no generated code. `samples/VerifyAotWithoutGenerator` removes the generator, and `eng/pack-and-consume.sh` checks its messages on Native AOT and the JIT.
 
-`VerifyEquivalent` without the generator compares the two values with `Equals`, so a record compares member by member and a class compares by reference. Its message gives both values and says that the generator did not run. The [messages page](messages.md#verifyequivalent) shows the message with the generator.
+`VerifyEquivalent` without the generator compares the two values with `Equals`, so a record compares member by member and a class compares by reference. Its message gives both values and says that the generator registered no comparer for these types. The [messages page](messages.md#verifyequivalent) shows the message with the generator.
 
 ## Build warnings
 

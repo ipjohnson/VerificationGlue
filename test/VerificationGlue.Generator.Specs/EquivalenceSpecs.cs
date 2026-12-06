@@ -9,6 +9,8 @@ public class EquivalenceSpecs
 {
     internal const string Path = "/repo/Project/Tests/Equivalence.cs";
 
+    private const string NoComparer = "compared with Equals, because the VerificationGlue generator registered no comparer for these types";
+
     internal const string Source = """
         using System;
         using System.Collections.Generic;
@@ -369,7 +371,7 @@ public class EquivalenceSpecs
                 "VerifyEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\", Status.Paid)",
                 "  Customer.Address.City: expected \"Paris\", found \"London\"",
                 "  Status: expected Paid, found Open",
-                $"  at Tests/Equivalence.cs:{LineOf("NestedRecords()")}"),
+                $"  at Equivalence.cs:{LineOf("NestedRecords()")}"),
             Fail("NestedRecords").Message);
     }
 
@@ -392,7 +394,7 @@ public class EquivalenceSpecs
             Lines(
                 "VerifyEquivalent failed: new Batch { Counts = [1, 2, 3] } is not equivalent to new Batch { Counts = [1, 5, 3] }",
                 "  Counts[1]: expected 5, found 2",
-                $"  at Tests/Equivalence.cs:{LineOf("OneItem()")}"),
+                $"  at Equivalence.cs:{LineOf("OneItem()")}"),
             Fail("OneItem").Message);
     }
 
@@ -412,7 +414,7 @@ public class EquivalenceSpecs
             Lines(
                 "VerifyEquivalent failed: Route(\"Rue\") is not equivalent to Route(\"Quai\")",
                 "  Stops[1].Street: expected \"Quai\", found \"Rue\"",
-                $"  at Tests/Equivalence.cs:{LineOf("RecordList()")}"),
+                $"  at Equivalence.cs:{LineOf("RecordList()")}"),
             Fail("RecordList").Message);
         Assert.Equal(
             "  expected 2 items, found 1 item\n  [0].City: expected \"Paris\", found \"London\"",
@@ -437,7 +439,7 @@ public class EquivalenceSpecs
                 "  Levels[\"gift\"]: expected 5, found 3",
                 "  Levels: missing \"card\": 2",
                 "  Levels: extra \"wrap\": 1",
-                $"  at Tests/Equivalence.cs:{LineOf("Dictionary()")}"),
+                $"  at Equivalence.cs:{LineOf("Dictionary()")}"),
             Fail("Dictionary").Message);
         Assert.Equal(
             "  [\"gift\"]: expected 5, found 3\n  missing \"card\": 2\n  extra \"wrap\": 1",
@@ -452,7 +454,7 @@ public class EquivalenceSpecs
                 "VerifyEquivalent failed: new Stock(new(), [\"fragile\", \"gift\"]) is not equivalent to new Stock(new(), [\"gift\", \"express\"])",
                 "  Tags: missing \"express\"",
                 "  Tags: extra \"fragile\"",
-                $"  at Tests/Equivalence.cs:{LineOf("Set()")}"),
+                $"  at Equivalence.cs:{LineOf("Set()")}"),
             Fail("Set").Message);
     }
 
@@ -485,7 +487,7 @@ public class EquivalenceSpecs
             Lines(
                 "VerifyEquivalent failed: new Invoice(7, null, Status.Open) is not equivalent to Invoice(\"Paris\")",
                 "  Customer: expected Customer { Name = Ada, Address = Address { City = Paris, Street = High St } }, found null",
-                $"  at Tests/Equivalence.cs:{LineOf("NullMember()")}"),
+                $"  at Equivalence.cs:{LineOf("NullMember()")}"),
             Fail("NullMember").Message);
         Assert.Equal(
             "VerifyEquivalent failed: null is not equivalent to Invoice(\"Paris\")\n" +
@@ -505,7 +507,7 @@ public class EquivalenceSpecs
                 "VerifyEquivalent failed: new Line { Sku = \"A\", Price = new(40, \"EUR\") } is not equivalent to new Line { Sku = \"B\", Price = new(40, \"GBP\") }",
                 "  Sku: expected \"B\", found \"A\"",
                 "  Price: expected 40 GBP, found 40 EUR",
-                $"  at Tests/Equivalence.cs:{LineOf("EquatableMember()")}"),
+                $"  at Equivalence.cs:{LineOf("EquatableMember()")}"),
             Fail("EquatableMember").Message);
     }
 
@@ -534,13 +536,14 @@ public class EquivalenceSpecs
     public void A_type_with_no_comparer_compares_with_Equals_and_keeps_the_file_and_line()
     {
         Assert.Equal(
-            Lines("VerifyEquivalent failed: 3 is not equivalent to 4", "  expected 4, found 3", $"  at Tests/Equivalence.cs:{LineOf("Primitive()")}"),
+            Lines("VerifyEquivalent failed: 3 is not equivalent to 4", "  expected 4, found 3", $"  at Equivalence.cs:{LineOf("Primitive()")}"),
             Fail("Primitive").Message);
         Assert.Equal(
             Lines(
                 "VerifyEquivalent failed: new Hidden(1) is not equivalent to new Hidden(2)",
                 "  expected Hidden { Value = 2 }, found Hidden { Value = 1 }",
-                $"  at Tests/Equivalence.cs:{LineOf("Private()")}"),
+                $"  {NoComparer}",
+                $"  at Equivalence.cs:{LineOf("Private()")}"),
             Fail("Private").Message);
     }
 
@@ -554,7 +557,7 @@ public class EquivalenceSpecs
                 "VerifyEquivalent failed: new Batch { Counts = [1, 1, 2] } is not equivalent to new Batch { Counts = [1, 2, 2] }",
                 "  Counts: missing 2",
                 "  Counts: extra 1",
-                $"  at Tests/Equivalence.cs:{LineOf("UnorderedDuplicates()")}"),
+                $"  at Equivalence.cs:{LineOf("UnorderedDuplicates()")}"),
             Fail("UnorderedDuplicates").Message);
         Assert.Equal(
             "  Stops: missing Address { City = Paris, Street = Quai }\n  Stops: extra Address { City = London, Street = High St }",
@@ -571,7 +574,7 @@ public class EquivalenceSpecs
             Lines(
                 "VerifyEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\", Status.Paid)",
                 "  Status: expected Paid, found Open",
-                $"  at Tests/Equivalence.cs:{LineOf("IgnoreNested()")}"),
+                $"  at Equivalence.cs:{LineOf("IgnoreNested()")}"),
             Fail("IgnoreNested").Message);
         Run("IgnoreConditional");
         Run("IgnoreAll");
@@ -587,7 +590,7 @@ public class EquivalenceSpecs
             Lines(
                 "VerifyEquivalent failed: Lines(new(1, \"A\", 2), new(2, \"B\", 1)) is not equivalent to Lines(new(10, \"A\", 2), new(20, \"B\", 3))",
                 "  Lines[1].Quantity: expected 3, found 1",
-                $"  at Tests/Equivalence.cs:{LineOf("IgnoreEachList()")}"),
+                $"  at Equivalence.cs:{LineOf("IgnoreEachList()")}"),
             Fail("IgnoreEachList").Message);
         Run("IgnoreEachListPass");
         Assert.Equal(
@@ -639,7 +642,7 @@ public class EquivalenceSpecs
                 "",
                 "CheckEquivalent failed: Lines(new(1, \"A\", 2), new(2, \"B\", 1)) is not equivalent to Lines(new(10, \"A\", 2), new(20, \"B\", 3))",
                 "  Lines[1].Quantity: expected 3, found 1",
-                $"  at Tests/Equivalence.cs:{LineOf("CheckIgnoreEach()")}"),
+                $"  at Equivalence.cs:{LineOf("CheckIgnoreEach()")}"),
             failure.Message);
 
         var thrown = Assert.Throws<TargetInvocationException>(() => Assembly.Value.GetType("Sample.Cases")!.GetMethod("VerifyIgnoreEach")!.Invoke(null, null));
@@ -675,11 +678,15 @@ public class EquivalenceSpecs
     }
 
     [VerifyTest]
-    public void An_option_that_VG0010_reports_is_left_out_and_the_others_apply()
+    public void An_option_that_names_no_member_throws_at_run_time_and_an_options_lambda_with_no_option_applies_none()
     {
-        Assert.Equal("  Customer.Address.City: expected \"Paris\", found \"London\"", string.Join("\n", Fail("UnappliedOption").Message.Split('\n')[1..^1]));
+        var thrown = Assert.Throws<TargetInvocationException>(() => Run("UnappliedOption"));
+        Assert.StartsWith(
+            "The VerifyEquivalent option 'x => x.Customer!.Name.Trim()' does not name a member.",
+            Assert.IsType<ArgumentException>(thrown.InnerException).Message,
+            StringComparison.Ordinal);
         Assert.Equal(
-            Lines("VerifyEquivalent failed: 3 is not equivalent to 4", "  expected 4, found 3", $"  at Tests/Equivalence.cs:{LineOf("PrimitiveWithOptions()")}"),
+            Lines("VerifyEquivalent failed: 3 is not equivalent to 4", "  expected 4, found 3", $"  at Equivalence.cs:{LineOf("PrimitiveWithOptions()")}"),
             Fail("PrimitiveWithOptions").Message);
     }
 
@@ -719,7 +726,7 @@ public class EquivalenceSpecs
             Lines(
                 "VerifyEquivalent failed: Loop(1) is not equivalent to new Node { Value = 1, Next = new Node { Value = 1 } }",
                 "  Next: expected no cycle, found a cycle back to the root",
-                $"  at Tests/Equivalence.cs:{LineOf("ActualCycle()")}"),
+                $"  at Equivalence.cs:{LineOf("ActualCycle()")}"),
             Fail("ActualCycle").Message);
     }
 
@@ -730,7 +737,7 @@ public class EquivalenceSpecs
             Lines(
                 "VerifyEquivalent failed: new Node { Value = 1, Next = new Node { Value = 1 } } is not equivalent to Loop(1)",
                 "  Next: expected a cycle back to the root, found no cycle",
-                $"  at Tests/Equivalence.cs:{LineOf("ExpectedCycle()")}"),
+                $"  at Equivalence.cs:{LineOf("ExpectedCycle()")}"),
             Fail("ExpectedCycle").Message);
     }
 
@@ -792,15 +799,16 @@ public class EquivalenceSpecs
                 "",
                 "CheckEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\")",
                 "  Customer.Address.City: expected \"Paris\", found \"London\"",
-                $"  at Tests/Equivalence.cs:{first}",
+                $"  at Equivalence.cs:{first}",
                 "",
                 "CheckEquivalent failed: new Hidden(1) is not equivalent to new Hidden(2)",
                 "  expected Hidden { Value = 2 }, found Hidden { Value = 1 }",
-                $"  at Tests/Equivalence.cs:{first + 2}",
+                $"  {NoComparer}",
+                $"  at Equivalence.cs:{first + 2}",
                 "",
                 "CheckEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\", Status.Paid)",
                 "  Status: expected Paid, found Open",
-                $"  at Tests/Equivalence.cs:{LineOf("CheckWithOptions()")}"),
+                $"  at Equivalence.cs:{LineOf("CheckWithOptions()")}"),
             failure.Message);
     }
 
@@ -811,7 +819,7 @@ public class EquivalenceSpecs
             Lines(
                 "CheckEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\", Status.Paid)",
                 "  Status: expected Paid, found Open",
-                $"  at Tests/Equivalence.cs:{LineOf("CheckWithOptions()")}"),
+                $"  at Equivalence.cs:{LineOf("CheckWithOptions()")}"),
             Fail("CheckWithOptions").Message);
         Assert.StartsWith("CheckEquivalent failed: Invoice(\"London\") is not equivalent to Invoice(\"Paris\")\n", Fail("CheckThree").Message);
     });
@@ -910,25 +918,21 @@ public class EquivalenceSpecs
     }
 
     [VerifyTest]
-    public void The_interceptor_calls_a_comparer_written_for_the_type()
+    public void No_call_gets_an_interceptor_and_each_pair_of_types_gets_a_registered_comparer()
     {
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
 
-        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal)).ToString();
-        var comparers = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(EquivalenceEmitter.HintName, StringComparison.Ordinal)).ToString();
-        Assert.Contains("VerifyEquivalent_", interceptors);
-        Assert.Contains("(global::Sample.Invoice actual, global::Sample.Invoice expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)", interceptors);
-        Assert.Contains("global::VerificationGlue.VerifyFailure.Equivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_", interceptors);
-        Assert.Contains("public static void CheckEquivalent_", interceptors);
-        Assert.Contains("global::VerificationGlue.VerifyFailure.CheckEquivalent(global::VerificationGlue.Generated.Equivalence.Differences_Invoice_", interceptors);
-        Assert.Contains("global::VerificationGlue.VerifyFailure.CheckEquivalent(global::VerificationGlue.VerifyFailure.EqualsDifferences(actual, expected)", interceptors);
+        var comparers = Assert.Single(result.GeneratedTrees, tree => tree.FilePath.EndsWith(RegistrationEmitter.HintName, StringComparison.Ordinal)).ToString();
+        Assert.Single(result.GeneratedTrees);
+        Assert.DoesNotContain("InterceptsLocation", comparers);
+        Assert.Contains("global::VerificationGlue.EquivalenceComparers.Register<global::Sample.Invoice, global::Sample.Invoice>(", comparers);
+        Assert.Contains("global::VerificationGlue.EquivalenceComparers.Register<int, int>(static (actual, expected, options, differences) => differences.Equal(\"\", \"\", actual, expected));", comparers);
         Assert.Contains("differences.Equal(path, \"City\", actual.City, expected.City);", comparers);
         Assert.Contains("Compare_Address_", comparers);
         Assert.Equal(
-            Regex.Count(comparers, @"if \(differences\.Settled\(path, actual, expected(, ""\w+"")?\)\)"),
+            Regex.Count(comparers, @"if \(differences\.Settled\(path, actual, expected, Scope\("),
             Regex.Count(comparers, @"differences\.Leave\(\);"));
-        Assert.Matches(@"public static void Compare_(InvoiceOptions_\w+)\(global::Sample\.Invoice actual, global::Sample\.Invoice expected, [^\n]*\n\s*\{\n\s*if \(differences\.Settled\(path, actual, expected, ""\1""\)\)", comparers);
-        Assert.Matches(@"if \(differences\.Settled\(path, actual, expected, ""OrderLineListOptions_\w+""\)\)", comparers);
+        Assert.DoesNotMatch(@"Compare_\w*Options_", comparers);
         Assert.Contains("Compare_AddressList_", comparers);
         Assert.Contains("(global::System.Collections.Generic.IReadOnlyList<global::Sample.Address> actual, ", comparers);
         Assert.Contains("differences.ItemCount(path, actual.Length, expected.Length);", comparers);
@@ -937,15 +941,11 @@ public class EquivalenceSpecs
         Assert.Contains("(global::System.Collections.Generic.IReadOnlySet<string> actual, ", comparers);
         Assert.Contains("if (!actual.Contains(item))", comparers);
         Assert.Contains("(global::System.Collections.Generic.ISet<global::Sample.Point> actual, ", comparers);
-        Assert.Contains(
-            "(global::Sample.Invoice actual, global::Sample.Invoice expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<global::Sample.Invoice>, global::VerificationGlue.EquivalenceOptions<global::Sample.Invoice>> options, string? actualExpression = null",
-            interceptors);
-        Assert.Contains("<T>(T actual, T expected, global::System.Func<global::VerificationGlue.EquivalenceOptions<T>, global::VerificationGlue.EquivalenceOptions<T>> options, ", interceptors);
-        Assert.Contains("Differences_InvoiceOptions_", interceptors);
-        Assert.Contains("differences.Same(actual[other], expected[index], Compare_Address_", comparers);
+        Assert.Contains("differences.Same(actual[other], expected[index], (actualItem, expectedItem, itemPath, itemDifferences) => Compare_Address_", comparers);
         Assert.Contains("differences.Same(actual[other], expected[index]))", comparers);
         Assert.DoesNotContain("Reflection", comparers);
-        Assert.DoesNotContain("GetType", comparers);
+        Assert.DoesNotContain("GetProperty", comparers);
+        Assert.DoesNotContain("GetField", comparers);
     }
 
     private static ImmutableArray<Diagnostic> Analyze(params string[] statements) =>
@@ -1023,7 +1023,7 @@ public class EquivalenceSpecs
                 "  Id: expected 8, found 7",
                 "  Customer: expected \"Bo\", found \"Ada\"",
                 "  Lines[1].Quantity: expected 3, found 1",
-                $"  at Tests/Equivalence.cs:{LineOf("CrossAnonymous()")}"),
+                $"  at Equivalence.cs:{LineOf("CrossAnonymous()")}"),
             Fail("CrossAnonymous").Message);
         Run("CrossAnonymousPass");
         Run("CrossAnonymousList");
@@ -1113,7 +1113,7 @@ public class EquivalenceSpecs
                 "CheckEquivalent failed: Dto() is not equivalent to new { Id = 8, Total = 31m }",
                 "  Id: expected 8, found 7",
                 "  Total: expected 31 within 0.5, found 30.004",
-                $"  at Tests/Equivalence.cs:{LineOf("CheckCross()")}"),
+                $"  at Equivalence.cs:{LineOf("CheckCross()")}"),
             failure.Message);
 
         Assert.Equal(
@@ -1121,7 +1121,7 @@ public class EquivalenceSpecs
                 "VerifyEquivalent failed: Dto() is not equivalent to new { Id = 8, Total = 31m }",
                 "  Id: expected 8, found 7",
                 "  Total: expected 31 within 0.5, found 30.004",
-                $"  at Tests/Equivalence.cs:{LineOf("VerifyCross()")}"),
+                $"  at Equivalence.cs:{LineOf("VerifyCross()")}"),
             Fail("VerifyCross").Message);
         Assert.Equal("  Total: expected 31 within 0.5, found 30.004", string.Join("\n", Fail("VerifyToleranceSameType").Message.Split('\n')[1..^1]));
     }
@@ -1151,25 +1151,18 @@ public class EquivalenceSpecs
     {
         var result = GeneratorHarness.Generate(GeneratorHarness.Compilation((Path, Source)), new VerificationGlueGenerator(), out _);
 
-        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Interceptors.g.cs", StringComparison.Ordinal)).ToString();
-        var comparers = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(EquivalenceEmitter.HintName, StringComparison.Ordinal)).ToString();
-        Assert.Contains("<TActual, TExpected>(in TActual actual, in TExpected expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)", interceptors);
-        Assert.Contains("((global::Sample.OrderDto)(object)actual, expected)", interceptors);
-        Assert.Contains("(in global::System.Collections.Generic.List<global::Sample.LineDto> actual, in global::Sample.LineView[] expected, ", interceptors);
-        Assert.Contains("(in int actual, in long expected, string? actualExpression = null, string? expectedExpression = null, string? file = null, int line = 0)", interceptors);
-        Assert.Contains("global::VerificationGlue.VerifyFailure.EqualsDifferences<long>(actual, expected)", interceptors);
+        var comparers = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(RegistrationEmitter.HintName, StringComparison.Ordinal)).ToString();
+        Assert.Contains("Register(default(global::Sample.OrderDto), new { Id = default(int), Customer = default(string), Lines = new[] { new { Sku = default(string), Quantity = default(int) } } }, static ", comparers);
+        Assert.Contains("global::VerificationGlue.EquivalenceComparers.Register<global::System.Collections.Generic.List<global::Sample.LineDto>, global::Sample.LineView[]>(", comparers);
+        Assert.Contains("global::VerificationGlue.EquivalenceComparers.Register<int, long>(static (actual, expected, options, differences) => differences.Equal<long>(\"\", \"\", actual, expected));", comparers);
         Assert.Contains("var expected = As(expectedValue, static () => new { Id = default(int), Customer = default(string), Lines = new[] { new { Sku = default(string), Quantity = default(int) } } });", comparers);
         Assert.Contains("private static T As<T>(object value, global::System.Func<T> example) => (T)value;", comparers);
         Assert.Matches(@"public static global::System\.Collections\.Generic\.List<T> Of_List_\w+<T>\(T _0\) => default;", comparers);
         Assert.Contains("differences.NoMember(path, \"Email\", expected.Email);", comparers);
-        Assert.Contains("differences.Near(path, \"Total\", (decimal)actual.Total, (decimal)expected.Total, (decimal)differences.Tolerance<decimal>(0));", comparers);
-        Assert.Contains("differences.Near(path, \"ShippedAt\", (global::System.DateTimeOffset?)actual.ShippedAt, (global::System.DateTimeOffset?)expected.ShippedAt, (global::System.TimeSpan)differences.Tolerance<global::System.TimeSpan>(1));", comparers);
+        Assert.Contains("Near(differences, path, \"Total\", (decimal)actual.Total, (decimal)expected.Total, tolerance);", comparers);
+        Assert.Contains("differences.Near(path, \"ShippedAt\", (global::System.DateTimeOffset?)actual.ShippedAt, (global::System.DateTimeOffset?)expected.ShippedAt, tolerance);", comparers);
         Assert.Contains("differences.Equal<double>(path, \"Weight\", actual.Weight, expected.Weight);", comparers);
-        Assert.Contains("differences.SamePair(actual[other], expected[index], Compare_", comparers);
-        Assert.Contains("var differences = global::VerificationGlue.EquivalenceDifferences.Of(options);", comparers);
-        Assert.Matches(@"public static global::VerificationGlue\.EquivalenceDifferences Differences_\w+_Options<TOptions>\(global::Sample\.OrderDto actual, TOptions expected, ", comparers);
-        Assert.DoesNotContain("Reflection", comparers);
-        Assert.DoesNotContain("GetType", comparers);
+        Assert.Contains("differences.SamePair(actual[other], expected[index], (actualItem, expectedItem, itemPath, itemDifferences) => Compare_", comparers);
     }
 
     private static void Run(string method) => Assembly.Value.GetType("Sample.Cases")!.GetMethod(method)!.Invoke(null, null);

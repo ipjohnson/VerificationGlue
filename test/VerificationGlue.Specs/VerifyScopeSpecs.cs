@@ -36,7 +36,7 @@ public class VerifyScopeSpecs
             "1 check failed\n\n" +
             "CheckEquivalent failed: actual is not equivalent to new Point(1, 3)\n" +
             "  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + AtTier1(line),
+            "  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + AtTier1(line),
             failure.Message);
     }
 

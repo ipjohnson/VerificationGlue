@@ -289,7 +289,7 @@ With no open scope, `CheckEquivalent` throws at once, as `VerifyEquivalent` does
 
 ## Without the generator
 
-Without the generator, `VerifyEquivalent` and `CheckEquivalent` compare the two values with `Equals`, and the options do not run. A record then still compares member by member, but a class compares by reference, and so does a list. The message gives both values and says that the generator did not run.
+Without the generator, `VerifyEquivalent` and `CheckEquivalent` compare the two values with `Equals`, and the options do not run. A record then still compares member by member, but a class compares by reference, and so does a list. The message gives both values and says that the generator registered no comparer for these types. A type that the generated code cannot name, such as a private nested type, compares the same way with the generator, and the build reports it as [VG0011](../diagnostics/VG0011.md).
 
 Two values of different types compare with `object.Equals`, also when one converts to the other. A call such as `VerifyEquivalent(1, 1L)` binds to the overload with two types, so without the generator it fails with `expected 1, found 1`. Before the overload with two types existed, that call converted both values to `long` and passed. A value of another type, such as an anonymous object, is not equal unless its type defines `Equals` for the other type. With the generator, both calls compare as described above.
 

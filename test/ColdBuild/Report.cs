@@ -19,7 +19,10 @@ public sealed record Run(Configuration Configuration, int Repeat, IReadOnlyList<
 }
 
 /// <summary>What the generator put into the built assemblies, read from their metadata.</summary>
-public sealed record GeneratedCounts(int Interceptors);
+/// <param name="Interceptors">The <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> interceptors.</param>
+/// <param name="Initializers">The module initializers that register comparers, at most one in each assembly.</param>
+/// <param name="Comparers">The compare methods of the registered comparers.</param>
+public sealed record GeneratedCounts(int Interceptors, int Initializers, int Comparers);
 
 public sealed record ConfigurationResult(
     Configuration Configuration,
@@ -80,12 +83,12 @@ public sealed class Report
         text.Append(CultureInfo.InvariantCulture, $"Each build is a cold rebuild with build servers off, run {Runs.Count(run => run.Configuration == Configuration.GeneratorOff)} times per configuration in rotating order. ");
         text.Append("Seconds are the median over runs of the summed build time of all assemblies. ");
         text.Append(CultureInfo.InvariantCulture, $"Added seconds are scaled to {ReferenceCalls:N0} calls. {Environment}\n\n");
-        text.Append("| Build | Median seconds | Added seconds | Added seconds at 100,000 calls | Ratio to generator off | Interceptors |\n");
-        text.Append("|---|---:|---:|---:|---:|---:|\n");
+        text.Append("| Build | Median seconds | Added seconds | Added seconds at 100,000 calls | Ratio to generator off | Interceptors | Registered comparers |\n");
+        text.Append("|---|---:|---:|---:|---:|---:|---:|\n");
         foreach (var result in Results)
         {
             text.Append(CultureInfo.InvariantCulture,
-                $"| {Name(result.Configuration)} | {result.MedianSeconds:F1} | {result.AddedSeconds:F1} | {result.AddedSecondsAt100000Calls:F1} | {result.RatioToGeneratorOff:F2} | {result.Generated.Interceptors:N0} |\n");
+                $"| {Name(result.Configuration)} | {result.MedianSeconds:F1} | {result.AddedSeconds:F1} | {result.AddedSecondsAt100000Calls:F1} | {result.RatioToGeneratorOff:F2} | {result.Generated.Interceptors:N0} | {result.Generated.Comparers:N0} |\n");
         }
 
         text.Append("\n| Run | Build | Seconds per assembly | Total seconds |\n|---|---|---|---:|\n");

@@ -507,7 +507,7 @@ public class VerifySyntaxSpecs
         Assert.Equal(
             "VerifyEquivalent failed: actual is not equivalent to new Point(1, 3)\n" +
             "  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
+            "  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + At(line),
             failure.Message);
     }
 
@@ -522,7 +522,7 @@ public class VerifySyntaxSpecs
         Assert.Equal(
             "VerifyEquivalent failed: actual is not equivalent to new Point(1, 3)\n" +
             "  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
+            "  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + At(line),
             failure.Message);
     }
 
@@ -539,12 +539,12 @@ public class VerifySyntaxSpecs
         Assert.Equal(
             "VerifyEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n" +
             "  expected { X = 1, Y = 2 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
+            "  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + At(line),
             failure.Message);
         Assert.Equal(
             "1 check failed\n\nCheckEquivalent failed: actual is not equivalent to new { X = 1, Y = 2 }\n" +
             "  expected { X = 1, Y = 2 }, found Point { X = 1, Y = 2 }\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + At(line + 2),
+            "  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + At(line + 2),
             Assert.Throws<VerifyException>(scope.Dispose).Message);
     }
 
@@ -557,7 +557,7 @@ public class VerifySyntaxSpecs
         Assert.Equal(
             "VerifyEquivalent failed: 1 is not equivalent to 1L\n" +
             "  expected 1, found 1\n" +
-            "  compared with Equals, because the VerificationGlue generator did not run" + At(line),
+            "  compared with Equals, because the VerificationGlue generator registered no comparer for these types" + At(line),
             failure.Message);
         VerifyEquivalent(1L, 1L);
     }

@@ -160,10 +160,16 @@ public static class Program
         return timer.Elapsed.TotalSeconds;
     }
 
-    /// <summary>Counts the interceptors in the assemblies the last build wrote.</summary>
+    /// <summary>
+    /// Counts the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> interceptors, the
+    /// <c>EquivalenceRegistrations.RegisterComparers</c> module initializers and their comparers in the
+    /// assemblies the last build wrote.
+    /// </summary>
     private static GeneratedCounts Count(IEnumerable<string> projects)
     {
         var interceptors = 0;
+        var initializers = 0;
+        var comparers = 0;
         foreach (var project in projects)
         {
             var name = Path.GetFileNameWithoutExtension(project);
@@ -171,26 +177,36 @@ public static class Program
             using var stream = File.OpenRead(assembly);
             using var pe = new PEReader(stream);
             var metadata = pe.GetMetadataReader();
-            foreach (var handle in metadata.MethodDefinitions)
+            foreach (var typeHandle in metadata.TypeDefinitions)
             {
-                var method = metadata.GetString(metadata.GetMethodDefinition(handle).Name);
-                interceptors += method.StartsWith("VerifyEquivalent_", StringComparison.Ordinal) ? 1 : 0;
+                var type = metadata.GetTypeDefinition(typeHandle);
+                var registrations = metadata.GetString(type.Namespace) == "VerificationGlue.Generated" && metadata.GetString(type.Name) == "EquivalenceRegistrations";
+                foreach (var handle in type.GetMethods())
+                {
+                    var method = metadata.GetString(metadata.GetMethodDefinition(handle).Name);
+                    interceptors += method.StartsWith("VerifyEquivalent_", StringComparison.Ordinal) || method.StartsWith("CheckEquivalent_", StringComparison.Ordinal) ? 1 : 0;
+                    initializers += registrations && method == "RegisterComparers" ? 1 : 0;
+                    comparers += registrations && method.StartsWith("Compare_", StringComparison.Ordinal) ? 1 : 0;
+                }
             }
         }
 
-        return new GeneratedCounts(interceptors);
+        return new GeneratedCounts(interceptors, initializers, comparers);
     }
 
-    /// <summary>Fails the run when a configuration did not get the generator output it is meant to time.</summary>
-    private static void Check(Report report)
+    /// <summary>
+    /// Fails the run when a configuration did not get the generator output it is meant to time. The
+    /// generator-on build has no equivalence interceptor and registers comparers in each assembly.
+    /// </summary>
+    public static void Check(Report report)
     {
         foreach (var result in report.Results)
         {
             var generated = result.Generated;
             var expected = result.Configuration switch
             {
-                Configuration.GeneratorOff => generated.Interceptors == 0,
-                _ => generated.Interceptors == report.EquivalentCalls,
+                Configuration.GeneratorOff => generated == new GeneratedCounts(0, 0, 0),
+                _ => generated.Interceptors == 0 && generated.Initializers == report.Assemblies && generated.Comparers > 0,
             };
             if (!expected)
             {

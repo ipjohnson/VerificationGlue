@@ -212,7 +212,7 @@ NotNull failed: order
 
 ## VerifyEquivalent
 
-`VerifyEquivalent(actual, expected)` compares two values member by member. The generator writes a comparer for each compared type, with no reflection, and an interceptor at each call that sends it to the comparer. The message gives the path of each member that differs, with the expected and the found value. It lists up to 10 differences and counts the rest.
+`VerifyEquivalent(actual, expected)` compares two values member by member. The generator writes a comparer for each compared type, with no reflection, and registers it from a module initializer. `VerifyEquivalent` finds the comparer by the types of its two values. The message gives the path of each member that differs, with the expected and the found value. It lists up to 10 differences and counts the rest.
 
 The comparer walks the public fields and properties of classes, structs and records, including those of base types. An array or a list compares its items in order, and the path gives the index of each item that differs. A dictionary compares its entries by key, and a set compares its items without order. Primitives, strings, enums, and types that implement `IEquatable<T>` and are not records compare with `Equals`. So do other collections, interfaces, types in `System` and `Microsoft` namespaces, types with no public field or property, and types the generated code cannot name, such as a private nested type. Null on one side is a difference at that path. The comparer does not follow a value that refers back to a value on its own path, and a cycle on one side only is a difference. [Compare two values with VerifyEquivalent](verify-equivalent.md) shows the messages for arrays, lists, dictionaries and sets.
 
@@ -260,7 +260,7 @@ VerifyEquivalent failed: parsed is not equivalent to expected
 ```
 <!-- endMessage -->
 
-Without the generator, `VerifyEquivalent` compares the two values with `Equals`. A record then still compares member by member, but a class compares by reference. The message gives both values and says that the generator did not run.
+Without the generator, `VerifyEquivalent` compares the two values with `Equals`. A record then still compares member by member, but a class compares by reference. The message gives both values and says that the generator registered no comparer for these types.
 
 `VerifyEquivalent` throws inside a `VerifyScope` too. [CheckEquivalent](#checkequivalent) records the failure in the scope instead.
 

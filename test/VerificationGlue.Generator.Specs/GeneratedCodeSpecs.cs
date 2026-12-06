@@ -31,11 +31,13 @@ public class GeneratedCodeSpecs
     }
 
     [VerifyTest]
-    public void Interceptors_for_the_VerifyEquivalent_sample(CancellationToken cancellationToken)
+    public void No_interceptor_for_the_VerifyEquivalent_sample(CancellationToken cancellationToken)
     {
-        var interceptors = Single(GenerateMessages("EquivalentMessages.cs"), ".Interceptors.g.cs");
+        var result = GenerateMessages("EquivalentMessages.cs");
 
-        Snapshot.Match(typeof(GeneratedCodeSpecs), nameof(Interceptors_for_the_VerifyEquivalent_sample), interceptors.GetText(cancellationToken).ToString());
+        var registrations = Assert.Single(result.GeneratedTrees);
+        Assert.EndsWith(RegistrationEmitter.HintName, registrations.FilePath, StringComparison.Ordinal);
+        Assert.DoesNotContain("InterceptsLocation", registrations.GetText(cancellationToken).ToString());
     }
 
     [VerifyTest]

@@ -80,13 +80,13 @@ Expect(failure, "NotNull failed: count", line);
 var actual = new Point(1, 2);
 line = Next();
 failure = Throws<VerifyException>(() => VerifyEquivalent(actual, new Point(1, 3)));
-Expect(failure, "VerifyEquivalent failed: actual is not equivalent to new Point(1, 3)\n  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n  compared with Equals, because the VerificationGlue generator did not run", line);
+Expect(failure, "VerifyEquivalent failed: actual is not equivalent to new Point(1, 3)\n  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n  compared with Equals, because the VerificationGlue generator registered no comparer for these types", line);
 
 scope = VerifyScope.Begin();
 line = Next();
 CheckEquivalent(actual, new Point(1, 3));
 failure = Throws<VerifyException>(scope.Dispose);
-Expect(failure, "1 check failed\n\nCheckEquivalent failed: actual is not equivalent to new Point(1, 3)\n  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n  compared with Equals, because the VerificationGlue generator did not run", line);
+Expect(failure, "1 check failed\n\nCheckEquivalent failed: actual is not equivalent to new Point(1, 3)\n  expected Point { X = 1, Y = 3 }, found Point { X = 1, Y = 2 }\n  compared with Equals, because the VerificationGlue generator registered no comparer for these types", line);
 
 line = Next();
 failure = Throws<VerifyException>(() => Fail("no order has id 7"));
