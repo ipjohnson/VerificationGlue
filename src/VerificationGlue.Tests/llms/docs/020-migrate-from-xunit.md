@@ -1,0 +1,1 @@
+- [Migrate from xunit](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-xunit.md): move an xunit v3 test project, attribute by attribute.

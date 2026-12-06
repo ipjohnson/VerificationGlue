@@ -1,0 +1,1 @@
+- `[Kestrel]` on the test, the class or the assembly runs the app on Kestrel at `http://127.0.0.1` on a free port. The test's `HttpClient` has that address as its `BaseAddress`. Without it the app runs on TestServer.

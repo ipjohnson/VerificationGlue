@@ -1,0 +1,1 @@
+- [Share a fixture across tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/share-a-fixture-across-tests.md): `ITestFixture<TSelf>`, `[Fixture<T>]`, its scopes, how a bootstrap or an app reads it, and `[Pool<T>]` with `[Lease<T>]`.

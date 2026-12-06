@@ -1,0 +1,1 @@
+- [Lease a database for each app test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/lease-a-database-for-each-app-test.md): `IPooledFixture<TSelf>`, `[Pool<T>]` and `[Lease<T>]`, so the app of each test reads the connection string of the database that the test holds, and what a shared app does with a lease.

@@ -1,0 +1,1 @@
+- A test takes `HttpClient`, `IHost` and any service the app registers as parameters. A scoped service comes from the test's own scope.

@@ -14,6 +14,6 @@
     <ProjectReference Include="../VerificationGlue.Tests.DependencyInjection.Generator/VerificationGlue.Tests.DependencyInjection.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" PackAsAnalyzer="true" />
     <ProjectReference Include="../VerificationGlue.Tests/VerificationGlue.Tests.csproj" PrivateAssets="none" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
-    <None Include="llms.txt" Pack="true" PackagePath="/" />
+    <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 </Project>

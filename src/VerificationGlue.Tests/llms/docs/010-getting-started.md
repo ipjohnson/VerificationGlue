@@ -1,0 +1,1 @@
+- [Getting started](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/getting-started-tests.md): install, write a test and run it.

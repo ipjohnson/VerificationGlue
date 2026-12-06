@@ -1,0 +1,1 @@
+- Write a class with `public static void Configure(IServiceCollection services)` that registers the services. It can take a second parameter of `TestContainerContext`. Do not make it an instance method, and do not give it another return type. The build fails with VGD0001.

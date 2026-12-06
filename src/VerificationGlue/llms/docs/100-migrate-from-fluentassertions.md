@@ -1,0 +1,1 @@
+- [Migrate from FluentAssertions](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-fluentassertions.md): the calls that move with the using directive, and the form of each call with no counterpart.

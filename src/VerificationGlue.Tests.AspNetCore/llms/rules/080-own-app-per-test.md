@@ -1,0 +1,1 @@
+- Under the default scope each test has its own app, so a store starts empty in every test.

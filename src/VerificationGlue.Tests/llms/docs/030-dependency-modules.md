@@ -1,0 +1,1 @@
+- [Test a DependencyModules application](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/dependency-modules.md): module attributes, `[Container<Module>]`, the Runtime and Testing modes, `[TestExport]`, `[Shared]`, environments and `CurrentTest`.

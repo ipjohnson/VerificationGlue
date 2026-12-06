@@ -1,0 +1,1 @@
+- [Migrate from WebApplicationFactory](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-webapplicationfactory.md): move a test from `WebApplicationFactory<TEntryPoint>`, `ConfigureTestServices` and `UseSetting` to `[WebApp<TEntry>]`, `[Mock]` and `[AppSetting]`.

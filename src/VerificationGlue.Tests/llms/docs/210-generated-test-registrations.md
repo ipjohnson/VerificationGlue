@@ -1,0 +1,1 @@
+- [Generated test registrations](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generated/test-registrations.md)

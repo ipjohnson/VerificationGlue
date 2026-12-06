@@ -1,0 +1,1 @@
+- Do not compare `double` or `float` with `Be`. Write `actual.Should().BeApproximately(expected, precision)`.

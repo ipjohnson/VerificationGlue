@@ -1,0 +1,1 @@
+- A shared app reads configuration attributes from its class and the assembly, or the assembly alone under assembly scope. Do not put `[AppSetting]`, `[AppEnvironment]`, `[Kestrel]` or `[WatchAppConfiguration]` on a test method under a shared app. The build fails with VGA0003.

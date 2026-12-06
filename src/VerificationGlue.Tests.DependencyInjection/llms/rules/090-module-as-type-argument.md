@@ -1,0 +1,1 @@
+- `[ServiceCollection<SutModule>]` adds `new SutModule()`. The module needs a public parameterless constructor. The build fails with VGD0001 otherwise.

@@ -1,0 +1,1 @@
+- [Extending VerificationGlue.Tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/extending.md): data sources, name formatters, schedulers, middleware and parameter providers.

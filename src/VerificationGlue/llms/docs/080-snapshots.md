@@ -1,0 +1,1 @@
+- [Compare output with a reviewed snapshot](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/compare-with-a-snapshot.md): `VerifySnapshot`, the file names for rows and several snapshots, scrubbing, JSON, review and approval, and CI.

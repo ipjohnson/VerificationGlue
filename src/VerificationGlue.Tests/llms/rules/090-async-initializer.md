@@ -1,0 +1,1 @@
+- A test class that implements `IAsyncInitializer` gets its `ValueTask InitializeAsync()` awaited before each test, after the class is created and before the test runs. xunit's `IAsyncLifetime` becomes `IAsyncInitializer` and `IAsyncDisposable` with the same bodies. A failure in `InitializeAsync` fails the test, and the runner still disposes the instance.

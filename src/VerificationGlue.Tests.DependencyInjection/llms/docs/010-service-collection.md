@@ -1,0 +1,1 @@
+- [Give tests a service collection](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/service-collection.md): both attributes, keyed mocks, sources that add up and shared containers.
