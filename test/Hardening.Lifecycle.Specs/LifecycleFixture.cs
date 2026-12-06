@@ -91,6 +91,9 @@ internal static class LifecycleFixture
 
         start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
         start.Environment["NO_COLOR"] = "1";
+
+        // A coding agent that runs these specs would otherwise turn on the output for an agent.
+        start.Environment["VERIFICATIONGLUE_AGENT"] = "0";
         foreach (var (name, value) in environment)
         {
             start.Environment[name] = value;

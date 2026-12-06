@@ -48,16 +48,16 @@ FAILED  Shop.OrderTests.A_refund_restores_the_total
   rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)"
 ```
 
-The JSON file holds the same sections with the larger limits of [Size limits](#size-limits), as properties in the same order:
+The JSON file holds the same sections with the larger limits of [Size limits](#size-limits), as properties in the same order. A type is written by the short name the console shows. `actual` and `expected` are the text of the check's values, as the console shows them:
 
 ```json
 {
   "version": 1,
-  "test": { "uid": "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)", "attempt": 1, "maxAttempts": 1 },
+  "test": { "uid": "Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)", "name": "A_refund_restores_the_total", "attempt": 1, "maxAttempts": 1 },
   "checks": [
     {
       "text": "order.Total.Should().Be(30)", "file": "tests/Shop.Tests/OrderTests.cs", "line": 14,
-      "subject": "order.Total", "actual": 27, "expected": 30, "because": "a refund restores the total"
+      "subject": "order.Total", "actual": "27", "expected": "30", "because": "a refund restores the total"
     }
   ],
   "history": [
@@ -67,14 +67,31 @@ The JSON file holds the same sections with the larger limits of [Size limits](#s
   "tracked": [ { "expression": "order", "line": 9, "value": { "Id": 7, "Total": 27, "Discount": 0.1, "Lines": [ { "Sku": "A-1", "Quantity": 2 } ] } } ],
   "class": { "_cart": { "Items": 2 } },
   "params": [
-    { "name": "orders", "type": "Shop.OrderService", "underTest": true, "assembly": "Shop", "project": "src/Shop" },
-    { "name": "clock", "type": "Shop.IClock", "mock": true }
+    { "name": "orders", "type": "OrderService", "underTest": true, "assembly": "Shop", "project": "src/Shop" },
+    { "name": "clock", "mock": "IClock" }
   ],
-  "mocks": [ { "name": "clock", "type": "Shop.IClock", "members": [ { "member": "Now", "calls": 2, "received": [ { "returned": "2026-11-17T09:00:00Z" }, { "returned": "2026-11-17T09:00:00Z" } ] } ] } ],
+  "mocks": [
+    {
+      "name": "clock", "type": "IClock",
+      "members": [ { "member": "Now", "calls": 2, "received": [ { "call": 1, "returned": "2026-11-17T09:00:00Z" }, { "call": 2, "returned": "2026-11-17T09:00:00Z" } ] } ]
+    }
+  ],
   "rerun": "dotnet run --project tests/Shop.Tests -- --filter-uid \"Shop.OrderTests.A_refund_restores_the_total(Shop.OrderService,Shop.IClock)\"",
   "cut": {}
 }
 ```
+
+The other properties of a record are these:
+
+- `test` has `"superseded": true` for a superseded attempt and `"stillRunning": true` when the state was read while the test still ran.
+- An entry of `exceptions` has `kind`, `message` or `error`, then `type`, `message`, `frames` and `inner`. A frame has `method`, and `file` and `line` when the stack trace has them. `"framesHaveNoLines": true` follows under Native AOT when a frame has no file and line.
+- `"state": "not read: the test passed and its cleanup failed"` takes the place of `history`, `tracked` and `class`.
+- In `class`, static fields are under `$shared`, a field that holds a mock is `{ "$mock": "IClock" }`, and `$null` and `$notReadable` list the names of the `null` and `not readable` lines.
+- A call of a mock has `call`, its number from 1, then `arguments`, each with `name` and `value`, then `returned` or `threw`.
+- An entry of `http` has `number`, `method`, `path`, then `status` and `reason` or `threw`, then `request` and `response`. A body has `contentType`, then `text` or a `note` such as `12 bytes` or `not read: the content was disposed`.
+- A value written as its bare type name, because nothing else applies to it, is `{ "$type": "TestContext" }`. The console shows it without quotes.
+- A section that could not be read is `{ "$notRead": "<type>: <message>" }`, and reading what the runner holds failed when the record has `readFailure`.
+- A record that could not be built has `version`, `test` and `notBuilt`, and its console form is the line `record    not built: ...`.
 
 ## The sections and their order
 
@@ -84,7 +101,7 @@ A record has these sections in this order. A section with nothing to show is lef
 |---:|---|---|---|---|
 | 1 | `FAILED` | The test's display name, and `attempt 2 of 3` when the test has more than one attempt | The runner | `test` |
 | 2 | `check` | Each failed check of ours: its text, then an `at` line with its file and line, then `actual`, `expected`, `because` and `detail` lines. Failures that the test's `VerifyScope` recorded, from fluent checks, `Check` or `CheckEquivalent`, come in the order they failed, numbered `check 1 of 3`. | The `CheckFailure` of each `VerifyException`, from [fluent-checks.md](fluent-checks.md#the-failure-a-check-gives) | `checks` |
-| 3 | `message` or `error` | An exception that is not one of our checks. `message` is an assertion of another library, recognised by a type that implements an interface named `IAssertionException` or a type name that ends in `AssertionException`. `error` is any other exception. Each shows the type, the message, the inner exceptions' types and messages, and the stack frames that [Frames of an exception](#frames-of-an-exception) keeps. | The runner | `exception` |
+| 3 | `message` or `error` | An exception that is not one of our checks. `message` is an assertion of another library, recognised by a type that implements an interface named `IAssertionException` or a type name that ends in `AssertionException`. `error` is any other exception. Each shows the type, the message, the inner exceptions' types and messages, and the stack frames that [Frames of an exception](#frames-of-an-exception) keeps. | The runner | `exceptions` |
 | 4 | `history` | For each `TrackFully` object, each path whose value changed between checks, with its value and the line of each kept snapshot | [`TrackFully`](#track-and-trackfully) | `history` |
 | 5 | `tracked` | Each object that `Track` or `TrackFully` recorded, as it is when the record is built. The line that tracked it comes before the value, as in `order (line 9) =`. | [`Track`](#track-and-trackfully) | `tracked` |
 | 6 | `class` | The fields of the test class, then its static fields marked as shared | [The state of the test class](#the-state-of-the-test-class) | `class` |
@@ -155,19 +172,27 @@ Every cut is stated where it happened, so a reader never mistakes a cut value fo
 - A string ends with `... 1,234 more characters`.
 - A collection gets a last item `{ "$cut": 14 }` for 14 more items.
 - An object at the depth limit is written as `{ "$cut": "depth", "$type": "Shop.Customer" }`.
-- A section that left out whole entries ends with a line such as `... 3 more tracked objects`. In the JSON file the `cut` object counts them by section, such as `"cut": { "tracked": 3 }`.
-- A member of a mock with more calls than the limit shows its first call, a line such as `... 7 more calls`, and its last call.
+- A section that left out whole entries ends with a line such as `... 3 more tracked objects`. In the JSON file the list ends with `{ "$cut": 3 }`, the frames of an exception, the members of a mock and the calls of a member as well. The `cut` object counts the entries each section left out at every level, such as `"cut": { "tracked": 3, "mocks": 148 }`, and has `"values": true` when a limit cut a value or a body. The `class` section, an object, has `"$cut": 3` after its fields.
+- The `http` section keeps the latest requests. On the console it starts with a line such as `... 2 earlier requests`, and in the JSON file with `{ "$cut": 2 }`.
+- A member of a mock with more calls than the limit shows its first call, a line such as `... 7 more calls`, and its last call. In the JSON file its `received` list is the first call, `{ "$cut": 7 }` and the last call.
 - When the console record reaches 120 lines, the remaining sections are named in one line, such as `cut       mocks, http, log`, and `rerun` and `hint` still follow.
-- A JSON record that reaches its byte limit drops the sections from the end of the order first, and `cut` names them.
+- A JSON record that reaches its byte limit drops the sections from the end of the order first, and `cut` names each with `"dropped"`, such as `"cut": { "http": "dropped" }`. `--show-failure` names them in its `cut` line.
 
 The JSON stays valid at every cut.
 
 ## Where the record goes
 
 - **The test result.** The runner reports the console record as the explanation of the failed test's state, so the terminal, the TRX report and an IDE show it. The exception stays attached to the result for its stack trace.
-- **A JSON file.** The full record is written to `failures/<test ID>.json` under the results directory, with the folder name rule that `TestContext.AddFile` uses for `files/<test ID>/`, and attached to the result as a file. A test with several failed attempts writes an array with one record for each failed attempt, in order.
-- **One failure in full.** `--show-failure <uid>` is an option of the test app. It reads the record of that test from the results directory of the last run, prints it in full as text with the JSON file's limits, and runs no test.
-- **A coding agent.** When the run detects an agent, the console prints only the record of each failed test and one summary line. A failed test is one whose last attempt failed, as [Attempts](#attempts) says, and the summary line counts each test once, by its last attempt. Nothing is printed for a test that passed, and no progress is printed. The environment variable `VERIFICATIONGLUE_AGENT`, set to `1` or `0`, decides. When it is not set, the run looks for the variables that agents set, such as `CLAUDECODE`. The list is one file in `src/VerificationGlue.Tests`, so a new agent is one line.
+- **A JSON file.** The full record is written to `failures/<test ID>.json` under the results directory, with the folder name rule that `TestContext.AddFile` uses for `files/<test ID>/`, and attached to the result as a file. A test with several failed attempts writes an array with one record for each failed attempt, in order. The runner writes the file when it publishes the test's last attempt. A test with no failed attempt deletes the file of an earlier run, so the folder holds the records of each test's last run. A test with `[OwnProcess]` gets the record its child process built, in the child's `result` line, as [processes.md](processes.md) says.
+- **One failure in full.** `--show-failure <uid>` is an option of the test app. It reads the record of that test from the results directory of the last run, prints it in full as text with the JSON file's limits, and runs no test. It prints each failed attempt's record, with no `print the full record` hint, and exits with 0. When the folder has no record of the test, it says so on standard error and exits with 1. The test app reads the option when it creates its test session, prints and ends the process there.
+- **A coding agent.** When the run detects an agent, the console prints only the record of each failed test and one summary line. A failed test is one whose last attempt failed, as [Attempts](#attempts) says, and the summary line counts each test once, by its last attempt. Nothing is printed for a test that passed, and no progress is printed. The environment variable `VERIFICATIONGLUE_AGENT`, set to `1` or `0`, decides. When it is not set, the run looks for the variables that agents set, such as `CLAUDECODE`. The list is `AgentVariables.cs` in `src/VerificationGlue.Tests`, so a new agent is one line. A child process of `[OwnProcess]` never prints this output.
+
+The terminal of Microsoft.Testing.Platform writes to a stream it opens on standard output when the app starts, so the runner cannot replace what it prints. The output for a coding agent is made from what the runner publishes:
+
+- A superseded attempt is not published. Its record is in the JSON file.
+- A failed test is published with its record as the explanation, and without its exception and its captured output. The terminal then prints a line such as `failed A_check_fails (25ms)`, the record, and no stack trace. The TRX report still gets the stack trace and the output, from its own properties.
+- A test that failed and then passed prints `FLAKY   <test>  passed on attempt 2 of 3`, and the run ends with `SUMMARY 4 tests: 1 failed, 1 flaky, 2 passed, 0 skipped`. The runner prints both through the output device. A class or assembly scope whose disposal failed adds `, 1 scope failed to dispose`.
+- The terminal still prints its own summary and the list of attached files. Under `dotnet test` the SDK prints the results, and its output device may drop the `FLAKY` and `SUMMARY` lines.
 - **Another runner.** Under xunit, NUnit, MSTest or TUnit, our checks put the `check` section into `VerifyException.Message`. Nothing else of the record exists there.
 
 ## When the record is built
@@ -186,7 +211,7 @@ A failed attempt that another attempt follows is superseded, as [time-limits-and
 - Every failed attempt gets a record in the JSON file, superseded or not.
 - A test whose last attempt failed gets one `FAILED` record on the console, for that attempt, with `attempt 3 of 3` in its first line. The earlier attempts are in the JSON file.
 - A test that failed and then passed gets no `FAILED` record. In the output for a coding agent it gets one line, `FLAKY   <test>  passed on attempt 2 of 3`, and the summary line counts it as flaky and not as failed.
-- In the terminal of Microsoft.Testing.Platform, a superseded attempt prints as `failed (try 1)` with its record, because the runner publishes each attempt. That label says the attempt is not the result. The record of a superseded attempt starts with `RETRIED` in place of `FAILED`.
+- In the terminal of Microsoft.Testing.Platform, a superseded attempt prints as `failed (try 1)` with its record, because the runner publishes each attempt. The output for a coding agent publishes no superseded attempt. That label says the attempt is not the result. The record of a superseded attempt starts with `RETRIED` in place of `FAILED`.
 
 `dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
 
@@ -332,7 +357,7 @@ The parts land in the steps of the next star's [order of work](../next-star.md#o
 - **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `error`, `params`, `mocks`, `fakes`, `http`, `rerun` and `hint`, with the console limits and the rules for attempts. Checks get their file and line from caller-info attributes. `http` is work in `VerificationGlue.Tests.AspNetCore`. Until step 4, a value is written by steps 3 to 5 of [How a value appears in a failure](#how-a-value-appears-in-a-failure), and until step 6 the first `hint` names `--show-failure`, which does not exist yet.
 - **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `TrackFully` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them. From this step a record with a `tracked` or `class` section and nothing cut has no `hint` line.
 - **With [monitoring.md](monitoring.md).** The `log` and `values` sections read the attribution and the named values of that design, which is not built. They land with it.
-- **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent.
+- **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent. Built: the runner reads each section into two models, one with the console's limits and one with the JSON file's, and writes the console text from the model, so `--show-failure` prints a stored record with the same code. `test/VerificationGlue.Tests.Specs/FailureFileSpecs.cs` covers the file, its limits and cuts, `--show-failure`, `[OwnProcess]` and the output for an agent, and compares three JSON records with committed files.
 
 Acceptance is the next star's list for Goal 1. For this page in particular:
 
