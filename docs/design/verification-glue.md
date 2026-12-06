@@ -296,6 +296,21 @@ The build with the generator on writes what the build with tier 3 off wrote: the
 
 The two generators cost the same within the noise of the machine, so the CI figure for tier 3 off, 47.9 s at 100,000 calls with a ratio of 2.15, stands for the build with the generator on. The budget keeps the rule of 50% above that figure: at most 72 s added at 100,000 calls and a ratio of 3.2. The tier 3 limits of 120 s and 7.0 are gone, so 72 s and 3.2 is now the highest limit the job allows.
 
+### No equivalence interceptors
+
+On 2026-12-06 the generator stopped writing an interceptor and a comparer for each `VerifyEquivalent` and `CheckEquivalent` call. It writes one comparer for each pair of compared types and a `[ModuleInitializer]` that registers them. The benchmark now fails when the build with the generator on has an equivalence interceptor, or an assembly without that module initializer and its comparers.
+
+The change was measured with `--tests 2000`, which writes 22,000 calls, 2,000 of them `VerifyEquivalent`, in three assemblies. The generator of main at `b3b6905` and the generator of this change ran one after the other, in two rounds, on a Mac that other builds shared. Each figure is the median of three cold builds:
+
+| Round | Generator | Generator off, seconds | Generator on, seconds | Added seconds at 100,000 calls | Ratio to generator off | Interceptors | Registered comparers |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1 | Main | 37.7 | 68.5 | 139.9 | 1.82 | 2,000 | 0 |
+| 1 | This change | 24.3 | 64.5 | 182.7 | 2.65 | 0 | 15 |
+| 2 | Main | 12.8 | 51.6 | 176.2 | 4.02 | 2,000 | 0 |
+| 2 | This change | 13.6 | 29.3 | 71.5 | 2.16 | 0 | 15 |
+
+The build without the generator took from 12.8 s to 37.7 s, so the load of the machine decides most of each figure. In round 2 the two builds without the generator took about the same time, and the generator of this change added 15.7 s where main added 38.8 s. The `cold-build` CI job gives the figure that the budget compares.
+
 ## Documentation
 
 This package owns these pages. The rules for producing and checking them are in the north star.
