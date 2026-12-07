@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The time limit, retry and repeat tests in docs/guide/test-lifecycle.md. dotnet test on the solution runs them on the MTP 3
-    preview. The import and the references add what the VerificationGlue.Tests package adds;
+    The time limit, retry and repeat tests in docs/guide/test-lifecycle.md. dotnet test on the solution runs them on MTP
+    2.5.3. The import and the references add what the VerificationGlue.Tests package adds;
     samples/Directory.Build.props adds the VerificationGlue part.
   -->
   <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />

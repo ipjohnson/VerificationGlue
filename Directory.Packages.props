@@ -30,12 +30,12 @@
     <PackageVersion Include="Microsoft.Playwright" Version="1.65.2" />
     <!-- FakeTimeProvider, for the [Fake<TimeProvider>] tests and the Control time in a test sample. No VerificationGlue package references it. -->
     <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.0" />
-    <!-- The MTP 3 preview that docs/research/ide-report.md pins. Only VerificationGlue.Tests and its fixtures reference it. -->
-    <PackageVersion Include="Microsoft.Testing.Extensions.Retry" Version="3.0.0-preview.26566.9" />
-    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="3.0.0-preview.26566.9" />
-    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" Version="3.0.0-preview.26566.9" />
-    <PackageVersion Include="Microsoft.Testing.Platform" Version="3.0.0-preview.26566.9" />
-    <PackageVersion Include="Microsoft.Testing.Platform.MSBuild" Version="3.0.0-preview.26566.9" />
+    <!-- MTP 2.5.3 from nuget.org. docs/research/mtp-2-report.md has the evidence. Only VerificationGlue.Tests and its fixtures reference it. -->
+    <PackageVersion Include="Microsoft.Testing.Extensions.Retry" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Platform" Version="2.5.3" />
+    <PackageVersion Include="Microsoft.Testing.Platform.MSBuild" Version="2.5.3" />
     <PackageVersion Include="MSTest" Version="4.5.3" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="NUnit" Version="4.6.1" />

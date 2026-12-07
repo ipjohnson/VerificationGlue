@@ -33,21 +33,15 @@ The package depends on the MTP 3 previews. They are published on the `test-tools
   <packageSources>
     <clear />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-    <!-- The MTP 3 previews that VerificationGlue.Tests depends on are published only on this feed. -->
-    <add key="test-tools" value="https://pkgs.dev.azure.com/dnceng/public/_packaging/test-tools/nuget/v3/index.json" />
   </packageSources>
   <packageSourceMapping>
     <packageSource key="nuget.org">
       <package pattern="*" />
-      <package pattern="Microsoft.Testing.*" />
-    </packageSource>
-    <packageSource key="test-tools">
-      <package pattern="Microsoft.Testing.*" />
     </packageSource>
   </packageSourceMapping>
 </configuration>
 ```
-<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `samples/PackageConsumer` restores with this file. The mapping takes `Microsoft.Testing.*` packages from either feed and every other package from nuget.org. If the solution already has a `NuGet.config`, add the `test-tools` source and its `packageSource` entry to it.
@@ -136,7 +130,7 @@ Add the MTP TRX extension to the test project:
 <a id='snippet-reference-trx-report'></a>
 ```csproj
 <ItemGroup>
-  <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="3.0.0-preview.26566.9" />
+  <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
 </ItemGroup>
 ```
 <sup><a href='/samples/PackageConsumer/PackageConsumer.csproj#L26-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-reference-trx-report' title='Start of snippet'>anchor</a></sup>

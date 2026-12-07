@@ -152,11 +152,7 @@ public partial class OrderTests
 
 ## On .NET 8
 
-A net8.0 test project publishes and runs the same way. On net8.0 the project gets the `netstandard2.0` build of Microsoft.Testing.Platform, and the publish reports IL3000 and IL2104 for that assembly. The warnings come from code in Microsoft.Testing.Platform that reads `Assembly.Location`, and the tests run. A project that treats warnings as errors can keep these two as warnings:
-
-```sh
-dotnet publish tests/Shop.Tests -c Release -o artifacts/tests -warnaserror -warnnotaserror:IL3000,IL2104
-```
+A net8.0 test project publishes and runs the same way, with warnings as errors. It gets the `net8.0` build of Microsoft.Testing.Platform.
 
 ## What CI checks
 

@@ -11,7 +11,7 @@ internal static class GeneratorHarness
 {
     /// <summary>
     /// The files of src/VerificationGlue.Tests that the package's runtime and the specs' input use. They
-    /// do not use MTP, so a spec compiles them with its input without the MTP 3 preview.
+    /// do not use MTP, so a spec compiles them with its input without a reference to src/VerificationGlue.Tests.
     /// </summary>
     private static readonly string[] TestsFiles =
     [

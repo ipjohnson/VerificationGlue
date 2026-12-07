@@ -8,7 +8,7 @@
 #      VerificationGlue.Tests.Playwright on Microsoft.Playwright, a dependency of VerificationGlue.Generators.Testing on
 #      Microsoft.CodeAnalysis.CSharp only, and no dependency on a DependencyModules package;
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
-#      its own NuGet.config plus the local feed, builds, runs and
+#      its own NuGet.config, which names nuget.org alone, plus the local feed, builds, runs and
 #      publishes under Native AOT with warnings as errors without the global.json runner setting. dotnet test
 #      fails with VGT1001 without the setting and runs the tests with it. One test checks the message of
 #      the failures that a VerifyScope collects. Two row tests compare scrubbed text with
@@ -196,9 +196,12 @@ write_sample() {
   cp -R "$root/samples/$name/." "$dir/"
   cp "$root/global.json" "$dir/"
   "$python" -I - "$root/samples/PackageConsumer/NuGet.config" "$dir/NuGet.config" "$feed" "$dir/packages" <<'PY'
-import sys
+import re, sys
 source, target, feed, packages = sys.argv[1:]
 text = open(source).read()
+sources = re.findall(r'<add key="([^"]*)" value="https?://', text)
+if sources != ["nuget.org"]:
+    sys.exit(f"pack-and-consume: {source} names the sources {sources}, but a user restores from nuget.org alone")
 
 def insert(anchor, extra, before=False):
     global text
@@ -409,16 +412,8 @@ generator_specs "$work/generator-consumer" net10.0
 app_tests() {
   local dir="$1" framework="$2"
   if [ "$native_aot" = true ]; then
-    # On net8.0 the test project gets the netstandard2.0 asset of Microsoft.Testing.Platform, whose code
-    # raises IL3000 and IL2104 under Native AOT. Those two stay warnings, and every warning of the
-    # publish must come from that assembly.
-    local allowed=()
-    if [ "$framework" = net8.0 ]; then allowed=(-warnnotaserror:IL3000,IL2104); fi
-    dotnet publish "$dir/Tests/AppTestsAot.csproj" -c Release -warnaserror ${allowed[@]+"${allowed[@]}"} \
-      -p:VerificationGlueVersion="$version" -o "$dir/publish" 2>&1 | tee "$dir/publish.log"
-    if grep -E "warning IL[0-9]+" "$dir/publish.log" | grep -v "Microsoft.Testing.Platform" > /dev/null; then
-      fail "the Native AOT publish of AppTestsAot for $framework has a warning outside Microsoft.Testing.Platform"
-    fi
+    dotnet publish "$dir/Tests/AppTestsAot.csproj" -c Release -warnaserror \
+      -p:VerificationGlueVersion="$version" -o "$dir/publish"
     [ -x "$dir/publish/AppTestsAot" ] || [ -f "$dir/publish/AppTestsAot.exe" ] \
       || fail "the Native AOT publish of AppTestsAot for $framework produced no executable"
     "$dir/publish/AppTestsAot" || fail "the app tests failed under Native AOT on $framework"
