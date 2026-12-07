@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace VerificationGlue.Fluent;
 
@@ -77,6 +78,62 @@ public readonly struct CollectionShould<T>
         {
             var shown = FluentFailure.Value(expected);
             Fail(items, "Contain(" + shown + ")", "contains " + shown, because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>
+    /// Checks that an item of the subject matches <paramref name="predicate"/>. A null or empty subject
+    /// fails. The failure shows the predicate's source text and the items.
+    /// </summary>
+    /// <param name="predicate">The rule that an item must match.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It is not a format string, because this check has no <c>becauseArgs</c>.</param>
+    /// <param name="predicateText">The predicate's source text, which the compiler fills in.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> is null.</exception>
+    // RS0026 flags two Contain overloads with optional parameters. The two take a T and a predicate, so a
+    // call binds one of them by its first argument.
+#pragma warning disable RS0026
+    public ShouldResult<CollectionShould<T>> Contain(
+        Func<T, bool> predicate,
+        string because = "",
+        [CallerArgumentExpression(nameof(predicate))] string? predicateText = null)
+#pragma warning restore RS0026
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        var items = Read();
+        if (items is null || IndexOf(items, predicate, match: true) < 0)
+        {
+            var shown = predicateText ?? "predicate";
+            Fail(items, "Contain(" + shown + ")", "an item matching " + shown, because, null);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>
+    /// Checks that the subject has items and that every item matches <paramref name="predicate"/>. A
+    /// null or empty subject fails, so the check does not pass on a query that found nothing. The
+    /// failure shows the predicate's source text, and the index and value of the first item that does
+    /// not match.
+    /// </summary>
+    /// <param name="predicate">The rule that each item must match.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It is not a format string, because this check has no <c>becauseArgs</c>.</param>
+    /// <param name="predicateText">The predicate's source text, which the compiler fills in.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="predicate"/> is null.</exception>
+    public ShouldResult<CollectionShould<T>> OnlyContain(
+        Func<T, bool> predicate,
+        string because = "",
+        [CallerArgumentExpression(nameof(predicate))] string? predicateText = null)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        var items = Read();
+        var index = items is null ? -1 : IndexOf(items, predicate, match: false);
+        if (items is not { Count: > 0 } || index >= 0)
+        {
+            var shown = predicateText ?? "predicate";
+            var detail = index < 0 ? null : "item at index " + index.ToString(CultureInfo.InvariantCulture) + " does not match: " + FluentFailure.Value(items![index]);
+            Fail(items, "OnlyContain(" + shown + ")", "only items matching " + shown, because, null, detail);
         }
 
         return new(this);
@@ -168,7 +225,7 @@ public readonly struct CollectionShould<T>
     private IReadOnlyList<T>? Read() => Subject is null ? null : AsList(Subject);
 
     /// <summary>Fails the check. A dictionary is shown with its keys and values, and any other subject by the list it was read into.</summary>
-    private void Fail(IReadOnlyList<T>? items, string call, string expected, string because, object[] becauseArgs, string? detail = null)
+    private void Fail(IReadOnlyList<T>? items, string call, string expected, string because, object[]? becauseArgs, string? detail = null)
     {
         var actual = items is null ? "null" : Subject is System.Collections.IDictionary ? FluentFailure.Value(Subject) : Listed(items);
         FluentFailure.Fail(_site, call, actual, expected, because, becauseArgs, detail);
@@ -197,6 +254,20 @@ public readonly struct CollectionShould<T>
         for (var index = 0; index < items.Count; index++)
         {
             if (comparer.Equals(items[index], item))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>The index of the first item whose <paramref name="predicate"/> result is <paramref name="match"/>, or -1.</summary>
+    private static int IndexOf(IReadOnlyList<T> items, Func<T, bool> predicate, bool match)
+    {
+        for (var index = 0; index < items.Count; index++)
+        {
+            if (predicate(items[index]) == match)
             {
                 return index;
             }
@@ -265,7 +336,7 @@ public readonly struct DictionaryShould<TKey, TValue>
         return new(this);
     }
 
-    /// <inheritdoc cref="CollectionShould{T}.Contain"/>
+    /// <inheritdoc cref="CollectionShould{T}.Contain(T, string, object[])"/>
     public ShouldResult<DictionaryShould<TKey, TValue>> Contain(KeyValuePair<TKey, TValue> expected, string because = "", params object[] becauseArgs)
     {
         Entries.Contain(expected, because, becauseArgs);

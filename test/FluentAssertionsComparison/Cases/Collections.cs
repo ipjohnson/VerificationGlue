@@ -53,6 +53,37 @@ public static class Collections
         observe.Check("none.Should().NotContain(\"pear\")", () => none.Should().NotContain("pear"));
     }
 
+    [Case("OnlyContain")]
+    public static void OnlyContain(Observations observe)
+    {
+        List<string> skus = ["apple", "pear"];
+        List<string> empty = [];
+        List<string>? none = null;
+        var longest = 5;
+
+        observe.Check("skus.Should().OnlyContain(sku => sku.Length >= 4)", () => skus.Should().OnlyContain(sku => sku.Length >= 4));
+        observe.Check("skus.Should().OnlyContain(sku => sku.Length == 4)", () => skus.Should().OnlyContain(sku => sku.Length == 4));
+        observe.Check("skus.Should().OnlyContain(sku => sku.Length <= longest)", () => skus.Should().OnlyContain(sku => sku.Length <= longest));
+        observe.Check("empty.Should().OnlyContain(sku => sku.Length == 4)", () => empty.Should().OnlyContain(sku => sku.Length == 4));
+        observe.Check("none.Should().OnlyContain(sku => sku.Length == 4)", () => none.Should().OnlyContain(sku => sku.Length == 4));
+        observe.Check("skus.Should().OnlyContain(null!)", () => skus.Should().OnlyContain(null!));
+    }
+
+    [Case("Contain with a predicate")]
+    public static void Contain_with_a_predicate(Observations observe)
+    {
+        List<string> skus = ["apple", "pear"];
+        List<string> empty = [];
+        List<string>? none = null;
+
+        observe.Check("skus.Should().Contain(sku => sku.StartsWith(\"p\"))", () => skus.Should().Contain(sku => sku.StartsWith("p")));
+        observe.Check("skus.Should().Contain(sku => sku.StartsWith(\"z\"))", () => skus.Should().Contain(sku => sku.StartsWith("z")));
+        observe.Check("skus.Should().Contain(sku => sku.StartsWith(\"z\"), \"a reason\")", () => skus.Should().Contain(sku => sku.StartsWith("z"), "a reason"));
+        observe.Check("skus.Should().Contain(\"pear\")", () => skus.Should().Contain("pear"));
+        observe.Check("empty.Should().Contain(sku => sku.Length > 0)", () => empty.Should().Contain(sku => sku.Length > 0));
+        observe.Check("none.Should().Contain(sku => sku.Length > 0)", () => none.Should().Contain(sku => sku.Length > 0));
+    }
+
     [Case("ContainSingle gives the one item in Which")]
     public static void ContainSingle(Observations observe)
     {

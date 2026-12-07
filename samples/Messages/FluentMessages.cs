@@ -116,4 +116,12 @@ public static class FluentMessages
         order.Total.Should().Be(40, "order {0} has the wrong total", order.Id);
         #endregion
     }
+
+    public static void Predicate()
+    {
+        var order = new Order(7, 30, "standard");
+        #region message-fluent-only-contain
+        order.Lines.Should().OnlyContain(line => line < 15);
+        #endregion
+    }
 }

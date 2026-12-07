@@ -62,7 +62,7 @@ It returns a `readonly struct` that holds the subject, its source text, the file
 
 - **The actual value** is the subject. **The expected value** is the argument of the check, or a description such as `greater than 0` for a check that names a relation. [The first set of calls](#the-first-set-of-calls) gives each one.
 - **The source text** of the subject comes from `[CallerArgumentExpression]` on `Should()`. The check's text, such as `order.Total.Should().Be(30)`, is built from the subject's text, the check's name and its written arguments.
-- **The expected argument's source text is not captured.** Every check ends with `string because = "", params object[] becauseArgs`, as in FluentAssertions, and a `params` parameter must be the last one. A `[CallerArgumentExpression]` parameter before `because` would bind to a string the user passed as the reason. So `Be(expectedTotal)` is shown as `Be(30)`, and the file and line take a reader to the source.
+- **The expected argument's source text is not captured.** Every check ends with `string because = "", params object[] becauseArgs`, as in FluentAssertions, and a `params` parameter must be the last one. A `[CallerArgumentExpression]` parameter before `because` would bind to a string the user passed as the reason. So `Be(expectedTotal)` is shown as `Be(30)`, and the file and line take a reader to the source. `OnlyContain` and `Contain(predicate)` are the exceptions, as [Checks that take a predicate](#checks-that-take-a-predicate) sets out.
 - **The file and line** are those of the `Should()` call. In a chain over several lines, that is the line of `Should()`.
 - **The check line is the same under Native AOT,** because no part of it comes from a stack trace or a source file at run time.
 
@@ -88,7 +88,7 @@ The exception's message is the `check` section written from these members. `Veri
 
 ## The first set of calls
 
-The first set holds the calls that need no generator. It covers the ten condition shapes of `test/ColdBuild`, the examples of the next star and the checks of our samples. The sweep of fluent checks in Goal 4 of the next star counts which calls real projects use, and that count picks the next set. Every call takes `because` and `becauseArgs` and returns a value with `And`, which continues the chain on the same subject.
+The first set holds the calls that need no generator. It covers the ten condition shapes of `test/ColdBuild`, the examples of the next star and the checks of our samples. The sweep of fluent checks in Goal 4 of the next star counts which calls real projects use, and that count picks the next set. Every call takes `because` and returns a value with `And`, which continues the chain on the same subject. Every call but `OnlyContain` and `Contain(predicate)` also takes `becauseArgs`.
 
 | Subject | Calls | Actual and expected in a failure |
 |---|---|---|
@@ -99,8 +99,8 @@ The first set holds the calls that need no generator. It covers the ten conditio
 | `float`, `double`, `decimal` | `BeApproximately(expected, precision)` | The value, `30 within 0.01`, and the difference as `detail` |
 | A nullable number | `BeNull`, `NotBeNull`, `HaveValue`, `NotHaveValue` | The value or `null`, and `null`, `not null` or `a value` |
 | `string` | `Be`, `NotBe`, `BeNull`, `NotBeNull`, `BeEmpty`, `NotBeEmpty`, `BeNullOrEmpty`, `NotBeNullOrEmpty`, `BeNullOrWhiteSpace`, `NotBeNullOrWhiteSpace`, `StartWith`, `EndWith`, `Contain`, `NotContain`, `HaveLength` | The quoted string and the argument. `Be` adds the first index where the two differ and the character of each as `detail`. `HaveLength` shows both lengths. |
-| `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>`, through `CollectionShould<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain(T)`, `NotContain(T)`, `ContainSingle()`, `Equal(IEnumerable<T>)`, `BeNull`, `NotBeNull` | The items, up to the collection limit, and the argument. `HaveCount` shows both counts. `Equal` adds the first index that differs with both items, or the difference in length. `ContainSingle` returns `Which` as the one item. |
-| `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls, and `ContainKey`, `NotContainKey`. `Equal` compares the entries in any order. | The key, and up to 10 keys the dictionary holds. `Equal` adds the first key that is missing, has another value, or is not expected. |
+| `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>`, through `CollectionShould<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain(T)`, `NotContain(T)`, `ContainSingle()`, `Equal(IEnumerable<T>)`, `BeNull`, `NotBeNull`, `OnlyContain(predicate)`, `Contain(predicate)` | The items, up to the collection limit, and the argument. `HaveCount` shows both counts. `Equal` adds the first index that differs with both items, or the difference in length. `ContainSingle` returns `Which` as the one item. `OnlyContain` and `Contain(predicate)` show the predicate's source text. `OnlyContain` adds the index and value of the first item that does not match, and fails on an empty collection. |
+| `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls but `OnlyContain` and `Contain(predicate)`, and `ContainKey`, `NotContainKey`. `Equal` compares the entries in any order. | The key, and up to 10 keys the dictionary holds. `Equal` adds the first key that is missing, has another value, or is not expected. |
 | `Action` | `Throw<TException>()`, `ThrowExactly<TException>()`, `NotThrow()` | The type and message of the exception thrown, or `nothing thrown`, and the expected type |
 | `Func<Task>` | `ThrowAsync<TException>()`, `ThrowExactlyAsync<TException>()`, `NotThrowAsync()` | As for `Action`. An exception thrown before the task is returned counts as thrown by the task. |
 | The result of a `Throw` call | `WithMessage(pattern)`, `WithInnerException<TInner>()`, `Which` | The message and the pattern, where `*` matches any text and `?` one character. The inner exception's type and the expected type. `Which` is the exception. |
@@ -112,10 +112,32 @@ A subject whose static type is a collection type not in the table gets the calls
 | Calls | Why they wait |
 |---|---|
 | `BeEquivalentTo` and `NotBeEquivalentTo` | They are not written yet. The library now finds the comparers of `VerifyEquivalent` by type alone, through `EquivalenceComparers`, so these calls can use them. A call needs no interceptor, and its options run at run time as `VerifyEquivalent`'s do. The generator writes a comparer only for a pair of types that a `VerifyEquivalent` or `CheckEquivalent` call compares, so it must also find the types of these calls. |
-| `Match`, `OnlyContain`, `AllSatisfy`, `Satisfy`, `Contain(predicate)` | They take a predicate. A `params` parameter comes last, so the predicate's source text cannot be captured, and its failure would show no text for the rule that failed. |
+| `Match`, `AllSatisfy`, `Satisfy` | They take a predicate or an action. They can take the shape of [Checks that take a predicate](#checks-that-take-a-predicate), which the owner chose on 2026-12-07 for `OnlyContain` and `Contain(predicate)`. |
 | Date and time checks, order checks, `Monitor` and `Raise`, execution time, XML and JSON checks | The sweep decides. Events already have `MonitorEvent`. |
 
 `AssertionScope` itself is not a call of ours. `VerifyScope` takes its place, as [Soft checks in a scope](#soft-checks-in-a-scope) sets out.
+
+### Checks that take a predicate
+
+`OnlyContain` and `Contain(predicate)` joined the first set by the owner's decision of 2026-12-07, for issue #424. They waited because a check that ends in `params object[] becauseArgs` cannot capture its predicate's source text, and a failure with no text for the rule does not say what failed. The owner chose this shape:
+
+```csharp
+public ShouldResult<CollectionShould<T>> OnlyContain(
+    Func<T, bool> predicate,
+    string because = "",
+    [CallerArgumentExpression(nameof(predicate))] string? predicateText = null)
+```
+
+`Contain(predicate)` has the same parameters. The two calls give up `becauseArgs` in exchange for the predicate's text. `because` is shown as written and is not a format string.
+
+FluentAssertions 7.2.2 and AwesomeAssertions 9.6.0 both take an `Expression<Func<T, bool>>` with `because` and `becauseArgs`. That shape was rejected for two reasons. The expression tree is built and allocates on every call, so a passing check would not allocate nothing. Its text shows a captured local as `value(Program+<>c__DisplayClass0_0).limit`, where `[CallerArgumentExpression]` gives `limit` as written.
+
+| Call | Fails when | `actual` | `expected` | `detail` |
+|---|---|---|---|---|
+| `names.Should().OnlyContain(name => name.Length == 1)` | The subject is null or empty, or an item does not match | The items, or `null` | `only items matching name => name.Length == 1` | `item at index 1 does not match: "bob"` |
+| `names.Should().Contain(name => name.StartsWith("z"))` | The subject is null, or no item matches | The items, or `null` | `an item matching name => name.StartsWith("z")` | None |
+
+`OnlyContain` fails on an empty collection, as it does in FluentAssertions, so the check does not pass on a query that found nothing. `Contain(T)` and `Contain(predicate)` do not clash. A lambda converts only to the `Func<T, bool>`, and an item converts only to `T` unless `T` is `object`. For a `Func<object, bool>` argument with `T` as `object`, the `Func<T, bool>` overload is the better conversion. A string after the predicate binds to `because`. A third argument binds to `predicateText`, so a FluentAssertions call that passes `becauseArgs` does not compile, or shows a string argument as the predicate. [Known differences from FluentAssertions](../guide/fluentassertions-differences.md#differences-at-build-time) records both.
 
 ## Soft checks in a scope
 

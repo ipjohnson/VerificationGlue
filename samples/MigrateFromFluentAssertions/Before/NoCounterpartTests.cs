@@ -23,8 +23,6 @@ public class NoCounterpartTests
     public void Predicates()
     {
         #region fluentassertions-predicates-before
-        _order.Lines.Should().OnlyContain(line => line > 0);
-        _order.Lines.Should().Contain(line => line > 20);
         _order.Lines.Should().AllSatisfy(line => line.Should().BeGreaterThan(0));
         _order.Total.Should().Match(total => total % 10 == 0);
         #endregion

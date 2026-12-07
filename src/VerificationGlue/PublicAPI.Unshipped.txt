@@ -18,3 +18,5 @@ VerificationGlue.Fluent.NullableBooleanShould.Subject.get -> bool?
 VerificationGlue.Fluent.NullableNumericShould<T>.BeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.NotBeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 static VerificationGlue.Fluent.ShouldExtensions.Should(this bool? subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.NullableBooleanShould
+VerificationGlue.Fluent.CollectionShould<T>.Contain(System.Func<T, bool>! predicate, string! because = "", string? predicateText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
+VerificationGlue.Fluent.CollectionShould<T>.OnlyContain(System.Func<T, bool>! predicate, string! because = "", string? predicateText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>

@@ -52,6 +52,7 @@ public class OrderTests
         _order.Lines.Should().Contain(10).And.NotContain(99);
         _order.Lines.Should().Equal([10, 30]);
         _order.Lines.Where(line => line > 20).Should().ContainSingle().Which.Should().Be(30);
+        _order.Lines.Should().OnlyContain(line => line > 0).And.Contain(line => line > 20);
         new Cart().Items.Should().BeEmpty();
         #endregion
     }

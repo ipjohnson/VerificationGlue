@@ -43,6 +43,8 @@ public static class DifferencesPage
         page.Append("- The checks are typed by the subject. `Be` on an `int` takes an `int`, so `count.Should().Be(\"3\")` is error CS1503. FluentAssertions takes an `object` for the checks of any value.\n");
         page.Append("- `order.Should().Be(null)` on an `Order` that is not nullable gives warning CS8625, because `Be` takes the subject's type. Declare the subject as `Order?`, or use `BeNull()`.\n");
         page.Append("- A subject whose static type implements `IEnumerable<T>`, such as a `HashSet<T>` or a user's own collection, gets the collection checks, and a dictionary gets the dictionary checks. Neither has `BeSameAs`, `NotBeSameAs`, `BeOfType` or `BeAssignableTo`, which FluentAssertions keeps on a collection. A call such as `items.Should().BeSameAs(other)` does not compile. Write `((object)items).Should().BeSameAs(other)`.\n");
+        page.Append("- `OnlyContain` and `Contain` with a predicate take a `Func<T, bool>`, not an `Expression<Func<T, bool>>`. A lambda compiles under both, but a variable of type `Expression<Func<T, bool>>` does not. Pass `predicate.Compile()`.\n");
+        page.Append("- `OnlyContain` and `Contain` with a predicate have `because` and no `becauseArgs`. Their third parameter takes the predicate's source text, so the failure shows the rule. A call such as `items.Should().OnlyContain(item => item > 0, \"order {0}\", id)` with an `int` id does not compile. A string in that place compiles, and the failure shows it as the predicate's text. Write the reason with an interpolated string, such as `$\"order {id}\"`.\n");
 
         foreach (var area in areas.Where(area => area.Any(result => result.Differs)))
         {
