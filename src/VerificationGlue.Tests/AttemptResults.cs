@@ -10,7 +10,7 @@ namespace VerificationGlue.Tests;
 /// The rules of docs/design/time-limits-and-attempts.md for the attempts that <see cref="RetryAttribute"/>
 /// and <see cref="RepeatAttribute"/> start: when another attempt starts, and what the test's result says.
 /// </summary>
-internal static class TestAttempts
+internal static class AttemptResults
 {
     /// <summary>
     /// True when another attempt follows <paramref name="outcome"/>: <c>[Retry]</c> after a failure and

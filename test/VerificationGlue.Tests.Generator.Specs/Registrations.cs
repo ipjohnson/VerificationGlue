@@ -110,6 +110,13 @@ internal static class Registrations
     public static System.Reflection.Assembly Assembly(string source) =>
         Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
 
+    /// <summary>The assembly compiled from <paramref name="source"/> with <paramref name="generators"/> only, loaded and not run.</summary>
+    public static System.Reflection.Assembly Assembly(string source, IReadOnlyList<IIncrementalGenerator> generators) =>
+        Compile([("/repo/Tests/OrderTests.cs", source)], [.. generators], [], []);
+
+    /// <summary>The registered tests of a loaded <paramref name="assembly"/> by ID, each as a function that runs it and returns its failures.</summary>
+    public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(System.Reflection.Assembly assembly) => Tests(assembly);
+
     /// <summary>The ID and display name of each emitted test, in registration order.</summary>
     public static (string Uid, string DisplayName)[] Names(string source)
     {

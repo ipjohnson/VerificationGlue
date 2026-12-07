@@ -238,14 +238,14 @@ The data is C# object creation of types in `VerificationGlue.Tests`, with consta
 
 | Type | One per | Holds |
 |---|---|---|
-| `TestClassInfo` | test class | the class, namespace, type name, file, constructor parameters, methods and class rows |
-| `TestMethodInfo` | test method, or closed form of a generic test method | the name, the method part of the ID, `TestReturn`, the line, the parameters, the `TestSettings`, the rows, the type arguments, and whether it has user attributes or data sources |
-| `TestParameterInfo` | parameter | the name, `Type`, type name, `TestParameterFlags` such as `Mock`, `Fake` and `Construct`, the service key and the default value |
+| `TestClassInfo` | test class | the class, namespace, type name, file, constructor parameters, methods, class rows, and whether `WriteState` writes its fields |
+| `TestMethodInfo` | test method, or closed form of a generic test method | the name, the method part of the ID, `TestReturn`, the line, the parameters, the `TestSettings`, the rows, the type arguments, whether it has user attributes or data sources, whether it is static, the return type name for `TestReturn.Other`, and its file when that is not the class's file |
+| `TestParameterInfo` | parameter | the name, `Type`, type name, `TestParameterFlags` such as `Mock`, `Fake`, `Construct` and `HasDefaultValue`, the service key, the default value and the `TService` of `[Fake<TService>]` |
 | `TestSettings` | distinct set of values | traits, `[Explicit]`, `[OwnProcess]`, the container binding, `takesNoContainer`, the skip conditions, a `TestSchedule` and a `TestAttempts` |
 | `TestSchedule` | distinct set of values | the schedule group, `MaxParallel`, `Exclusive`, `[RunAfter]` groups, `[Resource]` keys and leases |
 | `TestAttempts` | distinct set of values | the time limit and its source, `[Retry]` with its delay, and `[Repeat]` |
 | `TestRowInfo` | `[Row]` or `[Values]` combination | the ID segment, the display name, the skip reason and the traits |
-| `TestClassRowInfo` | class `[Row]` | the ID segment and the display name |
+| `TestClassRowInfo` | class `[Row]` | the ID segment, the display name, the skip reason and the traits |
 
 The generator resolves the narrowest attribute for each setting, as it does today. It writes each distinct `TestSettings` once, as a `static readonly` field, and each method names its field. The methods of a class that sets nothing on its methods share one instance. A container binding and a skip condition keep the lambdas they have today, inside the shared `TestSettings`, so they are written once for each distinct set and not once for each test.
 
@@ -625,7 +625,7 @@ When done, a test project compiles one `case` and one object creation for each t
 
 Needs: Phases 1 to 4.
 
-- [ ] `TestClassInfo`, `TestMethodInfo`, `TestParameterInfo`, `TestSettings`, `TestSchedule`, `TestAttempts`, `TestRowInfo`, `TestClassRowInfo`, `TestClassHooks` and `TestRegistry.AddClass`, with the runtime that builds each `TestDescriptor` from them. The old shape keeps working.
+- [x] `TestClassInfo`, `TestMethodInfo`, `TestParameterInfo`, `TestSettings`, `TestSchedule`, `TestAttempts`, `TestRowInfo`, `TestClassRowInfo`, `TestClassHooks` and `TestRegistry.AddClass`, with the runtime that builds each `TestDescriptor` from them. The old shape keeps working. `test/VerificationGlue.Tests.Generator.Specs/CompactRegistrationSpecs.cs` registers classes by hand. The internal attempt rules moved from `TestAttempts` to `AttemptResults` to free the name.
 - [ ] The compact emitter behind `VerificationGlueRegistration=Compact`, and the spec that compares every descriptor field and every fixture outcome with the old shape. This step covers tests without rows and the settings of `TestSettings`, `TestSchedule` and `TestAttempts`.
 - [ ] Rows, `[Values]`, class rows, generic methods and inherited tests.
 - [ ] Mocks, fakes, constructed parameters, containers, skip conditions, data sources, name formatters, `WriteState`, user attributes, and the copied using directives for types that another generator writes.
