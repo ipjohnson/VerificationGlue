@@ -1,0 +1,66 @@
+#nullable enable
+VerificationGlue.Tests.AspNetCore.AppEnvironmentAttribute
+VerificationGlue.Tests.AspNetCore.AppEnvironmentAttribute.AppEnvironmentAttribute(string! name) -> void
+VerificationGlue.Tests.AspNetCore.AppEnvironmentAttribute.Name.get -> string!
+VerificationGlue.Tests.AspNetCore.AppSettingAttribute
+VerificationGlue.Tests.AspNetCore.AppSettingAttribute.AppSettingAttribute(string! key, string! value) -> void
+VerificationGlue.Tests.AspNetCore.AppSettingAttribute.Key.get -> string!
+VerificationGlue.Tests.AspNetCore.AppSettingAttribute.Value.get -> string!
+VerificationGlue.Tests.AspNetCore.AppUserAttribute
+VerificationGlue.Tests.AspNetCore.AppUserAttribute.AppUserAttribute(string! name) -> void
+VerificationGlue.Tests.AspNetCore.AppUserAttribute.Name.get -> string!
+VerificationGlue.Tests.AspNetCore.AppUserAttribute.Roles.get -> string![]!
+VerificationGlue.Tests.AspNetCore.AppUserAttribute.Roles.set -> void
+VerificationGlue.Tests.AspNetCore.IWebAppEntry
+VerificationGlue.Tests.AspNetCore.IWebAppEntry.ApplicationName.get -> string!
+VerificationGlue.Tests.AspNetCore.IWebAppEntry.Run(string![]! args) -> int
+VerificationGlue.Tests.AspNetCore.KestrelAttribute
+VerificationGlue.Tests.AspNetCore.KestrelAttribute.KestrelAttribute() -> void
+VerificationGlue.Tests.AspNetCore.OutboundHttp
+VerificationGlue.Tests.AspNetCore.OutboundHttp.AnyRequest() -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundHttp.Delete(string! url) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundHttp.Get(string! url) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundHttp.Patch(string! url) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundHttp.Post(string! url) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundHttp.Put(string! url) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundHttp.Requests.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.AspNetCore.OutboundRequest!>!
+VerificationGlue.Tests.AspNetCore.OutboundHttp.Send(System.Net.Http.HttpMethod! method, string! url) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundRequest
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Body.get -> byte[]!
+VerificationGlue.Tests.AspNetCore.OutboundRequest.ClientName.get -> string!
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Headers.get -> System.Collections.Generic.IReadOnlyDictionary<string!, System.Collections.Generic.IReadOnlyList<string!>!>!
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Json<T>() -> T?
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Json<T>(System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo) -> T?
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Matched.get -> bool
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Method.get -> System.Net.Http.HttpMethod!
+VerificationGlue.Tests.AspNetCore.OutboundRequest.StatusCode.get -> System.Net.HttpStatusCode?
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Text.get -> string!
+VerificationGlue.Tests.AspNetCore.OutboundRequest.Uri.get -> System.Uri!
+VerificationGlue.Tests.AspNetCore.OutboundSetup
+VerificationGlue.Tests.AspNetCore.OutboundSetup.ForClient(string! name) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.ForClient<TClient>() -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.Returns(System.Func<VerificationGlue.Tests.AspNetCore.OutboundRequest!, System.Net.Http.HttpResponseMessage!>! respond) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.Returns(System.Net.HttpStatusCode status) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.Returns(System.Net.HttpStatusCode status, string! content, string! mediaType = "text/plain") -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.ReturnsJson<T>(T value, System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.ReturnsJson<T>(T value, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Net.HttpStatusCode status = System.Net.HttpStatusCode.OK) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.Throws(System.Exception! exception) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.When(System.Func<VerificationGlue.Tests.AspNetCore.OutboundRequest!, bool>! predicate) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.WithBody(string! text) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.WithHeader(string! name, string! value) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.WithJson<T>(System.Func<T, bool>! predicate) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.OutboundSetup.WithJson<T>(System.Text.Json.Serialization.Metadata.JsonTypeInfo<T>! typeInfo, System.Func<T, bool>! predicate) -> VerificationGlue.Tests.AspNetCore.OutboundSetup!
+VerificationGlue.Tests.AspNetCore.WatchAppConfigurationAttribute
+VerificationGlue.Tests.AspNetCore.WatchAppConfigurationAttribute.WatchAppConfigurationAttribute() -> void
+VerificationGlue.Tests.AspNetCore.WebAppAttribute<TEntry>
+VerificationGlue.Tests.AspNetCore.WebAppAttribute<TEntry>.WebAppAttribute() -> void
+VerificationGlue.Tests.AspNetCore.WebAppBootstrap<TEntry>
+VerificationGlue.Tests.AspNetCore.WebAppBootstrap<TEntry>.WebAppBootstrap() -> void
+VerificationGlue.Tests.AspNetCore.WebAppEntryAttribute
+VerificationGlue.Tests.AspNetCore.WebAppEntryAttribute.AssemblyName.get -> string?
+VerificationGlue.Tests.AspNetCore.WebAppEntryAttribute.WebAppEntryAttribute() -> void
+VerificationGlue.Tests.AspNetCore.WebAppEntryAttribute.WebAppEntryAttribute(string! assemblyName) -> void
+VerificationGlue.Tests.AspNetCore.WebAppEntryAttribute<TApp>
+VerificationGlue.Tests.AspNetCore.WebAppEntryAttribute<TApp>.WebAppEntryAttribute() -> void
+override VerificationGlue.Tests.AspNetCore.OutboundRequest.ToString() -> string!
+static VerificationGlue.Tests.AspNetCore.WebAppBootstrap<TEntry>.BuildAsync(VerificationGlue.Tests.TestContainerContext! context) -> System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>

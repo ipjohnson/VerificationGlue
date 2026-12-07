@@ -36,6 +36,16 @@
   </ItemGroup>
 
   <!--
+    A change to a package's public surface fails the build until the project's PublicAPI.Unshipped.txt
+    lists it. Both frameworks of a package have one surface, so one pair of files covers them.
+  -->
+  <ItemGroup Condition="'$(IsPackable)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Shipped.txt" />
+    <AdditionalFiles Include="$(MSBuildProjectDirectory)/PublicAPI.Unshipped.txt" />
+  </ItemGroup>
+
+  <!--
     With VerificationGlueReportTrx=true every test application has the TRX extension, so report-trx
     works across the solution. test/Hardening.Mutations builds with it to name each mutation's failing cases,
     and the build job of ci.yml builds with it for the run report.
