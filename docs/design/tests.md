@@ -127,6 +127,173 @@ Points to note:
 
 Attribute factories in the sketch are invoked lazily inside the owning test or scope failure boundary, never during module registration; parameter attributes follow the same rule. Constructor failures produce an attributed test or scope result and do not terminate discovery for unrelated tests. UID spelling above is illustrative; the canonical identity encoding is defined by the rules below.
 
+"Compact registration" below replaces this shape. Until Phase 5 ships, the generator writes the shape above.
+
+## Compact registration
+
+The registration file of a test class holds data and one hook class, and no lambda for each test. A test costs one `case` in a `switch` and one object creation of constants. A row costs one more `case` and one object creation. The file is still one per test class, so an edit to one class regenerates only that file.
+
+### Why
+
+Today each test gets a full `TestDescriptor` constructor call with at least five lambdas, one of them `async`, so each test compiles a state machine. Each parameter adds a lambda for its attributes. A `[Row]`, a `[Values]` combination and a class row each repeat the whole call, with the `TestParameter` array, the attribute lambdas, the constructor lambda and the invoker. Only the ID and the values differ between rows. The `TestDescriptor` constructor has 41 parameters, because each feature from 2026-11-17 to 2026-12-04 added an optional parameter to it.
+
+[verify-build-cost.md](../research/verify-build-cost.md#6-what-the-rest-of-a-test-project-costs) measured the cost on 3,334 tests: registration adds about 13 CPU seconds to a plain build of about 26. The [registration spike](../../spikes/README.md#registration) measured the same shape on 1,000 tests in 10 classes:
+
+| 1,000 tests | Generated lines | Test DLL, Release |
+|---|---:|---:|
+| Plain methods, no `[VerifyTest]` | 0 | 26 KB |
+| Today's registration | 20,140 | 1,147 KB |
+| Compact registration | 1,200 | 55 KB |
+| Plain methods with two `int` parameters | 0 | 38 KB |
+| Today's registration, three `[Row]` each | 72,140 | 4,946 KB |
+| Compact registration, three `[Row]` each | 1,200 | 93 KB |
+
+The compact rows of the table hold their data in one UTF-8 string literal for each class, with the row values in it. This design writes the data as C# object creation and the row values as C#, which adds 1,064 lines to the 1,000 tests with rows. The spike compiled the three forms in the same time within its spread: 714 ms of CPU time on one thread for the string literal, 617 ms with the row values as C#, and 788 ms for C# object creation with the row values as C#. Plain methods took 182 ms in the same run.
+
+The compile times of the spike are not exact, because other builds loaded the machine during each run. In one run, today's registration of 1,000 tests with three rows each compiled in 4,020 ms and the string literal form in 85 ms, measured as wall time on all cores. In another run, measured as CPU time on one thread, today's registration took 4,938 ms and the form with the row values as C# took 901 ms. Phase 5 measures the change with `test/ColdBuild` on a quiet machine.
+
+### The registration file
+
+For a class with a constructor service, a sync test, an async test, two rows, a `[Mock]` parameter and a user attribute, the generator writes this file. Types are written from `global::` in the real file and are shortened here.
+
+```csharp
+file static class Registration
+{
+    private static readonly TestSettings s_settings0 = new();
+    private static readonly TestSettings s_settings1 = new(
+        traits: [new("Category", "Slow")],
+        attempts: new TestAttempts(timeLimit: 2000, timeLimitSource: "Shop.Tests.OrderTests.Bills"));
+
+    [ModuleInitializer]
+    internal static void Register() => TestRegistry.AddClass(new TestClassInfo(
+        typeof(OrderTests), "Shop.Tests", "OrderTests", "/src/Shop.Tests/OrderTests.cs",
+        constructorParameters: [new("store", typeof(IOrderStore), "Shop.Tests.IOrderStore")],
+        methods:
+        [
+            new("Totals_the_lines", "Shop.Tests.OrderTests.Totals_the_lines()", TestReturn.Void, 17, [], s_settings0),
+            new("Saves_the_order", "Shop.Tests.OrderTests.Saves_the_order(System.Threading.CancellationToken)", TestReturn.Task, 20,
+                [new("cancellationToken", typeof(CancellationToken), "System.Threading.CancellationToken")], s_settings0),
+            new("Adds", "Shop.Tests.OrderTests.Adds(System.Int32,System.Int32,System.Int32)", TestReturn.Void, 25,
+                [new("a", typeof(int), "System.Int32"), new("b", typeof(int), "System.Int32"), new("sum", typeof(int), "System.Int32")], s_settings0,
+                rows: [new("#row(System.Int32:1,System.Int32:2,System.Int32:3)"), new("#row(System.Int32:2,System.Int32:3,System.Int32:5)")]),
+            new("Stamps_the_time", "Shop.Tests.OrderTests.Stamps_the_time(Shop.Tests.IClock)", TestReturn.Void, 28,
+                [new("clock", typeof(IClock), "Shop.Tests.IClock", TestParameterFlags.Mock)], s_settings0),
+            new("Bills", "Shop.Tests.OrderTests.Bills()", TestReturn.Void, 34, [], s_settings1, hasAttributes: true),
+        ]),
+        new Hooks());
+}
+
+file sealed class Hooks : TestClassHooks
+{
+    public override object? Create(TestContext context) =>
+        new OrderTests((IOrderStore)TestRuntime.ConstructorArgument(context, 0)!);
+
+    public override ValueTask Invoke(int method, TestContext context, object? instance)
+    {
+        var self = (OrderTests)instance!;
+        switch (method)
+        {
+            case 0:
+                self.Totals_the_lines();
+                return default;
+            case 1:
+                return new ValueTask(self.Saves_the_order((CancellationToken)TestRuntime.Argument(context, 0)!));
+            case 2:
+                self.Adds((int)TestRuntime.Argument(context, 0)!, (int)TestRuntime.Argument(context, 1)!, (int)TestRuntime.Argument(context, 2)!);
+                return default;
+            case 3:
+                self.Stamps_the_time((IClock)TestRuntime.Argument(context, 0)!);
+                return default;
+            case 4:
+                self.Bills();
+                return default;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(method));
+        }
+    }
+
+    public override object?[] RowValues(int method, int row) => method switch
+    {
+        2 => row switch { 0 => [1, 2, 3], 1 => [2, 3, 5], _ => throw new ArgumentOutOfRangeException(nameof(row)) },
+        _ => throw new ArgumentOutOfRangeException(nameof(method)),
+    };
+
+    public override object CreateMock(int method, int position) => (method, position) switch
+    {
+        (3, 0) => Mock.Of<IClock>(),
+        _ => throw new ArgumentOutOfRangeException(nameof(method)),
+    };
+
+    public override IReadOnlyList<Attribute> MethodAttributes(int method) => method switch
+    {
+        4 => [new AuditedAttribute("billing")],
+        _ => [],
+    };
+}
+```
+
+### Data
+
+The data is C# object creation of types in `VerificationGlue.Tests`, with constants, `typeof` and arrays as arguments, and the few lambdas that `TestSettings` keeps. It has no text format, so the compiler checks every field and the runtime has no parser. Each type holds the fields of one level, so a feature adds a field to the type it belongs to and not to one constructor for everything.
+
+| Type | One per | Holds |
+|---|---|---|
+| `TestClassInfo` | test class | the class, namespace, type name, file, constructor parameters, methods and class rows |
+| `TestMethodInfo` | test method, or closed form of a generic test method | the name, the method part of the ID, `TestReturn`, the line, the parameters, the `TestSettings`, the rows, the type arguments, and whether it has user attributes or data sources |
+| `TestParameterInfo` | parameter | the name, `Type`, type name, `TestParameterFlags` such as `Mock`, `Fake` and `Construct`, the service key and the default value |
+| `TestSettings` | distinct set of values | traits, `[Explicit]`, `[OwnProcess]`, the container binding, `takesNoContainer`, the skip conditions, a `TestSchedule` and a `TestAttempts` |
+| `TestSchedule` | distinct set of values | the schedule group, `MaxParallel`, `Exclusive`, `[RunAfter]` groups, `[Resource]` keys and leases |
+| `TestAttempts` | distinct set of values | the time limit and its source, `[Retry]` with its delay, and `[Repeat]` |
+| `TestRowInfo` | `[Row]` or `[Values]` combination | the ID segment, the display name, the skip reason and the traits |
+| `TestClassRowInfo` | class `[Row]` | the ID segment and the display name |
+
+The generator resolves the narrowest attribute for each setting, as it does today. It writes each distinct `TestSettings` once, as a `static readonly` field, and each method names its field. The methods of a class that sets nothing on its methods share one instance. A container binding and a skip condition keep the lambdas they have today, inside the shared `TestSettings`, so they are written once for each distinct set and not once for each test.
+
+### Hooks
+
+`TestClassHooks` is an abstract class in `VerificationGlue.Tests`. Each member takes the index of the method in `TestClassInfo.methods`, and a row member takes the index of the row too. Every member except `Invoke` has a default, so a class without the feature writes nothing for it, and a new hook does not change the files of classes that do not use it.
+
+| Member | Written when | Replaces |
+|---|---|---|
+| `Invoke(method, context, instance)` | always | the `invoke` lambda |
+| `Create(context)` | the class has instance tests | the `createInstance` lambda, once per class |
+| `RowValues(method, row)` | a method has `[Row]` or `[Values]` | the `arguments` array |
+| `ClassRowValues(row)` | the class has class rows | the `classArguments` array |
+| `ClassAttributes()`, `MethodAttributes(method)`, `ParameterAttributes(method, position)` | a user attribute applies | the attribute lambdas |
+| `CreateMock(method, position)`, `CreateFake(method, position)`, `Construct(method, position, context)` | a parameter is `[Mock]`, `[Fake<T>]` or a class to construct | the `TestParameter` lambdas |
+| `DataSources(method, test)` | a method has `[RowSource]` or an `ITestDataSource` attribute | the `createDataSources` lambda |
+| `FormatName(method, context)` | a `[NameFormatter<T>]` applies | the `formatName` lambda |
+| `Method(method)` | a `MethodInfo` is needed | the `method` lambda |
+| `WriteState(instance, state)` | the class has state to write | the `writeState` delegate |
+
+A constructor parameter uses the position of the parameter and the method index `TestClassHooks.Constructor`.
+
+`Invoke` has no state machine for the common return types. A `void` test returns `default`. A `Task` or `Task<T>` test returns `new ValueTask(task)`. A `ValueTask` test returns its value, and a `ValueTask<T>` test returns `new ValueTask(value.AsTask())`. Any other awaitable gets a `static async ValueTask` method of its own, which its `case` calls. `TestRunner` awaits `Invoke` inside `BodyAsync`, so a test that throws before it returns fails as it does today.
+
+The hooks keep the rule above: attribute constructors run lazily inside the owning failure boundary. The module initializer creates only the data, which holds constants and `typeof`, so no user code runs during registration.
+
+### Rows
+
+Row values are C#, written in `RowValues`. The compiler converts each value to its parameter type, and enums, `typeof`, arrays and `null` need no encoding. `RowReader` still converts each value at build time to write the ID segment, as it does today. A large data set belongs in `[RowSource]` or an `ITestDataSource`, which do not change.
+
+### Identity
+
+The generator writes every ID part: the method part in `TestMethodInfo`, and each row and class row segment in its info. The runtime joins them as `method + class row segment + row segment`, which is the order "Naming and identity" gives. It computes no part of an ID itself, except where the generator writes `TestRuntime.TypeName(typeof(T))` today for a type that another generator writes. That expression stays in the data, as a string concatenation without a lambda.
+
+### Runtime
+
+`TestRegistry.AddClass` keeps the `TestClassInfo` and its hooks. At discovery the runtime creates one `TestDescriptor` for each class row, method and row. The descriptor reads its values from the info objects and calls the hooks with its indexes. The runner reads the same `TestDescriptor` properties as today, so it changes only where it reads a field that moved. The 41-parameter constructor becomes internal and is removed with the old emitter.
+
+The new types and `TestClassHooks` are public and `[EditorBrowsable(Never)]`, as `TestDescriptor` is. They are the contract between the generator and the runtime. The generator ships in the `VerificationGlue.Tests` package with the runtime, so the two have one version. A registration file whose shape does not match the referenced types fails to compile, so a mismatch fails the build and not the run.
+
+### How the change is checked
+
+- During Phase 5 the generator writes both shapes, chosen with the build property `VerificationGlueRegistration`, `Descriptors` or `Compact`. A spec compiles each sample and fixture project with each shape in `GeneratorHarness`, runs the registrations, and compares every descriptor field: the ID, the display name, the arguments, the attributes, the parameters and every setting. It fails on any difference.
+- The same spec runs each test of `test/VerificationGlue.Tests.Fixture` with each shape and compares the outcomes.
+- 29 of the 32 spec files in `test/VerificationGlue.Tests.Generator.Specs` compile their input with the generators and run or read the registered tests through `Registrations` or `TestRegistry`. Those checks run unchanged against the compact shape. The checks that read the generated text, and the snapshots of `GeneratedCodeSpecs`, change with it.
+- A shape sweep, as [mocks-shape-sweep.md](mocks-shape-sweep.md) does for mocks, writes test classes that combine rows, `[Values]`, class rows, inherited tests, generic methods, each return type, `[Mock]`, `[Fake<T>]`, containers, skip conditions, `[RowSource]` and user attributes. Each class must compile with no warning and match the old shape.
+- `test/ColdBuild` gets a configuration with `[VerifyTest]` and the real registration in place of its stand-in, and a budget for the CPU time registration adds.
+
 ## The MTP adapter
 
 The runtime implements `ITestFramework` and `IDataProducer`:
@@ -452,6 +619,19 @@ Needs: Phase 2 and `mocks.md` Phase 1. "DependencyModules modules" under "Contai
 - [x] The Testing mode: DependencyModules.Testing attributes such as `[TestExport]` through `ModuleTestComposition`, shared module scopes with `[Shared]`, `CurrentTest`, and VGT0011 (ipjohnson/VerificationGlue#195).
 - [x] Pages: `docs/guide/dependency-modules.md`, the migration guide from `DependencyModules.xUnit` (`docs/guide/migrate-from-dependencymodules-xunit.md`, with `samples/MigrateFromDependencyModulesXunit`), and `docs/diagnostics/VGT0009.md`, `VGT0010.md` and `VGT0011.md` (ipjohnson/VerificationGlue#207).
 
+### Phase 5: compact registration
+
+When done, a test project compiles one `case` and one object creation for each test and each row in place of a descriptor with five lambdas, and every test keeps its ID, display name, settings and outcome. "Compact registration" describes the design.
+
+Needs: Phases 1 to 4.
+
+- [ ] `TestClassInfo`, `TestMethodInfo`, `TestParameterInfo`, `TestSettings`, `TestSchedule`, `TestAttempts`, `TestRowInfo`, `TestClassRowInfo`, `TestClassHooks` and `TestRegistry.AddClass`, with the runtime that builds each `TestDescriptor` from them. The old shape keeps working.
+- [ ] The compact emitter behind `VerificationGlueRegistration=Compact`, and the spec that compares every descriptor field and every fixture outcome with the old shape. This step covers tests without rows and the settings of `TestSettings`, `TestSchedule` and `TestAttempts`.
+- [ ] Rows, `[Values]`, class rows, generic methods and inherited tests.
+- [ ] Mocks, fakes, constructed parameters, containers, skip conditions, data sources, name formatters, `WriteState`, user attributes, and the copied using directives for types that another generator writes.
+- [ ] The shape sweep, and the `test/ColdBuild` configuration with its budget.
+- [ ] `Compact` as the default. Then the old emitter, the property and the 41-parameter constructor are removed, and `docs/guide/generated/test-registrations.md`, its snapshots and "Generated code" above show the compact shape.
+
 ## Risks and open questions
 
 - MTP has shipped a breaking major about once a year. The narrow surface and the release branches limit the cost.
@@ -459,3 +639,5 @@ Needs: Phase 2 and `mocks.md` Phase 1. "DependencyModules modules" under "Contai
 - `[RowSource]` returning `object[]` and containers that use reflection limit what Native AOT can do. Generic test methods and classes run under Native AOT only in the closed forms the build can see: a method closed by its `[Row]` values, and a class closed by a derived class. Microsoft.Extensions.DependencyInjection works under AOT but is not reflection-free.
 - F# and VB get no generator, so they cannot use `VerificationGlue.Tests`.
 - Attribute constructors can have side effects or throw. Materialise them lazily inside their owning test or scope failure boundary and retain those failures in the result; never run user attribute constructors in module registration.
+- The budget for the CPU time that compact registration adds to a `test/ColdBuild` assembly is open. Today registration adds about half of a plain build. The owner sets the budget before Phase 5 makes `Compact` the default.
+- Compact registration moves work from the build to discovery, which now creates each descriptor from the data. Phase 5 measures discovery of 10,000 tests with each shape, and the compact shape must not be slower.
