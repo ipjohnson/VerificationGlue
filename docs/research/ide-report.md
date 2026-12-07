@@ -113,7 +113,7 @@ Each row ran on both MTP versions with the same source and the same commands. `o
 
 All rows are **(verified)**. The MTP 3 preview needed no source change from MTP 2.5.3 for the APIs the adapter uses: `ITestFramework`, `TestNodeUpdateMessage`, `TestNodeUidListFilter`, `TestFileLocationProperty` and `TestMethodIdentifierProperty`. The server reports itself as `test-anywhere` with the MTP version.
 
-The MTP 2.5.3 column is historical comparison only, as the north star says. It shows that a failure on the preview comes from the preview and not from the generated framework.
+The MTP 2.5.3 column shows that a failure on the preview comes from the preview and not from the generated framework. The packages moved to MTP 2.5.3 after this report, as [the MTP 2.5.3 report](mtp-2-report.md) proposed.
 
 ## IDE results
 

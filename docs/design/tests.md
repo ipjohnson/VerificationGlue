@@ -48,7 +48,7 @@ The runner opens a `VerifyScope` for each attempt, so the second check runs even
 
 The registrations call test methods directly, so they need no `InterceptorsNamespaces` entry. A project that publishes with Native AOT must also set `OutputType=Exe` itself: restore evaluates the project before the package props are imported, so without it the restore has no runtime identifier and the publish fails with NETSDK1047.
 
-The MTP 3 previews are published only on the dnceng `test-tools` feed. The repository's `NuGet.config` maps `Microsoft.Testing.*` to that feed and to nuget.org, so the xunit specs keep MTP 2 from nuget.org.
+`VerificationGlue.Tests` depends on MTP 2.5.3, which is on nuget.org. The repository's `NuGet.config` names nuget.org alone.
 
 `build/VerificationGlue.Tests.targets` checks `global.json` for `"test": {"runner": "Microsoft.Testing.Platform"}` only when `dotnet test` runs in VSTest mode, in a target that runs before the `VSTest` target and before MTP's own `_MTPBeforeVSTest` check. When the setting is missing there, it fails with VGT1001 and prints the exact JSON to add. It never fails `dotnet build`, `dotnet run` or `dotnet publish`, which do not need the setting. A package cannot set this itself, because the `dotnet` CLI reads `global.json` before it evaluates any project. `dotnet run` on the test project works without it, because the project is an executable.
 
@@ -310,7 +310,7 @@ Experimental MTP APIs marked `TPEXP`, such as `--treenode-filter` and graceful s
 
 The research spike built this adapter by hand against MTP 2.5.3. `--list-tests` and `--filter-uid` worked, and a Native AOT publish produced a 10.9 MB binary with no warnings that ran two tests in 32 ms.
 
-The MTP 2.5.3 result is historical evidence only, not validation of the shipping MTP 3 stack.
+The product pins MTP 2.5.3 since 2026-12-07. [The MTP 2.5.3 report](../research/mtp-2-report.md) records the runs of the full product on that version.
 
 ## Scopes
 
@@ -518,8 +518,8 @@ Every interface is public and versioned with the package. A breaking change to a
 ## Versioning
 
 - Each MTP major gets a VerificationGlue major. The previous major stays on a `release/N.x` branch that receives fixes.
-- MTP 3 drops the net8 and net9 assets. `VerificationGlue.Tests` and `VerificationGlue.Tests.DependencyInjection` target net10.0 and net8.0, and on net8.0 they use the `netstandard2.0` asset of MTP 3. `VerificationGlue.Tests.AspNetCore` targets both too, with TestHost 10.0.0 on net10.0 and 8.0.0 on net8.0.
-- `VerificationGlue.Tests` builds against the MTP 3 previews from Phase 1. Its first public release is 1.0.0, and 1.0.0 of all three packages ships only after MTP 3 is stable. Until then `VerificationGlue.Tests` ships previews only.
+- `VerificationGlue.Tests` and `VerificationGlue.Tests.DependencyInjection` target net10.0 and net8.0, and on net8.0 they use the `net8.0` asset of MTP 2.5.3. MTP 3 drops the net8 and net9 assets, so on MTP 3 they would use its `netstandard2.0` asset. `VerificationGlue.Tests.AspNetCore` targets both too, with TestHost 10.0.0 on net10.0 and 8.0.0 on net8.0.
+- `VerificationGlue.Tests` builds against MTP 2.5.3 from nuget.org. From Phase 1 until 2026-12-07 it built against the MTP 3 previews. Its first public release is 1.0.0 on MTP 2.5, and 2.0.0 ships when MTP 3 is stable. Until 1.0.0 `VerificationGlue.Tests` ships previews only.
 - `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` share one version number, because the test generator depends on `Mock.Of<T>()` and on the `VerificationGlue` types it names.
 - One version number alone does not stop a restore from pairing different versions. `VerificationGlue.Tests` therefore depends on exact versions of the other two, and VGT0007 reports a referenced `VerificationGlue` of a different version.
 - A major caused by MTP does not break the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. The north star states the rule and the CI check.
@@ -548,10 +548,10 @@ When done, we know that a generated MTP framework shows tests with source naviga
 Needs: the runner spike committed under `spikes/`, which is the first action of "Repository foundation" in the north star. It shares its IDE setup with the debugging spike in `verification-glue.md` Phase 0.
 
 - [ ] Write down the fallback for each IDE before the spike runs: what the docs promise for that IDE if discovery, run, debug or navigation fails there.
-- [ ] Run the adapter on MTP 2.5.3 as well as on the current MTP 3 preview, so a failure can be attributed to the preview or to a generated framework.
-- [ ] Run the adapter on pinned .NET 10 SDK, MTP 3, IDE and IDE-plugin versions; record discovery, UID-filtered execution, navigation and debugging per IDE in `docs/research/ide-report.md`, alongside the assertion debugging spike.
+- [ ] Run the adapter on MTP 2.5.3 as well as on the MTP 3 preview, so a failure can be attributed to the preview or to a generated framework.
+- [ ] Run the adapter on pinned .NET 10 SDK, MTP, IDE and IDE-plugin versions; record discovery, UID-filtered execution, navigation and debugging per IDE in `docs/research/ide-report.md`, alongside the assertion debugging spike.
 - [ ] Publish and execute the same stack under Native AOT with no trim or AOT warnings.
-- [ ] Record supported limitations and fallback behavior in that report before making release promises; MTP 2.5.3 results are historical comparison only.
+- [ ] Record supported limitations and fallback behavior in that report before making release promises.
 - [x] Decide the tier 3 default. The gate kept tier 3 opt-in until every advertised IDE passed breakpoint binding and stepping and a user-approved cold-build budget passed at 100,000 calls. On 2026-12-02 the owner made tier 3 on by default without those results, with `-p:VerificationGlueRewrite=false` as the debugging fallback in Visual Studio and VS Code. On 2026-12-04 the owner removed tier 3 and the property.
 
 ### Phase 1: run tests
@@ -560,7 +560,7 @@ When done, a user marks methods `[VerifyTest]`, runs `dotnet test`, filters by U
 
 Needs: Phase 0, and "Repository foundation" in the north star.
 
-- [x] Runtime adapter for discovery and execution, built against the current MTP 3 preview. It pins 3.0.0-preview.26566.9, the version Phase 0 checked. It runs the selected tests one at a time until Phase 3 adds schedule groups. MTP 3 has no cancelled state, so a cancelled test is reported as an error.
+- [x] Runtime adapter for discovery and execution, first built against the MTP 3 preview 3.0.0-preview.26566.9, the version Phase 0 checked. It pins MTP 2.5.3 since 2026-12-07. It runs the selected tests one at a time until Phase 3 adds schedule groups. The MTP 3 preview has no cancelled state, and MTP 2.5.3 marks `CancelledTestNodeStateProperty` obsolete, so a cancelled test is reported as an error.
 - [x] Generator for registration, UIDs and attribute materialisation, built on CSharpAuthor. `CancellationToken` and `TestContext` are the built-in parameters; any other parameter fails its test until Phase 2.
 - [x] The props and targets, including VGT1001, with acceptance cases: build, run and AOT publish succeed without the `global.json` setting, and `dotnet test` without it prints the guidance on the chosen MTP stack. `eng/pack-and-consume.sh` runs these on `samples/PackageConsumer`.
 - [x] Exact-version dependencies on `VerificationGlue` and `VerificationGlue.Mocks`, and VGT0007.
@@ -580,7 +580,7 @@ Needs: Phase 1. `Check` failures need `Check` and `VerifyScope` from `verificati
 - [x] `ISupportsChildOverrides`, VGT0008, and the same check before each test is invoked.
 - [x] Parameter resolution order and its failure message. The runner uses the accessible constructor with the most parameters.
 - [x] `[Mock]` parameters through `Mock.Of<T>()` and overrides. Parameters of the same type and key share one mock within a test.
-- [x] Middleware, scope listeners and test output during container build. `[Use<T>]` needs `T : new()`. Output reaches TRX through `TrxMessagesProperty`, because the MTP 3 preview's TRX report ignores `StandardOutputProperty`.
+- [x] Middleware, scope listeners and test output during container build. `[Use<T>]` needs `T : new()`. Output reaches TRX through `TrxMessagesProperty`, because the MTP 3 preview's TRX report ignores `StandardOutputProperty`. Whether the MTP 2.5.3 TRX report reads it has not been checked.
 - [x] `Check` failures reported per test.
 - [x] Lifecycle acceptance cases: exactly-once disposal for container-owned and runner-owned instances; cancellation during setup; invocation plus multiple cleanup and `Check` failures with all failures retained; lazy attribute-construction failure attributed to its owner while unrelated tests run; fresh per-attempt state and cleanup on retries. `test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs` runs them, the retries with `Microsoft.Testing.Extensions.Retry`.
 - [x] Pages: the guides "Containers and scopes" (`docs/guide/containers-and-scopes.md`) and "Parameters and where they come from" (`docs/guide/test-parameters.md`), the lifecycle page (`docs/guide/test-lifecycle.md`), `docs/diagnostics/VGT0008.md`, and the sections of `docs/guide/extending.md` for containers, parameter providers, middleware and scope listeners.
