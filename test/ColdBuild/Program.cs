@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
@@ -20,7 +21,9 @@ namespace ColdBuild;
 /// Options: <c>--tests</c> (10000), <c>--calls-per-test</c> (10), <c>--assemblies</c> (3),
 /// <c>--repeat</c> (3), <c>--output</c> (artifacts/cold-build) and <c>--budget</c> (none). <c>--writers</c>,
 /// which takes no value, runs <see cref="WritersBenchmark"/> in place of the configurations, with <c>--tests</c>,
-/// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>.
+/// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--frameworks</c>, which takes no value, runs
+/// <see cref="FrameworksBenchmark"/> in their place, with <c>--tests</c>, <c>--calls-per-test</c> as the checks in
+/// each test, <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>.
 /// </remarks>
 public static class Program
 {
@@ -49,6 +52,11 @@ public static class Program
         if (options.Writers)
         {
             return WritersBenchmark.Run(options.Tests, options.Assemblies, options.Repeat, output, work, lib);
+        }
+
+        if (options.Frameworks)
+        {
+            return FrameworksBenchmark.Run(options.Tests, options.CallsPerTest, options.Assemblies, options.Repeat, output, work, lib);
         }
 
         var projects = new List<string>();
@@ -85,7 +93,7 @@ public static class Program
             for (var step = 0; step < configurations.Length; step++)
             {
                 var configuration = configurations[(repeat + step) % configurations.Length];
-                var seconds = projects.Select(project => Build(project, configuration)).ToArray();
+                var seconds = projects.Select(project => Build(project, $"-p:ColdBuildConfiguration={configuration}")).ToArray();
                 runs.Add(new Run(configuration, repeat, seconds));
                 Console.WriteLine($"Run {repeat + 1}, {Report.Name(configuration)}: {string.Join(" + ", seconds.Select(value => value.ToString("F1", CultureInfo.InvariantCulture)))} s");
                 generated[configuration] = Count(projects);
@@ -153,12 +161,19 @@ public static class Program
 
         """;
 
-    private static double Build(string project, Configuration configuration)
+    /// <summary>Times a cold rebuild of <paramref name="project"/> in Release with build servers off.</summary>
+    internal static double Build(string project, params string[] properties)
     {
         var timer = Stopwatch.StartNew();
-        Dotnet("build", project, "-c", "Release", "--no-restore", "--no-incremental", "--disable-build-servers", "--nologo", "-v:q", $"-p:ColdBuildConfiguration={configuration}");
+        Dotnet(["build", project, "-c", "Release", "--no-restore", "--no-incremental", "--disable-build-servers", "--nologo", "-v:q", .. properties]);
         return timer.Elapsed.TotalSeconds;
     }
+
+    /// <summary>The version of a package in the repository's Directory.Packages.props, which ColdBuild.csproj writes into this assembly.</summary>
+    internal static string PackageVersion(string id) =>
+        typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .SingleOrDefault(attribute => attribute.Key == "ColdBuild.PackageVersion." + id)?.Value
+        ?? throw new InvalidOperationException($"ColdBuild.csproj does not give the version of {id}.");
 
     /// <summary>
     /// Counts the <c>VerifyEquivalent</c> and <c>CheckEquivalent</c> interceptors, the
@@ -216,7 +231,7 @@ public static class Program
     }
 
     internal static string Describe() =>
-        $"Machine: {RuntimeInformation.OSDescription.Trim()}, {RuntimeInformation.OSArchitecture}, {System.Environment.ProcessorCount} logical processors, .NET SDK {Capture("--version").Trim()}.";
+        $"Machine: {RuntimeInformation.OSDescription.Trim()}, {RuntimeInformation.OSArchitecture}, {System.Environment.ProcessorCount} logical processors, .NET SDK {Capture("dotnet", "--version").Trim()}.";
 
     internal static void Dotnet(params string[] args)
     {
@@ -236,25 +251,30 @@ public static class Program
         }
     }
 
-    private static string Capture(string arg)
+    internal static string Capture(string fileName, params string[] args)
     {
-        var info = new ProcessStartInfo("dotnet", arg) { RedirectStandardOutput = true };
+        var info = new ProcessStartInfo(fileName, args) { RedirectStandardOutput = true };
         using var process = Process.Start(info)!;
         var text = process.StandardOutput.ReadToEnd();
         process.WaitForExit();
         return text;
     }
 
-    private sealed record Options(int Tests, int CallsPerTest, int Assemblies, int Repeat, string Output, string? Budget, bool Writers)
+    private sealed record Options(int Tests, int CallsPerTest, int Assemblies, int Repeat, string Output, string? Budget, bool Writers, bool Frameworks)
     {
         public static Options Parse(string[] args)
         {
-            var options = new Options(10_000, 10, 3, 3, Path.Combine("artifacts", "cold-build"), null, false);
+            var options = new Options(10_000, 10, 3, 3, Path.Combine("artifacts", "cold-build"), null, false, false);
             for (var index = 0; index < args.Length; index += 2)
             {
-                if (args[index] == "--writers")
+                if (args[index] is "--writers" or "--frameworks")
                 {
-                    options = options with { Writers = true };
+                    options = args[index] == "--writers" ? options with { Writers = true } : options with { Frameworks = true };
+                    if (options.Writers && options.Frameworks)
+                    {
+                        throw new ArgumentException("--writers and --frameworks are separate runs.");
+                    }
+
                     index--;
                     continue;
                 }

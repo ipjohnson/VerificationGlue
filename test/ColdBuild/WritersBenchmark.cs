@@ -34,8 +34,7 @@ public static class WritersBenchmark
             Path.Combine(AppContext.BaseDirectory, "generator", "VerificationGlue.Tests.Generator.dll"),
             Path.Combine(lib, "VerificationGlue.Tests.Generator.dll"));
 
-        var platformVersion = typeof(WritersBenchmark).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(attribute => attribute.Key == "ColdBuild.TestingPlatformVersion").Value;
+        var platformVersion = Program.PackageVersion("Microsoft.Testing.Platform");
         var projects = new List<string>();
         var classes = 0;
         for (var index = 0; index < assemblies; index++)
@@ -66,7 +65,7 @@ public static class WritersBenchmark
             // Rotating the order spreads any drift in machine load across both builds.
             foreach (var on in index % 2 == 0 ? new[] { false, true } : [true, false])
             {
-                var seconds = projects.Select(project => Build(project, on)).ToArray();
+                var seconds = projects.Select(project => Program.Build(project, $"-p:ColdBuildWriters={(on ? "On" : "Off")}")).ToArray();
                 runs.Add(new WritersRun(on, index, seconds));
                 Console.WriteLine($"Run {index + 1}, writers {(on ? "on" : "off")}: {string.Join(" + ", seconds.Select(value => value.ToString("F1", CultureInfo.InvariantCulture)))} s");
                 writers[on] = CountWriters(projects);
@@ -122,13 +121,6 @@ public static class WritersBenchmark
         </Project>
 
         """;
-
-    private static double Build(string project, bool writers)
-    {
-        var timer = Stopwatch.StartNew();
-        Program.Dotnet("build", project, "-c", "Release", "--no-restore", "--no-incremental", "--disable-build-servers", "--nologo", "-v:q", $"-p:ColdBuildWriters={(writers ? "On" : "Off")}");
-        return timer.Elapsed.TotalSeconds;
-    }
 
     /// <summary>Counts the generated writer methods in the assemblies the last build wrote.</summary>
     private static int CountWriters(IEnumerable<string> projects)
