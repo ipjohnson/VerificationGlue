@@ -310,7 +310,7 @@ MTP 3 has no date. No 3.0 version is on nuget.org, and the milestone has no due 
 
 The north star ties 1.0.0 to MTP 3. That decision made sense when MTP 3 looked close. It now holds every package at preview for a reason outside our control, and `VerificationGlue` and `VerificationGlue.Mocks` do not depend on MTP at all.
 
-The proposal is to ship 1.0.0 on MTP 2.5 and ship 2.0.0 when MTP 3 is stable. The north star already says that each MTP major gets a VerificationGlue major and that such a major removes nothing from the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. This applies that rule one major earlier.
+The owner decided on 2026-12-07 to ship 1.0.0 on MTP 2.5 and ship 2.0.0 when MTP 3 is stable, as open decision 1 records. The north star already says that each MTP major gets a VerificationGlue major and that such a major removes nothing from the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. This applies that rule one major earlier.
 
 What is known and what is not:
 
@@ -357,7 +357,7 @@ Problem 9, "assertion messages are poor or hand-written", stays as written. Its 
 
 Each step says what a user or a reader can do when it ends.
 
-1. **A stable version.** The product builds on MTP 2.5.3. If the proposal is accepted, a developer installs 1.0.0 with no preview feed.
+1. **A stable version.** The product builds on MTP 2.5.3, and a developer installs 1.0.0 with no preview feed.
 2. **The comparison harness.** A reader runs one script and gets the table of "A published comparison" for the five frameworks. It comes early because it sets the build-time baseline that every later feature is measured against.
 3. **The record from what the runner already holds.** A failed test shows its parameters, the calls its mocks received and the state of its class, and a check gets its file and line from the compiler. This needs no new way to write a check.
 4. **JSON writers and `Track`.** A test names a local, and the record shows it as data.
@@ -379,7 +379,7 @@ Goal 1 overlaps the open Verify plan. Its phases for comparisons, for the migrat
 
 ## Open decisions
 
-1. **Ship 1.0.0 on MTP 2.5, and 2.0.0 on MTP 3?** Recommended: yes. The product builds and passes on MTP 2.5.3 with no source change. The other choices are to wait for MTP 3, or to give `VerificationGlue` and `VerificationGlue.Mocks` their own version and release them alone.
+1. **Ship 1.0.0 on MTP 2.5, and 2.0.0 on MTP 3?** Decided by the owner on 2026-12-07: yes. The product builds and passes on MTP 2.5.3 with no source change. The choices that were not taken were to wait for MTP 3, or to give `VerificationGlue` and `VerificationGlue.Mocks` their own version and release them alone.
 2. **Whose names do the fluent checks take?** Decided by the owner on 2026-12-03: FluentAssertions' names, `Should()` and its calls. It is the fluent style with the most downloads, 834 million against 147 million for Shouldly on 2026-12-02, and agents already write it. The mocks took NSubstitute's syntax for the same reason. The checks match names only and copy no FluentAssertions code or documentation, as [Names, not code](design/fluent-checks.md#names-not-code) sets out. On the same day the owner removed `Verify(() => ...)` and `Check(() => ...)`.
 3. **When does per-call generation go?** The owner decided the tier 2 part on 2026-12-03: tier 2 is replaced by caller-info attributes, and the generator writes no interceptor for each check. The owner decided the rest on 2026-12-04: tier 3 is removed, and `Verify(bool)` and `Check(bool)` are removed with it. Without tier 3, `Verify(bool)` showed only the condition's text, which `Should().BeTrue()` on the condition shows too, with its value. So each becomes a fluent check, and nothing in the product generates code for a check. `VerifyResult` with `Because` and `WithMessage`, `[Verify]`, `[VerifyRewrite]`, `VerificationGlueRewrite` and the analyzers of tier 3 go with them. The release notes in [releasing.md](releasing.md#notes-for-the-next-release) give the fluent check for each form. The choices that were not taken were to return tier 3 to opt-in until the next major version, or to keep it as an opt-in feature for good.
 4. **Does a condition ever get the values of its parts again?** Recommended: not in this star. `Verify(bool)` is removed, so the question is about `Should().BeTrue()` on a condition. Two ways exist if users ask. Rewriting the compiled assembly cost 1.5 CPU seconds in a probe and is not source generation. Copies written only for failed tests, on a second build, would bring back the tier 3 code that was removed and lose a failure that does not repeat.
