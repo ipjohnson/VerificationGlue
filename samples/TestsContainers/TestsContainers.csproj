@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     The tests in docs/guide/containers-and-scopes.md, docs/guide/test-parameters.md and
-    docs/guide/extending.md. dotnet test on the solution runs them on the MTP 3 preview. The import,
+    docs/guide/extending.md. dotnet test on the solution runs them on MTP 2.5.3. The import,
     the references and UseVerificationGlueMocks add what the VerificationGlue.Tests package adds;
     samples/Directory.Build.props adds the VerificationGlue part.
   -->

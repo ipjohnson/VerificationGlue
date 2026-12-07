@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
     Runs test/VerificationGlue.Tests.Fixture as a process. It does not reference VerificationGlue.Tests,
-    which builds against the MTP 3 preview, because these specs run on xunit v3 and MTP 2.
+    because these specs run on xunit v3 and a runner cannot be the only check of itself.
   -->
   <ItemGroup>
     <AssemblyMetadata Include="VerificationGlue.Configuration" Value="$(Configuration)" />

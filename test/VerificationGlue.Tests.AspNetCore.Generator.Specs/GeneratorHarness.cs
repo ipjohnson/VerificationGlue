@@ -7,9 +7,8 @@ namespace VerificationGlue.Tests.AspNetCore.Generator.Specs;
 internal static class GeneratorHarness
 {
     /// <summary>
-    /// <c>IWebAppEntry</c> as src/VerificationGlue.Tests.AspNetCore declares it. That project depends on
-    /// the MTP 3 preview, which these xunit specs cannot load, so the specs compile the interface with
-    /// their input.
+    /// <c>IWebAppEntry</c> as src/VerificationGlue.Tests.AspNetCore declares it. The specs do not reference
+    /// that project, so they compile the interface with their input.
     /// </summary>
     private const string Interface = """
         namespace VerificationGlue.Tests.AspNetCore;

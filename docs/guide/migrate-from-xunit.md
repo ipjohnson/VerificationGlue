@@ -44,21 +44,15 @@ The package makes the project a test application, so the project needs no `Outpu
   <packageSources>
     <clear />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-    <!-- The MTP 3 previews that VerificationGlue.Tests depends on are published only on this feed. -->
-    <add key="test-tools" value="https://pkgs.dev.azure.com/dnceng/public/_packaging/test-tools/nuget/v3/index.json" />
   </packageSources>
   <packageSourceMapping>
     <packageSource key="nuget.org">
       <package pattern="*" />
-      <package pattern="Microsoft.Testing.*" />
-    </packageSource>
-    <packageSource key="test-tools">
-      <package pattern="Microsoft.Testing.*" />
     </packageSource>
   </packageSourceMapping>
 </configuration>
 ```
-<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `dotnet test` needs this line in the `global.json` next to the solution, as it does for xunit v3 on Microsoft.Testing.Platform:

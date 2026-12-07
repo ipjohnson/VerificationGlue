@@ -10,8 +10,8 @@ TRX reports and retries come from two Microsoft.Testing.Platform extensions. Add
 <a id='snippet-tests-ci-packages'></a>
 ```csproj
 <ItemGroup>
-  <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="3.0.0-preview.26566.9" />
-  <PackageReference Include="Microsoft.Testing.Extensions.Retry" Version="3.0.0-preview.26566.9" />
+  <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+  <PackageReference Include="Microsoft.Testing.Extensions.Retry" Version="2.5.3" />
 </ItemGroup>
 ```
 <sup><a href='/samples/TestsCi/TestsCi.csproj#L19-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-ci-packages' title='Start of snippet'>anchor</a></sup>

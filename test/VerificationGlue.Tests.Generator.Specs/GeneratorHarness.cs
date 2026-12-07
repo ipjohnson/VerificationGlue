@@ -10,8 +10,8 @@ internal static class GeneratorHarness
 {
     /// <summary>
     /// The files of src/VerificationGlue.Tests that generated registrations call. They do not use MTP,
-    /// so a spec compiles them with its input and runs the registrations without the MTP 3 preview,
-    /// which these xunit specs cannot load.
+    /// so a spec compiles them with its input and runs the registrations without a reference to
+    /// src/VerificationGlue.Tests.
     /// </summary>
     private static readonly string[] RuntimeFiles =
     [

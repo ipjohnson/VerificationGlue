@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    The tests in docs/guide/getting-started-tests.md. dotnet test on the solution runs them on the MTP 3
-    preview. The import, the references and UseVerificationGlueMocks add what the VerificationGlue.Tests
+    The tests in docs/guide/getting-started-tests.md. dotnet test on the solution runs them on MTP
+    2.5.3. The import, the references and UseVerificationGlueMocks add what the VerificationGlue.Tests
     package adds; samples/Directory.Build.props adds the VerificationGlue part.
   -->
   <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />

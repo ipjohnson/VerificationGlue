@@ -800,7 +800,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
     /// <summary>
     /// The tests a request's filter selects. <c>--filter-uid</c> and the IDEs send a <see cref="TestNodeUidListFilter"/>.
-    /// The other MTP 3 filters are experimental (TPEXP), and docs/design/tests.md rules them out. The ID
+    /// The other MTP filters are experimental (TPEXP), and docs/design/tests.md rules them out. The ID
     /// of a row also selects the failed node of its method's data sources, so a retry of that row in a
     /// process where the source fails reports the failure and runs no other row. Null when the request
     /// has no filter.
