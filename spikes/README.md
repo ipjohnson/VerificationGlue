@@ -158,3 +158,20 @@ Attribution fails in two places:
 
 - Work that does not carry the execution context cannot be attributed by either way. Every span started from `ThreadPool.UnsafeQueueUserWorkItem` was missed in every mode.
 - A host started inside a test captures that test's execution context. Its `BackgroundService` spans and measurements went to the wrong test in every mode that started the host this way, by both ways. Starting the host inside `ExecutionContext.SuppressFlow` leaves them with no test.
+
+## `registration/`
+
+The spike behind "Compact registration" in [docs/design/tests.md](../docs/design/tests.md#compact-registration). It measured what `VerificationGlue.Tests.Generator` writes for each test and what a shape with data and one hook class would cost instead. It ran on 2026-12-07 from `samples/GenSize` in a worktree, with the scripts in a temporary directory, and SDK 10.0.403. `Scenarios/GenSize.csproj` references `src/` from that location.
+
+- `Scenarios` holds 13 test classes, one for each shape: a sync test, an async test, `[Row]`, `[Values]`, `[RowSource]`, `[Mock]`, settings attributes, class rows, an inherited test, ten tests, a fluent check, `VerifyEquivalent` and `Mock.Of<T>()`. `Scenarios/generated` holds the files the three generators wrote for them in a Debug build.
+- `bulk/make.py` writes 10 classes of 100 tests in three variants: plain methods, `[VerifyTest]` methods for today's generator, and the compact shape with a UTF-8 literal of data and a hook class. `bulk/make2.py` writes two more variants of the compact shape: the row values as C#, and the data as C# object creation with the row values as C#. `bulk/Stubs.cs` stands in for the runtime types, which do not exist.
+- `harness` compiles each variant's sources in process with Roslyn 4.14 and reports the minimum and median of several compiles. `bulk/run.sh` built the variants with `dotnet build` for the DLL sizes.
+- `hook-sketch` is one test class with a constructor service, a sync test, an async test, two rows, a `[Mock]` parameter, settings attributes, a user attribute and `[RowSource]`, and its registration in the compact shape. It compiles against `hook-sketch/Stubs.cs`. The sketch uses an interface for the hooks, and the design uses the abstract class `TestClassHooks`.
+
+It proved:
+
+- Today a test costs about 20 generated lines and 1.1 KB of source, and 1.2 KB of a Release DLL. Each `[Row]` repeats the whole descriptor, so a method with three rows of two `int` values costs 5.2 KB of DLL (`bulk`, 1,000 tests).
+- The compact shape cut the DLL of 1,000 tests from 1,147 KB to 55 KB, and with three rows each from 4,946 KB to 93 KB (`bulk`).
+- Writing the row values as C# and writing the data as C# object creation compiled in the same time as the UTF-8 literal, within the spread of the runs (`harness`).
+
+The compile times are not exact. Other builds loaded the machine during every run, with a load average between 44 and 132 on 11 cores. Today's registration of 1,000 tests with three rows each took 4,020 ms against 85 ms for the compact shape in one run, as wall time on all cores, and 4,938 ms against 901 ms in another, as CPU time on one thread.
