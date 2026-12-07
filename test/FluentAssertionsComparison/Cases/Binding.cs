@@ -28,6 +28,27 @@ public static class Binding
         observe.Check("letters.Should().Contain('b')", () => letters.Should().Contain('b'));
     }
 
+    [Case("A user's own collection gets the collection checks")]
+    public static void Own_collection(Observations observe)
+    {
+        var shelf = new Shelf();
+
+        observe.Check("shelf.Should().Equal([\"tea\", \"jam\"])", () => shelf.Should().Equal(["tea", "jam"]));
+        observe.Check("shelf.Should().Contain(\"rye\")", () => shelf.Should().Contain("rye"));
+        observe.Check("shelf.Should().NotBeNull()", () => shelf.Should().NotBeNull());
+    }
+
+    [Case("A dictionary type outside the first set gets the dictionary checks")]
+    public static void Dictionary_type_outside_the_first_set(Observations observe)
+    {
+        var sorted = new SortedDictionary<string, int> { ["apple"] = 4 };
+        var empty = new SortedDictionary<string, int>();
+
+        observe.Check("sorted.Should().ContainKey(\"apple\")", () => sorted.Should().ContainKey("apple"));
+        observe.Check("sorted.Should().NotContainKey(\"apple\")", () => sorted.Should().NotContainKey("apple"));
+        observe.Check("empty.Should().BeEmpty()", () => empty.Should().BeEmpty());
+    }
+
     [Case("A number in an object compared with a number of another type")]
     [Difference(
         "VerificationGlue.Fluent compares with `EqualityComparer<T>.Default`, so a `long` 5 does not equal an `int` 5. " +
@@ -51,5 +72,16 @@ public static class Binding
 
         observe.Check("mixed.Should().Contain(5)", () => mixed.Should().Contain(5));
         observe.Check("mixed.Should().Equal([5, 6])", () => mixed.Should().Equal([5, 6]));
+    }
+
+    private sealed class Shelf : IEnumerable<string>
+    {
+        public IEnumerator<string> GetEnumerator()
+        {
+            yield return "tea";
+            yield return "jam";
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

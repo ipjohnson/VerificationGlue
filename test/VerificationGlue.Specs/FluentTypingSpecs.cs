@@ -58,15 +58,27 @@ public class FluentTypingSpecs
             """));
     }
 
+    [VerifyTest]
+    public void A_set_and_a_sorted_sequence_get_the_collection_checks_in_another_assembly()
+    {
+        Assert.Empty(Compile("""
+            tags.Should().Contain("a");
+            lines.Order().Should().Equal([10]);
+            new SortedDictionary<string, int>().Should().BeEmpty();
+            name.Should().StartWith("3");
+            """));
+    }
+
     private static List<Diagnostic> Compile(string checks)
     {
         var source = $$"""
             using System.Collections.Generic;
+            using System.Linq;
             using VerificationGlue.Fluent;
 
             public static class Checks
             {
-                public static void Run(int count, decimal total, string name, List<int> lines, int? maybe, bool ready)
+                public static void Run(int count, decimal total, string name, List<int> lines, int? maybe, bool ready, HashSet<string> tags)
                 {
                     {{checks}}
                 }
