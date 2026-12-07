@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Runs the comparison of docs/design/comparison.md under the JIT on this machine. Packs VerificationGlue,
-# VerificationGlue.Mocks and VerificationGlue.Tests into artifacts/comparison/feed, writes the six suites of
-# test/ColdBuild/Suites, checks the failing test and the break tests of each, and then times restore, cold build,
-# build after an edit to one test, discovery, the run of the whole suite and the run of one test by ID for each
-# suite. Writes artifacts/comparison/results.json and artifacts/comparison/comparison.md.
+# Runs the comparison of docs/design/comparison.md under the JIT and under Native AOT on this machine. Packs
+# VerificationGlue, VerificationGlue.Mocks and VerificationGlue.Tests into artifacts/comparison/feed, writes the six
+# suites of test/ColdBuild/Suites, checks the failing test and the break tests of each, and then times restore, cold
+# build, build after an edit to one test, discovery, the run of the whole suite and the run of one test by ID for each
+# suite in each mode, and records the size of its output. Under Native AOT it also times the publish of each suite
+# whose framework supports it, and runs discovery and the runs from the published binary. A framework that cannot
+# publish is listed with the reason in its suite folder's NoNativeAot.md. Writes artifacts/comparison/results.json and
+# artifacts/comparison/comparison.md.
 #
-# Arguments go to the harness. --tests 1000 runs a smaller suite, and --repeat 1 runs each measure once.
+# Arguments go to the harness. --tests 1000 runs a smaller suite, --repeat 1 runs each measure once, and --jit or
+# --aot runs one mode.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

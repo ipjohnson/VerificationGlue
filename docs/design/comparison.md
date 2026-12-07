@@ -12,7 +12,7 @@ The same harness gives the build-time ratio of [open decision 8](../next-star.md
 eng/compare-frameworks.sh
 ```
 
-The script runs the whole comparison on the reader's machine and writes `artifacts/comparison/results.json` and `artifacts/comparison/comparison.md`. The page is the same page the site shows, with the reader's machine in its header. `--tests 1000` runs a smaller suite in a few minutes. `--jit` or `--aot` runs one half. Until [delivery](#delivery) reaches Native AOT, the script runs restore, cold build, build after an edit, discovery and the two runs under the JIT, and `comparison.md` is a table of their medians.
+The script runs the whole comparison on the reader's machine and writes `artifacts/comparison/results.json` and `artifacts/comparison/comparison.md`. The page is the same page the site shows, with the reader's machine in its header. `--tests 1000` runs a smaller suite in a few minutes. `--jit` or `--aot` runs one half. Until [delivery](#delivery) reaches the stored results and the page, the script runs restore, cold build, build after an edit, size, discovery and the two runs under the JIT and under Native AOT, and publish under Native AOT. `comparison.md` is then a table of their medians for each mode, with the reason each framework that cannot publish is left out.
 
 The published page, `docs/comparison.md`, has these parts in this order:
 
@@ -78,6 +78,7 @@ The text of each suite moves out of C# into files, so that a framework's authors
 |---|---|
 | `Project.csproj` | The project file under the JIT, with the pinned version of every package |
 | `Project.Aot.csproj` | The project file under Native AOT, when it differs by more than `PublishAot` |
+| `NoNativeAot.md` | Why the framework cannot publish with Native AOT, when it cannot. The page prints it in place of the suite's figures |
 | `Class.cs` | One test class, with `$Namespace$`, `$Class$` and `$Tests$` |
 | `Test.cs` | One test method, with `$Test$`, `$Setup$` and `$Checks$`. `$Id$` and `$Name$` in the setup and the checks become the test's literals |
 | `EmptyTest.cs` | One test method with an empty body |
@@ -113,15 +114,15 @@ The rules behind each row:
 - **Restore** is timed with the packages already on the machine, as a CI job with a package cache has them. A download times the network and not the framework. Before each timed restore the harness deletes the `obj` folder of each project, as a fresh clone has none. Without that, `project.assets.json` and the `nuget.g.*` files would still be there, and the restore would only check that they are current. The restore runs with build servers off, so that no MSBuild node from an earlier step serves it. The page gives the bytes of the packages that a restore with an empty package folder downloads, beside the seconds.
 - **Cold build** is the measure of today's `--frameworks` mode. The Native AOT build sets `PublishAot` and the runtime identifier, which adds the trim and AOT analyzers to the build. The plain library under Native AOT sets `IsAotCompatible`, which adds the same analyzers.
 - **Build after an edit** starts after an untimed edit and build that leaves the build servers running, because a developer's machine has them. A build with no edit would not start the compiler server. Each run changes the `"x"` of check 3 in a different test to another string that no name equals, so the edited file compiles and the test still passes. Only the edited project is timed. This is the measure where an incremental generator's cache counts.
-- **Publish** runs after the cold build, so the two add up without counting the build twice. It applies only under Native AOT. A step that takes longer than 30 minutes stops, is not repeated, and shows as "over 30 min". The research records a Native AOT publish of 84 minutes for MSTest, so this limit can be reached.
-- **Size** under the JIT is `bin/Release/net10.0` of each project. Under Native AOT it is the publish folder. Files ending in `.pdb` or `.dbg` are left out.
+- **Publish** runs after the cold build, so the two add up without counting the build twice. It applies only under Native AOT. A publish with `--no-build` skips the native compile when its output is current, so the harness deletes `obj/Release/net10.0/<runtime>/native` and the publish folder before each run. The publish runs with build servers off, as the cold build does. A step that takes longer than 30 minutes stops, is not repeated, and shows as "over 30 min". The research records a Native AOT publish of 84 minutes for MSTest, so this limit can be reached. A suite whose publish stopped has no binary, so its size, discovery and runs show "no binary".
+- **Size** under the JIT is `bin/Release/net10.0` of each project. Under Native AOT it is the publish folder. Files ending in `.pdb` or `.dbg` are left out, and so are the `.dSYM` folders of symbols that Native AOT writes on macOS.
 - **Discovery** and the runs call the test executable directly, not `dotnet test` or `dotnet run`. Those two add a build check and a process of their own, the same for every suite on the Microsoft Testing Platform. Under the JIT the executable is the app host in `bin`. Under Native AOT it is the published binary. The plain library has no executable, so it has no figure for these rows. The executable of the xunit v3 template runs the xunit v3 command line, and runs the Microsoft Testing Platform only with `--server`, so its suite lists tests with `-list tests`. Each suite's `ListTests.txt` holds its arguments. An untimed listing first checks that each executable lists the tests of its project.
 - **The runs** have one untimed run first. The harness checks the total and the failed count in the summary that the executable prints, because the xunit v3 command line writes no TRX report of the platform. The timed runs write no report.
 - **Each framework runs with its own default parallelism.** That is what a new project gets, and the page states each framework's default beside the figure.
 - **Run of one test** names the middle test of the first assembly. It uses `--filter-uid` where the framework supports it, and otherwise the framework's own option for one method. Each suite's `OneTest.txt` holds the arguments, and the page names them. xunit v3 uses `-method`, and the other test frameworks use `--filter-uid`. The untimed run checks that exactly one test ran.
 - **Fresh clone to first result** is the headline. It leaves out the clone and the SDK install, which are the same for every suite.
 
-Under Native AOT a suite that its framework cannot publish shows "not supported" in each row and no figure. The research of 2026-12-02 found no Native AOT support in NUnit.
+Under Native AOT a suite that its framework cannot publish shows "not supported" in each row and no figure, and the page prints the reason from its `NoNativeAot.md`. The research of 2026-12-02 found no Native AOT support in NUnit, so `Suites/NUnit` holds that file. xunit v3 publishes with its `.aot` packages, and MSTest with the `MSTest.SourceGeneration` package that `MSTest.Sdk` adds under `PublishAot`. Each of the two has a `Project.Aot.csproj`.
 
 ## The failing test
 
