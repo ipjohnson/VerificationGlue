@@ -1,0 +1,194 @@
+name: Framework comparison
+
+# Runs the comparison of docs/design/comparison.md and writes docs/comparison.md. The jit and aot jobs each time every
+# suite, the plain library included, on the runner label of test/ColdBuild/comparison.json, so the ratios of each mode
+# come from one machine. The page job joins their results into one file of docs/comparison/results, writes the page
+# from every stored result, and opens a pull request with both. A pull request opened with GITHUB_TOKEN starts no
+# workflows, so the page job pushes and opens it with the COMPARISON_TOKEN secret, a token that can write contents
+# and pull requests. A pull request that changes a suite folder runs the suites job instead: the suite checks and
+# 1,000 tests under the JIT, with the page in its job summary.
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      open-pull-request:
+        description: Open a pull request that stores the result. The job summary has the page either way.
+        type: boolean
+        default: true
+  # release.yml calls this after the packages are on nuget.org.
+  workflow_call:
+    inputs:
+      version:
+        description: The released version of the VerificationGlue packages on nuget.org, which the suites reference.
+        required: true
+        type: string
+    secrets:
+      COMPARISON_TOKEN:
+        required: false
+  pull_request:
+    paths: ['test/ColdBuild/Suites/**']
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    outputs:
+      sdk: ${{ steps.read.outputs.sdk }}
+      runner: ${{ steps.read.outputs.runner }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: read
+        run: |
+          echo "sdk=$(jq -r .Sdk test/ColdBuild/comparison.json)" >> "$GITHUB_OUTPUT"
+          echo "runner=$(jq -r .Runner test/ColdBuild/comparison.json)" >> "$GITHUB_OUTPUT"
+
+  timed:
+    if: github.event_name != 'pull_request'
+    needs: settings
+    name: ${{ matrix.mode }}
+    runs-on: ${{ needs.settings.outputs.runner }}
+    # A GitHub-hosted job stops after 6 hours. A publish of one assembly stops after 30 minutes in the harness.
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [jit, aot]
+    steps:
+      # The result records the last commit of each suite folder, which needs the history.
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # The harness builds with the repository's SDK, and the suites with the SDK that comparison.json pins.
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ needs.settings.outputs.sdk }}
+          global-json-file: global.json
+
+      - name: Install Native AOT prerequisites
+        if: matrix.mode == 'aot'
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      # A release run takes the released packages from nuget.org, which can take some minutes to list a new version.
+      - name: Get the VerificationGlue packages
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          feed=artifacts/comparison/feed
+          mkdir -p "$feed"
+          if [ -z "$VERSION" ]; then
+            for project in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests; do
+              dotnet pack "src/$project" -c Release -o "$feed" --nologo -v:q
+            done
+            exit 0
+          fi
+          for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests; do
+            id="$(echo "$package" | tr '[:upper:]' '[:lower:]')"
+            for attempt in $(seq 1 30); do
+              curl -fsSL -o "$feed/$package.$VERSION.nupkg" "https://api.nuget.org/v3-flatcontainer/$id/$VERSION/$id.$VERSION.nupkg" && break
+              [ "$attempt" -eq 30 ] && { echo "::error::nuget.org has no $package $VERSION"; exit 1; }
+              sleep 60
+            done
+          done
+
+      - name: Build the harness
+        run: dotnet build test/ColdBuild -c Release
+
+      # The harness appends its page to the job summary.
+      - name: Run the comparison under ${{ matrix.mode }}
+        env:
+          REASON: ${{ inputs.version && 'release' || (github.event_name == 'schedule' && 'schedule' || 'manual') }}
+        run: >
+          dotnet run --project test/ColdBuild -c Release --no-build --
+          --compare --${{ matrix.mode }} --packages artifacts/comparison/feed --output artifacts/comparison --reason "$REASON"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: comparison-${{ matrix.mode }}
+          path: |
+            artifacts/comparison/results.json
+            artifacts/comparison/comparison.md
+          if-no-files-found: error
+
+  page:
+    if: github.event_name != 'pull_request'
+    needs: timed
+    runs-on: ubuntu-latest
+    steps:
+      # The result names the commit under measure. The page and the result file go on top of main.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          token: ${{ secrets.COMPARISON_TOKEN || github.token }}
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: comparison-*
+          path: artifacts/comparison-results
+
+      - name: Build the harness
+        run: dotnet build test/ColdBuild -c Release
+
+      - name: Join the results and write the page
+        run: |
+          dotnet run --project test/ColdBuild -c Release --no-build -- \
+            --join artifacts/comparison-results/comparison-jit/results.json \
+            --join artifacts/comparison-results/comparison-aot/results.json \
+            --store docs/comparison/results
+          dotnet run --project test/ColdBuild -c Release --no-build -- \
+            --page docs/comparison/results --write docs/comparison.md
+          cat docs/comparison.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open a pull request with the result and the page
+        # Under workflow_call the event is release.yml's, which can be workflow_dispatch too.
+        if: inputs.version || github.event_name != 'workflow_dispatch' || inputs.open-pull-request
+        env:
+          GH_TOKEN: ${{ secrets.COMPARISON_TOKEN }}
+          BASE: main
+          COMMIT: ${{ github.sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The COMPARISON_TOKEN secret is not set, so no pull request can start the checks. The job summary has the page."
+            exit 1
+          fi
+          branch="comparison/run-$GITHUB_RUN_ID"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add docs/comparison.md docs/comparison/results
+          git commit -m "Store the framework comparison of ${COMMIT:0:7}"
+          git push origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" \
+            --title "Store the framework comparison of ${COMMIT:0:7}" \
+            --body "The result of run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID of .github/workflows/comparison.yml, and docs/comparison.md written from every stored result."
+
+  # The suite checks of docs/design/comparison.md and 1,000 tests under the JIT, for a pull request that changes a suite.
+  suites:
+    if: github.event_name == 'pull_request'
+    needs: settings
+    runs-on: ${{ needs.settings.outputs.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ needs.settings.outputs.sdk }}
+          global-json-file: global.json
+
+      - name: Check the suites and time 1,000 tests under the JIT
+        run: eng/compare-frameworks.sh --tests 1000 --jit --repeat 1

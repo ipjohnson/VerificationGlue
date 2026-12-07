@@ -17,7 +17,10 @@ public enum CompareMode
     Aot,
 }
 
-/// <summary>A timed measure of docs/design/comparison.md, in the order the run takes them. Publish is timed under Native AOT only.</summary>
+/// <summary>
+/// A timed measure of docs/design/comparison.md, in the order the run takes them. Publish is timed under Native AOT
+/// only, and the cold build of the empty bodies under the JIT only.
+/// </summary>
 public enum Measure
 {
     Restore,
@@ -27,6 +30,7 @@ public enum Measure
     Discovery,
     Run,
     OneTest,
+    EmptyColdBuild,
 }
 
 /// <summary>One timed run of one measure of one suite in one mode: the seconds of each assembly, or of the one edited assembly.</summary>
@@ -60,15 +64,25 @@ public sealed record SuiteRecord(
     public string? NoNativeAot { get; init; }
 }
 
-/// <summary>The machine of a run.</summary>
-public sealed record ComparisonMachine(string Os, string Architecture, string? Cpu, int LogicalProcessors, long MemoryBytes, string Sdk);
+/// <summary>The machine of a run. <see cref="Image"/> is the runner image of a GitHub-hosted runner, and null elsewhere.</summary>
+public sealed record ComparisonMachine(string Os, string Architecture, string? Cpu, int LogicalProcessors, long MemoryBytes, string Sdk)
+{
+    public string? Image { get; init; }
+}
+
+/// <summary>
+/// What the failing test of one suite printed in one mode, after <see cref="ComparisonRun.Normalize"/>, with the
+/// line and the text of its check in <see cref="SuiteWriter.FailingFile"/>.
+/// </summary>
+public sealed record FailureOutput(string Suite, CompareMode Mode, int Line, string Check, string Output);
 
 /// <summary>
 /// The <c>--compare</c> mode: writes the suites of <see cref="ComparisonSuites"/> and checks the failing test and the
 /// break tests of each. Then, under the JIT and under Native AOT, it times restore, cold build, build after an edit
 /// to one test, discovery, the run of the whole suite and the run of one test by ID for each suite, and under Native
-/// AOT the publish too. It records the bytes of the output of each suite, and writes <c>results.json</c> and
-/// <c>comparison.md</c>. Under Native AOT a suite whose folder holds <see cref="SuiteTemplate.NoNativeAotFile"/> is
+/// AOT the publish too, and under the JIT the cold build of the empty bodies. It records the bytes of the output of
+/// each suite and the output of its failing test in each mode, and writes <c>results.json</c> and <c>comparison.md</c>.
+/// Under Native AOT a suite whose folder holds <see cref="SuiteTemplate.NoNativeAotFile"/> is
 /// listed with its reason and not timed, and discovery and the runs call the published binary. Each measure runs its
 /// runs in turn, and the order of the suites rotates from one run to the next. Every timed step must exit with 0.
 /// </summary>
@@ -84,14 +98,22 @@ public static partial class ComparisonRun
         [Measure.Discovery] = 10,
         [Measure.Run] = 10,
         [Measure.OneTest] = 10,
+        [Measure.EmptyColdBuild] = 3,
     };
 
     /// <summary>The time a publish of one assembly may take before it stops. The research records a publish of 84 minutes.</summary>
     public static TimeSpan PublishLimit { get; } = TimeSpan.FromMinutes(30);
 
-    public static int Run(SuiteSize size, string? packages, IReadOnlyDictionary<Measure, int> runs, IReadOnlyList<CompareMode> modes, string output, string work)
+    /// <summary>
+    /// Runs the comparison and writes <c>results.json</c> and <c>comparison.md</c>, the page of <see cref="ComparisonPage"/>
+    /// from this one run. <paramref name="reason"/> is one of <see cref="ComparisonReport.Reasons"/>.
+    /// </summary>
+    public static int Run(SuiteSize size, string? packages, IReadOnlyDictionary<Measure, int> runs, IReadOnlyList<CompareMode> modes, string reason, string output, string work)
     {
-        var projects = ComparisonSuites.Write(size, packages, output, work);
+        var settings = ComparisonSettings.Load(ComparisonSettings.HarnessFile);
+        var feed = Path.GetFullPath(packages ?? throw new ArgumentException("--compare needs --packages, the folder that holds the packed VerificationGlue packages."));
+        var pinned = PinSdk(settings.Sdk, work);
+        var projects = ComparisonSuites.Write(size, feed, output, work);
         var templates = SuiteTemplate.Names.ToDictionary(name => name, name => SuiteTemplate.Load(ComparisonSuites.SuitesFolder, name));
         Console.WriteLine("Checking the failing test and the break tests of each suite.");
         if (ComparisonSuites.Check(projects.Where(project => project.Kind is SuiteProjectKind.Failing or SuiteProjectKind.Breaks).ToArray()) != 0)
@@ -100,22 +122,36 @@ public static partial class ComparisonRun
         }
 
         var results = new Results();
+        var machine = Machine();
         string? runtimeIdentifier = null;
         foreach (var mode in modes)
         {
+            results.Machines[mode] = machine;
             if (mode == CompareMode.Aot)
             {
                 runtimeIdentifier = RuntimeInformation.RuntimeIdentifier;
-                TimeMode(mode, ComparisonSuites.WriteAot(size, packages, Path.Combine(work, "aot"), runtimeIdentifier), templates, size, runs, results);
+                TimeMode(mode, ComparisonSuites.WriteAot(size, feed, Path.Combine(work, "aot"), runtimeIdentifier), templates, size, runs, results, work);
             }
             else
             {
-                TimeMode(mode, projects, templates, size, runs, results);
+                // ComparisonSuites.Check built the failing test of each suite under the JIT.
+                foreach (var failing in projects.Where(project => project.Kind == SuiteProjectKind.Failing && ComparisonSuites.IsExecutable(project)))
+                {
+                    results.Failures.Add(RunFailing(failing, mode, work));
+                }
+
+                TimeMode(mode, projects, templates, size, runs, results, work);
             }
         }
 
-        var report = new ComparisonReport(size, runs, results.Measured, results.Suites, results.Sizes, results.Stopped, runtimeIdentifier, Machine(), Commit(), DateOnly.FromDateTime(DateTime.UtcNow));
-        var markdown = report.ToMarkdown();
+        var report = new ComparisonReport(size, runs, results.Measured, results.Suites, results.Sizes, results.Stopped, runtimeIdentifier, results.Machines, Commit(), DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            Failures = results.Failures,
+            Reason = reason,
+            Runner = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" ? settings.Runner : null,
+            PinnedSdk = pinned ? settings.Sdk : null,
+        };
+        var markdown = ComparisonPage.Write([new StoredRun(null, report)], settings);
         Console.WriteLine();
         Console.WriteLine(markdown);
         File.WriteAllText(Path.Combine(output, "comparison.md"), markdown);
@@ -128,6 +164,52 @@ public static partial class ComparisonRun
         return 0;
     }
 
+    /// <summary>
+    /// Makes <paramref name="work"/> the current folder, because <c>dotnet</c> reads <c>global.json</c> from there, and
+    /// writes a <c>global.json</c> that pins <paramref name="sdk"/> with roll forward off. Returns false, and pins
+    /// nothing, when that SDK is not on this machine.
+    /// </summary>
+    private static bool PinSdk(string sdk, string work)
+    {
+        Environment.CurrentDirectory = work;
+        if (!Program.Capture("dotnet", "--list-sdks").Split('\n').Any(line => line.StartsWith(sdk + " ", StringComparison.Ordinal)))
+        {
+            Console.WriteLine($"The .NET SDK {sdk} of {ComparisonSettings.FileName} is not on this machine, so the suites build with the SDK that dotnet picks.");
+            return false;
+        }
+
+        File.WriteAllText(Path.Combine(work, "global.json"), $$"""{ "sdk": { "version": "{{sdk}}", "rollForward": "disable" } }""" + "\n");
+        return true;
+    }
+
+    /// <summary>Runs the failing test of a suite, checks that it fails, and keeps its output.</summary>
+    private static FailureOutput RunFailing(SuiteProject project, CompareMode mode, string work)
+    {
+        var (counts, exitCode, text) = ComparisonSuites.RunExecutable(project);
+        if (counts != new RunCounts(1, 1) || exitCode == 0)
+        {
+            throw new InvalidOperationException($"{project.Suite}/{project.Name} ran {counts?.ToString() ?? "no summary"} with exit code {exitCode} under {ComparisonReport.ModeName(mode)}, and one failed test was expected.\n{text}");
+        }
+
+        Console.WriteLine($"Under {ComparisonReport.ModeName(mode)}, kept the output of {project.Suite}/{project.Name}.");
+        return new(project.Suite, mode, project.Check!.Line, project.Check.Text, Normalize(text, work));
+    }
+
+    /// <summary>
+    /// The output of a test executable with the parts that change from one run to the next replaced: the work folder
+    /// with <c>&lt;work&gt;</c>, each duration with <c>&lt;time&gt;</c>, and a random seed with <c>&lt;seed&gt;</c>. Line
+    /// ends become <c>\n</c>, and spaces at the end of a line go.
+    /// </summary>
+    public static string Normalize(string output, string work)
+    {
+        var text = output.Replace("\r\n", "\n", StringComparison.Ordinal);
+        var folder = work.TrimEnd('/', '\\');
+        text = text.Replace(folder, "<work>", StringComparison.Ordinal).Replace(folder.Replace('\\', '/'), "<work>", StringComparison.Ordinal);
+        text = Duration().Replace(text, "<time>");
+        text = Seed().Replace(text, "<seed>");
+        return string.Join('\n', text.Split('\n').Select(line => line.TrimEnd())).Trim('\n') + "\n";
+    }
+
     /// <summary>Times every measure of <paramref name="mode"/> for the <c>Checks</c> projects of each suite in <paramref name="projects"/>.</summary>
     private static void TimeMode(
         CompareMode mode,
@@ -135,7 +217,8 @@ public static partial class ComparisonRun
         IReadOnlyDictionary<string, SuiteTemplate> templates,
         SuiteSize size,
         IReadOnlyDictionary<Measure, int> runs,
-        Results results)
+        Results results,
+        string work)
     {
         var modeName = ComparisonReport.ModeName(mode);
         var checks = SuiteTemplate.Names.ToDictionary(name => name, name => projects.Where(project => project.Suite == name && project.Kind == SuiteProjectKind.Checks).ToArray());
@@ -185,6 +268,17 @@ public static partial class ComparisonRun
 
         Each(Measure.ColdBuild, (suite, _) => checks[suite].Select(project => Program.Build(project.ProjectFile, [.. project.RuntimeArguments])).ToArray());
 
+        if (mode == CompareMode.Jit)
+        {
+            var empty = timed.ToDictionary(name => name, name => projects.Where(project => project.Suite == name && project.Kind == SuiteProjectKind.Empty).ToArray());
+            foreach (var project in timed.SelectMany(suite => empty[suite]))
+            {
+                Program.Dotnet("restore", project.ProjectFile, "--nologo", "-v:q");
+            }
+
+            Each(Measure.EmptyColdBuild, (suite, _) => empty[suite].Select(project => Program.Build(project.ProjectFile)).ToArray());
+        }
+
         // The first edit and build of each suite is untimed. It starts the build servers and leaves them warm.
         var edited = timed.ToDictionary(suite => suite, suite => checks[suite][0]);
         foreach (var suite in timed)
@@ -202,6 +296,23 @@ public static partial class ComparisonRun
         }
 
         executables.ExceptWith(stopped);
+        if (mode == CompareMode.Aot)
+        {
+            foreach (var suite in executables)
+            {
+                var failing = projects.Single(project => project.Suite == suite && project.Kind == SuiteProjectKind.Failing);
+                Program.Dotnet(["restore", failing.ProjectFile, .. failing.RuntimeArguments, "--nologo", "-v:q"]);
+                Program.Dotnet(["build", failing.ProjectFile, "-c", "Release", .. failing.RuntimeArguments, "--no-restore", "--nologo", "-v:q"]);
+                if (!Program.RunWithin(PublishLimit, "dotnet", ["publish", failing.ProjectFile, "-c", "Release", .. failing.RuntimeArguments, "--no-build", "--nologo", "-v:q"]))
+                {
+                    Console.WriteLine($"Under {modeName}, the publish of {suite}/{failing.Name} stopped after {PublishLimit.TotalMinutes:F0} minutes, so the page has no output of its failing test.");
+                    continue;
+                }
+
+                results.Failures.Add(RunFailing(failing, mode, work));
+            }
+        }
+
         foreach (var suite in mode == CompareMode.Jit ? timed : executables.ToArray())
         {
             var sizes = checks[suite].Select(project => FolderBytes(mode == CompareMode.Jit ? project.Output : project.PublishFolder)).ToArray();
@@ -415,7 +526,7 @@ public static partial class ComparisonRun
     {
         try
         {
-            return Program.Capture("git", "log", "-1", "--format=%H", "--", $":/test/ColdBuild/Suites/{suite}").Trim() is { Length: > 0 } commit ? commit : null;
+            return Program.Capture("git", "-C", AppContext.BaseDirectory, "log", "-1", "--format=%H", "--", $":/test/ColdBuild/Suites/{suite}").Trim() is { Length: > 0 } commit ? commit : null;
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -424,7 +535,7 @@ public static partial class ComparisonRun
     }
 
     private static string Commit() =>
-        Environment.GetEnvironmentVariable("GITHUB_SHA") is { Length: > 0 } sha ? sha : Program.Capture("git", "rev-parse", "HEAD").Trim();
+        Environment.GetEnvironmentVariable("GITHUB_SHA") is { Length: > 0 } sha ? sha : Program.Capture("git", "-C", AppContext.BaseDirectory, "rev-parse", "HEAD").Trim();
 
     private static ComparisonMachine Machine() => new(
         RuntimeInformation.OSDescription.Trim(),
@@ -432,7 +543,12 @@ public static partial class ComparisonRun
         Cpu(),
         Environment.ProcessorCount,
         GC.GetGCMemoryInfo().TotalAvailableMemoryBytes,
-        Program.Capture("dotnet", "--version").Trim());
+        Program.Capture("dotnet", "--version").Trim())
+    {
+        Image = Environment.GetEnvironmentVariable("ImageOS") is { Length: > 0 } os && Environment.GetEnvironmentVariable("ImageVersion") is { Length: > 0 } version
+            ? $"{os} {version}"
+            : null,
+    };
 
     private static string? Cpu()
     {
@@ -447,9 +563,20 @@ public static partial class ComparisonRun
     [GeneratedRegex(@"\bfound (\d+) test\(s\)")]
     private static partial Regex Found();
 
+    /// <summary>A duration such as <c>1s 013ms</c>, <c>0.123s</c>, <c>12 ms</c>, <c>1m 2s</c> or <c>00:00:01.234</c>.</summary>
+    [GeneratedRegex(@"(?<![\w.:])(?:(?:\d+h ?)?(?:\d+m ?)?(?:\d+(?:\.\d+)? ?s ?)?\d+(?:\.\d+)? ?ms|(?:\d+h ?)?(?:\d+m ?)?\d+(?:\.\d+)? ?s|\d{2}:\d{2}:\d{2}(?:\.\d+)?)(?![\w.])")]
+    private static partial Regex Duration();
+
+    [GeneratedRegex(@"(?<=\bseed\s?[=:]\s?)\d+", RegexOptions.IgnoreCase)]
+    private static partial Regex Seed();
+
     /// <summary>What the modes of one run collect for the report.</summary>
     private sealed class Results
     {
+        public Dictionary<CompareMode, ComparisonMachine> Machines { get; } = [];
+
+        public List<FailureOutput> Failures { get; } = [];
+
         public List<MeasureRun> Measured { get; } = [];
 
         public List<SuiteRecord> Suites { get; } = [];

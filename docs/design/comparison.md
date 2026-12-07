@@ -12,7 +12,7 @@ The same harness gives the build-time ratio of [open decision 8](../next-star.md
 eng/compare-frameworks.sh
 ```
 
-The script runs the whole comparison on the reader's machine and writes `artifacts/comparison/results.json` and `artifacts/comparison/comparison.md`. The page is the same page the site shows, with the reader's machine in its header. `--tests 1000` runs a smaller suite in a few minutes. `--jit` or `--aot` runs one half. Until [delivery](#delivery) reaches the stored results and the page, the script runs restore, cold build, build after an edit, size, discovery and the two runs under the JIT and under Native AOT, and publish under Native AOT. `comparison.md` is then a table of their medians for each mode, with the reason each framework that cannot publish is left out.
+The script runs the whole comparison on the reader's machine and writes `artifacts/comparison/results.json` and `artifacts/comparison/comparison.md`. The page is the same page the site shows, with the reader's machine in its header. `--tests 1000` runs a smaller suite in a few minutes. `--jit` or `--aot` runs one half. When the machine does not have the SDK that `comparison.json` pins, the suites build with the SDK that `dotnet` picks, and the page says so.
 
 The published page, `docs/comparison.md`, has these parts in this order:
 
@@ -51,7 +51,7 @@ var count = order.Lines.Count;
 
 These are the conditions of `FrameworkSources.Checks` and `TestSources.Shapes` in `test/ColdBuild` today, so the first published run continues the figures of run 47817495450. A condition that combines two comparisons with `&&` or `||` stays one boolean check in every framework, because no framework has a single call for it.
 
-An empty test body flatters a framework that does its work at build time for each check. So the headline and every measure use the checks bodies. The empty bodies appear only in part 3 of the page.
+An empty test body flatters a framework that does its work at build time for each check. So the headline and every measure use the checks bodies. The empty bodies appear only in part 3 of the page. The `jit` job times their cold build 3 times, as the measure `EmptyColdBuild`, and the `aot` job does not time them.
 
 ### Written as each framework's docs recommend
 
@@ -135,7 +135,7 @@ var total = order.Lines[0] + order.Lines[1];
 
 The condition is that `total` equals 30, and `total` is 40. A suite's `Failing.cs` holds the test method around that setup and one line: the framework's own equality check, such as `Assert.Equal(30, total);` in xunit v3 or `total.Should().Be(30);` in VerificationGlue. So every framework fails the same test on the same values, and only the check differs. The harness runs it under the JIT and under Native AOT and keeps the output of the test executable.
 
-Before it stores the output, the harness replaces the work folder with `<work>` and each duration with `<time>`, so that two runs of the same versions give the same text. The page shows the output of each framework in each mode. Above it a table answers four questions for each, from the text itself:
+Before it stores the output, the harness replaces the work folder with `<work>`, each duration with `<time>` and a random seed with `<seed>`, so that two runs of the same versions give the same text. The page shows the output of each framework in each mode. Above it a table answers four questions for each, from the text itself:
 
 | Column | Yes when the output holds |
 |---|---|
@@ -167,7 +167,7 @@ Each published run adds one file, `docs/comparison/results/<yyyy-MM-dd>-<commit>
 
 - The schema version, the date, the commit, and the reason for the run: schedule, release or by hand.
 - The settings: the number of tests, assemblies and checks, and the runs of each measure.
-- The machine, the SDK and the runner label.
+- The machine and the SDK of each mode, because the two modes run in two jobs, and the runner label and the pinned SDK of `comparison.json`.
 - For each suite, the resolved version of each package, and the last commit that changed its folder.
 - For each suite, mode and measure, the value of each run, the median, and whether a step stopped at its time limit.
 - The failure output of each suite in each mode, after the replacements above.
@@ -193,7 +193,13 @@ The workflow `.github/workflows/comparison.yml` replaces `cold-build-frameworks.
 - **For each release**, called by `release.yml` after the packages are on nuget.org.
 - **By hand**, from the Actions tab.
 
-It has two timed jobs, `jit` and `aot`, on the runner label of `comparison.json`. Each job times the plain library too, so the ratios of each mode come from one machine. A GitHub-hosted job stops after 6 hours, and two jobs keep each one under that limit. A third job joins the two results into one file, writes the page and opens a pull request with both. A pull request opened with the default `GITHUB_TOKEN` starts no workflows, so the job uses a token that does, and the pull request runs the docs checks like any other. A person merges it, and `docs-pages.yml` publishes the page from main. The job summary of each run has the page as well, so a run by hand shows its result without a pull request.
+It has two timed jobs, `jit` and `aot`, on the runner label of `comparison.json`. Each job times the plain library too, so the ratios of each mode come from one machine. A GitHub-hosted job stops after 6 hours, and two jobs keep each one under that limit. A third job joins the two results into one file, writes the page and opens a pull request with both. A pull request opened with the default `GITHUB_TOKEN` starts no workflows, so the job uses the `COMPARISON_TOKEN` secret, a token that can write contents and pull requests, and the pull request runs the docs checks like any other. A person merges it, and `docs-pages.yml` publishes the page from main. The job summary of each run has the page as well, and a run by hand can turn off the pull request with its `open-pull-request` input.
+
+```sh
+dotnet run --project test/ColdBuild -c Release -- --join jit/results.json --join aot/results.json --store docs/comparison/results
+```
+
+`--join` joins the two halves into one result file named for its date and commit. The halves must come from the same commit and size.
 
 The site's navigation gets a link to the page beside the diagnostic catalog.
 

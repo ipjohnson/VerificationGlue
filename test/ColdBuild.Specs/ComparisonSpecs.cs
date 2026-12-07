@@ -10,7 +10,7 @@ public class ComparisonSpecs
     public void Each_measure_has_the_runs_of_the_design()
     {
         Assert.Equal(
-            [(Measure.Restore, 3), (Measure.ColdBuild, 3), (Measure.EditBuild, 5), (Measure.Publish, 3), (Measure.Discovery, 10), (Measure.Run, 10), (Measure.OneTest, 10)],
+            [(Measure.Restore, 3), (Measure.ColdBuild, 3), (Measure.EditBuild, 5), (Measure.Publish, 3), (Measure.Discovery, 10), (Measure.Run, 10), (Measure.OneTest, 10), (Measure.EmptyColdBuild, 3)],
             Enum.GetValues<Measure>().Select(measure => (measure, ComparisonRun.DefaultRuns[measure])));
         Assert.Equal(TimeSpan.FromMinutes(30), ComparisonRun.PublishLimit);
     }
@@ -19,7 +19,7 @@ public class ComparisonSpecs
     public void Publish_is_a_measure_under_native_aot_only()
     {
         Assert.Equal([Measure.Restore, Measure.ColdBuild, Measure.EditBuild, Measure.Discovery, Measure.Run, Measure.OneTest], ComparisonReport.MeasuresOf(CompareMode.Jit));
-        Assert.Equal(Enum.GetValues<Measure>(), ComparisonReport.MeasuresOf(CompareMode.Aot));
+        Assert.Equal([Measure.Restore, Measure.ColdBuild, Measure.EditBuild, Measure.Publish, Measure.Discovery, Measure.Run, Measure.OneTest], ComparisonReport.MeasuresOf(CompareMode.Aot));
     }
 
     [VerifyTest]
@@ -132,9 +132,8 @@ public class ComparisonSpecs
         Assert.Null(report.Median("Plain", CompareMode.Jit, Measure.Discovery));
         Assert.Equal(2.27, report.ColdBuildRatioToPlain("XunitV3", CompareMode.Jit));
         Assert.Equal(3_000_000, report.OutputBytes("XunitV3", CompareMode.Jit));
-        var markdown = report.ToMarkdown();
-        var jit = markdown[..markdown.IndexOf("## Test frameworks under Native AOT", StringComparison.Ordinal)];
-        Assert.StartsWith("## Test frameworks under the JIT\n\n", jit, StringComparison.Ordinal);
+        var markdown = Page(report);
+        var jit = markdown[markdown.IndexOf("### Under the JIT\n\n", StringComparison.Ordinal)..markdown.IndexOf("### Under Native AOT", StringComparison.Ordinal)];
         Assert.Contains("| Suite | Restore | Cold build | Build after an edit to one test | Size of the output (MB) | Discovery | Run of the whole suite | Run of one test by ID | Cold build, ratio to plain |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n", jit, StringComparison.Ordinal);
         Assert.Contains("| Plain library | 2.00 | 11.00 | 1.00 | 0.10 | no runner | no runner | no runner | 1.00 |\n", jit, StringComparison.Ordinal);
         Assert.Contains("| xunit v3 | 3.00 | 25.00 | 1.50 | 3.00 | 0.40 | 0.90 | 0.30 | 2.27 |\n", jit, StringComparison.Ordinal);
@@ -144,15 +143,15 @@ public class ComparisonSpecs
         Assert.Contains("| xunit v3 | Microsoft.Testing.Platform 2.0.2, xunit.v3.mtp-v2 4.0.4 | `-list tests` | `-method Checks0.OrderTests16.Test166` | `abcdef1` |\n", jit, StringComparison.Ordinal);
         Assert.Contains("| Plain library |  |  |  | `abcdef1` |\n", jit, StringComparison.Ordinal);
         Assert.Contains("1,000 tests with 10 checks each, in 102 classes and 3 assemblies", jit, StringComparison.Ordinal);
-        Assert.EndsWith("Commit: `0123456`. Date: 2026-12-07.\n", markdown, StringComparison.Ordinal);
+        Assert.Contains("of commit `0123456` on 2026-12-07.", markdown, StringComparison.Ordinal);
     }
 
     [VerifyTest]
     public void The_native_aot_table_has_the_publish_the_published_size_and_the_reason_a_framework_is_not_supported()
     {
-        var markdown = Report().ToMarkdown();
+        var markdown = Page(Report());
 
-        var aot = markdown[markdown.IndexOf("## Test frameworks under Native AOT", StringComparison.Ordinal)..];
+        var aot = markdown[markdown.IndexOf("### Under Native AOT", StringComparison.Ordinal)..markdown.IndexOf("## The cold build with empty bodies", StringComparison.Ordinal)];
         Assert.Contains("Each suite builds and publishes for `linux-x64`, and discovery and the runs call the published binary.", aot, StringComparison.Ordinal);
         Assert.Contains("| Suite | Restore | Cold build | Build after an edit to one test | Publish | Size of the output (MB) | Discovery | Run of the whole suite | Run of one test by ID | Cold build, ratio to plain |\n", aot, StringComparison.Ordinal);
         Assert.Contains("| Plain library | 3.00 | 20.00 | 2.00 | no runner | no runner | no runner | no runner | no runner | 1.00 |\n", aot, StringComparison.Ordinal);
@@ -180,7 +179,11 @@ public class ComparisonSpecs
         Assert.Equal(2, root.GetProperty("Settings").GetProperty("Runs").GetProperty("EditBuild").GetInt32());
         Assert.Equal(3, root.GetProperty("Settings").GetProperty("Runs").GetProperty("Publish").GetInt32());
         Assert.Equal(30, root.GetProperty("Settings").GetProperty("PublishLimitMinutes").GetDouble());
-        Assert.Equal("10.0.403", root.GetProperty("Machine").GetProperty("Sdk").GetString());
+        Assert.Equal("10.0.403", root.GetProperty("Machines").GetProperty("jit").GetProperty("Sdk").GetString());
+        Assert.Equal("Ubuntu 24.04", root.GetProperty("Machines").GetProperty("aot").GetProperty("Os").GetString());
+        Assert.Equal("schedule", root.GetProperty("Reason").GetString());
+        Assert.Equal("ubuntu-24.04", root.GetProperty("Runner").GetString());
+        Assert.Equal("10.0.403", root.GetProperty("PinnedSdk").GetString());
         Assert.Equal(["Plain", "XunitV3", "NUnit", "MSTest"], root.GetProperty("Suites").EnumerateArray().Select(suite => suite.GetProperty("Suite").GetString()));
         var plain = root.GetProperty("Suites")[0];
         Assert.Equal("Plain library", plain.GetProperty("Name").GetString());
@@ -212,7 +215,10 @@ public class ComparisonSpecs
         Assert.Equal(JsonValueKind.Null, mstestAot.GetProperty("OutputBytes").ValueKind);
     }
 
-    private static ComparisonReport Report()
+    internal static string Page(ComparisonReport report) =>
+        ComparisonPage.Write([new StoredRun(null, report)], new ComparisonSettings("10.0.403", "ubuntu-24.04", null));
+
+    internal static ComparisonReport Report()
     {
         var runs = new Dictionary<Measure, int>
         {
@@ -223,6 +229,7 @@ public class ComparisonSpecs
             [Measure.Discovery] = 1,
             [Measure.Run] = 1,
             [Measure.OneTest] = 1,
+            [Measure.EmptyColdBuild] = 1,
         };
         const CompareMode Jit = CompareMode.Jit;
         const CompareMode Aot = CompareMode.Aot;
@@ -274,7 +281,13 @@ public class ComparisonSpecs
             new("XunitV3", Jit, [1_500_000, 1_500_000]),
             new("XunitV3", Aot, [6_000_000, 6_500_000]),
         ];
-        var machine = new ComparisonMachine("Ubuntu 24.04", "X64", "AMD EPYC", 4, 16L * 1024 * 1024 * 1024, "10.0.403");
-        return new ComparisonReport(new SuiteSize(1_000, 3), runs, measured, suites, sizes, [new("MSTest", Aot, Measure.Publish)], "linux-x64", machine, "0123456", new DateOnly(2026, 12, 7));
+        var machine = new ComparisonMachine("Ubuntu 24.04", "X64", "AMD EPYC", 4, 16L * 1024 * 1024 * 1024, "10.0.403") { Image = "ubuntu24 20261201.1" };
+        var machines = new Dictionary<CompareMode, ComparisonMachine> { [Jit] = machine, [Aot] = machine };
+        return new ComparisonReport(new SuiteSize(1_000, 3), runs, measured, suites, sizes, [new("MSTest", Aot, Measure.Publish)], "linux-x64", machines, "0123456", new DateOnly(2026, 12, 7))
+        {
+            Reason = "schedule",
+            Runner = "ubuntu-24.04",
+            PinnedSdk = "10.0.403",
+        };
     }
 }
