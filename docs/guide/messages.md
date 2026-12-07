@@ -661,12 +661,12 @@ public void A_refund_leaves_every_total_round(OrderService orders, [Mock] IClock
 <!-- record: A_refund_leaves_every_total_round -->
 ```text
 FAILED  A_refund_leaves_every_total_round
-  check     placed.Should().OnlyContain(order => order.Total % 10 == 0)
-  at        samples/FailureRecords/Orders.Tests/OrderTests.cs:54
-  actual    placed = [Orders.Order, Orders.Order, Orders.Order]
-  expected  only items matching order => order.Total % 10 == 0
+  check     totals.Should().OnlyContain(total => total % 10 == 0)
+  at        samples/FailureRecords/Orders.Tests/OrderTests.cs:55
+  actual    totals = [10, 18.0, 30]
+  expected  only items matching total => total % 10 == 0
   because   a refund restores the total
-  detail    item at index 1 does not match: Orders.Order
+  detail    item at index 1 does not match: 18.0
   class     Nine (shared) = "2026-11-17T09:00:00.0000000+00:00"
   params    orders = OrderService (under test)    project samples/FailureRecords/Orders
             clock = mock of IClock
