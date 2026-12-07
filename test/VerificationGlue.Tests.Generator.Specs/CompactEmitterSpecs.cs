@@ -239,6 +239,70 @@ public class CompactEmitterSpecs
         Assert.Equal(10, Count(file, "s_settings0, "));
     }
 
+    /// <summary>
+    /// Discovery registers only <c>Task</c> and <c>ValueTask</c> forms, so the spec changes the model of a
+    /// <c>Task</c> test to call a method that returns <c>YieldAwaitable</c>. The test keeps its ID.
+    /// </summary>
+    [VerifyTest]
+    public async Task Awaits_any_other_awaitable_in_a_static_async_method()
+    {
+        const string source = """
+            using System.Runtime.CompilerServices;
+            using VerificationGlue.Tests;
+
+            namespace Shop
+            {
+                public class AwaitTests
+                {
+                    [VerifyTest]
+                    public Task Waits() => Task.CompletedTask;
+
+                    public YieldAwaitable Yields()
+                    {
+                        TestContext.Current!.Output.WriteLine("Yields ran");
+                        return Task.Yield();
+                    }
+                }
+            }
+
+            """;
+        var input = GeneratorHarness.Compilation([("/repo/Tests/AwaitTests.cs", source)]);
+        var result = CSharpGeneratorDriver.Create(
+                [new TestGenerator().AsSourceGenerator()],
+                parseOptions: GeneratorHarness.ParseOptions,
+                driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true))
+            .RunGenerators(input, CancellationToken.None)
+            .GetRunResult();
+        var file = result.Results.Single().TrackedSteps[TestGenerator.ClassesStep]
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Value)
+            .OfType<TestClassFile>()
+            .Single();
+        var method = file.Methods.Single() with
+        {
+            Name = "Yields",
+            Return = ReturnKind.Awaitable,
+            ReturnTypeName = "System.Runtime.CompilerServices.YieldAwaitable",
+        };
+
+        var text = TestEmitter.EmitCompact(file with { Methods = new[] { method } });
+
+        Assert.Contains("private static async global::System.Threading.Tasks.ValueTask Invoke0(global::VerificationGlue.Tests.TestContext context, object? instance)", text, StringComparison.Ordinal);
+        Assert.Contains("return Invoke0(context, instance);", text, StringComparison.Ordinal);
+        Assert.Contains("TestReturn.Other", text, StringComparison.Ordinal);
+
+        var compilation = GeneratorHarness.Compilation([("/repo/Tests/AwaitTests.cs", source), ("Shop.AwaitTests.Tests.g.cs", text)]);
+        using var stream = new MemoryStream();
+        var emitted = compilation.Emit(stream, cancellationToken: CancellationToken.None);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
+
+        stream.Position = 0;
+        var assembly = new System.Runtime.Loader.AssemblyLoadContext("AwaitTests", isCollectible: true).LoadFromStream(stream);
+        var outcome = await Registrations.LoadOutcomes(assembly)["Shop.AwaitTests.Waits()"]();
+        Assert.Empty(outcome.Failures);
+        Assert.Contains("Yields ran", outcome.Output, StringComparison.Ordinal);
+    }
+
     [VerifyTest]
     public void Writes_the_descriptor_shape_for_a_class_with_rows()
     {

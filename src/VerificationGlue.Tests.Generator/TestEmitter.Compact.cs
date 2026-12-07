@@ -126,7 +126,9 @@ internal static partial class TestEmitter
         var invoke = hooks.AddMethod("Invoke");
         invoke.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
         invoke.SetReturnType(KnownTypes.ValueTask);
-        AddInvokeParameters(invoke);
+        invoke.AddParameter(typeof(int), "method");
+        invoke.AddParameter(KnownTypes.TestContextType, "context");
+        invoke.AddParameter(Object, "instance");
         var cases = invoke.Switch(MethodIndex);
         for (var index = 0; index < methods.Count; index++)
         {
@@ -153,7 +155,8 @@ internal static partial class TestEmitter
                     var awaits = hooks.AddMethod("Invoke" + index);
                     awaits.Modifiers = ComponentModifier.Private | ComponentModifier.Static | ComponentModifier.Async;
                     awaits.SetReturnType(KnownTypes.ValueTask);
-                    AddInvokeParameters(awaits);
+                    awaits.AddParameter(KnownTypes.TestContextType, "context");
+                    awaits.AddParameter(Object, "instance");
                     awaits.AddIndentedStatement(Ex.Await(call));
                     arm.Return(Ex.Id("Invoke" + index).Invoke(Context, Instance));
                     break;
@@ -161,13 +164,6 @@ internal static partial class TestEmitter
         }
 
         cases.AddDefault().Throw(ArgumentOutOfRangeException, Ex.NameOf(MethodIndex));
-    }
-
-    private static void AddInvokeParameters(MethodDefinition method)
-    {
-        method.AddParameter(typeof(int), "method");
-        method.AddParameter(KnownTypes.TestContextType, "context");
-        method.AddParameter(Object, "instance");
     }
 
     /// <summary><c>new("Name", "ID", TestReturn.Void, line, parameters, settings)</c>, with the named arguments it needs.</summary>
