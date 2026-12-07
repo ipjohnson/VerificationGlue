@@ -11,14 +11,24 @@
     <ProjectReference Include="../../src/VerificationGlue.Tests/VerificationGlue.Tests.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildLibrary" SetTargetFramework="TargetFramework=net10.0" />
     <ProjectReference Include="../../src/VerificationGlue.Mocks/VerificationGlue.Mocks.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildLibrary" SetTargetFramework="TargetFramework=net10.0" />
     <ProjectReference Include="../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildGenerator" />
+    <!-- The frameworks benchmark also runs the mocks generator and imports the packages' props and targets, as a project that references VerificationGlue.Tests does. -->
+    <ProjectReference Include="../../src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" ReferenceOutputAssembly="false" OutputItemType="ColdBuildGenerator" />
+    <ColdBuildPackageFile Include="../../src/VerificationGlue/buildTransitive/*;../../src/VerificationGlue.Mocks/buildTransitive/*;../../src/VerificationGlue.Tests/build/*" />
   </ItemGroup>
   <ItemGroup>
     <None Include="budgets.json" CopyToOutputDirectory="PreserveNewest" />
-    <!-- The benchmark projects sit outside central package management, so they get the platform's version from here. -->
-    <AssemblyMetadata Include="ColdBuild.TestingPlatformVersion" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Platform')->'%(Version)')" />
+    <!-- The benchmark projects sit outside central package management, so they get the package versions from here. -->
+    <AssemblyMetadata Include="ColdBuild.PackageVersion.Microsoft.Testing.Platform" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Platform')->'%(Version)')" />
+    <AssemblyMetadata Include="ColdBuild.PackageVersion.Microsoft.Testing.Platform.MSBuild" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Platform.MSBuild')->'%(Version)')" />
+    <AssemblyMetadata Include="ColdBuild.PackageVersion.Microsoft.Testing.Extensions.TrxReport.Abstractions" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Extensions.TrxReport.Abstractions')->'%(Version)')" />
+    <AssemblyMetadata Include="ColdBuild.PackageVersion.xunit.v3" Value="@(PackageVersion->WithMetadataValue('Identity', 'xunit.v3')->'%(Version)')" />
+    <AssemblyMetadata Include="ColdBuild.PackageVersion.NUnit" Value="@(PackageVersion->WithMetadataValue('Identity', 'NUnit')->'%(Version)')" />
+    <AssemblyMetadata Include="ColdBuild.PackageVersion.NUnit3TestAdapter" Value="@(PackageVersion->WithMetadataValue('Identity', 'NUnit3TestAdapter')->'%(Version)')" />
+    <AssemblyMetadata Include="ColdBuild.PackageVersion.MSTest" Value="@(PackageVersion->WithMetadataValue('Identity', 'MSTest')->'%(Version)')" />
   </ItemGroup>
   <Target Name="CopyColdBuildGenerator" AfterTargets="Build">
     <Copy SourceFiles="@(ColdBuildGenerator)" DestinationFolder="$(OutDir)generator" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ColdBuildLibrary)" DestinationFolder="$(OutDir)lib" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ColdBuildPackageFile)" DestinationFolder="$(OutDir)package" SkipUnchangedFiles="true" />
   </Target>
 </Project>

@@ -13,7 +13,7 @@ public sealed class TestSources(string assemblyName, int tests, int callsPerTest
 {
     public const int TestsPerClass = 10;
 
-    private static readonly Func<int, string>[] Shapes =
+    internal static readonly Func<int, string>[] Shapes =
     [
         _ => "order.Should().NotBeNull()",
         test => $"order.Id.Should().Be({test + 1})",

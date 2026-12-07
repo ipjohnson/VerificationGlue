@@ -44,7 +44,7 @@ Behind:
 
 - Every check is an example a person wrote. Nothing searches for a failing input.
 - Nothing measures whether a suite would notice a wrong change. Mutation testing is a guide for an outside tool.
-- A cold build with tier 3, then the default, took 3.49 times as long as the same build with the generator off on the CI runner, and 7.08 times as long on the development Mac. The other frameworks pay far less at build time. The fixes inside that design removed less than half of the added time. The owner removed tier 3 on 2026-12-04 with `Verify(bool)` and `Check(bool)`, as open decision 3 records.
+- A cold build of 10,000 tests with 10 checks each took 3.45 times as long as a plain library under VerificationGlue, and 1.51 to 2.08 times as long under xunit v3, NUnit and MSTest. That is CI run 47817495450 at `16d980b`, after tier 3 was removed. Without the generators VerificationGlue took 2.00 times as long, so the generators add most of the gap. `docs/design/verification-glue.md`, Performance, has the figures.
 - No published comparison, no stable release, C# only, and IDE results for Rider only.
 
 ## Why the checks change
@@ -281,7 +281,7 @@ Rules for the page:
 
 - **Build time is on it.** Native AOT moves cost from run time to build time, and a comparison that shows only the run hides that cost. The headline figure is fresh clone to first result.
 - **The suites match.** Each framework runs the same tests with the same number of checks, written the way its own docs recommend. An empty test body flatters a framework that does its work at build time for each check, so the suites have real checks in them.
-- **It shows where we lose.** The independent benchmark in the comparison has the other frameworks building 10,000 tests in about half a second. Our own benchmark builds 10,000 tests with checks in 50 to 62 seconds today. The page states the gap in matched terms, before and after Goal 1.
+- **It shows where we lose.** The independent benchmark in the comparison has the other frameworks building 10,000 tests in about half a second on another machine. `test/ColdBuild` with `--frameworks` builds the same 10,000 tests on one CI runner. With 10 checks per test, CI run 47817495450 at `16d980b` took 17.5 s for a plain library, 26.4 s under MSTest, 32.7 s under xunit v3, 36.4 s under NUnit and 60.5 s under VerificationGlue. The page states the gap in these matched terms, before and after Goal 1.
 - **It shows what a failure looks like.** A second table holds the failure output of the same failing test in each framework, under the JIT and under Native AOT. The record is what we offer in place of build time, so the page shows both.
 - **Versions and hardware are pinned** and printed, and the page is regenerated on a schedule and for each release.
 - **Other authors can correct it.** A framework's authors can send a pull request that changes how their suite is written.

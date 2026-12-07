@@ -1,0 +1,47 @@
+name: Cold-build comparison
+
+# Builds the same 10,000 tests cold as a plain library, under xunit v3, NUnit and MSTest, and under VerificationGlue
+# with its generators on and off, with empty test bodies and with checks in them. Every build runs in this one job,
+# so the ratios to the plain library compare builds on the same machine. It takes too long for each pull request
+# and has no budget. docs/design/verification-glue.md, Performance, has the figures.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  frameworks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Build the benchmark
+        run: dotnet build test/ColdBuild -c Release
+
+      # The benchmark appends its report to the job summary.
+      - name: Run the comparison
+        run: >
+          dotnet run --project test/ColdBuild -c Release --no-build --
+          --frameworks --repeat 3 --output artifacts/cold-build-frameworks
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: cold-build-frameworks
+          path: |
+            artifacts/cold-build-frameworks/frameworks-report.md
+            artifacts/cold-build-frameworks/frameworks-report.json
+          if-no-files-found: ignore
