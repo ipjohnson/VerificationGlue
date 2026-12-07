@@ -54,6 +54,10 @@ public sealed partial class Suite(string repository, string logs)
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(source, target, overwrite: true);
         }
+
+        // The failure record finds its root by the .git entry, and Docs.Specs runs git ls-files.
+        Run(destination, "git", ["init", "--quiet"]);
+        Run(destination, "git", ["add", "--all"]);
     }
 
     // Null when every build passes, and otherwise the command that failed.
