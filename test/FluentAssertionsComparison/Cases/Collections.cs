@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace FluentAssertionsComparison.Cases;
 
 [Area("Collections", 7)]
@@ -113,6 +115,23 @@ public static class Collections
         observe.Check("collection.Should().Equal([1, 2])", () => collection.Should().Equal([1, 2]));
         observe.Check("readOnlyCollection.Should().NotContain(3)", () => readOnlyCollection.Should().NotContain(3));
         observe.Check("sequence.Should().HaveCount(2)", () => sequence.Should().HaveCount(2));
+    }
+
+    [Case("A collection type outside the first set")]
+    public static void Collection_type_outside_the_first_set(Observations observe)
+    {
+        string[] names = ["pear", "apple"];
+        var set = new HashSet<string> { "apple" };
+        var sorted = new SortedSet<int> { 2, 1 };
+        var queue = new ConcurrentQueue<int>([1]);
+
+        observe.Check("names.Order(StringComparer.Ordinal).Should().Equal([\"apple\", \"pear\"])", () => names.Order(StringComparer.Ordinal).Should().Equal(["apple", "pear"]));
+        observe.Check("names.OrderBy(name => name.Length).Should().Equal([\"apple\", \"pear\"])", () => names.OrderBy(name => name.Length).Should().Equal(["apple", "pear"]));
+        observe.Check("set.Should().Contain(\"apple\")", () => set.Should().Contain("apple"));
+        observe.Check("set.Should().Contain(\"pear\")", () => set.Should().Contain("pear"));
+        observe.Check("sorted.Should().Equal([1, 2])", () => sorted.Should().Equal([1, 2]));
+        observe.Check("queue.Should().Contain(1)", () => queue.Should().Contain(1));
+        observe.Check("queue.Should().HaveCount(2)", () => queue.Should().HaveCount(2));
     }
 
     [Case("A query is read once for a passing check")]

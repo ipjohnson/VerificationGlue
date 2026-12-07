@@ -57,6 +57,9 @@ public class ShouldlyRewriteComparisonSpecs
         new("var lines = new List<Line> { new(\"A-1\", 2) };", "lines.ShouldBe(new[] { new Line(\"A-1\", 3) });"),
         new("List<int>? none = null;", "none.ShouldBe(new[] { 1 });"),
         new("IEnumerable<int> query = Enumerable.Range(1, 2);", "query.ShouldBe(new[] { 1, 2 });"),
+        new("var set = new HashSet<int> { 1, 2 };", "set.ShouldBe(new HashSet<int> { 1, 2 });"),
+        new("var set = new HashSet<int> { 1, 2 };", "set.ShouldBe(new HashSet<int> { 2, 3 });"),
+        new("var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { \"a\" };", "set.ShouldBe(new HashSet<string> { \"A\" });"),
 
         new("string? none = null;", "none.ShouldBeNull();"),
         new("string? name = \"a\";", "name.ShouldBeNull();"),

@@ -42,7 +42,7 @@ public static class DifferencesPage
         page.Append("A case must compile under both libraries, so the run cannot show these. Each one shows as an error or a warning when a test moves from FluentAssertions, and none changes the outcome of a test that builds.\n\n");
         page.Append("- The checks are typed by the subject. `Be` on an `int` takes an `int`, so `count.Should().Be(\"3\")` is error CS1503. FluentAssertions takes an `object` for the checks of any value.\n");
         page.Append("- `order.Should().Be(null)` on an `Order` that is not nullable gives warning CS8625, because `Be` takes the subject's type. Declare the subject as `Order?`, or use `BeNull()`.\n");
-        page.Append("- A subject whose static type is a collection type outside the table of the first set, such as `HashSet<T>` or `ImmutableArray<T>`, gets the checks of any value. FluentAssertions gives it the collection checks. A call such as `set.Should().Contain(2)` does not compile. Declare the subject as `IReadOnlyCollection<T>` or `IEnumerable<T>`.\n");
+        page.Append("- A subject whose static type implements `IEnumerable<T>`, such as a `HashSet<T>` or a user's own collection, gets the collection checks, and a dictionary gets the dictionary checks. Neither has `BeSameAs`, `NotBeSameAs`, `BeOfType` or `BeAssignableTo`, which FluentAssertions keeps on a collection. A call such as `items.Should().BeSameAs(other)` does not compile. Write `((object)items).Should().BeSameAs(other)`.\n");
 
         foreach (var area in areas.Where(area => area.Any(result => result.Differs)))
         {
