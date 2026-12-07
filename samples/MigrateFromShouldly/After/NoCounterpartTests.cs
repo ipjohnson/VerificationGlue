@@ -25,7 +25,7 @@ public class NoCounterpartTests
     public void Ignoring_order()
     {
         #region shouldly-order-after
-        _order.Lines.Order().Should().Equal(new[] { 30, 10 }.Order());
+        _order.Lines.Order().ToList().Should().Equal(new[] { 30, 10 }.Order());
         #endregion
     }
 
