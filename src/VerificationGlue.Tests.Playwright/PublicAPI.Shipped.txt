@@ -1,0 +1,11 @@
+#nullable enable
+VerificationGlue.Tests.Playwright.BrowserAttribute
+VerificationGlue.Tests.Playwright.BrowserAttribute.BrowserAttribute() -> void
+VerificationGlue.Tests.Playwright.BrowserAttribute.BrowserAttribute(string! browserType) -> void
+VerificationGlue.Tests.Playwright.BrowserAttribute.BrowserType.get -> string!
+VerificationGlue.Tests.Playwright.BrowserAttribute.Headless.get -> bool
+VerificationGlue.Tests.Playwright.BrowserAttribute.Headless.set -> void
+VerificationGlue.Tests.Playwright.BrowserAttribute.InvokeAsync(VerificationGlue.Tests.TestContext! context, System.Func<System.Threading.Tasks.ValueTask>! next) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.Playwright.BrowserAttribute.OnCreatedAsync(VerificationGlue.Tests.TestScope! scope) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.Playwright.BrowserAttribute.OnDisposingAsync(VerificationGlue.Tests.TestScope! scope) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.Playwright.BrowserAttribute.TryProvide(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool

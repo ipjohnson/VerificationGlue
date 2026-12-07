@@ -1,0 +1,2 @@
+#nullable enable
+static VerificationGlue.VerifyScope.BeginForRunner() -> VerificationGlue.VerifyScope!

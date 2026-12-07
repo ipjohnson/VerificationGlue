@@ -1,0 +1,23 @@
+#nullable enable
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionAttribute
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionAttribute.ServiceCollectionAttribute() -> void
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionAttribute<T>
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionAttribute<T>.ServiceCollectionAttribute() -> void
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionBootstrap
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionBootstrap.ServiceCollectionBootstrap() -> void
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionBootstrap<T>
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionBootstrap<T>.ServiceCollectionBootstrap() -> void
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionRegistry
+VerificationGlue.Tests.DependencyInjection.ServiceCollectionSource<T>
+VerificationGlue.Tests.DependencyInjection.ServiceProviderContainer
+VerificationGlue.Tests.DependencyInjection.ServiceProviderContainer.CreateChildAsync(VerificationGlue.Tests.TestContainerContext! context) -> System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>
+VerificationGlue.Tests.DependencyInjection.ServiceProviderContainer.DisposeAsync() -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.DependencyInjection.ServiceProviderContainer.ServiceProviderContainer(System.IServiceProvider! services, System.IAsyncDisposable? owner = null) -> void
+VerificationGlue.Tests.DependencyInjection.ServiceProviderContainer.Services.get -> System.IServiceProvider!
+VerificationGlue.Tests.DependencyInjection.ServiceProviderContainer.TryResolve(VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+static VerificationGlue.Tests.DependencyInjection.ServiceCollectionBootstrap.BuildAsync(VerificationGlue.Tests.TestContainerContext! context) -> System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>
+static VerificationGlue.Tests.DependencyInjection.ServiceCollectionBootstrap<T>.BuildAsync(VerificationGlue.Tests.TestContainerContext! context) -> System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>
+static VerificationGlue.Tests.DependencyInjection.ServiceCollectionRegistry.AddSource(System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!, VerificationGlue.Tests.TestContainerContext!>! source) -> void
+static VerificationGlue.Tests.DependencyInjection.ServiceCollectionRegistry.Register<T>(System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!, VerificationGlue.Tests.TestContainerContext!>! configure) -> void
+static VerificationGlue.Tests.DependencyInjection.ServiceCollectionSource<T>.Configure.get -> System.Action<Microsoft.Extensions.DependencyInjection.IServiceCollection!, VerificationGlue.Tests.TestContainerContext!>?
+static VerificationGlue.Tests.DependencyInjection.ServiceProviderContainer.AddOverrides(Microsoft.Extensions.DependencyInjection.IServiceCollection! collection, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestOverride!>! overrides) -> void
