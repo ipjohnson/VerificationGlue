@@ -328,7 +328,7 @@ public static partial class ComparisonPage
         text.Append("## What a failure shows\n\n");
         text.Append("Each framework runs one test that checks that `total` equals 30, when `total` is 40. The setup is the same in each, and only the check differs. ");
         text.Append("A column is yes when the output of the test executable holds the text of the check as written, both values, or `Failing.cs` with the line of the check. ");
-        text.Append("Before the output is stored, the work folder becomes `<work>` and each duration `<time>`, so two runs of the same versions give the same text.\n\n");
+        text.Append("Before the output is stored, the work folder becomes `<work>`, each duration `<time>`, a random seed `<seed>` and a long hex hash `<hash>`, and colour codes go. So two runs of the same versions give the same text.\n\n");
         text.Append("| Framework | Check | Source text | Both values | File and line under the JIT | File and line under Native AOT |\n|---|---|---|---|---|---|\n");
         string Answer(FailureOutput? failure, Func<FailureOutput, bool> test, CompareMode mode, string suite) =>
             failure is not null ? (test(failure) ? "Yes" : "No")

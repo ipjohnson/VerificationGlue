@@ -135,7 +135,7 @@ var total = order.Lines[0] + order.Lines[1];
 
 The condition is that `total` equals 30, and `total` is 40. A suite's `Failing.cs` holds the test method around that setup and one line: the framework's own equality check, such as `Assert.Equal(30, total);` in xunit v3 or `total.Should().Be(30);` in VerificationGlue. So every framework fails the same test on the same values, and only the check differs. The harness runs it under the JIT and under Native AOT and keeps the output of the test executable.
 
-Before it stores the output, the harness replaces the work folder with `<work>`, each duration with `<time>` and a random seed with `<seed>`, so that two runs of the same versions give the same text. The page shows the output of each framework in each mode. Above it a table answers four questions for each, from the text itself:
+Before it stores the output, the harness replaces the work folder with `<work>`, each duration with `<time>`, a random seed with `<seed>` and a hash of 32 or more hex digits with `<hash>`, and drops colour codes, so that two runs of the same versions give the same text. The page shows the output of each framework in each mode. Above it a table answers four questions for each, from the text itself:
 
 | Column | Yes when the output holds |
 |---|---|

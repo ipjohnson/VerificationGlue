@@ -196,17 +196,29 @@ public static partial class ComparisonRun
     }
 
     /// <summary>
-    /// The output of a test executable with the parts that change from one run to the next replaced: the work folder
-    /// with <c>&lt;work&gt;</c>, each duration with <c>&lt;time&gt;</c>, and a random seed with <c>&lt;seed&gt;</c>. Line
-    /// ends become <c>\n</c>, and spaces at the end of a line go.
+    /// The output of a test executable with the parts that change from one run or machine to the next replaced: the
+    /// work folder with <c>&lt;work&gt;</c>, each duration with <c>&lt;time&gt;</c>, a random seed with
+    /// <c>&lt;seed&gt;</c>, and a hash of 32 or more hex digits with <c>&lt;hash&gt;</c>. The work folder is replaced in
+    /// full and as a relative path of two or more of its last folders, such as <c>artifacts/comparison/work</c>. Colour
+    /// codes go, line ends become <c>\n</c>, and spaces at the end of a line go.
     /// </summary>
     public static string Normalize(string output, string work)
     {
-        var text = output.Replace("\r\n", "\n", StringComparison.Ordinal);
-        var folder = work.TrimEnd('/', '\\');
-        text = text.Replace(folder, "<work>", StringComparison.Ordinal).Replace(folder.Replace('\\', '/'), "<work>", StringComparison.Ordinal);
+        var text = Ansi().Replace(output.Replace("\r\n", "\n", StringComparison.Ordinal), "");
+        var parts = work.Replace('\\', '/').TrimEnd('/').Split('/');
+        text = text.Replace(work.TrimEnd('/', '\\'), "<work>", StringComparison.Ordinal);
+        for (var start = 0; start <= parts.Length - 2; start++)
+        {
+            var tail = string.Join('/', parts[start..]);
+            if (tail.Trim('/').Contains('/', StringComparison.Ordinal))
+            {
+                text = text.Replace(tail, "<work>", StringComparison.Ordinal);
+            }
+        }
+
         text = Duration().Replace(text, "<time>");
         text = Seed().Replace(text, "<seed>");
+        text = Hash().Replace(text, "<hash>");
         return string.Join('\n', text.Split('\n').Select(line => line.TrimEnd())).Trim('\n') + "\n";
     }
 
@@ -569,6 +581,12 @@ public static partial class ComparisonRun
 
     [GeneratedRegex(@"(?<=\bseed\s?[=:]\s?)\d+", RegexOptions.IgnoreCase)]
     private static partial Regex Seed();
+
+    [GeneratedRegex(@"(?<![0-9A-Fa-f])[0-9A-Fa-f]{32,}(?![0-9A-Fa-f])")]
+    private static partial Regex Hash();
+
+    [GeneratedRegex(@"\x1B\[[0-9;]*[A-Za-z]")]
+    private static partial Regex Ansi();
 
     /// <summary>What the modes of one run collect for the report.</summary>
     private sealed class Results

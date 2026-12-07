@@ -44,7 +44,7 @@ The test executable is the app host in `bin` under the JIT, and the published bi
 
 Under Native AOT the harness writes the suites again under `artifacts/comparison/work/aot`, with the project file of [a suite folder](#a-suite-folder) for Native AOT, and every `dotnet` step gets `-r` with the runtime identifier of the machine. A suite whose folder holds `NoNativeAot.md` is not written or timed. Each of its figures shows "not supported", and the page prints the reason from that file.
 
-Under the JIT the run also times the cold build of the `Empty` projects, 3 runs by default. In each mode it runs the `Failing` project of each suite with a test executable, the published binary under Native AOT, and keeps its output with the work folder, each duration and a random seed replaced.
+Under the JIT the run also times the cold build of the `Empty` projects, 3 runs by default. In each mode it runs the `Failing` project of each suite with a test executable, the published binary under Native AOT, and keeps its output with the work folder, each duration, a random seed and each hash of 32 or more hex digits replaced, and with no colour codes.
 
 The run writes `artifacts/comparison/results.json`, with the settings, the machine of each mode, the runtime identifier, and for each suite and mode the resolved packages, the bytes of the output, the seconds of each run and the output of the failing test. It also writes `artifacts/comparison/comparison.md`, the page of [`docs/comparison.md`](../../../docs/comparison.md) from this one run. `--reason` records why the run ran: `schedule`, `release` or `manual`, the default.
 

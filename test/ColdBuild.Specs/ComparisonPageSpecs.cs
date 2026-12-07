@@ -58,15 +58,21 @@ public class ComparisonPageSpecs
     }
 
     [VerifyTest]
-    public void The_stored_output_has_no_work_folder_duration_or_seed()
+    public void The_stored_output_has_no_work_folder_duration_seed_hash_or_colour()
     {
-        var output = "Running /tmp/w/VerificationGlue/Failing/bin/Failing\r\n  at Total() in /tmp/w/VerificationGlue/Failing/Failing.cs:line 9   \r\n"
-            + "Test run summary: Failed! - /tmp/w/aot/Failing (net10.0|x64)\n  duration: 1s 013ms\nTime: 0.042s, seed = 12345\n  failed Total (12ms)\nElapsed 00:00:01.25\n\n";
+        var output = "Running /repo/artifacts/comparison/work/VerificationGlue/Failing/bin/Failing\r\n"
+            + "  at Total() in /repo/artifacts/comparison/work/VerificationGlue/Failing/Failing.cs:line 9   \r\n"
+            + "    at        artifacts/comparison/work/VerificationGlue/Failing/Failing.cs:13\n"
+            + "\u001b[37m  Finished:    Failing (ID = '3ba4d73e456bd6b2c8154911bf333fc3272eaa12a6df160ee822ded941db0fa1')\n\u001b[0m"
+            + "Test run summary: Failed! - /repo/artifacts/comparison/work/aot/Failing (net10.0|x64)\n  duration: 1s 013ms\nTime: 0.042s, seed = 12345\n  failed Total (12ms)\nElapsed 00:00:01.25\n\n";
 
         Assert.Equal(
-            "Running <work>/VerificationGlue/Failing/bin/Failing\n  at Total() in <work>/VerificationGlue/Failing/Failing.cs:line 9\n"
+            "Running <work>/VerificationGlue/Failing/bin/Failing\n"
+            + "  at Total() in <work>/VerificationGlue/Failing/Failing.cs:line 9\n"
+            + "    at        <work>/VerificationGlue/Failing/Failing.cs:13\n"
+            + "  Finished:    Failing (ID = '<hash>')\n"
             + "Test run summary: Failed! - <work>/aot/Failing (net10.0|x64)\n  duration: <time>\nTime: <time>, seed = <seed>\n  failed Total (<time>)\nElapsed <time>\n",
-            ComparisonRun.Normalize(output, "/tmp/w/"));
+            ComparisonRun.Normalize(output, "/repo/artifacts/comparison/work/"));
     }
 
     [VerifyTest]
