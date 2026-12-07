@@ -1,0 +1,248 @@
+# The published comparison
+
+Status: design, 2026-12-07. Parent: [A published comparison in the next star](../next-star.md#a-published-comparison). Evidence: [Matched comparison with other frameworks](verification-glue.md#matched-comparison-with-other-frameworks), the cold-build mode that this page extends, and [Published comparisons](../research/platform-comparison.md#5-published-comparisons) in the research.
+
+One page on the documentation site compares xunit v3, NUnit, MSTest, TUnit and VerificationGlue from a fresh clone to a test result. Each framework runs the same 10,000 tests with 10 checks each, written as its own docs recommend. The page has eight measures under the JIT and under Native AOT, and the failure output of one failing test in each framework. The numbers come from one CI job on a pinned runner. Each run's results are committed to the repository as JSON, and the page is written from those files. A framework's authors change how their suite is written with a pull request that touches one folder.
+
+The same harness gives the build-time ratio of [open decision 8](../next-star.md#open-decisions): the median cold-build seconds of the VerificationGlue suite over those of the same suite with no test framework. [The ratio of open decision 8](#the-ratio-of-open-decision-8) gives the rule.
+
+## What the reader gets
+
+```sh
+eng/compare-frameworks.sh
+```
+
+The script runs the whole comparison on the reader's machine and writes `artifacts/comparison/results.json` and `artifacts/comparison/comparison.md`. The page is the same page the site shows, with the reader's machine in its header. `--tests 1000` runs a smaller suite in a few minutes. `--jit` or `--aot` runs one half.
+
+The published page, `docs/comparison.md`, has these parts in this order:
+
+1. The headline: fresh clone to first result for each framework, under the JIT and under Native AOT, in seconds and as a ratio to the fastest.
+2. The measures table: every measure of [The measures](#the-measures) for each framework and each mode.
+3. The cold build with empty bodies, the shape that other published benchmarks use.
+4. What a failure shows: the table and the output of [The failing test](#the-failing-test).
+5. History: the headline figures and the ratio of open decision 8 for each stored run, with the baseline run marked.
+6. Versions, machine and commit of the run, and how to correct a suite.
+
+## The suites
+
+Each framework gets one suite. A suite is 10,000 tests in three assemblies of 3,334, 3,333 and 3,333 tests, with 10 test methods in each class, so 1,002 classes in all. This is the scale of principle 6 of the [north star](../north-star.md#principles) and of `test/ColdBuild` today. A plain class library with the same methods and no test framework is the baseline.
+
+### The checks in each test
+
+Each test builds one object and checks it 10 times. The setup is the same text in every suite:
+
+```csharp
+var order = new Order(id, "order" + n, new[] { 1, 2, 3 });
+var count = order.Lines.Count;
+```
+
+`id` and `n` are literals that differ in each test. The 10 checks test these conditions, in this order:
+
+1. `order` is not null.
+2. `order.Id` equals the test's `id`.
+3. `order.Name` does not equal `"x"`.
+4. `count` is greater than 0.
+5. `count <= 3 && order.Id >= 1` is true.
+6. `order.Name` equals the test's name.
+7. `order.Name` starts with `"order"`.
+8. `order.Name` is not null or empty.
+9. `order.Lines[0] == 1 || order.Lines[1] == 2` is true.
+10. `order.Lines.Count + count` equals 6.
+
+These are the conditions of `FrameworkSources.Checks` and `TestSources.Shapes` in `test/ColdBuild` today, so the first published run continues the figures of run 47817495450. A condition that combines two comparisons with `&&` or `||` stays one boolean check in every framework, because no framework has a single call for it.
+
+An empty test body flatters a framework that does its work at build time for each check. So the headline and every measure use the checks bodies. The empty bodies appear only in part 3 of the page.
+
+### Written as each framework's docs recommend
+
+Each framework writes the checks in the style its own documentation shows for new code:
+
+| Suite | Test attribute | Check style | Example, check 2 |
+|---|---|---|---|
+| Plain library | None | `if` and `throw` | `if (order.Id != 1) throw new InvalidOperationException();` |
+| xunit v3 | `[Fact]` | `Assert` methods | `Assert.Equal(1, order.Id);` |
+| NUnit | `[Test]` | The constraint model, `Assert.That` | `Assert.That(order.Id, Is.EqualTo(1));` |
+| MSTest | `[TestClass]` and `[TestMethod]` | The most specific `Assert` method | `Assert.AreEqual(1, order.Id);` |
+| TUnit | `[Test]` | Awaited `Assert.That` | `await Assert.That(order.Id).IsEqualTo(1);` |
+| VerificationGlue | `[VerifyTest]` | Fluent checks | `order.Id.Should().Be(1);` |
+
+A TUnit test method is `async Task`, because its checks are awaited. That is how TUnit tests are written, so the suite keeps it.
+
+Each project file holds the package set of the framework's own `dotnet new` template for the Microsoft Testing Platform, analyzers included, because a user's build pays for them. Packages that collect coverage are left out, because no measure runs coverage. The VerificationGlue project references the `VerificationGlue.Tests` package, as a user's project does. Today's `--frameworks` mode references the assemblies by path and imports their props and targets. A package reference runs the same generators and analyzers through the same props, and leaves nothing for a reader to question.
+
+### The suite folders
+
+The text of each suite moves out of C# into files, so that a framework's authors change their suite without reading the harness. Each suite has a folder under `test/ColdBuild/Suites`: `Plain`, `XunitV3`, `NUnit`, `MSTest`, `TUnit` and `VerificationGlue`.
+
+| File | Holds |
+|---|---|
+| `Project.csproj` | The project file under the JIT, with the pinned version of every package |
+| `Project.Aot.csproj` | The project file under Native AOT, when it differs by more than `PublishAot` |
+| `Class.cs` | One test class, with `$Namespace$`, `$Class$` and `$Tests$` |
+| `Test.cs` | One test method, with `$Test$`, `$Id$`, `$Name$` and `$Checks$` |
+| `EmptyTest.cs` | One test method with an empty body |
+| `Checks.txt` | The 10 checks, one line each, in the order above |
+| `Failing.cs` | The failing test of [The failing test](#the-failing-test) |
+| `README.md` | The documentation page each choice comes from |
+
+`Suites/Shared` holds `Order.cs` and the setup lines. A suite folder cannot change them.
+
+The harness checks each suite before it times anything. For each of the 10 conditions, `Suites/Shared/Breaks.txt` holds a setup that breaks that condition. The harness builds a test for each of them, with that setup and only that check, and each of the 10 tests must fail. A check that tests nothing fails this, so no suite gets faster by checking less. The harness also checks that each test executable lists the number of tests it was written with, and that the full suite passes.
+
+## The measures
+
+Every measure runs on the same machine, in the same job, for every suite. Each process is timed with a `Stopwatch` from its start to its exit, as `Program.Build` does today. A step that exits with a code other than 0 fails the run. A figure is the median over its runs, and the order of the suites rotates between runs, so that drift in machine load spreads across them.
+
+| Measure | JIT | Native AOT | Command, and what is timed | Runs |
+|---|---|---|---|---:|
+| Restore | Yes | Yes | `dotnet restore` of the three projects, with a package folder that an untimed restore filled | 3 |
+| Cold build | Yes | Yes | `dotnet build -c Release --no-restore --no-incremental --disable-build-servers` of the three projects, summed | 3 |
+| Build after an edit to one test | Yes | Yes | One literal in one test changes, then `dotnet build -c Release --no-restore` of that project with build servers on | 5 |
+| Publish | No | Yes | `dotnet publish -c Release -r linux-x64 --no-build` of the three projects, summed | 3 |
+| Size of the output | Yes | Yes | Bytes of the folder a run needs, without symbol files | 1 |
+| Discovery | Yes | Yes | The test executable with `--list-tests`, for each assembly, summed | 10 |
+| Run of the whole suite | Yes | Yes | The test executable with no options, for each assembly in turn, summed | 10 |
+| Run of one test by ID | Yes | Yes | The test executable with a filter for one test | 10 |
+| Fresh clone to first result | Yes | Yes | Restore, cold build, publish under Native AOT, and the run of the whole suite, summed from their medians | |
+
+The rules behind each row:
+
+- **Restore** is timed with the packages already on the machine, as a CI job with a package cache has them. A download times the network and not the framework. The page gives the bytes of the packages that a restore with an empty package folder downloads, beside the seconds.
+- **Cold build** is the measure of today's `--frameworks` mode. The Native AOT build sets `PublishAot` and the runtime identifier, which adds the trim and AOT analyzers to the build. The plain library under Native AOT sets `IsAotCompatible`, which adds the same analyzers.
+- **Build after an edit** starts after an untimed build that leaves the build servers running, because a developer's machine has them. Each run changes the `"x"` of check 3 in a different test to another string that no name equals, so the edited file compiles and the test still passes. Only the edited project is timed. This is the measure where an incremental generator's cache counts.
+- **Publish** runs after the cold build, so the two add up without counting the build twice. It applies only under Native AOT. A step that takes longer than 30 minutes stops, is not repeated, and shows as "over 30 min". The research records a Native AOT publish of 84 minutes for MSTest, so this limit can be reached.
+- **Size** under the JIT is `bin/Release/net10.0` of each project. Under Native AOT it is the publish folder. Files ending in `.pdb` or `.dbg` are left out.
+- **Discovery** and the runs call the test executable directly, not `dotnet test` or `dotnet run`. Those two add a build check and a process of their own, the same for every suite on the Microsoft Testing Platform. Under the JIT the executable is the app host in `bin`. Under Native AOT it is the published binary. The plain library has no executable, so it has no figure for these rows.
+- **The runs** have one untimed run first. It writes a TRX report, and the harness checks the count of passed tests in it. The timed runs write no report.
+- **Each framework runs with its own default parallelism.** That is what a new project gets, and the page states each framework's default beside the figure.
+- **Run of one test** names the middle test of the first assembly. It uses `--filter-uid` where the framework supports it, and otherwise the framework's own option for one method. The page names the option. The untimed run checks that exactly one test ran.
+- **Fresh clone to first result** is the headline. It leaves out the clone and the SDK install, which are the same for every suite.
+
+Under Native AOT a suite that its framework cannot publish shows "not supported" in each row and no figure. The research of 2026-12-02 found no Native AOT support in NUnit.
+
+## The failing test
+
+A second suite in each framework has one test that fails: an order with a total of 40, checked to be 30, with the framework's own equality check. The harness runs it under the JIT and under Native AOT and keeps the output of the test executable.
+
+Before it stores the output, the harness replaces the work folder with `<work>` and each duration with `<time>`, so that two runs of the same versions give the same text. The page shows the output of each framework in each mode. Above it a table answers four questions for each, from the text itself:
+
+| Column | Yes when the output holds |
+|---|---|
+| Source text | The text of the check as written in `Failing.cs` |
+| Both values | `40` and `30` |
+| File and line under the JIT | `Failing.cs` and the line of the check |
+| File and line under Native AOT | The same, from the published binary |
+
+The record of the failure is what VerificationGlue offers for the build time it costs. So the failure output sits on the same page as the build figures.
+
+## Versions and hardware
+
+The page prints every version and the machine of its run. Nothing is taken from "latest" at the time of a run.
+
+- **Packages** are pinned in each suite's `Project.csproj`. Each suite uses its framework's latest stable release on nuget.org on the day of the change, and never a prerelease. The research of 2026-12-02 read these as the latest stable releases: xunit.v3 4.0.3, NUnit 5.0.0 with NUnit3TestAdapter 6.0.0, MSTest 4.5.3 and TUnit 1.90.2. Today's `--frameworks` mode takes NUnit 4.6.1 from `Directory.Packages.props`, so the first published run moves to the releases above. The suites no longer read `Directory.Packages.props`, so an update of the repository's own packages does not change the comparison.
+- **The Microsoft Testing Platform** comes in through each framework's own dependency. The page prints the resolved version of each suite from its `project.assets.json`.
+- **VerificationGlue** is the commit under measure, packed into a local package folder. A run for a release uses the released version from nuget.org.
+- **The .NET SDK** is pinned exactly in `test/ColdBuild/comparison.json`, which the harness writes into a `global.json` with `rollForward` set to `disable` in the work folder. The repository's `global.json` rolls forward to the latest patch, which is why run 47817495450 used 10.0.404 and not 10.0.403.
+- **The runner** is a GitHub-hosted Linux x64 runner with a versioned label, not `ubuntu-latest`. The label is in `comparison.json`. Native AOT publishes for `linux-x64`.
+- **The machine** is printed from the run: the OS, the runner image version, the CPU model, the logical processors, the memory and the SDK.
+
+A GitHub-hosted runner is a shared virtual machine, and its CPU model can change between runs. So the seconds of two runs do not compare. The ratios between suites of one run do, because every suite runs on the same machine in rotating order. The history part of the page compares ratios. It compares seconds only between runs with the same CPU model, and it says so.
+
+A change to `comparison.json` starts a new series in the history, and the page marks the break.
+
+## Where results are stored
+
+Each published run adds one file, `docs/comparison/results/<yyyy-MM-dd>-<commit>.json`, where the commit is the first 7 characters of the commit under measure. The file holds:
+
+- The schema version, the date, the commit, and the reason for the run: schedule, release or by hand.
+- The settings: the number of tests, assemblies and checks, and the runs of each measure.
+- The machine, the SDK and the runner label.
+- For each suite, the resolved version of each package, and the last commit that changed its folder.
+- For each suite, mode and measure, the value of each run, the median, and whether a step stopped at its time limit.
+- The failure output of each suite in each mode, after the replacements above.
+
+The files stay in the repository. The history of the page needs every earlier run, and a workflow artifact expires after 90 days. `comparison.json` names the baseline run, the last run before Goal 1 changes the build. The page shows the gap at the baseline and at the latest run, as the next star asks.
+
+## How the page is regenerated
+
+The page is written from the result files by the harness, and nothing edits it by hand.
+
+```sh
+dotnet run --project test/ColdBuild -c Release -- --compare --output artifacts/comparison
+dotnet run --project test/ColdBuild -c Release -- --page docs/comparison/results --write docs/comparison.md
+```
+
+`--compare` runs the suites and writes `results.json` and a page from that one result. `--page` writes the page from every file in the folder. `eng/compare-frameworks.sh` runs both into `artifacts/comparison` for a reader.
+
+`test/ColdBuild.Specs` writes the page from the committed result files and fails when it differs from the committed `docs/comparison.md`. A pull request that changes the page by hand, or the page writer without the page, fails this spec. CI checks the expanded snippets against their samples in the same way.
+
+The workflow `.github/workflows/comparison.yml` replaces `cold-build-frameworks.yml`. It runs:
+
+- **Each week**, on Monday.
+- **For each release**, called by `release.yml` after the packages are on nuget.org.
+- **By hand**, from the Actions tab.
+
+It has two timed jobs, `jit` and `aot`, on the runner label of `comparison.json`. Each job times the plain library too, so the ratios of each mode come from one machine. A GitHub-hosted job stops after 6 hours, and two jobs keep each one under that limit. A third job joins the two results into one file, writes the page and opens a pull request with both. A pull request opened with the default `GITHUB_TOKEN` starts no workflows, so the job uses a token that does, and the pull request runs the docs checks like any other. A person merges it, and `docs-pages.yml` publishes the page from main. The job summary of each run has the page as well, so a run by hand shows its result without a pull request.
+
+The site's navigation gets a link to the page beside the diagnostic catalog.
+
+## How another framework's authors change their suite
+
+A framework's authors open a pull request that changes only `test/ColdBuild/Suites/<Framework>`. The page ends with this offer and a link to the folder.
+
+The pull request runs the suite checks of [The suite folders](#the-suite-folders) for that suite, and a comparison of 1,000 tests under the JIT whose page goes in the job summary. So the authors see the effect of the change before it merges.
+
+A maintainer merges the change when the checks pass and it keeps these rules:
+
+1. The setup and the 10 conditions stay as `Suites/Shared` gives them.
+2. Each check is written as the framework's documentation shows for new code, and `README.md` links that page.
+3. A project setting is allowed when the framework's `dotnet new` template or its getting-started page sets it. A setting that turns off work a user's build does, such as its analyzers, is not.
+4. Versions are stable releases on nuget.org.
+
+Within these rules the authors' choice replaces ours. The next scheduled run uses the change. The result file records the last commit of each suite folder, so the page shows when each suite last changed. An author who does not want to write the change opens an issue instead, and a maintainer makes it under the same rules.
+
+The page names the numbers of the other frameworks under our name. That is the recommendation of [open decision 10](../next-star.md#open-decisions), which the owner has not decided. This design assumes it, and the offer above is the standing offer the recommendation names.
+
+## The ratio of open decision 8
+
+Open decision 8 sets the build-time budget as a ratio to the same suite with no test framework. The harness computes it from the cold-build row of the `jit` job:
+
+```text
+ratio = median cold-build seconds of VerificationGlue, checks bodies
+      / median cold-build seconds of the plain library, checks bodies
+```
+
+- Both medians come from the same job, over 3 runs in rotating order.
+- Each run's seconds are the sum of the three assemblies' cold builds.
+- Each median is taken on its own, as `FrameworksReport` does today. The ratio is not a median of ratios of paired runs.
+- The ratio is rounded to two decimals.
+- The JIT build is the one the budget holds, because every user pays for it. The Native AOT build gets the same ratio on the page and no budget.
+- The same ratio is computed for xunit v3, NUnit, MSTest and TUnit, so the page shows where the budget sits among them.
+
+Run 47817495450 gives the inputs as they are before Goal 1. With checks bodies the plain library took 17.5 s and VerificationGlue 60.5 s, a ratio of 3.45. xunit v3, NUnit and MSTest took 1.51 to 2.08 times the plain library, and VerificationGlue with its generators off took 2.00 times. The next star suggests that a ratio near 1.5 is reachable.
+
+The owner sets the limit from the first published run, as open decision 8 recommends. This design does not pick it. The limit then goes in `test/ColdBuild/budgets.json` as `MaxRatioToPlain`. The `cold-build` job of `ci.yml` runs the plain library and VerificationGlue suites under the JIT on each pull request, with the project files of the comparison, and fails when the ratio is over the limit. The job reports the ratio before a limit is set. It does not run the other frameworks, so it adds about four minutes at today's figures. The budgets that `budgets.json` holds today stay.
+
+## What changes in test/ColdBuild
+
+- The `--frameworks` mode becomes the cold-build part of `--compare`. The build with the generators off stays in the harness's own report and is not on the page, because no user builds that way.
+- The suite text moves from `FrameworkSources` and `TestSources` into `Suites`. `TestSources` keeps the default mode's suite, which still needs `VerifyEquivalent`.
+- TUnit is added.
+- The VerificationGlue suite references the package instead of the assemblies.
+- The measures other than cold build are added, and Native AOT is added.
+
+## Delivery
+
+Each step leaves a page that a reader can regenerate.
+
+1. **Suites as files.** The six suite folders, TUnit, the package reference, the suite checks, and the cold-build measure under the JIT. The page has one measure. The pull request check for suite folders runs.
+2. **The JIT measures.** Restore, build after an edit, size, discovery, the runs, fresh clone to first result, and the failing test under the JIT.
+3. **Native AOT.** The `aot` job, publish, and the failure output from the published binaries.
+4. **Stored results and the page.** The result files, `--page`, the page spec, `comparison.yml` with its schedule and its release call, and the link on the site. `cold-build-frameworks.yml` is removed.
+5. **The budget.** `MaxRatioToPlain` in `budgets.json` and the pull request check, after the owner sets the limit.
+
+## Open questions
+
+- **Open decision 10.** If the owner decides against naming the other frameworks' numbers, the page shows VerificationGlue against the plain library only, and the harness stays public.
+- **`dotnet test`.** Most CI jobs run `dotnet test`, which builds and then runs. The page times the steps one at a time. A row for `dotnet test` from a clean checkout would match a CI job more closely, and it would count the build twice if it were added to the headline.
+- **A second machine.** The published figures come from Linux x64 only. A run on macOS arm64 or Windows x64 would show whether the order of the frameworks holds on other machines.
