@@ -24,8 +24,6 @@ public class NoCounterpartTests
     public void Predicates()
     {
         #region fluentassertions-predicates-after
-        _order.Lines.All(line => line > 0).Should().BeTrue();
-        _order.Lines.Any(line => line > 20).Should().BeTrue();
         foreach (var line in _order.Lines)
         {
             line.Should().BeGreaterThan(0);

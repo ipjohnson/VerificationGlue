@@ -836,6 +836,136 @@ public class FluentCheckSpecs
         Assert.Equal("count 12", check.Detail.Single());
     }
 
+    [VerifyTest]
+    public void OnlyContain_and_Contain_with_a_predicate_pass()
+    {
+        string[] names = ["a", "b"];
+        var lazy = Enumerable.Range(1, 3).Select(number => number);
+
+        names.Should().OnlyContain(name => name.Length == 1).And.Contain(name => name == "b").And.HaveCount(2);
+        lazy.Should().OnlyContain(number => number > 0).And.Contain(number => number == 3);
+    }
+
+    [VerifyTest]
+    public void OnlyContain_gives_the_predicate_and_the_first_item_that_does_not_match()
+    {
+        string[] names = ["a", "bob", "c", "dave"];
+
+        var (failure, line) = FailsWithLine(() => names.Should().OnlyContain(name => name.Length == 1));
+
+        var check = failure.Check!;
+        Assert.Equal("names.Should().OnlyContain(name => name.Length == 1)", check.Text);
+        Assert.Equal(("[\"a\", \"bob\", \"c\", \"dave\"]", "only items matching name => name.Length == 1"), Values(check));
+        Assert.Equal("item at index 1 does not match: \"bob\"", check.Detail.Single());
+        Assert.Equal(
+            "check     names.Should().OnlyContain(name => name.Length == 1)\n" +
+            $"at        FluentCheckSpecs.cs:{line}\n" +
+            "actual    names = [\"a\", \"bob\", \"c\", \"dave\"]\n" +
+            "expected  only items matching name => name.Length == 1\n" +
+            "detail    item at index 1 does not match: \"bob\"",
+            failure.Message);
+    }
+
+    [VerifyTest]
+    public void Contain_with_a_predicate_gives_the_predicate_and_the_items()
+    {
+        string[] names = ["a", "b"];
+
+        var check = Fails(() => names.Should().Contain(name => name.StartsWith("z")));
+
+        Assert.Equal("names.Should().Contain(name => name.StartsWith(\"z\"))", check.Text);
+        Assert.Equal(("[\"a\", \"b\"]", "an item matching name => name.StartsWith(\"z\")"), Values(check));
+        Assert.Empty(check.Detail);
+    }
+
+    [VerifyTest]
+    public void OnlyContain_and_Contain_with_a_predicate_fail_on_null_and_empty()
+    {
+        List<string>? none = null;
+        List<string> empty = [];
+
+        var only = Fails(() => none.Should().OnlyContain(name => name.Length == 1));
+        var any = Fails(() => none.Should().Contain(name => name.Length == 1));
+        var onlyEmpty = Fails(() => empty.Should().OnlyContain(name => name.Length == 1));
+        var anyEmpty = Fails(() => empty.Should().Contain(name => name.Length == 1));
+
+        Assert.Equal(("null", "only items matching name => name.Length == 1"), Values(only));
+        Assert.Equal(("null", "an item matching name => name.Length == 1"), Values(any));
+        Assert.Equal(("[]", "only items matching name => name.Length == 1"), Values(onlyEmpty));
+        Assert.Equal(("[]", "an item matching name => name.Length == 1"), Values(anyEmpty));
+        Assert.All([only, any, onlyEmpty, anyEmpty], check => Assert.Empty(check.Detail));
+    }
+
+    [VerifyTest]
+    public void A_predicate_shows_the_names_of_the_locals_it_captures()
+    {
+        List<int> prices = [3, 12, 5];
+        var limit = 10;
+
+        var check = Fails(() => prices.Should().OnlyContain(price => price <= limit));
+
+        Assert.Equal("prices.Should().OnlyContain(price => price <= limit)", check.Text);
+        Assert.Equal("item at index 1 does not match: 12", check.Detail.Single());
+    }
+
+    [VerifyTest]
+    public void Contain_with_an_item_and_Contain_with_a_predicate_bind_apart()
+    {
+        string[] names = ["a", "b"];
+        List<object> things = ["a", 1];
+        Func<object, bool> isText = thing => thing is string;
+
+        names.Should().Contain("a");
+        things.Should().Contain(thing => thing is int).And.Contain(isText).And.Contain("a");
+
+        Assert.Equal("contains \"z\"", Fails(() => names.Should().Contain("z")).Expected);
+        Assert.Equal("contains \"z\"", Fails(() => names.Should().Contain("z", "the reason {0}", 1)).Expected);
+        Assert.Equal("an item matching isText", Fails(() => new List<object> { 1 }.Should().Contain(isText)).Expected);
+    }
+
+    [VerifyTest]
+    public void A_reason_after_a_predicate_binds_to_because_and_is_not_formatted()
+    {
+        string[] names = ["a", "bob"];
+
+        var any = Fails(() => names.Should().Contain(name => name == "z", "z is a {0}"));
+        var only = Fails(() => names.Should().OnlyContain(name => name.Length == 1, "names are short"));
+
+        Assert.Equal(("names.Should().Contain(name => name == \"z\")", "z is a {0}"), (any.Text, any.Because));
+        Assert.Equal(("names.Should().OnlyContain(name => name.Length == 1)", "names are short"), (only.Text, only.Because));
+    }
+
+    [VerifyTest]
+    public void OnlyContain_and_Contain_reject_a_null_predicate()
+    {
+        string[] names = ["a"];
+
+        Assert.Throws<ArgumentNullException>("predicate", () => names.Should().OnlyContain(null!));
+        Assert.Throws<ArgumentNullException>("predicate", () => names.Should().Contain((Func<string, bool>)null!));
+    }
+
+    [VerifyTest]
+    public void A_failed_predicate_check_in_a_scope_continues_the_chain()
+    {
+        string[] names = ["a", "bob"];
+
+        var failures = Recorded(() => names.Should().OnlyContain(name => name.Length == 1).And.Contain(name => name == "z").And.HaveCount(2));
+
+        Assert.Equal(
+            ["names.Should().OnlyContain(name => name.Length == 1)", "names.Should().Contain(name => name == \"z\")"],
+            failures.Select(failure => failure.Check!.Text));
+    }
+
+    [VerifyTest]
+    public void A_passing_predicate_check_allocates_nothing()
+    {
+        Assert.Equal(0, Allocated(static () =>
+        {
+            Letters.Should().OnlyContain(static name => name.Length == 1).And.Contain(static name => name == "b");
+            Numbers.Should().OnlyContain(static number => number > 0).And.Contain(static number => number == 3);
+        }));
+    }
+
     // Dictionaries.
 
     [VerifyTest]
@@ -1158,6 +1288,10 @@ public class FluentCheckSpecs
         Assert.IsType<ObjectShould<char>>(ShouldExtensions.Should('a'));
         "x".Should().StartWith("x");
     }
+
+    private static readonly string[] Letters = ["a", "b"];
+
+    private static readonly List<int> Numbers = [1, 2, 3];
 
     private static (string? Actual, string? Expected) Values(CheckFailure check) => (check.Actual, check.Expected);
 

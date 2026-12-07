@@ -9,6 +9,7 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Threading;
 
 namespace ColdBuild;
 
@@ -28,7 +29,8 @@ namespace ColdBuild;
 /// <c>--packages</c> (the folder of the packed VerificationGlue packages) and <c>--check</c>, which takes no value.
 /// <c>--compare</c>, which takes no value, runs <see cref="ComparisonRun"/> in their place, with <c>--tests</c>,
 /// <c>--assemblies</c>, <c>--packages</c>, <c>--output</c> (artifacts/comparison) and <c>--repeat</c>, which sets the
-/// runs of every measure in place of <see cref="ComparisonRun.DefaultRuns"/>.
+/// runs of every measure in place of <see cref="ComparisonRun.DefaultRuns"/>. <c>--jit</c> or <c>--aot</c>, which
+/// take no value, run one half of <c>--compare</c>, and it runs both without them.
 /// </remarks>
 public static class Program
 {
@@ -71,7 +73,7 @@ public static class Program
 
         if (options.Compare)
         {
-            return ComparisonRun.Run(new SuiteSize(options.Tests, options.Assemblies), options.Packages, options.CompareRuns, output, work);
+            return ComparisonRun.Run(new SuiteSize(options.Tests, options.Assemblies), options.Packages, options.CompareRuns, options.CompareModes, output, work);
         }
 
         var projects = new List<string>();
@@ -248,9 +250,15 @@ public static class Program
     internal static string Describe() =>
         $"Machine: {RuntimeInformation.OSDescription.Trim()}, {RuntimeInformation.OSArchitecture}, {System.Environment.ProcessorCount} logical processors, .NET SDK {Capture("dotnet", "--version").Trim()}.";
 
-    internal static void Dotnet(params string[] args)
+    internal static void Dotnet(params string[] args) => RunWithin(Timeout.InfiniteTimeSpan, "dotnet", args);
+
+    /// <summary>
+    /// Runs <paramref name="fileName"/> and fails when it exits with a code other than 0. Returns false when it runs
+    /// longer than <paramref name="limit"/>, after it stops the process and every process it started.
+    /// </summary>
+    public static bool RunWithin(TimeSpan limit, string fileName, params string[] args)
     {
-        var info = new ProcessStartInfo("dotnet") { RedirectStandardOutput = true, RedirectStandardError = true };
+        var info = new ProcessStartInfo(fileName) { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in args)
         {
             info.ArgumentList.Add(arg);
@@ -258,12 +266,18 @@ public static class Program
 
         using var process = Process.Start(info)!;
         var stdout = process.StandardOutput.ReadToEndAsync();
-        var stderr = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        if (process.ExitCode != 0)
+        var stderr = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(limit))
         {
-            throw new InvalidOperationException($"dotnet {string.Join(' ', args)} exited with {process.ExitCode}.\n{stdout.Result}\n{stderr}");
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            return false;
         }
+
+        process.WaitForExit();
+        return process.ExitCode == 0
+            ? true
+            : throw new InvalidOperationException($"{fileName} {string.Join(' ', args)} exited with {process.ExitCode}.\n{stdout.Result}\n{stderr.Result}");
     }
 
     internal static string Capture(string fileName, params string[] args)
@@ -275,8 +289,14 @@ public static class Program
         return text;
     }
 
-    private sealed record Options(int Tests, int CallsPerTest, int Assemblies, int Repeat, string Output, string? Budget, bool Writers, bool Frameworks)
+    public sealed record Options(int Tests, int CallsPerTest, int Assemblies, int Repeat, string Output, string? Budget, bool Writers, bool Frameworks)
     {
+        /// <summary>The modes that <c>--jit</c> and <c>--aot</c> name.</summary>
+        public IReadOnlyList<CompareMode> Modes { get; init; } = [];
+
+        /// <summary>The modes of <c>--compare</c>: those of <c>--jit</c> and <c>--aot</c>, or both when neither is given.</summary>
+        public IReadOnlyList<CompareMode> CompareModes => Modes.Count == 0 ? Enum.GetValues<CompareMode>() : Modes.Distinct().Order().ToArray();
+
         public bool Suites { get; init; }
 
         public bool Check { get; init; }
@@ -294,6 +314,13 @@ public static class Program
             var outputGiven = false;
             for (var index = 0; index < args.Length; index += 2)
             {
+                if (args[index] is "--jit" or "--aot")
+                {
+                    options = options with { Modes = [.. options.Modes, args[index] == "--jit" ? CompareMode.Jit : CompareMode.Aot] };
+                    index--;
+                    continue;
+                }
+
                 if (args[index] is "--writers" or "--frameworks" or "--suites" or "--compare" or "--check")
                 {
                     options = args[index] switch
@@ -340,6 +367,11 @@ public static class Program
             if (options.Compare && !outputGiven)
             {
                 options = options with { Output = Path.Combine("artifacts", "comparison") };
+            }
+
+            if (options.Modes.Count > 0 && !options.Compare)
+            {
+                throw new ArgumentException("--jit and --aot choose the halves of --compare.");
             }
 
             return options.Check && !options.Suites ? throw new ArgumentException("--check checks the suites of --suites.") : options;

@@ -34,4 +34,25 @@ public partial class OrderTests
         order.Total.Should().Be(0);
     }
     #endregion
+
+    #region record-only-contain
+    [VerifyTest]
+    public void A_refund_leaves_every_total_round(OrderService orders, [Mock] IClock clock)
+    {
+        clock.Now.Returns(Nine);
+        List<Order> placed = [];
+        foreach (var price in new[] { 10, 20, 30 })
+        {
+            var cart = new Cart();
+            cart.Prices.Add(price);
+            placed.Add(orders.Create(cart));
+        }
+
+        orders.ApplyDiscount(placed[1], 0.1m);
+        orders.RefundDiscount(placed[1]);
+
+        var totals = placed.Select(order => order.Total).ToList();
+        totals.Should().OnlyContain(total => total % 10 == 0, "a refund restores the total");
+    }
+    #endregion
 }

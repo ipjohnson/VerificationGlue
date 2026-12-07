@@ -52,6 +52,7 @@ public static class Gallery
         ("fluent-type", FluentMessages.OfType),
         ("fluent-equal", FluentMessages.Sequence),
         ("fluent-key", FluentMessages.Key),
+        ("fluent-only-contain", FluentMessages.Predicate),
         ("fluent-throw", FluentMessages.Thrown),
         ("fluent-with-message", FluentMessages.Message),
         ("check-fluent-scope", FluentMessages.Scope),

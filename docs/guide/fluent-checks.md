@@ -111,8 +111,8 @@ detail    differs by 0.005
 | A nullable number | `BeNull`, `NotBeNull`, `HaveValue`, `NotHaveValue` |
 | A type that implements `IComparable<T>`, such as `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly`, `TimeOnly`, `Guid` or `Version`, and each value type as nullable | The calls for any type, and `BeGreaterThan`, `BeGreaterThanOrEqualTo`, `BeLessThan`, `BeLessThanOrEqualTo`, `BeInRange` |
 | `string` | `Be`, `NotBe`, `BeNull`, `NotBeNull`, `BeEmpty`, `NotBeEmpty`, `BeNullOrEmpty`, `NotBeNullOrEmpty`, `BeNullOrWhiteSpace`, `NotBeNullOrWhiteSpace`, `StartWith`, `EndWith`, `Contain`, `NotContain`, `HaveLength` |
-| `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain`, `NotContain`, `ContainSingle`, `Equal`, `BeNull`, `NotBeNull` |
-| `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls, and `ContainKey`, `NotContainKey` |
+| `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain`, `NotContain`, `ContainSingle`, `Equal`, `BeNull`, `NotBeNull`, `OnlyContain(predicate)`, `Contain(predicate)` |
+| `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls but `OnlyContain` and `Contain(predicate)`, and `ContainKey`, `NotContainKey` |
 | `Action` | `Throw<T>`, `ThrowExactly<T>`, `NotThrow` |
 | `Func<Task>` | `ThrowAsync<T>`, `ThrowExactlyAsync<T>`, `NotThrowAsync` |
 | The result of a `Throw` call | `WithMessage`, `WithInnerException<T>`, `Which` |
@@ -245,6 +245,28 @@ detail    first difference at index 1: 20 in actual, 25 in expected
 ```
 <!-- endMessage -->
 
+`OnlyContain` checks that the collection has items and that every item matches a predicate. `Contain` with a predicate checks that one item matches. Each failure shows the predicate's source text, as you wrote it. `OnlyContain` adds the index and value of the first item that does not match:
+
+<!-- snippet: message-fluent-only-contain -->
+<a id='snippet-message-fluent-only-contain'></a>
+```cs
+order.Lines.Should().OnlyContain(line => line < 15);
+```
+<sup><a href='/samples/Messages/FluentMessages.cs#L123-L125' title='Snippet source file'>snippet source</a> | <a href='#snippet-message-fluent-only-contain' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- message: fluent-only-contain -->
+```text
+check     order.Lines.Should().OnlyContain(line => line < 15)
+at        FluentMessages.cs:124
+actual    order.Lines = [10, 20]
+expected  only items matching line => line < 15
+detail    item at index 1 does not match: 20
+```
+<!-- endMessage -->
+
+The failure of `Contain` with a predicate shows the items, up to 10. A null collection fails both checks, and so does an empty one. These two checks take `because` but no `becauseArgs`, because their third parameter takes the predicate's text. Write the reason as an interpolated string, such as `$"order {order.Id} has no free line"`.
+
 `Equal` on a dictionary compares the entries in any order, and its failure gives the first key that differs. `ContainKey` uses the dictionary's own comparer, and its failure shows the keys the dictionary holds:
 
 <!-- snippet: message-fluent-key -->
@@ -329,4 +351,4 @@ Inside a `VerifyScope`, a failed fluent check records its failure and the test g
 
 ## What the checks do not cover yet
 
-`BeEquivalentTo`, the checks that take a predicate such as `Match` and `OnlyContain`, and the checks of dates, order, events, XML and JSON are not in the first set. [Not in the first set](../design/fluent-checks.md#not-in-the-first-set) gives the reason for each. Until they come, use `VerifyEquivalent`, a `foreach` with a check for each item, or `Should().BeTrue()` on the condition.
+`BeEquivalentTo`, the predicate checks `Match`, `AllSatisfy` and `Satisfy`, and the checks of dates, order, events, XML and JSON are not in the first set. [Not in the first set](../design/fluent-checks.md#not-in-the-first-set) gives the reason for each. Until they come, use `VerifyEquivalent`, a `foreach` with a check for each item, or `Should().BeTrue()` on the condition.

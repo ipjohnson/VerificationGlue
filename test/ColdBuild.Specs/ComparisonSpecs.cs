@@ -10,8 +10,16 @@ public class ComparisonSpecs
     public void Each_measure_has_the_runs_of_the_design()
     {
         Assert.Equal(
-            [(Measure.Restore, 3), (Measure.ColdBuild, 3), (Measure.EditBuild, 5), (Measure.Discovery, 10), (Measure.Run, 10), (Measure.OneTest, 10)],
+            [(Measure.Restore, 3), (Measure.ColdBuild, 3), (Measure.EditBuild, 5), (Measure.Publish, 3), (Measure.Discovery, 10), (Measure.Run, 10), (Measure.OneTest, 10)],
             Enum.GetValues<Measure>().Select(measure => (measure, ComparisonRun.DefaultRuns[measure])));
+        Assert.Equal(TimeSpan.FromMinutes(30), ComparisonRun.PublishLimit);
+    }
+
+    [VerifyTest]
+    public void Publish_is_a_measure_under_native_aot_only()
+    {
+        Assert.Equal([Measure.Restore, Measure.ColdBuild, Measure.EditBuild, Measure.Discovery, Measure.Run, Measure.OneTest], ComparisonReport.MeasuresOf(CompareMode.Jit));
+        Assert.Equal(Enum.GetValues<Measure>(), ComparisonReport.MeasuresOf(CompareMode.Aot));
     }
 
     [VerifyTest]
@@ -118,43 +126,90 @@ public class ComparisonSpecs
     {
         var report = Report();
 
-        Assert.Equal(11, report.Median("Plain", Measure.ColdBuild));
-        Assert.Equal(25, report.Median("XunitV3", Measure.ColdBuild));
-        Assert.Equal(1.5, report.Median("XunitV3", Measure.EditBuild));
-        Assert.Null(report.Median("Plain", Measure.Discovery));
-        Assert.Equal(2.27, report.ColdBuildRatioToPlain("XunitV3"));
+        Assert.Equal(11, report.Median("Plain", CompareMode.Jit, Measure.ColdBuild));
+        Assert.Equal(25, report.Median("XunitV3", CompareMode.Jit, Measure.ColdBuild));
+        Assert.Equal(1.5, report.Median("XunitV3", CompareMode.Jit, Measure.EditBuild));
+        Assert.Null(report.Median("Plain", CompareMode.Jit, Measure.Discovery));
+        Assert.Equal(2.27, report.ColdBuildRatioToPlain("XunitV3", CompareMode.Jit));
+        Assert.Equal(3_000_000, report.OutputBytes("XunitV3", CompareMode.Jit));
         var markdown = report.ToMarkdown();
-        Assert.Contains("| Suite | Restore | Cold build | Build after an edit to one test | Discovery | Run of the whole suite | Run of one test by ID | Cold build, ratio to plain |\n|---|---:|---:|---:|---:|---:|---:|---:|\n", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Plain library | 2.00 | 11.00 | 1.00 | no runner | no runner | no runner | 1.00 |\n", markdown, StringComparison.Ordinal);
-        Assert.Contains("| xunit v3 | 3.00 | 25.00 | 1.50 | 0.40 | 0.90 | 0.30 | 2.27 |\n", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Build after an edit to one test | 2 |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| xunit v3 | Microsoft.Testing.Platform 2.0.2, xunit.v3.mtp-v2 4.0.4 | `-list tests` | `-method Checks0.OrderTests16.Test166` | `abcdef1` |\n", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Plain library |  |  |  | `abcdef1` |\n", markdown, StringComparison.Ordinal);
-        Assert.Contains("1,000 tests with 10 checks each, in 102 classes and 3 assemblies", markdown, StringComparison.Ordinal);
-        Assert.Contains("Commit: `0123456`. Date: 2026-12-07.", markdown, StringComparison.Ordinal);
+        var jit = markdown[..markdown.IndexOf("## Test frameworks under Native AOT", StringComparison.Ordinal)];
+        Assert.StartsWith("## Test frameworks under the JIT\n\n", jit, StringComparison.Ordinal);
+        Assert.Contains("| Suite | Restore | Cold build | Build after an edit to one test | Size of the output (MB) | Discovery | Run of the whole suite | Run of one test by ID | Cold build, ratio to plain |\n|---|---:|---:|---:|---:|---:|---:|---:|---:|\n", jit, StringComparison.Ordinal);
+        Assert.Contains("| Plain library | 2.00 | 11.00 | 1.00 | 0.10 | no runner | no runner | no runner | 1.00 |\n", jit, StringComparison.Ordinal);
+        Assert.Contains("| xunit v3 | 3.00 | 25.00 | 1.50 | 3.00 | 0.40 | 0.90 | 0.30 | 2.27 |\n", jit, StringComparison.Ordinal);
+        Assert.Contains("| Build after an edit to one test | 2 |", jit, StringComparison.Ordinal);
+        Assert.Contains("| Size of the output (MB) | 1 | `bin/Release/net10.0` of each assembly", jit, StringComparison.Ordinal);
+        Assert.DoesNotContain("| Publish |", jit, StringComparison.Ordinal);
+        Assert.Contains("| xunit v3 | Microsoft.Testing.Platform 2.0.2, xunit.v3.mtp-v2 4.0.4 | `-list tests` | `-method Checks0.OrderTests16.Test166` | `abcdef1` |\n", jit, StringComparison.Ordinal);
+        Assert.Contains("| Plain library |  |  |  | `abcdef1` |\n", jit, StringComparison.Ordinal);
+        Assert.Contains("1,000 tests with 10 checks each, in 102 classes and 3 assemblies", jit, StringComparison.Ordinal);
+        Assert.EndsWith("Commit: `0123456`. Date: 2026-12-07.\n", markdown, StringComparison.Ordinal);
     }
 
     [VerifyTest]
-    public void The_results_file_holds_the_settings_the_machine_and_each_run_of_each_measure()
+    public void The_native_aot_table_has_the_publish_the_published_size_and_the_reason_a_framework_is_not_supported()
+    {
+        var markdown = Report().ToMarkdown();
+
+        var aot = markdown[markdown.IndexOf("## Test frameworks under Native AOT", StringComparison.Ordinal)..];
+        Assert.Contains("Each suite builds and publishes for `linux-x64`, and discovery and the runs call the published binary.", aot, StringComparison.Ordinal);
+        Assert.Contains("| Suite | Restore | Cold build | Build after an edit to one test | Publish | Size of the output (MB) | Discovery | Run of the whole suite | Run of one test by ID | Cold build, ratio to plain |\n", aot, StringComparison.Ordinal);
+        Assert.Contains("| Plain library | 3.00 | 20.00 | 2.00 | no runner | no runner | no runner | no runner | no runner | 1.00 |\n", aot, StringComparison.Ordinal);
+        Assert.Contains("| xunit v3 | 4.00 | 40.00 | 3.00 | 61.00 | 12.50 | 0.10 | 0.20 | 0.05 | 2.00 |\n", aot, StringComparison.Ordinal);
+        Assert.Contains("| NUnit | not supported | not supported | not supported | not supported | not supported | not supported | not supported | not supported |  |\n", aot, StringComparison.Ordinal);
+        Assert.Contains("| MSTest | 4.00 | 30.00 | 3.00 | over 30 min | no binary | no binary | no binary | no binary | 1.50 |\n", aot, StringComparison.Ordinal);
+        Assert.Contains("\nNUnit is not supported under Native AOT. NUnit has no Native AOT mode.\n", aot, StringComparison.Ordinal);
+        Assert.Contains("| Publish | 3 | `dotnet publish -c Release -r <runtime> --no-build --disable-build-servers` of each assembly after the cold build, with its native code and publish folder deleted, summed. A publish over 30 minutes stops and is not repeated |\n", aot, StringComparison.Ordinal);
+        Assert.Contains("| Discovery | 1 | The published binary with the arguments of the suite's `ListTests.txt`", aot, StringComparison.Ordinal);
+        Assert.Contains("| xunit v3 | Microsoft.Testing.Platform 2.0.2, xunit.v3.aot.mtp-v2 4.0.4 |", aot, StringComparison.Ordinal);
+        Assert.Contains("| NUnit |  | `--list-tests` |", aot, StringComparison.Ordinal);
+    }
+
+    [VerifyTest]
+    public void The_results_file_holds_the_settings_the_machine_and_each_run_of_each_measure_in_each_mode()
     {
         using var document = JsonDocument.Parse(Report().ToJson());
         var root = document.RootElement;
 
         Assert.Equal(1, root.GetProperty("SchemaVersion").GetInt32());
         Assert.Equal("2026-12-07", root.GetProperty("Date").GetString());
-        Assert.Equal("jit", root.GetProperty("Mode").GetString());
+        Assert.Equal(["jit", "aot"], root.GetProperty("Modes").EnumerateArray().Select(mode => mode.GetString()));
+        Assert.Equal("linux-x64", root.GetProperty("RuntimeIdentifier").GetString());
         Assert.Equal(1_000, root.GetProperty("Settings").GetProperty("Tests").GetInt32());
         Assert.Equal(2, root.GetProperty("Settings").GetProperty("Runs").GetProperty("EditBuild").GetInt32());
+        Assert.Equal(3, root.GetProperty("Settings").GetProperty("Runs").GetProperty("Publish").GetInt32());
+        Assert.Equal(30, root.GetProperty("Settings").GetProperty("PublishLimitMinutes").GetDouble());
         Assert.Equal("10.0.403", root.GetProperty("Machine").GetProperty("Sdk").GetString());
+        Assert.Equal(["Plain", "XunitV3", "NUnit", "MSTest"], root.GetProperty("Suites").EnumerateArray().Select(suite => suite.GetProperty("Suite").GetString()));
         var plain = root.GetProperty("Suites")[0];
         Assert.Equal("Plain library", plain.GetProperty("Name").GetString());
-        Assert.Equal(["Restore", "ColdBuild", "EditBuild"], plain.GetProperty("Measures").EnumerateArray().Select(measure => measure.GetProperty("Measure").GetString()));
+        Assert.Equal(["Restore", "ColdBuild", "EditBuild"], plain.GetProperty("Modes")[0].GetProperty("Measures").EnumerateArray().Select(measure => measure.GetProperty("Measure").GetString()));
         var xunit = root.GetProperty("Suites")[1];
-        Assert.Equal(2.27, xunit.GetProperty("ColdBuildRatioToPlain").GetDouble());
-        var coldBuild = xunit.GetProperty("Measures")[1];
+        var xunitJit = xunit.GetProperty("Modes")[0];
+        Assert.Equal("jit", xunitJit.GetProperty("Mode").GetString());
+        Assert.Equal(2.27, xunitJit.GetProperty("ColdBuildRatioToPlain").GetDouble());
+        var coldBuild = xunitJit.GetProperty("Measures")[1];
         Assert.Equal(25, coldBuild.GetProperty("MedianSeconds").GetDouble());
         Assert.Equal([12.0, 13.0], coldBuild.GetProperty("Runs")[1].GetProperty("Seconds").EnumerateArray().Select(value => value.GetDouble()));
         Assert.Equal(25, coldBuild.GetProperty("Runs")[1].GetProperty("TotalSeconds").GetDouble());
+        var xunitAot = xunit.GetProperty("Modes")[1];
+        Assert.Equal("aot", xunitAot.GetProperty("Mode").GetString());
+        Assert.Equal(12_500_000, xunitAot.GetProperty("OutputBytes").GetProperty("TotalBytes").GetInt64());
+        Assert.Equal("4.0.4", xunitAot.GetProperty("Packages").GetProperty("xunit.v3.aot.mtp-v2").GetString());
+        Assert.Equal(
+            ["Restore", "ColdBuild", "EditBuild", "Publish", "Discovery", "Run", "OneTest"],
+            xunitAot.GetProperty("Measures").EnumerateArray().Select(measure => measure.GetProperty("Measure").GetString()));
+        var nunitAot = root.GetProperty("Suites")[2].GetProperty("Modes")[0];
+        Assert.Equal("aot", nunitAot.GetProperty("Mode").GetString());
+        Assert.Equal("NUnit has no Native AOT mode.", nunitAot.GetProperty("NoNativeAot").GetString());
+        Assert.Equal(0, nunitAot.GetProperty("Measures").GetArrayLength());
+        var mstestAot = root.GetProperty("Suites")[3].GetProperty("Modes")[0];
+        var mstestPublish = mstestAot.GetProperty("Measures")[3];
+        Assert.Equal("Publish", mstestPublish.GetProperty("Measure").GetString());
+        Assert.True(mstestPublish.GetProperty("Stopped").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, mstestPublish.GetProperty("MedianSeconds").ValueKind);
+        Assert.Equal(JsonValueKind.Null, mstestAot.GetProperty("OutputBytes").ValueKind);
     }
 
     private static ComparisonReport Report()
@@ -164,34 +219,62 @@ public class ComparisonSpecs
             [Measure.Restore] = 1,
             [Measure.ColdBuild] = 3,
             [Measure.EditBuild] = 2,
+            [Measure.Publish] = 3,
             [Measure.Discovery] = 1,
             [Measure.Run] = 1,
             [Measure.OneTest] = 1,
         };
+        const CompareMode Jit = CompareMode.Jit;
+        const CompareMode Aot = CompareMode.Aot;
         MeasureRun[] measured =
         [
-            new("Plain", Measure.Restore, 1, [1, 1]),
-            new("Plain", Measure.ColdBuild, 1, [5, 5]),
-            new("Plain", Measure.ColdBuild, 2, [6, 5]),
-            new("Plain", Measure.ColdBuild, 3, [6, 6]),
-            new("Plain", Measure.EditBuild, 1, [1]),
-            new("Plain", Measure.EditBuild, 2, [1]),
-            new("XunitV3", Measure.Restore, 1, [1, 2]),
-            new("XunitV3", Measure.ColdBuild, 1, [30, 30]),
-            new("XunitV3", Measure.ColdBuild, 2, [12, 13]),
-            new("XunitV3", Measure.ColdBuild, 3, [10, 10]),
-            new("XunitV3", Measure.EditBuild, 1, [1]),
-            new("XunitV3", Measure.EditBuild, 2, [2]),
-            new("XunitV3", Measure.Discovery, 1, [0.2, 0.2]),
-            new("XunitV3", Measure.Run, 1, [0.5, 0.4]),
-            new("XunitV3", Measure.OneTest, 1, [0.3]),
+            new("Plain", Jit, Measure.Restore, 1, [1, 1]),
+            new("Plain", Jit, Measure.ColdBuild, 1, [5, 5]),
+            new("Plain", Jit, Measure.ColdBuild, 2, [6, 5]),
+            new("Plain", Jit, Measure.ColdBuild, 3, [6, 6]),
+            new("Plain", Jit, Measure.EditBuild, 1, [1]),
+            new("Plain", Jit, Measure.EditBuild, 2, [1]),
+            new("XunitV3", Jit, Measure.Restore, 1, [1, 2]),
+            new("XunitV3", Jit, Measure.ColdBuild, 1, [30, 30]),
+            new("XunitV3", Jit, Measure.ColdBuild, 2, [12, 13]),
+            new("XunitV3", Jit, Measure.ColdBuild, 3, [10, 10]),
+            new("XunitV3", Jit, Measure.EditBuild, 1, [1]),
+            new("XunitV3", Jit, Measure.EditBuild, 2, [2]),
+            new("XunitV3", Jit, Measure.Discovery, 1, [0.2, 0.2]),
+            new("XunitV3", Jit, Measure.Run, 1, [0.5, 0.4]),
+            new("XunitV3", Jit, Measure.OneTest, 1, [0.3]),
+            new("Plain", Aot, Measure.Restore, 1, [1, 2]),
+            new("Plain", Aot, Measure.ColdBuild, 1, [10, 10]),
+            new("Plain", Aot, Measure.EditBuild, 1, [2]),
+            new("XunitV3", Aot, Measure.Restore, 1, [2, 2]),
+            new("XunitV3", Aot, Measure.ColdBuild, 1, [20, 20]),
+            new("XunitV3", Aot, Measure.EditBuild, 1, [3]),
+            new("XunitV3", Aot, Measure.Publish, 1, [30, 31]),
+            new("XunitV3", Aot, Measure.Discovery, 1, [0.05, 0.05]),
+            new("XunitV3", Aot, Measure.Run, 1, [0.1, 0.1]),
+            new("XunitV3", Aot, Measure.OneTest, 1, [0.05]),
+            new("MSTest", Aot, Measure.Restore, 1, [2, 2]),
+            new("MSTest", Aot, Measure.ColdBuild, 1, [15, 15]),
+            new("MSTest", Aot, Measure.EditBuild, 1, [3]),
         ];
+        var xunitPackages = new SortedDictionary<string, string>(StringComparer.Ordinal) { ["xunit.v3.mtp-v2"] = "4.0.4", ["Microsoft.Testing.Platform"] = "2.0.2" };
+        var xunitAotPackages = new SortedDictionary<string, string>(StringComparer.Ordinal) { ["xunit.v3.aot.mtp-v2"] = "4.0.4", ["Microsoft.Testing.Platform"] = "2.0.2" };
         SuiteRecord[] suites =
         [
-            new("Plain", new Dictionary<string, string>(), "abcdef1234", [], []),
-            new("XunitV3", new SortedDictionary<string, string>(StringComparer.Ordinal) { ["xunit.v3.mtp-v2"] = "4.0.4", ["Microsoft.Testing.Platform"] = "2.0.2" }, "abcdef1234", ["-list", "tests"], ["-method", "Checks0.OrderTests16.Test166"]),
+            new("Plain", Jit, new Dictionary<string, string>(), "abcdef1234", [], []),
+            new("XunitV3", Jit, xunitPackages, "abcdef1234", ["-list", "tests"], ["-method", "Checks0.OrderTests16.Test166"]),
+            new("Plain", Aot, new Dictionary<string, string>(), "abcdef1234", [], []),
+            new("XunitV3", Aot, xunitAotPackages, "abcdef1234", ["-list", "tests"], ["-method", "Checks0.OrderTests16.Test166"]),
+            new("NUnit", Aot, new Dictionary<string, string>(), "abcdef1234", ["--list-tests"], ["--filter-uid", "Checks0.OrderTests16.Test166"]) { NoNativeAot = "NUnit has no Native AOT mode." },
+            new("MSTest", Aot, new Dictionary<string, string>(), "abcdef1234", ["--list-tests"], ["--filter-uid", "Checks0.OrderTests16.Test166"]),
+        ];
+        OutputSize[] sizes =
+        [
+            new("Plain", Jit, [50_000, 50_000]),
+            new("XunitV3", Jit, [1_500_000, 1_500_000]),
+            new("XunitV3", Aot, [6_000_000, 6_500_000]),
         ];
         var machine = new ComparisonMachine("Ubuntu 24.04", "X64", "AMD EPYC", 4, 16L * 1024 * 1024 * 1024, "10.0.403");
-        return new ComparisonReport(new SuiteSize(1_000, 3), runs, measured, suites, machine, "0123456", new DateOnly(2026, 12, 7));
+        return new ComparisonReport(new SuiteSize(1_000, 3), runs, measured, suites, sizes, [new("MSTest", Aot, Measure.Publish)], "linux-x64", machine, "0123456", new DateOnly(2026, 12, 7));
     }
 }
