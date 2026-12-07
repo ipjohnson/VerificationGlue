@@ -18,8 +18,14 @@ internal static class LifecycleFixture
     private static string Configuration { get; } =
         typeof(LifecycleFixture).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(attribute => attribute.Key == "VerificationGlue.Configuration").Value!;
 
-    /// <summary>Runs the tests that <paramref name="filter"/> selects, with <c>VG_INJECT</c> set to <paramref name="inject"/>.</summary>
-    public static FixtureRun Run(string inject, string filter)
+    /// <summary>
+    /// Runs the tests that <paramref name="filter"/> selects, with <c>VG_INJECT</c> set to <paramref name="inject"/>.
+    /// With <paramref name="reportTrx"/> false the run writes no TRX and <see cref="FixtureRun.Results"/> is empty.
+    /// A run that SIGINT cancels needs that: with <c>--report-trx</c>, Microsoft.Testing.Platform 2.5.3 runs the test
+    /// host under a controller process, and the controller fails fast with exit code 134 when the cancelled test
+    /// host resets the TRX pipe. The MTP 3 previews read the reset as a disconnect.
+    /// </summary>
+    public static FixtureRun Run(string inject, string filter, bool reportTrx = true)
     {
         var output = Built.Value;
         var directory = Directory.CreateTempSubdirectory("vg-lifecycle-");
@@ -27,11 +33,12 @@ internal static class LifecycleFixture
         {
             var log = Path.Combine(directory.FullName, "fixture.log");
             var executable = Path.Combine(output, OperatingSystem.IsWindows() ? "Hardening.Lifecycle.Fixture.exe" : "Hardening.Lifecycle.Fixture");
+            string[] trxArguments = reportTrx ? ["--report-trx", "--report-trx-filename", "fixture.trx"] : [];
             var (exitCode, text) = Process(
                 executable,
                 output,
                 new Dictionary<string, string> { ["VG_FIXTURE_LOG"] = log, ["VG_INJECT"] = inject },
-                "--vg-filter", filter, "--report-trx", "--report-trx-filename", "fixture.trx", "--results-directory", directory.FullName);
+                ["--vg-filter", filter, .. trxArguments, "--results-directory", directory.FullName]);
             var trx = Path.Combine(directory.FullName, "fixture.trx");
             return new FixtureRun(
                 exitCode,

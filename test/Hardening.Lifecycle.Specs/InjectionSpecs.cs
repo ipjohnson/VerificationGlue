@@ -240,25 +240,25 @@ public class InjectionSpecs
         {
             foreach (var @case in Boundaries)
             {
-                runs.Add("cancellation " + @case.Name, Start(@case.Inject.Replace(";", ":cancellation;") + ":cancellation", @case.Filter));
+                runs.Add("cancellation " + @case.Name, Start(@case.Inject.Replace(";", ":cancellation;") + ":cancellation", @case.Filter, reportTrx: false));
             }
 
             foreach (var @case in CancelledCleanupCases)
             {
                 runs.Add(
                     CancelledCleanup + " " + @case.Class,
-                    Start("test:body:cancellation;test:middleware-exit:exception;test:disposal:exception;class:disposal:exception;assembly:disposal:exception", @case.Filter));
+                    Start("test:body:cancellation;test:middleware-exit:exception;test:disposal:exception;class:disposal:exception;assembly:disposal:exception", @case.Filter, reportTrx: false));
             }
         }
 
         return runs;
 
-        Task<FixtureRun> Start(string inject, string filter) => Task.Run(async () =>
+        Task<FixtureRun> Start(string inject, string filter, bool reportTrx = true) => Task.Run(async () =>
         {
             await gate.WaitAsync();
             try
             {
-                return LifecycleFixture.Run(inject, filter);
+                return LifecycleFixture.Run(inject, filter, reportTrx);
             }
             finally
             {
