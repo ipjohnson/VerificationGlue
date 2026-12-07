@@ -263,6 +263,28 @@ public class ShapeComparisonSpecs
         Assert.True(problems.Count == 0, $"{directory}:\n" + string.Join("\n", problems));
     }
 
+    /// <summary>
+    /// Each project in samples and test that has a source file with <c>[VerifyTest]</c>, other than a .Specs project
+    /// in test, is compared or excluded with a reason.
+    /// </summary>
+    [VerifyTest]
+    public void Compares_every_sample_and_fixture_project()
+    {
+        var projects = new[] { "samples", "test" }
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(GeneratorHarness.RepositoryRoot, folder), "*.cs", SearchOption.AllDirectories))
+            .Where(path => !path.Split(Path.DirectorySeparatorChar).Any(part => part is "bin" or "obj"))
+            .Where(path => File.ReadAllText(path).Contains("[VerifyTest", StringComparison.Ordinal))
+            .Select(ProjectOf)
+            .OfType<string>()
+            .Where(project => !(project.StartsWith("test/", StringComparison.Ordinal) && project.EndsWith(".Specs", StringComparison.Ordinal)))
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(
+            projects,
+            ShapeProject.All.Select(project => project.Directory).Concat(ShapeProject.Excluded.Keys).Order(StringComparer.Ordinal));
+    }
+
     [VerifyTest]
     public void Names_the_test_and_the_field_that_differ()
     {
@@ -330,6 +352,20 @@ public class ShapeComparisonSpecs
     {
         var project = ShapeProject.All.Single(project => project.Directory == directory);
         return GeneratorHarness.Shapes.Select(shape => ShapeBuild.Compile(project, shape.Name, shape.Properties)).ToArray();
+    }
+
+    /// <summary>The directory of the nearest project file above <paramref name="path"/>, relative to the repository, or null when none is.</summary>
+    private static string? ProjectOf(string path)
+    {
+        for (var directory = new DirectoryInfo(Path.GetDirectoryName(path)!); directory is not null && directory.FullName.Length > GeneratorHarness.RepositoryRoot.Length; directory = directory.Parent)
+        {
+            if (directory.EnumerateFiles("*.csproj").Any())
+            {
+                return Path.GetRelativePath(GeneratorHarness.RepositoryRoot, directory.FullName).Replace(Path.DirectorySeparatorChar, '/');
+            }
+        }
+
+        return null;
     }
 
     private static string Uid(object descriptor) => (string)descriptor.GetType().GetProperty("Uid")!.GetValue(descriptor)!;

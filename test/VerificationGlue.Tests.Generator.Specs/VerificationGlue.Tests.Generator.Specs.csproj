@@ -32,6 +32,7 @@
     <ProjectReference Include="../../src/VerificationGlue.Tests.Playwright/VerificationGlue.Tests.Playwright.csproj" />
     <ProjectReference Include="../../samples/AppTestsAot/Shop/AotShop.csproj" />
     <ProjectReference Include="../../samples/FailureRecords/Orders/Orders.csproj" />
+    <ProjectReference Include="../../samples/GeneratorConsumer/Generator/EnumNames.Generator.csproj" />
     <ProjectReference Include="../../samples/FailureRecords/Orders.Api/Orders.Api.csproj" />
     <ProjectReference Include="../../samples/MigrateFromXunit/Checkout/Checkout.csproj" />
     <ProjectReference Include="../../samples/ModulesShop/ModulesShop.csproj" />

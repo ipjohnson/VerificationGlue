@@ -34,14 +34,14 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
     private const string Playwright = "VerificationGlue.Tests.Playwright";
 
     /// <summary>
-    /// Every project in samples and test with <c>[VerifyTest]</c> methods, except
-    /// test/VerificationGlue.Tests.AspNetCore.SharedMock, whose build fails with VGT0008 on purpose, and
-    /// test/ColdBuild, which declares its own stand-in for the attribute.
+    /// Every sample and fixture project with <c>[VerifyTest]</c> methods: each project in samples and test with them,
+    /// except the .Specs projects in test and the projects in <see cref="Excluded"/>.
     /// </summary>
     public static IReadOnlyList<ShapeProject> All { get; } =
     [
         new("samples/AppTestsAot/Tests", [AspNetCore, "AotShop"], ProjectGenerators.AspNetCore),
         new("samples/FailureRecords/Orders.Tests", [AspNetCore, "Orders", "Orders.Api"], ProjectGenerators.AspNetCore),
+        new("samples/GeneratorConsumer/Specs", ["EnumNames.Generator", "VerificationGlue.Generators.Testing"]),
         new("samples/MigrateFromDependencyModulesXunit/After", ["ModulesShop", "DependencyModules.Testing"]),
         new("samples/MigrateFromWebApplicationFactory/After", [AspNetCore, "ShopApi"], ProjectGenerators.AspNetCore),
         new("samples/MigrateFromXunit/After", ["Checkout"]),
@@ -82,6 +82,13 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
         new("test/VerificationGlue.Tests.Fixture", ["FixtureLedger"]),
         new("test/VerificationGlue.Tests.Playwright.Fixture", [AspNetCore, Playwright, "PageApp"], ProjectGenerators.AspNetCore),
     ];
+
+    /// <summary>The sample and fixture projects with <c>[VerifyTest]</c> methods that <see cref="All"/> leaves out, with the reason.</summary>
+    public static IReadOnlyDictionary<string, string> Excluded { get; } = new Dictionary<string, string>
+    {
+        ["test/VerificationGlue.Tests.AspNetCore.SharedMock"] = "its build fails with VGT0008 on purpose",
+        ["test/ColdBuild"] = "it is a benchmark, and its [VerifyTest] methods are in the text of the projects it writes and builds",
+    };
 
     public override string ToString() => Directory;
 }
