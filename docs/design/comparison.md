@@ -82,10 +82,10 @@ The text of each suite moves out of C# into files, so that a framework's authors
 | `Test.cs` | One test method, with `$Test$`, `$Id$`, `$Name$` and `$Checks$` |
 | `EmptyTest.cs` | One test method with an empty body |
 | `Checks.txt` | The 10 checks, one line each, in the order above |
-| `Failing.cs` | The failing test of [The failing test](#the-failing-test) |
+| `Failing.cs` | The failing test of [The failing test](#the-failing-test), with `$Setup$` for the shared setup |
 | `README.md` | The documentation page each choice comes from |
 
-`Suites/Shared` holds `Order.cs` and the setup lines. A suite folder cannot change them.
+`Suites/Shared` holds `Order.cs`, the setup lines of the checks, and `Failing.txt` with the setup of the failing test. A suite folder cannot change them.
 
 The harness checks each suite before it times anything. For each of the 10 conditions, `Suites/Shared/Breaks.txt` holds a setup that breaks that condition. The harness builds a test for each of them, with that setup and only that check, and each of the 10 tests must fail. A check that tests nothing fails this, so no suite gets faster by checking less. The harness also checks that each test executable lists the number of tests it was written with, and that the full suite passes.
 
@@ -95,7 +95,7 @@ Every measure runs on the same machine, in the same job, for every suite. Each p
 
 | Measure | JIT | Native AOT | Command, and what is timed | Runs |
 |---|---|---|---|---:|
-| Restore | Yes | Yes | `dotnet restore` of the three projects, with a package folder that an untimed restore filled | 3 |
+| Restore | Yes | Yes | `dotnet restore` of the three projects with no `obj` folders, and a package folder that an untimed restore filled | 3 |
 | Cold build | Yes | Yes | `dotnet build -c Release --no-restore --no-incremental --disable-build-servers` of the three projects, summed | 3 |
 | Build after an edit to one test | Yes | Yes | One literal in one test changes, then `dotnet build -c Release --no-restore` of that project with build servers on | 5 |
 | Publish | No | Yes | `dotnet publish -c Release -r linux-x64 --no-build` of the three projects, summed | 3 |
@@ -107,7 +107,7 @@ Every measure runs on the same machine, in the same job, for every suite. Each p
 
 The rules behind each row:
 
-- **Restore** is timed with the packages already on the machine, as a CI job with a package cache has them. A download times the network and not the framework. The page gives the bytes of the packages that a restore with an empty package folder downloads, beside the seconds.
+- **Restore** is timed with the packages already on the machine, as a CI job with a package cache has them. A download times the network and not the framework. Before each timed restore the harness deletes the `obj` folder of each project, as a fresh clone has none. Without that, `project.assets.json` and the `nuget.g.*` files would still be there, and the restore would only check that they are current. The page gives the bytes of the packages that a restore with an empty package folder downloads, beside the seconds.
 - **Cold build** is the measure of today's `--frameworks` mode. The Native AOT build sets `PublishAot` and the runtime identifier, which adds the trim and AOT analyzers to the build. The plain library under Native AOT sets `IsAotCompatible`, which adds the same analyzers.
 - **Build after an edit** starts after an untimed build that leaves the build servers running, because a developer's machine has them. Each run changes the `"x"` of check 3 in a different test to another string that no name equals, so the edited file compiles and the test still passes. Only the edited project is timed. This is the measure where an incremental generator's cache counts.
 - **Publish** runs after the cold build, so the two add up without counting the build twice. It applies only under Native AOT. A step that takes longer than 30 minutes stops, is not repeated, and shows as "over 30 min". The research records a Native AOT publish of 84 minutes for MSTest, so this limit can be reached.
@@ -122,7 +122,14 @@ Under Native AOT a suite that its framework cannot publish shows "not supported"
 
 ## The failing test
 
-A second suite in each framework has one test that fails: an order with a total of 40, checked to be 30, with the framework's own equality check. The harness runs it under the JIT and under Native AOT and keeps the output of the test executable.
+A second suite in each framework has one test that fails. Its setup and condition are in `Suites/Shared/Failing.txt`, as the setup and conditions of the checks are:
+
+```csharp
+var order = new Order(1, "order0", new[] { 10, 30 });
+var total = order.Lines[0] + order.Lines[1];
+```
+
+The condition is that `total` equals 30, and `total` is 40. A suite's `Failing.cs` holds the test method around that setup and one line: the framework's own equality check, such as `Assert.Equal(30, total);` in xunit v3 or `total.Should().Be(30);` in VerificationGlue. So every framework fails the same test on the same values, and only the check differs. The harness runs it under the JIT and under Native AOT and keeps the output of the test executable.
 
 Before it stores the output, the harness replaces the work folder with `<work>` and each duration with `<time>`, so that two runs of the same versions give the same text. The page shows the output of each framework in each mode. Above it a table answers four questions for each, from the text itself:
 
@@ -194,7 +201,7 @@ The pull request runs the suite checks of [The suite folders](#the-suite-folders
 
 A maintainer merges the change when the checks pass and it keeps these rules:
 
-1. The setup and the 10 conditions stay as `Suites/Shared` gives them.
+1. The setup, the 10 conditions and the failing test's setup and condition stay as `Suites/Shared` gives them.
 2. Each check is written as the framework's documentation shows for new code, and `README.md` links that page.
 3. A project setting is allowed when the framework's `dotnet new` template or its getting-started page sets it. A setting that turns off work a user's build does, such as its analyzers, is not.
 4. Versions are stable releases on nuget.org.
