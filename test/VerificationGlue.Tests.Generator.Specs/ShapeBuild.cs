@@ -87,7 +87,7 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
     public static IReadOnlyDictionary<string, string> Excluded { get; } = new Dictionary<string, string>
     {
         ["test/VerificationGlue.Tests.AspNetCore.SharedMock"] = "its build fails with VGT0008 on purpose",
-        ["test/ColdBuild"] = "it is a benchmark, and its [VerifyTest] methods are in the text of the projects it writes and builds",
+        ["test/ColdBuild"] = "it is a benchmark, and its [VerifyTest] methods are in the text of the projects it writes and builds, including the suite folders in test/ColdBuild/Suites",
     };
 
     public override string ToString() => Directory;

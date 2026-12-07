@@ -265,7 +265,7 @@ public class ShapeComparisonSpecs
 
     /// <summary>
     /// Each project in samples and test that has a source file with <c>[VerifyTest]</c>, other than a .Specs project
-    /// in test, is compared or excluded with a reason.
+    /// in test, is compared or excluded with a reason. A project in a folder of an excluded project is excluded with it.
     /// </summary>
     [VerifyTest]
     public void Compares_every_sample_and_fixture_project()
@@ -277,6 +277,7 @@ public class ShapeComparisonSpecs
             .Select(ProjectOf)
             .OfType<string>()
             .Where(project => !(project.StartsWith("test/", StringComparison.Ordinal) && project.EndsWith(".Specs", StringComparison.Ordinal)))
+            .Where(project => !ShapeProject.Excluded.Keys.Any(excluded => project.StartsWith(excluded + "/", StringComparison.Ordinal)))
             .Distinct()
             .Order(StringComparer.Ordinal);
 
