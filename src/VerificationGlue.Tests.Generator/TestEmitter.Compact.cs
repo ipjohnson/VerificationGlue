@@ -15,25 +15,24 @@ internal static partial class TestEmitter
 {
     private static readonly Ex Instance = Ex.Id("instance");
     private static readonly Ex MethodIndex = Ex.Id("method");
+    private static readonly Ex RowIndex = Ex.Id("row");
     private static readonly ITypeDefinition Hooks = TypeDefinition.Get(KnownTypes.GeneratedNamespace, "Hooks");
     private static readonly ITypeDefinition ReadOnlyAttributes =
         new GenericTypeDefinition(TypeDefinitionEnum.InterfaceDefinition, "System.Collections.Generic", "IReadOnlyList", new[] { KnownTypes.Attribute });
     private static readonly ITypeDefinition ArgumentOutOfRangeException = TypeDefinition.Get(typeof(System.ArgumentOutOfRangeException));
 
     /// <summary>
-    /// True when the compact shape covers every test of the class. Rows, class rows, data sources, generic and
-    /// inherited methods, name formatters, containers, skip conditions, <c>WriteState</c>, parameters that are
-    /// mocks, fakes, constructed or attributed, and copied using directives keep the <c>TestDescriptor</c> shape.
+    /// True when the compact shape covers every test of the class. Data sources, name formatters, containers,
+    /// skip conditions, <c>WriteState</c>, parameters that are mocks, fakes, constructed or attributed, and copied
+    /// using directives keep the <c>TestDescriptor</c> shape.
     /// </summary>
     public static bool CanEmitCompact(TestClassFile file) =>
         Scope(file) is null &&
-        !file.Class.HasClassRows &&
         file.Class.State is not { Partial: null } &&
         file.Class.ConstructorParameters.All(IsPlain) &&
         file.Methods.All(method =>
-            method.IsPlain &&
-            method.TypeArguments.Count == 0 &&
-            method.DeclaringType is null &&
+            !method.HasRowSources &&
+            !method.HasDataSourceAttributes &&
             method.NameFormatter == KnownTypes.DefaultNameFormatter &&
             method.Container is null &&
             method.Skips.Count == 0 &&
@@ -51,9 +50,14 @@ internal static partial class TestEmitter
         hooks.Modifiers = ComponentModifier.File | ComponentModifier.Sealed;
         hooks.AddBaseType(KnownTypes.TestClassHooks);
 
+        // The runtime registers a method without rows once, so a method or class whose rows are all invalid,
+        // which registers no test, is left out.
+        var methods = testClass.HasClassRows && testClass.ClassRows.Count == 0
+            ? []
+            : file.Methods.Where(method => !method.HasRows || method.Rows.Count > 0).ToList();
         var settings = new Dictionary<SettingsKey, Ex>();
         var filePath = file.Methods.Count > 0 ? file.Methods[0].FilePath : "";
-        var methods = file.Methods.Select(method => MethodInfo(method, filePath, Settings(registration, settings, method))).ToArray();
+        var methodInfos = methods.Select(method => MethodInfo(method, filePath, Settings(registration, settings, method))).ToArray();
 
         var arguments = new List<Ex>
         {
@@ -61,7 +65,7 @@ internal static partial class TestEmitter
             Ex.Str(testClass.Namespace),
             Ex.Str(testClass.TypeName),
             Ex.Str(filePath),
-            Ex.NewArrayMultiLine(KnownTypes.TestMethodInfo, methods),
+            methodInfos.Length == 0 ? Ex.Collection() : Ex.NewArrayMultiLine(KnownTypes.TestMethodInfo, methodInfos),
         };
 
         if (testClass.ConstructorParameters.Count > 0)
@@ -69,12 +73,19 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("constructorParameters", ParameterInfos(testClass.ConstructorParameters)));
         }
 
+        if (testClass.ClassRows.Count > 0)
+        {
+            arguments.Add(Ex.Named("classRows", Ex.NewArrayMultiLine(
+                KnownTypes.TestClassRowInfo,
+                testClass.ClassRows.Select(row => Ex.NewTargetTyped(RowInfoArguments(row))).ToArray())));
+        }
+
         var register = AddRegister(registration);
         register.LambdaSyntax = true;
         register.AddIndentedStatement(Ex.Call(KnownTypes.TestRegistry, "AddClass", NewOnLines(KnownTypes.TestClassInfo, arguments.ToArray()), Ex.New(Hooks)));
 
-        AddInvoke(hooks, testClass, file.Methods);
-        if (testClass.CanConstruct && file.Methods.Any(method => !method.IsStatic))
+        AddInvoke(hooks, testClass, methods);
+        if (testClass.CanConstruct && methods.Any(method => !method.IsStatic))
         {
             var create = hooks.AddMethod("Create");
             create.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
@@ -93,26 +104,87 @@ internal static partial class TestEmitter
             classAttributes.AddIndentedStatement(AttributeCollection(testClass.Attributes));
         }
 
-        if (file.Methods.Any(method => method.Attributes.Count > 0))
+        if (methods.Any(method => method.Attributes.Count > 0))
         {
             var methodAttributes = hooks.AddMethod("MethodAttributes");
             methodAttributes.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
             methodAttributes.SetReturnType(ReadOnlyAttributes);
             methodAttributes.AddParameter(typeof(int), "method");
             var cases = methodAttributes.Switch(MethodIndex);
-            for (var index = 0; index < file.Methods.Count; index++)
+            for (var index = 0; index < methods.Count; index++)
             {
-                if (file.Methods[index].Attributes.Count > 0)
+                if (methods[index].Attributes.Count > 0)
                 {
-                    cases.AddCase(Ex.Int(index)).Return(AttributeCollection(file.Methods[index].Attributes));
+                    cases.AddCase(Ex.Int(index)).Return(AttributeCollection(methods[index].Attributes));
                 }
             }
 
             cases.AddDefault().Return(Ex.Collection());
         }
 
+        if (methods.Any(method => method.Rows.Count > 0))
+        {
+            var rowValues = hooks.AddMethod("RowValues");
+            rowValues.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+            rowValues.SetReturnType(Object.MakeArray());
+            rowValues.AddParameter(typeof(int), "method");
+            rowValues.AddParameter(typeof(int), "row");
+            rowValues.LambdaSyntax = true;
+            var arms = methods
+                .Select((method, index) => (method, index))
+                .Where(entry => entry.method.Rows.Count > 0)
+                .Select(entry => Ex.Arm(Pat.Constant(Ex.Int(entry.index)), RowSwitch(entry.method.Rows)))
+                .Append(Ex.Arm(Pat.Discard, OutOfRange(MethodIndex)));
+            rowValues.AddIndentedStatement(Ex.Switch(MethodIndex, arms.ToArray()));
+        }
+
+        if (testClass.ClassRows.Count > 0)
+        {
+            var classRowValues = hooks.AddMethod("ClassRowValues");
+            classRowValues.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+            classRowValues.SetReturnType(Object.MakeArray());
+            classRowValues.AddParameter(typeof(int), "row");
+            classRowValues.LambdaSyntax = true;
+            classRowValues.AddIndentedStatement(RowSwitch(testClass.ClassRows));
+        }
+
         return Write(source, aliases, []);
     }
+
+    /// <summary><c>row switch { 0 =&gt; [values], …, _ =&gt; throw … }</c>, with one arm for each row.</summary>
+    private static Ex RowSwitch(EquatableArray<RowModel> rows) =>
+        Ex.Switch(
+            RowIndex,
+            rows.Select((row, index) => Ex.Arm(Pat.Constant(Ex.Int(index)), Ex.Collection(row.Arguments.Select(Code).ToArray())))
+                .Append(Ex.Arm(Pat.Discard, OutOfRange(RowIndex)))
+                .ToArray());
+
+    private static Ex OutOfRange(Ex parameter) => Ex.Throw(Ex.New(ArgumentOutOfRangeException, Ex.NameOf(parameter)));
+
+    /// <summary>The ID segment of a row or class row, then its display name, skip reason and traits as named arguments when it has them.</summary>
+    private static Ex[] RowInfoArguments(RowModel row)
+    {
+        var arguments = new List<Ex> { TypeNameText(row.Segment) };
+        if (row.DisplayName is not null)
+        {
+            arguments.Add(Ex.Named("displayName", Ex.Str(row.DisplayName)));
+        }
+
+        if (row.Skip is not null)
+        {
+            arguments.Add(Ex.Named("skip", Ex.Str(row.Skip)));
+        }
+
+        if (row.Traits.Count > 0)
+        {
+            arguments.Add(Ex.Named("traits", Traits(row.Traits)));
+        }
+
+        return arguments.ToArray();
+    }
+
+    private static Ex Traits(IEnumerable<TraitModel> traits) =>
+        Ex.NewArray(Trait, traits.Select(trait => Ex.New(Trait, Ex.Str(trait.Name), Ex.Str(trait.Value))).ToArray());
 
     private static bool IsPlain(ParameterModel parameter) =>
         !parameter.IsMock && parameter.Fake is null && parameter.Construct is null && parameter.Attributes.Count == 0 && parameter.Scope is null;
@@ -121,7 +193,7 @@ internal static partial class TestEmitter
     /// <c>Invoke</c> with one <c>case</c> for each method and no state machine: a <c>Task</c> or a <c>ValueTask</c> is
     /// returned as a <c>ValueTask</c>, and any other awaitable is awaited in a static async method of its own.
     /// </summary>
-    private static void AddInvoke(ClassDefinition hooks, TestClassModel testClass, EquatableArray<TestMethodModel> methods)
+    private static void AddInvoke(ClassDefinition hooks, TestClassModel testClass, IReadOnlyList<TestMethodModel> methods)
     {
         var invoke = hooks.AddMethod("Invoke");
         invoke.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
@@ -133,8 +205,7 @@ internal static partial class TestEmitter
         for (var index = 0; index < methods.Count; index++)
         {
             var method = methods[index];
-            var target = method.IsStatic ? Ex.Type(testClass.Type) : Ex.Paren(Ex.Cast(testClass.Type, Ex.SuppressNullWarning(Instance)));
-            var call = target.Call(method.Name, Arguments(method.Parameters, "Argument"));
+            var call = CallTarget(testClass, method).Call(CallName(method), Arguments(method.Parameters, "Argument"));
             var arm = cases.AddCase(Ex.Int(index));
             switch (method.Return)
             {
@@ -186,6 +257,16 @@ internal static partial class TestEmitter
             ParameterInfos(method.Parameters),
             settings,
         };
+
+        if (method.Rows.Count > 0)
+        {
+            arguments.Add(Ex.Named("rows", Ex.NewArrayMultiLine(KnownTypes.TestRowInfo, method.Rows.Select(row => Ex.NewTargetTyped(RowInfoArguments(row))).ToArray())));
+        }
+
+        if (method.TypeArgumentNames.Count > 0)
+        {
+            arguments.Add(Ex.Named("typeArguments", Strings(method.TypeArgumentNames)));
+        }
 
         if (method.Attributes.Count > 0)
         {
@@ -273,7 +354,7 @@ internal static partial class TestEmitter
         var arguments = new List<Ex>();
         if (key.Traits.Count > 0)
         {
-            arguments.Add(Ex.Named("traits", Ex.NewArray(Trait, key.Traits.Select(trait => Ex.New(Trait, Ex.Str(trait.Name), Ex.Str(trait.Value))).ToArray())));
+            arguments.Add(Ex.Named("traits", Traits(key.Traits)));
         }
 
         if (key.IsExplicit)

@@ -456,17 +456,23 @@ internal static partial class TestEmitter
 
     private static Ex Invoke(TestClassModel testClass, TestMethodModel method)
     {
-        var declaring = method.DeclaringType ?? testClass.Type;
-        var target = method.IsStatic ? Ex.Type(declaring) : Ex.Paren(Ex.Cast(declaring, Ex.SuppressNullWarning(Ex.Id("instance"))));
-        var name = method.Name;
-        if (method.TypeArguments.Count > 0)
-        {
-            name += "<" + string.Join(", ", method.TypeArguments) + ">";
-        }
-
-        var call = target.Call(name, Arguments(method.Parameters, "Argument"));
+        var call = CallTarget(testClass, method).Call(CallName(method), Arguments(method.Parameters, "Argument"));
         return method.Return == ReturnKind.Void ? call : Ex.Await(call);
     }
+
+    /// <summary>
+    /// The type of a static test method, or the instance cast to the type that declares the method, so a method
+    /// of a derived class that hides an inherited test with <c>new</c> is not called.
+    /// </summary>
+    private static Ex CallTarget(TestClassModel testClass, TestMethodModel method)
+    {
+        var declaring = method.DeclaringType ?? testClass.Type;
+        return method.IsStatic ? Ex.Type(declaring) : Ex.Paren(Ex.Cast(declaring, Ex.SuppressNullWarning(Ex.Id("instance"))));
+    }
+
+    /// <summary>The method's name, with the type arguments of a closed generic method.</summary>
+    private static string CallName(TestMethodModel method) =>
+        method.TypeArguments.Count == 0 ? method.Name : method.Name + "<" + string.Join(", ", method.TypeArguments) + ">";
 
     /// <summary>The schedule as named arguments, left out when the test is in the default group with no resources.</summary>
     private static void AddSchedule(List<Ex> arguments, ScheduleModel schedule)

@@ -63,6 +63,8 @@ internal static class KnownTypes
     public static readonly ITypeDefinition TestClassInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestClassInfo");
     public static readonly ITypeDefinition TestMethodInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestMethodInfo");
     public static readonly ITypeDefinition TestParameterInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestParameterInfo");
+    public static readonly ITypeDefinition TestRowInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestRowInfo");
+    public static readonly ITypeDefinition TestClassRowInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestClassRowInfo");
     public static readonly ITypeDefinition TestParameterFlags = TypeDefinition.Get(TypeDefinitionEnum.EnumDefinition, "VerificationGlue.Tests", "TestParameterFlags");
     public static readonly ITypeDefinition TestReturn = TypeDefinition.Get(TypeDefinitionEnum.EnumDefinition, "VerificationGlue.Tests", "TestReturn");
     public static readonly ITypeDefinition TestSettings = TypeDefinition.Get("VerificationGlue.Tests", "TestSettings");
