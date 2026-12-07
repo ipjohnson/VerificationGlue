@@ -141,11 +141,11 @@ internal sealed class TestRunner
             }
 
             var outcome = await RunOneAttemptAsync(test, output, attempt, start, watch);
-            var another = TestAttempts.StartsAnother(test, outcome, attempt, _cancellationToken);
+            var another = AttemptResults.StartsAnother(test, outcome, attempt, _cancellationToken);
             attempts.Add(outcome with { Attempt = attempt, IsSuperseded = another });
             if (!another)
             {
-                return TestAttempts.Result(test, attempts);
+                return AttemptResults.Result(test, attempts);
             }
 
             if (AttemptSuperseded is { } superseded)
@@ -167,7 +167,7 @@ internal sealed class TestRunner
             if (_cancellationToken.IsCancellationRequested)
             {
                 attempts[^1] = attempts[^1] with { IsSuperseded = false };
-                return TestAttempts.Result(test, attempts);
+                return AttemptResults.Result(test, attempts);
             }
         }
 
