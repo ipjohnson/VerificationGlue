@@ -30,4 +30,20 @@ public static class Booleans
         observe.Check("yes.Should().Be(null)", () => yes.Should().Be(null));
         observe.Check("yes.Should().Be(true)", () => yes.Should().Be(true));
     }
+
+    [Case("The null checks of a nullable bool")]
+    public static void Nullable_bool_null_checks(Observations observe)
+    {
+        bool? no = false;
+        bool? unknown = null;
+
+        observe.Check("unknown.Should().BeNull()", () => unknown.Should().BeNull());
+        observe.Check("no.Should().BeNull()", () => no.Should().BeNull());
+        observe.Check("no.Should().NotBeNull()", () => no.Should().NotBeNull());
+        observe.Check("unknown.Should().NotBeNull()", () => unknown.Should().NotBeNull());
+        observe.Check("no.Should().HaveValue()", () => no.Should().HaveValue());
+        observe.Check("unknown.Should().HaveValue()", () => unknown.Should().HaveValue());
+        observe.Check("unknown.Should().NotHaveValue()", () => unknown.Should().NotHaveValue());
+        observe.Check("no.Should().NotHaveValue()", () => no.Should().NotHaveValue());
+    }
 }
