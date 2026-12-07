@@ -116,7 +116,7 @@ detail    differs by 0.005
 | `Func<Task>` | `ThrowAsync<T>`, `ThrowExactlyAsync<T>`, `NotThrowAsync` |
 | The result of a `Throw` call | `WithMessage`, `WithInnerException<T>`, `Which` |
 
-A subject whose static type is a collection type not in the table, such as `HashSet<T>`, gets the calls for any type.
+A subject whose static type is a collection type not in the table, such as `HashSet<T>`, `IOrderedEnumerable<T>` or your own collection, gets the collection calls. A dictionary type not in the table, such as `SortedDictionary<TKey, TValue>`, gets the dictionary calls. A collection does not get the calls for any type, so write `((object)items).Should().BeSameAs(other)` to compare references.
 
 The calls are typed. `Be` on an `int` takes an `int`, so `count.Should().Be("3")` is error CS1503 at build time. `test/VerificationGlue.Specs/FluentTypingSpecs.cs` compiles that line and checks the error.
 

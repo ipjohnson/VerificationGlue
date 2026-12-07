@@ -22,7 +22,17 @@ public static partial class ComparisonSuites
 {
     public static int Run(SuiteSize size, string? packages, bool check, string output, string work)
     {
-        var suites = Path.Combine(AppContext.BaseDirectory, "Suites");
+        var projects = Write(size, packages, output, work);
+        return check ? Check(projects) : 0;
+    }
+
+    /// <summary>The folder of the suite folders that the build copies next to the harness.</summary>
+    public static string SuitesFolder => Path.Combine(AppContext.BaseDirectory, "Suites");
+
+    /// <summary>Writes every suite into <paramref name="work"/> and lists their projects in <c>suites.json</c>.</summary>
+    public static IReadOnlyList<SuiteProject> Write(SuiteSize size, string? packages, string output, string work)
+    {
+        var suites = SuitesFolder;
         var feed = Path.GetFullPath(packages ?? throw new ArgumentException("--suites needs --packages, the folder that holds the packed VerificationGlue, VerificationGlue.Mocks and VerificationGlue.Tests packages."));
         var version = SuiteWriter.FeedVersion(feed);
 
@@ -58,7 +68,7 @@ public static partial class ComparisonSuites
             }),
         }, new JsonSerializerOptions { WriteIndented = true }));
 
-        return check ? Check(projects) : 0;
+        return projects;
     }
 
     /// <summary>The tests a run of <paramref name="project"/> must report, and how many of them fail.</summary>
@@ -81,15 +91,15 @@ public static partial class ComparisonSuites
             : new(int.Parse(total[^1].Groups[1].Value, CultureInfo.InvariantCulture), int.Parse(failed[^1].Groups[1].Value, CultureInfo.InvariantCulture));
     }
 
-    private static int Check(IReadOnlyList<SuiteProject> projects)
+    /// <summary>Restores, builds and runs each project, and fails when one does not run as <see cref="Expected"/> says.</summary>
+    internal static int Check(IReadOnlyList<SuiteProject> projects)
     {
         var wrong = new List<string>();
         foreach (var project in projects)
         {
             Program.Dotnet("restore", project.ProjectFile, "--nologo", "-v:q");
             Program.Dotnet("build", project.ProjectFile, "-c", "Release", "--no-restore", "--nologo", "-v:q");
-            var assembly = Path.Combine(project.Directory, "bin", "Release", "net10.0", project.Name + ".dll");
-            var (counts, exitCode, text) = IsExecutable(assembly) ? RunExecutable(project) : (RunLibrary(assembly), (int?)null, "");
+            var (counts, exitCode, text) = IsExecutable(project) ? RunExecutable(project) : (RunLibrary(project.Assembly), (int?)null, "");
             var expected = Expected(project);
             Console.WriteLine($"{project.Suite}/{project.Name}: {counts?.Total.ToString(CultureInfo.InvariantCulture) ?? "no"} tests, {counts?.Failed.ToString(CultureInfo.InvariantCulture) ?? "no"} failed, exit code {exitCode?.ToString(CultureInfo.InvariantCulture) ?? "none"}.");
             if (counts != expected || (exitCode is { } code && code == 0 != (expected.Failed == 0)))
@@ -107,17 +117,24 @@ public static partial class ComparisonSuites
         return wrong.Count == 0 ? 0 : 1;
     }
 
-    private static bool IsExecutable(string assembly)
+    /// <summary>Whether the built assembly of <paramref name="project"/> has an entry point. The plain library has none.</summary>
+    internal static bool IsExecutable(SuiteProject project)
     {
-        using var stream = File.OpenRead(assembly);
+        using var stream = File.OpenRead(project.Assembly);
         using var pe = new PEReader(stream);
         return pe.PEHeaders.CorHeader!.EntryPointTokenOrRelativeVirtualAddress != 0;
     }
 
-    private static (RunCounts? Counts, int? ExitCode, string Output) RunExecutable(SuiteProject project)
+    /// <summary>Runs the app host of <paramref name="project"/> with <paramref name="args"/> and reads the counts of its summary.</summary>
+    internal static (RunCounts? Counts, int? ExitCode, string Output) RunExecutable(SuiteProject project, params IEnumerable<string> args)
     {
-        var host = Path.Combine(project.Directory, "bin", "Release", "net10.0", project.Name + (OperatingSystem.IsWindows() ? ".exe" : ""));
+        var host = project.Host;
         var info = new ProcessStartInfo(host) { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = project.Directory };
+        foreach (var arg in args)
+        {
+            info.ArgumentList.Add(arg);
+        }
+
         using var process = Process.Start(info)!;
         var stderr = process.StandardError.ReadToEndAsync();
         var stdout = process.StandardOutput.ReadToEnd();
@@ -135,7 +152,7 @@ public static partial class ComparisonSuites
     /// The plain library has no runner, so this calls each public method of each class with a public constructor
     /// that takes nothing. <c>Order</c> has none.
     /// </summary>
-    private static RunCounts RunLibrary(string assembly)
+    internal static RunCounts RunLibrary(string assembly)
     {
         var context = new AssemblyLoadContext(assembly, isCollectible: true);
         try

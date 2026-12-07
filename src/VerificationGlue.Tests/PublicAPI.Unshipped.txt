@@ -1,0 +1,101 @@
+#nullable enable
+VerificationGlue.Tests.TestAttempts
+VerificationGlue.Tests.TestAttempts.Repeat.get -> int
+VerificationGlue.Tests.TestAttempts.Retry.get -> int
+VerificationGlue.Tests.TestAttempts.RetryDelay.get -> int
+VerificationGlue.Tests.TestAttempts.TestAttempts(int timeLimit = 0, string? timeLimitSource = null, int retry = 0, int retryDelay = 0, int repeat = 0) -> void
+VerificationGlue.Tests.TestAttempts.TimeLimit.get -> int
+VerificationGlue.Tests.TestAttempts.TimeLimitSource.get -> string?
+VerificationGlue.Tests.TestClassHooks
+VerificationGlue.Tests.TestClassHooks.TestClassHooks() -> void
+VerificationGlue.Tests.TestClassInfo
+VerificationGlue.Tests.TestClassInfo.ClassRows.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestClassRowInfo!>!
+VerificationGlue.Tests.TestClassInfo.ConstructorParameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameterInfo!>!
+VerificationGlue.Tests.TestClassInfo.FilePath.get -> string!
+VerificationGlue.Tests.TestClassInfo.Methods.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestMethodInfo!>!
+VerificationGlue.Tests.TestClassInfo.Namespace.get -> string!
+VerificationGlue.Tests.TestClassInfo.TestClass.get -> System.Type!
+VerificationGlue.Tests.TestClassInfo.TestClassInfo(System.Type! testClass, string! namespace, string! typeName, string! filePath, VerificationGlue.Tests.TestMethodInfo![]! methods, VerificationGlue.Tests.TestParameterInfo![]? constructorParameters = null, VerificationGlue.Tests.TestClassRowInfo![]? classRows = null, bool writesState = false) -> void
+VerificationGlue.Tests.TestClassInfo.TypeName.get -> string!
+VerificationGlue.Tests.TestClassInfo.WritesState.get -> bool
+VerificationGlue.Tests.TestClassRowInfo
+VerificationGlue.Tests.TestClassRowInfo.DisplayName.get -> string?
+VerificationGlue.Tests.TestClassRowInfo.Id.get -> string!
+VerificationGlue.Tests.TestClassRowInfo.Skip.get -> string?
+VerificationGlue.Tests.TestClassRowInfo.TestClassRowInfo(string! id, string? displayName = null, string? skip = null, System.Collections.Generic.KeyValuePair<string!, string!>[]? traits = null) -> void
+VerificationGlue.Tests.TestClassRowInfo.Traits.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>!
+VerificationGlue.Tests.TestMethodInfo
+VerificationGlue.Tests.TestMethodInfo.FilePath.get -> string?
+VerificationGlue.Tests.TestMethodInfo.HasAttributes.get -> bool
+VerificationGlue.Tests.TestMethodInfo.HasDataSources.get -> bool
+VerificationGlue.Tests.TestMethodInfo.Id.get -> string!
+VerificationGlue.Tests.TestMethodInfo.IsStatic.get -> bool
+VerificationGlue.Tests.TestMethodInfo.Line.get -> int
+VerificationGlue.Tests.TestMethodInfo.Name.get -> string!
+VerificationGlue.Tests.TestMethodInfo.Parameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameterInfo!>!
+VerificationGlue.Tests.TestMethodInfo.ReturnTypeName.get -> string!
+VerificationGlue.Tests.TestMethodInfo.Returns.get -> VerificationGlue.Tests.TestReturn
+VerificationGlue.Tests.TestMethodInfo.Rows.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestRowInfo!>!
+VerificationGlue.Tests.TestMethodInfo.Settings.get -> VerificationGlue.Tests.TestSettings!
+VerificationGlue.Tests.TestMethodInfo.TestMethodInfo(string! name, string! id, VerificationGlue.Tests.TestReturn returns, int line, VerificationGlue.Tests.TestParameterInfo![]! parameters, VerificationGlue.Tests.TestSettings! settings, VerificationGlue.Tests.TestRowInfo![]? rows = null, string![]? typeArguments = null, bool hasAttributes = false, bool hasDataSources = false, bool isStatic = false, string? returnTypeName = null, string? filePath = null) -> void
+VerificationGlue.Tests.TestMethodInfo.TypeArguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterFlags.Construct = 4 -> VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterFlags.Fake = 2 -> VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterFlags.HasDefaultValue = 8 -> VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterFlags.Mock = 1 -> VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterFlags.None = 0 -> VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterInfo
+VerificationGlue.Tests.TestParameterInfo.DefaultValue.get -> object?
+VerificationGlue.Tests.TestParameterInfo.FakeService.get -> System.Type?
+VerificationGlue.Tests.TestParameterInfo.Flags.get -> VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterInfo.Name.get -> string!
+VerificationGlue.Tests.TestParameterInfo.ServiceKey.get -> object?
+VerificationGlue.Tests.TestParameterInfo.TestParameterInfo(string! name, System.Type! type, string! typeName, VerificationGlue.Tests.TestParameterFlags flags = VerificationGlue.Tests.TestParameterFlags.None, object? serviceKey = null, object? defaultValue = null, System.Type? fakeService = null) -> void
+VerificationGlue.Tests.TestParameterInfo.Type.get -> System.Type!
+VerificationGlue.Tests.TestParameterInfo.TypeName.get -> string!
+VerificationGlue.Tests.TestReturn
+VerificationGlue.Tests.TestReturn.Other = 3 -> VerificationGlue.Tests.TestReturn
+VerificationGlue.Tests.TestReturn.Task = 1 -> VerificationGlue.Tests.TestReturn
+VerificationGlue.Tests.TestReturn.ValueTask = 2 -> VerificationGlue.Tests.TestReturn
+VerificationGlue.Tests.TestReturn.Void = 0 -> VerificationGlue.Tests.TestReturn
+VerificationGlue.Tests.TestRowInfo
+VerificationGlue.Tests.TestRowInfo.DisplayName.get -> string?
+VerificationGlue.Tests.TestRowInfo.Id.get -> string!
+VerificationGlue.Tests.TestRowInfo.Skip.get -> string?
+VerificationGlue.Tests.TestRowInfo.TestRowInfo(string! id, string? displayName = null, string? skip = null, System.Collections.Generic.KeyValuePair<string!, string!>[]? traits = null) -> void
+VerificationGlue.Tests.TestRowInfo.Traits.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>!
+VerificationGlue.Tests.TestSchedule
+VerificationGlue.Tests.TestSchedule.Exclusive.get -> bool
+VerificationGlue.Tests.TestSchedule.Group.get -> string!
+VerificationGlue.Tests.TestSchedule.Leases.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestLease!>!
+VerificationGlue.Tests.TestSchedule.MaxParallel.get -> int
+VerificationGlue.Tests.TestSchedule.Resources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestSchedule.RunAfter.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestSchedule.TestSchedule(string! group = "default", int maxParallel = 0, bool exclusive = false, string![]? runAfter = null, string![]? resources = null, VerificationGlue.Tests.TestLease![]? leases = null) -> void
+VerificationGlue.Tests.TestSettings
+VerificationGlue.Tests.TestSettings.Attempts.get -> VerificationGlue.Tests.TestAttempts!
+VerificationGlue.Tests.TestSettings.Container.get -> VerificationGlue.Tests.TestContainerBinding?
+VerificationGlue.Tests.TestSettings.IsExplicit.get -> bool
+VerificationGlue.Tests.TestSettings.OwnProcess.get -> bool
+VerificationGlue.Tests.TestSettings.Schedule.get -> VerificationGlue.Tests.TestSchedule!
+VerificationGlue.Tests.TestSettings.SkipConditions.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestSkipCondition!>!
+VerificationGlue.Tests.TestSettings.TakesNoContainer.get -> bool
+VerificationGlue.Tests.TestSettings.TestSettings(System.Collections.Generic.KeyValuePair<string!, string!>[]? traits = null, bool isExplicit = false, bool ownProcess = false, VerificationGlue.Tests.TestContainerBinding? container = null, bool takesNoContainer = false, VerificationGlue.Tests.TestSkipCondition![]? skipConditions = null, VerificationGlue.Tests.TestSchedule? schedule = null, VerificationGlue.Tests.TestAttempts? attempts = null) -> void
+VerificationGlue.Tests.TestSettings.Traits.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>!
+abstract VerificationGlue.Tests.TestClassHooks.Invoke(int method, VerificationGlue.Tests.TestContext! context, object? instance) -> System.Threading.Tasks.ValueTask
+const VerificationGlue.Tests.TestClassHooks.Constructor = -1 -> int
+static VerificationGlue.Tests.TestRegistry.AddClass(VerificationGlue.Tests.TestClassInfo! info, VerificationGlue.Tests.TestClassHooks! hooks) -> void
+virtual VerificationGlue.Tests.TestClassHooks.ClassAttributes() -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+virtual VerificationGlue.Tests.TestClassHooks.ClassRowValues(int row) -> object?[]!
+virtual VerificationGlue.Tests.TestClassHooks.Construct(int method, int position, VerificationGlue.Tests.TestContext! context) -> object!
+virtual VerificationGlue.Tests.TestClassHooks.Create(VerificationGlue.Tests.TestContext! context) -> object?
+virtual VerificationGlue.Tests.TestClassHooks.CreateFake(int method, int position) -> object!
+virtual VerificationGlue.Tests.TestClassHooks.CreateMock(int method, int position) -> object!
+virtual VerificationGlue.Tests.TestClassHooks.DataSources(int method, VerificationGlue.Tests.TestDescriptor! test) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ITestDataSource!>!
+virtual VerificationGlue.Tests.TestClassHooks.FormatName(int method, VerificationGlue.Tests.TestNameContext context) -> string!
+virtual VerificationGlue.Tests.TestClassHooks.Method(int method) -> System.Reflection.MethodInfo?
+virtual VerificationGlue.Tests.TestClassHooks.MethodAttributes(int method) -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+virtual VerificationGlue.Tests.TestClassHooks.ParameterAttributes(int method, int position) -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+virtual VerificationGlue.Tests.TestClassHooks.RowValues(int method, int row) -> object?[]!
+virtual VerificationGlue.Tests.TestClassHooks.WriteState(object? instance, VerificationGlue.Tests.TestClassState! state) -> void

@@ -1,3 +1,7 @@
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using VerificationGlue;
 using VerificationGlue.Fluent;
@@ -637,6 +641,20 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
+    public void A_sequence_type_with_no_overload_of_its_own_gets_the_collection_checks()
+    {
+        string[] names = ["b", "a"];
+
+        names.Order(StringComparer.Ordinal).Should().Equal(["a", "b"]);
+        new HashSet<string> { "a" }.Should().Contain("a");
+        new ConcurrentQueue<int>([1]).Should().Contain(1);
+        new Shelf().Should().Equal(["tea", "jam"]);
+
+        var check = Fails(() => names.OrderBy(name => name, StringComparer.Ordinal).Should().Equal(["b", "a"]));
+        Assert.Equal(("[\"a\", \"b\"]", "[\"b\", \"a\"]"), Values(check));
+    }
+
+    [VerifyTest]
     public void A_lazy_sequence_runs_once_for_a_check_and_its_failure()
     {
         var runs = 0;
@@ -736,6 +754,15 @@ public class FluentCheckSpecs
         readOnly.Should().NotContainKey("b");
         prices.Should().ContainSingle().Which.Value.Should().Be(1);
         new Dictionary<string, int>().Should().BeEmpty();
+    }
+
+    [VerifyTest]
+    public void A_dictionary_type_with_no_overload_of_its_own_gets_the_dictionary_checks()
+    {
+        new SortedDictionary<string, int>().Should().BeEmpty();
+        new SortedDictionary<string, int> { ["a"] = 1 }.Should().ContainKey("a");
+        new ConcurrentDictionary<string, int>(new Dictionary<string, int> { ["a"] = 1 }).Should().NotContainKey("b");
+        new ReadOnlyDictionary<string, int>(new Dictionary<string, int>()).Should().BeEmpty();
     }
 
     [VerifyTest]
@@ -979,9 +1006,57 @@ public class FluentCheckSpecs
         Assert.IsType<DictionaryShould<string, int>>(new Dictionary<string, int>().Should());
         Assert.IsType<ActionShould>(new Action(() => { }).Should());
         Assert.IsType<AsyncActionShould>(new Func<Task>(() => Task.CompletedTask).Should());
-        Assert.IsType<ObjectShould<HashSet<int>>>(new HashSet<int>().Should());
         Assert.IsType<ObjectShould<char>>('a'.Should());
         Assert.IsType<ObjectShould<DayOfWeek>>(DayOfWeek.Monday.Should());
+    }
+
+    [VerifyTest]
+    public void Each_sequence_type_binds_to_the_collection_checks()
+    {
+        List<int> list = [1];
+
+        Assert.IsType<CollectionShould<int>>(((IList<int>)list).Should());
+        Assert.IsType<CollectionShould<int>>(((IReadOnlyList<int>)list).Should());
+        Assert.IsType<CollectionShould<int>>(((ICollection<int>)list).Should());
+        Assert.IsType<CollectionShould<int>>(((IReadOnlyCollection<int>)list).Should());
+        Assert.IsType<CollectionShould<int>>(((IEnumerable<int>)list).Should());
+        Assert.IsType<CollectionShould<int>>(list.Order().Should());
+        Assert.IsType<CollectionShould<int>>(new HashSet<int>().Should());
+        Assert.IsType<CollectionShould<int>>(new SortedSet<int>().Should());
+        Assert.IsType<CollectionShould<int>>(new ConcurrentQueue<int>().Should());
+        Assert.IsType<CollectionShould<int>>(new ReadOnlyCollection<int>(list).Should());
+        Assert.IsType<CollectionShould<int>>(ImmutableArray.Create(1).Should());
+        Assert.IsType<CollectionShould<string>>(new Shelf().Should());
+    }
+
+    [VerifyTest]
+    public void Each_dictionary_type_binds_to_the_dictionary_checks()
+    {
+        var prices = new Dictionary<string, int>();
+
+        Assert.IsType<DictionaryShould<string, int>>(prices.Should());
+        Assert.IsType<DictionaryShould<string, int>>(((IDictionary<string, int>)prices).Should());
+        Assert.IsType<DictionaryShould<string, int>>(((IReadOnlyDictionary<string, int>)prices).Should());
+        Assert.IsType<DictionaryShould<string, int>>(new SortedDictionary<string, int>().Should());
+        Assert.IsType<DictionaryShould<string, int>>(new SortedList<string, int>().Should());
+        Assert.IsType<DictionaryShould<string, int>>(new ConcurrentDictionary<string, int>().Should());
+        Assert.IsType<DictionaryShould<string, int>>(new ReadOnlyDictionary<string, int>(prices).Should());
+        Assert.IsType<DictionaryShould<string, int>>(ImmutableDictionary<string, int>.Empty.Should());
+    }
+
+    [VerifyTest]
+    public void A_string_binds_to_the_string_checks_and_a_sequence_of_char_to_the_collection_checks()
+    {
+        string? none = null;
+        IEnumerable<char> letters = "abc";
+
+        Assert.IsType<StringShould>("x".Should());
+        Assert.IsType<StringShould>(none.Should());
+        Assert.IsType<StringShould>(ShouldExtensions.Should("x"));
+        Assert.IsType<CollectionShould<char>>(letters.Should());
+        Assert.IsType<CollectionShould<char>>("abc".ToCharArray().Should());
+        Assert.IsType<ObjectShould<char>>(ShouldExtensions.Should('a'));
+        "x".Should().StartWith("x");
     }
 
     private static (string? Actual, string? Expected) Values(CheckFailure check) => (check.Actual, check.Expected);
@@ -1081,4 +1156,16 @@ public class FluentCheckSpecs
     }
 
     private sealed record Point(int X, int Y);
+
+    /// <summary>A user's own collection, with no overload of <c>Should</c> for its type or its interfaces.</summary>
+    private sealed class Shelf : IEnumerable<string>
+    {
+        public IEnumerator<string> GetEnumerator()
+        {
+            yield return "tea";
+            yield return "jam";
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
 }

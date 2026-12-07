@@ -10,11 +10,32 @@ namespace VerificationGlue.Fluent;
 /// compiler, so a failed check shows them with no generated code and under Native AOT.
 /// </summary>
 /// <remarks>
-/// A subject whose static type has no overload of its own, such as a <see cref="HashSet{T}"/> or a
-/// user's own collection, gets <see cref="Should{T}(T, string, string, int)"/> and the checks of any type.
+/// A subject whose static type implements <see cref="IDictionary{TKey, TValue}"/> or
+/// <see cref="IReadOnlyDictionary{TKey, TValue}"/> gets the dictionary checks. Any other subject that
+/// implements <see cref="IEnumerable{T}"/>, such as a <see cref="HashSet{T}"/>, an
+/// <c>IOrderedEnumerable&lt;T&gt;</c> or a user's own collection, gets the collection checks. These
+/// subjects do not get the checks of any type, such as <c>BeSameAs</c>.
 /// </remarks>
 public static class ShouldExtensions
 {
+    // The compiler drops each candidate ranked below the highest applicable one before it looks for the
+    // better conversion. The string overload ranks above the collection overloads, so a string does not get
+    // CollectionShould<char>. The dictionary overloads rank above them too, so a dictionary does not get
+    // CollectionShould<KeyValuePair<TKey, TValue>>.
+    // Two interfaces one type can implement, such as IList<T> and IReadOnlyList<T>, rank apart, so a type
+    // with both is not ambiguous. The other overloads take types that no collection converts to, and keep
+    // rank 0 with Should<T>(T), so ShouldExtensions.Should('a') still picks Should<T>(T) over Should(int).
+    private const int StringRank = 10;
+    private const int DictionaryRank = 9;
+    private const int IDictionaryRank = 8;
+    private const int IReadOnlyDictionaryRank = 7;
+    private const int ArrayOrListRank = 6;
+    private const int IListRank = 5;
+    private const int IReadOnlyListRank = 4;
+    private const int ICollectionRank = 3;
+    private const int IReadOnlyCollectionRank = 2;
+    private const int IEnumerableRank = 1;
+
     /// <summary>Starts the checks of a value of any type.</summary>
     /// <typeparam name="T">The static type of the subject.</typeparam>
     /// <param name="subject">The value to check.</param>
@@ -126,36 +147,44 @@ public static class ShouldExtensions
 
     /// <summary>Starts the checks of a <see cref="string"/>.</summary>
     /// <inheritdoc cref="Should{T}(T, string, string, int)"/>
+    [OverloadResolutionPriority(StringRank)]
     public static StringShould Should(this string? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <summary>Starts the checks of a collection.</summary>
     /// <typeparam name="T">The type of the items.</typeparam>
     /// <inheritdoc cref="Should{T}(T, string, string, int)"/>
+    [OverloadResolutionPriority(ArrayOrListRank)]
     public static CollectionShould<T> Should<T>(this T[]? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{T}(T[], string, string, int)"/>
+    [OverloadResolutionPriority(ArrayOrListRank)]
     public static CollectionShould<T> Should<T>(this List<T>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{T}(T[], string, string, int)"/>
+    [OverloadResolutionPriority(IListRank)]
     public static CollectionShould<T> Should<T>(this IList<T>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{T}(T[], string, string, int)"/>
+    [OverloadResolutionPriority(IReadOnlyListRank)]
     public static CollectionShould<T> Should<T>(this IReadOnlyList<T>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{T}(T[], string, string, int)"/>
+    [OverloadResolutionPriority(ICollectionRank)]
     public static CollectionShould<T> Should<T>(this ICollection<T>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{T}(T[], string, string, int)"/>
+    [OverloadResolutionPriority(IReadOnlyCollectionRank)]
     public static CollectionShould<T> Should<T>(this IReadOnlyCollection<T>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{T}(T[], string, string, int)"/>
+    [OverloadResolutionPriority(IEnumerableRank)]
     public static CollectionShould<T> Should<T>(this IEnumerable<T>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
@@ -166,15 +195,18 @@ public static class ShouldExtensions
     /// <param name="subjectText">The source text of the subject. The compiler fills it in.</param>
     /// <param name="file">The file of the call. The compiler fills it in.</param>
     /// <param name="line">The line of the call. The compiler fills it in.</param>
+    [OverloadResolutionPriority(DictionaryRank)]
     public static DictionaryShould<TKey, TValue> Should<TKey, TValue>(this Dictionary<TKey, TValue>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
         where TKey : notnull =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{TKey, TValue}(Dictionary{TKey, TValue}, string, string, int)"/>
+    [OverloadResolutionPriority(IDictionaryRank)]
     public static DictionaryShould<TKey, TValue> Should<TKey, TValue>(this IDictionary<TKey, TValue>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <inheritdoc cref="Should{TKey, TValue}(Dictionary{TKey, TValue}, string, string, int)"/>
+    [OverloadResolutionPriority(IReadOnlyDictionaryRank)]
     public static DictionaryShould<TKey, TValue> Should<TKey, TValue>(this IReadOnlyDictionary<TKey, TValue>? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
