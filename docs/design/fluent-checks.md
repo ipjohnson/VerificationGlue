@@ -110,7 +110,7 @@ A subject whose static type is a collection type not in the table, such as `Immu
 
 | Calls | Why they wait |
 |---|---|
-| `BeEquivalentTo` and `NotBeEquivalentTo` | They need the comparers of `VerifyEquivalent`, which are written for each type. The library now finds those comparers by type alone, through `EquivalenceComparers`, but the generator writes one only for a pair of types that a `VerifyEquivalent` or `CheckEquivalent` call compares. The calls join when the generator also finds the types of these calls. |
+| `BeEquivalentTo` and `NotBeEquivalentTo` | They are not written yet. The library now finds the comparers of `VerifyEquivalent` by type alone, through `EquivalenceComparers`, so these calls can use them. A call needs no interceptor, and its options run at run time as `VerifyEquivalent`'s do. The generator writes a comparer only for a pair of types that a `VerifyEquivalent` or `CheckEquivalent` call compares, so it must also find the types of these calls. |
 | `Match`, `OnlyContain`, `AllSatisfy`, `Satisfy`, `Contain(predicate)` | They take a predicate. A `params` parameter comes last, so the predicate's source text cannot be captured, and its failure would show no text for the rule that failed. |
 | Date and time checks, order checks, `Monitor` and `Raise`, execution time, XML and JSON checks | The sweep decides. Events already have `MonitorEvent`. |
 

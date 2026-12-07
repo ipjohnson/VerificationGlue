@@ -191,9 +191,10 @@ public static class VerifySyntax
     /// <summary>
     /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
     /// <paramref name="expected"/>, with the comparison changed by <paramref name="options"/>, such as
-    /// <c>options =&gt; options.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id)</c>. The generator reads
-    /// the options from the call and never runs the member lambdas. Without the generator, the options have
-    /// no effect and the two compare with <see cref="EqualityComparer{T}.Default"/>.
+    /// <c>options =&gt; options.Unordered(x =&gt; x.Lines).Ignore(x =&gt; x.Id)</c>. The options lambda runs
+    /// once before the comparison, and each option reads its member from the source text of its lambda,
+    /// so the member lambdas never run. Without the generator, the options have no effect and the two
+    /// compare with <see cref="EqualityComparer{T}.Default"/>.
     /// </summary>
     /// <remarks>It throws inside a <see cref="VerifyScope"/> too. <c>CheckEquivalent</c> records the failure in the scope instead.</remarks>
     /// <typeparam name="T">The type of the two values.</typeparam>
@@ -240,8 +241,7 @@ public static class VerifySyntax
     /// Records a failure in the current <see cref="VerifyScope"/> when <paramref name="actual"/> is
     /// not equivalent to <paramref name="expected"/>, with the comparison changed by
     /// <paramref name="options"/>, and returns so the caller continues. With no open scope it throws
-    /// a <see cref="VerifyException"/>. The generator reads the options from the call and never runs
-    /// the member lambdas.
+    /// a <see cref="VerifyException"/>. The options apply as in <c>VerifyEquivalent</c>.
     /// </summary>
     /// <typeparam name="T">The type of the two values.</typeparam>
     /// <param name="actual">The value the code produced.</param>
@@ -304,7 +304,7 @@ public static class VerifySyntax
     /// Throws a <see cref="VerifyException"/> when <paramref name="actual"/> is not equivalent to
     /// <paramref name="expected"/>, a value of another type, with the comparison changed by
     /// <paramref name="options"/>. The option lambdas name members of <paramref name="expected"/>.
-    /// The generator reads the options from the call and never runs the member lambdas.
+    /// The options apply as in <c>VerifyEquivalent&lt;T&gt;</c>.
     /// </summary>
     /// <remarks>
     /// A call whose two values have the same type binds to <c>VerifyEquivalent&lt;T&gt;</c>. A call whose
