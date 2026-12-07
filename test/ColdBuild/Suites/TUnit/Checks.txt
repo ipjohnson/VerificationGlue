@@ -1,0 +1,10 @@
+await Assert.That(order).IsNotNull();
+await Assert.That(order.Id).IsEqualTo($Id$);
+await Assert.That(order.Name).IsNotEqualTo("x");
+await Assert.That(count).IsGreaterThan(0);
+await Assert.That(count <= 3 && order.Id >= 1).IsTrue();
+await Assert.That(order.Name).IsEqualTo("$Name$");
+await Assert.That(order.Name).StartsWith("order");
+await Assert.That(order.Name).IsNotNullOrEmpty();
+await Assert.That(order.Lines[0] == 1 || order.Lines[1] == 2).IsTrue();
+await Assert.That(order.Lines.Count + count).IsEqualTo(6);

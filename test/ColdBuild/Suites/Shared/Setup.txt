@@ -1,0 +1,2 @@
+var order = new Order($Id$, "$Name$", new[] { 1, 2, 3 });
+var count = order.Lines.Count;

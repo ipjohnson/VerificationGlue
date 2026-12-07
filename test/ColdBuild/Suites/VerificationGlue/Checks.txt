@@ -1,0 +1,10 @@
+order.Should().NotBeNull();
+order.Id.Should().Be($Id$);
+order.Name.Should().NotBe("x");
+count.Should().BeGreaterThan(0);
+(count <= 3 && order.Id >= 1).Should().BeTrue();
+order.Name.Should().Be("$Name$");
+order.Name.Should().StartWith("order");
+order.Name.Should().NotBeNullOrEmpty();
+(order.Lines[0] == 1 || order.Lines[1] == 2).Should().BeTrue();
+(order.Lines.Count + count).Should().Be(6);

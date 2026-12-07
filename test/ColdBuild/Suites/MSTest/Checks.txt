@@ -1,0 +1,10 @@
+Assert.IsNotNull(order);
+Assert.AreEqual($Id$, order.Id);
+Assert.AreNotEqual("x", order.Name);
+Assert.IsGreaterThan(0, count);
+Assert.IsTrue(count <= 3 && order.Id >= 1);
+Assert.AreEqual("$Name$", order.Name);
+Assert.StartsWith("order", order.Name);
+Assert.IsFalse(string.IsNullOrEmpty(order.Name));
+Assert.IsTrue(order.Lines[0] == 1 || order.Lines[1] == 2);
+Assert.AreEqual(6, order.Lines.Count + count);

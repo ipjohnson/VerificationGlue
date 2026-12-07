@@ -1,0 +1,4 @@
+    [VerifyTest]
+    public void $Test$()
+    {
+    }

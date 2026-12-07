@@ -1,0 +1,10 @@
+if (order is null) throw new InvalidOperationException();
+if (order.Id != $Id$) throw new InvalidOperationException();
+if (order.Name == "x") throw new InvalidOperationException();
+if (count <= 0) throw new InvalidOperationException();
+if (!(count <= 3 && order.Id >= 1)) throw new InvalidOperationException();
+if (order.Name != "$Name$") throw new InvalidOperationException();
+if (!order.Name.StartsWith("order", StringComparison.Ordinal)) throw new InvalidOperationException();
+if (string.IsNullOrEmpty(order.Name)) throw new InvalidOperationException();
+if (!(order.Lines[0] == 1 || order.Lines[1] == 2)) throw new InvalidOperationException();
+if (order.Lines.Count + count != 6) throw new InvalidOperationException();
