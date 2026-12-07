@@ -189,7 +189,7 @@ FAILED  OrderTests.A_total_is_never_negative
   params    order = { "Lines": [ { "Quantity": 1, "Price": -5 } ] }
   found     on case 212, reduced in 37 steps
   saved     OrderTests.A_total_is_never_negative/3f9a
-  rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "<id of the saved case>"
+  rerun     dotnet run --project tests/Shop.Tests -- --filter-uid 'OrderTests.A_total_is_never_negative(Order)#key("3f9a")'
 ```
 
 The generated input is a test parameter, so the failure record of Goal 1 shows it with no extra work.
