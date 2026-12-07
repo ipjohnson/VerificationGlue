@@ -5,7 +5,7 @@ namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
 /// <c>TestRegistry.AddClass</c> with a hand-written <c>TestClassInfo</c> and <c>TestClassHooks</c>, as
-/// docs/design/tests.md "Compact registration" describes. The generator does not write this shape yet.
+/// docs/design/tests.md "Compact registration" describes. <see cref="CompactEmitterSpecs"/> checks the shape the generator writes.
 /// </summary>
 public class CompactRegistrationSpecs
 {

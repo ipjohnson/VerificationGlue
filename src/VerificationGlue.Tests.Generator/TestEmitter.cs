@@ -465,7 +465,7 @@ internal static partial class TestEmitter
         }
 
         var call = target.Call(name, Arguments(method.Parameters, "Argument"));
-        return method.Return == ReturnKind.Awaitable ? Ex.Await(call) : call;
+        return method.Return == ReturnKind.Void ? call : Ex.Await(call);
     }
 
     /// <summary>The schedule as named arguments, left out when the test is in the default group with no resources.</summary>

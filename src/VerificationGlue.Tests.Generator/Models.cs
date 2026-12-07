@@ -56,9 +56,14 @@ internal sealed record ScopeModel(
 /// <summary>One namespace declaration: its name and its extern alias and using directives, as written.</summary>
 internal sealed record NamespaceScopeModel(string Name, EquatableArray<string> Directives);
 
+/// <summary>What a test method returns. <see cref="Awaitable"/> is any other awaitable type.</summary>
 internal enum ReturnKind
 {
     Void,
+    Task,
+    TaskOfT,
+    ValueTask,
+    ValueTaskOfT,
     Awaitable,
 }
 
