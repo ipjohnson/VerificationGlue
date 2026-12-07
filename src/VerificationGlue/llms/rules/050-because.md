@@ -1,1 +1,1 @@
-- Add context with `because` and `becauseArgs`: `order.Total.Should().Be(40, "order {0} has a discount", order.Id)`. Do not write a reason that only repeats the check.
+- Add context with `because` and `becauseArgs`: `order.Total.Should().Be(40, "order {0} has a discount", order.Id)`. Do not write a reason that only repeats the check. `OnlyContain` and `Contain(predicate)` take `because` but no `becauseArgs`, so write their reason as an interpolated string.

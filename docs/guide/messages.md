@@ -629,6 +629,56 @@ FAILED  A_refund_restores_the_total
 ```
 <!-- endRecord -->
 
+### A check of every item
+
+`OnlyContain` shows the predicate as written, and the index and value of the first item that does not match it:
+
+<!-- snippet: record-only-contain -->
+<a id='snippet-record-only-contain'></a>
+```cs
+[VerifyTest]
+public void A_refund_leaves_every_total_round(OrderService orders, [Mock] IClock clock)
+{
+    clock.Now.Returns(Nine);
+    List<Order> placed = [];
+    foreach (var price in new[] { 10, 20, 30 })
+    {
+        var cart = new Cart();
+        cart.Prices.Add(price);
+        placed.Add(orders.Create(cart));
+    }
+
+    orders.ApplyDiscount(placed[1], 0.1m);
+    orders.RefundDiscount(placed[1]);
+
+    var totals = placed.Select(order => order.Total).ToList();
+    totals.Should().OnlyContain(total => total % 10 == 0, "a refund restores the total");
+}
+```
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderTests.cs#L38-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-only-contain' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- record: A_refund_leaves_every_total_round -->
+```text
+FAILED  A_refund_leaves_every_total_round
+  check     placed.Should().OnlyContain(order => order.Total % 10 == 0)
+  at        samples/FailureRecords/Orders.Tests/OrderTests.cs:54
+  actual    placed = [Orders.Order, Orders.Order, Orders.Order]
+  expected  only items matching order => order.Total % 10 == 0
+  because   a refund restores the total
+  detail    item at index 1 does not match: Orders.Order
+  class     Nine (shared) = "2026-11-17T09:00:00.0000000+00:00"
+  params    orders = OrderService (under test)    project samples/FailureRecords/Orders
+            clock = mock of IClock
+  mocks     clock  IClock.Now  4 calls
+              1  returned "2026-11-17T09:00:00.0000000+00:00"
+              2  returned "2026-11-17T09:00:00.0000000+00:00"
+              3  returned "2026-11-17T09:00:00.0000000+00:00"
+              4  returned "2026-11-17T09:00:00.0000000+00:00"
+  rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderTests.A_refund_leaves_every_total_round(Orders.OrderService,Orders.IClock)"
+```
+<!-- endRecord -->
+
 ### An exception in the code under test
 
 The `error` section keeps the frame in `OrderService`, where the exception was thrown, and the frame of the test that called it:

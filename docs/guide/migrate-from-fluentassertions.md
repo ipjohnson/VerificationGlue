@@ -83,9 +83,10 @@ _order.Lines.Should().HaveCount(2);
 _order.Lines.Should().Contain(10).And.NotContain(99);
 _order.Lines.Should().Equal([10, 30]);
 _order.Lines.Where(line => line > 20).Should().ContainSingle().Which.Should().Be(30);
+_order.Lines.Should().OnlyContain(line => line > 0).And.Contain(line => line > 20);
 new Cart().Items.Should().BeEmpty();
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L50-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-collections' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L50-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-collections' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Dictionaries
@@ -98,7 +99,7 @@ var stock = new Dictionary<string, int> { ["A-1"] = 3, ["B-2"] = 0 };
 stock.Should().ContainKey("A-1").And.NotContainKey("C-3");
 stock.Should().HaveCount(2);
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L62-L67' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dictionaries' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L63-L68' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dictionaries' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Types
@@ -111,7 +112,7 @@ Order order = new PaidOrder(8, 40, [40], "standard");
 order.Should().BeOfType<PaidOrder>().Which.Id.Should().Be(8);
 order.Should().BeAssignableTo<Order>();
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L73-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-types' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L74-L79' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-types' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Exceptions
@@ -124,7 +125,7 @@ Action checkout = () => cart.Checkout();
 
 checkout.Should().Throw<InvalidOperationException>().WithMessage("*empty*");
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L84-L89' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-exceptions' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L85-L90' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-exceptions' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Async exceptions
@@ -137,7 +138,7 @@ Func<Task> get = () => client.GetAsync("/orders/7");
 
 await get.Should().ThrowAsync<TimeoutException>().WithMessage("/orders/7*");
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L95-L100' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-async-exceptions' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/OrderTests.cs#L96-L101' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-async-exceptions' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 [The first set of calls](../design/fluent-checks.md#the-first-set-of-calls) lists every call the fluent checks share with FluentAssertions.
@@ -150,6 +151,8 @@ The comparison suite runs each shared call under both libraries. [Known differen
 - `Throw<T>()` does not look inside an `AggregateException`. Write `Throw<AggregateException>().WithInnerException<T>()`.
 - A collection has no `BeSameAs`, `NotBeSameAs`, `BeOfType` or `BeAssignableTo`, so `items.Should().BeSameAs(other)` does not compile. Write `((object)items).Should().BeSameAs(other)`.
 
+`OnlyContain` and `Contain(predicate)` take a `Func<T, bool>` and have no `becauseArgs`, so the failure can show the predicate's text. A call that passes `becauseArgs` to them does not compile, or shows a string argument as the predicate. Write the reason with an interpolated string.
+
 The compiler also reports a check whose argument has another type than the subject, such as `count.Should().Be("3")`, with error CS1503.
 
 ## Calls with no counterpart
@@ -159,7 +162,7 @@ These FluentAssertions calls have no fluent check. Each row gives the form to wr
 | FluentAssertions | VerificationGlue | Section |
 | --- | --- | --- |
 | `BeEquivalentTo` and `NotBeEquivalentTo` on an object or a collection | `VerifyEquivalent(actual, expected)` | [Equivalence](#equivalence) |
-| `OnlyContain`, `Contain(predicate)`, `AllSatisfy`, `Match`, `Satisfy` | `Should().BeTrue()` on `All` or `Any`, or a fluent check in a `foreach` | [Predicates](#predicates) |
+| `AllSatisfy`, `Match`, `Satisfy` | A fluent check in a `foreach`, or a fluent check of the value the predicate tests | [Predicates](#predicates) |
 | `new AssertionScope()` | `VerifyScope.Begin()`, with the same fluent checks inside | [Several checks at once](#several-checks-at-once) |
 | `BeCloseTo`, `BeAfter`, `BeBefore` and the other date and time checks | `Should().BeTrue()` on a comparison of the difference and `Duration()` | [Dates and times](#dates-and-times) |
 | `BeEquivalentTo`, `StartWithEquivalentOf` and the other string checks that ignore case | `Should().BeTrue()` on a comparison with `StringComparison.OrdinalIgnoreCase` | [Strings without case](#strings-without-case) |
@@ -193,19 +196,15 @@ VerifyEquivalent(_order, new { Id = 7, Total = 40, Shipping = "express" });
 <!-- snippet: fluentassertions-predicates-before -->
 <a id='snippet-fluentassertions-predicates-before'></a>
 ```cs
-_order.Lines.Should().OnlyContain(line => line > 0);
-_order.Lines.Should().Contain(line => line > 20);
 _order.Lines.Should().AllSatisfy(line => line.Should().BeGreaterThan(0));
 _order.Total.Should().Match(total => total % 10 == 0);
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L25-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-predicates-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L25-L28' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-predicates-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: fluentassertions-predicates-after -->
 <a id='snippet-fluentassertions-predicates-after'></a>
 ```cs
-_order.Lines.All(line => line > 0).Should().BeTrue();
-_order.Lines.Any(line => line > 20).Should().BeTrue();
 foreach (var line in _order.Lines)
 {
     line.Should().BeGreaterThan(0);
@@ -213,10 +212,10 @@ foreach (var line in _order.Lines)
 
 (_order.Total % 10).Should().Be(0);
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L26-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-predicates-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L26-L33' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-predicates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A fluent check cannot show the text of a predicate, so these calls are not in the first set. `Should().BeTrue()` on the condition shows the condition's text, and a fluent check inside a `foreach` shows the value of the item that fails.
+`AllSatisfy`, `Match` and `Satisfy` are not in the first set. A fluent check inside a `foreach` shows the value of the item that fails. `OnlyContain` and `Contain(predicate)` keep their names, as [Collections](#collections) shows.
 
 ### Several checks at once
 
@@ -229,7 +228,7 @@ using (new AssertionScope())
     _order.Shipping.Should().Be("express");
 }
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L36-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-scope-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L34-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-scope-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: fluentassertions-scope-after -->
@@ -241,7 +240,7 @@ using (VerifyScope.Begin())
     _order.Shipping.Should().Be("express");
 }
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L41-L47' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-scope-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L39-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-scope-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Inside a `VerifyScope` a failed fluent check records its failure and the test goes on, and the scope reports every failure when it ends. `VerificationGlue.Tests` opens a scope for each test, so a test there needs no `using` block. [Soft checks in a VerifyScope](check.md) explains scopes.
@@ -254,7 +253,7 @@ Inside a `VerifyScope` a failed fluent check records its failure and the test go
 _order.PlacedAt.Should().BeCloseTo(Placed, TimeSpan.FromSeconds(1));
 _order.PlacedAt.Should().BeAfter(Placed.AddDays(-1));
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L48-L51' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dates-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L46-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dates-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: fluentassertions-dates-after -->
@@ -263,7 +262,7 @@ _order.PlacedAt.Should().BeAfter(Placed.AddDays(-1));
 ((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
 (_order.PlacedAt > Placed.AddDays(-1)).Should().BeTrue();
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L53-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dates-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L51-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ### Strings without case
@@ -274,7 +273,7 @@ _order.PlacedAt.Should().BeAfter(Placed.AddDays(-1));
 _order.Shipping.Should().BeEquivalentTo("EXPRESS");
 _order.Shipping.Should().StartWithEquivalentOf("EXP");
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L57-L60' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-case-before' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/Before/NoCounterpartTests.cs#L55-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-case-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 <!-- snippet: fluentassertions-case-after -->
@@ -283,7 +282,7 @@ _order.Shipping.Should().StartWithEquivalentOf("EXP");
 string.Equals(_order.Shipping, "EXPRESS", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
 _order.Shipping.StartsWith("EXP", StringComparison.OrdinalIgnoreCase).Should().BeTrue();
 ```
-<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L62-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-case-after' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L60-L63' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-case-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Keep FluentAssertions in a test project for now
