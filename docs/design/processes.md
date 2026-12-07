@@ -43,7 +43,7 @@ The child starts with `SHOP_REGION` set, so the static property of `RegionReader
 
 `--partition <index>/<count>` is a framework option, registered beside `--vg-filter`. `index` and `count` are decimal integers of ASCII digits, and `1 <= index <= count`. A value that does not parse fails the run with exit code 5 before any test runs, as `--vg-filter` does. `1/1` selects every test.
 
-The syntax is the wire contract of `ITestPartitioningCapability` in Microsoft.Testing.Platform, so the option needs no change if the capability is declared later. MSTest registers an option of the same name and meaning, so a CI matrix can pass `--partition` to a solution that mixes MSTest and VerificationGlue.Tests projects. The pinned MTP 3.0.0-preview.26566.9 has no option of that name.
+The syntax is the wire contract of `ITestPartitioningCapability` in Microsoft.Testing.Platform, so the option needs no change if the capability is declared later. MSTest registers an option of the same name and meaning, so a CI matrix can pass `--partition` to a solution that mixes MSTest and VerificationGlue.Tests projects. The pinned MTP 2.5.3 has no option of that name.
 
 The option starts no process. Each partition is an ordinary run of its share of the tests, and the CI system or a script decides how many run at once.
 
@@ -129,7 +129,7 @@ Decision: VerificationGlue.Tests does not declare `ITestPartitioningCapability` 
 
 - microsoft/testfx#12625, merged on 2026-11-26, adds `--shard-count`. MTP registers the option only for a framework whose capabilities include `ITestPartitioningCapability` with `IsSupported` true. It then starts one child process for each partition with `--partition <index>/<count>`, forwards the other arguments, gives each child its own results directory, and joins their exit codes.
 - The interface carries `[Experimental("TPEXP")]`. [tests.md](tests.md#the-mtp-adapter) rules out experimental MTP APIs, so an MTP major cannot break the framework.
-- The pinned MTP 3.0.0-preview.26566.9 predates that merge. Its `Microsoft.Testing.Platform.dll` has no `ITestPartitioningCapability` and no `--shard-count` or `--partition` option.
+- The pinned MTP 2.5.3 does not have that change, and neither does 3.0.0-preview.26566.9. Their `Microsoft.Testing.Platform.dll` has no `ITestPartitioningCapability` and no `--shard-count` or `--partition` option.
 
 Without the capability, MTP does not register `--shard-count`, and a run that passes it fails as an unknown option with exit code 5. A user who wants several partitions on one machine starts one process for each, as the CI matrix does.
 

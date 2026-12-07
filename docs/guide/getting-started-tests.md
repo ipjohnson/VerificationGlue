@@ -2,7 +2,7 @@
 
 At the end of this page you can write `[VerifyTest]` methods, run them with `dotnet test` or `dotnet run`, select tests by ID and write a TRX report.
 
-`VerificationGlue.Tests` is a test framework on Microsoft.Testing.Platform (MTP). It builds against the MTP 3 preview, so the package ships as a preview.
+`VerificationGlue.Tests` is a test framework on Microsoft.Testing.Platform (MTP). It builds against MTP 2.5.3, which restores from nuget.org. The package ships as a preview until 1.0.0.
 
 ## Install
 
@@ -23,28 +23,6 @@ Add the `VerificationGlue.Tests` package to the test project:
 The sample sets `VerificationGlueVersion` to the version it tests. A project writes the version number there.
 
 The package depends on the same version of `VerificationGlue` and `VerificationGlue.Mocks`, so `Should()` and `Mock.Of<T>()` need no other reference. Its `build/VerificationGlue.Tests.props` makes the project an executable test application. The entry point is generated, so the project has no `Main`.
-
-The package depends on the MTP 3 previews. They are published on the `test-tools` feed, not on nuget.org, so a restore from nuget.org alone fails with NU1102. Put this `NuGet.config` next to the solution:
-
-<!-- snippet: verificationglue-tests-nuget-config -->
-<a id='snippet-verificationglue-tests-nuget-config'></a>
-```config
-<configuration>
-  <packageSources>
-    <clear />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-  </packageSources>
-  <packageSourceMapping>
-    <packageSource key="nuget.org">
-      <package pattern="*" />
-    </packageSource>
-  </packageSourceMapping>
-</configuration>
-```
-<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-`samples/PackageConsumer` restores with this file. The mapping takes `Microsoft.Testing.*` packages from either feed and every other package from nuget.org. If the solution already has a `NuGet.config`, add the `test-tools` source and its `packageSource` entry to it.
 
 `dotnet test` needs one more line. Add the test runner to the `global.json` next to the solution:
 
@@ -150,7 +128,7 @@ A failed fluent check gives the check's text, its file and line, the actual valu
 
 ## IDE setup
 
-Rider 2026.2 discovers, runs, opens and debugs the tests on the MTP 3 preview. Turn on Testing Platform support under Settings > Build, Execution, Deployment > Unit Testing > Testing Platform. Rider ships with it turned off.
+Rider 2026.2 discovers, runs, opens and debugs the tests. Turn on Testing Platform support under Settings > Build, Execution, Deployment > Unit Testing > Testing Platform. Rider ships with it turned off.
 
 | IDE | Discover, run, run one test, open | Debug |
 |---|---|---|

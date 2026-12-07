@@ -187,7 +187,7 @@ echo "Layout and dependencies are correct"
 
 # A run gets its own package folder and NuGet.config, so a package cached by an earlier run
 # with the same version is never used, and the VerificationGlue packages come only from the feed.
-# The NuGet.config is samples/PackageConsumer/NuGet.config, the one the getting-started page shows,
+# The NuGet.config is samples/PackageConsumer/NuGet.config, which names nuget.org alone as a user's does,
 # with the local feed, its mapping and the package folder added.
 write_sample() {
   local dir="$1"

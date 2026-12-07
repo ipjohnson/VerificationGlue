@@ -37,7 +37,7 @@ Reference `VerificationGlue.Tests` and `VerificationGlue.Tests.AspNetCore` inste
 <sup><a href='/samples/AppTestsAot/Tests/AppTestsAot.csproj#L16-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-reference-verificationglue-tests-aspnetcore' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The two packages must have the same version. Keep the reference to the app's project. `VerificationGlue.Tests` needs the MTP 3 preview feed and the test runner setting that [Install](getting-started-aspnetcore.md#install) shows.
+The two packages must have the same version. Keep the reference to the app's project. `VerificationGlue.Tests` needs the test runner setting that [Install](getting-started-aspnetcore.md#install) shows.
 
 ## Name the app
 

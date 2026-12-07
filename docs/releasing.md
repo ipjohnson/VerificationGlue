@@ -1,6 +1,6 @@
 # Releasing
 
-`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All seven have one version. It is `VersionPrefix` in `Directory.Build.props` with a prerelease label, such as `0.1.0-preview.1`. Each package is a preview, because `VerificationGlue.Tests` depends on the Microsoft.Testing.Platform 3 previews and a stable package cannot depend on a preview.
+`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All seven have one version. It is `VersionPrefix` in `Directory.Build.props` with a prerelease label, such as `0.1.0-preview.1`. Each package is a preview until 1.0.0, and the workflow requires the label. `VerificationGlue.Tests` depends on Microsoft.Testing.Platform 2.5.3 from nuget.org. [The north star](north-star.md#decisions-taken) records that 1.0.0 ships on MTP 2.5.
 
 ## Once per repository
 
@@ -43,8 +43,6 @@ A version on nuget.org cannot be deleted or replaced. A bad release is unlisted 
   ```
 
   The packages are in `artifacts/pack-and-consume/feed`. Another project can use that folder as a package source to try them before the release.
-
-- A project that references `VerificationGlue.Tests` also needs the `test-tools` feed for the MTP 3 previews. [Getting started with VerificationGlue.Tests](guide/getting-started-tests.md) shows the `NuGet.config`.
 
 ## Notes for the next release
 

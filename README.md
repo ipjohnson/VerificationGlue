@@ -73,7 +73,7 @@ public partial class OrderTests
 
 Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package includes both and runs on Microsoft.Testing.Platform.
 
-> **Preview packages:** all seven packages are previews. VerificationGlue.Tests builds against the MTP 3 preview and needs the feed and runner settings in its [setup guide](docs/guide/getting-started-tests.md).
+> **Preview packages:** all seven packages are previews. VerificationGlue.Tests builds against MTP 2.5.3 from nuget.org and needs the runner setting in its [setup guide](docs/guide/getting-started-tests.md).
 
 ## Bring your existing tests
 
@@ -100,7 +100,7 @@ Open `http://localhost:5173/VerificationGlue/`. The `docs-pages.yml` workflow pu
 
 ## Build and contribute
 
-The SDK and test runner are pinned in `global.json`. `NuGet.config` includes the MTP preview feed.
+The SDK and test runner are pinned in `global.json`. Every package restores from nuget.org.
 
 ```sh
 dotnet build VerificationGlue.slnx -c Release
@@ -122,8 +122,6 @@ eng/pack-and-consume.sh --no-build
 ```
 
 `eng/pack-and-consume.sh` packs the seven packages into a local feed. It checks their layout, their shared version and their exact dependencies on each other, and publishes `samples/PackageConsumer`, `samples/VerifyAot`, `samples/VerifyAotWithoutGenerator`, `samples/MocksAot` and `samples/ModulesConsumer` with Native AOT. `samples/VerifyAotWithoutGenerator` removes the VerificationGlue generator and checks that each failure still names its file and line. It runs the specs of `samples/GeneratorConsumer`, a generator outside the solution, on the packed `VerificationGlue.Generators.Testing`. `samples/ModulesConsumer` uses `VerificationGlue.Tests.DependencyInjection` with DependencyModules modules, and the script runs its tests from the published binary. `samples/PackageConsumer` is a `VerificationGlue.Tests` project, and the script runs its tests from the published binary and records how long they take. The script also checks that a mismatched `VerificationGlue` version fails with VGT0007, and that `dotnet test` without the `global.json` runner setting fails with VGT1001. CI runs the same four commands.
-
-`VerificationGlue.Tests` builds against the MTP 3 preview from the `test-tools` feed in `NuGet.config`. Every other project restores from nuget.org.
 
 The samples under `samples/VerifyIn*` and `samples/MocksIn*` are test projects in xunit, NUnit, MSTest and TUnit. `samples/TestsGettingStarted` is a `VerificationGlue.Tests` project, and `samples/TestsAspNetCore` tests the app in `samples/ShopApi` with `VerificationGlue.Tests.AspNetCore`, and `samples/TestsPlaywright` opens its order page in Chromium with `VerificationGlue.Tests.Playwright`. `samples/TestsDependencyModules` tests the DependencyModules modules of `samples/ModulesShop` and its own modules with `VerificationGlue.Tests.DependencyInjection`. They are in the solution, so `dotnet test` runs them with the specs. `test/NSubstituteComparison.Specs` runs the NSubstitute comparison cases under both libraries. `test/FluentAssertionsComparison.Specs` runs the fluent check cases under VerificationGlue and FluentAssertions. `test/VerificationGlue.Tests.Specs` builds `test/VerificationGlue.Tests.Fixture` and runs it as a process. The fixture is not in the solution, because some of its tests fail on purpose.
 
