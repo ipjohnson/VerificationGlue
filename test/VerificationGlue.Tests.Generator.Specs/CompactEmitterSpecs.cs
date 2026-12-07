@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -132,6 +133,112 @@ public class CompactEmitterSpecs
                 public ValueTask ResetAsync(PoolResetContext context) => default;
 
                 public ValueTask DisposeAsync() => default;
+            }
+        }
+
+        """;
+
+    private const string RowTests = """
+        using VerificationGlue.Tests;
+
+        namespace Shop
+        {
+            public enum Kind { Gift, Sale }
+
+            [Trait("Area", "Prices")]
+            public class PriceTests
+            {
+                [VerifyTest]
+                public void Plain() { }
+
+                [VerifyTest]
+                [Row(1, 2, 3)]
+                [Row(2, 3, 5, DisplayName = "two and three")]
+                [Row(4, 4, 9, Skip = "Not yet", Traits = ["Size=Large", "Area=Prices"])]
+                public void Adds(int a, int b, int sum)
+                {
+                    if (a + b != sum) throw new InvalidOperationException($"{a} + {b} is not {sum}.");
+                }
+
+                [VerifyTest]
+                [Row(Kind.Sale, typeof(string), null, new[] { 1, 2 })]
+                public void Takes(Kind kind, Type type, string? note, int[] values) =>
+                    TestContext.Current!.Output.WriteLine($"Takes ran with {kind} {type.Name} {note ?? "null"} {values.Sum()}");
+
+                [VerifyTest]
+                public void Combines([Values(1, 2)] int count, [Values("a", "b")] string name) =>
+                    TestContext.Current!.Output.WriteLine($"Combines ran with {count}{name}");
+
+                [VerifyTest]
+                [Row("not a number")]
+                public void Has_only_an_invalid_row(int value) { }
+
+                [VerifyTest]
+                [Row(2, 3)]
+                [Row("a", "b")]
+                [Row(4, 5)]
+                public async Task Swaps<T>(T left, T right)
+                {
+                    await Task.Yield();
+                    TestContext.Current!.Output.WriteLine($"Swaps ran with {typeof(T).Name} {left} {right}");
+                }
+
+                [VerifyTest]
+                [Row(7)]
+                public static void Static_row(int value) => TestContext.Current!.Output.WriteLine($"Static_row ran with {value}");
+            }
+
+            [Row("SqlServer")]
+            [Row("Postgres", DisplayName = "PG", Skip = "No server", Traits = ["Db=Pg"])]
+            [Row(3)]
+            public partial class DatabaseTests(string database)
+            {
+                [VerifyTest]
+                public void Saves() => TestContext.Current!.Output.WriteLine($"Saves ran on {database}");
+
+                [VerifyTest]
+                [Row(1)]
+                [Row(2, Traits = ["Size=Small"])]
+                public void Loads(int id) => TestContext.Current!.Output.WriteLine($"Loads ran {id} on {database}");
+
+                [VerifyTest]
+                public static void Static_test() { }
+            }
+
+            [Row(1)]
+            public partial class InvalidClassRowTests(string name)
+            {
+                [VerifyTest]
+                public void Never() => throw new InvalidOperationException(name);
+            }
+
+            public abstract class Contract<T>
+            {
+                protected abstract T Value { get; }
+
+                [VerifyTest]
+                public void Holds() => TestContext.Current!.Output.WriteLine($"Holds ran with {Value}");
+
+                [VerifyTest]
+                [Row(1)]
+                [Row(2)]
+                public async ValueTask Counts(int count)
+                {
+                    await Task.Yield();
+                    TestContext.Current!.Output.WriteLine($"Counts ran {count} with {Value}");
+                }
+            }
+
+            public class Int32Contract : Contract<int>
+            {
+                protected override int Value => 4;
+
+                public new void Holds() => throw new InvalidOperationException("The hiding method ran.");
+            }
+
+            public class StringContract : Contract<string>
+            {
+                protected override string Value => "text";
             }
         }
 
@@ -302,12 +409,118 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public void Writes_the_descriptor_shape_for_a_class_with_rows()
+    public void Writes_a_switch_arm_and_a_row_info_for_each_row()
     {
-        var file = Generate(Compact)["Shop.RowTests.Tests.g.cs"];
+        const string source = """
+            using VerificationGlue.Tests;
 
-        Assert.Contains("TestDescriptor", file, StringComparison.Ordinal);
-        Assert.DoesNotContain("AddClass", file, StringComparison.Ordinal);
+            namespace Shop
+            {
+                public class SumTests
+                {
+                    [VerifyTest]
+                    public void Plain() { }
+
+                    [VerifyTest]
+                    [Row(1, 2, 3)]
+                    [Row(2, 3, 5)]
+                    [Row(4, 4, 8)]
+                    public void Adds(int a, int b, int sum) { }
+                }
+            }
+
+            """;
+        var file = Generate(Compact, source)["Shop.SumTests.Tests.g.cs"];
+        var root = CSharpSyntaxTree.ParseText(file).GetRoot();
+
+        var methods = root.DescendantNodes().OfType<SwitchExpressionSyntax>()
+            .Single(expression => expression.Parent is ArrowExpressionClauseSyntax { Parent: MethodDeclarationSyntax { Identifier.Text: "RowValues" } });
+        Assert.Equal(["1", "_"], methods.Arms.Select(arm => arm.Pattern.ToString()));
+        var rows = Assert.IsType<SwitchExpressionSyntax>(methods.Arms[0].Expression);
+        Assert.Equal(
+            [
+                "0 => [(object?)(1), (object?)(2), (object?)(3)]",
+                "1 => [(object?)(2), (object?)(3), (object?)(5)]",
+                "2 => [(object?)(4), (object?)(4), (object?)(8)]",
+                "_ => throw new global::System.ArgumentOutOfRangeException(nameof(row))",
+            ],
+            rows.Arms.Select(arm => arm.ToString()));
+
+        var infos = root.DescendantNodes().OfType<ArgumentSyntax>().Single(argument => argument.NameColon?.Name.Identifier.Text == "rows");
+        Assert.Equal(
+            [
+                "new(\"#row(System.Int32:1,System.Int32:2,System.Int32:3)\")",
+                "new(\"#row(System.Int32:2,System.Int32:3,System.Int32:5)\")",
+                "new(\"#row(System.Int32:4,System.Int32:4,System.Int32:8)\")",
+            ],
+            Assert.IsType<ArrayCreationExpressionSyntax>(infos.Expression).Initializer!.Expressions.Select(expression => expression.ToString()));
+
+        static (string Uid, string Arguments)[] Tests(Assembly assembly) => Registrations.Descriptors(assembly)
+            .Select(descriptor => (Read<string>(descriptor, "Uid"), DescriptorFields.Text(Read<object>(descriptor, "Arguments"), 0)))
+            .ToArray();
+        var expected = Tests(Registrations.Assembly([("/repo/Tests/SumTests.cs", source)], new Dictionary<string, string>()));
+        Assert.Equal(expected, Tests(Registrations.Assembly([("/repo/Tests/SumTests.cs", source)], Compact)));
+        Assert.Equal(
+            [
+                ("Shop.SumTests.Plain()", "[]"),
+                ("Shop.SumTests.Adds(System.Int32,System.Int32,System.Int32)#row(System.Int32:1,System.Int32:2,System.Int32:3)", "[1, 2, 3]"),
+                ("Shop.SumTests.Adds(System.Int32,System.Int32,System.Int32)#row(System.Int32:2,System.Int32:3,System.Int32:5)", "[2, 3, 5]"),
+                ("Shop.SumTests.Adds(System.Int32,System.Int32,System.Int32)#row(System.Int32:4,System.Int32:4,System.Int32:8)", "[4, 4, 8]"),
+            ],
+            expected);
+    }
+
+    [VerifyTest]
+    public void Registers_the_same_row_class_row_generic_and_inherited_tests_as_the_default_build()
+    {
+        var files = Generate(Compact, RowTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            ["Shop.DatabaseTests", "Shop.Int32Contract", "Shop.InvalidClassRowTests", "Shop.PriceTests", "Shop.StringContract"],
+            files.Select(file => file.Key[..^".Tests.g.cs".Length]).Order(StringComparer.Ordinal));
+        Assert.All(files, file =>
+        {
+            Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal);
+            Assert.DoesNotContain("TestDescriptor", file.Value, StringComparison.Ordinal);
+        });
+
+        var expected = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], new Dictionary<string, string>()));
+        var actual = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], Compact));
+
+        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        Assert.Equal(27, actual.Length);
+        var uids = actual.Select(descriptor => Read<string>(descriptor, "Uid")).ToList();
+        Assert.DoesNotContain(uids, uid => uid.Contains("Has_only_an_invalid_row", StringComparison.Ordinal) || uid.Contains("InvalidClassRowTests", StringComparison.Ordinal));
+        Assert.Equal(3, uids.Count(uid => uid.Contains(".Swaps<", StringComparison.Ordinal)));
+        Assert.Equal(8, uids.Count(uid => uid.StartsWith("Shop.DatabaseTests.", StringComparison.Ordinal)));
+        Assert.Equal(3, uids.Count(uid => uid.StartsWith("Shop.StringContract.", StringComparison.Ordinal)));
+    }
+
+    [VerifyTest]
+    public async Task Runs_each_row_class_row_generic_and_inherited_test_with_the_same_outcome_as_the_default_build()
+    {
+        var expected = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], new Dictionary<string, string>()));
+        var actual = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], Compact));
+
+        Assert.Equal(expected.Keys, actual.Keys);
+        var output = new StringBuilder();
+        foreach (var uid in expected.Keys)
+        {
+            var compact = await actual[uid]();
+            Assert.Equal(Outcome(await expected[uid]()), Outcome(compact));
+            output.Append(compact.Output);
+        }
+
+        var text = output.ToString();
+        Assert.Contains("Takes ran with Sale String null 3", text, StringComparison.Ordinal);
+        Assert.Contains("Combines ran with 2b", text, StringComparison.Ordinal);
+        Assert.Contains("Swaps ran with String a b", text, StringComparison.Ordinal);
+        Assert.Contains("Swaps ran with Int32 4 5", text, StringComparison.Ordinal);
+        Assert.Contains("Static_row ran with 7", text, StringComparison.Ordinal);
+        Assert.Contains("Loads ran 2 on SqlServer", text, StringComparison.Ordinal);
+        Assert.Contains("Holds ran with 4", text, StringComparison.Ordinal);
+        Assert.Contains("Counts ran 2 with text", text, StringComparison.Ordinal);
+        Assert.Empty((await actual["Shop.Int32Contract.Holds()"]()).Failures);
     }
 
     [VerifyTest]
@@ -320,9 +533,9 @@ public class CompactEmitterSpecs
         Assert.Contains("TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(", files["Shop.OrderTests.Tests.g.cs"], StringComparison.Ordinal);
     }
 
-    private static Dictionary<string, string> Generate(IReadOnlyDictionary<string, string> properties)
+    private static Dictionary<string, string> Generate(IReadOnlyDictionary<string, string> properties, string source = Tests)
     {
-        var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", Tests)]);
+        var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
         var result = GeneratorHarness.Driver(properties, new TestGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, CancellationToken.None)
             .GetRunResult();
