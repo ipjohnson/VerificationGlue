@@ -215,7 +215,7 @@ A failed attempt that another attempt follows is superseded, as [time-limits-and
 - A test that failed and then passed gets no `FAILED` record. In the output for a coding agent it gets one line, `FLAKY   <test>  passed on attempt 2 of 3`, and the summary line counts it as flaky and not as failed.
 - In the terminal of Microsoft.Testing.Platform, a superseded attempt prints as `failed (try 1)` with its record, because the runner publishes each attempt. The output for a coding agent publishes no superseded attempt. That label says the attempt is not the result. The record of a superseded attempt starts with `RETRIED` in place of `FAILED`.
 
-`dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
+`dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction, and [The cause of #362](empty-and-flaky-tests.md#the-cause-of-362) explains it. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
 
 ## Track, CaptureValue and DiffValue
 
