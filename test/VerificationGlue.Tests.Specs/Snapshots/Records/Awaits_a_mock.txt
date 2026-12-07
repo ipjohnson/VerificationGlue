@@ -1,6 +1,6 @@
 FAILED  Awaits_a_mock
   check     total.Should().Be(20)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:39
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:41
   actual    total = 30
   expected  20
   detail    10 more than expected

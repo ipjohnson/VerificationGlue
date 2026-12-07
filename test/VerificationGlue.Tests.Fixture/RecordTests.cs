@@ -1,4 +1,5 @@
 using FixtureLedger;
+using VerificationGlue;
 using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
@@ -23,6 +24,7 @@ public partial class RecordTests
     [VerifyTest]
     public void Two_checks_fail()
     {
+        using var scope = VerifyScope.Begin();
         var total = 20;
         total.Should().Be(30);
         total.Should().BeGreaterThan(25);
@@ -76,6 +78,7 @@ public partial class RecordTests
     [VerifyTest]
     public void Six_checks_fail()
     {
+        using var scope = VerifyScope.Begin();
         for (var i = 1; i <= 6; i++)
         {
             i.Should().Be(0, $"check {i}");
@@ -88,6 +91,7 @@ public partial class RecordTests
     [VerifyTest]
     public void Fills_the_line_limit([Mock] IRates rates)
     {
+        using var scope = VerifyScope.Begin();
         var reason = string.Join("\n", Enumerable.Range(1, 30).Select(line => "line " + line));
         for (var i = 1; i <= 5; i++)
         {

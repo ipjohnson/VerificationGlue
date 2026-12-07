@@ -1,6 +1,6 @@
 FAILED  Fails_each_attempt  attempt 2 of 2
   check     count.Should().Be(2)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:73
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:75
   actual    count = 1
   expected  2
   detail    1 less than expected

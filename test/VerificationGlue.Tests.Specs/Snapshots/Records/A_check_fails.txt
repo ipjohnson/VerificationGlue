@@ -1,6 +1,6 @@
 FAILED  A_check_fails
   check     total.Should().Be(30)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:20
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:21
   actual    total = 20
   expected  30
   because   the rates add up

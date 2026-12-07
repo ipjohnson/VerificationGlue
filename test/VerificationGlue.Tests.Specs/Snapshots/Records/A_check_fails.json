@@ -11,7 +11,7 @@
       {
         "text": "total.Should().Be(30)",
         "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
-        "line": 20,
+        "line": 21,
         "subject": "total",
         "actual": "20",
         "expected": "30",

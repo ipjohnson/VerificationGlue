@@ -146,7 +146,7 @@ public sealed partial class StaleState
     public void A_leaves_pending_state(ICalculator shared, ITestOutput output)
     {
         output.WriteLine("output of A");
-        shared.Add(1, 1).Should().Be(5);
+        CheckEquivalent(shared.Add(1, 1), 5);
         _ = shared.Add(7, 7);
 #pragma warning disable VGM0002 // The matchers are left queued on purpose.
         _ = Arg.Any<int>();

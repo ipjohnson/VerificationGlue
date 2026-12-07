@@ -1,7 +1,7 @@
 FAILED  Throws_in_the_referenced_project
   error     System.InvalidOperationException: A posted amount cannot be negative.
   at        test/VerificationGlue.Tests.FixtureLedger/Ledger.cs:24  FixtureLedger.Ledger.Post
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:32  Fixture.RecordTests.Throws_in_the_referenced_project
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:34  Fixture.RecordTests.Throws_in_the_referenced_project
   params    ledger = Ledger (under test)    project test/VerificationGlue.Tests.FixtureLedger
             rates = mock of IRates
   mocks     rates  IRates.Audit  1 call

@@ -232,7 +232,7 @@ internal sealed class TestRunner
     private async Task<TestOutcome> RunAttemptAsync(TestDescriptor test, TestOutput output, int attempt, DateTimeOffset start, Stopwatch watch)
     {
         var failures = new List<Exception>();
-        var checks = VerifyScope.Begin();
+        var checks = VerifyScope.BeginForTest();
         TimedRun? run = null;
         try
         {
