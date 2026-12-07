@@ -21,32 +21,38 @@ The work folder `artifacts/comparison/work` gets one folder for each suite with 
 
 ## Timing the suites
 
-`eng/compare-frameworks.sh` packs the VerificationGlue packages into `artifacts/comparison/feed` and runs the comparison under the JIT:
+`eng/compare-frameworks.sh` packs the VerificationGlue packages into `artifacts/comparison/feed` and runs the comparison under the JIT and under Native AOT:
 
 ```sh
 dotnet run --project test/ColdBuild -c Release -- --compare --packages <folder> --output artifacts/comparison
 ```
 
-`--compare` writes the suites as `--suites` does and checks the `Failing` and `Breaks` projects of each. Then it times six measures of the `Checks` projects of each suite, in this order. Each measure runs its runs in turn, the order of the suites turns one place from one run to the next, and a step that exits with a code other than 0 fails the run.
+`--compare` writes the suites as `--suites` does and checks the `Failing` and `Breaks` projects of each. Then it times the measures of the `Checks` projects of each suite under the JIT, and again under Native AOT, in this order. `--jit` or `--aot` runs one of the two. Each measure runs its runs in turn, the order of the suites turns one place from one run to the next, and a step that exits with a code other than 0 fails the run.
 
 | Measure | Runs | What is timed |
 |---|---:|---|
 | Restore | 3 | `dotnet restore --disable-build-servers` of each project after its `obj` folder is deleted, with the packages already in `artifacts/comparison/packages`, summed |
 | Cold build | 3 | `dotnet build -c Release --no-restore --no-incremental --disable-build-servers` of each project, summed |
 | Build after an edit to one test | 5 | `dotnet build -c Release --no-restore` of `Checks0` with build servers on, after the `"x"` of check 3 in a different test changes. An untimed edit and build of each suite starts the build servers first |
+| Publish | 3 | Under Native AOT only, `dotnet publish -c Release --no-build --disable-build-servers` of each project after the cold build, summed. The native code in `obj` and the publish folder are deleted before each run, so that each run compiles. A publish over 30 minutes stops, is not repeated, and shows as "over 30 min" |
+| Size of the output | 1 | The bytes of `bin/Release/net10.0` under the JIT, or of the publish folder under Native AOT, of each project without `.pdb` and `.dbg` files and `.dSYM` folders, summed |
 | Discovery | 10 | The test executable with the arguments of `ListTests.txt`, for each project, summed |
 | Run of the whole suite | 10 | The test executable with no arguments, for each project in turn, summed |
 | Run of one test by ID | 10 | The test executable with the arguments of `OneTest.txt` for the middle test of `Checks0` |
 
-The plain library has no executable, so it has no figure for the last three. Before the timed runs of a measure, an untimed run checks the counts: each listing gives the number of tests of its project, each project runs all its tests with none failed, and `OneTest.txt` runs exactly one test. `--repeat` sets the runs of every measure, and `--tests` and `--assemblies` set the size as for `--suites`.
+The test executable is the app host in `bin` under the JIT, and the published binary under Native AOT. The plain library has no executable, so it has no figure for discovery and the runs, and under Native AOT none for publish and size. Before the timed runs of a measure, an untimed run checks the counts: each listing gives the number of tests of its project, each project runs all its tests with none failed, and `OneTest.txt` runs exactly one test. `--repeat` sets the runs of every measure, and `--tests` and `--assemblies` set the size as for `--suites`.
 
-The run writes `artifacts/comparison/results.json`, with the settings, the machine, the resolved packages of each suite and the seconds of each run, and `artifacts/comparison/comparison.md`, a table of the median of each measure.
+Under Native AOT the harness writes the suites again under `artifacts/comparison/work/aot`, with the project file of [a suite folder](#a-suite-folder) for Native AOT, and every `dotnet` step gets `-r` with the runtime identifier of the machine. A suite whose folder holds `NoNativeAot.md` is not written or timed. Each of its figures shows "not supported", and the page prints the reason from that file.
+
+The run writes `artifacts/comparison/results.json`, with the settings, the machine, the runtime identifier, and for each suite and mode the resolved packages, the bytes of the output and the seconds of each run. It also writes `artifacts/comparison/comparison.md`, a table of the median of each measure for each mode.
 
 ## A suite folder
 
 | File | Holds |
 |---|---|
 | `Project.csproj` | The project file, with the pinned version of every package |
+| `Project.Aot.csproj` | The project file under Native AOT, when it differs by more than `PublishAot`. Without it, the harness adds `<PublishAot>true</PublishAot>` to the first property group of `Project.csproj` |
+| `NoNativeAot.md` | Why the framework cannot publish with Native AOT, in one paragraph, when it cannot |
 | `Class.cs` | One test class, with `$Namespace$`, `$Class$` and `$Tests$` |
 | `Test.cs` | One test method, with `$Test$`, `$Setup$` and `$Checks$` |
 | `EmptyTest.cs` | One test method with an empty body, with `$Test$` |

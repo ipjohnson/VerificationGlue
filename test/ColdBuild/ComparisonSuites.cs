@@ -71,6 +71,22 @@ public static partial class ComparisonSuites
         return projects;
     }
 
+    /// <summary>
+    /// Writes every suite whose framework supports Native AOT into <paramref name="work"/>, with the project file of
+    /// <see cref="SuiteTemplate.AotProject"/>, to build and publish for <paramref name="runtimeIdentifier"/>. The
+    /// NuGet.config that <see cref="Write"/> wrote in a parent folder applies to them.
+    /// </summary>
+    public static IReadOnlyList<SuiteProject> WriteAot(SuiteSize size, string? packages, string work, string runtimeIdentifier)
+    {
+        var suites = SuitesFolder;
+        var version = SuiteWriter.FeedVersion(Path.GetFullPath(packages ?? throw new ArgumentException("--compare needs --packages, the folder that holds the packed VerificationGlue packages.")));
+        var writer = new SuiteWriter(SharedTexts.Load(suites), version);
+        var templates = SuiteTemplate.Names.Select(name => SuiteTemplate.Load(suites, name)).Where(template => template.AotProject is not null).ToArray();
+        var projects = templates.SelectMany(template => writer.Write(template, size, work, runtimeIdentifier)).ToArray();
+        Console.WriteLine($"Wrote the suites of {string.Join(", ", templates.Select(template => ComparisonReport.SuiteName(template.Name)))} under Native AOT for {runtimeIdentifier} under {work}.");
+        return projects;
+    }
+
     /// <summary>The tests a run of <paramref name="project"/> must report, and how many of them fail.</summary>
     public static RunCounts Expected(SuiteProject project) => project.Kind switch
     {
@@ -125,10 +141,13 @@ public static partial class ComparisonSuites
         return pe.PEHeaders.CorHeader!.EntryPointTokenOrRelativeVirtualAddress != 0;
     }
 
-    /// <summary>Runs the app host of <paramref name="project"/> with <paramref name="args"/> and reads the counts of its summary.</summary>
+    /// <summary>
+    /// Runs the test executable of <paramref name="project"/>, the app host or the published binary, with
+    /// <paramref name="args"/> and reads the counts of its summary.
+    /// </summary>
     internal static (RunCounts? Counts, int? ExitCode, string Output) RunExecutable(SuiteProject project, params IEnumerable<string> args)
     {
-        var host = project.Host;
+        var host = project.Executable;
         var info = new ProcessStartInfo(host) { RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = project.Directory };
         foreach (var arg in args)
         {

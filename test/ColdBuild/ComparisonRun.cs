@@ -10,44 +10,67 @@ using System.Text.RegularExpressions;
 
 namespace ColdBuild;
 
-/// <summary>A measure of docs/design/comparison.md under the JIT, in the order the run takes them.</summary>
+/// <summary>The two halves of docs/design/comparison.md: the suites under the JIT and under Native AOT.</summary>
+public enum CompareMode
+{
+    Jit,
+    Aot,
+}
+
+/// <summary>A timed measure of docs/design/comparison.md, in the order the run takes them. Publish is timed under Native AOT only.</summary>
 public enum Measure
 {
     Restore,
     ColdBuild,
     EditBuild,
+    Publish,
     Discovery,
     Run,
     OneTest,
 }
 
-/// <summary>One timed run of one measure of one suite: the seconds of each assembly, or of the one edited assembly.</summary>
-public sealed record MeasureRun(string Suite, Measure Measure, int Run, IReadOnlyList<double> Seconds)
+/// <summary>One timed run of one measure of one suite in one mode: the seconds of each assembly, or of the one edited assembly.</summary>
+public sealed record MeasureRun(string Suite, CompareMode Mode, Measure Measure, int Run, IReadOnlyList<double> Seconds)
 {
     public double TotalSeconds => Seconds.Sum();
 }
 
+/// <summary>The bytes of the output of each assembly of one suite in one mode, without symbol files.</summary>
+public sealed record OutputSize(string Suite, CompareMode Mode, IReadOnlyList<long> Bytes)
+{
+    public long TotalBytes => Bytes.Sum();
+}
+
+/// <summary>A measure of a suite that stopped at its time limit and was not repeated.</summary>
+public sealed record StoppedStep(string Suite, CompareMode Mode, Measure Measure);
+
 /// <summary>
-/// What a run records of one suite: the resolved version of each package its project references and of the
-/// Microsoft Testing Platform, the last commit of its folder, and the arguments that list the tests and that run the
-/// one test of the measure.
+/// What a run records of one suite in one mode: the resolved version of each package its project references and of
+/// the Microsoft Testing Platform, the last commit of its folder, the arguments that list the tests and that run the
+/// one test of the measure, and under Native AOT the reason its framework cannot publish, when it cannot.
 /// </summary>
 public sealed record SuiteRecord(
     string Suite,
+    CompareMode Mode,
     IReadOnlyDictionary<string, string> Packages,
     string? FolderCommit,
     IReadOnlyList<string> ListTests,
-    IReadOnlyList<string> OneTest);
+    IReadOnlyList<string> OneTest)
+{
+    public string? NoNativeAot { get; init; }
+}
 
 /// <summary>The machine of a run.</summary>
 public sealed record ComparisonMachine(string Os, string Architecture, string? Cpu, int LogicalProcessors, long MemoryBytes, string Sdk);
 
 /// <summary>
-/// The <c>--compare</c> mode under the JIT: writes the suites of <see cref="ComparisonSuites"/>, checks the failing
-/// test and the break tests of each, then times restore, cold build, build after an edit to one test, discovery,
-/// the run of the whole suite and the run of one test by ID for each suite, and writes <c>results.json</c> and
-/// <c>comparison.md</c>. Each measure runs its runs in turn, and the order of the suites rotates from one run to the
-/// next. Every timed step must exit with 0.
+/// The <c>--compare</c> mode: writes the suites of <see cref="ComparisonSuites"/> and checks the failing test and the
+/// break tests of each. Then, under the JIT and under Native AOT, it times restore, cold build, build after an edit
+/// to one test, discovery, the run of the whole suite and the run of one test by ID for each suite, and under Native
+/// AOT the publish too. It records the bytes of the output of each suite, and writes <c>results.json</c> and
+/// <c>comparison.md</c>. Under Native AOT a suite whose folder holds <see cref="SuiteTemplate.NoNativeAotFile"/> is
+/// listed with its reason and not timed, and discovery and the runs call the published binary. Each measure runs its
+/// runs in turn, and the order of the suites rotates from one run to the next. Every timed step must exit with 0.
 /// </summary>
 public static partial class ComparisonRun
 {
@@ -57,12 +80,16 @@ public static partial class ComparisonRun
         [Measure.Restore] = 3,
         [Measure.ColdBuild] = 3,
         [Measure.EditBuild] = 5,
+        [Measure.Publish] = 3,
         [Measure.Discovery] = 10,
         [Measure.Run] = 10,
         [Measure.OneTest] = 10,
     };
 
-    public static int Run(SuiteSize size, string? packages, IReadOnlyDictionary<Measure, int> runs, string output, string work)
+    /// <summary>The time a publish of one assembly may take before it stops. The research records a publish of 84 minutes.</summary>
+    public static TimeSpan PublishLimit { get; } = TimeSpan.FromMinutes(30);
+
+    public static int Run(SuiteSize size, string? packages, IReadOnlyDictionary<Measure, int> runs, IReadOnlyList<CompareMode> modes, string output, string work)
     {
         var projects = ComparisonSuites.Write(size, packages, output, work);
         var templates = SuiteTemplate.Names.ToDictionary(name => name, name => SuiteTemplate.Load(ComparisonSuites.SuitesFolder, name));
@@ -72,89 +99,22 @@ public static partial class ComparisonRun
             return 1;
         }
 
-        var checks = SuiteTemplate.Names.ToDictionary(name => name, name => projects.Where(project => project.Suite == name && project.Kind == SuiteProjectKind.Checks).ToArray());
-        var measured = new List<MeasureRun>();
-
-        void Each(Measure measure, Func<string, int, IReadOnlyList<double>?> time)
+        var results = new Results();
+        string? runtimeIdentifier = null;
+        foreach (var mode in modes)
         {
-            for (var run = 0; run < runs[measure]; run++)
+            if (mode == CompareMode.Aot)
             {
-                foreach (var suite in Rotate(SuiteTemplate.Names, run))
-                {
-                    if (time(suite, run) is not { } seconds)
-                    {
-                        continue;
-                    }
-
-                    measured.Add(new(suite, measure, run + 1, seconds));
-                    Console.WriteLine($"{ComparisonReport.MeasureName(measure)}, run {run + 1}, {ComparisonReport.SuiteName(suite)}: {string.Join(" + ", seconds.Select(value => value.ToString("F2", CultureInfo.InvariantCulture)))} s");
-                }
+                runtimeIdentifier = RuntimeInformation.RuntimeIdentifier;
+                TimeMode(mode, ComparisonSuites.WriteAot(size, packages, Path.Combine(work, "aot"), runtimeIdentifier), templates, size, runs, results);
+            }
+            else
+            {
+                TimeMode(mode, projects, templates, size, runs, results);
             }
         }
 
-        Each(Measure.Restore, (suite, _) => checks[suite].Select(Restore).ToArray());
-        var records = SuiteTemplate.Names.Select(name => new SuiteRecord(
-            name,
-            ResolvedPackages(File.ReadAllText(Path.Combine(checks[name][0].Directory, "obj", "project.assets.json"))),
-            FolderCommit(name),
-            templates[name].ListTests,
-            templates[name].OneTestArguments(checks[name][0].Name, size.TestsIn(0) / 2))).ToArray();
-
-        Each(Measure.ColdBuild, (suite, _) => checks[suite].Select(project => Program.Build(project.ProjectFile)).ToArray());
-
-        // The first edit and build of each suite is untimed. It starts the build servers and leaves them warm.
-        var edited = checks.ToDictionary(pair => pair.Key, pair => pair.Value[0]);
-        foreach (var suite in SuiteTemplate.Names)
-        {
-            EditBuild(edited[suite], 0, size);
-        }
-
-        Each(Measure.EditBuild, (suite, run) => [EditBuild(edited[suite], run + 1, size)]);
-        Program.Dotnet("build-server", "shutdown");
-
-        var executables = SuiteTemplate.Names.Where(name => ComparisonSuites.IsExecutable(checks[name][0])).ToHashSet();
-        foreach (var suite in executables)
-        {
-            if (templates[suite].ListTests.Count == 0 || templates[suite].OneTest.Count == 0)
-            {
-                throw new InvalidDataException($"Suites/{suite} has a test executable, and it needs {SuiteTemplate.ListTestsFile} and {SuiteTemplate.OneTestFile}.");
-            }
-
-            foreach (var project in checks[suite])
-            {
-                var (_, _, text) = ComparisonSuites.RunExecutable(project, templates[suite].ListTests);
-                var listed = ListedTests(text, project.Name);
-                Console.WriteLine($"{project.Suite}/{project.Name}, {string.Join(' ', templates[suite].ListTests)}: {listed} tests.");
-                if (listed != project.Tests)
-                {
-                    throw new InvalidOperationException($"{project.Suite}/{project.Name} listed {listed} tests, and it has {project.Tests}.\n{text}");
-                }
-            }
-        }
-
-        Each(Measure.Discovery, (suite, _) => executables.Contains(suite) ? checks[suite].Select(project => Time(project, templates[suite].ListTests)).ToArray() : null);
-
-        foreach (var suite in SuiteTemplate.Names)
-        {
-            foreach (var project in checks[suite])
-            {
-                var (counts, exitCode, _) = executables.Contains(suite) ? ComparisonSuites.RunExecutable(project) : (ComparisonSuites.RunLibrary(project.Assembly), 0, "");
-                Expect(project, counts, exitCode, new RunCounts(project.Tests, 0), "the whole suite");
-            }
-        }
-
-        Each(Measure.Run, (suite, _) => executables.Contains(suite) ? checks[suite].Select(project => Time(project)).ToArray() : null);
-
-        var oneTest = records.Where(record => executables.Contains(record.Suite)).ToDictionary(record => record.Suite, record => record.OneTest);
-        foreach (var (suite, arguments) in oneTest)
-        {
-            var (counts, exitCode, _) = ComparisonSuites.RunExecutable(checks[suite][0], arguments);
-            Expect(checks[suite][0], counts, exitCode, new RunCounts(1, 0), string.Join(' ', arguments));
-        }
-
-        Each(Measure.OneTest, (suite, _) => oneTest.TryGetValue(suite, out var arguments) ? [Time(checks[suite][0], arguments)] : null);
-
-        var report = new ComparisonReport(size, runs, measured, records, Machine(), Commit(), DateOnly.FromDateTime(DateTime.UtcNow));
+        var report = new ComparisonReport(size, runs, results.Measured, results.Suites, results.Sizes, results.Stopped, runtimeIdentifier, Machine(), Commit(), DateOnly.FromDateTime(DateTime.UtcNow));
         var markdown = report.ToMarkdown();
         Console.WriteLine();
         Console.WriteLine(markdown);
@@ -166,6 +126,135 @@ public static partial class ComparisonRun
         }
 
         return 0;
+    }
+
+    /// <summary>Times every measure of <paramref name="mode"/> for the <c>Checks</c> projects of each suite in <paramref name="projects"/>.</summary>
+    private static void TimeMode(
+        CompareMode mode,
+        IReadOnlyList<SuiteProject> projects,
+        IReadOnlyDictionary<string, SuiteTemplate> templates,
+        SuiteSize size,
+        IReadOnlyDictionary<Measure, int> runs,
+        Results results)
+    {
+        var modeName = ComparisonReport.ModeName(mode);
+        var checks = SuiteTemplate.Names.ToDictionary(name => name, name => projects.Where(project => project.Suite == name && project.Kind == SuiteProjectKind.Checks).ToArray());
+        var timed = SuiteTemplate.Names.Where(name => checks[name].Length > 0).ToArray();
+        var stopped = new HashSet<string>();
+
+        void Each(Measure measure, Func<string, int, IReadOnlyList<double>?> time)
+        {
+            for (var run = 0; run < runs[measure]; run++)
+            {
+                foreach (var suite in Rotate(timed, run))
+                {
+                    if (time(suite, run) is not { } seconds)
+                    {
+                        continue;
+                    }
+
+                    results.Measured.Add(new(suite, mode, measure, run + 1, seconds));
+                    Console.WriteLine($"Under {modeName}, {ComparisonReport.MeasureName(measure)}, run {run + 1}, {ComparisonReport.SuiteName(suite)}: {string.Join(" + ", seconds.Select(value => value.ToString("F2", CultureInfo.InvariantCulture)))} s");
+                }
+            }
+        }
+
+        foreach (var suite in SuiteTemplate.Names.Except(timed))
+        {
+            Console.WriteLine($"Under {modeName}, {ComparisonReport.SuiteName(suite)} is not supported: {templates[suite].NoNativeAot}");
+        }
+
+        // An untimed restore fills the package folder, so that no timed restore downloads.
+        foreach (var project in timed.SelectMany(suite => checks[suite]))
+        {
+            Program.Dotnet(["restore", project.ProjectFile, .. project.RuntimeArguments, "--nologo", "-v:q"]);
+        }
+
+        Each(Measure.Restore, (suite, _) => checks[suite].Select(Restore).ToArray());
+        var records = SuiteTemplate.Names.ToDictionary(name => name, name => new SuiteRecord(
+            name,
+            mode,
+            checks[name].Length > 0 ? ResolvedPackages(File.ReadAllText(Path.Combine(checks[name][0].Directory, "obj", "project.assets.json"))) : new Dictionary<string, string>(),
+            FolderCommit(name),
+            templates[name].ListTests,
+            templates[name].OneTestArguments(SuiteWriter.ProjectName(SuiteProjectKind.Checks, 0), size.TestsIn(0) / 2))
+        {
+            NoNativeAot = checks[name].Length > 0 ? null : templates[name].NoNativeAot,
+        });
+        results.Suites.AddRange(records.Values);
+
+        Each(Measure.ColdBuild, (suite, _) => checks[suite].Select(project => Program.Build(project.ProjectFile, [.. project.RuntimeArguments])).ToArray());
+
+        // The first edit and build of each suite is untimed. It starts the build servers and leaves them warm.
+        var edited = timed.ToDictionary(suite => suite, suite => checks[suite][0]);
+        foreach (var suite in timed)
+        {
+            EditBuild(edited[suite], 0, size);
+        }
+
+        Each(Measure.EditBuild, (suite, run) => [EditBuild(edited[suite], run + 1, size)]);
+        Program.Dotnet("build-server", "shutdown");
+
+        var executables = timed.Where(name => ComparisonSuites.IsExecutable(checks[name][0])).ToHashSet();
+        if (mode == CompareMode.Aot)
+        {
+            Each(Measure.Publish, (suite, _) => executables.Contains(suite) && !stopped.Contains(suite) ? Publish(checks[suite], mode, results, stopped) : null);
+        }
+
+        executables.ExceptWith(stopped);
+        foreach (var suite in mode == CompareMode.Jit ? timed : executables.ToArray())
+        {
+            var sizes = checks[suite].Select(project => FolderBytes(mode == CompareMode.Jit ? project.Output : project.PublishFolder)).ToArray();
+            results.Sizes.Add(new(suite, mode, sizes));
+            Console.WriteLine($"Under {modeName}, size of the output, {ComparisonReport.SuiteName(suite)}: {string.Join(" + ", sizes.Select(bytes => bytes.ToString("N0", CultureInfo.InvariantCulture)))} bytes");
+        }
+
+        foreach (var suite in executables)
+        {
+            if (templates[suite].ListTests.Count == 0 || templates[suite].OneTest.Count == 0)
+            {
+                throw new InvalidDataException($"Suites/{suite} has a test executable, and it needs {SuiteTemplate.ListTestsFile} and {SuiteTemplate.OneTestFile}.");
+            }
+
+            foreach (var project in checks[suite])
+            {
+                var (_, _, text) = ComparisonSuites.RunExecutable(project, templates[suite].ListTests);
+                var listed = ListedTests(text, project.Name);
+                Console.WriteLine($"Under {modeName}, {project.Suite}/{project.Name}, {string.Join(' ', templates[suite].ListTests)}: {listed} tests.");
+                if (listed != project.Tests)
+                {
+                    throw new InvalidOperationException($"{project.Suite}/{project.Name} listed {listed} tests under {modeName}, and it has {project.Tests}.\n{text}");
+                }
+            }
+        }
+
+        Each(Measure.Discovery, (suite, _) => executables.Contains(suite) ? checks[suite].Select(project => Time(project, templates[suite].ListTests)).ToArray() : null);
+
+        foreach (var suite in timed)
+        {
+            foreach (var project in checks[suite])
+            {
+                if (executables.Contains(suite))
+                {
+                    var (counts, exitCode, _) = ComparisonSuites.RunExecutable(project);
+                    Expect(project, counts, exitCode, new RunCounts(project.Tests, 0), $"the whole suite under {modeName}");
+                }
+                else if (mode == CompareMode.Jit)
+                {
+                    Expect(project, ComparisonSuites.RunLibrary(project.Assembly), 0, new RunCounts(project.Tests, 0), "the whole suite");
+                }
+            }
+        }
+
+        Each(Measure.Run, (suite, _) => executables.Contains(suite) ? checks[suite].Select(project => Time(project)).ToArray() : null);
+
+        foreach (var suite in executables)
+        {
+            var (counts, exitCode, _) = ComparisonSuites.RunExecutable(checks[suite][0], records[suite].OneTest);
+            Expect(checks[suite][0], counts, exitCode, new RunCounts(1, 0), $"{string.Join(' ', records[suite].OneTest)} under {modeName}");
+        }
+
+        Each(Measure.OneTest, (suite, _) => executables.Contains(suite) ? [Time(checks[suite][0], records[suite].OneTest)] : null);
     }
 
     /// <summary>The suites in the order of run <paramref name="run"/>: the list turned left by <paramref name="run"/> places.</summary>
@@ -185,6 +274,16 @@ public static partial class ComparisonRun
             ? throw new InvalidDataException($"{method} has no \"x\" to edit.")
             : string.Concat(source.AsSpan(0, x), literal, source.AsSpan(x + 3));
     }
+
+    /// <summary>
+    /// The bytes of the files in <paramref name="folder"/> and its subfolders, without symbol files: files that end
+    /// in <c>.pdb</c> or <c>.dbg</c>, and the <c>.dSYM</c> folders that Native AOT writes on macOS.
+    /// </summary>
+    public static long FolderBytes(string folder) =>
+        new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories)
+            .Where(file => file.Extension is not (".pdb" or ".dbg")
+                && !Path.GetRelativePath(folder, file.FullName).Split(Path.DirectorySeparatorChar).Any(part => part.EndsWith(".dSYM", StringComparison.Ordinal)))
+            .Sum(file => file.Length);
 
     /// <summary>
     /// The number of tests a listing of project <paramref name="name"/> gives: the <c>found 10 test(s)</c> of the
@@ -239,7 +338,7 @@ public static partial class ComparisonRun
         }
 
         var timer = Stopwatch.StartNew();
-        Program.Dotnet("restore", project.ProjectFile, "--disable-build-servers", "--nologo", "-v:q");
+        Program.Dotnet(["restore", project.ProjectFile, .. project.RuntimeArguments, "--disable-build-servers", "--nologo", "-v:q"]);
         return timer.Elapsed.TotalSeconds;
     }
 
@@ -254,8 +353,42 @@ public static partial class ComparisonRun
         var file = Path.Combine(project.Directory, $"OrderTests{edit / SuiteSize.TestsPerClass}.cs");
         File.WriteAllText(file, EditCheck(File.ReadAllText(file), $"Test{edit}", $"\"edit{edit}\""));
         var timer = Stopwatch.StartNew();
-        Program.Dotnet("build", project.ProjectFile, "-c", "Release", "--no-restore", "--nologo", "-v:q");
+        Program.Dotnet(["build", project.ProjectFile, "-c", "Release", .. project.RuntimeArguments, "--no-restore", "--nologo", "-v:q"]);
         return timer.Elapsed.TotalSeconds;
+    }
+
+    /// <summary>
+    /// Times the publish of each project of a suite after the cold build. A publish with <c>--no-build</c> skips the
+    /// native compile when its output is current, so the native code and the publish folder are deleted first. A
+    /// publish over <see cref="PublishLimit"/> stops, adds the suite to <paramref name="stopped"/> and gives null.
+    /// </summary>
+    private static double[]? Publish(IReadOnlyList<SuiteProject> projects, CompareMode mode, Results results, HashSet<string> stopped)
+    {
+        var seconds = new double[projects.Count];
+        for (var index = 0; index < projects.Count; index++)
+        {
+            var project = projects[index];
+            foreach (var folder in new[] { project.NativeFolder, project.PublishFolder })
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+            }
+
+            var timer = Stopwatch.StartNew();
+            if (!Program.RunWithin(PublishLimit, "dotnet", ["publish", project.ProjectFile, "-c", "Release", .. project.RuntimeArguments, "--no-build", "--disable-build-servers", "--nologo", "-v:q"]))
+            {
+                Console.WriteLine($"Under {ComparisonReport.ModeName(mode)}, the publish of {project.Suite}/{project.Name} stopped after {PublishLimit.TotalMinutes:F0} minutes, and is not repeated.");
+                stopped.Add(project.Suite);
+                results.Stopped.Add(new(project.Suite, mode, Measure.Publish));
+                return null;
+            }
+
+            seconds[index] = timer.Elapsed.TotalSeconds;
+        }
+
+        return seconds;
     }
 
     private static double Time(SuiteProject project, params IReadOnlyList<string> args)
@@ -265,7 +398,7 @@ public static partial class ComparisonRun
         var seconds = timer.Elapsed.TotalSeconds;
         return exitCode == 0
             ? seconds
-            : throw new InvalidOperationException($"{project.Host} {string.Join(' ', args)} exited with {exitCode}.\n{text}");
+            : throw new InvalidOperationException($"{project.Executable} {string.Join(' ', args)} exited with {exitCode}.\n{text}");
     }
 
     private static void Expect(SuiteProject project, RunCounts? counts, int? exitCode, RunCounts expected, string what)
@@ -313,4 +446,16 @@ public static partial class ComparisonRun
 
     [GeneratedRegex(@"\bfound (\d+) test\(s\)")]
     private static partial Regex Found();
+
+    /// <summary>What the modes of one run collect for the report.</summary>
+    private sealed class Results
+    {
+        public List<MeasureRun> Measured { get; } = [];
+
+        public List<SuiteRecord> Suites { get; } = [];
+
+        public List<OutputSize> Sizes { get; } = [];
+
+        public List<StoppedStep> Stopped { get; } = [];
+    }
 }

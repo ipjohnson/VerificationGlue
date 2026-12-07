@@ -82,9 +82,11 @@ public sealed record SuiteTemplate(
         var files = Path.Combine(folder, "Files");
         string[] Arguments(string file, params string[] placeholders) =>
             File.Exists(Path.Combine(folder, file)) ? Lines(Read(file, placeholders)).Select(line => line.Trim()).ToArray() : [];
+        var project = Read("Project.csproj");
+        var noNativeAot = File.Exists(Path.Combine(folder, NoNativeAotFile)) ? Read(NoNativeAotFile).Trim() : null;
         return new SuiteTemplate(
             name,
-            Read("Project.csproj"),
+            project,
             Read("Class.cs", "Namespace", "Class", "Tests"),
             Read("Test.cs", "Test", "Setup", "Checks"),
             Read("EmptyTest.cs", "Test"),
@@ -96,12 +98,45 @@ public sealed record SuiteTemplate(
         {
             ListTests = Arguments(ListTestsFile),
             OneTest = Arguments(OneTestFile, "Test"),
+            NoNativeAot = noNativeAot,
+            AotProject = noNativeAot is not null ? null : File.Exists(Path.Combine(folder, AotProjectFile)) ? Read(AotProjectFile) : WithPublishAot(name, project),
         };
     }
 
     public const string ListTestsFile = "ListTests.txt";
 
     public const string OneTestFile = "OneTest.txt";
+
+    public const string AotProjectFile = "Project.Aot.csproj";
+
+    public const string NoNativeAotFile = "NoNativeAot.md";
+
+    /// <summary>
+    /// Why the framework cannot publish its suite with Native AOT, from <see cref="NoNativeAotFile"/>. Null when it
+    /// can, and then <see cref="AotProject"/> is set.
+    /// </summary>
+    public string? NoNativeAot { get; init; }
+
+    /// <summary>
+    /// The project file under Native AOT: <see cref="AotProjectFile"/> when the folder has one, and otherwise
+    /// <see cref="Project"/> with <c>PublishAot</c> set in its first property group. Null when the framework has no
+    /// Native AOT support.
+    /// </summary>
+    public string? AotProject { get; init; }
+
+    /// <summary>Adds <c>&lt;PublishAot&gt;true&lt;/PublishAot&gt;</c> as the last property of the first property group of <paramref name="project"/>.</summary>
+    public static string WithPublishAot(string name, string project)
+    {
+        var end = project.IndexOf("</PropertyGroup>", StringComparison.Ordinal);
+        if (end < 0)
+        {
+            throw new InvalidDataException($"Suites/{name}/Project.csproj has no property group to set PublishAot in.");
+        }
+
+        var lineStart = project.LastIndexOf('\n', end) + 1;
+        var indent = project[lineStart..end];
+        return string.Concat(project.AsSpan(0, lineStart), $"{indent}  <PublishAot>true</PublishAot>\n", project.AsSpan(lineStart));
+    }
 
     /// <summary>
     /// The arguments of the test executable that list its tests, one to a line of <see cref="ListTestsFile"/>. Empty for
@@ -128,16 +163,38 @@ public sealed record SuiteTemplate(
     internal static IReadOnlyList<string> Lines(string text) => text.Split('\n').Where(line => line.Trim().Length > 0).ToArray();
 }
 
-/// <summary>A project the writer wrote. <see cref="Check"/> is set on the failing project only.</summary>
-public sealed record SuiteProject(string Suite, SuiteProjectKind Kind, string Name, string ProjectFile, int Tests, FailingCheck? Check)
+/// <summary>
+/// A project the writer wrote. <see cref="Check"/> is set on the failing project only. <see cref="RuntimeIdentifier"/>
+/// is set on a project under Native AOT, which builds and publishes for that runtime.
+/// </summary>
+public sealed record SuiteProject(string Suite, SuiteProjectKind Kind, string Name, string ProjectFile, int Tests, FailingCheck? Check, string? RuntimeIdentifier = null)
 {
     public string Directory => Path.GetDirectoryName(ProjectFile)!;
 
-    /// <summary>The assembly of a Release build under the JIT.</summary>
-    public string Assembly => Path.Combine(Directory, "bin", "Release", "net10.0", Name + ".dll");
+    /// <summary>The output folder of a Release build: <c>bin/Release/net10.0</c>, and under Native AOT the folder of the runtime in it.</summary>
+    public string Output => RuntimeIdentifier is null
+        ? Path.Combine(Directory, "bin", "Release", "net10.0")
+        : Path.Combine(Directory, "bin", "Release", "net10.0", RuntimeIdentifier);
 
-    /// <summary>The app host of a Release build under the JIT, which a test project has and the plain library does not.</summary>
-    public string Host => Path.Combine(Directory, "bin", "Release", "net10.0", Name + (OperatingSystem.IsWindows() ? ".exe" : ""));
+    /// <summary>The folder <c>dotnet publish</c> writes under Native AOT.</summary>
+    public string PublishFolder => Path.Combine(Output, "publish");
+
+    /// <summary>The folder of the native code that the Native AOT compiler writes, which a publish skips when it is current.</summary>
+    public string NativeFolder => Path.Combine(Directory, "obj", "Release", "net10.0", RuntimeIdentifier ?? "", "native");
+
+    /// <summary>The assembly of a Release build.</summary>
+    public string Assembly => Path.Combine(Output, Name + ".dll");
+
+    /// <summary>The app host of a Release build, which a test project has and the plain library does not.</summary>
+    public string Host => Path.Combine(Output, Name + ExecutableSuffix);
+
+    /// <summary>The test executable that the measures run: the app host under the JIT, and the published binary under Native AOT.</summary>
+    public string Executable => RuntimeIdentifier is null ? Host : Path.Combine(PublishFolder, Name + ExecutableSuffix);
+
+    /// <summary>The arguments that give <c>dotnet restore</c>, <c>build</c> and <c>publish</c> the runtime of a project under Native AOT.</summary>
+    public IReadOnlyList<string> RuntimeArguments => RuntimeIdentifier is null ? [] : ["-r", RuntimeIdentifier];
+
+    private static string ExecutableSuffix => OperatingSystem.IsWindows() ? ".exe" : "";
 }
 
 /// <summary>The line of the failing check in the written <see cref="SuiteWriter.FailingFile"/>, for the failure table.</summary>
@@ -158,9 +215,19 @@ public sealed partial class SuiteWriter(SharedTexts shared, string verificationG
 
     private const string BreaksClass = "BreakTests";
 
-    /// <summary>Writes every project of <paramref name="suite"/> under <c>work/{suite.Name}</c>.</summary>
-    public IReadOnlyList<SuiteProject> Write(SuiteTemplate suite, SuiteSize size, string work)
+    /// <summary>
+    /// Writes every project of <paramref name="suite"/> under <c>work/{suite.Name}</c>. With
+    /// <paramref name="aotRuntimeIdentifier"/>, each project is the suite's <see cref="SuiteTemplate.AotProject"/>,
+    /// built and published for that runtime.
+    /// </summary>
+    public IReadOnlyList<SuiteProject> Write(SuiteTemplate suite, SuiteSize size, string work, string? aotRuntimeIdentifier = null)
     {
+        var aot = aotRuntimeIdentifier is not null;
+        if (aot && suite.AotProject is null)
+        {
+            throw new InvalidOperationException($"Suites/{suite.Name} has no Native AOT support: {suite.NoNativeAot}");
+        }
+
         if (suite.Checks.Count != shared.Breaks.Count)
         {
             throw new InvalidDataException($"Suites/{suite.Name}/Checks.txt has {suite.Checks.Count} checks, and Suites/Shared/Breaks.txt breaks {shared.Breaks.Count}.");
@@ -182,7 +249,7 @@ public sealed partial class SuiteWriter(SharedTexts shared, string verificationG
                 var directory = Path.Combine(work, suite.Name, name);
                 System.IO.Directory.CreateDirectory(directory);
                 FailingCheck? check = null;
-                foreach (var (path, text) in Files(suite, kind, name, tests))
+                foreach (var (path, text) in Files(suite, kind, name, tests, aot))
                 {
                     File.WriteAllText(Path.Combine(directory, path), text);
                     if (kind == SuiteProjectKind.Failing && path == FailingFile)
@@ -191,7 +258,7 @@ public sealed partial class SuiteWriter(SharedTexts shared, string verificationG
                     }
                 }
 
-                projects.Add(new(suite.Name, kind, name, Path.Combine(directory, name + ".csproj"), tests, check));
+                projects.Add(new(suite.Name, kind, name, Path.Combine(directory, name + ".csproj"), tests, check, aotRuntimeIdentifier));
             }
         }
 
@@ -201,10 +268,11 @@ public sealed partial class SuiteWriter(SharedTexts shared, string verificationG
     public static string ProjectName(SuiteProjectKind kind, int index) =>
         kind is SuiteProjectKind.Checks or SuiteProjectKind.Empty ? $"{kind}{index}" : kind.ToString();
 
-    /// <summary>The files of one project, by path in its folder.</summary>
-    public IEnumerable<(string Path, string Text)> Files(SuiteTemplate suite, SuiteProjectKind kind, string name, int tests)
+    /// <summary>The files of one project, by path in its folder. With <paramref name="aot"/>, the project file is the one under Native AOT.</summary>
+    public IEnumerable<(string Path, string Text)> Files(SuiteTemplate suite, SuiteProjectKind kind, string name, int tests, bool aot = false)
     {
-        yield return (name + ".csproj", NoPlaceholder(suite, "Project.csproj", Fill(suite.Project, ("VerificationGlueVersion", verificationGlueVersion))));
+        var (projectName, project) = aot ? (SuiteTemplate.AotProjectFile, suite.AotProject!) : ("Project.csproj", suite.Project);
+        yield return (name + ".csproj", NoPlaceholder(suite, projectName, Fill(project, ("VerificationGlueVersion", verificationGlueVersion))));
         if (kind != SuiteProjectKind.Empty)
         {
             yield return ("Order.cs", Fill(shared.Order, ("Namespace", name)));
