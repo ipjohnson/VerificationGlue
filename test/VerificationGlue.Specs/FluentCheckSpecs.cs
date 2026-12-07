@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.Runtime.CompilerServices;
 using VerificationGlue;
 using VerificationGlue.Fluent;
+using static VerificationGlue.VerifySyntax;
 
 namespace VerificationGlue.Specs;
 
@@ -321,6 +322,35 @@ public class FluentCheckSpecs
         Assert.Equal("ready.Should().Be(true)", be.Text);
     }
 
+    [VerifyTest]
+    public void The_null_checks_of_a_nullable_bool_pass()
+    {
+        bool? flag = null;
+        bool? done = true;
+
+        flag.Should().BeNull().And.NotHaveValue().And.Be(null);
+        done.Should().NotBeNull().And.HaveValue().And.BeTrue();
+    }
+
+    [VerifyTest]
+    public void The_null_checks_of_a_nullable_bool_give_null_or_the_value()
+    {
+        bool? flag = null;
+        bool? done = false;
+
+        var beNull = Fails(() => done.Should().BeNull());
+        var notBeNull = Fails(() => flag.Should().NotBeNull());
+        var haveValue = Fails(() => flag.Should().HaveValue());
+        var notHaveValue = Fails(() => done.Should().NotHaveValue());
+        var beTrue = Fails(() => flag.Should().BeTrue());
+
+        Assert.Equal(("done.Should().BeNull()", "false", "null"), (beNull.Text, beNull.Actual, beNull.Expected));
+        Assert.Equal(("flag.Should().NotBeNull()", "null", "not null"), (notBeNull.Text, notBeNull.Actual, notBeNull.Expected));
+        Assert.Equal(("flag.Should().HaveValue()", "null", "a value"), (haveValue.Text, haveValue.Actual, haveValue.Expected));
+        Assert.Equal(("done.Should().NotHaveValue()", "false", "null"), (notHaveValue.Text, notHaveValue.Actual, notHaveValue.Expected));
+        Assert.Equal(("null", "true"), Values(beTrue));
+    }
+
     // Numbers.
 
     [VerifyTest]
@@ -472,6 +502,49 @@ public class FluentCheckSpecs
         Assert.Equal(("null", "greater than 0"), (compared.Actual, compared.Expected));
         Assert.Equal(("null", "3"), (be.Actual, be.Expected));
         Assert.Empty(be.Detail);
+    }
+
+    [VerifyTest]
+    public void BeNull_and_NotBeNull_on_a_nullable_number_pass()
+    {
+        int? count = null;
+        long? total = null;
+        long? three = 3;
+
+        count.Should().BeNull().And.NotHaveValue();
+        total.Should().BeNull();
+        three.Should().NotBeNull().And.HaveValue().And.Be(3);
+    }
+
+    [VerifyTest]
+    public void BeNull_and_NotBeNull_on_a_nullable_number_give_their_own_names()
+    {
+        int? count = null;
+        long? three = 3;
+
+        var notBeNull = Fails(() => count.Should().NotBeNull());
+        var beNull = Fails(() => three.Should().BeNull());
+
+        Assert.Equal(("count.Should().NotBeNull()", "null", "not null"), (notBeNull.Text, notBeNull.Actual, notBeNull.Expected));
+        Assert.Equal(("three.Should().BeNull()", "3", "null"), (beNull.Text, beNull.Actual, beNull.Expected));
+    }
+
+    [VerifyTest]
+    public void A_passing_null_check_of_a_nullable_number_or_bool_allocates_nothing()
+    {
+        Assert.Equal(0, Allocated(static () =>
+        {
+            int? count = null;
+            long? three = 3;
+            bool? flag = null;
+            bool? done = true;
+
+            count.Should().BeNull().And.NotHaveValue();
+            three.Should().NotBeNull().And.HaveValue().And.Be(3);
+            flag.Should().BeNull().And.NotHaveValue().And.Be(null);
+            done.Should().NotBeNull().And.HaveValue().And.BeTrue().And.Be(true);
+            true.Should().BeTrue().And.Be(true);
+        }));
     }
 
     // Strings.
@@ -925,6 +998,7 @@ public class FluentCheckSpecs
         Assert.IsType<NumericShould<int>>(3.Should());
         Assert.IsType<NullableNumericShould<int>>(((int?)3).Should());
         Assert.IsType<BooleanShould>(true.Should());
+        Assert.IsType<NullableBooleanShould>(((bool?)true).Should());
         Assert.IsType<StringShould>("a".Should());
         Assert.IsType<CollectionShould<int>>(new List<int>().Should());
         Assert.IsType<CollectionShould<int>>(new[] { 1 }.Should());

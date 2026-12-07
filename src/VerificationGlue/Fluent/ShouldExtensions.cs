@@ -52,8 +52,12 @@ public static class ShouldExtensions
 
     /// <summary>Starts the checks of a nullable <see cref="bool"/>.</summary>
     /// <inheritdoc cref="Should{T}(T, string, string, int)"/>
-    public static BooleanShould Should(this bool? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
+    // RS0026 flags this overload because its return type changed. Its optional parameters are the caller
+    // information the compiler fills in, the same as every other Should overload.
+#pragma warning disable RS0026
+    public static NullableBooleanShould Should(this bool? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
+#pragma warning restore RS0026
 
     /// <summary>Starts the checks of a number.</summary>
     /// <inheritdoc cref="Should{T}(T, string, string, int)"/>

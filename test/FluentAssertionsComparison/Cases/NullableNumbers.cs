@@ -15,6 +15,21 @@ public static class NullableNumbers
         observe.Check("some.Should().NotHaveValue()", () => some.Should().NotHaveValue());
     }
 
+    [Case("BeNull and NotBeNull")]
+    public static void BeNull_and_NotBeNull(Observations observe)
+    {
+        int? some = 3;
+        int? none = null;
+        long? total = null;
+
+        observe.Check("none.Should().BeNull()", () => none.Should().BeNull());
+        observe.Check("some.Should().BeNull()", () => some.Should().BeNull());
+        observe.Check("some.Should().NotBeNull()", () => some.Should().NotBeNull());
+        observe.Check("none.Should().NotBeNull()", () => none.Should().NotBeNull());
+        observe.Check("total.Should().BeNull()", () => total.Should().BeNull());
+        observe.Check("total.Should().NotBeNull()", () => total.Should().NotBeNull());
+    }
+
     [Case("Be and NotBe with null")]
     public static void Be_with_null(Observations observe)
     {

@@ -131,11 +131,7 @@ public readonly struct NullableNumericShould<T>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public ShouldResult<NullableNumericShould<T>> HaveValue(string because = "", params object[] becauseArgs)
     {
-        if (Subject is null)
-        {
-            FluentFailure.Fail(Site, "HaveValue()", "null", "a value", because, becauseArgs);
-        }
-
+        NullChecks.HasValue(Site, Subject, "HaveValue()", "a value", because, becauseArgs);
         return new(this);
     }
 
@@ -144,11 +140,25 @@ public readonly struct NullableNumericShould<T>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public ShouldResult<NullableNumericShould<T>> NotHaveValue(string because = "", params object[] becauseArgs)
     {
-        if (Subject is not null)
-        {
-            FluentFailure.Fail(Site, "NotHaveValue()", FluentFailure.Value(Subject), "null", because, becauseArgs);
-        }
+        NullChecks.IsNull(Site, Subject, "NotHaveValue()", because, becauseArgs);
+        return new(this);
+    }
 
+    /// <summary>Checks that the subject is null. It passes and fails as <see cref="NotHaveValue"/> does.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<NullableNumericShould<T>> BeNull(string because = "", params object[] becauseArgs)
+    {
+        NullChecks.IsNull(Site, Subject, "BeNull()", because, becauseArgs);
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is not null. It passes and fails as <see cref="HaveValue"/> does.</summary>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<NullableNumericShould<T>> NotBeNull(string because = "", params object[] becauseArgs)
+    {
+        NullChecks.HasValue(Site, Subject, "NotBeNull()", "not null", because, becauseArgs);
         return new(this);
     }
 
