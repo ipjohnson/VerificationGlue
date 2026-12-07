@@ -63,6 +63,10 @@ public class ShouldlyRewriteComparisonSpecs
         new("int? maybe = 3;", "maybe.ShouldBeNull();"),
         new("int? maybe = null;", "maybe.ShouldBeNull();"),
         new("int? maybe = null;", "maybe.ShouldNotBeNull();"),
+        new("long? maybe = 3;", "maybe.ShouldNotBeNull();"),
+        new("bool? flag = null;", "flag.ShouldBeNull();"),
+        new("bool? flag = false;", "flag.ShouldBeNull();"),
+        new("bool? flag = null;", "flag.ShouldNotBeNull();"),
         new("Line? line = null;", "line.ShouldNotBeNull();"),
         new("DateTime? placed = null;", "placed.ShouldBeNull();"),
 

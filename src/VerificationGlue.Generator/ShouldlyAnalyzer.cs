@@ -114,9 +114,9 @@ public sealed class ShouldlyAnalyzer : DiagnosticAnalyzer
                     ? null
                     : call.Fluent("NotBe", "expected");
             case "ShouldBeNull":
-                return call.Fluent(IsNullableNumber(call.SubjectType) ? "NotHaveValue" : "BeNull");
+                return call.Fluent("BeNull");
             case "ShouldNotBeNull":
-                return call.Used ? null : call.Fluent(IsNullableNumber(call.SubjectType) ? "HaveValue" : "NotBeNull");
+                return call.Used ? null : call.Fluent("NotBeNull");
             case "ShouldBeTrue":
             case "ShouldBeFalse":
             case "ShouldBePositive":
@@ -331,10 +331,6 @@ public sealed class ShouldlyAnalyzer : DiagnosticAnalyzer
 
         return true;
     }
-
-    private static bool IsNullableNumber(ITypeSymbol? type) =>
-        type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable &&
-        nullable.TypeArguments[0].SpecialType is >= SpecialType.System_SByte and <= SpecialType.System_Double;
 
     private static bool IsArrayOrList(ITypeSymbol? type) =>
         type is IArrayTypeSymbol { Rank: 1 } ||

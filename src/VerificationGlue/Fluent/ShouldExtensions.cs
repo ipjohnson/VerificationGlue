@@ -31,7 +31,7 @@ public static class ShouldExtensions
 
     /// <summary>Starts the checks of a nullable <see cref="bool"/>.</summary>
     /// <inheritdoc cref="Should{T}(T, string, string, int)"/>
-    public static BooleanShould Should(this bool? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
+    public static NullableBooleanShould Should(this bool? subject, [CallerArgumentExpression(nameof(subject))] string? subjectText = null, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) =>
         new(subject, new ShouldSite(subjectText, file, line));
 
     /// <summary>Starts the checks of a number.</summary>
