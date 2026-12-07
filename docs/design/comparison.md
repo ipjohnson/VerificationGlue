@@ -79,13 +79,14 @@ The text of each suite moves out of C# into files, so that a framework's authors
 | `Project.csproj` | The project file under the JIT, with the pinned version of every package |
 | `Project.Aot.csproj` | The project file under Native AOT, when it differs by more than `PublishAot` |
 | `Class.cs` | One test class, with `$Namespace$`, `$Class$` and `$Tests$` |
-| `Test.cs` | One test method, with `$Test$`, `$Id$`, `$Name$` and `$Checks$` |
+| `Test.cs` | One test method, with `$Test$`, `$Setup$` and `$Checks$`. `$Id$` and `$Name$` in the setup and the checks become the test's literals |
 | `EmptyTest.cs` | One test method with an empty body |
 | `Checks.txt` | The 10 checks, one line each, in the order above |
 | `Failing.cs` | The failing test of [The failing test](#the-failing-test), with `$Setup$` for the shared setup |
+| `Files` | Files the framework's `dotnet new` template adds, such as `MSTestSettings.cs`, copied into each project |
 | `README.md` | The documentation page each choice comes from |
 
-`Suites/Shared` holds `Order.cs`, the setup lines of the checks, and `Failing.txt` with the setup of the failing test. A suite folder cannot change them.
+`Suites/Shared` holds `Order.cs`, `Setup.txt` with the setup lines of the checks, and `Failing.txt` with the setup of the failing test. A suite folder cannot change them. `dotnet run --project test/ColdBuild -- --suites` writes every suite, and [`Suites/README.md`](../../test/ColdBuild/Suites/README.md) lists the projects it writes.
 
 The harness checks each suite before it times anything. For each of the 10 conditions, `Suites/Shared/Breaks.txt` holds a setup that breaks that condition. The harness builds a test for each of them, with that setup and only that check, and each of the 10 tests must fail. A check that tests nothing fails this, so no suite gets faster by checking less. The harness also checks that each test executable lists the number of tests it was written with, and that the full suite passes.
 
@@ -146,7 +147,7 @@ The record of the failure is what VerificationGlue offers for the build time it 
 
 The page prints every version and the machine of its run. Nothing is taken from "latest" at the time of a run.
 
-- **Packages** are pinned in each suite's `Project.csproj`. Each suite uses its framework's latest stable release on nuget.org on the day of the change, and never a prerelease. The research of 2026-12-02 read these as the latest stable releases: xunit.v3 4.0.3, NUnit 5.0.0 with NUnit3TestAdapter 6.0.0, MSTest 4.5.3 and TUnit 1.90.2. Today's `--frameworks` mode takes NUnit 4.6.1 from `Directory.Packages.props`, so the first published run moves to the releases above. The suites no longer read `Directory.Packages.props`, so an update of the repository's own packages does not change the comparison.
+- **Packages** are pinned in each suite's `Project.csproj`. Each suite uses its framework's latest stable release on nuget.org on the day of the change, and never a prerelease. The research of 2026-12-02 read these as the latest stable releases: xunit.v3 4.0.3, NUnit 5.0.0 with NUnit3TestAdapter 6.0.0, MSTest 4.5.3 and TUnit 1.90.2. The suites, written on 2026-12-07, pin xunit.v3.mtp-v2 4.0.4, NUnit 5.0.0 with NUnit.Analyzers 4.15.0 and NUnit3TestAdapter 6.4.0, MSTest 4.5.3 and TUnit 1.90.6. Today's `--frameworks` mode takes NUnit 4.6.1 from `Directory.Packages.props`, so the first published run moves to the releases above. The suites no longer read `Directory.Packages.props`, so an update of the repository's own packages does not change the comparison.
 - **The Microsoft Testing Platform** comes in through each framework's own dependency. The page prints the resolved version of each suite from its `project.assets.json`.
 - **VerificationGlue** is the commit under measure, packed into a local package folder. A run for a release uses the released version from nuget.org.
 - **The .NET SDK** is pinned exactly in `test/ColdBuild/comparison.json`, which the harness writes into a `global.json` with `rollForward` set to `disable` in the work folder. The repository's `global.json` rolls forward to the latest patch, which is why run 47817495450 used 10.0.404 and not 10.0.403.

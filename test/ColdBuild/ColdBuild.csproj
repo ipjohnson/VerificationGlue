@@ -16,6 +16,13 @@
     <ColdBuildPackageFile Include="../../src/VerificationGlue/buildTransitive/*;../../src/VerificationGlue.Mocks/buildTransitive/*;../../src/VerificationGlue.Tests/build/*" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The suite folders are the text that ComparisonSuites writes from, not code of this project. -->
+    <Compile Remove="Suites/**" />
+    <None Remove="Suites/**" />
+    <None Include="Suites/**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../NuGet.config" Link="repository.NuGet.config" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="budgets.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The benchmark projects sit outside central package management, so they get the package versions from here. -->
     <AssemblyMetadata Include="ColdBuild.PackageVersion.Microsoft.Testing.Platform" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Platform')->'%(Version)')" />
