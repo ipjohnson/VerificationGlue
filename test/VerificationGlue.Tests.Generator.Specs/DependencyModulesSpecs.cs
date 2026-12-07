@@ -326,7 +326,7 @@ public class DependencyModulesSpecs
         "ServiceCollectionAttribute.cs", "ServiceCollectionBootstrap.cs", "ServiceCollectionSource.cs", "ServiceProviderContainer.cs",
     ];
 
-    private static readonly Lazy<IIncrementalGenerator[]> DependencyModulesGenerators = new(LoadDependencyModulesGenerators);
+    internal static readonly Lazy<IIncrementalGenerator[]> DependencyModulesGenerators = new(LoadDependencyModulesGenerators);
 
     internal static readonly Lazy<Library> Shop = new(() => CompileWithDependencyModules("Shop", ShopSource));
 
