@@ -47,9 +47,7 @@ A fluent check is the soft form. `Check(bool)` was removed, so a test that used 
 
 ## Open a scope
 
-`VerificationGlue.Tests` opens one scope for each attempt of a test, so a test there collects its failures with no setup. A test with `[Retry]` or `[Repeat]` gets a new scope for each attempt, and an attempt's failures are reported with that attempt only.
-
-In xunit, NUnit, MSTest and TUnit, open the scope with `VerifyScope.Begin()` and end it with `using`, as the example above does. A `using` declaration ends the scope at the end of the test method:
+Open the scope with `VerifyScope.Begin()` and end it with `using`, as the example above does. This holds in `VerificationGlue.Tests`, xunit, NUnit, MSTest and TUnit. A `using` declaration ends the scope at the end of the test method:
 
 ```csharp
 using var scope = VerifyScope.Begin();
@@ -64,6 +62,8 @@ Tasks and threads that the test starts inside the scope report to it too. When t
 ## A check with no scope
 
 With no open scope, a fluent check throws its `VerifyException` at once, so a failure is never lost and the test stops there.
+
+`VerificationGlue.Tests` opens its own scope for each attempt of a test, for `CheckEquivalent` and `CheckSnapshot`. A fluent check does not record in that scope. It throws at once unless the test opened a scope itself. A test with `[Retry]` or `[Repeat]` gets a new scope for each attempt, and an attempt's failures are reported with that attempt only.
 
 ## Checks that give a value
 

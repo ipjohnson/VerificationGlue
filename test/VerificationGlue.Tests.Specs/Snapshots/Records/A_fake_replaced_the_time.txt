@@ -1,6 +1,6 @@
 FAILED  A_fake_replaced_the_time
   check     time.GetUtcNow().Day.Should().Be(1)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:49
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:51
   actual    time.GetUtcNow().Day = 2
   expected  1
   detail    1 more than expected

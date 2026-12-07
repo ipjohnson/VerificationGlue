@@ -2,6 +2,7 @@ using VerificationGlue;
 using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
+using static VerificationGlue.VerifySyntax;
 
 namespace Fixture;
 
@@ -215,6 +216,7 @@ public partial class CheckTests
     [VerifyTest]
     public void Reports_every_failed_check()
     {
+        using var scope = VerifyScope.Begin();
         var total = 2;
         total.Should().Be(3);
         total.Should().BeGreaterThan(5);
@@ -232,7 +234,7 @@ public sealed partial class MultipleFailuresTests : IDisposable
     public void Keeps_every_failure(OrderService service)
     {
         var total = 2;
-        total.Should().Be(3);
+        CheckEquivalent(total, 3);
         throw new InvalidOperationException("The test threw after a failed check.");
     }
 

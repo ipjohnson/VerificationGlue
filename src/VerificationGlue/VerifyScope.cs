@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -15,7 +16,9 @@ namespace VerificationGlue;
 /// The scope flows with the async context, so a check in a method that the scope's owner
 /// calls or awaits reports to it. A scope begun inside another reports its own failures when it
 /// ends, and the outer scope becomes current again. <c>VerificationGlue.Tests</c> opens one scope
-/// per test. Other hosts open one with <see cref="Begin"/>.
+/// per test attempt, which collects <c>CheckEquivalent</c> and <c>CheckSnapshot</c> failures but not
+/// fluent check failures, so a fluent check throws at once unless the test opens a scope with
+/// <see cref="Begin"/>.
 /// </remarks>
 public sealed class VerifyScope : IDisposable
 {
@@ -24,13 +27,15 @@ public sealed class VerifyScope : IDisposable
     private static int _watching;
 
     private readonly VerifyScope? _parent;
+    private readonly bool _recordsFluent;
     private readonly List<VerifyException> _failures = new();
     private Exception? _thrown;
     private bool _ended;
 
-    private VerifyScope(VerifyScope? parent)
+    private VerifyScope(VerifyScope? parent, bool recordsFluent)
     {
         _parent = parent;
+        _recordsFluent = recordsFluent;
     }
 
     /// <summary>The innermost open scope of the current async context, or null.</summary>
@@ -50,7 +55,18 @@ public sealed class VerifyScope : IDisposable
 
     /// <summary>Opens a scope and makes it current.</summary>
     /// <returns>The scope. Dispose it to report its failures.</returns>
-    public static VerifyScope Begin()
+    public static VerifyScope Begin() => Open(recordsFluent: true);
+
+    /// <summary>
+    /// Opens the scope that a runner holds for one test attempt and makes it current. It records the
+    /// failures of <c>CheckEquivalent</c> and <c>CheckSnapshot</c>. A failed fluent check throws through it,
+    /// so a test stops at its first failed fluent check unless the test opens a scope with <see cref="Begin"/>.
+    /// </summary>
+    /// <returns>The scope. Dispose it to report its failures.</returns>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static VerifyScope BeginForRunner() => Open(recordsFluent: false);
+
+    private static VerifyScope Open(bool recordsFluent)
     {
         if (Interlocked.Exchange(ref _watching, 1) == 0)
         {
@@ -63,7 +79,7 @@ public sealed class VerifyScope : IDisposable
             };
         }
 
-        var scope = new VerifyScope(CurrentScope.Value);
+        var scope = new VerifyScope(CurrentScope.Value, recordsFluent);
         CurrentScope.Value = scope;
         return scope;
     }
@@ -111,12 +127,13 @@ public sealed class VerifyScope : IDisposable
 
     /// <summary>
     /// Records <paramref name="failure"/> in the current scope, or throws it when no scope is open,
-    /// so a failure is never lost.
+    /// so a failure is never lost. A <paramref name="fluent"/> failure also throws when the current
+    /// scope was opened with <see cref="BeginForRunner"/>.
     /// </summary>
-    internal static void Report(VerifyException failure)
+    internal static void Report(VerifyException failure, bool fluent = false)
     {
         var scope = CurrentScope.Value;
-        if (scope is null || scope._ended)
+        if (scope is null || scope._ended || (fluent && !scope._recordsFluent))
         {
             throw failure;
         }

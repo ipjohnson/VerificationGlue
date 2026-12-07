@@ -1,6 +1,6 @@
 FAILED  A_row_fails(number: 1, name: "one")
   check     number.Should().Be(2)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:66
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:68
   actual    number = 1
   expected  2
   detail    1 less than expected

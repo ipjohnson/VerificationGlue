@@ -1,3 +1,4 @@
+using VerificationGlue;
 using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
 
@@ -36,6 +37,7 @@ public partial class AttemptTests
     [Retry(1)]
     public void Fails_fluent_checks_on_each_attempt(TestContext context)
     {
+        using var scope = VerifyScope.Begin();
         var attempt = context.Attempt;
         attempt.Should().Be(0);
         if (attempt == 1)

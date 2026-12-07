@@ -321,7 +321,7 @@ expected  "*quantity*"
 
 ## See every failure of a test at once
 
-Inside a `VerifyScope`, a failed fluent check records its failure and the test goes on. The scope fails the test with every failure when it ends, as `AssertionScope` does in FluentAssertions. `VerificationGlue.Tests` opens one scope for each attempt of a test. Under another framework a check throws at once unless the test opens a scope. [Soft checks in a VerifyScope](check.md) shows how.
+Inside a `VerifyScope`, a failed fluent check records its failure and the test goes on. The scope fails the test with every failure when it ends, as `AssertionScope` does in FluentAssertions. Under any framework, `VerificationGlue.Tests` included, a check throws at once unless the test opens a scope. [Soft checks in a VerifyScope](check.md) shows how.
 
 ## What the checks do not cover yet
 

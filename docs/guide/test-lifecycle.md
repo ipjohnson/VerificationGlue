@@ -137,31 +137,31 @@ Cleanup always runs every step. When one step fails, the next step still runs.
 
 ## A test with more than one failure
 
-The runner keeps every failure of a test, in the order they happened. The result's message starts with the first failure and lists the rest after it. A test whose body throws, whose instance fails to dispose, whose middleware fails on leaving, whose container fails to dispose and which has a failed fluent check reports:
+The runner keeps every failure of a test. The result's message lists the failed checks first, then each other failure in the order it happened. A test whose body throws, whose instance fails to dispose, whose middleware fails on leaving, whose container fails to dispose and which has a failed `CheckEquivalent` reports:
 
 ```text
-The test threw after a failed check.
-
-4 more failures after it:
-
-InvalidOperationException: The test instance failed to dispose.
-
-InvalidOperationException: The middleware failed on leaving.
-
-InvalidOperationException: The container failed to dispose.
-
-VerifyException: 1 check failed
-
-check     total.Should().Be(3)
-at        ScopeTests.cs:210
-actual    total = 2
-expected  3
-detail    1 less than expected
+FAILED  Keeps_every_failure
+  check     CheckEquivalent(total is not equivalent to 3)
+  at        test/VerificationGlue.Tests.Fixture/ScopeTests.cs:237
+  detail    expected 3, found 2
+  error     System.InvalidOperationException: The test threw after a failed check.
+  at        test/VerificationGlue.Tests.Fixture/ScopeTests.cs:238  Fixture.MultipleFailuresTests.Keeps_every_failure
+  error     System.InvalidOperationException: The test instance failed to dispose.
+  at        test/VerificationGlue.Tests.Fixture/ScopeTests.cs:241  Fixture.MultipleFailuresTests.Dispose
+  error     System.InvalidOperationException: The middleware failed on leaving.
+  at        test/VerificationGlue.Tests.Fixture/Support.cs:381  Fixture.ThrowOnLeaveMiddleware.Fail
+  at        test/VerificationGlue.Tests.Fixture/Support.cs:377  Fixture.ThrowOnLeaveMiddleware.InvokeAsync
+  at        test/VerificationGlue.Tests.Fixture/SchedulingTests.cs:34  Fixture.InFlightMiddleware.InvokeAsync
+  error     System.InvalidOperationException: The container failed to dispose.
+  at        test/VerificationGlue.Tests.Fixture/Support.cs:157  Fixture.FixtureContainer.DisposeAsync
+  params    service = { "Clock": "SystemClock" }
+  rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.MultipleFailuresTests.Keeps_every_failure(Fixture.OrderService)"
+  hint      add Track(...) for a local you want to see here
 ```
 
 The fixture class in `test/VerificationGlue.Tests.Fixture/ScopeTests.cs`, `MultipleFailuresTests`, produces this message.
 
-A failed fluent check or a cleanup failure fails a test that otherwise passed. A failed fluent check records its failure in a `VerifyScope` that the test scope opens, and the test goes on. The runner reports the failures with the test that made them and never with the next test.
+A failed check or a cleanup failure fails a test that otherwise passed. A failed fluent check throws and ends the test, unless the test opened its own `VerifyScope`. A failed `CheckEquivalent` or `CheckSnapshot` records its failure in a `VerifyScope` that the runner opens for each attempt, and the test goes on. The runner reports the failures with the test that made them and never with the next test.
 
 A class or assembly scope that fails to dispose is reported as a failed node of its own, such as `Shop.OrderTests#class-scope`.
 

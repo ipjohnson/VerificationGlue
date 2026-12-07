@@ -12,7 +12,7 @@
       {
         "text": "count.Should().Be(2)",
         "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
-        "line": 73,
+        "line": 75,
         "subject": "count",
         "actual": "1",
         "expected": "2",
@@ -36,7 +36,7 @@
       {
         "text": "count.Should().Be(2)",
         "file": "test/VerificationGlue.Tests.Fixture/RecordTests.cs",
-        "line": 73,
+        "line": 75,
         "subject": "count",
         "actual": "1",
         "expected": "2",

@@ -1,6 +1,6 @@
 FAILED  Fills_the_line_limit
   check 1 of 5  i.Should().Be(0)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:98
   actual    i = 1
   expected  0
   because   line 1
@@ -35,7 +35,7 @@ FAILED  Fills_the_line_limit
             line 30
   detail    1 more than expected
   check 2 of 5  i.Should().Be(0)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:98
   actual    i = 2
   expected  0
   because   line 1
@@ -70,7 +70,7 @@ FAILED  Fills_the_line_limit
             line 30
   detail    2 more than expected
   check 3 of 5  i.Should().Be(0)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:98
   actual    i = 3
   expected  0
   because   line 1
@@ -105,7 +105,7 @@ FAILED  Fills_the_line_limit
             line 30
   detail    3 more than expected
   check 4 of 5  i.Should().Be(0)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:94
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:98
   actual    i = 4
   expected  0
   because   line 1

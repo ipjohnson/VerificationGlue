@@ -1,11 +1,11 @@
 FAILED  Two_checks_fail
   check 1 of 2  total.Should().Be(30)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:27
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:29
   actual    total = 20
   expected  30
   detail    10 less than expected
   check 2 of 2  total.Should().BeGreaterThan(25)
-  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:28
+  at        test/VerificationGlue.Tests.Fixture/RecordTests.cs:30
   actual    total = 20
   expected  greater than 25
   rerun     dotnet run --project test/VerificationGlue.Tests.Fixture -- --filter-uid "Fixture.RecordTests.Two_checks_fail()"

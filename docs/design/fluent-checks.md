@@ -125,7 +125,7 @@ The scope is the one that `Check(bool)` reported to before its removal, so the r
 - The scope flows with `async` and `await`, and with the tasks and threads that start inside it.
 - A scope begun inside another reports its own failures when it ends, by throwing, and the outer scope becomes current again. The inner scope's failures do not move to the outer one.
 - When the code in the scope throws after a failure was recorded, the scope's exception keeps that exception as its `InnerException`, except under Native AOT.
-- `VerificationGlue.Tests` opens one scope for each attempt of a test and ends it after the attempt's cleanup. A test with `[Retry]` or `[Repeat]` gets a new scope for each attempt, so an attempt reports only its own failures. The failure record reads the checks from the scope's `Failures`, so a soft failure gets the same `check` section as a thrown one.
+- `VerificationGlue.Tests` opens one scope for each attempt of a test with `VerifyScope.BeginForRunner()` and ends it after the attempt's cleanup. That scope records `CheckEquivalent` and `CheckSnapshot` failures. A fluent check throws through it, so a test in our runner stops at its first failed fluent check unless the test opens a scope with `VerifyScope.Begin()`. The owner decided this on 2026-12-07. A test with `[Retry]` or `[Repeat]` gets a new scope for each attempt, so an attempt reports only its own failures. The failure record reads the checks from the scope's `Failures`, so a soft failure gets the same `check` section as a thrown one.
 
 A check that returns after a failure must leave the chain usable:
 

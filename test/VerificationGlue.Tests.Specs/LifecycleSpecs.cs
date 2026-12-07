@@ -119,7 +119,7 @@ public class LifecycleSpecs
         // The record puts the failed check first, then each other failure in the order it happened.
         var positions = new[]
         {
-            "  check     total.Should().Be(3)",
+            "  check     CheckEquivalent(total is not equivalent to 3)",
             "  error     VerificationGlue.Tests.TestTimeLimitException: The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.TimeLimitCleanupTests.Fails_at_its_limit_and_cleans_up.",
             "InvalidOperationException: The test instance failed to dispose.",
             "InvalidOperationException: The middleware failed on leaving.",
@@ -215,7 +215,7 @@ public class LifecycleSpecs
         // The record puts the failed check first, then each other failure in the order it happened.
         var positions = new[]
         {
-            "  check     total.Should().Be(3)",
+            "  check     CheckEquivalent(total is not equivalent to 3)",
             "The test threw after a failed check.",
             "InvalidOperationException: The test instance failed to dispose.",
             "InvalidOperationException: The middleware failed on leaving.",
@@ -368,7 +368,7 @@ public class LifecycleSpecs
         var result = run.Results["Fails_once_then_passes"];
         Assert.Equal("Passed", result.Outcome);
         Assert.StartsWith(
-            "Passed on attempt 2 of 3.\n\nAttempt 1 failed:\nVerifyException: 1 check failed\n\ncheck     attempts.Should().BeGreaterThan(1)\n",
+            "Passed on attempt 2 of 3.\n\nAttempt 1 failed:\nVerifyException: check     attempts.Should().BeGreaterThan(1)\n",
             result.Output);
         Assert.Contains("actual    attempts = 1\n", result.Output);
         LifecycleLog.AssertInOrder(
