@@ -1,6 +1,6 @@
 # Releasing
 
-`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All seven have one version. It is `VersionPrefix` in `Directory.Build.props` with a prerelease label, such as `0.1.0-preview.1`. Each package is a preview until 1.0.0, and the workflow requires the label. `VerificationGlue.Tests` depends on Microsoft.Testing.Platform 2.5.3 from nuget.org. [The north star](north-star.md#decisions-taken) records that 1.0.0 ships on MTP 2.5.
+`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All seven have one version. A stable version is `VersionPrefix` in `Directory.Build.props`, such as `1.0.0`. A preview is `VersionPrefix` with a prerelease label, such as `1.1.0-preview.1`. `VerificationGlue.Tests` depends on Microsoft.Testing.Platform 2.5.3 from nuget.org. [The north star](north-star.md#decisions-taken) records that 1.0.0 ships on MTP 2.5 and 2.0.0 ships when MTP 3 is stable.
 
 ## Once per repository
 
@@ -19,27 +19,45 @@ A new policy is active for 7 days. The first successful push makes it permanent.
 
 1. Check that CI passes on `main`.
 2. Check that `VersionPrefix` in `Directory.Build.props` is the version to release. Change it in a pull request if not.
-3. Tag the commit on `main` with `v`, the version prefix and the label, and push the tag:
+3. Tag the commit on `main` with `v` and the version, and push the tag. A stable version's tag has no label:
 
    ```sh
-   git tag v0.8.0-preview.1 origin/main
-   git push origin v0.8.0-preview.1
+   git tag v1.0.0 origin/main
+   git push origin v1.0.0
    ```
 
-The workflow fails when the tag's version prefix differs from `VersionPrefix`. It first runs the release candidate matrix in `.github/workflows/release-candidate.yml`, which builds the solution, runs the specs and runs `eng/pack-and-consume.sh` on the JIT on macOS arm64 and Windows x64. It then runs `eng/pack-and-consume.sh` on Linux x64 with the label as `VersionSuffix`, and pushes the seven packages and their `.snupkg` symbol packages to nuget.org only if the matrix and the script pass. The symbol packages hold the PDBs with Source Link, so a debugger steps into the source at the released commit. It then creates a GitHub prerelease for the tag, with the packages attached. Its notes list the titles of the pull requests merged since the last release.
+   A preview's tag has the label after a hyphen:
+
+   ```sh
+   git tag v1.1.0-preview.1 origin/main
+   git push origin v1.1.0-preview.1
+   ```
+
+The workflow fails when the tag without its label differs from `VersionPrefix`. It first runs the release candidate matrix in `.github/workflows/release-candidate.yml`, which builds the solution, runs the specs and runs `eng/pack-and-consume.sh` on the JIT on macOS arm64 and Windows x64. It then runs `eng/pack-and-consume.sh` on Linux x64 with the label as `VersionSuffix`, or with an empty `VersionSuffix` for a stable version. It pushes the seven packages and their `.snupkg` symbol packages to nuget.org only if the matrix and the script pass. The symbol packages hold the PDBs with Source Link, so a debugger steps into the source at the released commit. It then creates a GitHub release for the tag, with the packages attached. A stable version's release is marked as the latest release, and a preview's release is marked as a prerelease. Its notes list the titles of the pull requests merged since the last release.
 
 4. Add the entries under [Notes for the next release](#notes-for-the-next-release) to the top of the GitHub release's notes. Then remove them from this page in a pull request.
 5. In the same pull request, move each package's `PublicAPI.Unshipped.txt` into its `PublicAPI.Shipped.txt`, as [Public API baselines](#public-api-baselines) describes.
 
-To release without a tag, run the workflow from the Actions tab and enter the label, such as `preview.2`. The workflow then creates the tag with the GitHub release.
+To release without a tag, run the workflow from the Actions tab. Enter the label, such as `preview.2`, for a preview, or leave it empty for a stable version. The workflow then creates the tag with the GitHub release.
 
-A version on nuget.org cannot be deleted or replaced. A bad release is unlisted on nuget.org and followed by the next label. A label with a number, such as `preview.1`, keeps later labels in order. The push skips a package whose version is already on nuget.org, so a failed run can be run again.
+A version on nuget.org cannot be deleted or replaced. A bad preview is unlisted on nuget.org and followed by the next label. A bad stable version is unlisted and followed by the next patch version, such as `1.0.1`. A label with a number, such as `preview.1`, keeps later labels in order. The push skips a package whose version is already on nuget.org, so a failed run can be run again.
+
+## A preview after a stable release
+
+NuGet sorts a preview before the stable version with the same prefix, so `1.0.0-preview.1` is older than `1.0.0`. A preview after a stable release therefore takes the next version prefix.
+
+1. Set `VersionPrefix` to the next version, such as `1.1.0`, in a pull request.
+2. Tag `v1.1.0-preview.1` and push it. Each later preview takes the next number, such as `preview.2`.
+3. When the previews are done, tag `v1.1.0` with no label. `VersionPrefix` stays `1.1.0`.
+
+`dotnet add package` without `--prerelease` takes the latest stable version. A preview reaches only a user who passes `--prerelease` or names its version.
 
 ## Before a release
 
-- Packing locally with the label shows what the workflow will push:
+- Packing locally shows what the workflow will push. An empty `VersionSuffix` packs the stable version, and a label packs a preview:
 
   ```sh
+  eng/pack-and-consume.sh -p:VersionSuffix=
   eng/pack-and-consume.sh -p:VersionSuffix=preview.1
   ```
 
@@ -69,6 +87,9 @@ The build passes after each move, because the surface has not changed.
 
 A pull request with a breaking change adds an entry here. The next release copies the entries into its GitHub release notes.
 
-### Breaking changes
+### 1.0.0
 
-- In `VerificationGlue.Tests`, a failed fluent check throws at once and ends the test. In 0.9.0 it recorded its failure in the scope the runner opens for each attempt, and the test went on. To see every failed check of a test at once, open a scope in the test with `using var scope = VerifyScope.Begin();`, as in xunit, NUnit, MSTest and TUnit. `CheckEquivalent` and `CheckSnapshot` still record their failures in the runner's scope. [Soft checks in a VerifyScope](guide/check.md) shows the scope.
+- All seven packages are stable. `dotnet add package` installs them without `--prerelease`.
+- `VerificationGlue.Tests` builds against Microsoft.Testing.Platform 2.5.3 from nuget.org, as 0.10.0-preview.1 did. The previews before 0.10.0 built against the MTP 3 previews.
+- No package needs a preview feed. A test project restores from nuget.org alone. Remove the `test-tools` feed from the project's `NuGet.config` if an earlier preview added it.
+- 2.0.0 follows MTP 3. When MTP 3 is stable, 2.0.0 of all seven packages builds against it. 2.0.0 removes nothing from the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. 1.x stays on a release branch that receives fixes.

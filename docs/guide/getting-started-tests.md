@@ -2,7 +2,7 @@
 
 At the end of this page you can write `[VerifyTest]` methods, run them with `dotnet test` or `dotnet run`, select tests by ID and write a TRX report.
 
-`VerificationGlue.Tests` is a test framework on Microsoft.Testing.Platform (MTP). It builds against MTP 2.5.3, which restores from nuget.org. The package ships as a preview until 1.0.0.
+`VerificationGlue.Tests` is a test framework on Microsoft.Testing.Platform (MTP). It builds against MTP 2.5.3, which restores from nuget.org.
 
 ## Install
 

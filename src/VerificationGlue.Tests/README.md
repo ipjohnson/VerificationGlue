@@ -2,7 +2,7 @@
 
 # VerificationGlue.Tests
 
-A test framework on Microsoft.Testing.Platform (MTP). A method marked `[VerifyTest]` is a test. The generator registers each test at build time, so discovery does no scanning and the test project publishes with Native AOT. The package builds against MTP 2.5.3 from nuget.org and ships as a preview until 1.0.0.
+A test framework on Microsoft.Testing.Platform (MTP). A method marked `[VerifyTest]` is a test. The generator registers each test at build time, so discovery does no scanning and the test project publishes with Native AOT. The package builds against MTP 2.5.3 from nuget.org.
 
 ## Install
 

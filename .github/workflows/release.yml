@@ -8,8 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       version-suffix:
-        description: The prerelease label, such as preview.2. The version is VersionPrefix in Directory.Build.props with this label.
-        required: true
+        description: The prerelease label, such as preview.2. The version is VersionPrefix in Directory.Build.props with this label. Leave it empty to release VersionPrefix as a stable version.
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -50,17 +51,19 @@ jobs:
           if [ -n "$TAG" ]; then
             version="${TAG#v}"
             case "$version" in
-              "$prefix"-*) suffix="${version#"$prefix"-}" ;;
-              *) echo "::error::Tag $TAG does not match VersionPrefix $prefix with a prerelease label"; exit 1 ;;
+              "$prefix") suffix="" ;;
+              "$prefix"-?*) suffix="${version#"$prefix"-}" ;;
+              *) echo "::error::Tag $TAG does not match VersionPrefix $prefix, with or without a prerelease label"; exit 1 ;;
             esac
           else
             suffix="$INPUT_SUFFIX"
-            version="$prefix-$suffix"
+            version="$prefix${suffix:+-$suffix}"
           fi
           echo "suffix=$suffix" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Releasing $version"
 
+      # For a stable version the suffix is empty, and -p:VersionSuffix= replaces the dev suffix of Directory.Build.props.
       - name: Pack and check the packages
         env:
           SUFFIX: ${{ steps.version.outputs.suffix }}
@@ -109,7 +112,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
+          SUFFIX: ${{ steps.version.outputs.suffix }}
         run: |
+          kind=--latest
+          if [ -n "$SUFFIX" ]; then kind=--prerelease; fi
           gh release view "v$VERSION" > /dev/null 2>&1 \
-            || gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --generate-notes \
+            || gh release create "v$VERSION" --target "$GITHUB_SHA" "$kind" --generate-notes \
                  artifacts/release/*.nupkg
