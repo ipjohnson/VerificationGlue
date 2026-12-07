@@ -1,0 +1,2 @@
+--filter-uid
+$Namespace$.$Class$.$Test$()

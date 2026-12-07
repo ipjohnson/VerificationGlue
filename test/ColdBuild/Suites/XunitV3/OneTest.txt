@@ -1,0 +1,2 @@
+-method
+$Namespace$.$Class$.$Test$
