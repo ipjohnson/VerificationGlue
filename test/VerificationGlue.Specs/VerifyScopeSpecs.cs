@@ -19,15 +19,14 @@ public class VerifyScopeSpecs
     });
 
     [VerifyTest]
-    public void A_fluent_check_throws_through_the_runners_scope()
+    public void A_fluent_check_throws_through_a_runners_scope()
     {
-        var runners = VerifyScope.Current;
+        using var runners = VerifyScope.BeginForRunner();
 
         var failure = Assert.Throws<VerifyException>(() => 1.Should().Be(2));
 
-        Assert.NotNull(runners);
         Assert.StartsWith("check     1.Should().Be(2)\n", failure.Message);
-        Assert.Empty(runners!.Failures);
+        Assert.Empty(runners.Failures);
     }
 
     [VerifyTest]
