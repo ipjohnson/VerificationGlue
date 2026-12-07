@@ -68,7 +68,3 @@ The build passes after each move, because the surface has not changed.
 ## Notes for the next release
 
 A pull request with a breaking change adds an entry here. The next release copies the entries into its GitHub release notes.
-
-### Breaking changes
-
-- In `VerificationGlue.Tests`, a failed fluent check throws at once and ends the test. In 0.9.0 it recorded its failure in the scope the runner opens for each attempt, and the test went on. To see every failed check of a test at once, open a scope in the test with `using var scope = VerifyScope.Begin();`, as in xunit, NUnit, MSTest and TUnit. `CheckEquivalent` and `CheckSnapshot` still record their failures in the runner's scope. [Soft checks in a VerifyScope](guide/check.md) shows the scope.
