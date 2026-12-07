@@ -28,6 +28,16 @@ internal static class GeneratorHarness
 
     public static string RepositoryRoot { get; } = FindRoot();
 
+    /// <summary>
+    /// Each registration shape the test generator writes, as the build properties that select it. The first is
+    /// the default build.
+    /// </summary>
+    public static IReadOnlyList<(string Name, IReadOnlyDictionary<string, string> Properties)> Shapes { get; } =
+    [
+        ("Descriptors", new Dictionary<string, string> { ["VerificationGlueRegistration"] = "Descriptors" }),
+        ("Compact", new Dictionary<string, string> { ["VerificationGlueRegistration"] = TestGenerator.CompactRegistration }),
+    ];
+
     public static GeneratorDriverRunResult Run(IIncrementalGenerator generator, string source, params MetadataReference[] references)
     {
         var compilation = CSharpCompilation.Create(
@@ -79,7 +89,10 @@ internal static class GeneratorHarness
         throw new InvalidOperationException($"No VerificationGlue.slnx above {AppContext.BaseDirectory}.");
     }
 
-    /// <summary>The project directory and the build properties, each named without <c>build_property.</c>.</summary>
+    /// <summary>
+    /// The build properties, each named without <c>build_property.</c>, and the project directory, which is
+    /// <c>/repo/Tests/</c> unless the properties set <c>ProjectDir</c>.
+    /// </summary>
     private sealed class Options(IReadOnlyDictionary<string, string> properties) : AnalyzerConfigOptionsProvider
     {
         private readonly Values _values = new(properties);
@@ -95,8 +108,8 @@ internal static class GeneratorHarness
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
                 const string Prefix = "build_property.";
-                value = key == "build_property.ProjectDir" ? "/repo/Tests/"
-                    : key.StartsWith(Prefix, StringComparison.Ordinal) && properties.TryGetValue(key.Substring(Prefix.Length), out var property) ? property
+                value = key.StartsWith(Prefix, StringComparison.Ordinal) && properties.TryGetValue(key.Substring(Prefix.Length), out var property) ? property
+                    : key == "build_property.ProjectDir" ? "/repo/Tests/"
                     : null;
                 return value is not null;
             }

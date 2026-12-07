@@ -19,4 +19,42 @@
     <ProjectReference Include="../../src/VerificationGlue.Mocks/VerificationGlue.Mocks.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
   </ItemGroup>
+
+  <!--
+    ShapeComparisonSpecs compile the test sources of each sample and fixture project against these, as the
+    project's own build does, and load a copy of each in the load context of each shape.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.AspNetCore/VerificationGlue.Tests.AspNetCore.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.AspNetCore.Generator/VerificationGlue.Tests.AspNetCore.Generator.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.DependencyInjection/VerificationGlue.Tests.DependencyInjection.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Playwright/VerificationGlue.Tests.Playwright.csproj" />
+    <ProjectReference Include="../../samples/AppTestsAot/Shop/AotShop.csproj" />
+    <ProjectReference Include="../../samples/FailureRecords/Orders/Orders.csproj" />
+    <ProjectReference Include="../../samples/FailureRecords/Orders.Api/Orders.Api.csproj" />
+    <ProjectReference Include="../../samples/MigrateFromXunit/Checkout/Checkout.csproj" />
+    <ProjectReference Include="../../samples/ModulesShop/ModulesShop.csproj" />
+    <ProjectReference Include="../../samples/MutationShop/MutationShop.csproj" />
+    <ProjectReference Include="../../samples/OrdersApi/OrdersApi.csproj" />
+    <ProjectReference Include="../../samples/ShopApi/ShopApi.csproj" />
+    <ProjectReference Include="../../samples/TestsSkippingConditions/TestsSkippingConditions.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.FixtureShop/VerificationGlue.Tests.AspNetCore.FixtureShop.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/AppClock/AppClock.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/VoidApp/VoidApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/IntApp/IntApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/TaskApp/TaskApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/TaskIntApp/TaskIntApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/MainApp/MainApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/InternalApp/InternalApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/InternalIvtApp/InternalIvtApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/StartupApp/StartupApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/ThrowApp/ThrowApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/ReturnApp/ReturnApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/NoArgsApp/NoArgsApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/AuthApp/AuthApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/OutboundApp/OutboundApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.Apps/PageApp/PageApp.csproj" />
+    <ProjectReference Include="../VerificationGlue.Tests.FixtureLedger/VerificationGlue.Tests.FixtureLedger.csproj" />
+  </ItemGroup>
 </Project>

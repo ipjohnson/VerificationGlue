@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Globalization;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -352,43 +350,5 @@ public class CompactEmitterSpecs
 
     /// <summary>Each registered test of <paramref name="assembly"/> with every property of its descriptor as text.</summary>
     private static (string Uid, string Text)[] Describe(Assembly assembly) =>
-        Registrations.Descriptors(assembly).Select(descriptor => (Read<string>(descriptor, "Uid"), Text(descriptor, 0))).ToArray();
-
-    /// <summary>
-    /// A value as text. A function that creates attributes is called, and any other delegate is written as
-    /// present. A runtime type is written with each of its properties, and an attribute with its public ones.
-    /// </summary>
-    private static string Text(object? value, int depth) => value switch
-    {
-        null => "null",
-        string text => "\"" + text + "\"",
-        Type type => "typeof(" + type.FullName + ")",
-        Func<IReadOnlyList<Attribute>> create => Text(create(), depth),
-        Delegate => "delegate",
-        Attribute attribute => attribute.GetType().FullName + Properties(attribute, BindingFlags.Public | BindingFlags.Instance, depth),
-        IEnumerable items => "[" + string.Join(", ", items.Cast<object?>().Select(item => Text(item, depth))) + "]",
-        _ when value.GetType().Namespace == "VerificationGlue.Tests" && !value.GetType().IsEnum && depth < 3 =>
-            value.GetType().Name + Properties(value, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance, depth),
-        _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? "",
-    };
-
-    private static string Properties(object value, BindingFlags flags, int depth)
-    {
-        return "{ " + string.Join(", ", value.GetType().GetProperties(flags)
-            .Where(property => property.GetIndexParameters().Length == 0 && property.Name != "TypeId")
-            .OrderBy(property => property.Name, StringComparer.Ordinal)
-            .Select(property => property.Name + " = " + Value(property))) + " }";
-
-        string Value(PropertyInfo property)
-        {
-            try
-            {
-                return Text(property.GetValue(value), depth + 1);
-            }
-            catch (TargetInvocationException exception)
-            {
-                return "throws " + exception.InnerException!.GetType().Name;
-            }
-        }
-    }
+        Registrations.Descriptors(assembly).Select(descriptor => (Read<string>(descriptor, "Uid"), DescriptorFields.Text(descriptor, 0))).ToArray();
 }
