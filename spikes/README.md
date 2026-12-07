@@ -56,6 +56,16 @@ It proved:
 - Every test step of CI passes on MTP 2.5.3 on macOS arm64.
 - The user-visible behaviour the report compares is the same on both versions, apart from the differences it lists.
 
+## `flaky-reports/`
+
+The check behind [Flaky results in the MTP report extensions](../docs/design/empty-and-flaky-tests.md#flaky-results-in-the-mtp-report-extensions). Unlike the other spikes, it builds a sample of the repository. `Reports.targets` adds `Microsoft.Testing.Extensions.GitHubActionsReport` 2.5.3 to `samples/TestsTimeLimits`, and `run.sh` runs its `[Retry(2)]` test four times with one history file. `flaky-reports/README.md` has the output.
+
+It proved:
+
+- The GitHub Actions report extension records the test as flaky from the runner's superseded attempt, in a direct run and under `dotnet test`.
+- With no superseded attempt published, the extension records the test as not flaky.
+- `dotnet test` on .NET SDK 10.0.403 counts the superseded attempt as a failure and exits with 0.
+
 ## `mocks/`
 
 The mock spike from `docs/research/mocking-report.md`. `src/Glue.Mocks` is the 633-line runtime and `src/Glue.Mocks.Generator` is the 887-line generator.

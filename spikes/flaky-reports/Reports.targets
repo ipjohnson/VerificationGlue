@@ -1,0 +1,6 @@
+<Project>
+  <!-- Adds the GitHub Actions report extension to the sample that run.sh builds, without a change to the sample. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.GitHubActionsReport" VersionOverride="2.5.3" />
+  </ItemGroup>
+</Project>
