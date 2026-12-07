@@ -309,7 +309,7 @@ _order.Lines.Order().ToList().Should().Equal(new[] { 30, 10 }.Order());
 <sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L27-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-order-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Order()` returns an `IOrderedEnumerable<T>`, which gets the checks of any value, so `ToList()` gives the collection checks.
+`Order()` sorts both sides, so `Equal` compares them item by item in the same order. On C# 12, the `IOrderedEnumerable<T>` that `Order()` returns gets the checks of any value, so `ToList()` gives the collection checks. On C# 13 and later, `ToList()` is not needed.
 
 ### Collections typed as an interface
 

@@ -1,0 +1,10 @@
+Order? order = null; var count = 3;
+var order = new Order($Id$ + 1, "$Name$", new[] { 1, 2, 3 }); var count = order.Lines.Count;
+var order = new Order($Id$, "x", new[] { 1, 2, 3 }); var count = order.Lines.Count;
+var order = new Order($Id$, "$Name$", new[] { 1, 2, 3 }); var count = 0;
+var order = new Order($Id$, "$Name$", new[] { 1, 2, 3 }); var count = 4;
+var order = new Order($Id$, "other", new[] { 1, 2, 3 }); var count = order.Lines.Count;
+var order = new Order($Id$, "item", new[] { 1, 2, 3 }); var count = order.Lines.Count;
+var order = new Order($Id$, "", new[] { 1, 2, 3 }); var count = order.Lines.Count;
+var order = new Order($Id$, "$Name$", new[] { 0, 0, 3 }); var count = order.Lines.Count;
+var order = new Order($Id$, "$Name$", new[] { 1, 2 }); var count = order.Lines.Count;

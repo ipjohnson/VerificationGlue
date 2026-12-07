@@ -148,7 +148,7 @@ The comparison suite runs each shared call under both libraries. [Known differen
 
 - `WithMessage` compares case. Match the case of the message.
 - `Throw<T>()` does not look inside an `AggregateException`. Write `Throw<AggregateException>().WithInnerException<T>()`.
-- A collection type outside the first set, such as `HashSet<T>` or `IOrderedEnumerable<T>`, gets the checks of any value, so `set.Should().Contain(2)` does not compile. Declare the subject as `IReadOnlyCollection<T>`, or call `ToList()`.
+- A collection has no `BeSameAs`, `NotBeSameAs`, `BeOfType` or `BeAssignableTo`, so `items.Should().BeSameAs(other)` does not compile. Write `((object)items).Should().BeSameAs(other)`.
 
 The compiler also reports a check whose argument has another type than the subject, such as `count.Should().Be("3")`, with error CS1503.
 

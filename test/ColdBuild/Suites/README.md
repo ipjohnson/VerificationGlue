@@ -1,0 +1,66 @@
+# The comparison suites
+
+Each folder here holds one framework's text of the suite that [the published comparison](../../../docs/design/comparison.md) times. `ComparisonSuites` writes every suite from these files:
+
+```sh
+dotnet run --project test/ColdBuild -c Release -- --suites --packages <folder> --output artifacts/comparison
+```
+
+`<folder>` holds the packed `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Tests` packages, which `dotnet pack` of each project in `src` writes. `--tests` sets the number of tests, 10,000 by default, and `--assemblies` the number of projects they spread over, 3 by default. `--check` then restores, builds and runs every project it wrote. Each suite must pass with the number of tests it was written with, the failing test must fail, and each break test must fail.
+
+The work folder `artifacts/comparison/work` gets one folder for each suite with these projects:
+
+| Project | Holds |
+|---|---|
+| `Checks0` to `Checks2` | The tests, each with the setup of `Shared/Setup.txt` and the 10 checks of the suite's `Checks.txt` |
+| `Empty0` to `Empty2` | The same tests with empty bodies |
+| `Failing` | The one failing test of the suite's `Failing.cs`, with the setup of `Shared/Failing.txt` |
+| `Breaks` | One test for each check, with the setup of the same line of `Shared/Breaks.txt` and only that check |
+
+`artifacts/comparison/suites.json` lists each project and the line of the failing check in `Failing.cs`.
+
+## Timing the suites
+
+`eng/compare-frameworks.sh` packs the VerificationGlue packages into `artifacts/comparison/feed` and runs the comparison under the JIT:
+
+```sh
+dotnet run --project test/ColdBuild -c Release -- --compare --packages <folder> --output artifacts/comparison
+```
+
+`--compare` writes the suites as `--suites` does and checks the `Failing` and `Breaks` projects of each. Then it times six measures of the `Checks` projects of each suite, in this order. Each measure runs its runs in turn, the order of the suites turns one place from one run to the next, and a step that exits with a code other than 0 fails the run.
+
+| Measure | Runs | What is timed |
+|---|---:|---|
+| Restore | 3 | `dotnet restore --disable-build-servers` of each project after its `obj` folder is deleted, with the packages already in `artifacts/comparison/packages`, summed |
+| Cold build | 3 | `dotnet build -c Release --no-restore --no-incremental --disable-build-servers` of each project, summed |
+| Build after an edit to one test | 5 | `dotnet build -c Release --no-restore` of `Checks0` with build servers on, after the `"x"` of check 3 in a different test changes. An untimed edit and build of each suite starts the build servers first |
+| Discovery | 10 | The test executable with the arguments of `ListTests.txt`, for each project, summed |
+| Run of the whole suite | 10 | The test executable with no arguments, for each project in turn, summed |
+| Run of one test by ID | 10 | The test executable with the arguments of `OneTest.txt` for the middle test of `Checks0` |
+
+The plain library has no executable, so it has no figure for the last three. Before the timed runs of a measure, an untimed run checks the counts: each listing gives the number of tests of its project, each project runs all its tests with none failed, and `OneTest.txt` runs exactly one test. `--repeat` sets the runs of every measure, and `--tests` and `--assemblies` set the size as for `--suites`.
+
+The run writes `artifacts/comparison/results.json`, with the settings, the machine, the resolved packages of each suite and the seconds of each run, and `artifacts/comparison/comparison.md`, a table of the median of each measure.
+
+## A suite folder
+
+| File | Holds |
+|---|---|
+| `Project.csproj` | The project file, with the pinned version of every package |
+| `Class.cs` | One test class, with `$Namespace$`, `$Class$` and `$Tests$` |
+| `Test.cs` | One test method, with `$Test$`, `$Setup$` and `$Checks$` |
+| `EmptyTest.cs` | One test method with an empty body, with `$Test$` |
+| `Checks.txt` | The 10 checks, one line each, in the order of the design |
+| `Failing.cs` | The failing test method, with `$Setup$` |
+| `Files` | Files the framework's `dotnet new` template adds, copied into each project as they are |
+| `ListTests.txt` | The arguments of the test executable that list its tests, one to a line |
+| `OneTest.txt` | The arguments of the test executable that run one test, one to a line, with `$Namespace$`, `$Class$` and `$Test$` |
+| `README.md` | The documentation page each choice comes from |
+
+The plain library has no executable, so its folder has no `ListTests.txt` and no `OneTest.txt`.
+
+`$Id$` and `$Name$` in the setup and the checks become the id and the name of each test. `$VerificationGlueVersion$` in `Project.csproj` becomes the version of the packed packages.
+
+`Shared` holds the text that no suite changes: `Order.cs`, the setup of the checks in `Setup.txt`, the setup of the failing test in `Failing.txt`, and in `Breaks.txt` one setup for each check that breaks it.
+
+To change how a framework's suite is written, change only its folder. The design gives [the rules a change keeps](../../../docs/design/comparison.md#how-another-frameworks-authors-change-their-suite).

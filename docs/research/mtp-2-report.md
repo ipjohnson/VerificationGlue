@@ -2,6 +2,8 @@
 
 Research for the "A stable release" proposal, which would ship 1.0.0 on MTP 2.5 and 2.0.0 on MTP 3. The proposal is in `docs/next-star.md`, from ipjohnson/VerificationGlue#347. Date: 2026-12-02. The patch and the scripts are under `spikes/mtp2`.
 
+The proposal shipped on 2026-12-07. ipjohnson/VerificationGlue#427 pinned MTP 2.5.3 and removed the `test-tools` feed, and the docs this report lists now name MTP 2.5.3 as the stack.
+
 ## Result
 
 The product builds on MTP 2.5.3 with no source change. The version change causes no compile error and no warning, in Release, for net10.0 and net8.0. On MTP 2.5.3 the solution run passes all 16 spec projects and all 35 samples it runs, with exit code 0: 2,309 tests, 2,294 passed and 14 skipped. Its summary also counts 1 failure, which is the planned first attempt of a `[Retry]` test in `samples/TestsTimeLimits`. That test passes on its second attempt, and the preview counts it the same way. Every other test step of CI passes too: the xunit v3 conformance run (965 of 965), `eng/pack-and-consume.sh` with its Native AOT samples, the hardening cases (148 of 148), Stryker (14 of 14 mutants killed), the build job with TRX, and the net8 job (982 tests, 967 passed, 14 skipped, and the same superseded attempt).
@@ -126,4 +128,3 @@ The net8.0 target uses MTP 2's dedicated `lib/net8.0` asset for `Microsoft.Testi
 - Whether MTP 2.5.3's TRX extension reads `StandardOutputProperty`, which would make `TrxMessagesProperty` unnecessary on MTP 2.
 - MTP 2.5.0 to 2.5.2 as a lower bound, and later 2.x releases.
 - Reporting cancellation by throwing `OperationCanceledException`, as MTP 2.5.3's obsolete message suggests.
-- A link from `docs/next-star.md`, which is not on this branch's base.

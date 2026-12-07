@@ -2,7 +2,7 @@
 
 # VerificationGlue.Tests
 
-A test framework on Microsoft.Testing.Platform (MTP). A method marked `[VerifyTest]` is a test. The generator registers each test at build time, so discovery does no scanning and the test project publishes with Native AOT. The package builds against the MTP 3 preview and ships as a preview.
+A test framework on Microsoft.Testing.Platform (MTP). A method marked `[VerifyTest]` is a test. The generator registers each test at build time, so discovery does no scanning and the test project publishes with Native AOT. The package builds against MTP 2.5.3 from nuget.org and ships as a preview until 1.0.0.
 
 ## Install
 
@@ -16,26 +16,6 @@ Reference the package. It brings `VerificationGlue` and `VerificationGlue.Mocks`
 </ItemGroup>
 ```
 <sup><a href='/samples/PackageConsumer/PackageConsumer.csproj#L20-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-reference-verificationglue-tests' title='Start of snippet'>anchor</a></sup>
-<!-- endSnippet -->
-
-The package depends on the MTP 3 previews, which are published on the `test-tools` feed and not on nuget.org. Put this `NuGet.config` next to the solution:
-
-<!-- snippet: verificationglue-tests-nuget-config -->
-<a id='snippet-verificationglue-tests-nuget-config'></a>
-```config
-<configuration>
-  <packageSources>
-    <clear />
-    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
-  </packageSources>
-  <packageSourceMapping>
-    <packageSource key="nuget.org">
-      <package pattern="*" />
-    </packageSource>
-  </packageSourceMapping>
-</configuration>
-```
-<sup><a href='/samples/PackageConsumer/NuGet.config#L1-L13' title='Snippet source file'>snippet source</a> | <a href='#snippet-verificationglue-tests-nuget-config' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `dotnet test` needs one line in the `global.json` next to the solution. `dotnet run` and `dotnet build` work without it.

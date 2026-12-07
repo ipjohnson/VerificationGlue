@@ -143,3 +143,27 @@ internal static class FluentFailure
         }
     }
 }
+
+/// <summary>The null checks that <see cref="NullableNumericShould{T}"/> and <see cref="NullableBooleanShould"/> share.</summary>
+internal static class NullChecks
+{
+    /// <summary>Fails <paramref name="call"/> with <c>null</c> and <paramref name="expected"/> when <paramref name="actual"/> is null.</summary>
+    public static void HasValue<T>(ShouldSite site, T? actual, string call, string expected, string because, object[] becauseArgs)
+        where T : struct
+    {
+        if (actual is null)
+        {
+            FluentFailure.Fail(site, call, "null", expected, because, becauseArgs);
+        }
+    }
+
+    /// <summary>Fails <paramref name="call"/> with the value and <c>null</c> when <paramref name="actual"/> has a value.</summary>
+    public static void IsNull<T>(ShouldSite site, T? actual, string call, string because, object[] becauseArgs)
+        where T : struct
+    {
+        if (actual is not null)
+        {
+            FluentFailure.Fail(site, call, FluentFailure.Value(actual), "null", because, becauseArgs);
+        }
+    }
+}

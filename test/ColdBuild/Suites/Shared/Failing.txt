@@ -1,0 +1,2 @@
+var order = new Order(1, "order0", new[] { 10, 30 });
+var total = order.Lines[0] + order.Lines[1];

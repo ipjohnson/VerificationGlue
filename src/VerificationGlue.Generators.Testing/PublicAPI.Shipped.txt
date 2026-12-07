@@ -1,0 +1,22 @@
+#nullable enable
+VerificationGlue.Generators.Testing.GeneratorDriverHarness
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.GeneratorDriverHarness(Microsoft.CodeAnalysis.IIncrementalGenerator! generator, System.Collections.Generic.IEnumerable<Microsoft.CodeAnalysis.MetadataReference!>? references = null, Microsoft.CodeAnalysis.CSharp.CSharpParseOptions? parseOptions = null) -> void
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.LastRun.get -> Microsoft.CodeAnalysis.GeneratorDriverRunResult!
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.OutputCompilation.get -> Microsoft.CodeAnalysis.Compilation!
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.OutputCompilationDiagnostics() -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.Diagnostic!>!
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.Run() -> Microsoft.CodeAnalysis.GeneratorDriverRunResult!
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.StepReasons(string! trackingName) -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.IncrementalStepRunReason>!
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.WithReference(string! name, Microsoft.CodeAnalysis.MetadataReference! reference) -> VerificationGlue.Generators.Testing.GeneratorDriverHarness!
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.WithSource(string! path, string! text) -> VerificationGlue.Generators.Testing.GeneratorDriverHarness!
+VerificationGlue.Generators.Testing.GeneratorDriverHarness.WithoutSource(string! path) -> VerificationGlue.Generators.Testing.GeneratorDriverHarness!
+VerificationGlue.Generators.Testing.GeneratorSnapshot
+VerificationGlue.Generators.Testing.PlatformReferences
+VerificationGlue.Generators.Testing.Snapshot
+VerificationGlue.Generators.Testing.SnapshotMismatchException
+VerificationGlue.Generators.Testing.SnapshotMismatchException.SnapshotMismatchException(string! message) -> void
+const VerificationGlue.Generators.Testing.Snapshot.AcceptVariable = "VERIFICATIONGLUE_ACCEPT_SNAPSHOTS" -> string!
+const VerificationGlue.Generators.Testing.Snapshot.ProjectDirectoryKey = "VerificationGlue.ProjectDirectory" -> string!
+static VerificationGlue.Generators.Testing.GeneratorSnapshot.Match<TSpecs>(Microsoft.CodeAnalysis.GeneratorDriverRunResult! run, string! spec = "") -> void
+static VerificationGlue.Generators.Testing.GeneratorSnapshot.Render(Microsoft.CodeAnalysis.GeneratorDriverRunResult! run) -> string!
+static VerificationGlue.Generators.Testing.PlatformReferences.All.get -> System.Collections.Generic.IReadOnlyList<Microsoft.CodeAnalysis.MetadataReference!>!
+static VerificationGlue.Generators.Testing.Snapshot.Match(System.Type! specs, string! spec, string! actual) -> void

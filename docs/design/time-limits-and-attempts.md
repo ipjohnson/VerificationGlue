@@ -141,7 +141,7 @@ Later tests run as usual. A test that times out does not stop the class or the r
 
 ### The result, the terminal and TRX
 
-A timed-out test is published with `TimeoutTestNodeStateProperty`, with the `TestTimeLimitException` and the message above. More than one failure is reported as one `TestFailuresException`, as today, with the timeout first. The pinned MTP 3.0.0-preview.26566.9 has this state, and it is not marked `TPEXP`.
+A timed-out test is published with `TimeoutTestNodeStateProperty`, with the `TestTimeLimitException` and the message above. More than one failure is reported as one `TestFailuresException`, as today, with the timeout first. The pinned MTP 2.5.3 has this state, and it is not marked `TPEXP`.
 
 The TRX extension of that version writes a timed-out result with the outcome `Failed`. It counts it in the `timeout` attribute of `Counters` and not in `failed` or `executed`. A CI job that reads `executed` from the TRX file must add `timeout`. The CI guide says so when the feature ships.
 
@@ -235,7 +235,7 @@ class container disposed
 
 ### Results and TRX
 
-The runner publishes a `TestNodeUpdateMessage` for each attempt, under the test's UID. Each one carries a `RetryAttemptProperty` with the attempt's number. Its `IsSuperseded` is true when another attempt follows. The pinned MTP 3.0.0-preview.26566.9 has this property, and it is not marked `TPEXP`. A test with no `[Retry]` or `[Repeat]` publishes no `RetryAttemptProperty`.
+The runner publishes a `TestNodeUpdateMessage` for each attempt, under the test's UID. Each one carries a `RetryAttemptProperty` with the attempt's number. Its `IsSuperseded` is true when another attempt follows. The pinned MTP 2.5.3 has this property, and it is not marked `TPEXP`. A test with no `[Retry]` or `[Repeat]` publishes no `RetryAttemptProperty`.
 
 The runner knows whether another attempt follows before it publishes, because the rules above decide it from the attempt's outcome. A superseded message holds that attempt's state, failure, timing and output.
 

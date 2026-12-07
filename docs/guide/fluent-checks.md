@@ -104,10 +104,11 @@ detail    differs by 0.005
 | Subject | Calls |
 |---|---|
 | Any type | `Be`, `NotBe`, `BeNull`, `NotBeNull`, `BeSameAs`, `NotBeSameAs`, `BeOfType<T>`, `BeAssignableTo<T>` |
-| `bool` and `bool?` | `BeTrue`, `BeFalse`, `Be` |
+| `bool` | `BeTrue`, `BeFalse`, `Be` |
+| `bool?` | `BeTrue`, `BeFalse`, `Be`, `BeNull`, `NotBeNull`, `HaveValue`, `NotHaveValue` |
 | `int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint`, `ulong`, `float`, `double`, `decimal` and each as nullable | `Be`, `NotBe`, `BeGreaterThan`, `BeGreaterThanOrEqualTo`, `BeLessThan`, `BeLessThanOrEqualTo`, `BeInRange`, `BePositive`, `BeNegative` |
 | `float`, `double`, `decimal` and each as nullable | `BeApproximately(expected, precision)` |
-| A nullable number | `HaveValue`, `NotHaveValue` |
+| A nullable number | `BeNull`, `NotBeNull`, `HaveValue`, `NotHaveValue` |
 | `string` | `Be`, `NotBe`, `BeNull`, `NotBeNull`, `BeEmpty`, `NotBeEmpty`, `BeNullOrEmpty`, `NotBeNullOrEmpty`, `BeNullOrWhiteSpace`, `NotBeNullOrWhiteSpace`, `StartWith`, `EndWith`, `Contain`, `NotContain`, `HaveLength` |
 | `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain`, `NotContain`, `ContainSingle`, `Equal`, `BeNull`, `NotBeNull` |
 | `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls, and `ContainKey`, `NotContainKey` |
@@ -115,7 +116,7 @@ detail    differs by 0.005
 | `Func<Task>` | `ThrowAsync<T>`, `ThrowExactlyAsync<T>`, `NotThrowAsync` |
 | The result of a `Throw` call | `WithMessage`, `WithInnerException<T>`, `Which` |
 
-A subject whose static type is a collection type not in the table, such as `HashSet<T>`, gets the calls for any type.
+A subject whose static type is a collection type not in the table, such as `HashSet<T>`, `IOrderedEnumerable<T>` or your own collection, gets the collection calls. A dictionary type not in the table, such as `SortedDictionary<TKey, TValue>`, gets the dictionary calls. A collection does not get the calls for any type, so write `((object)items).Should().BeSameAs(other)` to compare references.
 
 The calls are typed. `Be` on an `int` takes an `int`, so `count.Should().Be("3")` is error CS1503 at build time. `test/VerificationGlue.Specs/FluentTypingSpecs.cs` compiles that line and checks the error.
 

@@ -1,0 +1,226 @@
+#nullable enable
+VerificationGlue.Mocks.AllowUnusedSetupsAttribute
+VerificationGlue.Mocks.AllowUnusedSetupsAttribute.Allow.get -> bool
+VerificationGlue.Mocks.AllowUnusedSetupsAttribute.AllowUnusedSetupsAttribute(bool allow = true) -> void
+VerificationGlue.Mocks.AmbiguousArgumentsException
+VerificationGlue.Mocks.AmbiguousArgumentsException.AmbiguousArgumentsException(string! message) -> void
+VerificationGlue.Mocks.Arg
+VerificationGlue.Mocks.Arg.AnyType
+VerificationGlue.Mocks.Arg<T>
+VerificationGlue.Mocks.Arg<T>.Arg() -> void
+VerificationGlue.Mocks.CallCount
+VerificationGlue.Mocks.CallCount.CallCount() -> void
+VerificationGlue.Mocks.CallCount.CallsToMember.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Mocks.CallRecord!>!
+VerificationGlue.Mocks.CallCount.Count.get -> int
+VerificationGlue.Mocks.CallCount.Equals(VerificationGlue.Mocks.CallCount other) -> bool
+VerificationGlue.Mocks.CallInfo
+VerificationGlue.Mocks.CallInfo.ArgAt<T>(int index) -> T
+VerificationGlue.Mocks.CallInfo.Count.get -> int
+VerificationGlue.Mocks.CallInfo.TypeArguments.get -> System.Collections.Generic.IReadOnlyList<System.Type!>!
+VerificationGlue.Mocks.CallInfo.this[int index].get -> object?
+VerificationGlue.Mocks.CallInfo.this[int index].set -> void
+VerificationGlue.Mocks.CallRecord
+VerificationGlue.Mocks.CallRecord.<Clone>$() -> VerificationGlue.Mocks.CallRecord!
+VerificationGlue.Mocks.CallRecord.Arguments.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Mocks.CallRecord.Arguments.init -> void
+VerificationGlue.Mocks.CallRecord.CallRecord(int MemberId, string! MemberName, System.Collections.Generic.IReadOnlyList<System.Type!>! TypeArguments, System.Collections.Generic.IReadOnlyList<object?>! Arguments) -> void
+VerificationGlue.Mocks.CallRecord.Deconstruct(out int MemberId, out string! MemberName, out System.Collections.Generic.IReadOnlyList<System.Type!>! TypeArguments, out System.Collections.Generic.IReadOnlyList<object?>! Arguments) -> void
+VerificationGlue.Mocks.CallRecord.Equals(VerificationGlue.Mocks.CallRecord? other) -> bool
+VerificationGlue.Mocks.CallRecord.HasReturned.get -> bool
+VerificationGlue.Mocks.CallRecord.HasTaskResult.get -> bool
+VerificationGlue.Mocks.CallRecord.MemberId.get -> int
+VerificationGlue.Mocks.CallRecord.MemberId.init -> void
+VerificationGlue.Mocks.CallRecord.MemberName.get -> string!
+VerificationGlue.Mocks.CallRecord.MemberName.init -> void
+VerificationGlue.Mocks.CallRecord.Returned.get -> object?
+VerificationGlue.Mocks.CallRecord.TaskResult.get -> object?
+VerificationGlue.Mocks.CallRecord.Threw.get -> System.Exception?
+VerificationGlue.Mocks.CallRecord.TypeArguments.get -> System.Collections.Generic.IReadOnlyList<System.Type!>!
+VerificationGlue.Mocks.CallRecord.TypeArguments.init -> void
+VerificationGlue.Mocks.ClassMock
+VerificationGlue.Mocks.ConfiguredCall
+VerificationGlue.Mocks.ConfiguredCall.AllowUnused() -> void
+VerificationGlue.Mocks.GenerateMockAttribute
+VerificationGlue.Mocks.GenerateMockAttribute.GenerateMockAttribute(System.Type! type) -> void
+VerificationGlue.Mocks.GenerateMockAttribute.Type.get -> System.Type!
+VerificationGlue.Mocks.IMock
+VerificationGlue.Mocks.IMock.Adapter.get -> VerificationGlue.Mocks.MockAdapter!
+VerificationGlue.Mocks.Mock
+VerificationGlue.Mocks.MockAdapter
+VerificationGlue.Mocks.MockAdapter.Call<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> TResult
+VerificationGlue.Mocks.MockAdapter.Call<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments, System.Func<TResult>! autoValue) -> TResult
+VerificationGlue.Mocks.MockAdapter.CallBase(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> bool
+VerificationGlue.Mocks.MockAdapter.CallMock<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> TResult!
+VerificationGlue.Mocks.MockAdapter.CallRef<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> TResult
+VerificationGlue.Mocks.MockAdapter.CallTask(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> System.Threading.Tasks.Task!
+VerificationGlue.Mocks.MockAdapter.CallTask<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> System.Threading.Tasks.Task<TResult>!
+VerificationGlue.Mocks.MockAdapter.CallTask<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments, System.Func<TResult>! autoValue) -> System.Threading.Tasks.Task<TResult>!
+VerificationGlue.Mocks.MockAdapter.CallValueTask(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Mocks.MockAdapter.CallValueTask<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> System.Threading.Tasks.ValueTask<TResult>
+VerificationGlue.Mocks.MockAdapter.CallValueTask<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments, System.Func<TResult>! autoValue) -> System.Threading.Tasks.ValueTask<TResult>
+VerificationGlue.Mocks.MockAdapter.CallVoid(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> void
+VerificationGlue.Mocks.MockAdapter.CallsBase.get -> bool
+VerificationGlue.Mocks.MockAdapter.ClearReceivedCalls() -> void
+VerificationGlue.Mocks.MockAdapter.CountCalls(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> VerificationGlue.Mocks.CallCount
+VerificationGlue.Mocks.MockAdapter.EventAdd(int memberId, string! name, System.Delegate? handler, out object?[]! raiseArguments) -> bool
+VerificationGlue.Mocks.MockAdapter.EventRemove(int memberId, string! name, System.Delegate? handler) -> void
+VerificationGlue.Mocks.MockAdapter.MockAdapter(string! mockName) -> void
+VerificationGlue.Mocks.MockAdapter.MockAdapter(string! mockName, System.Collections.Generic.IReadOnlyDictionary<string!, int[]!>! surfaceIds) -> void
+VerificationGlue.Mocks.MockAdapter.MockAdapter(string! mockName, System.Collections.Generic.IReadOnlyDictionary<string!, int[]!>! surfaceIds, string![]! parameterNames) -> void
+VerificationGlue.Mocks.MockAdapter.MockAdapter(string! mockName, string![]! parameterNames) -> void
+VerificationGlue.Mocks.MockAdapter.MockName.get -> string!
+VerificationGlue.Mocks.MockAdapter.ParameterNames(VerificationGlue.Mocks.CallRecord! call) -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Mocks.MockAdapter.ReceivedCalls() -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Mocks.CallRecord!>!
+VerificationGlue.Mocks.MockAdapter.SetProperty(int getterId, int setterId, string! name, object?[]! indexArguments, object? value) -> void
+VerificationGlue.Mocks.MockAdapter.SetupCall<TResult>(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> VerificationGlue.Mocks.MockSetup<TResult>!
+VerificationGlue.Mocks.MockAdapter.SetupVoidCall(int memberId, string! name, System.Type![]? typeArguments, object?[]! arguments) -> VerificationGlue.Mocks.MockSetup!
+VerificationGlue.Mocks.MockAttribute
+VerificationGlue.Mocks.MockAttribute.MockAttribute() -> void
+VerificationGlue.Mocks.MockFactory<T1, T2, T3>
+VerificationGlue.Mocks.MockFactory<T1, T2>
+VerificationGlue.Mocks.MockFactory<T>
+VerificationGlue.Mocks.MockOptions
+VerificationGlue.Mocks.MockOptions.NoBase = 1 -> VerificationGlue.Mocks.MockOptions
+VerificationGlue.Mocks.MockOptions.None = 0 -> VerificationGlue.Mocks.MockOptions
+VerificationGlue.Mocks.MockRegistry
+VerificationGlue.Mocks.MockSetup
+VerificationGlue.Mocks.MockSetup.AllowUnused() -> VerificationGlue.Mocks.MockSetup!
+VerificationGlue.Mocks.MockSetup.Does(System.Action<VerificationGlue.Mocks.CallInfo!>! callback) -> VerificationGlue.Mocks.MockSetup!
+VerificationGlue.Mocks.MockSetup.Throws(System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+VerificationGlue.Mocks.MockSetup<TResult>
+VerificationGlue.Mocks.MockSetup<TResult>.AllowUnused() -> VerificationGlue.Mocks.MockSetup<TResult>!
+VerificationGlue.Mocks.MockSetup<TResult>.Does(System.Action<VerificationGlue.Mocks.CallInfo!>! callback) -> VerificationGlue.Mocks.MockSetup<TResult>!
+VerificationGlue.Mocks.MockSetup<TResult>.Returns(System.Func<VerificationGlue.Mocks.CallInfo!, TResult>! factory) -> VerificationGlue.Mocks.ConfiguredCall!
+VerificationGlue.Mocks.MockSetup<TResult>.Returns(TResult first, params TResult[]! then) -> VerificationGlue.Mocks.ConfiguredCall!
+VerificationGlue.Mocks.MockSetup<TResult>.Returns(TResult value) -> VerificationGlue.Mocks.ConfiguredCall!
+VerificationGlue.Mocks.MockSetup<TResult>.Throws(System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+VerificationGlue.Mocks.MockSetupException
+VerificationGlue.Mocks.MockSetupException.MockSetupException(string! message) -> void
+VerificationGlue.Mocks.MockSetupExtensions
+VerificationGlue.Mocks.MockSyntax
+VerificationGlue.Mocks.Raise
+VerificationGlue.Mocks.RaiseEvent<THandler>
+VerificationGlue.Mocks.RaiseEvent<THandler>.RaiseEvent() -> void
+VerificationGlue.Mocks.Received
+VerificationGlue.Mocks.ReceivedCallsException
+VerificationGlue.Mocks.ReceivedCallsException.ReceivedCallsException(string! message) -> void
+VerificationGlue.Mocks.SpanArg<T>
+VerificationGlue.Mocks.SpanArg<T>.SpanArg() -> void
+VerificationGlue.Mocks.SpanPredicate<T>
+VerificationGlue.Mocks.UnusedSetupException
+VerificationGlue.Mocks.UnusedSetupException.UnusedSetupException(string! message) -> void
+VerificationGlue.Mocks.UnusedSetups
+VerificationGlue.Mocks.WhenCall
+VerificationGlue.Mocks.WhenCall.Do(System.Action<VerificationGlue.Mocks.CallInfo!>! callback) -> VerificationGlue.Mocks.ConfiguredCall!
+VerificationGlue.Mocks.WhenCall.Throw(System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+override VerificationGlue.Mocks.Arg<T>.ToString() -> string!
+override VerificationGlue.Mocks.CallCount.Equals(object? obj) -> bool
+override VerificationGlue.Mocks.CallCount.GetHashCode() -> int
+override VerificationGlue.Mocks.CallCount.ToString() -> string!
+override VerificationGlue.Mocks.CallRecord.Equals(object? obj) -> bool
+override VerificationGlue.Mocks.CallRecord.GetHashCode() -> int
+override VerificationGlue.Mocks.CallRecord.ToString() -> string!
+override VerificationGlue.Mocks.SpanArg<T>.ToString() -> string!
+static VerificationGlue.Mocks.Arg.Any<T>() -> T
+static VerificationGlue.Mocks.Arg.AnyAt<T>(int position) -> T
+static VerificationGlue.Mocks.Arg.Do<T>(System.Action<T>! action) -> T
+static VerificationGlue.Mocks.Arg.DoAt<T>(int position, System.Action<T>! action) -> T
+static VerificationGlue.Mocks.Arg.Is<T>(System.Func<T, bool>! predicate) -> T
+static VerificationGlue.Mocks.Arg.Is<T>(T value) -> T
+static VerificationGlue.Mocks.Arg.IsAt<T>(int position, System.Func<T, bool>! predicate) -> T
+static VerificationGlue.Mocks.Arg.IsAt<T>(int position, T value) -> T
+static VerificationGlue.Mocks.Arg<T>.Any() -> VerificationGlue.Mocks.Arg<T>
+static VerificationGlue.Mocks.Arg<T>.Do(System.Action<T>! action) -> VerificationGlue.Mocks.Arg<T>
+static VerificationGlue.Mocks.Arg<T>.Is(System.Func<T, bool>! predicate) -> VerificationGlue.Mocks.Arg<T>
+static VerificationGlue.Mocks.Arg<T>.Is(T value) -> VerificationGlue.Mocks.Arg<T>
+static VerificationGlue.Mocks.Arg<T>.implicit operator VerificationGlue.Mocks.Arg<T>(T value) -> VerificationGlue.Mocks.Arg<T>
+static VerificationGlue.Mocks.CallCount.operator !=(VerificationGlue.Mocks.CallCount left, int right) -> bool
+static VerificationGlue.Mocks.CallCount.operator !=(int left, VerificationGlue.Mocks.CallCount right) -> bool
+static VerificationGlue.Mocks.CallCount.operator <(VerificationGlue.Mocks.CallCount left, int right) -> bool
+static VerificationGlue.Mocks.CallCount.operator <(int left, VerificationGlue.Mocks.CallCount right) -> bool
+static VerificationGlue.Mocks.CallCount.operator <=(VerificationGlue.Mocks.CallCount left, int right) -> bool
+static VerificationGlue.Mocks.CallCount.operator <=(int left, VerificationGlue.Mocks.CallCount right) -> bool
+static VerificationGlue.Mocks.CallCount.operator ==(VerificationGlue.Mocks.CallCount left, int right) -> bool
+static VerificationGlue.Mocks.CallCount.operator ==(int left, VerificationGlue.Mocks.CallCount right) -> bool
+static VerificationGlue.Mocks.CallCount.operator >(VerificationGlue.Mocks.CallCount left, int right) -> bool
+static VerificationGlue.Mocks.CallCount.operator >(int left, VerificationGlue.Mocks.CallCount right) -> bool
+static VerificationGlue.Mocks.CallCount.operator >=(VerificationGlue.Mocks.CallCount left, int right) -> bool
+static VerificationGlue.Mocks.CallCount.operator >=(int left, VerificationGlue.Mocks.CallCount right) -> bool
+static VerificationGlue.Mocks.CallRecord.operator !=(VerificationGlue.Mocks.CallRecord? left, VerificationGlue.Mocks.CallRecord? right) -> bool
+static VerificationGlue.Mocks.CallRecord.operator ==(VerificationGlue.Mocks.CallRecord? left, VerificationGlue.Mocks.CallRecord? right) -> bool
+static VerificationGlue.Mocks.ClassMock.Argument<T>(object? value) -> T
+static VerificationGlue.Mocks.ClassMock.BeginConstruction(VerificationGlue.Mocks.MockOptions options) -> void
+static VerificationGlue.Mocks.ClassMock.EndConstruction() -> void
+static VerificationGlue.Mocks.ClassMock.Fits<T>(object? value) -> bool
+static VerificationGlue.Mocks.ClassMock.Mismatch(string! typeName, object?[]! arguments, int matches, string![]! constructors) -> System.ArgumentException!
+static VerificationGlue.Mocks.Mock.Of<T1, T2, T3>() -> T1!
+static VerificationGlue.Mocks.Mock.Of<T1, T2>() -> T1!
+static VerificationGlue.Mocks.Mock.Of<T>() -> T!
+static VerificationGlue.Mocks.Mock.Of<T>(VerificationGlue.Mocks.MockOptions options, params object?[]! constructorArguments) -> T!
+static VerificationGlue.Mocks.Mock.Of<T>(params object?[]! constructorArguments) -> T!
+static VerificationGlue.Mocks.MockAdapter.CopyBack<T>(object? copy, System.Span<T> destination) -> void
+static VerificationGlue.Mocks.MockAdapter.EmptyAsyncEnumerable<T>() -> System.Collections.Generic.IAsyncEnumerable<T>!
+static VerificationGlue.Mocks.MockAdapter.ForClass(string! mockName) -> VerificationGlue.Mocks.MockAdapter!
+static VerificationGlue.Mocks.MockAdapter.ForClass(string! mockName, string![]! parameterNames) -> VerificationGlue.Mocks.MockAdapter!
+static VerificationGlue.Mocks.MockAdapter.Of(object! mock) -> VerificationGlue.Mocks.MockAdapter!
+static VerificationGlue.Mocks.MockAdapter.Of(object! mock, string! mockName) -> VerificationGlue.Mocks.MockAdapter!
+static VerificationGlue.Mocks.MockFactory<T1, T2, T3>.Create.get -> System.Func<T1!>?
+static VerificationGlue.Mocks.MockFactory<T1, T2>.Create.get -> System.Func<T1!>?
+static VerificationGlue.Mocks.MockFactory<T>.Construct.get -> System.Func<VerificationGlue.Mocks.MockOptions, object?[]!, T!>?
+static VerificationGlue.Mocks.MockFactory<T>.Create.get -> System.Func<T!>?
+static VerificationGlue.Mocks.MockRegistry.Create(System.Type! type) -> object!
+static VerificationGlue.Mocks.MockRegistry.Register<T1, T2, T3>(System.Func<T1!>! factory) -> void
+static VerificationGlue.Mocks.MockRegistry.Register<T1, T2>(System.Func<T1!>! factory) -> void
+static VerificationGlue.Mocks.MockRegistry.Register<T>(System.Func<T!>! factory) -> void
+static VerificationGlue.Mocks.MockRegistry.Register<T>(System.Func<VerificationGlue.Mocks.MockOptions, object?[]!, T!>! construct) -> void
+static VerificationGlue.Mocks.MockSetupExtensions.Returns<T>(this VerificationGlue.Mocks.MockSetup<System.Threading.Tasks.Task<T>!>! setup, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSetupExtensions.Returns<T>(this VerificationGlue.Mocks.MockSetup<System.Threading.Tasks.ValueTask<T>>! setup, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ClearReceivedCalls<T>(this T! mock) -> void
+static VerificationGlue.Mocks.MockSyntax.DidNotReceive<T>(this T! mock) -> T!
+static VerificationGlue.Mocks.MockSyntax.DidNotReceiveWithAnyArgs<T>(this T! mock) -> T!
+static VerificationGlue.Mocks.MockSyntax.Received<T>(this T! mock) -> T!
+static VerificationGlue.Mocks.MockSyntax.Received<T>(this T! mock, int count) -> T!
+static VerificationGlue.Mocks.MockSyntax.ReceivedWithAnyArgs<T>(this T! mock) -> T!
+static VerificationGlue.Mocks.MockSyntax.ReceivedWithAnyArgs<T>(this T! mock, int count) -> T!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this System.ReadOnlySpan<T> call, System.Func<VerificationGlue.Mocks.CallInfo!, T[]!>! factory) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this System.ReadOnlySpan<T> call, T[]! items) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this System.Span<T> call, System.Func<VerificationGlue.Mocks.CallInfo!, T[]!>! factory) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this System.Span<T> call, T[]! items) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this System.Threading.Tasks.Task<T>! call, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this System.Threading.Tasks.ValueTask<T> call, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this T call, System.Func<VerificationGlue.Mocks.CallInfo!, T>! factory) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this T call, T first, params T[]! then) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Returns<T>(this T call, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ReturnsForAnyArgs<T>(this System.ReadOnlySpan<T> call, T[]! items) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ReturnsForAnyArgs<T>(this System.Span<T> call, T[]! items) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ReturnsForAnyArgs<T>(this System.Threading.Tasks.Task<T>! call, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ReturnsForAnyArgs<T>(this System.Threading.Tasks.ValueTask<T> call, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ReturnsForAnyArgs<T>(this T call, System.Func<VerificationGlue.Mocks.CallInfo!, T>! factory) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ReturnsForAnyArgs<T>(this T call, T first, params T[]! then) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ReturnsForAnyArgs<T>(this T call, T value) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Throws<T>(this System.ReadOnlySpan<T> call, System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Throws<T>(this System.Span<T> call, System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.Throws<T>(this T call, System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync(this System.Threading.Tasks.Task! call, System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync(this System.Threading.Tasks.Task! call, System.Func<VerificationGlue.Mocks.CallInfo!, System.Exception!>! createException) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync(this System.Threading.Tasks.ValueTask call, System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync(this System.Threading.Tasks.ValueTask call, System.Func<VerificationGlue.Mocks.CallInfo!, System.Exception!>! createException) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync<T, TException>(this System.Threading.Tasks.ValueTask<T> call) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync<T>(this System.Threading.Tasks.Task<T>! call, System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync<T>(this System.Threading.Tasks.Task<T>! call, System.Func<VerificationGlue.Mocks.CallInfo!, System.Exception!>! createException) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync<T>(this System.Threading.Tasks.ValueTask<T> call, System.Exception! exception) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync<T>(this System.Threading.Tasks.ValueTask<T> call, System.Func<VerificationGlue.Mocks.CallInfo!, System.Exception!>! createException) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync<TException>(this System.Threading.Tasks.Task! call) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.ThrowsAsync<TException>(this System.Threading.Tasks.ValueTask call) -> VerificationGlue.Mocks.ConfiguredCall!
+static VerificationGlue.Mocks.MockSyntax.When<T>(this T! mock, System.Action<T!>! call) -> VerificationGlue.Mocks.WhenCall!
+static VerificationGlue.Mocks.Raise.Event<THandler>(params object?[]! arguments) -> VerificationGlue.Mocks.RaiseEvent<THandler!>
+static VerificationGlue.Mocks.RaiseEvent<THandler>.implicit operator THandler!(VerificationGlue.Mocks.RaiseEvent<THandler!> raise) -> THandler!
+static VerificationGlue.Mocks.Received.InOrder(System.Action! calls) -> void
+static VerificationGlue.Mocks.Received.InOrder(System.Func<System.Threading.Tasks.Task!>! calls) -> void
+static VerificationGlue.Mocks.SpanArg<T>.Any() -> VerificationGlue.Mocks.SpanArg<T>
+static VerificationGlue.Mocks.SpanArg<T>.Is(System.ReadOnlySpan<T> items) -> VerificationGlue.Mocks.SpanArg<T>
+static VerificationGlue.Mocks.SpanArg<T>.Is(VerificationGlue.Mocks.SpanPredicate<T>! predicate) -> VerificationGlue.Mocks.SpanArg<T>
+static VerificationGlue.Mocks.SpanArg<T>.implicit operator VerificationGlue.Mocks.SpanArg<T>(T[]! items) -> VerificationGlue.Mocks.SpanArg<T>
+static VerificationGlue.Mocks.UnusedSetups.Check(System.Collections.Generic.IEnumerable<System.Attribute!>! attributes, System.Collections.Generic.IEnumerable<object?>? arguments) -> void
+static VerificationGlue.Mocks.UnusedSetups.Check(System.Reflection.MethodInfo! testMethod, System.Collections.Generic.IEnumerable<object?>? arguments) -> void
+virtual VerificationGlue.Mocks.SpanPredicate<T>.Invoke(System.ReadOnlySpan<T> items) -> bool

@@ -1,0 +1,482 @@
+#nullable enable
+VerificationGlue.Tests.CallSite
+VerificationGlue.Tests.CallSite.CallSite() -> void
+VerificationGlue.Tests.ContainerAttribute
+VerificationGlue.Tests.ContainerAttribute.Scope.get -> VerificationGlue.Tests.ContainerScope
+VerificationGlue.Tests.ContainerAttribute.Scope.set -> void
+VerificationGlue.Tests.ContainerAttribute<T>
+VerificationGlue.Tests.ContainerAttribute<T>.ContainerAttribute() -> void
+VerificationGlue.Tests.ContainerScope
+VerificationGlue.Tests.ContainerScope.Assembly = 2 -> VerificationGlue.Tests.ContainerScope
+VerificationGlue.Tests.ContainerScope.Class = 1 -> VerificationGlue.Tests.ContainerScope
+VerificationGlue.Tests.ContainerScope.Test = 0 -> VerificationGlue.Tests.ContainerScope
+VerificationGlue.Tests.CultureAttribute
+VerificationGlue.Tests.CultureAttribute.CultureAttribute(string! name) -> void
+VerificationGlue.Tests.CultureAttribute.Name.get -> string!
+VerificationGlue.Tests.CultureAttribute.UICulture.get -> string?
+VerificationGlue.Tests.CultureAttribute.UICulture.set -> void
+VerificationGlue.Tests.DefaultNameFormatter
+VerificationGlue.Tests.DefaultNameFormatter.DefaultNameFormatter() -> void
+VerificationGlue.Tests.DefaultTestScheduler
+VerificationGlue.Tests.DefaultTestScheduler.DefaultTestScheduler() -> void
+VerificationGlue.Tests.DefaultTestScheduler.RunAsync(System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ScheduledTest!>! tests, System.Func<VerificationGlue.Tests.ScheduledTest!, System.Threading.Tasks.ValueTask>! run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.EnvVarAttribute
+VerificationGlue.Tests.EnvVarAttribute.EnvVarAttribute(string! name, string? value) -> void
+VerificationGlue.Tests.EnvVarAttribute.InvokeAsync(VerificationGlue.Tests.OwnProcessContext! context, System.Func<System.Threading.Tasks.ValueTask>! next) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.EnvVarAttribute.Name.get -> string!
+VerificationGlue.Tests.EnvVarAttribute.Value.get -> string?
+VerificationGlue.Tests.EnvironmentVariableCondition
+VerificationGlue.Tests.EnvironmentVariableCondition.Description.get -> string!
+VerificationGlue.Tests.EnvironmentVariableCondition.EnvironmentVariableCondition(string! variable, string? value = null) -> void
+VerificationGlue.Tests.EnvironmentVariableCondition.Skip.get -> bool
+VerificationGlue.Tests.EnvironmentVariableCondition.Value.get -> string?
+VerificationGlue.Tests.EnvironmentVariableCondition.Variable.get -> string!
+VerificationGlue.Tests.ExplicitAttribute
+VerificationGlue.Tests.ExplicitAttribute.ExplicitAttribute() -> void
+VerificationGlue.Tests.FakeAttribute<TService>
+VerificationGlue.Tests.FakeAttribute<TService>.FakeAttribute() -> void
+VerificationGlue.Tests.FakeAttribute<TService>.ServiceType.get -> System.Type!
+VerificationGlue.Tests.FixtureAttribute<T>
+VerificationGlue.Tests.FixtureAttribute<T>.FixtureAttribute() -> void
+VerificationGlue.Tests.FixtureAttribute<T>.OnCreatedAsync(VerificationGlue.Tests.TestScope! scope) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.FixtureAttribute<T>.OnDisposingAsync(VerificationGlue.Tests.TestScope! scope) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.FixtureAttribute<T>.Scope.get -> VerificationGlue.Tests.TestScopeKind
+VerificationGlue.Tests.FixtureAttribute<T>.Scope.set -> void
+VerificationGlue.Tests.FixtureAttribute<T>.TryProvide(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+VerificationGlue.Tests.HttpExchange
+VerificationGlue.Tests.HttpExchange.Exception.get -> System.Exception?
+VerificationGlue.Tests.HttpExchange.Exception.set -> void
+VerificationGlue.Tests.HttpExchange.HttpExchange(System.Net.Http.HttpRequestMessage! request) -> void
+VerificationGlue.Tests.HttpExchange.Request.get -> System.Net.Http.HttpRequestMessage!
+VerificationGlue.Tests.HttpExchange.Response.get -> System.Net.Http.HttpResponseMessage?
+VerificationGlue.Tests.HttpExchange.Response.set -> void
+VerificationGlue.Tests.IAsyncInitializer
+VerificationGlue.Tests.IAsyncInitializer.InitializeAsync() -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.IAsyncSkipCondition
+VerificationGlue.Tests.IAsyncSkipCondition.Description(VerificationGlue.Tests.TestContext! context) -> string!
+VerificationGlue.Tests.IAsyncSkipCondition.SkipAsync(VerificationGlue.Tests.TestContext! context) -> System.Threading.Tasks.ValueTask<bool>
+VerificationGlue.Tests.IChecksAtTestEnd
+VerificationGlue.Tests.IChecksAtTestEnd.CheckAtTestEnd() -> System.Exception?
+VerificationGlue.Tests.IOwnProcessMiddleware
+VerificationGlue.Tests.IOwnProcessMiddleware.InvokeAsync(VerificationGlue.Tests.OwnProcessContext! context, System.Func<System.Threading.Tasks.ValueTask>! next) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.IPooledFixture<TSelf>
+VerificationGlue.Tests.IPooledFixture<TSelf>.ResetAsync(VerificationGlue.Tests.PoolResetContext! context) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.IReadsTestSettings
+VerificationGlue.Tests.IRecordsHttpExchanges
+VerificationGlue.Tests.IRecordsHttpExchanges.HttpExchanges.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.HttpExchange!>!
+VerificationGlue.Tests.ISkipCondition
+VerificationGlue.Tests.ISkipCondition.Description(VerificationGlue.Tests.TestContext! context) -> string!
+VerificationGlue.Tests.ISkipCondition.Skip(VerificationGlue.Tests.TestContext! context) -> bool
+VerificationGlue.Tests.ISupportsChildOverrides
+VerificationGlue.Tests.ITestClassState
+VerificationGlue.Tests.ITestClassState.WriteState(VerificationGlue.Tests.TestClassState! state) -> void
+VerificationGlue.Tests.ITestContainer
+VerificationGlue.Tests.ITestContainer.CreateChildAsync(VerificationGlue.Tests.TestContainerContext! context) -> System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>
+VerificationGlue.Tests.ITestContainer.Services.get -> System.IServiceProvider!
+VerificationGlue.Tests.ITestContainer.TryResolve(VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+VerificationGlue.Tests.ITestContainerBootstrap
+VerificationGlue.Tests.ITestContainerBootstrap.BuildAsync(VerificationGlue.Tests.TestContainerContext! context) -> System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>
+VerificationGlue.Tests.ITestDataSource
+VerificationGlue.Tests.ITestDataSource.DeterministicReplay.get -> bool
+VerificationGlue.Tests.ITestDataSource.GetRowsAsync(VerificationGlue.Tests.TestDataContext! context) -> System.Collections.Generic.IAsyncEnumerable<VerificationGlue.Tests.TestRow!>!
+VerificationGlue.Tests.ITestFixture<TSelf>
+VerificationGlue.Tests.ITestFixture<TSelf>.Configure(VerificationGlue.Tests.TestScope! scope) -> void
+VerificationGlue.Tests.ITestFixture<TSelf>.StartAsync(VerificationGlue.Tests.TestFixtureContext! context) -> System.Threading.Tasks.ValueTask<TSelf>
+VerificationGlue.Tests.ITestMiddleware
+VerificationGlue.Tests.ITestMiddleware.InvokeAsync(VerificationGlue.Tests.TestContext! context, System.Func<System.Threading.Tasks.ValueTask>! next) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.ITestNameFormatter
+VerificationGlue.Tests.ITestNameFormatter.Format(in VerificationGlue.Tests.TestNameContext context) -> string!
+VerificationGlue.Tests.ITestOutput
+VerificationGlue.Tests.ITestOutput.WriteLine(string! message) -> void
+VerificationGlue.Tests.ITestParameterProvider
+VerificationGlue.Tests.ITestParameterProvider.TryProvide(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+VerificationGlue.Tests.ITestScheduler
+VerificationGlue.Tests.ITestScheduler.RunAsync(System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ScheduledTest!>! tests, System.Func<VerificationGlue.Tests.ScheduledTest!, System.Threading.Tasks.ValueTask>! run, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.ITestScopeListener
+VerificationGlue.Tests.ITestScopeListener.OnCreatedAsync(VerificationGlue.Tests.TestScope! scope) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.ITestScopeListener.OnDisposingAsync(VerificationGlue.Tests.TestScope! scope) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.LeaseAttribute<T>
+VerificationGlue.Tests.LeaseAttribute<T>.Count.get -> int
+VerificationGlue.Tests.LeaseAttribute<T>.Count.set -> void
+VerificationGlue.Tests.LeaseAttribute<T>.LeaseAttribute() -> void
+VerificationGlue.Tests.NameFormatterAttribute
+VerificationGlue.Tests.NameFormatterAttribute<T>
+VerificationGlue.Tests.NameFormatterAttribute<T>.NameFormatterAttribute() -> void
+VerificationGlue.Tests.NativeAot
+VerificationGlue.Tests.NativeAot.NativeAot() -> void
+VerificationGlue.Tests.Not<T>
+VerificationGlue.Tests.Not<T>.Not() -> void
+VerificationGlue.Tests.OnLinux
+VerificationGlue.Tests.OnLinux.OnLinux() -> void
+VerificationGlue.Tests.OnMacOS
+VerificationGlue.Tests.OnMacOS.OnMacOS() -> void
+VerificationGlue.Tests.OnWindows
+VerificationGlue.Tests.OnWindows.OnWindows() -> void
+VerificationGlue.Tests.OwnProcessAttribute
+VerificationGlue.Tests.OwnProcessAttribute.OwnProcessAttribute() -> void
+VerificationGlue.Tests.OwnProcessContext
+VerificationGlue.Tests.OwnProcessContext.Attempt.get -> int
+VerificationGlue.Tests.OwnProcessContext.CancellationToken.get -> System.Threading.CancellationToken
+VerificationGlue.Tests.OwnProcessContext.DisplayName.get -> string!
+VerificationGlue.Tests.OwnProcessContext.Environment.get -> System.Collections.Generic.IDictionary<string!, string?>!
+VerificationGlue.Tests.OwnProcessContext.MaxAttempts.get -> int
+VerificationGlue.Tests.OwnProcessContext.Output.get -> VerificationGlue.Tests.ITestOutput!
+VerificationGlue.Tests.OwnProcessContext.Uid.get -> string!
+VerificationGlue.Tests.OwnProcessContext.WorkingDirectory.get -> string!
+VerificationGlue.Tests.OwnProcessContext.WorkingDirectory.set -> void
+VerificationGlue.Tests.PoolAttribute
+VerificationGlue.Tests.PoolAttribute.Size.get -> int
+VerificationGlue.Tests.PoolAttribute.Size.set -> void
+VerificationGlue.Tests.PoolAttribute<T>
+VerificationGlue.Tests.PoolAttribute<T>.PoolAttribute() -> void
+VerificationGlue.Tests.PoolAttribute<T>.TryProvide(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+VerificationGlue.Tests.PoolResetContext
+VerificationGlue.Tests.PoolResetContext.CancellationToken.get -> System.Threading.CancellationToken
+VerificationGlue.Tests.PoolResetContext.Output.get -> VerificationGlue.Tests.ITestOutput!
+VerificationGlue.Tests.PoolResetContext.Replace() -> void
+VerificationGlue.Tests.PoolResetContext.TestFailed.get -> bool
+VerificationGlue.Tests.RepeatAttribute
+VerificationGlue.Tests.RepeatAttribute.Count.get -> int
+VerificationGlue.Tests.RepeatAttribute.RepeatAttribute(int count) -> void
+VerificationGlue.Tests.ResourceAttribute
+VerificationGlue.Tests.ResourceAttribute.Key.get -> string!
+VerificationGlue.Tests.ResourceAttribute.ResourceAttribute(string! key) -> void
+VerificationGlue.Tests.RetryAttribute
+VerificationGlue.Tests.RetryAttribute.Count.get -> int
+VerificationGlue.Tests.RetryAttribute.Delay.get -> int
+VerificationGlue.Tests.RetryAttribute.Delay.set -> void
+VerificationGlue.Tests.RetryAttribute.RetryAttribute(int count) -> void
+VerificationGlue.Tests.RowAttribute
+VerificationGlue.Tests.RowAttribute.DisplayName.get -> string?
+VerificationGlue.Tests.RowAttribute.DisplayName.set -> void
+VerificationGlue.Tests.RowAttribute.RowAttribute(params object?[]? values) -> void
+VerificationGlue.Tests.RowAttribute.Skip.get -> string?
+VerificationGlue.Tests.RowAttribute.Skip.set -> void
+VerificationGlue.Tests.RowAttribute.Traits.get -> string![]?
+VerificationGlue.Tests.RowAttribute.Traits.set -> void
+VerificationGlue.Tests.RowAttribute.Values.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.RowSourceAttribute
+VerificationGlue.Tests.RowSourceAttribute.Arguments.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.RowSourceAttribute.DeterministicReplay.get -> bool
+VerificationGlue.Tests.RowSourceAttribute.DeterministicReplay.set -> void
+VerificationGlue.Tests.RowSourceAttribute.MemberName.get -> string!
+VerificationGlue.Tests.RowSourceAttribute.MemberType.get -> System.Type?
+VerificationGlue.Tests.RowSourceAttribute.MemberType.set -> void
+VerificationGlue.Tests.RowSourceAttribute.RowSourceAttribute(string! memberName, params object?[]? arguments) -> void
+VerificationGlue.Tests.RunAfterAttribute
+VerificationGlue.Tests.RunAfterAttribute.Group.get -> string!
+VerificationGlue.Tests.RunAfterAttribute.RunAfterAttribute(string! group) -> void
+VerificationGlue.Tests.RunClassTestsOneAtATimeAttribute
+VerificationGlue.Tests.RunClassTestsOneAtATimeAttribute.RunClassTestsOneAtATimeAttribute() -> void
+VerificationGlue.Tests.RunParameterAttribute
+VerificationGlue.Tests.RunParameterAttribute.Name.get -> string!
+VerificationGlue.Tests.RunParameterAttribute.RunParameterAttribute(string! name) -> void
+VerificationGlue.Tests.RunParameterAttribute.TryProvide(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+VerificationGlue.Tests.RunParameterCondition
+VerificationGlue.Tests.RunParameterCondition.Description.get -> string!
+VerificationGlue.Tests.RunParameterCondition.Name.get -> string!
+VerificationGlue.Tests.RunParameterCondition.RunParameterCondition(string! name, string? value = null) -> void
+VerificationGlue.Tests.RunParameterCondition.Skip.get -> bool
+VerificationGlue.Tests.RunParameterCondition.Value.get -> string?
+VerificationGlue.Tests.ScheduleGroupAttribute
+VerificationGlue.Tests.ScheduleGroupAttribute.Exclusive.get -> bool
+VerificationGlue.Tests.ScheduleGroupAttribute.Exclusive.set -> void
+VerificationGlue.Tests.ScheduleGroupAttribute.MaxParallel.get -> int
+VerificationGlue.Tests.ScheduleGroupAttribute.MaxParallel.set -> void
+VerificationGlue.Tests.ScheduleGroupAttribute.Name.get -> string!
+VerificationGlue.Tests.ScheduleGroupAttribute.ScheduleGroupAttribute(string! name) -> void
+VerificationGlue.Tests.ScheduledLease
+VerificationGlue.Tests.ScheduledLease.Count.get -> int
+VerificationGlue.Tests.ScheduledLease.Key.get -> string!
+VerificationGlue.Tests.ScheduledLease.Size.get -> int
+VerificationGlue.Tests.ScheduledTest
+VerificationGlue.Tests.ScheduledTest.DisplayName.get -> string!
+VerificationGlue.Tests.ScheduledTest.Exclusive.get -> bool
+VerificationGlue.Tests.ScheduledTest.Group.get -> string!
+VerificationGlue.Tests.ScheduledTest.Leases.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ScheduledLease!>!
+VerificationGlue.Tests.ScheduledTest.MaxParallel.get -> int
+VerificationGlue.Tests.ScheduledTest.OwnProcess.get -> bool
+VerificationGlue.Tests.ScheduledTest.Resources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.ScheduledTest.RunAfter.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.ScheduledTest.TestClass.get -> System.Type!
+VerificationGlue.Tests.ScheduledTest.Uid.get -> string!
+VerificationGlue.Tests.SchedulerAttribute
+VerificationGlue.Tests.SchedulerAttribute<T>
+VerificationGlue.Tests.SchedulerAttribute<T>.SchedulerAttribute() -> void
+VerificationGlue.Tests.Skip
+VerificationGlue.Tests.SkipAttribute
+VerificationGlue.Tests.SkipAttribute.Reason.get -> string!
+VerificationGlue.Tests.SkipAttribute.SkipAttribute(string! reason) -> void
+VerificationGlue.Tests.SkipConditionLevel
+VerificationGlue.Tests.SkipConditionLevel.Context = 1 -> VerificationGlue.Tests.SkipConditionLevel
+VerificationGlue.Tests.SkipConditionLevel.None = 0 -> VerificationGlue.Tests.SkipConditionLevel
+VerificationGlue.Tests.SkipConditionLevel.Services = 2 -> VerificationGlue.Tests.SkipConditionLevel
+VerificationGlue.Tests.SkipException
+VerificationGlue.Tests.SkipException.Reason.get -> string!
+VerificationGlue.Tests.SkipException.SkipException(string! reason) -> void
+VerificationGlue.Tests.SkipException.SkipException(string! reason, System.Exception? inner) -> void
+VerificationGlue.Tests.SkipWhenAttribute<T>
+VerificationGlue.Tests.SkipWhenAttribute<T>.Reason.get -> string?
+VerificationGlue.Tests.SkipWhenAttribute<T>.SkipWhenAttribute(string? reason = null) -> void
+VerificationGlue.Tests.TestApplicationBuilderExtensions
+VerificationGlue.Tests.TestClassState
+VerificationGlue.Tests.TestClassState.Field<T>(string! name, T value) -> void
+VerificationGlue.Tests.TestClassState.NotRead(string! name) -> void
+VerificationGlue.Tests.TestClassState.Shared<T>(string! name, T value) -> void
+VerificationGlue.Tests.TestContainerBinding
+VerificationGlue.Tests.TestContainerBinding.Build.get -> System.Func<VerificationGlue.Tests.TestContainerContext!, System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>>!
+VerificationGlue.Tests.TestContainerBinding.SupportsChildOverrides.get -> bool
+VerificationGlue.Tests.TestContainerBinding.TestContainerBinding(System.Func<VerificationGlue.Tests.TestContainerContext!, System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>>! build, bool supportsChildOverrides) -> void
+VerificationGlue.Tests.TestContainerContext
+VerificationGlue.Tests.TestContainerContext.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+VerificationGlue.Tests.TestContainerContext.CancellationToken.get -> System.Threading.CancellationToken
+VerificationGlue.Tests.TestContainerContext.Output.get -> VerificationGlue.Tests.ITestOutput!
+VerificationGlue.Tests.TestContainerContext.Overrides.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestOverride!>!
+VerificationGlue.Tests.TestContainerContext.Parameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestContainerContext.Parent.get -> VerificationGlue.Tests.ITestContainer?
+VerificationGlue.Tests.TestContainerContext.Scope.get -> VerificationGlue.Tests.TestScope!
+VerificationGlue.Tests.TestContainerContext.Settings.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string?>>!
+VerificationGlue.Tests.TestContainerContext.Test.get -> VerificationGlue.Tests.TestContext?
+VerificationGlue.Tests.TestContainerContext.Uid.get -> string!
+VerificationGlue.Tests.TestContext
+VerificationGlue.Tests.TestContext.AddFile(string! path, string? description = null) -> void
+VerificationGlue.Tests.TestContext.Attempt.get -> int
+VerificationGlue.Tests.TestContext.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+VerificationGlue.Tests.TestContext.CancellationToken.get -> System.Threading.CancellationToken
+VerificationGlue.Tests.TestContext.ConstructorParameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestContext.Container.get -> VerificationGlue.Tests.ITestContainer?
+VerificationGlue.Tests.TestContext.DisplayName.get -> string!
+VerificationGlue.Tests.TestContext.Failed.get -> bool
+VerificationGlue.Tests.TestContext.IsRunning.get -> bool
+VerificationGlue.Tests.TestContext.MaxAttempts.get -> int
+VerificationGlue.Tests.TestContext.Method.get -> System.Reflection.MethodInfo?
+VerificationGlue.Tests.TestContext.Output.get -> VerificationGlue.Tests.ITestOutput!
+VerificationGlue.Tests.TestContext.Parameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestContext.RunParameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+VerificationGlue.Tests.TestContext.Scope.get -> VerificationGlue.Tests.TestScope!
+VerificationGlue.Tests.TestContext.Services.get -> System.IServiceProvider?
+VerificationGlue.Tests.TestContext.TestClass.get -> System.Type!
+VerificationGlue.Tests.TestContext.TimeLimit.get -> System.TimeSpan?
+VerificationGlue.Tests.TestContext.Uid.get -> string!
+VerificationGlue.Tests.TestDataContext
+VerificationGlue.Tests.TestDataContext.CancellationToken.get -> System.Threading.CancellationToken
+VerificationGlue.Tests.TestDataContext.MethodName.get -> string!
+VerificationGlue.Tests.TestDataContext.Parameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestDataContext.TestClass.get -> System.Type!
+VerificationGlue.Tests.TestDataContext.Uid.get -> string!
+VerificationGlue.Tests.TestDataSources
+VerificationGlue.Tests.TestDescriptor
+VerificationGlue.Tests.TestDescriptor.Arguments.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.TestDescriptor.ClassArguments.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.TestDescriptor.ConstructorParameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestDescriptor.CreateClassAttributes.get -> System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>!
+VerificationGlue.Tests.TestDescriptor.CreateInstance.get -> System.Func<VerificationGlue.Tests.TestContext!, object!>?
+VerificationGlue.Tests.TestDescriptor.CreateMethodAttributes.get -> System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>!
+VerificationGlue.Tests.TestDescriptor.DisplayName.get -> string!
+VerificationGlue.Tests.TestDescriptor.Exclusive.get -> bool
+VerificationGlue.Tests.TestDescriptor.FilePath.get -> string!
+VerificationGlue.Tests.TestDescriptor.Invoke.get -> System.Func<VerificationGlue.Tests.TestContext!, object?, System.Threading.Tasks.ValueTask>!
+VerificationGlue.Tests.TestDescriptor.IsExplicit.get -> bool
+VerificationGlue.Tests.TestDescriptor.Leases.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestLease!>!
+VerificationGlue.Tests.TestDescriptor.Line.get -> int
+VerificationGlue.Tests.TestDescriptor.MaxParallel.get -> int
+VerificationGlue.Tests.TestDescriptor.MethodName.get -> string!
+VerificationGlue.Tests.TestDescriptor.MethodTypeArguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestDescriptor.Namespace.get -> string!
+VerificationGlue.Tests.TestDescriptor.OwnProcess.get -> bool
+VerificationGlue.Tests.TestDescriptor.ParameterTypeNames.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestDescriptor.Parameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestDescriptor.Repeat.get -> int
+VerificationGlue.Tests.TestDescriptor.Resources.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestDescriptor.Retry.get -> int
+VerificationGlue.Tests.TestDescriptor.RetryDelay.get -> int
+VerificationGlue.Tests.TestDescriptor.ReturnTypeName.get -> string!
+VerificationGlue.Tests.TestDescriptor.RunAfter.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestDescriptor.ScheduleGroup.get -> string!
+VerificationGlue.Tests.TestDescriptor.TestClass.get -> System.Type!
+VerificationGlue.Tests.TestDescriptor.TestDescriptor(string! uid, System.Func<VerificationGlue.Tests.TestNameContext, string!>! formatName, object?[]! arguments, System.Type! testClass, string! namespace, string! typeName, string! methodName, string! returnTypeName, string! filePath, int line, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createClassAttributes, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createMethodAttributes, VerificationGlue.Tests.TestParameter![]! constructorParameters, VerificationGlue.Tests.TestParameter![]! parameters, System.Func<VerificationGlue.Tests.TestContext!, object!>? createInstance, System.Func<VerificationGlue.Tests.TestContext!, object?, System.Threading.Tasks.ValueTask>! invoke, string! scheduleGroup = "default", int maxParallel = 0, string![]? runAfter = null, string![]? resources = null, System.Func<VerificationGlue.Tests.TestDescriptor!, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ITestDataSource!>!>? createDataSources = null, System.Collections.Generic.KeyValuePair<string!, string!>[]? traits = null, System.Func<System.Reflection.MethodInfo!>? method = null, VerificationGlue.Tests.TestContainerBinding? container = null, bool takesNoContainer = false, bool exclusive = false, VerificationGlue.Tests.TestSkipCondition![]? skipConditions = null, bool isExplicit = false, int timeLimit = 0, string? timeLimitSource = null, int retry = 0, int retryDelay = 0, int repeat = 0, VerificationGlue.Tests.TestLease![]? leases = null, string? displayName = null, object?[]? classArguments = null, string? classData = null, string? classDisplayName = null, string![]? methodTypeArguments = null, System.Action<object?, VerificationGlue.Tests.TestClassState!>? writeState = null, bool ownProcess = false) -> void
+VerificationGlue.Tests.TestDescriptor.TimeLimit.get -> int
+VerificationGlue.Tests.TestDescriptor.TimeLimitSource.get -> string!
+VerificationGlue.Tests.TestDescriptor.Traits.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>!
+VerificationGlue.Tests.TestDescriptor.TypeName.get -> string!
+VerificationGlue.Tests.TestDescriptor.Uid.get -> string!
+VerificationGlue.Tests.TestDescriptor.WriteState.get -> System.Action<object?, VerificationGlue.Tests.TestClassState!>?
+VerificationGlue.Tests.TestFixtureContext
+VerificationGlue.Tests.TestFixtureContext.CancellationToken.get -> System.Threading.CancellationToken
+VerificationGlue.Tests.TestFixtureContext.InstanceName.get -> string!
+VerificationGlue.Tests.TestFixtureContext.Output.get -> VerificationGlue.Tests.ITestOutput!
+VerificationGlue.Tests.TestFixtureContext.Scope.get -> VerificationGlue.Tests.TestScope!
+VerificationGlue.Tests.TestFixtureContext.Slot.get -> int
+VerificationGlue.Tests.TestLease
+VerificationGlue.Tests.TestLease.Count.get -> int
+VerificationGlue.Tests.TestLease.TestLease(System.Type! type, int count) -> void
+VerificationGlue.Tests.TestLease.Type.get -> System.Type!
+VerificationGlue.Tests.TestNameContext
+VerificationGlue.Tests.TestNameContext.Arguments.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.TestNameContext.ClassArguments.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.TestNameContext.ClassDisplayName.get -> string?
+VerificationGlue.Tests.TestNameContext.ConstructorParameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestNameContext.MethodName.get -> string!
+VerificationGlue.Tests.TestNameContext.MethodTypeArguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestNameContext.Parameters.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>!
+VerificationGlue.Tests.TestNameContext.TestNameContext() -> void
+VerificationGlue.Tests.TestNameContext.TestNameContext(string! typeName, string! methodName, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>! parameters, System.Collections.Generic.IReadOnlyList<object?>! arguments) -> void
+VerificationGlue.Tests.TestNameContext.TestNameContext(string! typeName, string! methodName, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>! parameters, System.Collections.Generic.IReadOnlyList<object?>! arguments, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>! constructorParameters, System.Collections.Generic.IReadOnlyList<object?>! classArguments, string? classDisplayName) -> void
+VerificationGlue.Tests.TestNameContext.TestNameContext(string! typeName, string! methodName, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>! parameters, System.Collections.Generic.IReadOnlyList<object?>! arguments, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestParameter!>! constructorParameters, System.Collections.Generic.IReadOnlyList<object?>! classArguments, string? classDisplayName, System.Collections.Generic.IReadOnlyList<string!>! methodTypeArguments) -> void
+VerificationGlue.Tests.TestNameContext.TypeName.get -> string!
+VerificationGlue.Tests.TestOverride
+VerificationGlue.Tests.TestOverride.<Clone>$() -> VerificationGlue.Tests.TestOverride!
+VerificationGlue.Tests.TestOverride.Deconstruct(out System.Type! ServiceType, out object! Instance, out object? Key) -> void
+VerificationGlue.Tests.TestOverride.Equals(VerificationGlue.Tests.TestOverride? other) -> bool
+VerificationGlue.Tests.TestOverride.Instance.get -> object!
+VerificationGlue.Tests.TestOverride.Instance.init -> void
+VerificationGlue.Tests.TestOverride.Key.get -> object?
+VerificationGlue.Tests.TestOverride.Key.init -> void
+VerificationGlue.Tests.TestOverride.ServiceType.get -> System.Type!
+VerificationGlue.Tests.TestOverride.ServiceType.init -> void
+VerificationGlue.Tests.TestOverride.TestOverride(System.Type! ServiceType, object! Instance, object? Key) -> void
+VerificationGlue.Tests.TestParameter
+VerificationGlue.Tests.TestParameter.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+VerificationGlue.Tests.TestParameter.CanConstruct.get -> bool
+VerificationGlue.Tests.TestParameter.DefaultValue.get -> object?
+VerificationGlue.Tests.TestParameter.FakeService.get -> System.Type?
+VerificationGlue.Tests.TestParameter.HasDefaultValue.get -> bool
+VerificationGlue.Tests.TestParameter.IsConstructorParameter.get -> bool
+VerificationGlue.Tests.TestParameter.IsFake.get -> bool
+VerificationGlue.Tests.TestParameter.IsMock.get -> bool
+VerificationGlue.Tests.TestParameter.Name.get -> string!
+VerificationGlue.Tests.TestParameter.Position.get -> int
+VerificationGlue.Tests.TestParameter.ServiceKey.get -> object?
+VerificationGlue.Tests.TestParameter.TestParameter(string! name, System.Type! type, string! typeName, int position, bool isConstructorParameter, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createAttributes, System.Func<object!>? createMock, object? serviceKey, bool hasDefaultValue, object? defaultValue) -> void
+VerificationGlue.Tests.TestParameter.TestParameter(string! name, System.Type! type, string! typeName, int position, bool isConstructorParameter, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createAttributes, System.Func<object!>? createMock, object? serviceKey, bool hasDefaultValue, object? defaultValue, System.Func<VerificationGlue.Tests.TestContext!, VerificationGlue.Tests.TestParameter!, object!>? construct) -> void
+VerificationGlue.Tests.TestParameter.TestParameter(string! name, System.Type! type, string! typeName, int position, bool isConstructorParameter, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createAttributes, System.Func<object!>? createMock, object? serviceKey, bool hasDefaultValue, object? defaultValue, System.Func<VerificationGlue.Tests.TestContext!, VerificationGlue.Tests.TestParameter!, object!>? construct, System.Type? fakeService, System.Func<object!>? createFake) -> void
+VerificationGlue.Tests.TestParameter.Type.get -> System.Type!
+VerificationGlue.Tests.TestParameter.TypeName.get -> string!
+VerificationGlue.Tests.TestRegistry
+VerificationGlue.Tests.TestRow
+VerificationGlue.Tests.TestRow.DisplayName.get -> string?
+VerificationGlue.Tests.TestRow.DisplayName.init -> void
+VerificationGlue.Tests.TestRow.Key.get -> string?
+VerificationGlue.Tests.TestRow.Key.init -> void
+VerificationGlue.Tests.TestRow.Skip.get -> string?
+VerificationGlue.Tests.TestRow.Skip.init -> void
+VerificationGlue.Tests.TestRow.TestRow(params object?[]? values) -> void
+VerificationGlue.Tests.TestRow.Traits.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string!>>!
+VerificationGlue.Tests.TestRow.Traits.init -> void
+VerificationGlue.Tests.TestRow.Values.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.TestRun
+VerificationGlue.Tests.TestRuntime
+VerificationGlue.Tests.TestScope
+VerificationGlue.Tests.TestScope.AddOverride(System.Type! serviceType, object! instance, object? key = null) -> void
+VerificationGlue.Tests.TestScope.AddOverride<TService>(TService! instance, object? key = null) -> void
+VerificationGlue.Tests.TestScope.AddSetting(string! key, string? value) -> void
+VerificationGlue.Tests.TestScope.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+VerificationGlue.Tests.TestScope.CancellationToken.get -> System.Threading.CancellationToken
+VerificationGlue.Tests.TestScope.GetOrStartAsync<T>(object? key, System.Func<VerificationGlue.Tests.TestScope!, System.Threading.Tasks.ValueTask<T>>! start) -> System.Threading.Tasks.ValueTask<T>
+VerificationGlue.Tests.TestScope.GetValue<T>(object? key = null) -> T
+VerificationGlue.Tests.TestScope.Kind.get -> VerificationGlue.Tests.TestScopeKind
+VerificationGlue.Tests.TestScope.Output.get -> VerificationGlue.Tests.ITestOutput!
+VerificationGlue.Tests.TestScope.Overrides.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestOverride!>!
+VerificationGlue.Tests.TestScope.Parent.get -> VerificationGlue.Tests.TestScope?
+VerificationGlue.Tests.TestScope.SetValue<T>(T value, object? key = null) -> void
+VerificationGlue.Tests.TestScope.Settings.get -> System.Collections.Generic.IReadOnlyList<System.Collections.Generic.KeyValuePair<string!, string?>>!
+VerificationGlue.Tests.TestScope.TryGetValue<T>(out T value, object? key = null) -> bool
+VerificationGlue.Tests.TestScope.Uid.get -> string!
+VerificationGlue.Tests.TestScopeKind
+VerificationGlue.Tests.TestScopeKind.Assembly = 0 -> VerificationGlue.Tests.TestScopeKind
+VerificationGlue.Tests.TestScopeKind.Class = 1 -> VerificationGlue.Tests.TestScopeKind
+VerificationGlue.Tests.TestScopeKind.Test = 2 -> VerificationGlue.Tests.TestScopeKind
+VerificationGlue.Tests.TestSkipCondition
+VerificationGlue.Tests.TestSkipCondition.Level.get -> VerificationGlue.Tests.SkipConditionLevel
+VerificationGlue.Tests.TestSkipCondition.TestSkipCondition(VerificationGlue.Tests.SkipConditionLevel level, System.Func<VerificationGlue.Tests.TestContext?, System.Threading.Tasks.ValueTask<string?>>! ask) -> void
+VerificationGlue.Tests.TestSkipCondition.TestSkipCondition(string! reason) -> void
+VerificationGlue.Tests.TestTimeLimitException
+VerificationGlue.Tests.TestTimeLimitException.IsStillRunning.get -> bool
+VerificationGlue.Tests.TestTimeLimitException.Limit.get -> System.TimeSpan
+VerificationGlue.Tests.TestingPlatformBuilderHook
+VerificationGlue.Tests.TimeLimitAttribute
+VerificationGlue.Tests.TimeLimitAttribute.Milliseconds.get -> int
+VerificationGlue.Tests.TimeLimitAttribute.TimeLimitAttribute(int milliseconds) -> void
+VerificationGlue.Tests.TrackSyntax
+VerificationGlue.Tests.TraitAttribute
+VerificationGlue.Tests.TraitAttribute.Name.get -> string!
+VerificationGlue.Tests.TraitAttribute.TraitAttribute(string! name, string! value) -> void
+VerificationGlue.Tests.TraitAttribute.Value.get -> string!
+VerificationGlue.Tests.UseAttribute
+VerificationGlue.Tests.UseAttribute<T>
+VerificationGlue.Tests.UseAttribute<T>.UseAttribute() -> void
+VerificationGlue.Tests.ValueChange
+VerificationGlue.Tests.ValueChange.<Clone>$() -> VerificationGlue.Tests.ValueChange!
+VerificationGlue.Tests.ValueChange.Captured.get -> string!
+VerificationGlue.Tests.ValueChange.Captured.init -> void
+VerificationGlue.Tests.ValueChange.Current.get -> string!
+VerificationGlue.Tests.ValueChange.Current.init -> void
+VerificationGlue.Tests.ValueChange.Deconstruct(out string! Path, out string! Captured, out string! Current) -> void
+VerificationGlue.Tests.ValueChange.Equals(VerificationGlue.Tests.ValueChange? other) -> bool
+VerificationGlue.Tests.ValueChange.Path.get -> string!
+VerificationGlue.Tests.ValueChange.Path.init -> void
+VerificationGlue.Tests.ValueChange.ValueChange(string! Path, string! Captured, string! Current) -> void
+VerificationGlue.Tests.ValuesAttribute
+VerificationGlue.Tests.ValuesAttribute.Values.get -> System.Collections.Generic.IReadOnlyList<object?>!
+VerificationGlue.Tests.ValuesAttribute.ValuesAttribute(params object?[]? values) -> void
+VerificationGlue.Tests.VerifyTestAttribute
+VerificationGlue.Tests.VerifyTestAttribute.VerifyTestAttribute() -> void
+abstract VerificationGlue.Tests.ContainerAttribute.Bootstrap.get -> System.Type!
+abstract VerificationGlue.Tests.ContainerAttribute.ReadsTestSettings.get -> bool
+abstract VerificationGlue.Tests.ContainerAttribute.SupportsChildOverrides.get -> bool
+const VerificationGlue.Tests.RunClassTestsOneAtATimeAttribute.KeyPrefix = "class:" -> string!
+const VerificationGlue.Tests.ScheduleGroupAttribute.DefaultName = "default" -> string!
+override VerificationGlue.Tests.ContainerAttribute<T>.Bootstrap.get -> System.Type!
+override VerificationGlue.Tests.ContainerAttribute<T>.ReadsTestSettings.get -> bool
+override VerificationGlue.Tests.ContainerAttribute<T>.SupportsChildOverrides.get -> bool
+override VerificationGlue.Tests.TestOverride.Equals(object? obj) -> bool
+override VerificationGlue.Tests.TestOverride.GetHashCode() -> int
+override VerificationGlue.Tests.TestOverride.ToString() -> string!
+override VerificationGlue.Tests.ValueChange.Equals(object? obj) -> bool
+override VerificationGlue.Tests.ValueChange.GetHashCode() -> int
+override VerificationGlue.Tests.ValueChange.ToString() -> string!
+static VerificationGlue.Tests.DefaultNameFormatter.Format(in VerificationGlue.Tests.TestNameContext context) -> string!
+static VerificationGlue.Tests.DefaultNameFormatter.FormatClassRow(in VerificationGlue.Tests.TestNameContext context) -> string!
+static VerificationGlue.Tests.DefaultNameFormatter.FormatValue(object? value) -> string!
+static VerificationGlue.Tests.NativeAot.Description.get -> string!
+static VerificationGlue.Tests.NativeAot.Skip.get -> bool
+static VerificationGlue.Tests.OnLinux.Description.get -> string!
+static VerificationGlue.Tests.OnLinux.Skip.get -> bool
+static VerificationGlue.Tests.OnMacOS.Description.get -> string!
+static VerificationGlue.Tests.OnMacOS.Skip.get -> bool
+static VerificationGlue.Tests.OnWindows.Description.get -> string!
+static VerificationGlue.Tests.OnWindows.Skip.get -> bool
+static VerificationGlue.Tests.Skip.Test(string! reason) -> void
+static VerificationGlue.Tests.Skip.Unless(bool condition, string! reason) -> void
+static VerificationGlue.Tests.Skip.Unless<T>(string? reason = null) -> void
+static VerificationGlue.Tests.Skip.UnlessAsync<T>(string? reason = null) -> System.Threading.Tasks.ValueTask
+static VerificationGlue.Tests.Skip.When(bool condition, string! reason) -> void
+static VerificationGlue.Tests.Skip.When<T>(string? reason = null) -> void
+static VerificationGlue.Tests.Skip.WhenAsync<T>(string? reason = null) -> System.Threading.Tasks.ValueTask
+static VerificationGlue.Tests.TestApplicationBuilderExtensions.AddVerificationGlueTests(this Microsoft.Testing.Platform.Builder.ITestApplicationBuilder! builder) -> void
+static VerificationGlue.Tests.TestContext.Current.get -> VerificationGlue.Tests.TestContext?
+static VerificationGlue.Tests.TestDataSources.AsyncMember<T>(string! name, System.Func<System.Collections.Generic.IAsyncEnumerable<T>!>! rows, System.Func<T, object?[]!>! values, bool deterministicReplay) -> VerificationGlue.Tests.ITestDataSource!
+static VerificationGlue.Tests.TestDataSources.Member<T>(string! name, System.Func<System.Collections.Generic.IEnumerable<T>!>! rows, System.Func<T, object?[]!>! values, bool deterministicReplay) -> VerificationGlue.Tests.ITestDataSource!
+static VerificationGlue.Tests.TestDataSources.With(VerificationGlue.Tests.TestDescriptor! test, params VerificationGlue.Tests.ITestDataSource![]! members) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ITestDataSource!>!
+static VerificationGlue.Tests.TestOverride.operator !=(VerificationGlue.Tests.TestOverride? left, VerificationGlue.Tests.TestOverride? right) -> bool
+static VerificationGlue.Tests.TestOverride.operator ==(VerificationGlue.Tests.TestOverride? left, VerificationGlue.Tests.TestOverride? right) -> bool
+static VerificationGlue.Tests.TestRegistry.Add(VerificationGlue.Tests.TestDescriptor! test) -> void
+static VerificationGlue.Tests.TestRegistry.SetAssemblyAttributes(System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! create) -> void
+static VerificationGlue.Tests.TestRegistry.Tests.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.TestDescriptor!>!
+static VerificationGlue.Tests.TestRun.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>!
+static VerificationGlue.Tests.TestRuntime.Argument(VerificationGlue.Tests.TestContext! context, int position) -> object?
+static VerificationGlue.Tests.TestRuntime.BuildContainerAsync<T>(VerificationGlue.Tests.TestContainerContext! context) -> System.Threading.Tasks.ValueTask<VerificationGlue.Tests.ITestContainer!>
+static VerificationGlue.Tests.TestRuntime.ConstructorArgument(VerificationGlue.Tests.TestContext! context, int position) -> object?
+static VerificationGlue.Tests.TestRuntime.Dependency(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, string! name, System.Type! type, string! typeName, object? serviceKey, bool hasDefaultValue, object? defaultValue) -> object?
+static VerificationGlue.Tests.TestRuntime.FakeNotCreated(string! message) -> System.InvalidOperationException!
+static VerificationGlue.Tests.TestRuntime.NoConstructor(string! type) -> System.InvalidOperationException!
+static VerificationGlue.Tests.TestRuntime.SkipConditionArgument(VerificationGlue.Tests.TestContext! context, string! condition, string! name, System.Type! type, string! typeName, object? serviceKey, bool hasDefaultValue, object? defaultValue) -> object?
+static VerificationGlue.Tests.TestRuntime.TypeName(System.Type! type) -> string!
+static VerificationGlue.Tests.TestingPlatformBuilderHook.AddExtensions(Microsoft.Testing.Platform.Builder.ITestApplicationBuilder! builder, string![]! _) -> void
+static VerificationGlue.Tests.TrackSyntax.CaptureValue<T, TKey>(T value, TKey key, string! file = "", int line = 0) -> T
+static VerificationGlue.Tests.TrackSyntax.CaptureValue<T>(T value, VerificationGlue.Tests.CallSite _ = default(VerificationGlue.Tests.CallSite), string! file = "", int line = 0) -> T
+static VerificationGlue.Tests.TrackSyntax.DiffValue<T, TKey>(T value, TKey key, string! file = "", int line = 0) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ValueChange!>!
+static VerificationGlue.Tests.TrackSyntax.DiffValue<T>(T value, VerificationGlue.Tests.CallSite _ = default(VerificationGlue.Tests.CallSite), string! file = "", int line = 0) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ValueChange!>!
+static VerificationGlue.Tests.TrackSyntax.Track<T>(T value, string? expression = null, string! file = "", int line = 0) -> T
+static VerificationGlue.Tests.ValueChange.operator !=(VerificationGlue.Tests.ValueChange? left, VerificationGlue.Tests.ValueChange? right) -> bool
+static VerificationGlue.Tests.ValueChange.operator ==(VerificationGlue.Tests.ValueChange? left, VerificationGlue.Tests.ValueChange? right) -> bool

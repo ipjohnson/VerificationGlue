@@ -23,7 +23,12 @@ namespace ColdBuild;
 /// which takes no value, runs <see cref="WritersBenchmark"/> in place of the configurations, with <c>--tests</c>,
 /// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--frameworks</c>, which takes no value, runs
 /// <see cref="FrameworksBenchmark"/> in their place, with <c>--tests</c>, <c>--calls-per-test</c> as the checks in
-/// each test, <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>.
+/// each test, <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--suites</c>, which takes no value, runs
+/// <see cref="ComparisonSuites"/> in their place, with <c>--tests</c>, <c>--assemblies</c>, <c>--output</c>,
+/// <c>--packages</c> (the folder of the packed VerificationGlue packages) and <c>--check</c>, which takes no value.
+/// <c>--compare</c>, which takes no value, runs <see cref="ComparisonRun"/> in their place, with <c>--tests</c>,
+/// <c>--assemblies</c>, <c>--packages</c>, <c>--output</c> (artifacts/comparison) and <c>--repeat</c>, which sets the
+/// runs of every measure in place of <see cref="ComparisonRun.DefaultRuns"/>.
 /// </remarks>
 public static class Program
 {
@@ -57,6 +62,16 @@ public static class Program
         if (options.Frameworks)
         {
             return FrameworksBenchmark.Run(options.Tests, options.CallsPerTest, options.Assemblies, options.Repeat, output, work, lib);
+        }
+
+        if (options.Suites)
+        {
+            return ComparisonSuites.Run(new SuiteSize(options.Tests, options.Assemblies), options.Packages, options.Check, output, work);
+        }
+
+        if (options.Compare)
+        {
+            return ComparisonRun.Run(new SuiteSize(options.Tests, options.Assemblies), options.Packages, options.CompareRuns, output, work);
         }
 
         var projects = new List<string>();
@@ -262,17 +277,36 @@ public static class Program
 
     private sealed record Options(int Tests, int CallsPerTest, int Assemblies, int Repeat, string Output, string? Budget, bool Writers, bool Frameworks)
     {
+        public bool Suites { get; init; }
+
+        public bool Check { get; init; }
+
+        public string? Packages { get; init; }
+
+        public bool Compare { get; init; }
+
+        /// <summary>The runs of each measure of <c>--compare</c>: <c>--repeat</c> for every measure when it is given.</summary>
+        public IReadOnlyDictionary<Measure, int> CompareRuns { get; init; } = ComparisonRun.DefaultRuns;
+
         public static Options Parse(string[] args)
         {
             var options = new Options(10_000, 10, 3, 3, Path.Combine("artifacts", "cold-build"), null, false, false);
+            var outputGiven = false;
             for (var index = 0; index < args.Length; index += 2)
             {
-                if (args[index] is "--writers" or "--frameworks")
+                if (args[index] is "--writers" or "--frameworks" or "--suites" or "--compare" or "--check")
                 {
-                    options = args[index] == "--writers" ? options with { Writers = true } : options with { Frameworks = true };
-                    if (options.Writers && options.Frameworks)
+                    options = args[index] switch
                     {
-                        throw new ArgumentException("--writers and --frameworks are separate runs.");
+                        "--writers" => options with { Writers = true },
+                        "--frameworks" => options with { Frameworks = true },
+                        "--suites" => options with { Suites = true },
+                        "--compare" => options with { Compare = true },
+                        _ => options with { Check = true },
+                    };
+                    if (new[] { options.Writers, options.Frameworks, options.Suites, options.Compare }.Count(mode => mode) > 1)
+                    {
+                        throw new ArgumentException("--writers, --frameworks, --suites and --compare are separate runs.");
                     }
 
                     index--;
@@ -290,14 +324,25 @@ public static class Program
                     "--tests" => options with { Tests = int.Parse(value, CultureInfo.InvariantCulture) },
                     "--calls-per-test" => options with { CallsPerTest = int.Parse(value, CultureInfo.InvariantCulture) },
                     "--assemblies" => options with { Assemblies = int.Parse(value, CultureInfo.InvariantCulture) },
-                    "--repeat" => options with { Repeat = int.Parse(value, CultureInfo.InvariantCulture) },
+                    "--repeat" => options with
+                    {
+                        Repeat = int.Parse(value, CultureInfo.InvariantCulture),
+                        CompareRuns = Enum.GetValues<Measure>().ToDictionary(measure => measure, _ => int.Parse(value, CultureInfo.InvariantCulture)),
+                    },
                     "--output" => options with { Output = value },
                     "--budget" => options with { Budget = value },
+                    "--packages" => options with { Packages = value },
                     _ => throw new ArgumentException($"Unknown option {args[index]}."),
                 };
+                outputGiven |= args[index] == "--output";
             }
 
-            return options;
+            if (options.Compare && !outputGiven)
+            {
+                options = options with { Output = Path.Combine("artifacts", "comparison") };
+            }
+
+            return options.Check && !options.Suites ? throw new ArgumentException("--check checks the suites of --suites.") : options;
         }
     }
 }

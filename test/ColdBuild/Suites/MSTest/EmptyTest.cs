@@ -1,0 +1,4 @@
+    [TestMethod]
+    public void $Test$()
+    {
+    }

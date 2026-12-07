@@ -1,0 +1,20 @@
+#nullable enable
+static VerificationGlue.VerifyScope.BeginForRunner() -> VerificationGlue.VerifyScope!
+*REMOVED*VerificationGlue.Fluent.BooleanShould.Be(bool? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.BooleanShould>
+*REMOVED*VerificationGlue.Fluent.BooleanShould.Subject.get -> bool?
+*REMOVED*static VerificationGlue.Fluent.ShouldExtensions.Should(this bool? subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.BooleanShould
+VerificationGlue.Fluent.BooleanShould.Be(bool expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.BooleanShould>
+VerificationGlue.Fluent.BooleanShould.Subject.get -> bool
+VerificationGlue.Fluent.NullableBooleanShould
+VerificationGlue.Fluent.NullableBooleanShould.Be(bool? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.BeFalse(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.BeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.BeTrue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.HaveValue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.NotBeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.NotHaveValue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.NullableBooleanShould() -> void
+VerificationGlue.Fluent.NullableBooleanShould.Subject.get -> bool?
+VerificationGlue.Fluent.NullableNumericShould<T>.BeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
+VerificationGlue.Fluent.NullableNumericShould<T>.NotBeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
+static VerificationGlue.Fluent.ShouldExtensions.Should(this bool? subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.NullableBooleanShould
