@@ -160,7 +160,7 @@ A spike ran `TestGenerator` from `VerificationGlue.Tests.Generator` in process o
 
 Registration adds about 13 CPU seconds, half of a plain build. It writes five lambdas for each test, one of them `async`. The figure is not from a full build with the package.
 
-`test/ColdBuild` uses a stand-in for `[VerifyTest]`, so no published cold-build figure includes this cost.
+The default run of `test/ColdBuild` uses a stand-in for `[VerifyTest]`, so its figure leaves out this cost. Its `--frameworks` run uses the package's `[VerifyTest]` and registration generator. `docs/design/verification-glue.md`, Performance, has its figures.
 
 Mocks were not measured. They generate code for each mocked type and not for each call, and `test/Generator.Benchmarks/mock-budgets.json` holds their budgets.
 

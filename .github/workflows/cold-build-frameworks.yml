@@ -6,7 +6,7 @@ name: Cold-build comparison
 # and has no budget. docs/design/verification-glue.md, Performance, has the figures.
 on:
   push:
-    branches: [main, agent/stp-matched-cold-build]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

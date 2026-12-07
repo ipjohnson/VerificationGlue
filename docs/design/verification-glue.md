@@ -146,6 +146,8 @@ The benchmark is `test/ColdBuild`. It writes 10,000 `[VerifyTest]` methods with 
 
 The run on main at `b3b6905`, the last with an interceptor for each `VerifyEquivalent` call, added 25.8 s at 100,000 calls with a ratio of 1.90 and 10,000 interceptors. [No equivalence interceptors](#no-equivalence-interceptors) compares the two.
 
+The benchmark above uses a stand-in for `[VerifyTest]`, so it leaves out test registration. [Matched comparison with other frameworks](#matched-comparison-with-other-frameworks) builds the same tests with the real `[VerifyTest]` and under xunit v3, NUnit and MSTest.
+
 The sections below record how the benchmark and its figures changed. Before tier 2 and tier 3 were removed, the benchmark wrote 10 `Verify` calls in each test and one `[Verify]` helper in each test class, which gave tier 3 a call to redirect. That made 112,004 calls, 11,002 of them `VerifyEquivalent`.
 
 From Phase 2 until tier 3 was removed, the benchmark timed the product generator, `src/VerificationGlue.Generator`, with `VerificationGlueRewrite` switching tier 3. The build with tier 3 off, called tier 2 alone until tier 2 was removed, set it to `false`, and the tier 3 build left it unset, as a project that sets nothing does. The benchmark sources declared a `[VerifyRewrite]` attribute named `VerifyTest` in place of the one from `VerificationGlue.Tests`.
@@ -239,6 +241,27 @@ The `cold-build` CI job, with the full 110,000 calls, measured the change on mai
 | Main at `6f3bf69`, after | 64.6 | 78.6 | 12.7 | 1.22 | 0 | 15 |
 
 The build without the generator took from 31.5 s to 64.6 s on the three runners, so the runner decides much of each figure. The two runs with the change added about half the seconds of the run before it, at a lower ratio. Every run is under the budget of 72 s and 3.2.
+
+### Matched comparison with other frameworks
+
+`test/ColdBuild` with `--frameworks` builds the same tests in six ways on one machine in one run. The plain library is a class library with no test framework, and its test methods have no attribute. The xunit v3, NUnit and MSTest builds are test applications with the package set of the repository's own samples: `xunit.v3`, `NUnit` and `NUnit3TestAdapter` with `EnableNUnitRunner`, and `MSTest` with `EnableMSTestRunner`. The VerificationGlue build references VerificationGlue.Tests, VerificationGlue and VerificationGlue.Mocks, imports their props and targets, and runs their three generators, as a project that references the VerificationGlue.Tests package does. Its tests use the real `[VerifyTest]`, so the registration generator writes a module initializer for each test class. The build with the generators off is the same project without the three generators. The benchmark fails when a test framework build is not an executable, or when the registration count of a build is wrong.
+
+Each build has 10,000 tests in 1,002 classes and three assemblies, in two body shapes. An empty body holds nothing, as in the independent benchmark of `docs/research/platform-comparison.md`. A checks body holds the 10 checks of the benchmark above, without `VerifyEquivalent`. The plain library writes them as `if (...) throw`, xunit v3 and MSTest as `Assert.*`, NUnit as `Assert.That` constraints, and VerificationGlue as fluent checks. Each build is a cold rebuild with build servers off, run three times in rotating order, and the figure is the median of the summed seconds of the three assemblies. The workflow `.github/workflows/cold-build-frameworks.yml` runs the comparison on each push to main and on demand. It adds the report to the job summary and uploads `frameworks-report.md` and `frameworks-report.json`. It has no budget, and pull requests do not run it.
+
+[Run 47817495450](https://github.com/ipjohnson/VerificationGlue/actions/runs/47817495450) measured these figures at `16d980b` on 2026-12-07, on Ubuntu 26.04.1 X64 with 4 logical processors and .NET SDK 10.0.404. That commit is the branch that added the mode, and its product code is the code of main at `ba5c5d9`. The packages were xunit.v3 4.0.3, NUnit 4.6.1, NUnit3TestAdapter 5.2.0, MSTest 4.5.3 and Microsoft.Testing.Platform 3.0.0-preview.26566.9.
+
+| Build | Empty bodies, seconds | Over plain | Ratio to plain | Checks bodies, seconds | Over plain | Ratio to plain |
+|---|---:|---:|---:|---:|---:|---:|
+| Plain library | 5.3 | 0 | 1.00 | 17.5 | 0 | 1.00 |
+| xunit v3 | 7.8 | 2.5 | 1.47 | 32.7 | 15.1 | 1.86 |
+| NUnit | 6.7 | 1.3 | 1.25 | 36.4 | 18.9 | 2.08 |
+| MSTest | 9.8 | 4.5 | 1.84 | 26.4 | 8.9 | 1.51 |
+| VerificationGlue | 26.0 | 20.7 | 4.88 | 60.5 | 43.0 | 3.45 |
+| VerificationGlue, generators off | 6.7 | 1.4 | 1.26 | 35.1 | 17.6 | 2.00 |
+
+With checks bodies, VerificationGlue took 3.45 times as long as the plain library, and the other three frameworks took 1.51 to 2.08 times as long. With the generators off it took 2.00 times as long, between MSTest and NUnit. So binding the fluent checks costs about what the asserts of the other frameworks cost. The generators add the rest: 25.4 s with checks bodies and 19.3 s with empty bodies. Most of what they add comes with each test and not with each check. The run does not separate the registration generator from the other two. Section 6 of `docs/research/verify-build-cost.md` puts registration at about 13 CPU seconds per 3,334 tests.
+
+The three runs of each build were within 1.6 s of each other. The independent benchmark measured about half a second for 10,000 empty tests under xunit v3, NUnit and MSTest. It ran on another machine, so its milliseconds do not compare with these seconds.
 
 ## Documentation
 

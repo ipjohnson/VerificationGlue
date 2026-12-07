@@ -13,7 +13,7 @@ This report compares VerificationGlue with test tooling on .NET and on other pla
 - TUnit is the only test tool found, on any platform, that publishes build time beside run time. No tool found runs its comparison on every change.
 - Microsoft.Testing.Platform 3 has no release date. All four other .NET frameworks ship on MTP 2.
 - A container built for each test, an app started for each test, and mocks as test parameters are rare on every platform.
-- Our cold-build cost is the largest measured weakness. The build with tier 3, the default, takes 7.08 times as long as the same build with the generator off on the development Mac, and 3.49 times as long on the CI runner. [What generating code for each Verify call costs](verify-build-cost.md) has the breakdown.
+- Our cold-build cost is the largest measured weakness. On one CI runner, 10,000 tests with 10 checks each took 3.45 times as long to build as a plain library under VerificationGlue, and 1.51 to 2.08 times as long under xunit v3, NUnit and MSTest. [What generating code for each Verify call costs](verify-build-cost.md) has the breakdown of the per-call design that was removed.
 
 ## How to read this
 
@@ -61,7 +61,18 @@ The author attributes the MSTest publish time to an analyzer defect that .NET 11
 
 Sources: [TUnit benchmarks](https://tunit.dev/docs/benchmarks), [TUnit build time](https://tunit.dev/docs/benchmarks/engine/BuildTime), [Meziantou's benchmark](https://www.meziantou.net/benchmarking-dotnet-test-frameworks-xunit-v3-nunit-mstest-and-tunit.htm).
 
-Our own figure is in `docs/design/verification-glue.md`. The `test/ColdBuild` benchmark builds 10,000 tests with 10 `Verify` calls and one `VerifyEquivalent` call each. On the development Mac the build took 7.1 s with the generator off, 61.5 s at tier 2 and 50.2 s at tier 3. The two benchmarks do not compare. The machines differ, and the other benchmark does not say what its test bodies hold. A matched measurement does not exist yet **(inference)**.
+Our matched figures are in `docs/design/verification-glue.md`, Performance. `test/ColdBuild` with `--frameworks` builds the same 10,000 tests in three assemblies as a plain library, under xunit v3, NUnit and MSTest, and under VerificationGlue with the real `[VerifyTest]`, in one job. Each body is empty or holds 10 checks written in each framework's own style. [Run 47817495450](https://github.com/ipjohnson/VerificationGlue/actions/runs/47817495450) at `16d980b`, on a 4-core Ubuntu CI runner, took these median seconds:
+
+| Build | Empty bodies | Ratio to plain | 10 checks per test | Ratio to plain |
+|---|---:|---:|---:|---:|
+| Plain library | 5.3 | 1.00 | 17.5 | 1.00 |
+| xunit v3 | 7.8 | 1.47 | 32.7 | 1.86 |
+| NUnit | 6.7 | 1.25 | 36.4 | 2.08 |
+| MSTest | 9.8 | 1.84 | 26.4 | 1.51 |
+| VerificationGlue | 26.0 | 4.88 | 60.5 | 3.45 |
+| VerificationGlue, generators off | 6.7 | 1.26 | 35.1 | 2.00 |
+
+These seconds do not compare with the table above. That benchmark ran on another machine, and it does not say what its test bodies hold. The ratios to the plain library compare builds on the same runner.
 
 ### Other .NET tools
 
@@ -315,7 +326,7 @@ Sources: [swift-syntax prebuilts](https://forums.swift.org/t/preview-swift-synta
 | Flaky as an outcome, with history | cargo-nextest, Datadog | MTP report extensions | `[Retry]`, with no history |
 | Watch mode | Vitest, Jest | `dotnet watch test` **(not confirmed)** | Hot Reload limits are recorded in `docs/research/ide-report.md` |
 | Output for coding agents | Vitest, Bun, Playwright | None found | `llms.txt` |
-| Cold build | Go | xunit v3, NUnit and MSTest build 10,000 tests in about half a second in the independent benchmark | 7.08 times the build with the generator off at tier 3 on the development Mac, and 3.49 times on the CI runner |
+| Cold build | Go | xunit v3, NUnit and MSTest take 1.51 to 2.08 times as long as a plain library to build 10,000 tests with 10 checks each, in our matched CI run | 3.45 times the plain library in the same run, and 4.88 times with empty test bodies |
 | A published comparison with build time | TUnit | TUnit | None |
 | A stable release | All | All four on MTP 2 | 0.8.0-dev, previews on the MTP 3 preview |
 | Languages | Not applicable | TUnit runs F# and VB in reflection mode | C# only |
