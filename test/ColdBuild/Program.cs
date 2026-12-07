@@ -30,13 +30,35 @@ namespace ColdBuild;
 /// <c>--compare</c>, which takes no value, runs <see cref="ComparisonRun"/> in their place, with <c>--tests</c>,
 /// <c>--assemblies</c>, <c>--packages</c>, <c>--output</c> (artifacts/comparison) and <c>--repeat</c>, which sets the
 /// runs of every measure in place of <see cref="ComparisonRun.DefaultRuns"/>. <c>--jit</c> or <c>--aot</c>, which
-/// take no value, run one half of <c>--compare</c>, and it runs both without them.
+/// take no value, run one half of <c>--compare</c>, and it runs both without them. <c>--reason</c> gives the reason
+/// for the run that its result records: <c>schedule</c>, <c>release</c> or <c>manual</c>, the default.
+/// <c>--page</c> writes the page of <see cref="ComparisonPage"/> from the result files in its folder to the file of
+/// <c>--write</c>. <c>--join</c>, given once for each result file, joins the halves of one comparison into one result
+/// file in the folder of <c>--store</c>.
 /// </remarks>
 public static class Program
 {
     public static int Main(string[] args)
     {
         var options = Options.Parse(args);
+        if (options.Page is { } results)
+        {
+            var page = ComparisonPage.Write(StoredRun.Load(results), ComparisonSettings.Load(ComparisonSettings.HarnessFile));
+            File.WriteAllText(options.Write!, page);
+            Console.WriteLine($"Wrote the page of the result files in {results} to {options.Write}.");
+            return 0;
+        }
+
+        if (options.Join.Count > 0)
+        {
+            var joined = ComparisonReport.Join(options.Join.Select(file => ComparisonReport.FromJson(File.ReadAllText(file))).ToArray());
+            Directory.CreateDirectory(options.Store!);
+            var file = Path.Combine(options.Store!, joined.FileName);
+            File.WriteAllText(file, joined.ToJson());
+            Console.WriteLine($"Joined {string.Join(" and ", options.Join)} into {file}.");
+            return 0;
+        }
+
         var output = Path.GetFullPath(options.Output);
         var work = Path.Combine(output, "work");
         if (Directory.Exists(work))
@@ -73,7 +95,7 @@ public static class Program
 
         if (options.Compare)
         {
-            return ComparisonRun.Run(new SuiteSize(options.Tests, options.Assemblies), options.Packages, options.CompareRuns, options.CompareModes, output, work);
+            return ComparisonRun.Run(new SuiteSize(options.Tests, options.Assemblies), options.Packages, options.CompareRuns, options.CompareModes, options.Reason, output, work);
         }
 
         var projects = new List<string>();
@@ -308,6 +330,21 @@ public static class Program
         /// <summary>The runs of each measure of <c>--compare</c>: <c>--repeat</c> for every measure when it is given.</summary>
         public IReadOnlyDictionary<Measure, int> CompareRuns { get; init; } = ComparisonRun.DefaultRuns;
 
+        /// <summary>The reason for a run of <c>--compare</c>, one of <see cref="ComparisonReport.Reasons"/>.</summary>
+        public string Reason { get; init; } = "manual";
+
+        /// <summary>The folder of result files that <c>--page</c> writes the page from.</summary>
+        public string? Page { get; init; }
+
+        /// <summary>The file <c>--page</c> writes.</summary>
+        public string? Write { get; init; }
+
+        /// <summary>The result files that <c>--join</c> joins.</summary>
+        public IReadOnlyList<string> Join { get; init; } = [];
+
+        /// <summary>The folder that <c>--join</c> writes the joined result file to.</summary>
+        public string? Store { get; init; }
+
         public static Options Parse(string[] args)
         {
             var options = new Options(10_000, 10, 3, 3, Path.Combine("artifacts", "cold-build"), null, false, false);
@@ -359,9 +396,26 @@ public static class Program
                     "--output" => options with { Output = value },
                     "--budget" => options with { Budget = value },
                     "--packages" => options with { Packages = value },
+                    "--reason" => ComparisonReport.Reasons.Contains(value)
+                        ? options with { Reason = value }
+                        : throw new ArgumentException($"--reason is one of {string.Join(", ", ComparisonReport.Reasons)}."),
+                    "--page" => options with { Page = value },
+                    "--write" => options with { Write = value },
+                    "--join" => options with { Join = [.. options.Join, value] },
+                    "--store" => options with { Store = value },
                     _ => throw new ArgumentException($"Unknown option {args[index]}."),
                 };
                 outputGiven |= args[index] == "--output";
+            }
+
+            if ((options.Page is null) != (options.Write is null))
+            {
+                throw new ArgumentException("--page and --write go together: the folder of result files and the page to write.");
+            }
+
+            if ((options.Join.Count == 0) != (options.Store is null))
+            {
+                throw new ArgumentException("--join and --store go together: the result files to join and the folder to store the joined file in.");
             }
 
             if (options.Compare && !outputGiven)

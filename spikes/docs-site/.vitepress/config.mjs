@@ -34,6 +34,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/start' },
       { text: 'Diagnostics', link: '/diagnostics' },
+      { text: 'Comparison', link: '/docs/comparison' },
       { text: 'Design proposal', link: '/proposal' }
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/ipjohnson/VerificationGlue' }],
@@ -45,7 +46,7 @@ export default defineConfig({
       group('Mocks', [['Getting started', 'getting-started-mocks'], ['Choose a setup style', 'choose-a-setup-style'], ['Arguments & matchers', 'arguments-and-matchers'], ['Async members', 'mock-async-members'], ['Recursive mocks', 'recursive-mocks'], ['Generic helpers', 'mock-a-type-from-a-generic-helper']]),
       group('Tests', [['Getting started', 'getting-started-tests'], ['Parameters', 'test-parameters'], ['Lifecycle', 'test-lifecycle'], ['Containers & scopes', 'containers-and-scopes'], ['Run with Native AOT', 'run-tests-under-native-aot']]),
       group('Migration', [['From xunit assertions', 'migrate-from-xunit-assert'], ['From NSubstitute', 'migrate-from-nsubstitute'], ['From WebApplicationFactory', 'migrate-from-webapplicationfactory'],['NSubstitute differences', 'nsubstitute-differences'], ['FluentAssertions differences', 'fluentassertions-differences']]),
-      { text: 'Reference', items: [{ text: 'Diagnostic catalog', link: '/diagnostics' }, { text: 'Generated code', link: '/docs/guide/generated/interceptors' }, { text: 'Extending Verify', link: '/docs/guide/extending' }] },
+      { text: 'Reference', items: [{ text: 'Diagnostic catalog', link: '/diagnostics' }, { text: 'Framework comparison', link: '/docs/comparison' }, { text: 'Generated code', link: '/docs/guide/generated/interceptors' }, { text: 'Extending Verify', link: '/docs/guide/extending' }] },
       { text: 'Design review', collapsed: true, items: [{ text: 'Site proposal', link: '/proposal' }, { text: 'README proposal', link: '/readme-proposal' }] }
     ],
     footer: { message: 'VerificationGlue · Preview packages · Built from the repository’s examples.' }

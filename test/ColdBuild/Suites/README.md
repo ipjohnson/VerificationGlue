@@ -44,7 +44,20 @@ The test executable is the app host in `bin` under the JIT, and the published bi
 
 Under Native AOT the harness writes the suites again under `artifacts/comparison/work/aot`, with the project file of [a suite folder](#a-suite-folder) for Native AOT, and every `dotnet` step gets `-r` with the runtime identifier of the machine. A suite whose folder holds `NoNativeAot.md` is not written or timed. Each of its figures shows "not supported", and the page prints the reason from that file.
 
-The run writes `artifacts/comparison/results.json`, with the settings, the machine, the runtime identifier, and for each suite and mode the resolved packages, the bytes of the output and the seconds of each run. It also writes `artifacts/comparison/comparison.md`, a table of the median of each measure for each mode.
+Under the JIT the run also times the cold build of the `Empty` projects, 3 runs by default. In each mode it runs the `Failing` project of each suite with a test executable, the published binary under Native AOT, and keeps its output with the work folder, each duration, a random seed and each hash of 32 or more hex digits replaced, and with no colour codes.
+
+The run writes `artifacts/comparison/results.json`, with the settings, the machine of each mode, the runtime identifier, and for each suite and mode the resolved packages, the bytes of the output, the seconds of each run and the output of the failing test. It also writes `artifacts/comparison/comparison.md`, the page of [`docs/comparison.md`](../../../docs/comparison.md) from this one run. `--reason` records why the run ran: `schedule`, `release` or `manual`, the default.
+
+## The stored results and the page
+
+[`.github/workflows/comparison.yml`](../../../.github/workflows/comparison.yml) runs the two modes in two jobs, joins their results into one file of `docs/comparison/results`, and writes the page from every file there:
+
+```sh
+dotnet run --project test/ColdBuild -c Release -- --join jit/results.json --join aot/results.json --store docs/comparison/results
+dotnet run --project test/ColdBuild -c Release -- --page docs/comparison/results --write docs/comparison.md
+```
+
+[`comparison.json`](../comparison.json) pins the .NET SDK, which the harness writes into a `global.json` of the work folder, and the runner label of the workflow. It names the baseline run of the history by its file name without `.json`. `ComparisonPageSpecs` fails when `docs/comparison.md` is not the page of the stored results.
 
 ## A suite folder
 

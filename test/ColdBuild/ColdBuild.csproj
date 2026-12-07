@@ -24,6 +24,8 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="budgets.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The SDK and runner that every published comparison pins, and its baseline run. docs/design/comparison.md describes it. -->
+    <None Include="comparison.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- The benchmark projects sit outside central package management, so they get the package versions from here. -->
     <AssemblyMetadata Include="ColdBuild.PackageVersion.Microsoft.Testing.Platform" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Platform')->'%(Version)')" />
     <AssemblyMetadata Include="ColdBuild.PackageVersion.Microsoft.Testing.Platform.MSBuild" Value="@(PackageVersion->WithMetadataValue('Identity', 'Microsoft.Testing.Platform.MSBuild')->'%(Version)')" />
