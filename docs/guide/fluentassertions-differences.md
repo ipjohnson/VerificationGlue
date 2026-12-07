@@ -11,9 +11,9 @@ A case records whether each check passes, fails, or throws another exception, an
 | Area | Cases | Differences |
 |---|---|---|
 | [Any value](../../test/FluentAssertionsComparison/Cases/Objects.cs) | 9 | 0 |
-| [Booleans](../../test/FluentAssertionsComparison/Cases/Booleans.cs) | 2 | 0 |
+| [Booleans](../../test/FluentAssertionsComparison/Cases/Booleans.cs) | 3 | 0 |
 | [Numbers](../../test/FluentAssertionsComparison/Cases/Numbers.cs) | 7 | 0 |
-| [Nullable numbers](../../test/FluentAssertionsComparison/Cases/NullableNumbers.cs) | 4 | 0 |
+| [Nullable numbers](../../test/FluentAssertionsComparison/Cases/NullableNumbers.cs) | 5 | 0 |
 | [Approximate numbers](../../test/FluentAssertionsComparison/Cases/Approximately.cs) | 6 | 0 |
 | [Strings](../../test/FluentAssertionsComparison/Cases/Strings.cs) | 13 | 1 |
 | [Collections](../../test/FluentAssertionsComparison/Cases/Collections.cs) | 12 | 1 |
