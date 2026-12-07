@@ -359,19 +359,25 @@ public sealed class ShouldlyAnalyzer : DiagnosticAnalyzer
         }
 
         var typeArguments = rewrite.TypeArguments ? call.TypeArgumentText : "";
-        string text;
         if (rewrite.Form != "Fluent")
         {
-            text = "global::VerificationGlue.VerifySyntax." + rewrite.Form + typeArguments + "(" + (rewrite.Wrap ? "() => " : "") + subject + ")";
-        }
-        else
-        {
-            var should = "global::VerificationGlue.Fluent.ShouldExtensions.Should(" + subject + ")";
-            text = rewrite.Check == "BeApproximately"
-                ? "global::VerificationGlue.Fluent.ApproximateShouldExtensions.BeApproximately(" + string.Join(", ", new[] { should }.Concat(arguments)) + ")"
-                : should + "." + rewrite.Check + typeArguments + "(" + string.Join(", ", arguments) + ")";
+            return BindsAs(call, rewrite, "global::VerificationGlue.VerifySyntax." + rewrite.Form + typeArguments + "(" + (rewrite.Wrap ? "() => " : "") + subject + ")");
         }
 
+        var should = "global::VerificationGlue.Fluent.ShouldExtensions.Should(" + subject + ")";
+        if (rewrite.Check == "BeApproximately")
+        {
+            return BindsAs(call, rewrite, "global::VerificationGlue.Fluent.ApproximateShouldExtensions.BeApproximately(" + string.Join(", ", new[] { should }.Concat(arguments)) + ")");
+        }
+
+        // A number has the ordering checks as members. Any other comparable type has them as extension methods.
+        return BindsAs(call, rewrite, should + "." + rewrite.Check + typeArguments + "(" + string.Join(", ", arguments) + ")") ||
+            (rewrite.Check is "BeGreaterThan" or "BeGreaterThanOrEqualTo" or "BeLessThan" or "BeLessThanOrEqualTo" or "BeInRange" &&
+                BindsAs(call, rewrite, "global::VerificationGlue.Fluent.ComparableShouldExtensions." + rewrite.Check + "(" + string.Join(", ", new[] { should }.Concat(arguments)) + ")"));
+    }
+
+    private static bool BindsAs(Call call, Rewrite rewrite, string text)
+    {
         var expression = SyntaxFactory.ParseExpression(text);
         var symbol = call.Model.GetSpeculativeSymbolInfo(call.Syntax.SpanStart, expression, SpeculativeBindingOption.BindAsExpression).Symbol;
         return symbol is IMethodSymbol bound && bound.Name == rewrite.Check.Substring(rewrite.Check.LastIndexOf('.') + 1);

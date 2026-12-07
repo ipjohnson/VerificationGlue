@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using VerificationGlue;
 using VerificationGlue.Fluent;
@@ -544,6 +545,101 @@ public class FluentCheckSpecs
             flag.Should().BeNull().And.NotHaveValue().And.Be(null);
             done.Should().NotBeNull().And.HaveValue().And.BeTrue().And.Be(true);
             true.Should().BeTrue().And.Be(true);
+        }));
+    }
+
+    // Comparable values.
+
+    [VerifyTest]
+    public void The_ordering_checks_of_a_comparable_type_pass()
+    {
+        var day = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc);
+
+        DateTimeOffset.UtcNow.Should().BeGreaterThan(DateTimeOffset.MinValue);
+        TimeSpan.FromSeconds(2).Should().BeLessThan(TimeSpan.FromSeconds(3));
+        day.Should().BeGreaterThan(day.AddDays(-1)).And.BeGreaterThanOrEqualTo(day).And.BeLessThan(day.AddDays(1)).And.BeLessThanOrEqualTo(day).And.BeInRange(day, day).And.Be(day);
+        new DateOnly(2026, 12, 4).Should().BeInRange(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31));
+        new TimeOnly(9, 30).Should().BeLessThanOrEqualTo(new TimeOnly(17, 0));
+        new Guid("00000000-0000-0000-0000-000000000002").Should().BeGreaterThan(new Guid("00000000-0000-0000-0000-000000000001"));
+        new Version(1, 2).Should().BeGreaterThanOrEqualTo(new Version(1, 0)).And.NotBeNull();
+        'b'.Should().BeInRange('a', 'c');
+    }
+
+    [VerifyTest]
+    public void The_ordering_checks_of_a_nullable_comparable_type_pass()
+    {
+        DateTimeOffset? placed = new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero);
+        TimeSpan? wait = TimeSpan.FromSeconds(2);
+
+        placed.Should().BeGreaterThan(DateTimeOffset.MinValue).And.BeGreaterThanOrEqualTo(placed.Value).And.BeLessThan(DateTimeOffset.MaxValue).And.BeLessThanOrEqualTo(placed.Value).And.BeInRange(placed.Value, placed.Value).And.NotBeNull();
+        wait.Should().BeGreaterThan(TimeSpan.Zero).And.BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(2)).And.BeLessThan(TimeSpan.FromSeconds(3)).And.BeLessThanOrEqualTo(TimeSpan.FromSeconds(2)).And.BeInRange(TimeSpan.Zero, TimeSpan.FromSeconds(2));
+    }
+
+    [VerifyTest]
+    public void The_ordering_checks_of_a_comparable_type_give_the_value_and_the_relation()
+    {
+        var wait = TimeSpan.FromSeconds(2);
+        var day = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc);
+        var low = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+        var high = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
+
+        var greater = Fails(() => wait.Should().BeGreaterThan(TimeSpan.FromSeconds(2), "the queue is slow"));
+        var range = Fails(() => day.Should().BeInRange(low, high));
+
+        Assert.Equal(("wait.Should().BeGreaterThan(00:00:02)", "00:00:02", "greater than 00:00:02", "the queue is slow"), (greater.Text, greater.Actual, greater.Expected, greater.Because));
+        Assert.Equal("greater than or equal to 00:00:03", Fails(() => wait.Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(3))).Expected);
+        Assert.Equal("less than 00:00:02", Fails(() => wait.Should().BeLessThan(TimeSpan.FromSeconds(2))).Expected);
+        Assert.Equal("less than or equal to 00:00:01", Fails(() => wait.Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(1))).Expected);
+        Assert.Equal("day.Should().BeInRange(12/01/2026 00:00:00, 12/02/2026 00:00:00)", range.Text);
+        Assert.Equal(("12/04/2026 00:00:00", "between 12/01/2026 00:00:00 and 12/02/2026 00:00:00"), Values(range));
+        Assert.Empty(range.Detail);
+        Assert.Equal(("1.0", "greater than 1.2"), Values(Fails(() => new Version(1, 0).Should().BeGreaterThan(new Version(1, 2)))));
+    }
+
+    [VerifyTest]
+    public void The_ordering_checks_of_a_null_comparable_subject_fail()
+    {
+        DateTimeOffset? placed = null;
+        TimeSpan? wait = null;
+        Version? version = null;
+        var bound = new DateTimeOffset(2026, 12, 4, 0, 0, 0, TimeSpan.Zero);
+
+        var checks = new (Action Check, string Expected)[]
+        {
+            (() => placed.Should().BeGreaterThan(DateTimeOffset.MinValue), "greater than " + DateTimeOffset.MinValue.ToString(null, CultureInfo.InvariantCulture)),
+            (() => placed.Should().BeGreaterThanOrEqualTo(bound), "greater than or equal to 12/04/2026 00:00:00 +00:00"),
+            (() => placed.Should().BeLessThan(bound), "less than 12/04/2026 00:00:00 +00:00"),
+            (() => placed.Should().BeLessThanOrEqualTo(bound), "less than or equal to 12/04/2026 00:00:00 +00:00"),
+            (() => placed.Should().BeInRange(bound, bound), "between 12/04/2026 00:00:00 +00:00 and 12/04/2026 00:00:00 +00:00"),
+            (() => wait.Should().BeGreaterThan(TimeSpan.Zero), "greater than 00:00:00"),
+            (() => wait.Should().BeGreaterThanOrEqualTo(TimeSpan.Zero), "greater than or equal to 00:00:00"),
+            (() => wait.Should().BeLessThan(TimeSpan.MaxValue), "less than " + TimeSpan.MaxValue.ToString(null, CultureInfo.InvariantCulture)),
+            (() => wait.Should().BeLessThanOrEqualTo(TimeSpan.Zero), "less than or equal to 00:00:00"),
+            (() => wait.Should().BeInRange(TimeSpan.MinValue, TimeSpan.MaxValue), "between " + TimeSpan.MinValue.ToString(null, CultureInfo.InvariantCulture) + " and " + TimeSpan.MaxValue.ToString(null, CultureInfo.InvariantCulture)),
+            (() => version.Should().BeLessThan(new Version(1, 0)), "less than 1.0"),
+            (() => version.Should().BeInRange(new Version(1, 0), new Version(2, 0)), "between 1.0 and 2.0"),
+        };
+
+        foreach (var (check, expected) in checks)
+        {
+            var failure = Assert.Single(Recorded(check)).Check!;
+            Assert.Equal(("null", expected), Values(failure));
+        }
+    }
+
+    [VerifyTest]
+    public void A_passing_ordering_check_allocates_nothing()
+    {
+        Assert.Equal(0, Allocated(static () =>
+        {
+            var day = new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc);
+            DateTimeOffset? placed = new DateTimeOffset(day);
+            TimeSpan? wait = TimeSpan.FromSeconds(2);
+
+            day.Should().BeGreaterThan(DateTime.MinValue).And.BeGreaterThanOrEqualTo(day).And.BeLessThan(DateTime.MaxValue).And.BeLessThanOrEqualTo(day).And.BeInRange(day, day);
+            TimeSpan.FromSeconds(2).Should().BeLessThan(TimeSpan.FromSeconds(3));
+            placed.Should().BeGreaterThan(DateTimeOffset.MinValue).And.BeInRange(DateTimeOffset.MinValue, DateTimeOffset.MaxValue);
+            wait.Should().BeGreaterThanOrEqualTo(TimeSpan.Zero).And.BeLessThanOrEqualTo(TimeSpan.MaxValue).And.BeLessThan(TimeSpan.MaxValue);
         }));
     }
 
@@ -1138,6 +1234,10 @@ public class FluentCheckSpecs
         Assert.IsType<AsyncActionShould>(new Func<Task>(() => Task.CompletedTask).Should());
         Assert.IsType<ObjectShould<char>>('a'.Should());
         Assert.IsType<ObjectShould<DayOfWeek>>(DayOfWeek.Monday.Should());
+        Assert.IsType<ObjectShould<DateTime>>(DateTime.UnixEpoch.Should());
+        Assert.IsType<ObjectShould<TimeSpan?>>(((TimeSpan?)TimeSpan.Zero).Should());
+        Assert.IsType<ShouldResult<NumericShould<int>>>(3.Should().BeGreaterThan(2));
+        Assert.IsType<ShouldResult<ObjectShould<TimeSpan?>>>(((TimeSpan?)TimeSpan.Zero).Should().BeGreaterThanOrEqualTo(TimeSpan.Zero));
     }
 
     [VerifyTest]

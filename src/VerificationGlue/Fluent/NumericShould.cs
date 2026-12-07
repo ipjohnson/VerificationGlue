@@ -355,15 +355,7 @@ internal static class Numbers
             return;
         }
 
-        var (name, words) = relation switch
-        {
-            Relation.GreaterThan => ("BeGreaterThan", "greater than "),
-            Relation.GreaterThanOrEqualTo => ("BeGreaterThanOrEqualTo", "greater than or equal to "),
-            Relation.LessThan => ("BeLessThan", "less than "),
-            _ => ("BeLessThanOrEqualTo", "less than or equal to "),
-        };
-        var shown = FluentFailure.Value(bound);
-        FluentFailure.Fail(site, name + "(" + shown + ")", FluentFailure.Value(actual), words + shown, because, becauseArgs);
+        Comparables.FailCompare(site, FluentFailure.Value(actual), relation, FluentFailure.Value(bound), because, becauseArgs);
     }
 
     public static void InRange<T>(ShouldSite site, T? actual, T minimum, T maximum, string because, object[] becauseArgs)
@@ -374,9 +366,7 @@ internal static class Numbers
             return;
         }
 
-        var low = FluentFailure.Value(minimum);
-        var high = FluentFailure.Value(maximum);
-        FluentFailure.Fail(site, "BeInRange(" + low + ", " + high + ")", FluentFailure.Value(actual), "between " + low + " and " + high, because, becauseArgs);
+        Comparables.FailInRange(site, FluentFailure.Value(actual), FluentFailure.Value(minimum), FluentFailure.Value(maximum), because, becauseArgs);
     }
 
     public static void Sign<T>(ShouldSite site, T? actual, bool positive, string because, object[] becauseArgs)

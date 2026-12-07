@@ -50,7 +50,7 @@ public class NoCounterpartTests
     {
         #region fluentassertions-dates-after
         ((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
-        (_order.PlacedAt > Placed.AddDays(-1)).Should().BeTrue();
+        _order.PlacedAt.Should().BeGreaterThan(Placed.AddDays(-1));
         #endregion
     }
 

@@ -91,6 +91,12 @@ public class ShouldlyRewriteComparisonSpecs
         new("var total = 0;", "total.ShouldBeNegative();"),
         new("double ratio = double.NaN;", "ratio.ShouldBeNegative();", Stricter: true),
         new("double ratio = double.NaN;", "ratio.ShouldBePositive();"),
+        new("var placed = new DateTime(2026, 12, 4);", "placed.ShouldBeGreaterThan(placed);"),
+        new("var placed = new DateTime(2026, 12, 4);", "placed.ShouldBeGreaterThanOrEqualTo(placed);"),
+        new("var placed = new DateTime(2026, 12, 4);", "placed.ShouldBeInRange(placed.AddDays(1), placed.AddDays(2));"),
+        new("var wait = TimeSpan.FromSeconds(2);", "wait.ShouldBeLessThan(wait);"),
+        new("var wait = TimeSpan.FromSeconds(2);", "wait.ShouldBeLessThanOrEqualTo(TimeSpan.FromSeconds(1));"),
+        new("var version = new Version(1, 2);", "version.ShouldBeGreaterThan(new Version(1, 2));"),
 
         new("double tax = 4.004;", "tax.ShouldBe(4.0, 0.01);"),
         new("double tax = 4.004;", "tax.ShouldBe(4.0, 0.001);"),

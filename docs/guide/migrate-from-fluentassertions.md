@@ -164,7 +164,7 @@ These FluentAssertions calls have no fluent check. Each row gives the form to wr
 | `BeEquivalentTo` and `NotBeEquivalentTo` on an object or a collection | `VerifyEquivalent(actual, expected)` | [Equivalence](#equivalence) |
 | `AllSatisfy`, `Match`, `Satisfy` | A fluent check in a `foreach`, or a fluent check of the value the predicate tests | [Predicates](#predicates) |
 | `new AssertionScope()` | `VerifyScope.Begin()`, with the same fluent checks inside | [Several checks at once](#several-checks-at-once) |
-| `BeCloseTo`, `BeAfter`, `BeBefore` and the other date and time checks | `Should().BeTrue()` on a comparison of the difference and `Duration()` | [Dates and times](#dates-and-times) |
+| `BeCloseTo` and the other date and time checks, except the four that compare order | `Should().BeTrue()` on a comparison of the difference and `Duration()` | [Dates and times](#dates-and-times) |
 | `BeEquivalentTo`, `StartWithEquivalentOf` and the other string checks that ignore case | `Should().BeTrue()` on a comparison with `StringComparison.OrdinalIgnoreCase` | [Strings without case](#strings-without-case) |
 | `BeInAscendingOrder` and the other order checks | `items.SequenceEqual(items.Order()).Should().BeTrue()` | |
 | `Monitor` and `Raise` | `MonitorEvent` | [Observe events](observe-events.md) |
@@ -247,6 +247,8 @@ Inside a `VerifyScope` a failed fluent check records its failure and the test go
 
 ### Dates and times
 
+`BeAfter`, `BeBefore`, `BeOnOrAfter` and `BeOnOrBefore` become `BeGreaterThan`, `BeLessThan`, `BeGreaterThanOrEqualTo` and `BeLessThanOrEqualTo`. `BeCloseTo` has no fluent check, so it becomes a comparison of the difference:
+
 <!-- snippet: fluentassertions-dates-before -->
 <a id='snippet-fluentassertions-dates-before'></a>
 ```cs
@@ -260,7 +262,7 @@ _order.PlacedAt.Should().BeAfter(Placed.AddDays(-1));
 <a id='snippet-fluentassertions-dates-after'></a>
 ```cs
 ((_order.PlacedAt - Placed).Duration() <= TimeSpan.FromSeconds(1)).Should().BeTrue();
-(_order.PlacedAt > Placed.AddDays(-1)).Should().BeTrue();
+_order.PlacedAt.Should().BeGreaterThan(Placed.AddDays(-1));
 ```
 <sup><a href='/samples/MigrateFromFluentAssertions/After/NoCounterpartTests.cs#L51-L54' title='Snippet source file'>snippet source</a> | <a href='#snippet-fluentassertions-dates-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
