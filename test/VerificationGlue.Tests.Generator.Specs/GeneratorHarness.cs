@@ -57,10 +57,14 @@ internal static class GeneratorHarness
 
     /// <summary>A driver for <paramref name="generators"/> with the project directory set.</summary>
     public static GeneratorDriver Driver(params IIncrementalGenerator[] generators) =>
+        Driver(new Dictionary<string, string>(), generators);
+
+    /// <summary>A driver for <paramref name="generators"/> with the project directory and the build properties in <paramref name="properties"/> set.</summary>
+    public static GeneratorDriver Driver(IReadOnlyDictionary<string, string> properties, params IIncrementalGenerator[] generators) =>
         CSharpGeneratorDriver.Create(
             generators.Select(generator => generator.AsSourceGenerator()),
             parseOptions: ParseOptions,
-            optionsProvider: new Options());
+            optionsProvider: new Options(properties));
 
     private static string FindRoot()
     {
@@ -75,22 +79,25 @@ internal static class GeneratorHarness
         throw new InvalidOperationException($"No VerificationGlue.slnx above {AppContext.BaseDirectory}.");
     }
 
-    /// <summary>The project directory.</summary>
-    private sealed class Options : AnalyzerConfigOptionsProvider
+    /// <summary>The project directory and the build properties, each named without <c>build_property.</c>.</summary>
+    private sealed class Options(IReadOnlyDictionary<string, string> properties) : AnalyzerConfigOptionsProvider
     {
-        public override AnalyzerConfigOptions GlobalOptions { get; } = Values.Instance;
+        private readonly Values _values = new(properties);
 
-        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => Values.Instance;
+        public override AnalyzerConfigOptions GlobalOptions => _values;
 
-        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => Values.Instance;
+        public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => _values;
 
-        private sealed class Values : AnalyzerConfigOptions
+        public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => _values;
+
+        private sealed class Values(IReadOnlyDictionary<string, string> properties) : AnalyzerConfigOptions
         {
-            public static readonly Values Instance = new();
-
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                value = key == "build_property.ProjectDir" ? "/repo/Tests/" : null;
+                const string Prefix = "build_property.";
+                value = key == "build_property.ProjectDir" ? "/repo/Tests/"
+                    : key.StartsWith(Prefix, StringComparison.Ordinal) && properties.TryGetValue(key.Substring(Prefix.Length), out var property) ? property
+                    : null;
                 return value is not null;
             }
         }

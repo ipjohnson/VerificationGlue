@@ -9,6 +9,11 @@
     <IsTestProject Condition="'$(IsTestProject)' == ''">true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <!--
+      How the test generator writes each test class: Descriptors, the default, or Compact, which
+      docs/design/tests.md "Compact registration" describes.
+    -->
+    <CompilerVisibleProperty Include="VerificationGlueRegistration" />
     <TestingPlatformBuilderHook Include="4F1A3E0B-6C2D-4B6E-9D47-5A1F0C8E2B91">
       <DisplayName>VerificationGlue.Tests</DisplayName>
       <TypeFullName>VerificationGlue.Tests.TestingPlatformBuilderHook</TypeFullName>

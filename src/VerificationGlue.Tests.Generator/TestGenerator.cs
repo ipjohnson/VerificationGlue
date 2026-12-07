@@ -27,6 +27,15 @@ public sealed class TestGenerator : IIncrementalGenerator
     /// <summary>The preprocessor symbol that turns the generated JSON writers off.</summary>
     public const string NoValueWritersSymbol = "VERIFICATIONGLUE_NO_VALUE_WRITERS";
 
+    /// <summary>
+    /// The build property <c>VerificationGlueRegistration</c>: <see cref="CompactRegistration"/> writes the compact
+    /// shape for each class that <see cref="TestEmitter.CanEmitCompact"/> accepts. Any other value, or none, writes
+    /// a <c>TestDescriptor</c> for each test.
+    /// </summary>
+    public const string RegistrationProperty = "build_property.VerificationGlueRegistration";
+
+    public const string CompactRegistration = "Compact";
+
     private const string VerificationGlueAssembly = "VerificationGlue";
     private const string InformationalVersionAttribute = "System.Reflection.AssemblyInformationalVersionAttribute";
 
@@ -78,8 +87,13 @@ public sealed class TestGenerator : IIncrementalGenerator
                 .Select(group => new TestClassFile(group.First().Class, group.Select(entry => entry.Method).ToArray())))
             .WithTrackingName(ClassesStep);
 
-        context.RegisterSourceOutput(classes, static (output, file) =>
-            output.AddSource(TestEmitter.HintName(file.Class), TestEmitter.Emit(file)));
+        var compact = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
+            options.GlobalOptions.TryGetValue(RegistrationProperty, out var value) &&
+            string.Equals(value.Trim(), CompactRegistration, System.StringComparison.OrdinalIgnoreCase));
+        context.RegisterSourceOutput(classes.Combine(compact), static (output, pair) =>
+            output.AddSource(
+                TestEmitter.HintName(pair.Left.Class),
+                pair.Right && TestEmitter.CanEmitCompact(pair.Left) ? TestEmitter.EmitCompact(pair.Left) : TestEmitter.Emit(pair.Left)));
 
         context.RegisterSourceOutput(classes, static (output, file) =>
         {

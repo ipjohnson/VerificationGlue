@@ -60,6 +60,15 @@ internal static class KnownTypes
     public static readonly ITypeDefinition SkipConditionLevel = TypeDefinition.Get(TypeDefinitionEnum.EnumDefinition, "VerificationGlue.Tests", "SkipConditionLevel");
     public static readonly ITypeDefinition TestRegistry = TypeDefinition.Get("VerificationGlue.Tests", "TestRegistry");
     public static readonly ITypeDefinition TestDescriptor = TypeDefinition.Get("VerificationGlue.Tests", "TestDescriptor");
+    public static readonly ITypeDefinition TestClassInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestClassInfo");
+    public static readonly ITypeDefinition TestMethodInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestMethodInfo");
+    public static readonly ITypeDefinition TestParameterInfo = TypeDefinition.Get("VerificationGlue.Tests", "TestParameterInfo");
+    public static readonly ITypeDefinition TestParameterFlags = TypeDefinition.Get(TypeDefinitionEnum.EnumDefinition, "VerificationGlue.Tests", "TestParameterFlags");
+    public static readonly ITypeDefinition TestReturn = TypeDefinition.Get(TypeDefinitionEnum.EnumDefinition, "VerificationGlue.Tests", "TestReturn");
+    public static readonly ITypeDefinition TestSettings = TypeDefinition.Get("VerificationGlue.Tests", "TestSettings");
+    public static readonly ITypeDefinition TestSchedule = TypeDefinition.Get("VerificationGlue.Tests", "TestSchedule");
+    public static readonly ITypeDefinition TestAttempts = TypeDefinition.Get("VerificationGlue.Tests", "TestAttempts");
+    public static readonly ITypeDefinition TestClassHooks = TypeDefinition.Get("VerificationGlue.Tests", "TestClassHooks");
     public static readonly ITypeDefinition TestLease = TypeDefinition.Get("VerificationGlue.Tests", "TestLease");
     public static readonly ITypeDefinition TestContainerBinding = TypeDefinition.Get("VerificationGlue.Tests", "TestContainerBinding");
     public static readonly ITypeDefinition TestRuntime = TypeDefinition.Get("VerificationGlue.Tests", "TestRuntime");

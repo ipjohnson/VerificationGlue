@@ -127,7 +127,7 @@ Points to note:
 
 Attribute factories in the sketch are invoked lazily inside the owning test or scope failure boundary, never during module registration; parameter attributes follow the same rule. Constructor failures produce an attributed test or scope result and do not terminate discovery for unrelated tests. UID spelling above is illustrative; the canonical identity encoding is defined by the rules below.
 
-"Compact registration" below replaces this shape. Until Phase 5 ships, the generator writes the shape above.
+"Compact registration" below replaces this shape. Until Phase 5 ships, the generator writes the shape above unless the build sets `VerificationGlueRegistration` to `Compact`.
 
 ## Compact registration
 
@@ -626,7 +626,7 @@ When done, a test project compiles one `case` and one object creation for each t
 Needs: Phases 1 to 4.
 
 - [x] `TestClassInfo`, `TestMethodInfo`, `TestParameterInfo`, `TestSettings`, `TestSchedule`, `TestAttempts`, `TestRowInfo`, `TestClassRowInfo`, `TestClassHooks` and `TestRegistry.AddClass`, with the runtime that builds each `TestDescriptor` from them. The old shape keeps working. `test/VerificationGlue.Tests.Generator.Specs/CompactRegistrationSpecs.cs` registers classes by hand. The internal attempt rules moved from `TestAttempts` to `AttemptResults` to free the name.
-- [ ] The compact emitter behind `VerificationGlueRegistration=Compact`, and the spec that compares every descriptor field and every fixture outcome with the old shape. This step covers tests without rows and the settings of `TestSettings`, `TestSchedule` and `TestAttempts`.
+- [x] The compact emitter behind `VerificationGlueRegistration=Compact`, and the spec that compares every descriptor field and every outcome with the old shape. This step covers tests without rows and the settings of `TestSettings`, `TestSchedule` and `TestAttempts`. `TestEmitter.CanEmitCompact` sends a class with any feature of a later step to the old shape. Class and method attributes use the `ClassAttributes` and `MethodAttributes` hooks already, because every test has `[VerifyTest]`. `test/VerificationGlue.Tests.Generator.Specs/CompactEmitterSpecs.cs` compares the shapes on its own test classes. It does not build `test/VerificationGlue.Tests.Fixture` with each shape yet.
 - [ ] Rows, `[Values]`, class rows, generic methods and inherited tests.
 - [ ] Mocks, fakes, constructed parameters, containers, skip conditions, data sources, name formatters, `WriteState`, user attributes, and the copied using directives for types that another generator writes.
 - [ ] The shape sweep, and the `test/ColdBuild` configuration with its budget.

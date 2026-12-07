@@ -998,7 +998,7 @@ internal static class TestDiscovery
             span?.Path ?? "",
             (span?.StartLinePosition.Line ?? -1) + 1,
             method.IsStatic,
-            method.ReturnsVoid ? ReturnKind.Void : ReturnKind.Awaitable,
+            Return(method),
             method.ReturnsVoid ? "System.Void" : TypeName(method.ReturnType),
             parameters,
             AttributeMaterializer.Materialize(method.GetAttributes().Where(attribute => !RowReader.IsRow(attribute)).ToImmutableArray(), compilation, fromSyntax),
@@ -1027,6 +1027,16 @@ internal static class TestDiscovery
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }
+
+    private static ReturnKind Return(IMethodSymbol method) =>
+        method.ReturnsVoid ? ReturnKind.Void : method.ReturnType.OriginalDefinition.ToDisplayString() switch
+        {
+            "System.Threading.Tasks.Task" => ReturnKind.Task,
+            "System.Threading.Tasks.Task<TResult>" => ReturnKind.TaskOfT,
+            "System.Threading.Tasks.ValueTask" => ReturnKind.ValueTask,
+            "System.Threading.Tasks.ValueTask<TResult>" => ReturnKind.ValueTaskOfT,
+            _ => ReturnKind.Awaitable,
+        };
 
     /// <summary>True when <c>[OwnProcess]</c> is on <paramref name="method"/>, on <paramref name="type"/> or on a base class that <paramref name="type"/> inherits it from.</summary>
     public static bool OwnProcess(IMethodSymbol method, INamedTypeSymbol type) =>

@@ -114,8 +114,22 @@ internal static class Registrations
     public static System.Reflection.Assembly Assembly(string source, IReadOnlyList<IIncrementalGenerator> generators) =>
         Compile([("/repo/Tests/OrderTests.cs", source)], [.. generators], [], []);
 
+    /// <summary>
+    /// The assembly compiled from <paramref name="sources"/> with the test generator and the build properties in
+    /// <paramref name="properties"/>, loaded and not run.
+    /// </summary>
+    public static System.Reflection.Assembly Assembly(IEnumerable<(string Path, string Text)> sources, IReadOnlyDictionary<string, string> properties) =>
+        Compile(sources, [new TestGenerator()], [], [], properties);
+
     /// <summary>The registered tests of a loaded <paramref name="assembly"/> by ID, each as a function that runs it and returns its failures.</summary>
     public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(System.Reflection.Assembly assembly) => Tests(assembly);
+
+    /// <summary>The registered tests of a loaded <paramref name="assembly"/> by ID, each as a function that runs it and returns its failures and its output.</summary>
+    public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>> LoadOutcomes(System.Reflection.Assembly assembly) =>
+        Outcomes(assembly);
+
+    /// <summary>The <c>TestDescriptor</c> of each registered test of a loaded <paramref name="assembly"/>, after discovery, in registration order.</summary>
+    public static object[] Descriptors(System.Reflection.Assembly assembly) => Expand(assembly);
 
     /// <summary>The ID and display name of each emitted test, in registration order.</summary>
     public static (string Uid, string DisplayName)[] Names(string source)
@@ -204,10 +218,11 @@ internal static class Registrations
         IEnumerable<(string Path, string Text)> sources,
         IIncrementalGenerator[] generators,
         IReadOnlyList<Library> libraries,
-        IReadOnlyList<MetadataReference> references)
+        IReadOnlyList<MetadataReference> references,
+        IReadOnlyDictionary<string, string>? properties = null)
     {
         var input = GeneratorHarness.Compilation(sources, [.. libraries.Select(library => library.Reference), .. references]);
-        GeneratorHarness.Driver(generators)
+        GeneratorHarness.Driver(properties ?? new Dictionary<string, string>(), generators)
             .RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics, CancellationToken.None);
         Assert.Empty(diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
 
