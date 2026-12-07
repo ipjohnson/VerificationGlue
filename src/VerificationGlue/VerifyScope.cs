@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -57,10 +58,13 @@ public sealed class VerifyScope : IDisposable
     public static VerifyScope Begin() => Open(recordsFluent: true);
 
     /// <summary>
-    /// Opens the scope of one test attempt for <c>VerificationGlue.Tests</c>. A failed fluent check
-    /// throws through it instead of recording, so a test stops at its first failed fluent check.
+    /// Opens the scope that a runner holds for one test attempt and makes it current. It records the
+    /// failures of <c>CheckEquivalent</c> and <c>CheckSnapshot</c>. A failed fluent check throws through it,
+    /// so a test stops at its first failed fluent check unless the test opens a scope with <see cref="Begin"/>.
     /// </summary>
-    internal static VerifyScope BeginForTest() => Open(recordsFluent: false);
+    /// <returns>The scope. Dispose it to report its failures.</returns>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static VerifyScope BeginForRunner() => Open(recordsFluent: false);
 
     private static VerifyScope Open(bool recordsFluent)
     {
@@ -124,7 +128,7 @@ public sealed class VerifyScope : IDisposable
     /// <summary>
     /// Records <paramref name="failure"/> in the current scope, or throws it when no scope is open,
     /// so a failure is never lost. A <paramref name="fluent"/> failure also throws when the current
-    /// scope is the one <c>VerificationGlue.Tests</c> opened.
+    /// scope was opened with <see cref="BeginForRunner"/>.
     /// </summary>
     internal static void Report(VerifyException failure, bool fluent = false)
     {

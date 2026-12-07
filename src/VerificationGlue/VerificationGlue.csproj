@@ -14,7 +14,6 @@
     <None Include="buildTransitive/VerificationGlue.props" Pack="true" PackagePath="buildTransitive/" />
     <None Include="buildTransitive/VerificationGlue.targets" Pack="true" PackagePath="buildTransitive/" />
     <InternalsVisibleTo Include="VerificationGlue.Specs" />
-    <InternalsVisibleTo Include="VerificationGlue.Tests" />
     <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
 </Project>
