@@ -1,6 +1,6 @@
 # Check values with Should()
 
-At the end of this page you can write fluent checks with `Should()` for values, nulls, numbers, strings, collections, dictionaries, types and exceptions, and read the failure each one gives. A failure shows the actual value, the expected value, the check's text, its file and its line.
+At the end of this page you can write fluent checks with `Should()` for values, nulls, numbers, dates, strings, collections, dictionaries, types and exceptions, and read the failure each one gives. A failure shows the actual value, the expected value, the check's text, its file and its line.
 
 The checks take the names of FluentAssertions: `Should()`, the check methods, their `because` and `becauseArgs` parameters, `And` and `Which`. No code is generated for a check. `Should()` takes the subject's source text, file and line from the compiler, so a failure has them under every test framework and under Native AOT.
 
@@ -109,12 +109,15 @@ detail    differs by 0.005
 | `int`, `long`, `short`, `byte`, `sbyte`, `ushort`, `uint`, `ulong`, `float`, `double`, `decimal` and each as nullable | `Be`, `NotBe`, `BeGreaterThan`, `BeGreaterThanOrEqualTo`, `BeLessThan`, `BeLessThanOrEqualTo`, `BeInRange`, `BePositive`, `BeNegative` |
 | `float`, `double`, `decimal` and each as nullable | `BeApproximately(expected, precision)` |
 | A nullable number | `BeNull`, `NotBeNull`, `HaveValue`, `NotHaveValue` |
+| A type that implements `IComparable<T>`, such as `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly`, `TimeOnly`, `Guid` or `Version`, and each value type as nullable | The calls for any type, and `BeGreaterThan`, `BeGreaterThanOrEqualTo`, `BeLessThan`, `BeLessThanOrEqualTo`, `BeInRange` |
 | `string` | `Be`, `NotBe`, `BeNull`, `NotBeNull`, `BeEmpty`, `NotBeEmpty`, `BeNullOrEmpty`, `NotBeNullOrEmpty`, `BeNullOrWhiteSpace`, `NotBeNullOrWhiteSpace`, `StartWith`, `EndWith`, `Contain`, `NotContain`, `HaveLength` |
 | `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain`, `NotContain`, `ContainSingle`, `Equal`, `BeNull`, `NotBeNull` |
 | `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls, and `ContainKey`, `NotContainKey` |
 | `Action` | `Throw<T>`, `ThrowExactly<T>`, `NotThrow` |
 | `Func<Task>` | `ThrowAsync<T>`, `ThrowExactlyAsync<T>`, `NotThrowAsync` |
 | The result of a `Throw` call | `WithMessage`, `WithInnerException<T>`, `Which` |
+
+The ordering checks of a comparable type compare with `CompareTo`, and fail on a null subject. A failure shows the value and the relation as for a number, such as `between 12/01/2026 00:00:00 and 12/02/2026 00:00:00`. `BeCloseTo` and the other date checks do not exist yet.
 
 A subject whose static type is a collection type not in the table, such as `HashSet<T>`, `IOrderedEnumerable<T>` or your own collection, gets the collection calls. A dictionary type not in the table, such as `SortedDictionary<TKey, TValue>`, gets the dictionary calls. A collection does not get the calls for any type, so write `((object)items).Should().BeSameAs(other)` to compare references.
 

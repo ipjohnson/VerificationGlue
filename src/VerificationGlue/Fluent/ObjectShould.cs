@@ -4,6 +4,10 @@ namespace VerificationGlue.Fluent;
 
 /// <summary>The checks of a value of any type, which <c>Should()</c> returns when no other family fits.</summary>
 /// <typeparam name="T">The static type of the subject.</typeparam>
+/// <remarks>
+/// A type that implements <see cref="System.IComparable{T}"/>, such as <see cref="System.DateTime"/> or
+/// <see cref="System.TimeSpan"/>, and its nullable form also get the ordering checks of <see cref="ComparableShouldExtensions"/>.
+/// </remarks>
 public readonly struct ObjectShould<T>
 {
     private readonly ShouldSite _site;
@@ -16,6 +20,8 @@ public readonly struct ObjectShould<T>
 
     /// <summary>The value the checks look at.</summary>
     public T Subject { get; }
+
+    internal ShouldSite Site => _site;
 
     /// <summary>Checks that the subject equals <paramref name="expected"/> by <see cref="EqualityComparer{T}.Default"/>.</summary>
     /// <param name="expected">The value the subject must equal.</param>

@@ -3,7 +3,7 @@ namespace FluentAssertionsComparison.Cases;
 [Area("The checks a static type gets", 12)]
 public static class Binding
 {
-    [Case("An enum, a char and a DateTime get the checks of any value")]
+    [Case("An enum, a char and a DateTime get Be, NotBe and BeNull")]
     public static void Other_value_types(Observations observe)
     {
         var day = DayOfWeek.Monday;
@@ -17,6 +17,26 @@ public static class Binding
         observe.Check("start.Should().Be(start.AddTicks(1))", () => start.Should().Be(start.AddTicks(1)));
         observe.Check("none.Should().BeNull()", () => none.Should().BeNull());
         observe.Check("none.Should().Be(null)", () => none.Should().Be(null));
+    }
+
+    [Case("A TimeSpan, a nullable TimeSpan and a Version get the ordering checks")]
+    public static void Comparable_types(Observations observe)
+    {
+        var wait = TimeSpan.FromSeconds(2);
+        TimeSpan? none = null;
+        var version = new Version(1, 2);
+
+        observe.Check("wait.Should().BeGreaterThan(TimeSpan.FromSeconds(1))", () => wait.Should().BeGreaterThan(TimeSpan.FromSeconds(1)));
+        observe.Check("wait.Should().BeGreaterThan(TimeSpan.FromSeconds(2))", () => wait.Should().BeGreaterThan(TimeSpan.FromSeconds(2)));
+        observe.Check("wait.Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(2))", () => wait.Should().BeGreaterThanOrEqualTo(TimeSpan.FromSeconds(2)));
+        observe.Check("wait.Should().BeLessThan(TimeSpan.FromSeconds(3))", () => wait.Should().BeLessThan(TimeSpan.FromSeconds(3)));
+        observe.Check("wait.Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(1))", () => wait.Should().BeLessThanOrEqualTo(TimeSpan.FromSeconds(1)));
+        observe.Check("none.Should().BeGreaterThan(TimeSpan.Zero)", () => none.Should().BeGreaterThan(TimeSpan.Zero));
+        observe.Check("none.Should().BeLessThan(TimeSpan.Zero)", () => none.Should().BeLessThan(TimeSpan.Zero));
+        observe.Check("version.Should().BeGreaterThan(new Version(1, 0))", () => version.Should().BeGreaterThan(new Version(1, 0)));
+        observe.Check("version.Should().BeLessThanOrEqualTo(new Version(1, 1))", () => version.Should().BeLessThanOrEqualTo(new Version(1, 1)));
+        observe.Check("version.Should().BeInRange(new Version(1, 0), new Version(2, 0))", () => version.Should().BeInRange(new Version(1, 0), new Version(2, 0)));
+        observe.Check("version.Should().BeInRange(new Version(2, 0), new Version(3, 0))", () => version.Should().BeInRange(new Version(2, 0), new Version(3, 0)));
     }
 
     [Case("A string as a sequence of char")]

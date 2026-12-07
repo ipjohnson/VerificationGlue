@@ -52,6 +52,9 @@ public class ShouldlyCodeFixSpecs
     [Row("var total = 40; total.ShouldBeLessThan(41);", "var total = 40; total.Should().BeLessThan(41);")]
     [Row("var total = 40; total.ShouldBeLessThanOrEqualTo(40);", "var total = 40; total.Should().BeLessThanOrEqualTo(40);")]
     [Row("var total = 40; total.ShouldBeInRange(1, 100);", "var total = 40; total.Should().BeInRange(1, 100);")]
+    [Row("var placed = DateTime.Now; placed.ShouldBeGreaterThan(DateTime.MinValue);", "var placed = DateTime.Now; placed.Should().BeGreaterThan(DateTime.MinValue);")]
+    [Row("var placed = DateTime.Now; placed.ShouldBeInRange(DateTime.MinValue, DateTime.MaxValue);", "var placed = DateTime.Now; placed.Should().BeInRange(DateTime.MinValue, DateTime.MaxValue);")]
+    [Row("var wait = TimeSpan.Zero; wait.ShouldBeLessThanOrEqualTo(TimeSpan.Zero);", "var wait = TimeSpan.Zero; wait.Should().BeLessThanOrEqualTo(TimeSpan.Zero);")]
     [Row("var total = 40; total.ShouldBePositive();", "var total = 40; total.Should().BePositive();")]
     [Row("var total = -1; total.ShouldBeNegative();", "var total = -1; total.Should().BeNegative();")]
     [Row("var line = new Line(\"A\", 1); line.ShouldBeSameAs(line);", "var line = new Line(\"A\", 1); line.Should().BeSameAs(line);")]
@@ -125,7 +128,7 @@ public class ShouldlyCodeFixSpecs
     [Row("var index = new Dictionary<string, int> { [\"a\"] = 1 }; index.ShouldBe(new Dictionary<string, int> { [\"a\"] = 1 });")]
     [Row("int? maybe = 1; var value = maybe.ShouldNotBeNull();")]
     [Row("var total = 40; total.ShouldBeGreaterThan(1, Comparer<int>.Default);")]
-    [Row("var placed = DateTime.Now; placed.ShouldBeGreaterThan(DateTime.MinValue);")]
+    [Row("var placed = DateTime.Now; placed.ShouldBeGreaterThan(DateTime.MinValue, Comparer<DateTime>.Default);")]
     [Row("var total = 3; total.ShouldBeOneOf(3, 4);")]
     [Row("var shipping = \"express\"; shipping.ShouldMatch(\"^ex\");")]
     [Row("var shipping = \"express\"; shipping.ShouldNotStartWith(\"x\");")]
@@ -201,6 +204,45 @@ public class ShouldlyCodeFixSpecs
                     var total = 40;
                     total.Should().Be(40);
                     Throws<InvalidOperationException>(() => Thrower.Fail());
+                }
+            }
+            """ + Types,
+            fixedSource);
+    }
+
+    [VerifyTest]
+    public async Task The_fix_writes_a_comparison_of_a_DateTime_in_a_file_without_the_fluent_using(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using System;
+            using System.Threading.Tasks;
+            using Shouldly;
+
+            static class Tests
+            {
+                static void M()
+                {
+                    var placed = DateTime.Now;
+                    placed.ShouldBeGreaterThan(DateTime.MinValue);
+                }
+            }
+            """;
+
+        var fixedSource = await ShouldlyFix.FixAll(before + Types, cancellationToken);
+
+        Assert.Equal(
+            """
+            using System;
+            using System.Threading.Tasks;
+            using Shouldly;
+            using VerificationGlue.Fluent;
+
+            static class Tests
+            {
+                static void M()
+                {
+                    var placed = DateTime.Now;
+                    placed.Should().BeGreaterThan(DateTime.MinValue);
                 }
             }
             """ + Types,
