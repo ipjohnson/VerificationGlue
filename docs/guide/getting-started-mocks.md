@@ -2,7 +2,7 @@
 
 At the end of this page you can create a mock with `Mock.Of<T>()`, set up its members and check its calls in xunit, NUnit, MSTest or TUnit. You can also pass mocks to test parameters marked `[Mock]` in each of those frameworks.
 
-The mocks are generated at build time, so they work under Native AOT and trimming. The package is a preview, released as 0.x.
+The mocks are generated at build time, so they work under Native AOT and trimming.
 
 ## Install
 

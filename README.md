@@ -73,7 +73,7 @@ public partial class OrderTests
 
 Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package includes both and runs on Microsoft.Testing.Platform.
 
-> **Preview packages:** all seven packages are previews. VerificationGlue.Tests builds against MTP 2.5.3 from nuget.org and needs the runner setting in its [setup guide](docs/guide/getting-started-tests.md).
+> **Test runner:** VerificationGlue.Tests builds against MTP 2.5.3 from nuget.org and needs the runner setting in its [setup guide](docs/guide/getting-started-tests.md).
 
 ## Bring your existing tests
 

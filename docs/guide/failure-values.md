@@ -74,4 +74,4 @@ A failure shows the subject of the check and nothing else from the condition. `o
 
 ## Earlier versions
 
-Earlier versions had `Verify(condition)` and `Check(condition)`. The generator wrote a copy of each method marked `[Verify]`, and that copy listed the value of each part of a failed condition. The copy cost build time for each check, so it was removed with `Verify(bool)` and `Check(bool)`. Each of them becomes a fluent check, as the [release notes](../releasing.md#notes-for-the-next-release) show.
+Earlier versions had `Verify(condition)` and `Check(condition)`. The generator wrote a copy of each method marked `[Verify]`, and that copy listed the value of each part of a failed condition. The copy cost build time for each check, so it was removed with `Verify(bool)` and `Check(bool)`. Each of them becomes a fluent check, as the [release notes of 0.9.0-preview.1](https://github.com/ipjohnson/VerificationGlue/releases/tag/v0.9.0-preview.1) show.

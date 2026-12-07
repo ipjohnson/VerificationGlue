@@ -63,11 +63,11 @@ The app needs no change for its tests. It does not declare `public partial class
 
 The packages support an app and a test project that target `net10.0` or `net8.0`. Build either one with the .NET 10 SDK, version 10.0.403 or a later patch. On `net8.0` the test project runs on the .NET 8 runtime and uses TestHost 8.0. The .NET 8 SDK cannot build it, for the reasons [Install VerificationGlue.Tests](getting-started-tests.md#install) gives.
 
-Add both packages to the test project. They are previews:
+Add both packages to the test project:
 
 ```sh
-dotnet add package VerificationGlue.Tests --prerelease
-dotnet add package VerificationGlue.Tests.AspNetCore --prerelease
+dotnet add package VerificationGlue.Tests
+dotnet add package VerificationGlue.Tests.AspNetCore
 ```
 
 The two packages must have the same version. `VerificationGlue.Tests` adds its build files only to a project that references it, so the test project needs both references. `VerificationGlue.Tests` needs the test runner in `global.json`. [Install VerificationGlue.Tests](getting-started-tests.md#install) shows the `global.json` line.
