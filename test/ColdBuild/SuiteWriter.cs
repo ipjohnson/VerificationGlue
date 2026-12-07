@@ -80,7 +80,9 @@ public sealed record SuiteTemplate(
         }
 
         var files = Path.Combine(folder, "Files");
-        return new(
+        string[] Arguments(string file, params string[] placeholders) =>
+            File.Exists(Path.Combine(folder, file)) ? Lines(Read(file, placeholders)).Select(line => line.Trim()).ToArray() : [];
+        return new SuiteTemplate(
             name,
             Read("Project.csproj"),
             Read("Class.cs", "Namespace", "Class", "Tests"),
@@ -90,8 +92,36 @@ public sealed record SuiteTemplate(
             Read("Failing.cs", "Setup"),
             Directory.Exists(files)
                 ? Directory.GetFiles(files).Order(StringComparer.Ordinal).Select(file => (Path.GetFileName(file), ReadText(file))).ToArray()
-                : []);
+                : [])
+        {
+            ListTests = Arguments(ListTestsFile),
+            OneTest = Arguments(OneTestFile, "Test"),
+        };
     }
+
+    public const string ListTestsFile = "ListTests.txt";
+
+    public const string OneTestFile = "OneTest.txt";
+
+    /// <summary>
+    /// The arguments of the test executable that list its tests, one to a line of <see cref="ListTestsFile"/>. Empty for
+    /// the plain library, which has no executable.
+    /// </summary>
+    public IReadOnlyList<string> ListTests { get; init; } = [];
+
+    /// <summary>
+    /// The arguments of the test executable that run one test, one to a line of <see cref="OneTestFile"/>, with
+    /// <c>$Namespace$</c>, <c>$Class$</c> and <c>$Test$</c>. Empty for the plain library, which has no executable.
+    /// </summary>
+    public IReadOnlyList<string> OneTest { get; init; } = [];
+
+    /// <summary>The arguments of <see cref="OneTest"/> for test <paramref name="test"/> of project <paramref name="name"/>.</summary>
+    public IReadOnlyList<string> OneTestArguments(string name, int test) =>
+        OneTest.Select(argument => SuiteWriter.Fill(
+            argument,
+            ("Namespace", name),
+            ("Class", $"OrderTests{test / SuiteSize.TestsPerClass}"),
+            ("Test", $"Test{test}"))).ToArray();
 
     internal static string ReadText(string path) => File.ReadAllText(path).Replace("\r\n", "\n", StringComparison.Ordinal);
 
@@ -102,6 +132,12 @@ public sealed record SuiteTemplate(
 public sealed record SuiteProject(string Suite, SuiteProjectKind Kind, string Name, string ProjectFile, int Tests, FailingCheck? Check)
 {
     public string Directory => Path.GetDirectoryName(ProjectFile)!;
+
+    /// <summary>The assembly of a Release build under the JIT.</summary>
+    public string Assembly => Path.Combine(Directory, "bin", "Release", "net10.0", Name + ".dll");
+
+    /// <summary>The app host of a Release build under the JIT, which a test project has and the plain library does not.</summary>
+    public string Host => Path.Combine(Directory, "bin", "Release", "net10.0", Name + (OperatingSystem.IsWindows() ? ".exe" : ""));
 }
 
 /// <summary>The line of the failing check in the written <see cref="SuiteWriter.FailingFile"/>, for the failure table.</summary>
