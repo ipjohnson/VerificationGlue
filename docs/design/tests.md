@@ -35,7 +35,7 @@ public class OrderTests
 }
 ```
 
-The runner opens a `VerifyScope` for each attempt, so the second check runs even when the first fails. Until 2026-12-04 the example used `Verify(condition)` and `Check(condition)` in a `partial` class, so that tier 3 rewrote it. The owner removed both calls and tier 3 that day, as [open decision 3 of the next star](../next-star.md#open-decisions) records.
+A failed fluent check throws, so the second check does not run when the first fails. With `[SoftChecks]` on the test, the class or the assembly, the runner's `VerifyScope` for the attempt records fluent failures, and the second check runs. Until 2026-12-04 the example used `Verify(condition)` and `Check(condition)` in a `partial` class, so that tier 3 rewrote it. The owner removed both calls and tier 3 that day, as [open decision 3 of the next star](../next-star.md#open-decisions) records.
 
 ## Package
 

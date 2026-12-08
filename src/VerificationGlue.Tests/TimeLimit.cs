@@ -200,6 +200,9 @@ internal sealed class TimedRun(TestDescriptor test, TestOutput output, TestTimeL
     /// <summary>The number of the attempt this run is, from 1.</summary>
     public int Attempt { get; init; } = 1;
 
+    /// <summary>The scope that collects the check failures of this attempt.</summary>
+    public required VerifyScope VerifyScope { get; init; }
+
     public TestScope? Scope { get; set; }
 
     public TestContext? Context { get; set; }

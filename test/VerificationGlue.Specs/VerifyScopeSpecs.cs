@@ -30,6 +30,18 @@ public class VerifyScopeSpecs
     }
 
     [VerifyTest]
+    public void A_runners_scope_records_a_fluent_failure_after_RecordFluentFailures()
+    {
+        var runners = VerifyScope.BeginForRunner();
+        runners.RecordFluentFailures();
+
+        1.Should().Be(2);
+        var failure = Assert.Throws<VerifyException>(runners.Dispose);
+
+        Assert.StartsWith("1 check failed\n\ncheck     1.Should().Be(2)\n", failure.Message);
+    }
+
+    [VerifyTest]
     public void CheckEquivalent_records_its_failure_in_the_scope_and_continues()
     {
         var actual = new Point(1, 2);

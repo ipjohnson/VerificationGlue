@@ -63,7 +63,25 @@ Tasks and threads that the test starts inside the scope report to it too. When t
 
 With no open scope, a fluent check throws its `VerifyException` at once, so a failure is never lost and the test stops there.
 
-`VerificationGlue.Tests` opens its own scope for each attempt of a test, for `CheckEquivalent` and `CheckSnapshot`. A fluent check does not record in that scope. It throws at once unless the test opened a scope itself. A test with `[Retry]` or `[Repeat]` gets a new scope for each attempt, and an attempt's failures are reported with that attempt only.
+`VerificationGlue.Tests` opens its own scope for each attempt of a test, for `CheckEquivalent` and `CheckSnapshot`. A fluent check does not record in that scope. It throws at once unless the test opened a scope itself or has `[SoftChecks]`. A test with `[Retry]` or `[Repeat]` gets a new scope for each attempt, and an attempt's failures are reported with that attempt only.
+
+## Soft checks for every test of a class or assembly
+
+In `VerificationGlue.Tests`, `[SoftChecks]` makes the fluent checks of a test record in the runner's scope, so the test needs no `using` line. It applies to a test, a class or an assembly:
+
+```csharp
+[assembly: SoftChecks]
+
+[SoftChecks]
+public partial class OrderTests { ... }
+
+[VerifyTest, SoftChecks]
+public void Totals_match() { ... }
+```
+
+The attribute nearest the test wins: the test's, then its class's, then its assembly's. `[SoftChecks(false)]` makes the checks throw at once again below a wider attribute.
+
+When a test under `[SoftChecks]` fails a check and then throws, the failure record lists the failed checks and then the exception in its `error` section. This holds under Native AOT too. A scope the test opens with `VerifyScope.Begin()` keeps the exception as its `InnerException`, and the record lists it on the JIT but not under Native AOT.
 
 ## Checks that give a value
 

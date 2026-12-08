@@ -238,7 +238,7 @@ internal sealed class TestRunner
         {
             var classScope = await ClassScopeAsync(test);
             var limit = StartLimit(test, output);
-            run = new TimedRun(test, output, limit, _leftRunning) { Attempt = attempt };
+            run = new TimedRun(test, output, limit, _leftRunning) { Attempt = attempt, VerifyScope = checks };
             if (limit is null)
             {
                 await SetUpAndRunAsync(run, classScope);
@@ -955,12 +955,14 @@ internal sealed class TestRunner
 
     /// <summary>
     /// Runs the middleware and the test under the culture of the narrowest <see cref="CultureAttribute"/>,
-    /// and restores the culture of the test's flow afterwards.
+    /// and restores the culture of the test's flow afterwards. Under the narrowest <see cref="SoftChecksAttribute"/>
+    /// that is enabled, the attempt's scope records failed fluent checks.
     /// </summary>
     private static async ValueTask RunMiddlewareAsync(TestContext context, TimedRun run)
     {
         var middleware = new List<ITestMiddleware>();
         CultureAttribute? culture = null;
+        SoftChecksAttribute? softChecks = null;
         foreach (var attribute in context.Attributes)
         {
             if (attribute is UseAttribute use)
@@ -975,6 +977,15 @@ internal sealed class TestRunner
             {
                 culture = candidate;
             }
+            else if (attribute is SoftChecksAttribute soft)
+            {
+                softChecks = soft;
+            }
+        }
+
+        if (softChecks is { Enabled: true })
+        {
+            run.VerifyScope.RecordFluentFailures();
         }
 
         Func<ValueTask> next = () => InvokeAsync(context, run);

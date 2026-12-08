@@ -124,7 +124,7 @@ dotnet test --report-trx
 
 ## Failed checks
 
-A failed fluent check gives the check's text, its file and line, the actual value and the expected value. The runner opens a `VerifyScope` for each test, so a failed check records its failure and the test goes on. When the test ends, the runner reports every failure in the test's [failure record](messages.md#the-failure-record-in-verificationgluetests). [Check values with Should()](fluent-checks.md) shows each check and its message.
+A failed fluent check gives the check's text, its file and line, the actual value and the expected value. A failed check throws and ends the test, and the runner reports it in the test's [failure record](messages.md#the-failure-record-in-verificationgluetests). Under `[SoftChecks]` on the test, its class or the assembly, a failed check records its failure, the test goes on, and the record lists every failure when the test ends. [Check values with Should()](fluent-checks.md) shows each check and its message.
 
 ## IDE setup
 
