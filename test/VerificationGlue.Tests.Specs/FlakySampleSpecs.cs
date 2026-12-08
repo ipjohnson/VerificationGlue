@@ -60,7 +60,7 @@ public class FlakySampleSpecs
 
             Assert.True(run.ExitCode != 0, run.Output);
             Assert.Contains("Passed on attempt 2 of 3. --vg-fail-on-flaky fails a test that passed only after a failed attempt.", run.Output);
-            Assert.Contains("failed Pays_with_the_sandbox_card", run.Output);
+            Assert.Contains("FAILED  Pays_with_the_sandbox_card", run.Output);
         }
         finally
         {
