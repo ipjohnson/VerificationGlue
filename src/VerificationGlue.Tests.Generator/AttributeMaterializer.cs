@@ -220,7 +220,7 @@ internal static class AttributeMaterializer
         var type = semanticModel.GetTypeInfo(expression).Type;
         if (constant.Value is not { } value)
         {
-            return type is null ? "null" : CanName(type, compilation) || type.SpecialType != SpecialType.None ? $"({Name(type)})null" : null;
+            return type is null ? "null" : CanName(type, compilation) || type.SpecialType != SpecialType.None ? Null(type) : null;
         }
 
         if (type is null)
@@ -372,7 +372,7 @@ internal static class AttributeMaterializer
 
         if (constant.IsNull)
         {
-            return CanName(type, compilation) || type.SpecialType != SpecialType.None ? $"({Name(type)})null" : null;
+            return CanName(type, compilation) || type.SpecialType != SpecialType.None ? Null(type) : null;
         }
 
         switch (constant.Kind)
@@ -443,6 +443,12 @@ internal static class AttributeMaterializer
     private static string Invariant(object value) => Convert.ToString(value, CultureInfo.InvariantCulture)!;
 
     private static string Name(ITypeSymbol type) => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
+    /// <summary>
+    /// A null of <paramref name="type"/>. A reference type is cast to its nullable form, because the generated file
+    /// enables nullable references.
+    /// </summary>
+    private static string Null(ITypeSymbol type) => type.IsReferenceType ? $"({Name(type)}?)null" : $"({Name(type)})null";
 
     /// <summary>The name inside <c>typeof</c>, which for an unbound generic type is written <c>List&lt;&gt;</c>.</summary>
     private static string TypeOfName(ITypeSymbol type)
