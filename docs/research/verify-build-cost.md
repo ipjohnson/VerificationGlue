@@ -6,7 +6,7 @@ This report measures where a build spends its time when the Verify generator run
 
 ## Result
 
-- Tier 3 adds about 125 CPU seconds to a build that costs 26 without the generator, for one assembly of 3,334 tests. Test registration for `[VerifyTest]` adds about 13.
+- Tier 3 adds about 125 CPU seconds to a build that costs 26 without the generator, for one assembly of 3,334 tests. Test registration for `[VerifyTest]` adds about 12 in the descriptors shape and about 5 in the compact shape. The compact shape discovers 10,000 tests in 1.2 seconds, and the descriptors shape in 4.2.
 - About two thirds of the added time is the compiler compiling generated code. About one third is the generator and our analyzers.
 - The cost follows the number of `Verify` calls. Tier 2 writes one interceptor method for each call. Tier 3 writes a second copy of each test method.
 - The generator's models are equatable, and an unrelated edit rebuilds no output. The cache still saves little, because 97% of the generator's time is in semantic transforms that Roslyn runs again for every call after any change.
@@ -161,6 +161,39 @@ A spike ran `TestGenerator` from `VerificationGlue.Tests.Generator` in process o
 Registration adds about 13 CPU seconds, half of a plain build. It writes five lambdas for each test, one of them `async`. The figure is not from a full build with the package.
 
 The default run of `test/ColdBuild` uses a stand-in for `[VerifyTest]`, so its figure leaves out this cost. Its `--frameworks` run uses the package's `[VerifyTest]` and registration generator. `docs/design/verification-glue.md`, Performance, has its figures.
+
+### Registration in a full build, with each shape
+
+`test/ColdBuild` with `--registration` builds the tests of the default run with `[VerifyTest]` from VerificationGlue.Tests in place of the stand-in. Each project references VerificationGlue.Tests, VerificationGlue and VerificationGlue.Mocks, imports their props and targets, and runs the VerificationGlue and VerificationGlue.Mocks generators, as a project that references the package does. The registration-off build runs no registration generator. The Descriptors and Compact builds run it with `VerificationGlueRegistration` set to that value. The run fails when a build does not call the `TestRegistry` method of its shape in every assembly, or when `--list-tests` does not list every test.
+
+The figures are from one run on 2026-12-08 with `dotnet run --project test/ColdBuild -c Release -- --registration --tests 10000 --assemblies 3 --repeat 5`. The source is this change at `7a2be6c`, on main at `25b64f9`. The machine is the one of "How to read this". The Verify generator now writes only the `VerifyEquivalent` comparers, so these builds cost less than the builds of sections 1 to 5. CPU seconds are the user CPU time of `dotnet build` and every process it waited for, the compiler included, read with `getrusage`. On one small build that figure was 2.2 seconds and `/usr/bin/time` gave 2.4. Each figure is the median of 5 runs of the summed CPU time of the three assemblies, divided by three **(verified)**.
+
+| Build | CPU seconds per assembly | Added by registration | Range of the 5 runs, per assembly |
+|---|---:|---:|---|
+| Registration off | 33.9 | 0 | 32.0 to 35.4 |
+| Descriptors | 45.8 | 11.9 | 45.0 to 47.6 |
+| Compact | 39.2 | 5.3 | 38.5 to 41.9 |
+
+The descriptors shape adds 35% to the build. This matches the 13 seconds of the spike above. The compact shape adds 16%, which is 45% of what the descriptors shape adds. The runs of each build spread over about 3 seconds per assembly, so the added figures are good to about 3 seconds. Wall-clock time was between 0.7 and 3.3 times the CPU time, because the machine ran other builds, so this report gives no wall-clock figure for the build.
+
+### Discovery of 10,000 tests, with each shape
+
+The same run starts each built assembly with `dotnet <assembly> --list-tests` 10 times, in rotating order, after the builds. Each figure is the median of the 10 runs of the summed time of the three assemblies. The registration-off build lists no test, so its figure is the start and stop of three test applications **(verified)**.
+
+| Build | Tests listed | Wall seconds | Over registration off | User CPU seconds | Over registration off |
+|---|---:|---:|---:|---:|---:|
+| Registration off | 0 | 0.61 | 0 | 0.47 | 0 |
+| Descriptors | 10,000 | 4.18 | 3.57 | 2.87 | 2.40 |
+| Compact | 10,000 | 1.17 | 0.56 | 0.92 | 0.44 |
+
+The compact shape discovers 10,000 tests in about a quarter of the time that the descriptors shape takes. Over the start and stop of the applications, it takes about a sixth. So "Risks and open questions" in `docs/design/tests.md` holds: the compact shape is not slower. Every compact run took between 0.78 and 1.42 wall seconds, and every descriptors run between 2.03 and 4.65. The figure is the time of the whole process, because the descriptors shape creates its descriptors in the module initializers. Microsoft.Testing.Platform's own `duration` line starts after them, so it would leave out the descriptors shape's cost **(inference from the order of start-up)**.
+
+What these figures leave out:
+
+- Any machine without other load, and the Ubuntu runner of CI. `--registration` reads CPU time with `getrusage` and does not run on Windows.
+- A budget. The owner sets the budget for the CPU time that compact registration adds, as "Risks and open questions" in `docs/design/tests.md` says, and CI does not run `--registration`.
+- Tests with rows, containers, mocks or data sources. The benchmark's tests take no parameter and have no setting.
+- An earlier run of this mode, on 2026-12-08, stopped with the first Descriptors build at 2 seconds of CPU and no compiler process for three hours. Its folder was in the session's temporary directory, which was removed while it ran. That removal is the likely cause and was not proved. Each build and each `--list-tests` now has a time limit, of 15 and 2 minutes, after which the run stops the process tree and fails with the last lines of its output.
 
 Mocks were not measured. They generate code for each mocked type and not for each call, and `test/Generator.Benchmarks/mock-budgets.json` holds their budgets.
 
