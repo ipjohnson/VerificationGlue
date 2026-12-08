@@ -37,21 +37,7 @@ public static class FrameworksBenchmark
 
     public static int Run(int testCount, int checksPerTest, int assemblies, int repeat, string output, string work, string lib)
     {
-        foreach (var library in Libraries)
-        {
-            File.Copy(Path.Combine(AppContext.BaseDirectory, "lib", library), Path.Combine(lib, library));
-        }
-
-        foreach (var generator in Generators)
-        {
-            File.Copy(Path.Combine(AppContext.BaseDirectory, "generator", generator), Path.Combine(lib, generator));
-        }
-
-        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "package")))
-        {
-            File.Copy(file, Path.Combine(lib, Path.GetFileName(file)));
-        }
-
+        CopyPackage(lib);
         var versions = Packages.ToDictionary(package => package, Program.PackageVersion);
         versions["VerificationGlue"] = FileVersionInfo.GetVersionInfo(Path.Combine(lib, "VerificationGlue.dll")).ProductVersion ?? "unknown";
         var frameworks = Enum.GetValues<Framework>();
@@ -140,6 +126,28 @@ public static class FrameworksBenchmark
         }
 
         return 0;
+    }
+
+    /// <summary>
+    /// Copies the assemblies, generators, props and targets of VerificationGlue.Tests and VerificationGlue.Mocks
+    /// into <paramref name="lib"/>, which already holds VerificationGlue and its generator.
+    /// </summary>
+    internal static void CopyPackage(string lib)
+    {
+        foreach (var library in Libraries)
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "lib", library), Path.Combine(lib, library));
+        }
+
+        foreach (var generator in Generators)
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "generator", generator), Path.Combine(lib, generator));
+        }
+
+        foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "package")))
+        {
+            File.Copy(file, Path.Combine(lib, Path.GetFileName(file)));
+        }
     }
 
     /// <summary>
