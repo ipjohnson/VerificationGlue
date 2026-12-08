@@ -11,18 +11,13 @@ public class ComparisonPageSpecs
     private static readonly ComparisonSettings Settings = new("10.0.403", "ubuntu-24.04", null);
 
     [VerifyTest]
-    public void The_committed_page_is_the_page_of_the_committed_results()
+    public void The_committed_page_is_the_page_with_no_stored_run()
     {
-        var results = Path.Combine(Root, "docs", "comparison", "results");
-        var expected = ComparisonPage.Write(StoredRun.Load(results), ComparisonSettings.Load(Path.Combine(Root, "test", "ColdBuild", ComparisonSettings.FileName)));
+        var expected = ComparisonPage.Write([], ComparisonSettings.Load(Path.Combine(Root, "test", "ColdBuild", ComparisonSettings.FileName)));
 
         var committed = File.ReadAllText(Path.Combine(Root, "docs", "comparison.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
 
         Assert.Equal(expected, committed);
-        foreach (var run in StoredRun.Load(results))
-        {
-            Assert.Equal(run.Report.FileName, run.Name + ".json");
-        }
     }
 
     [VerifyTest]

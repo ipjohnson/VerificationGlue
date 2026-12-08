@@ -1,19 +1,18 @@
 name: Framework comparison
 
-# Runs the comparison of docs/design/comparison.md and writes docs/comparison.md. The jit and aot jobs each time every
-# suite, the plain library included, on the runner label of test/ColdBuild/comparison.json, so the ratios of each mode
-# come from one machine. The page job joins their results into one file of docs/comparison/results, writes the page
-# from every stored result, and opens a pull request with both. A pull request opened with GITHUB_TOKEN starts no
-# workflows, so the page job pushes and opens it with the COMPARISON_TOKEN secret, a token that can write contents
-# and pull requests. A pull request that changes a suite folder runs the suites job instead: the suite checks and
-# 1,000 tests under the JIT, with the page in its job summary.
+# Runs the comparison of docs/design/comparison.md. The jit and aot jobs each time every suite, the plain library
+# included, on the runner label of test/ColdBuild/comparison.json, so the ratios of each mode come from one machine.
+# The page job joins their results into one file and keeps it as the comparison-result artifact. A release run also
+# attaches the file to the version's GitHub release. The job then starts docs-pages.yml, which writes
+# docs/comparison.md from every kept result when it builds the site. A pull request that changes a suite folder runs
+# the suites job instead: the suite checks and 1,000 tests under the JIT, with the page in its job summary.
 on:
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
     inputs:
-      open-pull-request:
-        description: Open a pull request that stores the result. The job summary has the page either way.
+      publish:
+        description: Rebuild the documentation site with this result. The job summary has the page either way.
         type: boolean
         default: true
   # release.yml calls this after the packages are on nuget.org.
@@ -23,9 +22,6 @@ on:
         description: The released version of the VerificationGlue packages on nuget.org, which the suites reference.
         required: true
         type: string
-    secrets:
-      COMPARISON_TOKEN:
-        required: false
   pull_request:
     paths: ['test/ColdBuild/Suites/**']
 
@@ -122,12 +118,12 @@ jobs:
     if: github.event_name != 'pull_request'
     needs: timed
     runs-on: ubuntu-latest
+    permissions:
+      # To attach the result to the release, and to start docs-pages.yml.
+      contents: write
+      actions: write
     steps:
-      # The result names the commit under measure. The page and the result file go on top of main.
       - uses: actions/checkout@v5
-        with:
-          ref: main
-          token: ${{ secrets.COMPARISON_TOKEN || github.token }}
 
       - uses: actions/setup-dotnet@v5
         with:
@@ -146,33 +142,32 @@ jobs:
           dotnet run --project test/ColdBuild -c Release --no-build -- \
             --join artifacts/comparison-results/comparison-jit/results.json \
             --join artifacts/comparison-results/comparison-aot/results.json \
-            --store docs/comparison/results
+            --store artifacts/comparison/results
           dotnet run --project test/ColdBuild -c Release --no-build -- \
-            --page docs/comparison/results --write docs/comparison.md
-          cat docs/comparison.md >> "$GITHUB_STEP_SUMMARY"
+            --page artifacts/comparison/results --write artifacts/comparison/comparison.md
+          cat artifacts/comparison/comparison.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Open a pull request with the result and the page
-        # Under workflow_call the event is release.yml's, which can be workflow_dispatch too.
-        if: inputs.version || github.event_name != 'workflow_dispatch' || inputs.open-pull-request
+      # docs-pages.yml reads this artifact for 90 days. A release's result stays on its GitHub release.
+      - uses: actions/upload-artifact@v5
+        with:
+          name: comparison-result
+          path: artifacts/comparison/results/*.json
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Attach the result to the release
+        if: inputs.version
         env:
-          GH_TOKEN: ${{ secrets.COMPARISON_TOKEN }}
-          BASE: main
-          COMMIT: ${{ github.sha }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::The COMPARISON_TOKEN secret is not set, so no pull request can start the checks. The job summary has the page."
-            exit 1
-          fi
-          branch="comparison/run-$GITHUB_RUN_ID"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add docs/comparison.md docs/comparison/results
-          git commit -m "Store the framework comparison of ${COMMIT:0:7}"
-          git push origin "$branch"
-          gh pr create --base "$BASE" --head "$branch" \
-            --title "Store the framework comparison of ${COMMIT:0:7}" \
-            --body "The result of run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID of .github/workflows/comparison.yml, and docs/comparison.md written from every stored result."
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: gh release upload "v$VERSION" artifacts/comparison/results/*.json --clobber
+
+      - name: Rebuild the documentation site
+        # Under workflow_call the event is release.yml's, which can be workflow_dispatch too.
+        if: inputs.version || github.event_name != 'workflow_dispatch' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs-pages.yml --ref main
 
   # The suite checks of docs/design/comparison.md and 1,000 tests under the JIT, for a pull request that changes a suite.
   suites:

@@ -29,7 +29,7 @@ public sealed record ComparisonSettings(string Sdk, string Runner, string? Basel
     }
 }
 
-/// <summary>A run on the page: its result and the name of its file in docs/comparison/results, without <c>.json</c>. Null for a run not stored.</summary>
+/// <summary>A run on the page: its result and the name of its stored result file, without <c>.json</c>. Null for a run not stored.</summary>
 public sealed record StoredRun(string? Name, ComparisonReport Report)
 {
     public string Label => Name ?? $"{Report.Date:yyyy-MM-dd}-{Report.Commit[..Math.Min(7, Report.Commit.Length)]}";
@@ -49,7 +49,7 @@ public sealed record StoredRun(string? Name, ComparisonReport Report)
 /// The comparison page of docs/design/comparison.md, written from stored runs: the headline, where VerificationGlue
 /// is slower and where it is faster, every measure in each mode, the cold build with empty bodies, the output of the
 /// failing test, the history, the run's versions and machine, and how to correct a suite. The figures come from the
-/// latest run. <c>--page</c> writes it from docs/comparison/results, and <c>--compare</c> from its own run.
+/// latest run. <c>--page</c> writes it from a folder of stored results, and <c>--compare</c> from its own run.
 /// </summary>
 public static partial class ComparisonPage
 {
@@ -61,16 +61,17 @@ public static partial class ComparisonPage
     {
         var text = new StringBuilder();
         text.Append("# Test framework comparison\n\n");
-        text.Append("<!-- dotnet run --project test/ColdBuild -c Release -- --page docs/comparison/results --write docs/comparison.md writes this page. Do not edit it by hand. -->\n\n");
+        text.Append("<!-- docs-pages.yml writes this page from the stored results with dotnet run --project test/ColdBuild -c Release -- --page <folder> --write docs/comparison.md when it builds the site. Do not edit it by hand. -->\n\n");
         text.Append("This page compares xunit v3, NUnit, MSTest, TUnit and VerificationGlue from a fresh clone to a test result. ");
         text.Append("Each framework runs the same tests with 10 checks each, written as its own documentation recommends. ");
         text.Append("A plain class library with the same methods and no test framework is the baseline. ");
-        text.Append("The workflow [`comparison.yml`](../.github/workflows/comparison.yml) runs the comparison each Monday and for each release, and stores each result in `docs/comparison/results`. ");
+        text.Append("The workflow [`comparison.yml`](../.github/workflows/comparison.yml) runs the comparison each Monday and for each release. ");
+        text.Append("A release keeps its result on its GitHub release, and a weekly run keeps its result for 90 days. ");
         text.Append("[The design](design/comparison.md) gives the rules of every measure.\n\n");
 
         if (runs.Count == 0)
         {
-            text.Append("No run is stored yet. The first run of `comparison.yml` opens a pull request that adds its result and writes this page from it. ");
+            text.Append("No run is stored yet. The site shows the results once `comparison.yml` has run. ");
             text.Append("To run the comparison on your own machine, run `eng/compare-frameworks.sh`. It writes this page with your machine in it to `artifacts/comparison/comparison.md`.\n\n");
             AppendCorrections(text);
             return text.ToString();

@@ -122,11 +122,13 @@ jobs:
             || gh release create "v$VERSION" --target "$GITHUB_SHA" "$kind" --generate-notes \
                  artifacts/release/*.nupkg
 
-  # Times the released packages against the other test frameworks and opens a pull request with the comparison page.
+  # Times the released packages against the other test frameworks, attaches the result to the release and rebuilds
+  # the documentation site with it.
   comparison:
     needs: release
     uses: ./.github/workflows/comparison.yml
+    permissions:
+      contents: write
+      actions: write
     with:
       version: ${{ needs.release.outputs.version }}
-    secrets:
-      COMPARISON_TOKEN: ${{ secrets.COMPARISON_TOKEN }}
