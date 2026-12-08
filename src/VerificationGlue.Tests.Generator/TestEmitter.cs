@@ -409,10 +409,7 @@ internal static partial class TestEmitter
         }).ToArray());
     }
 
-    /// <summary>
-    /// <c>static (context, parameter) =&gt; new T(...)</c>, with each constructor argument from
-    /// <c>TestRuntime.Dependency</c>. It calls the constructor directly, so it runs under Native AOT.
-    /// </summary>
+    /// <summary><c>Mock.Of&lt;T&gt;()</c> for a <c>[Mock]</c> parameter.</summary>
     private static Ex NewMock(ParameterModel parameter) => Ex.RawAt(ExPrecedence.Primary, KnownTypes.Mock, ".Of<", parameter.Type, ">").Invoke();
 
     /// <summary><c>new T()</c>, or a throw of the VGT0016 failure when the runner cannot create the fake.</summary>
@@ -421,6 +418,10 @@ internal static partial class TestEmitter
             ? Ex.RawAt(ExPrecedence.Primary, "new ", parameter.Type, "()")
             : Ex.Throw(Ex.Call(KnownTypes.TestRuntime, "FakeNotCreated", Ex.Str(fake.Error)));
 
+    /// <summary>
+    /// <c>static (context, parameter) =&gt; new T(...)</c>, with each constructor argument from
+    /// <c>TestRuntime.Dependency</c>. It calls the constructor directly, so it runs under Native AOT.
+    /// </summary>
     private static Ex Construct(ConstructModel construct) =>
         ExLambda.Of("context", "parameter").Static().Body(NewConstructed(construct, Ex.Id("parameter")));
 
