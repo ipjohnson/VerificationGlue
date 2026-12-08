@@ -1165,6 +1165,12 @@ internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput
 
     /// <summary>The failure that <c>--vg-fail-on-flaky</c> publishes for a flaky result, or null. <see cref="Failures"/> stays empty.</summary>
     public FlakyTestException? FailedAsFlaky { get; init; }
+
+    /// <summary>
+    /// The skip reason that <c>--vg-quarantine</c> publishes for a failed test on the list, or null. <see cref="Failures"/>
+    /// keeps the failures, so the failure file and the history record them.
+    /// </summary>
+    public string? Quarantined { get; init; }
 }
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>

@@ -1,0 +1,24 @@
+# The workflow in docs/guide/track-flaky-tests.md. test/VerificationGlue.Tests.Specs runs its dotnet test command
+# on samples/TestsFlaky, with that project, its quarantine list and a temporary history directory in place of the
+# ones below.
+# begin-snippet: tests-flaky-workflow
+name: tests
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Restore the test history
+        uses: actions/cache@v4
+        with:
+          path: test-history
+          key: test-history-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: test-history-${{ runner.os }}-
+      - name: Test
+        run: dotnet test --project tests/Shop.Tests -c Release --vg-history=test-history --vg-quarantine tests/quarantine.txt --vg-fail-on-flaky
+# end-snippet

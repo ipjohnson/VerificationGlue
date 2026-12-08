@@ -92,6 +92,7 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 - [Run a test in its own process](../../docs/guide/run-a-test-in-its-own-process.md)
 - [Scheduling groups and resources](../../docs/guide/scheduling-groups-and-resources.md)
 - [CI setup with TRX and retries](../../docs/guide/ci-setup-with-trx-and-retries.md)
+- [Track flaky tests and quarantine a test](../../docs/guide/track-flaky-tests.md)
 - [Run mutation testing with Stryker](../../docs/guide/mutation-testing.md)
 - [Extending VerificationGlue.Tests](../../docs/guide/extending.md)
 - [Run tests under Native AOT](../../docs/guide/run-tests-under-native-aot.md)
