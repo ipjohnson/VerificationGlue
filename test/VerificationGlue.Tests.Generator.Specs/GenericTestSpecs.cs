@@ -64,7 +64,7 @@ public class GenericTestSpecs
         Assert.Contains(".Swap_exchanges_the_values<int>(", registration);
         Assert.Contains(".Swap_exchanges_the_values<string>(", registration);
         Assert.Contains("global::Shop.SwapTests.Widens<long>(", registration);
-        Assert.Contains("methodTypeArguments: new string[] { \"Int32\" }", registration);
+        Assert.Contains("typeArguments: new string[] { \"Int32\" }", registration);
     }
 
     [VerifyTest]

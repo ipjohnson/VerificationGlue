@@ -30,12 +30,12 @@ internal static class GeneratorHarness
     public static string RepositoryRoot { get; } = FindRoot();
 
     /// <summary>
-    /// Each registration shape the test generator writes, as the build properties that select it. The first is
+    /// Each registration shape the test generator writes, as the build properties that select it. The second is
     /// the default build.
     /// </summary>
     public static IReadOnlyList<(string Name, IReadOnlyDictionary<string, string> Properties)> Shapes { get; } =
     [
-        ("Descriptors", new Dictionary<string, string> { ["VerificationGlueRegistration"] = "Descriptors" }),
+        ("Descriptors", new Dictionary<string, string> { ["VerificationGlueRegistration"] = TestGenerator.DescriptorsRegistration }),
         ("Compact", new Dictionary<string, string> { ["VerificationGlueRegistration"] = TestGenerator.CompactRegistration }),
     ];
 

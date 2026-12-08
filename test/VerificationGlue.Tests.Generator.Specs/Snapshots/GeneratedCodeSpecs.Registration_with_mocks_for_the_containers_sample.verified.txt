@@ -5,42 +5,87 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class Registration
     {
+        private static readonly global::VerificationGlue.Tests.TestSettings s_settings0 = new global::VerificationGlue.Tests.TestSettings(
+            container: new global::VerificationGlue.Tests.TestContainerBinding(
+                static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),
+                supportsChildOverrides: false));
 
         [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Register()
+        internal static void Register() => global::VerificationGlue.Tests.TestRegistry.AddClass(new global::VerificationGlue.Tests.TestClassInfo(
+            typeof(global::TestsContainers.CheckoutTests),
+            "TestsContainers",
+            "CheckoutTests",
+            "ParameterTests.cs",
+            new global::VerificationGlue.Tests.TestMethodInfo[]
+            {
+                new("Constructor_and_method_share_one_mock", "TestsContainers.CheckoutTests.Constructor_and_method_share_one_mock(TestsContainers.IClock)", global::VerificationGlue.Tests.TestReturn.Void, 52, new global::VerificationGlue.Tests.TestParameterInfo[]
+                {
+                    new("sameClock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", global::VerificationGlue.Tests.TestParameterFlags.Mock),
+                }, s_settings0, hasAttributes: true),
+            },
+            constructorParameters: new global::VerificationGlue.Tests.TestParameterInfo[]
+            {
+                new("clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", global::VerificationGlue.Tests.TestParameterFlags.Mock),
+                new("sut", typeof(global::TestsContainers.OrderService), "TestsContainers.OrderService", global::VerificationGlue.Tests.TestParameterFlags.Construct),
+            }), new global::VerificationGlue.Tests.Generated.Hooks());
+    }
+
+    file sealed class Hooks : global::VerificationGlue.Tests.TestClassHooks
+    {
+
+        public override global::System.Threading.Tasks.ValueTask Invoke(int method, global::VerificationGlue.Tests.TestContext context, object? instance)
         {
-            global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
-                "TestsContainers.CheckoutTests.Constructor_and_method_share_one_mock(TestsContainers.IClock)",
-                static context => global::VerificationGlue.Tests.DefaultNameFormatter.Format(in context),
-                global::System.Array.Empty<object?>(),
-                typeof(global::TestsContainers.CheckoutTests),
-                "TestsContainers",
-                "CheckoutTests",
-                "Constructor_and_method_share_one_mock",
-                "System.Void",
-                "ParameterTests.cs",
-                52,
-                static () => [new global::VerificationGlue.Tests.ContainerAttribute<global::TestsContainers.ShopBootstrap>()],
-                static () => [new global::VerificationGlue.Tests.VerifyTestAttribute()],
-                new global::VerificationGlue.Tests.TestParameter[]
-                {
-                    new("clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", 0, true, static () => [new global::VerificationGlue.Mocks.MockAttribute()], static () => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(), null, false, null),
-                    new("sut", typeof(global::TestsContainers.OrderService), "TestsContainers.OrderService", 1, true, static () => [], null, null, false, null, static (context, parameter) => new global::TestsContainers.OrderService(
-                        (global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Dependency(context, parameter, "clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", null, false, null)!,
-                        (global::TestsContainers.IOrderStore)global::VerificationGlue.Tests.TestRuntime.Dependency(context, parameter, "store", typeof(global::TestsContainers.IOrderStore), "TestsContainers.IOrderStore", null, false, null)!)),
-                },
-                new global::VerificationGlue.Tests.TestParameter[]
-                {
-                    new("sameClock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", 0, false, static () => [new global::VerificationGlue.Mocks.MockAttribute()], static () => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(), null, false, null),
-                },
-                static context => new global::TestsContainers.CheckoutTests((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 0)!, (global::TestsContainers.OrderService)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 1)!),
-                static async (context, instance) =>
-                {
+            switch (method)
+            {
+                case 0:
                     ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
-                },
-                container: new global::VerificationGlue.Tests.TestContainerBinding(
-                    static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),
-                    supportsChildOverrides: false)));
+                    return default;
+                default:
+                    throw new global::System.ArgumentOutOfRangeException(nameof(method));
+            }
+        }
+
+        public override object? Create(global::VerificationGlue.Tests.TestContext context) => new global::TestsContainers.CheckoutTests((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 0)!, (global::TestsContainers.OrderService)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 1)!);
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> ClassAttributes() => [new global::VerificationGlue.Tests.ContainerAttribute<global::TestsContainers.ShopBootstrap>()];
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> MethodAttributes(int method)
+        {
+            switch (method)
+            {
+                case 0:
+                    return [new global::VerificationGlue.Tests.VerifyTestAttribute()];
+                default:
+                    return [];
+            }
+        }
+
+        public override object CreateMock(int method, int position) => (method, position) switch
+        {
+            (global::VerificationGlue.Tests.TestClassHooks.Constructor, 0) => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(),
+            (0, 0) => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(),
+            _ => throw new global::System.ArgumentOutOfRangeException(nameof(method))
+        };
+
+        public override object Construct(int method, int position, global::VerificationGlue.Tests.TestContext context) => (method, position) switch
+        {
+            (global::VerificationGlue.Tests.TestClassHooks.Constructor, 1) => new global::TestsContainers.OrderService(
+                (global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Dependency(context, context.ConstructorParameters[1], "clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", null, false, null)!,
+                (global::TestsContainers.IOrderStore)global::VerificationGlue.Tests.TestRuntime.Dependency(context, context.ConstructorParameters[1], "store", typeof(global::TestsContainers.IOrderStore), "TestsContainers.IOrderStore", null, false, null)!),
+            _ => throw new global::System.ArgumentOutOfRangeException(nameof(method))
+        };
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> ParameterAttributes(int method, int position)
+        {
+            switch ((method, position))
+            {
+                case (global::VerificationGlue.Tests.TestClassHooks.Constructor, 0):
+                    return [new global::VerificationGlue.Mocks.MockAttribute()];
+                case (0, 0):
+                    return [new global::VerificationGlue.Mocks.MockAttribute()];
+                default:
+                    return [];
+            }
         }
     }
 }

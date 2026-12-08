@@ -28,12 +28,14 @@ public sealed class TestGenerator : IIncrementalGenerator
     public const string NoValueWritersSymbol = "VERIFICATIONGLUE_NO_VALUE_WRITERS";
 
     /// <summary>
-    /// The build property <c>VerificationGlueRegistration</c>: <see cref="CompactRegistration"/> writes the compact
-    /// shape for each class. Any other value, or none, writes a <c>TestDescriptor</c> for each test.
+    /// The build property <c>VerificationGlueRegistration</c>: <see cref="DescriptorsRegistration"/> writes a
+    /// <c>TestDescriptor</c> for each test. Any other value, or none, writes the compact shape for each class.
     /// </summary>
     public const string RegistrationProperty = "build_property.VerificationGlueRegistration";
 
     public const string CompactRegistration = "Compact";
+
+    public const string DescriptorsRegistration = "Descriptors";
 
     private const string VerificationGlueAssembly = "VerificationGlue";
     private const string InformationalVersionAttribute = "System.Reflection.AssemblyInformationalVersionAttribute";
@@ -87,8 +89,8 @@ public sealed class TestGenerator : IIncrementalGenerator
             .WithTrackingName(ClassesStep);
 
         var compact = context.AnalyzerConfigOptionsProvider.Select(static (options, _) =>
-            options.GlobalOptions.TryGetValue(RegistrationProperty, out var value) &&
-            string.Equals(value.Trim(), CompactRegistration, System.StringComparison.OrdinalIgnoreCase));
+            !(options.GlobalOptions.TryGetValue(RegistrationProperty, out var value) &&
+              string.Equals(value.Trim(), DescriptorsRegistration, System.StringComparison.OrdinalIgnoreCase)));
         context.RegisterSourceOutput(classes.Combine(compact), static (output, pair) =>
             output.AddSource(
                 TestEmitter.HintName(pair.Left.Class),

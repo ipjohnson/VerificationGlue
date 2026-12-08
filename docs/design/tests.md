@@ -80,54 +80,87 @@ Placement rules:
 
 ## Generated code
 
-The generator emits one file per test class. Registration runs from a module initializer, so startup does no scanning.
+The generator emits one file per test class. Registration runs from a module initializer, so startup does no scanning. The file holds the data of the class and one hook class, as "Compact registration" below describes. Types are written from `global::` in the real file and are shortened here. `docs/guide/generated/test-registrations.md` shows real files from the snapshots of `test/VerificationGlue.Tests.Generator.Specs/GeneratedCodeSpecs.cs`.
 
 ```csharp
-file static class OrderTests_Tests
+file static class Registration
 {
-    static Attribute[] CreateAttributes() => [new SutModuleAttribute()];
-    static readonly TestParameter[] s_params = [ /* name, type, position, attributes */ ];
+    private static readonly TestSettings s_settings0 = new(
+        container: new TestContainerBinding(
+            static context => ServiceCollectionBootstrap.BuildAsync(context),
+            supportsChildOverrides: false));
 
     [ModuleInitializer]
-    internal static void Register()
-    {
-        TestRegistry.Add(new TestDescriptor(
-            Uid: "MyApp.OrderTests.Totals(System.Int32,System.Int32,MyApp.IClock,MyApp.OrderService)#row(System.Int32:2,System.Int32:10)",
-            Class: typeof(OrderTests),
-            FilePath: "OrderTests.cs", Line: 9,
-            CreateAttributes: static () => CreateAttributes(), Parameters: s_params,
-            Group: ScheduleGroups.Default,
-            DisplayName: static ctx => DefaultNameFormatter.Format(ctx),
-            BuildContainer: static ctx => ServiceCollectionBootstrap.BuildAsync(ctx),
-            Invoke: static async ctx =>
-            {
-                var clock = Mock.Of<IClock>();
-                ctx.Override<IClock>(clock);
-                await ctx.BuildContainerAsync();
+    internal static void Register() => TestRegistry.AddClass(new TestClassInfo(
+        typeof(OrderTests), "MyApp", "OrderTests", "OrderTests.cs",
+        [
+            new("Totals", "MyApp.OrderTests.Totals(System.Int32,System.Int32,MyApp.IClock,MyApp.OrderService)", TestReturn.Task, 9,
+                [
+                    new("subtotal", typeof(int), "System.Int32"),
+                    new("tax", typeof(int), "System.Int32"),
+                    new("clock", typeof(IClock), "MyApp.IClock", TestParameterFlags.Mock),
+                    new("orders", typeof(OrderService), "MyApp.OrderService"),
+                ],
+                s_settings0, hasAttributes: true,
+                rows: [new("#row(System.Int32:2,System.Int32:10)"), new("#row(System.Int32:3,System.Int32:5)")]),
+        ]),
+        new Hooks());
+}
 
-                var instance = ctx.Resolve<OrderTests>() ?? new OrderTests();
-                await instance.Totals(2, 10, clock, ctx.Resolve<OrderService>(s_params[3]));
-            }));
-        // ... the second row registers with #row(System.Int32:3,System.Int32:5)
+file sealed class Hooks : TestClassHooks
+{
+    public override object? Create(TestContext context) => new OrderTests();
+
+    public override ValueTask Invoke(int method, TestContext context, object? instance)
+    {
+        switch (method)
+        {
+            case 0:
+                return new ValueTask(((OrderTests)instance!).Totals(
+                    (int)TestRuntime.Argument(context, 0)!, (int)TestRuntime.Argument(context, 1)!,
+                    (IClock)TestRuntime.Argument(context, 2)!, (OrderService)TestRuntime.Argument(context, 3)!));
+            default:
+                throw new ArgumentOutOfRangeException(nameof(method));
+        }
     }
+
+    public override object?[] RowValues(int method, int row) => method switch
+    {
+        0 => row switch { 0 => [2, 10], 1 => [3, 5], _ => throw new ArgumentOutOfRangeException(nameof(row)) },
+        _ => throw new ArgumentOutOfRangeException(nameof(method)),
+    };
+
+    public override object CreateMock(int method, int position) => (method, position) switch
+    {
+        (0, 2) => Mock.Of<IClock>(),
+        _ => throw new ArgumentOutOfRangeException(nameof(method)),
+    };
+
+    public override IReadOnlyList<Attribute> ClassAttributes() => [new SutModuleAttribute()];
+
+    public override IReadOnlyList<Attribute> MethodAttributes(int method) => method switch
+    {
+        0 => [new VerifyTestAttribute()],
+        _ => [],
+    };
 }
 ```
 
 Points to note:
 
 - Every attribute on the test method, its class and its assembly is materialised as a `new XAttribute(args)` expression, except attributes from `System` namespaces. The generator does not need to understand an attribute to pass it through. Extension points find the ones they care about with `OfType<T>()`, without reflection. An attribute is skipped and reported as VGT0006, with the reason, when the generated file cannot access it, such as an `internal` attribute from another assembly, when its arguments cannot be written as C#, or when another generator produces its type, which this generator cannot see. When `DependencyModules.Runtime` is referenced and a `ServiceCollectionAttribute` applies to the test, an unresolved `[X(args)]` is written from its syntax as `new global::Ns.XAttribute(args)`, where `Ns` is the namespace of the type `X` at the usage. When the test has a DependencyModules container, the same is done for an `[X(args)]` whose `X` is a class marked `[DependencyModule]`, and only when its positional arguments fit a public constructor of `X`.
-- The registration calls `Totals` itself. Until 2026-12-04 it called a tier 3 copy, `Totals__Verified`, when the shared `WillRewrite` function returned true. Tier 3 was removed that day.
-- `[Mock]` parameters become `Mock.Of<T>()` calls. The test generator never names a generated mock class, because it cannot see the mock generator's output.
+- `Invoke` calls `Totals` itself. Until 2026-12-04 it called a tier 3 copy, `Totals__Verified`, when the shared `WillRewrite` function returned true. Tier 3 was removed that day.
+- `[Mock]` parameters become `Mock.Of<T>()` calls in `CreateMock`. The test generator never names a generated mock class, because it cannot see the mock generator's output.
 - Mocks are registered as overrides before the container is built, so the system under test receives the same instance as the parameter. A `[Mock]` parameter that also carries `[FromKeyedServices(key)]` registers its mock under that key.
-- `new OrderTests()` works here because `OrderTests` has no constructor parameters. A class with constructor parameters is built with each argument resolved in the order under "Parameters".
+- `Create` writes `new OrderTests()` because `OrderTests` has no constructor parameters. A class with constructor parameters is built with each argument resolved in the order under "Parameters".
 - The registration file is in the namespace `VerificationGlue.Tests.Generated` and has no using directives. Every type it names is written from `global::`, or from `alias::` for an extern alias that the file declares.
 - A parameter type of a test method or of its class's constructor can contain a type that the generator cannot resolve, at any depth, such as `IOptions<IOrdersOptions>` where another generator writes `IOrdersOptions`. A generator does not see another generator's output, so the type is written as it is in source. The generator does not guess a namespace for it. For that class only, the registration file copies the extern alias and using directives of the file that declares the parameter, including static and alias usings and those inside namespace declarations, and places the registration in the same namespace declarations. A class in the global namespace gets a registration in the global namespace. The name then binds as it does in the test. The test ID and the parameter's type name use the same `typeof`, as "Naming and identity" describes. Global usings apply already, and the other names in the file are written from `global::`, so the copied directives change nothing else. The model holds the directives as strings, so it stays equatable. A class whose parameter types all resolve gets the same file as before.
 - A partial class whose unresolved parameter types are declared in several files gets one registration file. It takes the namespace declarations of the file whose path sorts first, and adds each directive of the other files that it does not have yet. A compilation unit directive goes to the compilation unit. A namespace directive goes to the same namespace declaration when the files declare the same namespace names, or else to the innermost one. A name that two of the combined namespaces both declare fails with CS0104 in the registration, and the user writes that type from `global::`. `TestAnalyzer` cannot warn about this, because it runs on the compilation that includes the other generator's output, where the type resolves.
 - A name that binds only as a member type of the test class, its base class or a class around it is not covered, because the registration is outside those classes. `test/VerificationGlue.Tests.Generator.Specs/GeneratedTypeParameterSpecs.cs` runs the supported cases with a second generator in the driver (ipjohnson/VerificationGlue#216).
 
-Attribute factories in the sketch are invoked lazily inside the owning test or scope failure boundary, never during module registration; parameter attributes follow the same rule. Constructor failures produce an attributed test or scope result and do not terminate discovery for unrelated tests. UID spelling above is illustrative; the canonical identity encoding is defined by the rules below.
+The attribute hooks in the sketch are called lazily inside the owning test or scope failure boundary, never during module registration. Parameter attributes follow the same rule. Constructor failures produce an attributed test or scope result and do not terminate discovery for unrelated tests. UID spelling above is illustrative. The rules below define the canonical identity encoding.
 
-"Compact registration" below replaces this shape. Until Phase 5 ships, the generator writes the shape above unless the build sets `VerificationGlueRegistration` to `Compact`.
+Before Phase 5 the generator wrote a `TestDescriptor` for each test, with a lambda for each of its attributes, its parameters, its constructor and its body. A build that sets `VerificationGlueRegistration` to `Descriptors` still gets that shape until the old emitter is removed.
 
 ## Compact registration
 
@@ -135,7 +168,7 @@ The registration file of a test class holds data and one hook class, and no lamb
 
 ### Why
 
-Today each test gets a full `TestDescriptor` constructor call with at least five lambdas, one of them `async`, so each test compiles a state machine. Each parameter adds a lambda for its attributes. A `[Row]`, a `[Values]` combination and a class row each repeat the whole call, with the `TestParameter` array, the attribute lambdas, the constructor lambda and the invoker. Only the ID and the values differ between rows. The `TestDescriptor` constructor has 41 parameters, because each feature from 2026-11-17 to 2026-12-04 added an optional parameter to it.
+The descriptors shape gives each test a full `TestDescriptor` constructor call with at least five lambdas, one of them `async`, so each test compiles a state machine. Each parameter adds a lambda for its attributes. A `[Row]`, a `[Values]` combination and a class row each repeat the whole call, with the `TestParameter` array, the attribute lambdas, the constructor lambda and the invoker. Only the ID and the values differ between rows. The `TestDescriptor` constructor has 41 parameters, because each feature from 2026-11-17 to 2026-12-04 added an optional parameter to it.
 
 [verify-build-cost.md](../research/verify-build-cost.md#6-what-the-rest-of-a-test-project-costs) measured the cost on 3,334 tests: registration adds about 13 CPU seconds to a plain build of about 26. The [registration spike](../../spikes/README.md#registration) measured the same shape on 1,000 tests in 10 classes:
 
@@ -292,7 +325,7 @@ The new types and `TestClassHooks` are public and `[EditorBrowsable(Never)]`, as
 - The same spec runs each test of `test/VerificationGlue.Tests.Fixture` with each shape and compares the outcomes.
 - 29 of the 32 spec files in `test/VerificationGlue.Tests.Generator.Specs` compile their input with the generators and run or read the registered tests through `Registrations` or `TestRegistry`. Those checks run unchanged against the compact shape. The checks that read the generated text, and the snapshots of `GeneratedCodeSpecs`, change with it.
 - A shape sweep, as [mocks-shape-sweep.md](mocks-shape-sweep.md) does for mocks, writes test classes that combine rows, `[Values]`, class rows, inherited tests, generic methods, each return type, `[Mock]`, `[Fake<T>]`, containers, skip conditions, `[RowSource]` and user attributes. Each class must compile with no warning and match the old shape. [tests-shape-sweep.md](tests-shape-sweep.md) describes the sweep and its results.
-- `test/ColdBuild` with `--registration` builds its tests with `[VerifyTest]` and the real registration in place of its stand-in, without the registration generator and with each shape. It reports the CPU seconds that registration adds to one assembly and the time `--list-tests` takes for each shape. The owner sets a budget for the CPU time from its figures.
+- `test/ColdBuild` with `--registration` builds its tests with `[VerifyTest]` and the real registration in place of its stand-in, without the registration generator and with each shape. It reports the CPU seconds that registration adds to one assembly and the time `--list-tests` takes for each shape. From its figures, the owner set the budget for the CPU time at 8 seconds for an assembly of 3,334 tests.
 
 ## The MTP adapter
 
@@ -634,8 +667,9 @@ Needs: Phases 1 to 4.
 - [x] Data sources, `WriteState`, and the copied using directives for types that another generator writes. A method with `[RowSource]` or an `ITestDataSource` attribute has `hasDataSources: true` and an arm in the `DataSources` switch, which calls `TestDataSources.With` as the old shape's lambda did. A method whose row sources are all invalid and that has no other source or valid row is left out of `methods`. A class that is not partial and has state sets `writesState: true`, and its `WriteState` calls the class's `ClassState_` helper. A class with a parameter type that another generator writes copies the extern aliases, using directives and namespace declarations of the file, as the old shape does, and writes `new Hooks()` because the file-local `Hooks` is then in the test file's namespace. The compact shape now writes every class, so `TestEmitter.CanEmitCompact` is removed and `ShapeComparisonSpecs` has no known differences. `CompactEmitterSpecs` compares the IDs, rows, outcomes and written state of row sources of each kind, keyed and failing data sources, a source under class rows, and the generated-type inputs of `GeneratedTypeParameterSpecs` with an extern alias, the global namespace and a user type named `Hooks`.
 - [x] The shape sweep. `test/VerificationGlue.Tests.Generator.Specs/ShapeSweepSpecs.cs` compiles 32 classes with 800 test methods with each shape, and writes one line for each combination it tried. Each combination compiles with no warning under the compact shape, with its `#pragma warning disable` removed and the analyzers of the test generator run, and registers and runs its tests as the descriptor shape does. The sweep found that a null attribute argument of a reference type was written `(string)null`, which is CS8600 under nullable references, and `AttributeMaterializer` now writes `(string?)null`. [tests-shape-sweep.md](tests-shape-sweep.md) gives the combinations and the results.
 - [x] The `test/ColdBuild` configuration. `--registration` builds the default run's tests with `[VerifyTest]` from the package, with registration off and with each value of `VerificationGlueRegistration`, and times `--list-tests` on each build. It fails when a build does not call the `TestRegistry` method of its shape or does not list every test, and when a build or a discovery runs over its time limit. `docs/research/verify-build-cost.md` section 6 has its figures, and CI does not run it. `test/ColdBuild.Specs/RegistrationSpecs.cs` checks the report, the checks and the time limit.
-- [ ] The budget for the CPU time that registration adds.
-- [ ] `Compact` as the default. Then the old emitter, the property and the 41-parameter constructor are removed, and `docs/guide/generated/test-registrations.md`, its snapshots and "Generated code" above show the compact shape.
+- [x] The budget for the CPU time that registration adds. On 2026-12-08 the owner set it at 8 CPU seconds for a `test/ColdBuild --registration` assembly of 3,334 tests. The compact shape added 5.3 in the run of that day, so it meets the budget. CI does not run `--registration`, so the budget is checked by hand against its report.
+- [x] `Compact` as the default. A build without `VerificationGlueRegistration`, or with any value other than `Descriptors`, writes the compact shape. `docs/guide/generated/test-registrations.md`, the snapshots of `GeneratedCodeSpecs` and "Generated code" above show it. `CompactEmitterSpecs` compares the compact shape with `VerificationGlueRegistration=Descriptors`, and `Writes_the_compact_shape_without_the_property` checks the default.
+- [ ] The old emitter, the property and the 41-parameter constructor are removed.
 
 ## Risks and open questions
 
@@ -644,5 +678,5 @@ Needs: Phases 1 to 4.
 - `[RowSource]` returning `object[]` and containers that use reflection limit what Native AOT can do. Generic test methods and classes run under Native AOT only in the closed forms the build can see: a method closed by its `[Row]` values, and a class closed by a derived class. Microsoft.Extensions.DependencyInjection works under AOT but is not reflection-free.
 - F# and VB get no generator, so they cannot use `VerificationGlue.Tests`.
 - Attribute constructors can have side effects or throw. Materialise them lazily inside their owning test or scope failure boundary and retain those failures in the result; never run user attribute constructors in module registration.
-- The budget for the CPU time that compact registration adds to a `test/ColdBuild` assembly is open. On 2026-12-08, registration added 11.9 CPU seconds to an assembly of 3,334 tests in the descriptors shape and 5.3 in the compact shape, to a build of 33.9 without it. `docs/research/verify-build-cost.md` section 6 has the figures. The owner sets the budget before Phase 5 makes `Compact` the default.
+- The budget for the CPU time that compact registration adds to a `test/ColdBuild` assembly of 3,334 tests is 8 CPU seconds, which the owner set on 2026-12-08. On that day, registration added 11.9 CPU seconds in the descriptors shape and 5.3 in the compact shape, to a build of 33.9 without it. `docs/research/verify-build-cost.md` section 6 has the figures. The runs of each build spread over about 3 seconds, and CI does not run `--registration`, so a change to the compact shape can go over the budget without a failing check.
 - Compact registration moves work from the build to discovery, which now creates each descriptor from the data. The compact shape must not be slower. On 2026-12-08, `--list-tests` on 10,000 tests took a median of 1.17 seconds with the compact shape and 4.18 with the descriptors shape.

@@ -5,53 +5,54 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class Registration
     {
+        private static readonly global::VerificationGlue.Tests.TestSettings s_settings0 = new global::VerificationGlue.Tests.TestSettings();
 
         [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Register()
+        internal static void Register() => global::VerificationGlue.Tests.TestRegistry.AddClass(new global::VerificationGlue.Tests.TestClassInfo(
+            typeof(global::TestsGettingStarted.CartTests),
+            "TestsGettingStarted",
+            "CartTests",
+            "CartTests.cs",
+            new global::VerificationGlue.Tests.TestMethodInfo[]
+            {
+                new("Total_adds_the_line_prices", "TestsGettingStarted.CartTests.Total_adds_the_line_prices()", global::VerificationGlue.Tests.TestReturn.Void, 31, [], s_settings0, hasAttributes: true),
+                new("Checkout_empties_the_cart", "TestsGettingStarted.CartTests.Checkout_empties_the_cart(System.Threading.CancellationToken)", global::VerificationGlue.Tests.TestReturn.Task, 45, new global::VerificationGlue.Tests.TestParameterInfo[]
+                {
+                    new("cancellationToken", typeof(global::System.Threading.CancellationToken), "System.Threading.CancellationToken"),
+                }, s_settings0, hasAttributes: true),
+            }), new global::VerificationGlue.Tests.Generated.Hooks());
+    }
+
+    file sealed class Hooks : global::VerificationGlue.Tests.TestClassHooks
+    {
+
+        public override global::System.Threading.Tasks.ValueTask Invoke(int method, global::VerificationGlue.Tests.TestContext context, object? instance)
         {
-            global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
-                "TestsGettingStarted.CartTests.Total_adds_the_line_prices()",
-                static context => global::VerificationGlue.Tests.DefaultNameFormatter.Format(in context),
-                global::System.Array.Empty<object?>(),
-                typeof(global::TestsGettingStarted.CartTests),
-                "TestsGettingStarted",
-                "CartTests",
-                "Total_adds_the_line_prices",
-                "System.Void",
-                "CartTests.cs",
-                31,
-                static () => [],
-                static () => [new global::VerificationGlue.Tests.VerifyTestAttribute()],
-                global::System.Array.Empty<global::VerificationGlue.Tests.TestParameter>(),
-                global::System.Array.Empty<global::VerificationGlue.Tests.TestParameter>(),
-                static context => new global::TestsGettingStarted.CartTests(),
-                static async (context, instance) =>
-                {
+            switch (method)
+            {
+                case 0:
                     ((global::TestsGettingStarted.CartTests)instance!).Total_adds_the_line_prices();
-                }));
-            global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
-                "TestsGettingStarted.CartTests.Checkout_empties_the_cart(System.Threading.CancellationToken)",
-                static context => global::VerificationGlue.Tests.DefaultNameFormatter.Format(in context),
-                global::System.Array.Empty<object?>(),
-                typeof(global::TestsGettingStarted.CartTests),
-                "TestsGettingStarted",
-                "CartTests",
-                "Checkout_empties_the_cart",
-                "System.Threading.Tasks.Task",
-                "CartTests.cs",
-                45,
-                static () => [],
-                static () => [new global::VerificationGlue.Tests.VerifyTestAttribute()],
-                global::System.Array.Empty<global::VerificationGlue.Tests.TestParameter>(),
-                new global::VerificationGlue.Tests.TestParameter[]
-                {
-                    new("cancellationToken", typeof(global::System.Threading.CancellationToken), "System.Threading.CancellationToken", 0, false, static () => [], null, null, false, null),
-                },
-                static context => new global::TestsGettingStarted.CartTests(),
-                static async (context, instance) =>
-                {
-                    await ((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
-                }));
+                    return default;
+                case 1:
+                    return new global::System.Threading.Tasks.ValueTask(((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!));
+                default:
+                    throw new global::System.ArgumentOutOfRangeException(nameof(method));
+            }
+        }
+
+        public override object? Create(global::VerificationGlue.Tests.TestContext context) => new global::TestsGettingStarted.CartTests();
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> MethodAttributes(int method)
+        {
+            switch (method)
+            {
+                case 0:
+                    return [new global::VerificationGlue.Tests.VerifyTestAttribute()];
+                case 1:
+                    return [new global::VerificationGlue.Tests.VerifyTestAttribute()];
+                default:
+                    return [];
+            }
         }
     }
 }
