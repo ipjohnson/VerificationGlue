@@ -50,6 +50,16 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// <summary>The tests that passed and ran no check.</summary>
     private readonly NoChecks _noChecks = new();
     private readonly FlakyTests _flaky;
+    /// <summary>The history of <c>--vg-history</c>, or null when it is not set, in server mode and in a child process.</summary>
+    private readonly RunHistory? _history;
+    /// <summary>The value of <c>--vg-quarantine</c>, or null when it is not set.</summary>
+    private readonly string? _quarantinePath;
+    private QuarantineList? _quarantine;
+    /// <summary>Each test of the run that the quarantine list matched, with its entry and whether it failed, by test ID.</summary>
+    private readonly Dictionary<string, (TestDescriptor Test, QuarantineEntry Entry, bool Failed)> _quarantined = new(StringComparer.Ordinal);
+    private DateTimeOffset _start;
+    /// <summary>True when a filter chose the tests of the run.</summary>
+    private bool _filtered;
 
     public TestFramework(
         TrxCapability trx,
@@ -61,9 +71,13 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         ChildMode? child = null,
         bool agent = false,
         string? showFailure = null,
-        FlakyTests? flaky = null)
+        FlakyTests? flaky = null,
+        RunHistory? history = null,
+        string? quarantinePath = null)
     {
         _flaky = flaky ?? new FlakyTests();
+        _history = child is null ? history : null;
+        _quarantinePath = child is null ? quarantinePath : null;
         _trx = trx;
         _resultsDirectory = resultsDirectory;
         _selection = selection;
@@ -121,7 +135,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// starts computes the same partition and the same row IDs from the same data. A test whose leases no
     /// pool of the assembly can grant fails at discovery and never reaches the scheduler. A child process
     /// expands only the data sources of the method whose test it runs. When a test has <c>[OwnProcess]</c>,
-    /// this reads the environment and the current directory that each child process starts with.
+    /// this reads the environment and the current directory that each child process starts with. It reads the
+    /// quarantine list, and the history file for the flaky rate of a test.
     /// </summary>
     public async Task<CreateTestSessionResult> CreateTestSessionAsync(CreateTestSessionContext context)
     {
@@ -129,6 +144,21 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         {
             ShowFailure(uid);
         }
+
+        _start = DateTimeOffset.UtcNow;
+        if (_quarantinePath is { } quarantinePath)
+        {
+            try
+            {
+                _quarantine = QuarantineList.Read(quarantinePath);
+            }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
+            {
+                return new CreateTestSessionResult { IsSuccess = false, ErrorMessage = $"The quarantine list {quarantinePath} cannot be read: {failure.Message}" };
+            }
+        }
+
+        _history?.Load();
 
         var registered = _child is { } child
             ? TestRegistry.Tests.Where(child.Selects).ToArray()
@@ -214,7 +244,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
     /// <summary>
     /// Names the tests whose code ran past their time limit and has not stopped. It ends with the process.
-    /// Deletes the folder of the child processes' record files. A run for a coding agent ends with its summary line.
+    /// Deletes the folder of the child processes' record files. Adds the run to the history file. A run for a coding
+    /// agent ends with its summary line. Any other run ends with the warnings for the tests that ran no check and for
+    /// the quarantined tests.
     /// </summary>
     public async Task<CloseTestSessionResult> CloseTestSessionAsync(CloseTestSessionContext context)
     {
@@ -224,16 +256,64 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             await DisplayAsync("The code of these tests ran past their time limit and is still running. It ends with the process:\n  " + string.Join("\n  ", running));
         }
 
+        if (_history is not null && _ran && await _history.Save(_start, _filtered, _flaky.Process) is { } historyWarning)
+        {
+            await DisplayAsync(historyWarning);
+        }
+
         if (_agent is not null && _ran && _outputDevice is not null)
         {
             await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(_agent.Summary(_noChecks.Count)), CancellationToken.None);
+            return new CloseTestSessionResult { IsSuccess = true };
         }
-        else if (_noChecks.Warning() is { } noChecks)
+
+        if (_noChecks.Warning() is { } noChecks)
         {
             await DisplayAsync(noChecks);
         }
 
+        foreach (var warning in QuarantineWarnings())
+        {
+            await DisplayAsync(warning);
+        }
+
         return new CloseTestSessionResult { IsSuccess = true };
+    }
+
+    /// <summary>The number of runs in a row that a quarantined test passes before the run says it can come off the list.</summary>
+    internal const int QuarantinePassedRuns = 20;
+
+    /// <summary>
+    /// A warning for each quarantined test that failed, and with a history file, one for each quarantined test that
+    /// passed in each of the last <see cref="QuarantinePassedRuns"/> runs that ran it, by test ID in ordinal order.
+    /// </summary>
+    private IEnumerable<string> QuarantineWarnings()
+    {
+        if (_quarantine is not { } list)
+        {
+            yield break;
+        }
+
+        (TestDescriptor Test, QuarantineEntry Entry, bool Failed)[] tests;
+        lock (_quarantined)
+        {
+            tests = [.. _quarantined.OrderBy(entry => entry.Key, StringComparer.Ordinal).Select(entry => entry.Value)];
+        }
+
+        foreach (var (test, entry, failed) in tests)
+        {
+            var name = test.TypeName + "." + test.DisplayName;
+            if (failed)
+            {
+                yield return $"{name} failed and is quarantined by {list.Where(entry)}, so it does not fail the run.";
+            }
+            else if (_history?.After?.Tests.TryGetValue(test.Uid, out var history) == true &&
+                history!.Results.Where(character => character != TestHistory.NotRun).TakeLast(QuarantinePassedRuns).ToArray() is { Length: QuarantinePassedRuns } last &&
+                Array.TrueForAll(last, character => character == TestHistory.Passed))
+            {
+                yield return $"{name} passed in each of its last {QuarantinePassedRuns} runs and is quarantined by {list.Where(entry)}. Take it off the list.";
+            }
+        }
     }
 
     private Task DisplayAsync(string text) =>
@@ -266,6 +346,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                     break;
 
                 case RunTestExecutionRequest run:
+                    _filtered = _selection is not null || RequestFilter(run.Filter) is not null;
                     await RunAsync(context, run.Session.SessionUid, _tests.Where(Filter(run.Filter, discovering: false)).ToArray());
                     break;
             }
@@ -313,10 +394,12 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                 {
                     if (schedulerFailure is null)
                     {
+                        _history?.Record(test.Uid, new HistoryResult(TestHistory.Skipped, 0, 0));
                         await Publish(context, session, test, new SkippedTestNodeStateProperty("The test scheduler did not run this test."), null);
                     }
                     else
                     {
+                        _history?.Record(test.Uid, new HistoryResult(TestHistory.Failed, 0, 0));
                         var failure = new InvalidOperationException("The test scheduler failed before it ran this test: " + schedulerFailure.Message, schedulerFailure);
                         await Publish(context, session, test, new ErrorTestNodeStateProperty(failure, failure.Message), failure);
                     }
@@ -370,7 +453,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         async ValueTask RunStartedAsync(TestDescriptor test)
         {
             await Publish(context, session, test, InProgressTestNodeStateProperty.CachedInstance, null);
-            var outcome = _noChecks.Mark(test, _flaky.Apply(test, await runner.RunAsync(test)));
+            var quarantine = _quarantine?.Find(test);
+            var outcome = _noChecks.Mark(test, Quarantine(test, quarantine, _flaky.Apply(test, await runner.RunAsync(test), quarantine is not null)));
+            _history?.Record(test.Uid, RunHistory.ResultOf(outcome, _flaky.Passed(test, outcome) is not null));
             await PublishOutcome(context, session, test, outcome);
             await DisplayIfCancelledAsync(context, test.Uid, outcome.Failures);
             if (await runner.CompleteAsync(test) is { } classFailure)
@@ -378,6 +463,27 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                 await PublishScope(context, session, classFailure);
             }
         }
+    }
+
+    /// <summary>
+    /// <paramref name="outcome"/> with its skip reason in <see cref="TestOutcome.Quarantined"/> when the quarantine list
+    /// matched <paramref name="test"/> with <paramref name="entry"/> and the test failed. Records each matched test for
+    /// the warnings at the end of the run.
+    /// </summary>
+    private TestOutcome Quarantine(TestDescriptor test, QuarantineEntry? entry, TestOutcome outcome)
+    {
+        if (entry is null || outcome.IsSuperseded)
+        {
+            return outcome;
+        }
+
+        var failed = outcome.SkipReason is null && outcome.Failures.Count > 0;
+        lock (_quarantined)
+        {
+            _quarantined[test.Uid] = (test, entry, failed);
+        }
+
+        return failed ? outcome with { Quarantined = _quarantine!.Reason(entry, outcome.Failures) } : outcome;
     }
 
     /// <summary>
@@ -504,7 +610,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// For a coding agent, a superseded attempt is not published, and a failed test is published with its
     /// record and without its exception and output, so the terminal prints the record alone. Under
     /// <c>dotnet test</c>, a test that passed on a <c>[Retry]</c> attempt gets a warning, because the SDK
-    /// counts its superseded attempt as a failed test.
+    /// counts its superseded attempt as a failed test. With a history file, the warning and the <c>FLAKY</c> line
+    /// say how often the test was flaky.
     /// </summary>
     private async Task PublishOutcome(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestOutcome outcome)
     {
@@ -512,10 +619,12 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         var (state, failure, record) = Decide(test, outcome);
         var failureFile = _child is null ? await SaveRecordAsync(test, outcome) : null;
         var attempt = outcome.Attempt > 0 ? new RetryAttemptProperty(outcome.Attempt, outcome.IsSuperseded) : null;
+        var passed = _flaky.Passed(test, outcome);
+        var rate = passed is null ? null : _history?.FlakyRate(test.Uid, _flaky.Process);
         if (_agent is not { } agent)
         {
             await Publish(context, session, test, state, failure, timing, outcome.Output, attempt, record, failureFile);
-            if (_child is null && _flaky.DotnetTestWarning(test, outcome) is { } warning)
+            if (_child is null && _flaky.DotnetTestWarning(test, outcome, rate) is { } warning)
             {
                 await DisplayAsync(warning);
             }
@@ -528,9 +637,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             return;
         }
 
-        if (agent.Count(test, state, _flaky.Passed(test, outcome)) is { } flaky && _outputDevice is not null)
+        var line = agent.Count(test, state, rate is null ? passed : passed + ", " + rate, outcome.Quarantined is not null);
+        if (line is not null && _outputDevice is not null)
         {
-            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(flaky), CancellationToken.None);
+            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(line), CancellationToken.None);
         }
 
         await Publish(context, session, test, AgentOutput.WithoutException(state), failure, timing, outcome.Output, attempt, record, failureFile, terminalOutput: false);
@@ -608,6 +718,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// For a test that ran in a child process, the child decided the state and wrote the record, where the
     /// real exception types exist. A flaky result that <c>--vg-fail-on-flaky</c> fails is failed, and its
     /// record is the message of its <see cref="FlakyTestException"/> and the record of its last failed attempt.
+    /// A failed test on the quarantine list is skipped with the reason of <see cref="TestOutcome.Quarantined"/>.
     /// </summary>
     private static (TestNodeStateProperty State, Exception? Failure, string? Record) Decide(TestDescriptor test, TestOutcome outcome)
     {
@@ -617,6 +728,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
                 ? flaky.Message + "\n\n" + failedRecord
                 : flaky.Message;
             return (new FailedTestNodeStateProperty(flaky, explanation), flaky, explanation);
+        }
+
+        if (outcome.Quarantined is { } quarantined)
+        {
+            return (new SkippedTestNodeStateProperty(quarantined), null, null);
         }
 
         if (outcome.Child is { } child)

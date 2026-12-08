@@ -1,0 +1,10 @@
+# The quarantine list in docs/guide/track-flaky-tests.md.
+# begin-snippet: tests-flaky-quarantine
+
+# The sandbox drops the first request of each process. ipjohnson/Shop#12
+TestsFlaky.RateTests.Reads_the_sandbox_rate
+
+# The sandbox declines every card while it is down. ipjohnson/Shop#15
+TestsFlaky.CheckoutTests.*
+
+# end-snippet

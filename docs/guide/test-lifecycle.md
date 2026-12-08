@@ -448,6 +448,8 @@ The test is published as failed with `FlakyTestException`. Its message is `Passe
 
 `test/VerificationGlue.Tests.Specs/FlakySpecs.cs` checks these rules.
 
+[Track flaky tests and quarantine a test](track-flaky-tests.md) keeps the result of each test across runs with `--vg-history`, and keeps a known failure from failing the run with `--vg-quarantine`.
+
 ## Retries in a new process
 
 Each attempt of the [MTP Retry extension](https://learn.microsoft.com/dotnet/core/testing/microsoft-testing-platform-retry) runs in a new process. A retried test gets new static state, new scopes and a new container, and each attempt disposes its own. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#retry-one-test-in-process) says when to use it and when `[Retry]`.

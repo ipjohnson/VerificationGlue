@@ -52,10 +52,10 @@ internal sealed class FlakyTests
 
     /// <summary>
     /// <paramref name="outcome"/> with the first line of a test that passed in a later process of the Retry
-    /// extension, and with <see cref="TestOutcome.FailedAsFlaky"/> when <c>--vg-fail-on-flaky</c> fails it.
-    /// Returns <paramref name="outcome"/> when it is not a flaky result.
+    /// extension, and with <see cref="TestOutcome.FailedAsFlaky"/> when <c>--vg-fail-on-flaky</c> fails it. The
+    /// option does not fail a test on the quarantine list. Returns <paramref name="outcome"/> when it is not a flaky result.
     /// </summary>
-    public TestOutcome Apply(TestDescriptor test, TestOutcome outcome)
+    public TestOutcome Apply(TestDescriptor test, TestOutcome outcome, bool quarantined = false)
     {
         if (Passed(test, outcome) is not { } passed)
         {
@@ -67,7 +67,7 @@ internal sealed class FlakyTests
             outcome = outcome with { Output = outcome.Output.Insert(ProcessLineStart + $", in process {Process}.\n", after: 0) };
         }
 
-        if (!FailOnFlaky)
+        if (!FailOnFlaky || quarantined)
         {
             return outcome;
         }
@@ -78,11 +78,12 @@ internal sealed class FlakyTests
 
     /// <summary>
     /// The warning under <c>dotnet test</c> for a test that passed on a <c>[Retry]</c> attempt, or null. The SDK
-    /// counts the superseded attempt as a failed test, ipjohnson/VerificationGlue#362.
+    /// counts the superseded attempt as a failed test, ipjohnson/VerificationGlue#362. <paramref name="rate"/> is the
+    /// flaky rate from the history file, such as <c>flaky in 3 of 40 runs</c>, or null.
     /// </summary>
-    public string? DotnetTestWarning(TestDescriptor test, TestOutcome outcome) =>
+    public string? DotnetTestWarning(TestDescriptor test, TestOutcome outcome, string? rate = null) =>
         UnderDotnetTest && outcome.FailedAsFlaky is null && outcome.LastFailed is not null && Passed(test, outcome) is { } passed
-            ? $"{test.DisplayName} passed {passed}. dotnet test counts its failed attempt as a failure; the exit code does not."
+            ? $"{test.DisplayName} passed {passed}{(rate is null ? "" : ", " + rate)}. dotnet test counts its failed attempt as a failure; the exit code does not."
             : null;
 }
 

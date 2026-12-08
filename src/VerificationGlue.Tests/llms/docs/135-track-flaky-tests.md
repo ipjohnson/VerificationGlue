@@ -1,0 +1,1 @@
+- [Track flaky tests and quarantine a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/track-flaky-tests.md): `--vg-history` and its file, the flaky rate, `--vg-quarantine` and its list, `--vg-fail-on-flaky` with a quarantine list, and a GitHub Actions workflow that caches the history.
