@@ -32,45 +32,8 @@ internal static partial class TestEmitter
     {
         var testClass = file.Class;
         var scope = Scope(file);
-        var aliases = file.Methods.SelectMany(method => method.ExternAliases).Concat(scope?.ExternAliases ?? [])
-            .Distinct().OrderBy(alias => alias, System.StringComparer.Ordinal);
-
-        CSharpFileDefinition source;
-        ClassDefinition type;
-        if (scope is null)
-        {
-            source = new CSharpFileDefinition(KnownTypes.GeneratedNamespace);
-            type = source.AddClass("Registration");
-        }
-        else
-        {
-            // The registration names types as written in source, so it repeats the namespace declarations
-            // and the directives of the file they come from.
-            source = new CSharpFileDefinition();
-            NamespaceDefinition? level = null;
-            foreach (var declaration in scope.Namespaces)
-            {
-                var inner = new NamespaceDefinition(declaration.Name);
-                if (level is null)
-                {
-                    source.AddComponent(inner);
-                }
-                else
-                {
-                    level.AddComponent(inner);
-                }
-
-                if (declaration.Directives.Count > 0)
-                {
-                    inner.AddComponent(new Lines(declaration.Directives));
-                }
-
-                level = inner;
-            }
-
-            type = level is null ? source.AddClass("Registration") : level.AddClass("Registration");
-        }
-
+        var source = NewFile(scope, out var addClass);
+        var type = addClass("Registration");
         type.Modifiers = ComponentModifier.File | ComponentModifier.Static;
         var register = AddRegister(type);
         var classRows = testClass.HasClassRows ? testClass.ClassRows.Select(row => (RowModel?)row).ToArray() : new RowModel?[] { null };
@@ -92,8 +55,53 @@ internal static partial class TestEmitter
             }
         }
 
-        return Write(source, aliases, scope?.Usings ?? []);
+        return Write(source, ExternAliases(file, scope), scope?.Usings ?? []);
     }
+
+    /// <summary>
+    /// A registration file whose classes <paramref name="addClass"/> adds to the generated namespace, or, when
+    /// <paramref name="scope"/> is set, to the innermost of its namespace declarations, each with its directives.
+    /// The registration names types as written in source, so it repeats the declarations of the file they come from.
+    /// </summary>
+    private static CSharpFileDefinition NewFile(ScopeModel? scope, out System.Func<string, ClassDefinition> addClass)
+    {
+        if (scope is null)
+        {
+            var generated = new CSharpFileDefinition(KnownTypes.GeneratedNamespace);
+            addClass = generated.AddClass;
+            return generated;
+        }
+
+        var source = new CSharpFileDefinition();
+        NamespaceDefinition? level = null;
+        foreach (var declaration in scope.Namespaces)
+        {
+            var inner = new NamespaceDefinition(declaration.Name);
+            if (level is null)
+            {
+                source.AddComponent(inner);
+            }
+            else
+            {
+                level.AddComponent(inner);
+            }
+
+            if (declaration.Directives.Count > 0)
+            {
+                inner.AddComponent(new Lines(declaration.Directives));
+            }
+
+            level = inner;
+        }
+
+        addClass = level is null ? source.AddClass : level.AddClass;
+        return source;
+    }
+
+    /// <summary>The extern aliases that the type names of <paramref name="file"/> use, and those of the scope it copies, in order.</summary>
+    private static IEnumerable<string> ExternAliases(TestClassFile file, ScopeModel? scope) =>
+        file.Methods.SelectMany(method => method.ExternAliases).Concat(scope?.ExternAliases ?? [])
+            .Distinct().OrderBy(alias => alias, System.StringComparer.Ordinal);
 
     /// <summary>The assembly's attributes, which every scope's attribute list starts with.</summary>
     public static string EmitAssemblyAttributes(EquatableArray<AttributeModel> attributes)
@@ -192,11 +200,14 @@ internal static partial class TestEmitter
         }
     }
 
+    /// <summary>A lambda that creates the method's data sources with <see cref="DataSourcesCall"/>.</summary>
+    private static Ex DataSources(TestMethodModel method) => ExLambda.Of("test").Static().Body(DataSourcesCall(method));
+
     /// <summary>
-    /// A lambda that creates the method's data sources: a typed reader for each <c>[RowSource]</c> member,
-    /// then the method's attributes that implement <c>ITestDataSource</c>.
+    /// <c>TestDataSources.With(test, ...)</c>, which creates the method's data sources: a typed reader for each
+    /// <c>[RowSource]</c> member, then the method's attributes that implement <c>ITestDataSource</c>.
     /// </summary>
-    private static Ex DataSources(TestMethodModel method)
+    private static Ex DataSourcesCall(TestMethodModel method)
     {
         var members = method.Sources.Select(source =>
             Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, source.IsAsync ? ".AsyncMember<" : ".Member<", source.ElementType, ">").Invoke(
@@ -204,8 +215,7 @@ internal static partial class TestEmitter
                 Lambda(Code(source.Read)),
                 Code(source.Values),
                 Ex.Bool(source.DeterministicReplay)));
-        return ExLambda.Of("test").Static().Body(
-            Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".With", new ArgumentLines([Ex.Id("test")], members.ToArray())));
+        return Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".With", new ArgumentLines([Ex.Id("test")], members.ToArray()));
     }
 
     private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, Ex? dataSources, RowModel? classRow, RowModel? rowModel)

@@ -23,32 +23,29 @@ internal static partial class TestEmitter
     private static readonly ITypeDefinition ReadOnlyAttributes =
         new GenericTypeDefinition(TypeDefinitionEnum.InterfaceDefinition, "System.Collections.Generic", "IReadOnlyList", new[] { KnownTypes.Attribute });
     private static readonly ITypeDefinition ArgumentOutOfRangeException = TypeDefinition.Get(typeof(System.ArgumentOutOfRangeException));
-
-    /// <summary>
-    /// True when the compact shape covers every test of the class. Data sources, <c>WriteState</c> and copied
-    /// using directives keep the <c>TestDescriptor</c> shape.
-    /// </summary>
-    public static bool CanEmitCompact(TestClassFile file) =>
-        Scope(file) is null &&
-        file.Class.State is not { Partial: null } &&
-        file.Methods.All(method => !method.HasRowSources && !method.HasDataSourceAttributes);
+    private static readonly ITypeDefinition TestClassState = TypeDefinition.Get(KnownTypes.TestsNamespace, "TestClassState");
+    private static readonly ITypeDefinition ReadOnlyDataSources = new GenericTypeDefinition(
+        TypeDefinitionEnum.InterfaceDefinition,
+        "System.Collections.Generic",
+        "IReadOnlyList",
+        new[] { TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, KnownTypes.TestsNamespace, "ITestDataSource") });
 
     public static string EmitCompact(TestClassFile file)
     {
         var testClass = file.Class;
-        var aliases = file.Methods.SelectMany(method => method.ExternAliases).Distinct().OrderBy(alias => alias, System.StringComparer.Ordinal);
-        var source = new CSharpFileDefinition(KnownTypes.GeneratedNamespace);
-        var registration = source.AddClass("Registration");
+        var scope = Scope(file);
+        var source = NewFile(scope, out var addClass);
+        var registration = addClass("Registration");
         registration.Modifiers = ComponentModifier.File | ComponentModifier.Static;
-        var hooks = source.AddClass("Hooks");
+        var hooks = addClass("Hooks");
         hooks.Modifiers = ComponentModifier.File | ComponentModifier.Sealed;
         hooks.AddBaseType(KnownTypes.TestClassHooks);
 
-        // The runtime registers a method without rows once, so a method or class whose rows are all invalid,
-        // which registers no test, is left out.
+        // The runtime registers a method without rows once, so a method or class that registers no test is left
+        // out: one whose rows are all invalid, or whose row sources are all invalid and that has no other data source.
         var methods = testClass.HasClassRows && testClass.ClassRows.Count == 0
             ? []
-            : file.Methods.Where(method => !method.HasRows || method.Rows.Count > 0).ToList();
+            : file.Methods.Where(method => method.Rows.Count > 0 || method.IsPlain || method.ExpandsAtDiscovery).ToList();
         var settings = new Dictionary<SettingsKey, Ex>();
         var filePath = file.Methods.Count > 0 ? file.Methods[0].FilePath : "";
         var methodInfos = methods.Select(method => MethodInfo(method, filePath, Settings(registration, settings, method))).ToArray();
@@ -74,9 +71,17 @@ internal static partial class TestEmitter
                 testClass.ClassRows.Select(row => Ex.NewTargetTyped(RowInfoArguments(row))).ToArray())));
         }
 
+        var writeState = testClass.State is { Partial: null } state ? ClassStateEmitter.WriteMethod(state) : null;
+        if (writeState is not null)
+        {
+            arguments.Add(Ex.Named("writesState", Ex.True));
+        }
+
+        // In a copied scope the namespace is the test file's, so the file-local Hooks is named as it binds there.
+        var newHooks = scope is null ? Ex.New(Hooks) : Ex.RawAt(ExPrecedence.Primary, "new Hooks()");
         var register = AddRegister(registration);
         register.LambdaSyntax = true;
-        register.AddIndentedStatement(Ex.Call(KnownTypes.TestRegistry, "AddClass", NewOnLines(KnownTypes.TestClassInfo, arguments.ToArray()), Ex.New(Hooks)));
+        register.AddIndentedStatement(Ex.Call(KnownTypes.TestRegistry, "AddClass", NewOnLines(KnownTypes.TestClassInfo, arguments.ToArray()), newHooks));
 
         AddInvoke(hooks, testClass, methods);
         if (testClass.CanConstruct && methods.Any(method => !method.IsStatic))
@@ -205,7 +210,33 @@ internal static partial class TestEmitter
             classRowValues.AddIndentedStatement(RowSwitch(testClass.ClassRows));
         }
 
-        return Write(source, aliases, []);
+        if (methods.Any(method => method.ExpandsAtDiscovery))
+        {
+            var dataSources = hooks.AddMethod("DataSources");
+            dataSources.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+            dataSources.SetReturnType(ReadOnlyDataSources);
+            dataSources.AddParameter(typeof(int), "method");
+            dataSources.AddParameter(KnownTypes.TestDescriptor, "test");
+            dataSources.LambdaSyntax = true;
+            var arms = methods
+                .Select((method, index) => (method, index))
+                .Where(entry => entry.method.ExpandsAtDiscovery)
+                .Select(entry => Ex.Arm(Pat.Constant(Ex.Int(entry.index)), DataSourcesCall(entry.method)))
+                .Append(Ex.Arm(Pat.Discard, OutOfRange(MethodIndex)));
+            dataSources.AddIndentedStatement(Ex.Switch(MethodIndex, arms.ToArray()));
+        }
+
+        if (writeState is not null)
+        {
+            var write = hooks.AddMethod("WriteState");
+            write.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+            write.AddParameter(Object, "instance");
+            write.AddParameter(TestClassState, "state");
+            write.LambdaSyntax = true;
+            write.AddIndentedStatement(Code(writeState).Invoke(Instance, Ex.Id("state")));
+        }
+
+        return Write(source, ExternAliases(file, scope), scope?.Usings ?? []);
     }
 
     /// <summary><c>row switch { 0 =&gt; [values], …, _ =&gt; throw … }</c>, with one arm for each row.</summary>
@@ -360,6 +391,11 @@ internal static partial class TestEmitter
         if (method.Attributes.Count > 0)
         {
             arguments.Add(Ex.Named("hasAttributes", Ex.True));
+        }
+
+        if (method.ExpandsAtDiscovery)
+        {
+            arguments.Add(Ex.Named("hasDataSources", Ex.True));
         }
 
         if (method.IsStatic)

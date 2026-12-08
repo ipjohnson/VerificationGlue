@@ -594,6 +594,165 @@ public class CompactEmitterSpecs
         }
         """;
 
+    /// <summary>
+    /// <c>[RowSource]</c> members of each kind, with arguments and of another type, beside a <c>[Row]</c>; a keyed
+    /// <c>ITestDataSource</c> and one that throws; a source on a static test and under class rows; and classes that
+    /// are not partial, whose <c>WriteState</c> writes their fields.
+    /// </summary>
+    private const string DataSourceTests = """
+        using VerificationGlue.Tests;
+
+        namespace Shop
+        {
+            public sealed record Customer(string Name, int Total);
+
+            public sealed class CustomersAttribute(bool fails = false) : Attribute, ITestDataSource
+            {
+                public bool DeterministicReplay => false;
+
+                public async IAsyncEnumerable<TestRow> GetRowsAsync(TestDataContext context)
+                {
+                    await Task.Yield();
+                    if (fails) throw new InvalidOperationException("The customer list is offline.");
+                    yield return new TestRow(new Customer("ann", 5)) { Key = "ann" };
+                    yield return new TestRow(new Customer("bob", 7)) { Key = "bob" };
+                }
+            }
+
+            public static class OrderCases
+            {
+                public static IEnumerable<(int Qty, string Item)> Orders() => [(1, "pen"), (2, "ink")];
+
+                public static IEnumerable<int> Above(int min) => [min + 1, min + 2];
+            }
+
+            public class SourceTests
+            {
+                private readonly int _seen = 4;
+                private static string s_label = "shared";
+
+                public static IEnumerable<int> Quantities => [1, 2];
+
+                internal static readonly List<(int, string)> Pairs = [(3, "c")];
+
+                public static async IAsyncEnumerable<(int Qty, string Label)> Later()
+                {
+                    await Task.Yield();
+                    yield return (4, "d");
+                }
+
+                [VerifyTest]
+                public void Plain() => TestContext.Current!.Output.WriteLine($"Plain ran {_seen} {s_label}");
+
+                [VerifyTest, RowSource(nameof(Quantities)), RowSource(nameof(Pairs)), RowSource(nameof(Later)), Row(5, "e")]
+                public void Labels(int qty, string label = "none") => TestContext.Current!.Output.WriteLine($"Labels ran {qty} {label}");
+
+                [VerifyTest]
+                [RowSource(nameof(OrderCases.Orders), MemberType = typeof(OrderCases))]
+                [RowSource(nameof(OrderCases.Above), 10, MemberType = typeof(OrderCases))]
+                public static void Adds(int qty, string item = "box") => TestContext.Current!.Output.WriteLine($"Adds ran {qty} {item}");
+
+                [VerifyTest, Customers]
+                public void Bills(Customer customer) => TestContext.Current!.Output.WriteLine("Bills ran for " + customer.Name);
+
+                [VerifyTest, Customers(true)]
+                public void Bills_offline(Customer customer) => TestContext.Current!.Output.WriteLine("Bills_offline ran");
+            }
+
+            [Row("eu")]
+            [Row("us")]
+            public class RegionTests(string region)
+            {
+                public static IEnumerable<int> Quantities => [1, 2];
+
+                [VerifyTest, RowSource(nameof(Quantities))]
+                public void Ships(int qty) => TestContext.Current!.Output.WriteLine($"Ships ran {qty} to {region}");
+            }
+        }
+        """;
+
+    /// <summary>
+    /// Test classes with parameter types that <see cref="GeneratedTypeParameterSpecs.OptionsGenerator"/> writes, beside
+    /// <see cref="GeneratedTypeParameterSpecs.Tests"/>: nested namespace declarations with an alias, overloads that differ
+    /// only in the namespace of such a type, rows and a row source, state to write, a user type named <c>Hooks</c> in
+    /// the registration's namespace, the global namespace, and an extern alias inside such a type.
+    /// </summary>
+    private const string GeneratedTypeTests = """
+        using VerificationGlue.Fluent;
+        using VerificationGlue.Tests;
+
+        namespace Shop
+        {
+            using Config = Shop.Configuration;
+
+            namespace Tests
+            {
+                using Shop.Configuration;
+
+                public static class Hooks
+                {
+                    public static int Count => 1;
+                }
+
+                [Container<OptionsBootstrap>]
+                public class NestedTests
+                {
+                    private readonly int _hooks = Hooks.Count;
+
+                    public static IEnumerable<int> Counts => [1, 2];
+
+                    [VerifyTest]
+                    public void Aliased(Config.IOrdersOptions options, ISettings<IOrdersOptions> settings)
+                    {
+                        options.Region.Should().Be("eu");
+                        settings.Value.Region.Should().Be("us");
+                    }
+
+                    [VerifyTest]
+                    public void Reads(Config.IOrdersOptions options) => options.Region.Should().Be("eu");
+
+                    [VerifyTest]
+                    public void Reads(Shop.Legacy.IOrdersOptions options) { }
+
+                    [VerifyTest, Row(3), RowSource(nameof(Counts))]
+                    public void Rowed(int count, ISettings<Config.IOrdersOptions[]>? settings = null) =>
+                        TestContext.Current!.Output.WriteLine($"Rowed ran {count} {settings is null} {_hooks}");
+                }
+            }
+        }
+        """;
+
+    private const string GlobalTypeTests = """
+        using Shop;
+        using Shop.Configuration;
+        using VerificationGlue.Fluent;
+        using VerificationGlue.Tests;
+
+        [Container<OptionsBootstrap>]
+        public class GlobalTests
+        {
+            [VerifyTest]
+            public void Direct(IOrdersOptions options) => options.Region.Should().Be("eu");
+        }
+        """;
+
+    private const string AliasTypeTests = """
+        extern alias First;
+        using Shop;
+        using Shop.Configuration;
+        using VerificationGlue.Tests;
+
+        namespace Shop.Aliased;
+
+        [Container<OptionsBootstrap>]
+        public class AliasTests
+        {
+            [VerifyTest]
+            public void Pairs(ISettings<(First::Vendor.Level, IOrdersOptions)>? settings = null) =>
+                TestContext.Current!.Output.WriteLine("Pairs ran " + (settings is null));
+        }
+        """;
+
     private static readonly Dictionary<string, string> Compact = new() { ["VerificationGlueRegistration"] = "Compact" };
 
     [VerifyTest]
@@ -1178,6 +1337,162 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
+    public async Task Expands_row_sources_and_data_sources_into_the_same_rows_with_the_same_ids_as_the_default_build()
+    {
+        var files = Generate(Compact, DataSourceTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["Shop.RegionTests", "Shop.SourceTests"], files.Select(file => file.Key[..^".Tests.g.cs".Length]).Order(StringComparer.Ordinal));
+        Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
+
+        var expected = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], new Dictionary<string, string>());
+        var actual = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], Compact);
+
+        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        var outcomes = await Outcomes(expected, actual);
+        const string Ships = "Shop.RegionTests.Ships(System.Int32)";
+        const string Adds = "Shop.SourceTests.Adds(System.Int32,System.String)";
+        const string Bills = "Shop.SourceTests.Bills(Shop.Customer)";
+        const string Labels = "Shop.SourceTests.Labels(System.Int32,System.String)";
+        Assert.Equal(
+            [
+                Ships + "#class-row(System.String:\"eu\")#row(System.Int32:1)",
+                Ships + "#class-row(System.String:\"eu\")#row(System.Int32:2)",
+                Ships + "#class-row(System.String:\"us\")#row(System.Int32:1)",
+                Ships + "#class-row(System.String:\"us\")#row(System.Int32:2)",
+                Adds + "#row(System.Int32:1,System.String:\"pen\")",
+                Adds + "#row(System.Int32:11)",
+                Adds + "#row(System.Int32:12)",
+                Adds + "#row(System.Int32:2,System.String:\"ink\")",
+                Bills + "#key(\"ann\")",
+                Bills + "#key(\"bob\")",
+                "Shop.SourceTests.Bills_offline(Shop.Customer)",
+                Labels + "#row(System.Int32:1)",
+                Labels + "#row(System.Int32:2)",
+                Labels + "#row(System.Int32:3,System.String:\"c\")",
+                Labels + "#row(System.Int32:4,System.String:\"d\")",
+                Labels + "#row(System.Int32:5,System.String:\"e\")",
+                "Shop.SourceTests.Plain()",
+            ],
+            outcomes.Keys.Order(StringComparer.Ordinal));
+
+        string Of(string uid) => outcomes[uid].ReplaceLineEndings("\n").Trim('\n');
+        Assert.Equal("Ships ran 2 to us", Of(Ships + "#class-row(System.String:\"us\")#row(System.Int32:2)"));
+        Assert.Equal("Adds ran 11 box", Of(Adds + "#row(System.Int32:11)"));
+        Assert.Equal("Adds ran 2 ink", Of(Adds + "#row(System.Int32:2,System.String:\"ink\")"));
+        Assert.Equal("Bills ran for bob", Of(Bills + "#key(\"bob\")"));
+        Assert.Contains("threw while it listed its rows: The customer list is offline.", Of("Shop.SourceTests.Bills_offline(Shop.Customer)"), StringComparison.Ordinal);
+        Assert.Equal("Labels ran 3 c", Of(Labels + "#row(System.Int32:3,System.String:\"c\")"));
+        Assert.Equal("Labels ran 5 e", Of(Labels + "#row(System.Int32:5,System.String:\"e\")"));
+        Assert.Equal("Plain ran 4 shared", Of("Shop.SourceTests.Plain()"));
+    }
+
+    [VerifyTest]
+    public void Writes_a_DataSources_arm_for_each_method_with_a_source_and_the_WriteState_of_the_class()
+    {
+        var files = Generate(Compact, DataSourceTests);
+        var text = files["Shop.SourceTests.Tests.g.cs"];
+
+        Assert.Equal(4, Count(text, "hasDataSources: true"));
+        Assert.Contains("writesState: true", text, StringComparison.Ordinal);
+        Assert.Contains(
+            "public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Tests.ITestDataSource> DataSources(int method, global::VerificationGlue.Tests.TestDescriptor test) => method switch",
+            text,
+            StringComparison.Ordinal);
+        Assert.Equal(4, Count(text, "global::VerificationGlue.Tests.TestDataSources.With(test"));
+        Assert.Contains(
+            "public override void WriteState(object? instance, global::VerificationGlue.Tests.TestClassState state) => global::VerificationGlue.Tests.Generated.ClassState_Shop_SourceTests.Write(instance, state);",
+            text,
+            StringComparison.Ordinal);
+        Assert.DoesNotContain("static test =>", text, StringComparison.Ordinal);
+        Assert.Contains("writesState: true", files["Shop.RegionTests.Tests.g.cs"], StringComparison.Ordinal);
+
+        var expected = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], new Dictionary<string, string>());
+        var actual = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], Compact);
+        string[] written = ["_seen, s_label (shared), Pairs (shared); not read: ", "; not read: region"];
+        Assert.Equal(written, WrittenState(expected));
+        Assert.Equal(written, WrittenState(actual));
+    }
+
+    [VerifyTest]
+    public async Task A_test_whose_parameter_type_another_generator_writes_has_the_same_id_and_outcome_in_each_shape()
+    {
+        var expected = GeneratedTypeAssembly(new Dictionary<string, string>());
+        var actual = GeneratedTypeAssembly(Compact);
+
+        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        var outcomes = await Outcomes(expected, actual);
+        const string Rowed = "Shop.Tests.NestedTests.Rowed(System.Int32,Shop.ISettings<Shop.Configuration.IOrdersOptions[]>)";
+        Assert.Equal(
+            [
+                "GlobalTests.Direct(Shop.Configuration.IOrdersOptions)",
+                "Shop.Aliased.AliasTests.Pairs(Shop.ISettings<System.ValueTuple<Vendor.Level,Shop.Configuration.IOrdersOptions>>)",
+                "Shop.Tests.NestedTests.Aliased(Shop.Configuration.IOrdersOptions,Shop.ISettings<Shop.Configuration.IOrdersOptions>)",
+                "Shop.Tests.NestedTests.Reads(Shop.Configuration.IOrdersOptions)",
+                "Shop.Tests.NestedTests.Reads(Shop.Legacy.IOrdersOptions)",
+                Rowed + "#row(System.Int32:1)",
+                Rowed + "#row(System.Int32:2)",
+                Rowed + "#row(System.Int32:3)",
+                "Shop.Tests.OrderTests.Constructor()",
+                "Shop.Tests.OrderTests.Direct(Shop.Configuration.IOrdersOptions)",
+                "Shop.Tests.OrderTests.Enclosing_namespace(Shop.IPaymentOptions)",
+                "Shop.Tests.OrderTests.Generic_argument(Shop.ISettings<Shop.Configuration.IOrdersOptions>)",
+            ],
+            outcomes.Keys.Order(StringComparer.Ordinal));
+
+        Assert.All(
+            outcomes.Where(outcome => outcome.Key != "Shop.Tests.NestedTests.Reads(Shop.Legacy.IOrdersOptions)"),
+            outcome => Assert.DoesNotContain("Exception", outcome.Value, StringComparison.Ordinal));
+        Assert.Contains("Test parameter 'options' of type Shop.Legacy.IOrdersOptions has no value", outcomes["Shop.Tests.NestedTests.Reads(Shop.Legacy.IOrdersOptions)"], StringComparison.Ordinal);
+        Assert.Equal("Rowed ran 2 True 1", outcomes[Rowed + "#row(System.Int32:2)"].ReplaceLineEndings("\n").Trim('\n'));
+        Assert.Equal("Pairs ran True", outcomes.Single(outcome => outcome.Key.StartsWith("Shop.Aliased.", StringComparison.Ordinal)).Value.ReplaceLineEndings("\n").Trim('\n'));
+    }
+
+    [VerifyTest]
+    public void Copies_the_extern_aliases_usings_and_namespace_declarations_of_a_file_with_a_type_another_generator_writes()
+    {
+        GeneratorHarness.Driver(Compact, new GeneratedTypeParameterSpecs.OptionsGenerator(), new TestGenerator()).RunGeneratorsAndUpdateCompilation(
+            GeneratorHarness.Compilation(GeneratedTypeSources, Vendor.Value.Reference),
+            out var output,
+            out _,
+            CancellationToken.None);
+        Assert.Empty(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error));
+        var files = output.SyntaxTrees
+            .Where(tree => tree.FilePath.EndsWith(".Tests.g.cs", StringComparison.Ordinal))
+            .ToDictionary(tree => Path.GetFileName(tree.FilePath), tree => tree.ToString());
+        Assert.All(files.Values, file => Assert.Contains("TestRegistry.AddClass(", file, StringComparison.Ordinal));
+        const string Header = "// <auto-generated/>\n#nullable enable\n#pragma warning disable\n";
+
+        var orders = files["Shop.Tests.OrderTests.Tests.g.cs"];
+        Assert.StartsWith(
+            Header + "using Shop.Configuration;\nusing VerificationGlue.Fluent;\nusing VerificationGlue.Tests;\nusing static System.Math;\n" +
+            "namespace Shop.Tests\n{\n    file static class Registration\n",
+            orders,
+            StringComparison.Ordinal);
+        Assert.Contains("    file sealed class Hooks : global::VerificationGlue.Tests.TestClassHooks\n", orders, StringComparison.Ordinal);
+        Assert.Contains("new Hooks());", orders, StringComparison.Ordinal);
+        Assert.Contains("global::VerificationGlue.Tests.TestRuntime.TypeName(typeof(IOrdersOptions))", orders, StringComparison.Ordinal);
+
+        var nested = files["Shop.Tests.NestedTests.Tests.g.cs"];
+        Assert.StartsWith(
+            Header + "using VerificationGlue.Fluent;\nusing VerificationGlue.Tests;\n" +
+            "namespace Shop\n{\n    using Config = Shop.Configuration;\n\n    namespace Tests\n    {\n        using Shop.Configuration;\n\n        file static class Registration\n",
+            nested,
+            StringComparison.Ordinal);
+        Assert.Contains("writesState: true", nested, StringComparison.Ordinal);
+        Assert.Contains("hasDataSources: true", nested, StringComparison.Ordinal);
+
+        var global = files["GlobalTests.Tests.g.cs"];
+        Assert.DoesNotContain("namespace", global, StringComparison.Ordinal);
+        Assert.StartsWith(Header + "using Shop;\nusing Shop.Configuration;\nusing VerificationGlue.Fluent;\nusing VerificationGlue.Tests;\nfile static class Registration\n", global, StringComparison.Ordinal);
+
+        Assert.StartsWith(
+            Header + "extern alias First;\nusing Shop;\nusing Shop.Configuration;\nusing VerificationGlue.Tests;\nnamespace Shop.Aliased\n{\n    file static class Registration\n",
+            files["Shop.Aliased.AliasTests.Tests.g.cs"],
+            StringComparison.Ordinal);
+    }
+
+    [VerifyTest]
     public void Writes_the_descriptor_shape_without_the_property()
     {
         var files = Generate(new Dictionary<string, string>());
@@ -1196,6 +1511,43 @@ public class CompactEmitterSpecs
         var errors = output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(errors.Count == 0, string.Join("\n", errors));
         return result.Results[0].GeneratedSources.ToDictionary(source => source.HintName, source => source.SourceText.ToString());
+    }
+
+    /// <summary>The assembly that <see cref="AliasTypeTests"/> references through the extern alias <c>First</c>.</summary>
+    private static readonly Lazy<Library> Vendor = new(() => Library.Compile("Vendor", "namespace Vendor { public enum Level { Low, High } }", "First"));
+
+    private static readonly (string Path, string Text)[] GeneratedTypeSources =
+    [
+        ("/repo/Tests/Container.cs", GeneratedTypeParameterSpecs.Container),
+        ("/repo/Tests/OrderTests.cs", GeneratedTypeParameterSpecs.Tests),
+        ("/repo/Tests/NestedTests.cs", GeneratedTypeTests),
+        ("/repo/Tests/GlobalTests.cs", GlobalTypeTests),
+        ("/repo/Tests/AliasTests.cs", AliasTypeTests),
+    ];
+
+    private static Assembly GeneratedTypeAssembly(IReadOnlyDictionary<string, string> properties) =>
+        Registrations.Assembly(GeneratedTypeSources, properties, [Vendor.Value], [], [new GeneratedTypeParameterSpecs.OptionsGenerator(), new TestGenerator()]);
+
+    /// <summary>
+    /// What the <c>WriteState</c> of the first test of <c>Shop.SourceTests</c> and of <c>Shop.RegionTests</c> writes
+    /// for a new instance: the members it reads, then those it cannot read.
+    /// </summary>
+    private static string[] WrittenState(Assembly assembly)
+    {
+        var descriptors = Registrations.Descriptors(assembly);
+        var stateType = assembly.GetType("VerificationGlue.Tests.TestClassState", throwOnError: true)!;
+        return [Written("Shop.SourceTests", []), Written("Shop.RegionTests", ["eu"])];
+
+        string Written(string typeName, object[] arguments)
+        {
+            var type = assembly.GetType(typeName, throwOnError: true)!;
+            var descriptor = descriptors.First(descriptor => Read<Type>(descriptor, "TestClass") == type);
+            var state = Activator.CreateInstance(stateType, nonPublic: true)!;
+            Read<Delegate>(descriptor, "WriteState").DynamicInvoke(Activator.CreateInstance(type, arguments), state);
+            var members = Read<System.Collections.IEnumerable>(state, "Members").Cast<object>()
+                .Select(member => Read<string>(member, "Name") + (Read<bool>(member, "IsShared") ? " (shared)" : ""));
+            return string.Join(", ", members) + "; not read: " + string.Join(", ", Read<IEnumerable<string>>(state, "NotReadable"));
+        }
     }
 
     private static Assembly ParameterAssembly(IReadOnlyDictionary<string, string> properties) =>

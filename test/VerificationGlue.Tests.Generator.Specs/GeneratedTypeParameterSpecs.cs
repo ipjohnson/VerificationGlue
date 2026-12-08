@@ -13,7 +13,7 @@ namespace VerificationGlue.Tests.Generator.Specs;
 /// </summary>
 public class GeneratedTypeParameterSpecs
 {
-    private const string Container = """
+    internal const string Container = """
         using Shop.Configuration;
         using VerificationGlue.Tests;
 
@@ -50,7 +50,7 @@ public class GeneratedTypeParameterSpecs
         }
         """;
 
-    private const string Tests = """
+    internal const string Tests = """
         using Shop.Configuration;
         using VerificationGlue.Fluent;
         using VerificationGlue.Tests;
@@ -469,7 +469,7 @@ public class GeneratedTypeParameterSpecs
     /// Writes <c>IOrdersOptions</c> in <c>Shop.Configuration</c> and <c>IPaymentOptions</c> in <c>Shop</c>, as a
     /// library's configuration generator does. No other generator in the driver sees them.
     /// </summary>
-    private sealed class OptionsGenerator : IIncrementalGenerator
+    internal sealed class OptionsGenerator : IIncrementalGenerator
     {
         public void Initialize(IncrementalGeneratorInitializationContext context) =>
             context.RegisterSourceOutput(context.CompilationProvider, static (output, _) => output.AddSource("Options.g.cs", """

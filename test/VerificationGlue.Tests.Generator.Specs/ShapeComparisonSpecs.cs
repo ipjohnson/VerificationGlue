@@ -11,27 +11,6 @@ public class ShapeComparisonSpecs
 {
     private const string Fixture = "test/VerificationGlue.Tests.Fixture";
 
-    /// <summary>
-    /// The classes that the compact shape still writes as descriptors, by project and metadata name, with the
-    /// feature of a later step of Phase 5 that they use. The step that covers a feature removes its entries.
-    /// </summary>
-    private static readonly (string Project, string Class, string Feature)[] KnownDifferences =
-    [
-        ("samples/MigrateFromXunit/After", "MigrateFromXunit.PricingTests", "row sources"),
-        ("samples/PackageConsumer", "PackageConsumer.AotRowSourceTests", "row sources"),
-        ("samples/TestsDataRows", "TestsDataRows.InvoiceTests", "row sources"),
-        ("samples/TestsDataRows", "TestsDataRows.PricingTests", "row sources, data sources"),
-        ("samples/TestsDataRows", "TestsDataRows.WarehouseTests", "row sources"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.DisposableTests", "WriteState"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.OwnProcessTests", "row sources"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.RecordBaseStateTests", "WriteState"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.RecordPlainStateTests", "WriteState"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.RowMetadataTests", "data sources"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.RowSourceTests", "row sources, data sources"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.SkipTests", "row sources"),
-        ("test/VerificationGlue.Tests.Fixture", "Fixture.SnapshotTests", "row sources, data sources"),
-    ];
-
     public static IEnumerable<string> Projects => ShapeProject.All.Select(project => project.Directory);
 
     [VerifyTest, RowSource(nameof(Projects))]
@@ -40,15 +19,11 @@ public class ShapeComparisonSpecs
         var builds = Build(directory);
 
         var problems = DescriptorFields.Differences(builds[0].Shape, builds[0].Descriptors(), builds[1].Shape, builds[1].Descriptors());
-        var descriptorClasses = builds[1].Files
+        problems.AddRange(builds[1].Files
             .Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal) && !file.Value.Contains("TestRegistry.AddClass(", StringComparison.Ordinal))
             .Select(file => file.Key[..^".Tests.g.cs".Length])
-            .ToHashSet(StringComparer.Ordinal);
-        var known = KnownDifferences.Where(entry => entry.Project == directory).Select(entry => entry.Class).ToHashSet(StringComparer.Ordinal);
-        problems.AddRange(descriptorClasses.Except(known).Order(StringComparer.Ordinal)
-            .Select(name => $"{name}: the {builds[1].Shape} shape writes it as descriptors, and it is not a known difference"));
-        problems.AddRange(known.Except(descriptorClasses).Order(StringComparer.Ordinal)
-            .Select(name => $"{name}: the {builds[1].Shape} shape writes it compact now, so remove its known difference"));
+            .Order(StringComparer.Ordinal)
+            .Select(name => $"{name}: the {builds[1].Shape} shape writes it as descriptors"));
 
         Assert.True(problems.Count == 0, $"{directory}:\n" + string.Join("\n", problems));
     }
@@ -133,10 +108,6 @@ public class ShapeComparisonSpecs
 
         Assert.Equal(descriptors[0].Length, descriptors[1].Length);
         Assert.True(differences.Count == 0, string.Join("\n\n", differences));
-
-        var known = KnownDifferences.Where(entry => entry.Project == Fixture).Select(entry => entry.Class).ToHashSet(StringComparer.Ordinal);
-        var covered = descriptors[1].Count(descriptor => !known.Contains(((Type)descriptor.GetType().GetProperty("TestClass")!.GetValue(descriptor)!).FullName!));
-        Assert.True(covered > 50, $"Only {covered} tests of the fixture are in classes that the compact shape writes.");
     }
 
     private static ShapeBuild[] Build(string directory)
