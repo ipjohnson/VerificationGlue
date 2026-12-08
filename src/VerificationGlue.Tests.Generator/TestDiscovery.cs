@@ -1023,7 +1023,8 @@ internal static class TestDiscovery
             method.TypeArguments.Select(names.Write).ToArray(),
             method.TypeArguments.Select(DisplayTypeName).ToArray(),
             SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition(),
-            OwnProcess(method, type));
+            OwnProcess(method, type),
+            AllowNoChecks(method, type, compilation) ?? CheckLibraries.Referenced(compilation));
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }
@@ -1042,6 +1043,20 @@ internal static class TestDiscovery
     public static bool OwnProcess(IMethodSymbol method, INamedTypeSymbol type) =>
         method.GetAttributes().Concat(ClassAttributes(type))
             .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.OwnProcessAttribute);
+
+    /// <summary>
+    /// The <c>Allow</c> of the nearest <c>[AllowNoChecks]</c> of <paramref name="method"/>: the method's, the class's,
+    /// then the assembly's. Null when none applies.
+    /// </summary>
+    public static bool? AllowNoChecks(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
+    {
+        var attribute = FindLast(method.GetAttributes(), KnownTypes.AllowNoChecksAttribute)
+            ?? FindLast(ClassAttributes(type), KnownTypes.AllowNoChecksAttribute)
+            ?? FindLast(compilation.Assembly.GetAttributes(), KnownTypes.AllowNoChecksAttribute);
+        return attribute is null
+            ? null
+            : attribute.ConstructorArguments.Length != 1 || attribute.ConstructorArguments[0].Value is not false;
+    }
 
     /// <summary>
     /// The schedule group of <paramref name="method"/> from the narrowest <c>[ScheduleGroup]</c>: the

@@ -87,6 +87,8 @@ internal sealed record RowModel(string Segment, EquatableArray<string> Arguments
 /// <see cref="Skips"/> are its <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes in the order the runner asks them.
 /// <see cref="IsExplicit"/> is true when <c>[Explicit]</c> is on the method or its class.
 /// <see cref="OwnProcess"/> is true when <c>[OwnProcess]</c> is on the method or its class.
+/// <see cref="AllowNoChecks"/> is the <c>Allow</c> of the nearest <c>[AllowNoChecks]</c>, or with none, true when the
+/// compilation references another check library.
 /// <see cref="TimeLimit"/> is the narrowest <c>[TimeLimit]</c>, or null when none applies.
 /// <see cref="Attempts"/> is the narrowest <c>[Retry]</c> or <c>[Repeat]</c>, or null when none gives more than one attempt.
 /// <see cref="Leases"/> are the pools its tests lease from.
@@ -127,7 +129,8 @@ internal sealed record TestMethodModel(
     EquatableArray<string> TypeArguments,
     EquatableArray<string> TypeArgumentNames,
     ITypeDefinition? DeclaringType = null,
-    bool OwnProcess = false)
+    bool OwnProcess = false,
+    bool AllowNoChecks = false)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
     public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes;

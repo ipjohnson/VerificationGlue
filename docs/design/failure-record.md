@@ -193,7 +193,7 @@ The terminal of Microsoft.Testing.Platform writes to a stream it opens on standa
 
 - A superseded attempt is not published. Its record is in the JSON file.
 - A failed test is published with its record as the explanation, and without its exception and its captured output. The terminal then prints a line such as `failed A_check_fails (25ms)`, the record, and no stack trace. The TRX report still gets the stack trace and the output, from its own properties.
-- A test that failed and then passed prints `FLAKY   <test>  passed on attempt 2 of 3`, and the run ends with `SUMMARY 4 tests: 1 failed, 1 flaky, 2 passed, 0 skipped`. The runner prints both through the output device. A class or assembly scope whose disposal failed adds `, 1 scope failed to dispose`.
+- A test that failed and then passed prints `FLAKY   <test>  passed on attempt 2 of 3`, and the run ends with `SUMMARY 4 tests: 1 failed, 1 flaky, 2 passed, 0 skipped`. The runner prints both through the output device. A class or assembly scope whose disposal failed adds `, 1 scope failed to dispose`. Tests that passed and ran no check add `, 2 ran no check` at the end, as [empty-and-flaky-tests.md](empty-and-flaky-tests.md#the-mark-in-the-result) says. No line is printed for each of them, and the run prints no warning that names them.
 - The terminal still prints its own summary and the list of attached files. Under `dotnet test` the SDK prints the results, and its output device may drop the `FLAKY` and `SUMMARY` lines.
 - **Another runner.** Under xunit, NUnit, MSTest or TUnit, our checks put the `check` section into `VerifyException.Message`. Nothing else of the record exists there.
 

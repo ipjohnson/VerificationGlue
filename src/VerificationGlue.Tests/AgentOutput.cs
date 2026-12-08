@@ -43,12 +43,20 @@ internal sealed class AgentOutput
     /// <summary>Counts a class or assembly scope whose disposal failed, which is not a test.</summary>
     public void CountScope() => Interlocked.Increment(ref _scopes);
 
-    /// <summary>The summary line, such as <c>SUMMARY 4 tests: 1 failed, 1 flaky, 2 passed, 0 skipped</c>.</summary>
-    public string Summary()
+    /// <summary>
+    /// The summary line, such as <c>SUMMARY 4 tests: 1 failed, 1 flaky, 2 passed, 0 skipped</c>, with the count of
+    /// <paramref name="noChecks"/>, the passed tests that ran no check, at its end when it is not zero.
+    /// </summary>
+    public string Summary(int noChecks = 0)
     {
         var total = _failed + _flaky + _passed + _skipped;
         var line = "SUMMARY " + FailureRecord.More(total, "test", "tests") + ": " + _failed + " failed, " + _flaky + " flaky, " + _passed + " passed, " + _skipped + " skipped";
-        return _scopes == 0 ? line : line + ", " + FailureRecord.More(_scopes, "scope", "scopes") + " failed to dispose";
+        if (_scopes > 0)
+        {
+            line += ", " + FailureRecord.More(_scopes, "scope", "scopes") + " failed to dispose";
+        }
+
+        return noChecks == 0 ? line : line + ", " + noChecks + " ran no check";
     }
 
     /// <summary>The state without its exception, so the terminal prints the record and no stack trace.</summary>

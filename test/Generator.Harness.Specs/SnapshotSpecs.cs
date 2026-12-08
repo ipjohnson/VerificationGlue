@@ -2,6 +2,8 @@ using VerificationGlue.Generators.Testing;
 
 namespace Generator.Harness.Specs;
 
+#pragma warning disable VGT0021 // Snapshot.Match checks in another project, which VGT0021 does not read.
+
 public class SnapshotSpecs
 {
     [VerifyTest]

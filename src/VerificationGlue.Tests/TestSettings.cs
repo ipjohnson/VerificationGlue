@@ -25,6 +25,10 @@ public sealed class TestSettings
     /// </param>
     /// <param name="schedule">The schedule group, its limits, the resources and the leases, or null for the default group.</param>
     /// <param name="attempts">The time limit, <c>[Retry]</c> and <c>[Repeat]</c>, or null for none of them.</param>
+    /// <param name="allowNoChecks">
+    /// The <c>Allow</c> of the nearest <c>[AllowNoChecks]</c>, or true with none when the assembly references another
+    /// check library.
+    /// </param>
     public TestSettings(
         KeyValuePair<string, string>[]? traits = null,
         bool isExplicit = false,
@@ -33,8 +37,10 @@ public sealed class TestSettings
         bool takesNoContainer = false,
         TestSkipCondition[]? skipConditions = null,
         TestSchedule? schedule = null,
-        TestAttempts? attempts = null)
+        TestAttempts? attempts = null,
+        bool allowNoChecks = false)
     {
+        AllowNoChecks = allowNoChecks;
         Traits = traits ?? [];
         IsExplicit = isExplicit;
         OwnProcess = ownProcess;
@@ -68,6 +74,9 @@ public sealed class TestSettings
 
     /// <summary>The time limit, <c>[Retry]</c> and <c>[Repeat]</c>.</summary>
     public TestAttempts Attempts { get; }
+
+    /// <summary>True when the tests may pass with no check.</summary>
+    public bool AllowNoChecks { get; }
 }
 
 /// <summary>Where a test runs in the schedule, and what it holds while it runs.</summary>

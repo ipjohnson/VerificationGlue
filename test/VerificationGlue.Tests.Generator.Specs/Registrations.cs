@@ -180,6 +180,16 @@ internal static class Registrations
             .ToArray();
     }
 
+    /// <summary>The ID of each emitted test and its <c>AllowNoChecks</c>, in registration order, under each registration shape.</summary>
+    public static (string Uid, bool AllowNoChecks)[] AllowNoChecks(string source, IReadOnlyDictionary<string, string> properties, params Library[] libraries)
+    {
+        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], libraries, [], properties);
+        var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
+        return Expand(assembly)
+            .Select(descriptor => ((string)descriptorType.GetProperty("Uid")!.GetValue(descriptor)!, (bool)descriptorType.GetProperty("AllowNoChecks")!.GetValue(descriptor)!))
+            .ToArray();
+    }
+
     /// <summary>The ID of each emitted test with its <c>TimeLimit</c> and <c>TimeLimitSource</c>, in registration order.</summary>
     public static (string Uid, int TimeLimit, string Source)[] TimeLimits(string source)
     {

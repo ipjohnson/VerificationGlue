@@ -607,6 +607,7 @@ public sealed class MockAdapter
 
         if (pending is { Kind: MockContext.PendingKind.Check })
         {
+            CallCheckReports.Ran();
             Check(pending.AnyArguments ? spec.ForAnyArguments() : spec, pending.Min, pending.Max);
             return false;
         }

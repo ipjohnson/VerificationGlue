@@ -269,6 +269,7 @@ public class ValidatorSpecs
     {
     }
 
+    [AllowNoChecks]
     public class Nested
     {
         [VerifyTest]

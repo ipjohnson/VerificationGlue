@@ -7,6 +7,8 @@ using MockSweep;
 
 namespace VerificationGlue.Mocks.Generator.Specs;
 
+#pragma warning disable VGT0021 // Snapshot.Match checks in another project, which VGT0021 does not read.
+
 /// <summary>
 /// Snapshots of the generated mocks for <c>IPriceList</c> and the class <c>TaxTable</c> in
 /// <c>samples/Billing</c>, and of the <c>Arg</c> interceptors of a test file that uses them.

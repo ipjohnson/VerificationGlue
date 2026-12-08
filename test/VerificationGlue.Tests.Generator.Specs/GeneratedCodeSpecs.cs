@@ -6,6 +6,8 @@ using VerificationGlue.Mocks.Generator;
 
 namespace VerificationGlue.Tests.Generator.Specs;
 
+#pragma warning disable VGT0021 // Snapshot.Match checks in another project, which VGT0021 does not read.
+
 /// <summary>
 /// Snapshots of the registrations for <c>CartTests</c> in <c>samples/TestsGettingStarted</c> and
 /// <c>CheckoutTests</c> in <c>samples/TestsContainers</c>. <c>docs/guide/generated/test-registrations.md</c>

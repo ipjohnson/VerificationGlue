@@ -15,6 +15,7 @@ internal static class KnownTypes
     public const string TraitAttribute = "VerificationGlue.Tests.TraitAttribute";
     public const string ExplicitAttribute = "VerificationGlue.Tests.ExplicitAttribute";
     public const string OwnProcessAttribute = "VerificationGlue.Tests.OwnProcessAttribute";
+    public const string AllowNoChecksAttribute = "VerificationGlue.Tests.AllowNoChecksAttribute";
     public const string IOwnProcessMiddleware = "VerificationGlue.Tests.IOwnProcessMiddleware";
     public const string TimeLimitAttribute = "VerificationGlue.Tests.TimeLimitAttribute";
     public const string RetryAttribute = "VerificationGlue.Tests.RetryAttribute";
@@ -30,6 +31,7 @@ internal static class KnownTypes
     public const string NameFormatterAttribute = "VerificationGlue.Tests.NameFormatterAttribute";
     public const string DefaultNameFormatter = "global::VerificationGlue.Tests.DefaultNameFormatter";
     public const string SkipAttribute = "VerificationGlue.Tests.SkipAttribute";
+    public const string Skip = "VerificationGlue.Tests.Skip";
     public const string SkipWhenAttribute = "VerificationGlue.Tests.SkipWhenAttribute";
     public const string Not = "VerificationGlue.Tests.Not";
     public const string ISkipCondition = "VerificationGlue.Tests.ISkipCondition";
