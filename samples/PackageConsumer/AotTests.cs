@@ -167,13 +167,13 @@ public partial class AotScopeTests
             2 checks failed
 
             check     total.Should().Be(30)
-            at        AotTests.cs:160
+            at        AotTests.cs:161
             actual    total = 40
             expected  30
             detail    10 more than expected
 
             check     code.Should().NotBeNull()
-            at        AotTests.cs:161
+            at        AotTests.cs:162
             actual    code = null
             expected  not null
             """.ReplaceLineEndings("\n"));
