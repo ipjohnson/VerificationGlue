@@ -229,6 +229,11 @@ internal static partial class FailureRecord
         {
             AddChecks(inner, checks);
         }
+
+        if (verify.Failures.Count > 0 && verify.InnerException is { } thrown)
+        {
+            AddChecks(thrown, checks);
+        }
     }
 
     /// <summary>
@@ -241,13 +246,8 @@ internal static partial class FailureRecord
     {
         var section = RecordNode.Array();
         var missing = false;
-        foreach (var failure in failures)
+        foreach (var failure in failures.SelectMany(Thrown))
         {
-            if (failure is VerifyException { Check: not null } or VerifyException { Failures.Count: > 0 })
-            {
-                continue;
-            }
-
             var isMessage = IsAssertion(failure);
             var node = RecordNode.Object()
                 .Add("kind", isMessage ? "message" : "error")
@@ -306,6 +306,17 @@ internal static partial class FailureRecord
         missing |= frames.Exists(frame => frame.File is null);
         return array;
     }
+
+    /// <summary>
+    /// <paramref name="failure"/>, or nothing when it is one of our checks. For the exception a <see cref="VerifyScope"/>
+    /// throws, the exception that ended the scope, because the scope's own failures are in the <c>checks</c> section.
+    /// </summary>
+    private static IEnumerable<Exception> Thrown(Exception failure) => failure switch
+    {
+        VerifyException { Failures.Count: > 0 } scope => scope.InnerException is { } inner ? Thrown(inner) : [],
+        VerifyException { Check: not null } => [],
+        _ => [failure],
+    };
 
     /// <summary>The inner exceptions in order: each of an <see cref="AggregateException"/>, and each <see cref="Exception.InnerException"/> after it.</summary>
     private static IEnumerable<Exception> Inner(Exception failure)
