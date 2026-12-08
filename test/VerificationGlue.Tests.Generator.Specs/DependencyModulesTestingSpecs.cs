@@ -12,7 +12,7 @@ namespace VerificationGlue.Tests.Generator.Specs;
 /// </summary>
 public class DependencyModulesTestingSpecs
 {
-    private const string Tests = """
+    internal const string Tests = """
         using System.Reflection;
         using DependencyModules.Runtime.Attributes;
         using DependencyModules.Runtime.Interfaces;
@@ -501,6 +501,8 @@ public class DependencyModulesTestingSpecs
         }
         """;
 
+    private static System.Reflection.Assembly? s_input;
+
     private static readonly Lazy<Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>>> Loaded = new(Load);
 
     /// <summary>
@@ -509,11 +511,13 @@ public class DependencyModulesTestingSpecs
     /// </summary>
     private static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string Output)>>> Load()
     {
-        var tests = Registrations.LoadOutcomes(
+        s_input = Registrations.Assembly(
             DependencyModulesSpecs.Sources(Tests),
+            new Dictionary<string, string>(),
             [DependencyModulesSpecs.Shop.Value],
             DependencyModulesSpecs.References,
             DependencyModulesSpecs.Generators());
+        var tests = Registrations.LoadOutcomes(s_input);
         var provider = Input().GetType("VerificationGlue.Tests.Generated.DependencyModulesCurrentTest", throwOnError: true)!;
         DependencyModules.Testing.Impl.CurrentTest.Provider =
             (DependencyModules.Testing.Attributes.Interfaces.ICurrentTestProvider)Activator.CreateInstance(provider, [null])!;
@@ -863,9 +867,11 @@ public class DependencyModulesTestingSpecs
     private static Task<(IReadOnlyList<Exception> Failures, string Output)> Run(string name) =>
         Loaded.Value.Single(test => test.Key.Contains(name, StringComparison.Ordinal)).Value();
 
-    /// <summary>The loaded input, the one assembly that declares <c>Shop.Tests.Seen</c>.</summary>
-    private static System.Reflection.Assembly Input() =>
-        AppDomain.CurrentDomain.GetAssemblies().Single(candidate => !candidate.IsDynamic && candidate.GetType("Shop.Tests.Seen") is not null);
+    /// <summary>
+    /// The input that <see cref="Load"/> compiled. <see cref="CompactEmitterSpecs"/> loads the same source in other
+    /// assemblies, so it is not found by the types it declares.
+    /// </summary>
+    private static System.Reflection.Assembly Input() => s_input ?? throw new InvalidOperationException("The input is not loaded.");
 
     /// <summary>A list of the input's <c>Seen</c> class.</summary>
     private static List<object> Seen(string field)

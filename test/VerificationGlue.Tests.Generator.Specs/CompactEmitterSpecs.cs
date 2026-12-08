@@ -409,6 +409,191 @@ public class CompactEmitterSpecs
 
         """;
 
+    /// <summary>
+    /// Bootstrap containers and skip conditions at each <c>SkipConditionLevel</c>. <c>Never</c> and <c>Always</c> are
+    /// asked at <c>None</c>, <c>Named</c> at <c>Context</c>, and <c>Offline</c> at <c>Services</c>.
+    /// </summary>
+    private const string ContainerTests = """
+        using VerificationGlue.Tests;
+
+        namespace Shop
+        {
+            public interface IClock { bool Offline { get; } }
+
+            public sealed class Clock : IClock { public bool Offline => true; }
+
+            public sealed class SpecContainer(string name) : ITestContainer, IServiceProvider
+            {
+                public IServiceProvider Services => this;
+
+                public object? GetService(Type type) => type == typeof(IClock) ? new Clock() : type == typeof(string) ? name : null;
+
+                public bool TryResolve(TestParameter parameter, out object? value)
+                {
+                    value = GetService(parameter.Type);
+                    return value is not null;
+                }
+
+                public ValueTask<ITestContainer> CreateChildAsync(TestContainerContext context) => new(new SpecContainer(name + " child"));
+
+                public ValueTask DisposeAsync() => default;
+            }
+
+            public sealed class Boot : ITestContainerBootstrap
+            {
+                public static ValueTask<ITestContainer> BuildAsync(TestContainerContext context) => new(new SpecContainer("boot"));
+            }
+
+            public sealed class ExplicitBoot : ITestContainerBootstrap
+            {
+                static ValueTask<ITestContainer> ITestContainerBootstrap.BuildAsync(TestContainerContext context) => new(new SpecContainer("explicit"));
+            }
+
+            public sealed class Never { public static bool Skip => false; }
+
+            public sealed class Always
+            {
+                public static bool Skip => true;
+
+                public static string Description => "always";
+            }
+
+            public sealed class Named { public static bool Skip(TestContext context) => context.DisplayName.Contains("named", StringComparison.Ordinal); }
+
+            public sealed class Offline(IClock clock) { public bool Skip => clock.Offline; }
+
+            public sealed class Broken;
+
+            public static class Report
+            {
+                public static void Write(string line) => TestContext.Current!.Output.WriteLine(line);
+            }
+
+            [Container<Boot>]
+            [SkipWhen<Never>]
+            public class SharedSettingsTests
+            {
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test0(string name) => Report.Write("0 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test1(string name) => Report.Write("1 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test2(string name) => Report.Write("2 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test3(string name) => Report.Write("3 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test4(string name) => Report.Write("4 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test5(string name) => Report.Write("5 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test6(string name) => Report.Write("6 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test7(string name) => Report.Write("7 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test8(string name) => Report.Write("8 " + name);
+                [VerifyTest, SkipWhen<Not<Offline>>] public void Test9(string name) => Report.Write("9 " + name);
+            }
+
+            [Container<Boot>]
+            public class SkipTests
+            {
+                [VerifyTest]
+                [Skip("not today")]
+                public void Skipped() => Report.Write("Skipped ran");
+
+                [VerifyTest]
+                [SkipWhen<Always>]
+                public void Always_skips() => Report.Write("Always_skips ran");
+
+                [VerifyTest]
+                [SkipWhen<Not<Never>>]
+                public void Not_never_skips() => Report.Write("Not_never_skips ran");
+
+                [VerifyTest]
+                [SkipWhen<Named>]
+                public void Skips_when_named() => Report.Write("Skips_when_named ran");
+
+                [VerifyTest]
+                [SkipWhen<Offline>]
+                public void Skips_when_offline(IClock clock) => Report.Write("Skips_when_offline ran");
+
+                [VerifyTest]
+                [SkipWhen<Never>]
+                public void Runs(string name) => Report.Write("Runs ran with " + name);
+
+                [VerifyTest]
+                [SkipWhen<Broken>]
+                public void Has_a_broken_condition() => Report.Write("Has_a_broken_condition ran");
+
+                [VerifyTest]
+                [SkipWhen<Never>]
+                [Row(1)]
+                [Row(2, Skip = "row")]
+                public void Rows(int value) => Report.Write("Rows ran with " + value);
+
+                [VerifyTest]
+                public void Takes_nothing(TestContext context) => Report.Write("Takes_nothing ran with " + (context.Services is null ? "no container" : "a container"));
+
+                [VerifyTest]
+                [Container<ExplicitBoot>]
+                public void Explicit(string name) => Report.Write("Explicit ran with " + name);
+            }
+
+            [Container<Boot>(Scope = ContainerScope.Class)]
+            public class ClassScopeTests
+            {
+                [VerifyTest]
+                public void Child(string name) => Report.Write("Child ran with " + name);
+            }
+        }
+
+        """;
+
+    /// <summary>
+    /// The Runtime mode of a DependencyModules container, without DependencyModules.Testing: module attributes,
+    /// <c>[Container&lt;T&gt;]</c> naming a module, an environment provider, and a VerificationGlue mock.
+    /// </summary>
+    private const string RuntimeModuleTests = """
+        using Shop;
+        using VerificationGlue.Mocks;
+        using VerificationGlue.Tests;
+
+        namespace Shop.Tests
+        {
+            [SutModule]
+            public partial class RuntimeModeTests
+            {
+                [VerifyTest]
+                public void Gets_a_module_service(OrderService sut, IOrderStore store)
+                {
+                    sut.Create();
+                    TestContext.Current!.Output.WriteLine("orders: " + store.Count);
+                }
+
+                [VerifyTest]
+                public void A_mock_reaches_the_module_service(OrderService sut, [Mock] IClock clock)
+                {
+                    clock.Now.Returns(new DateTime(2026, 11, 17));
+                    TestContext.Current!.Output.WriteLine("created: " + sut.Create().ToString("yyyy-MM-dd"));
+                }
+
+                [VerifyTest]
+                [Environment("Staging")]
+                public void The_environment_registers_the_gated_service(IAudit audit, TestContext context) =>
+                    TestContext.Current!.Output.WriteLine(audit.GetType().Name + " for " + context.Method?.Name);
+
+                [VerifyTest]
+                [ReceiptModule]
+                public void A_test_project_module_gives_its_services(ReceiptPrinter printer) => TestContext.Current!.Output.WriteLine("printer: " + (printer is not null));
+            }
+
+            [Container<SutModule>]
+            public partial class RuntimeContainerTests
+            {
+                [VerifyTest]
+                public void The_module_gives_its_services(OrderService sut, IOrderStore store)
+                {
+                    sut.Create();
+                    TestContext.Current!.Output.WriteLine("orders: " + store.Count);
+                }
+
+                [VerifyTest]
+                public void Takes_nothing(TestContext context) => TestContext.Current!.Output.WriteLine("services: " + (context.Services is null));
+            }
+        }
+        """;
+
     private static readonly Dictionary<string, string> Compact = new() { ["VerificationGlueRegistration"] = "Compact" };
 
     [VerifyTest]
@@ -810,8 +995,9 @@ public class CompactEmitterSpecs
     }
 
     /// <summary>
-    /// Discovery writes a lookup only for a container that loads DependencyModules modules, which the compact shape
-    /// does not cover yet, so the spec sets the lookup in the model of a class without a container.
+    /// Discovery writes a lookup only for a container that loads DependencyModules modules, so the spec sets the
+    /// lookup in the model of a class without a container. <see cref="Registers_and_runs_the_DependencyModules_tests_the_same_in_the_Testing_mode"/>
+    /// runs the lookups that discovery writes.
     /// </summary>
     [VerifyTest]
     public void Looks_up_the_method_of_a_test_that_needs_a_MethodInfo()
@@ -860,6 +1046,138 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
+    public void Registers_the_same_container_and_skip_tests_as_the_default_build()
+    {
+        var files = Generate(Compact, ContainerTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        Assert.Equal(["Shop.ClassScopeTests", "Shop.SharedSettingsTests", "Shop.SkipTests"], files.Select(file => file.Key[..^".Tests.g.cs".Length]).Order(StringComparer.Ordinal));
+        Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
+
+        var expected = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], new Dictionary<string, string>()));
+        var actual = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], Compact));
+
+        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        Assert.Equal(22, actual.Length);
+        var levels = actual.ToDictionary(
+            descriptor => Read<string>(descriptor, "Uid"),
+            descriptor => string.Join(", ", Read<System.Collections.IEnumerable>(descriptor, "SkipConditions").Cast<object>().Select(skip => Read<object>(skip, "Level").ToString())));
+        Assert.Equal("None, Services", levels["Shop.SharedSettingsTests.Test0(System.String)"]);
+        Assert.Equal("None, None", levels["Shop.SkipTests.Rows(System.Int32)#row(System.Int32:2)"]);
+        Assert.Equal("Context", levels["Shop.SkipTests.Skips_when_named()"]);
+        Assert.Equal("Services", levels["Shop.SkipTests.Skips_when_offline(Shop.IClock)"]);
+        Assert.True(Read<bool>(actual.Single(descriptor => Read<string>(descriptor, "Uid") == "Shop.SkipTests.Takes_nothing(VerificationGlue.Tests.TestContext)"), "TakesNoContainer"));
+    }
+
+    [VerifyTest]
+    public async Task Runs_each_container_and_skip_test_with_the_same_outcome_as_the_default_build()
+    {
+        var expected = await SkipOutcomes(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], new Dictionary<string, string>()));
+        var actual = await SkipOutcomes(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], Compact));
+
+        Assert.Equal(expected, actual);
+        string Of(string uid) => actual[uid].ReplaceLineEndings("\n").TrimEnd('\n');
+        Assert.Equal("skip: null\n0 boot", Of("Shop.SharedSettingsTests.Test0(System.String)"));
+        Assert.Equal("skip: null\n9 boot", Of("Shop.SharedSettingsTests.Test9(System.String)"));
+        Assert.Equal("skip: not today", Of("Shop.SkipTests.Skipped()"));
+        Assert.Equal("skip: always", Of("Shop.SkipTests.Always_skips()"));
+        Assert.Equal("skip: Skipped because Never is false.", Of("Shop.SkipTests.Not_never_skips()"));
+        Assert.Equal("skip: Skipped because Named is true.", Of("Shop.SkipTests.Skips_when_named()"));
+        Assert.Equal("skip: Skipped because Offline is true.", Of("Shop.SkipTests.Skips_when_offline(Shop.IClock)"));
+        Assert.Equal("skip: null\nRuns ran with boot", Of("Shop.SkipTests.Runs(System.String)"));
+        Assert.StartsWith(
+            "System.InvalidOperationException: VGT0013: The skip condition 'Broken' has no member named Skip or SkipAsync.",
+            Of("Shop.SkipTests.Has_a_broken_condition()"),
+            StringComparison.Ordinal);
+        Assert.Equal("skip: null\nRows ran with 1", Of("Shop.SkipTests.Rows(System.Int32)#row(System.Int32:1)"));
+        Assert.Equal("skip: row", Of("Shop.SkipTests.Rows(System.Int32)#row(System.Int32:2)"));
+        Assert.Equal("skip: null\nTakes_nothing ran with no container", Of("Shop.SkipTests.Takes_nothing(VerificationGlue.Tests.TestContext)"));
+        Assert.Equal("skip: null\nExplicit ran with explicit", Of("Shop.SkipTests.Explicit(System.String)"));
+        Assert.Equal("skip: null\nChild ran with boot child", Of("Shop.ClassScopeTests.Child(System.String)"));
+    }
+
+    [VerifyTest]
+    public void Ten_tests_with_the_same_container_and_skip_conditions_share_one_settings_field()
+    {
+        var text = Generate(Compact, ContainerTests)["Shop.SharedSettingsTests.Tests.g.cs"];
+
+        Assert.Equal(1, Count(text, "new global::VerificationGlue.Tests.TestSettings("));
+        Assert.Equal(1, Count(text, "new global::VerificationGlue.Tests.TestContainerBinding("));
+        Assert.Equal(1, Count(text, "skipConditions:"));
+        Assert.Equal(11, Count(text, "s_settings0"));
+        Assert.DoesNotContain("s_settings1", text, StringComparison.Ordinal);
+        Assert.Contains("static context => global::Shop.Boot.BuildAsync(context),", text, StringComparison.Ordinal);
+        Assert.Contains("global::VerificationGlue.Tests.SkipConditionLevel.Services, static context => global::VerificationGlue.Tests.Generated.", text, StringComparison.Ordinal);
+
+        var skips = Generate(Compact, ContainerTests)["Shop.SkipTests.Tests.g.cs"];
+        Assert.Contains("static context => global::VerificationGlue.Tests.TestRuntime.BuildContainerAsync<global::Shop.ExplicitBoot>(context),", skips, StringComparison.Ordinal);
+        Assert.Contains("takesNoContainer: true", skips, StringComparison.Ordinal);
+        Assert.Contains("new(\"not today\")", skips, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The tests of <see cref="DependencyModulesSpecs"/>: module attributes, <c>[Container&lt;T&gt;]</c> naming a module
+    /// or a bootstrap, environments, generic tests that need their <c>MethodInfo</c>, and <c>[ServiceCollection]</c>.
+    /// </summary>
+    [VerifyTest]
+    public async Task Registers_and_runs_the_DependencyModules_tests_the_same_in_the_Testing_mode()
+    {
+        var files = ModuleFiles(DependencyModulesSpecs.Tests, DependencyModulesSpecs.References);
+        Assert.Contains("Shop.Tests.ServiceCollectionTests.Tests.g.cs", files.Keys);
+        Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
+
+        var expected = ModuleAssembly(DependencyModulesSpecs.Tests, DependencyModulesSpecs.References, new Dictionary<string, string>());
+        var actual = ModuleAssembly(DependencyModulesSpecs.Tests, DependencyModulesSpecs.References, Compact);
+
+        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        var outcomes = await Outcomes(expected, actual);
+        Assert.Equal(16, outcomes.Count);
+        Assert.All(outcomes, outcome => Assert.DoesNotContain("Exception", outcome.Value, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// The tests of <see cref="DependencyModulesTestingSpecs"/>: <c>[TestExport]</c>, <c>[InjectValues]</c>, startup
+    /// attributes and <c>[Shared]</c> services of a class or assembly scope. They are not run here, because some of them
+    /// read <c>CurrentTest.Provider</c>, which <see cref="DependencyModulesTestingSpecs"/> sets for its own input.
+    /// </summary>
+    [VerifyTest]
+    public void Registers_the_DependencyModules_Testing_tests_the_same_in_each_shape()
+    {
+        var files = ModuleFiles(DependencyModulesTestingSpecs.Tests, DependencyModulesSpecs.References);
+        Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
+
+        var expected = Registrations.Descriptors(ModuleAssembly(DependencyModulesTestingSpecs.Tests, DependencyModulesSpecs.References, new Dictionary<string, string>()));
+        var actual = Registrations.Descriptors(ModuleAssembly(DependencyModulesTestingSpecs.Tests, DependencyModulesSpecs.References, Compact));
+
+        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        Assert.Contains(actual, descriptor => Read<object?>(descriptor, "Container") is { } container && Read<bool>(container, "SupportsChildOverrides"));
+    }
+
+    [VerifyTest]
+    public async Task Registers_and_runs_the_DependencyModules_tests_the_same_in_the_Runtime_mode()
+    {
+        var files = ModuleFiles(RuntimeModuleTests, DependencyModulesSpecs.RuntimeReferences);
+        Assert.Equal(2, files.Count);
+        Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
+        Assert.Contains("supportsChildOverrides: false", files["Shop.Tests.RuntimeContainerTests.Tests.g.cs"], StringComparison.Ordinal);
+
+        var expected = ModuleAssembly(RuntimeModuleTests, DependencyModulesSpecs.RuntimeReferences, new Dictionary<string, string>());
+        var actual = ModuleAssembly(RuntimeModuleTests, DependencyModulesSpecs.RuntimeReferences, Compact);
+
+        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        var outcomes = await Outcomes(expected, actual);
+        string Of(string name) => outcomes.Single(outcome => outcome.Key.Contains(name, StringComparison.Ordinal)).Value.ReplaceLineEndings("\n").Trim('\n');
+        Assert.Equal("orders: 1", Of("RuntimeModeTests.Gets_a_module_service"));
+        Assert.Equal("created: 2026-11-17", Of("A_mock_reaches_the_module_service"));
+        Assert.Equal("StagingAudit for The_environment_registers_the_gated_service", Of("The_environment_registers_the_gated_service"));
+        Assert.Equal("printer: True", Of("A_test_project_module_gives_its_services"));
+        Assert.Equal("orders: 1", Of("RuntimeContainerTests.The_module_gives_its_services"));
+        Assert.Equal("services: True", Of("RuntimeContainerTests.Takes_nothing"));
+    }
+
+    [VerifyTest]
     public void Writes_the_descriptor_shape_without_the_property()
     {
         var files = Generate(new Dictionary<string, string>());
@@ -882,6 +1200,59 @@ public class CompactEmitterSpecs
 
     private static Assembly ParameterAssembly(IReadOnlyDictionary<string, string> properties) =>
         Registrations.Assembly([("/repo/Tests/ParameterTests.cs", ParameterTests)], properties, [new TestGenerator(), new MockGenerator()]);
+
+    /// <summary><paramref name="source"/> with the DependencyModules inputs and generators of <see cref="DependencyModulesSpecs"/>, compiled and loaded.</summary>
+    private static Assembly ModuleAssembly(string source, IReadOnlyList<MetadataReference> references, IReadOnlyDictionary<string, string> properties) =>
+        Registrations.Assembly(DependencyModulesSpecs.Sources(source), properties, [DependencyModulesSpecs.Shop.Value], references, DependencyModulesSpecs.Generators());
+
+    /// <summary>The compact registration file of each test class of <paramref name="source"/>, by hint name.</summary>
+    private static Dictionary<string, string> ModuleFiles(string source, IReadOnlyList<MetadataReference> references)
+    {
+        GeneratorHarness.Driver(Compact, DependencyModulesSpecs.Generators()).RunGeneratorsAndUpdateCompilation(
+            DependencyModulesSpecs.Input(DependencyModulesSpecs.Sources(source), [DependencyModulesSpecs.Shop.Value.Reference, .. references]),
+            out var output,
+            out _,
+            CancellationToken.None);
+        return output.SyntaxTrees
+            .Where(tree => tree.FilePath.EndsWith(".Tests.g.cs", StringComparison.Ordinal))
+            .ToDictionary(tree => Path.GetFileName(tree.FilePath), tree => tree.ToString());
+    }
+
+    /// <summary>
+    /// Runs each test of both assemblies, asserts that each has the same failures and output in both, and returns the
+    /// outcomes of <paramref name="actual"/> by ID.
+    /// </summary>
+    private static async Task<Dictionary<string, string>> Outcomes(Assembly expected, Assembly actual)
+    {
+        var expectedTests = Registrations.LoadOutcomes(expected);
+        var actualTests = Registrations.LoadOutcomes(actual);
+        Assert.Equal(expectedTests.Keys, actualTests.Keys);
+
+        var outcomes = new Dictionary<string, string>();
+        foreach (var uid in expectedTests.Keys)
+        {
+            var outcome = Outcome(await actualTests[uid]());
+            Assert.Equal(Outcome(await expectedTests[uid]()), outcome);
+            outcomes.Add(uid, outcome);
+        }
+
+        return outcomes;
+    }
+
+    /// <summary>The failures, the skip reason and the output of each test of <paramref name="assembly"/>, by ID.</summary>
+    private static async Task<Dictionary<string, string>> SkipOutcomes(Assembly assembly)
+    {
+        var skips = Registrations.LoadSkips(assembly);
+        var outcomes = new Dictionary<string, string>();
+        foreach (var (uid, run) in Registrations.LoadOutcomes(assembly))
+        {
+            var (failures, output) = await run();
+            var (_, reason) = await skips[uid]();
+            outcomes.Add(uid, string.Concat(failures.Select(failure => failure.GetType().FullName + ": " + failure.Message + "\n")) + "skip: " + (reason ?? "null") + "\n" + output);
+        }
+
+        return outcomes;
+    }
 
     /// <summary>The model of the one test class in <paramref name="source"/>, as the generator's classes step gives it.</summary>
     private static TestClassFile ClassFile(string path, string source)

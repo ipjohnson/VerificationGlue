@@ -129,7 +129,7 @@ public class DependencyModulesSpecs
         }
         """;
 
-    private const string Tests = """
+    internal const string Tests = """
         using DependencyModules.Runtime.Interfaces;
         using Microsoft.Extensions.DependencyInjection;
         using Shop;

@@ -260,15 +260,7 @@ internal static partial class TestEmitter
 
         if (method.Container is { } container)
         {
-            var build = container.Kind == ContainerKind.Modules
-                ? Ex.Call(DependencyModulesContainer, "BuildAsync", Context, container.Type is null ? Ex.Null : Lambda(Ex.RawAt(ExPrecedence.Primary, "new ", container.Type, "()")))
-                : container.IsExplicit
-                    ? Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestRuntime, ".BuildContainerAsync<", container.Type, ">").Invoke(Context)
-                    : Code(container.Type!).Call("BuildAsync", Context);
-            arguments.Add(Ex.Named("container", NewOnLines(
-                KnownTypes.TestContainerBinding,
-                Lambda("context", build),
-                Ex.Named("supportsChildOverrides", Ex.Bool(container.SupportsChildOverrides)))));
+            arguments.Add(Ex.Named("container", ContainerBinding(container)));
         }
 
         if (method.TakesNoContainer)
@@ -341,6 +333,24 @@ internal static partial class TestEmitter
         }
 
         return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));
+    }
+
+    /// <summary>
+    /// <c>new TestContainerBinding(static context =&gt; ..., supportsChildOverrides: ...)</c>, which builds the
+    /// DependencyModules container, calls the bootstrap's <c>BuildAsync</c>, or calls an explicit
+    /// <c>BuildAsync</c> through <c>TestRuntime.BuildContainerAsync&lt;T&gt;</c>.
+    /// </summary>
+    private static Ex ContainerBinding(ContainerBindingModel container)
+    {
+        var build = container.Kind == ContainerKind.Modules
+            ? Ex.Call(DependencyModulesContainer, "BuildAsync", Context, container.Type is null ? Ex.Null : Lambda(Ex.RawAt(ExPrecedence.Primary, "new ", container.Type, "()")))
+            : container.IsExplicit
+                ? Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestRuntime, ".BuildContainerAsync<", container.Type, ">").Invoke(Context)
+                : Code(container.Type!).Call("BuildAsync", Context);
+        return NewOnLines(
+            KnownTypes.TestContainerBinding,
+            Lambda("context", build),
+            Ex.Named("supportsChildOverrides", Ex.Bool(container.SupportsChildOverrides)));
     }
 
     /// <summary>

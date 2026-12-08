@@ -41,9 +41,12 @@ internal static class Registrations
         Outcomes(Compile(sources, generators, libraries, references));
 
     /// <summary>The emitted tests of <paramref name="source"/> by ID, each as a function that runs it and returns its failures and its skip reason.</summary>
-    public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string? SkipReason)>>> LoadSkips(string source)
+    public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string? SkipReason)>>> LoadSkips(string source) =>
+        LoadSkips(Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []));
+
+    /// <summary>The registered tests of a loaded <paramref name="assembly"/> by ID, each as a function that runs it and returns its failures and its skip reason.</summary>
+    public static Dictionary<string, Func<Task<(IReadOnlyList<Exception> Failures, string? SkipReason)>>> LoadSkips(System.Reflection.Assembly assembly)
     {
-        var assembly = Compile([("/repo/Tests/OrderTests.cs", source)], [new TestGenerator()], [], []);
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         var runnerType = assembly.GetType("VerificationGlue.Tests.TestRunner", throwOnError: true)!;
         var descriptors = Expand(assembly);
@@ -127,6 +130,15 @@ internal static class Registrations
         IReadOnlyDictionary<string, string> properties,
         IReadOnlyList<IIncrementalGenerator> generators) =>
         Compile(sources, [.. generators], [], [], properties);
+
+    /// <summary>The same, for sources that also reference <paramref name="libraries"/> and <paramref name="references"/>.</summary>
+    public static System.Reflection.Assembly Assembly(
+        IEnumerable<(string Path, string Text)> sources,
+        IReadOnlyDictionary<string, string> properties,
+        IReadOnlyList<Library> libraries,
+        IReadOnlyList<MetadataReference> references,
+        IReadOnlyList<IIncrementalGenerator> generators) =>
+        Compile(sources, [.. generators], libraries, references, properties);
 
     /// <summary>The registered tests of a loaded <paramref name="assembly"/> by ID, each as a function that runs it and returns its failures.</summary>
     public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(System.Reflection.Assembly assembly) => Tests(assembly);
