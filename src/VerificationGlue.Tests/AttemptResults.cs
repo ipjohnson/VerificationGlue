@@ -28,7 +28,8 @@ internal static class AttemptResults
     /// <summary>
     /// The test's result: the last attempt, with output that starts with one line on how the attempts went,
     /// then each earlier attempt's failures, then each attempt's output under its number. A skip after a
-    /// failed attempt is reported as that failure.
+    /// failed attempt is reported as that failure. A result that passed after a failed attempt keeps that attempt
+    /// as <see cref="TestOutcome.LastFailed"/>.
     /// </summary>
     public static TestOutcome Result(TestDescriptor test, IReadOnlyList<TestOutcome> attempts)
     {
@@ -112,7 +113,8 @@ internal static class AttemptResults
             output.Write(error.Append('\n').ToString(), error: true);
         }
 
-        return last with { Failures = failures, SkipReason = skip, Output = output, Record = record, Child = child };
+        var lastFailed = failures.Count == 0 && skip is null ? attempts.LastOrDefault(attempt => attempt.Failures.Count > 0) : null;
+        return last with { Failures = failures, SkipReason = skip, Output = output, Record = record, Child = child, LastFailed = lastFailed };
     }
 
     /// <summary>The failures of one attempt as its result's message gives them.</summary>

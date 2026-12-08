@@ -49,6 +49,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private bool _ran;
     /// <summary>The tests that passed and ran no check.</summary>
     private readonly NoChecks _noChecks = new();
+    private readonly FlakyTests _flaky;
 
     public TestFramework(
         TrxCapability trx,
@@ -59,8 +60,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         TestPartition? partition = null,
         ChildMode? child = null,
         bool agent = false,
-        string? showFailure = null)
+        string? showFailure = null,
+        FlakyTests? flaky = null)
     {
+        _flaky = flaky ?? new FlakyTests();
         _trx = trx;
         _resultsDirectory = resultsDirectory;
         _selection = selection;
@@ -367,7 +370,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         async ValueTask RunStartedAsync(TestDescriptor test)
         {
             await Publish(context, session, test, InProgressTestNodeStateProperty.CachedInstance, null);
-            var outcome = _noChecks.Mark(test, await runner.RunAsync(test));
+            var outcome = _noChecks.Mark(test, _flaky.Apply(test, await runner.RunAsync(test)));
             await PublishOutcome(context, session, test, outcome);
             await DisplayIfCancelledAsync(context, test.Uid, outcome.Failures);
             if (await runner.CompleteAsync(test) is { } classFailure)
@@ -499,7 +502,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// attempt carries a <see cref="RetryAttemptProperty"/>, superseded when another attempt follows it.
     /// The result of the last attempt carries the JSON file of the failure record when an attempt failed.
     /// For a coding agent, a superseded attempt is not published, and a failed test is published with its
-    /// record and without its exception and output, so the terminal prints the record alone.
+    /// record and without its exception and output, so the terminal prints the record alone. Under
+    /// <c>dotnet test</c>, a test that passed on a <c>[Retry]</c> attempt gets a warning, because the SDK
+    /// counts its superseded attempt as a failed test.
     /// </summary>
     private async Task PublishOutcome(ExecuteRequestContext context, SessionUid session, TestDescriptor test, TestOutcome outcome)
     {
@@ -510,6 +515,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         if (_agent is not { } agent)
         {
             await Publish(context, session, test, state, failure, timing, outcome.Output, attempt, record, failureFile);
+            if (_child is null && _flaky.DotnetTestWarning(test, outcome) is { } warning)
+            {
+                await DisplayAsync(warning);
+            }
+
             return;
         }
 
@@ -518,7 +528,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             return;
         }
 
-        if (agent.Count(test, outcome, state) is { } flaky && _outputDevice is not null)
+        if (agent.Count(test, state, _flaky.Passed(test, outcome)) is { } flaky && _outputDevice is not null)
         {
             await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(flaky), CancellationToken.None);
         }
@@ -596,10 +606,19 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// <summary>
     /// The state, the failure and the failure record that the result of <paramref name="outcome"/> publishes.
     /// For a test that ran in a child process, the child decided the state and wrote the record, where the
-    /// real exception types exist.
+    /// real exception types exist. A flaky result that <c>--vg-fail-on-flaky</c> fails is failed, and its
+    /// record is the message of its <see cref="FlakyTestException"/> and the record of its last failed attempt.
     /// </summary>
     private static (TestNodeStateProperty State, Exception? Failure, string? Record) Decide(TestDescriptor test, TestOutcome outcome)
     {
+        if (outcome.FailedAsFlaky is { } flaky)
+        {
+            var explanation = outcome.LastFailed is { } failed && Decide(test, failed).Record is { } failedRecord
+                ? flaky.Message + "\n\n" + failedRecord
+                : flaky.Message;
+            return (new FailedTestNodeStateProperty(flaky, explanation), flaky, explanation);
+        }
+
         if (outcome.Child is { } child)
         {
             return DecideChild(child, outcome);
@@ -754,7 +773,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
             properties.Add(new TrxFullyQualifiedTypeNameProperty(test.FullTypeName));
             if (failure is not null)
             {
-                properties.Add(new TrxExceptionProperty(record ?? failure.Message, failure.StackTrace));
+                // A FlakyTestException is never thrown, so the stack trace is that of the failed attempt.
+                properties.Add(new TrxExceptionProperty(record ?? failure.Message, failure.StackTrace ?? failure.InnerException?.StackTrace));
             }
             else if (state is SkippedTestNodeStateProperty { Explanation: { } reason })
             {

@@ -112,6 +112,33 @@ internal sealed class TestOutput : ITestOutput
             Sink?.Add(file);
         }
     }
+
+    /// <summary>An ended copy of this output with <paramref name="lines"/> after the first <paramref name="after"/> lines of its text.</summary>
+    public TestOutput Insert(string lines, int after)
+    {
+        var text = Text;
+        var at = 0;
+        for (var line = 0; line < after && at < text.Length; line++)
+        {
+            var end = text.IndexOf('\n', at);
+            at = end < 0 ? text.Length : end + 1;
+        }
+
+        var copy = new TestOutput();
+        copy.Write(text[..at] + lines + text[at..], error: false);
+        if (Error is { Length: > 0 } error)
+        {
+            copy.Write(error, error: true);
+        }
+
+        foreach (var file in Files)
+        {
+            copy.Add(file);
+        }
+
+        copy.End();
+        return copy;
+    }
 }
 
 /// <summary>A copy of a file that a test added to its result, under the results directory.</summary>

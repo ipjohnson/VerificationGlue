@@ -212,10 +212,11 @@ A failed attempt that another attempt follows is superseded, as [time-limits-and
 
 - Every failed attempt gets a record in the JSON file, superseded or not.
 - A test whose last attempt failed gets one `FAILED` record on the console, for that attempt, with `attempt 3 of 3` in its first line. The earlier attempts are in the JSON file.
-- A test that failed and then passed gets no `FAILED` record. In the output for a coding agent it gets one line, `FLAKY   <test>  passed on attempt 2 of 3`, and the summary line counts it as flaky and not as failed.
+- A test that failed and then passed gets no `FAILED` record. In the output for a coding agent it gets one line, `FLAKY   <test>  passed on attempt 2 of 3`, and the summary line counts it as flaky and not as failed. A test that passed in a later process of the MTP Retry extension gets `FLAKY   <test>  passed when --retry-failed-tests ran it again, in process 2`.
+- With `--vg-fail-on-flaky`, a test that failed and then passed is failed. Its explanation is the message of `FlakyTestException`, then the `RETRIED` record of its last failed attempt. The output for a coding agent prints that explanation and counts the test as failed.
 - In the terminal of Microsoft.Testing.Platform, a superseded attempt prints as `failed (try 1)` with its record, because the runner publishes each attempt. The output for a coding agent publishes no superseded attempt. That label says the attempt is not the result. The record of a superseded attempt starts with `RETRIED` in place of `FAILED`.
 
-`dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction, and [The cause of #362](empty-and-flaky-tests.md#the-cause-of-362) explains it. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
+`dotnet test` in .NET SDK 10.0.403 does not read the superseded mark. It prints the attempt as `failed` and its summary says `Failed!`, with exit code 0. ipjohnson/VerificationGlue#362 has the reproduction, and [The cause of #362](empty-and-flaky-tests.md#the-cause-of-362) explains it. Under `dotnet test` the runner writes a warning for each such test, which an SDK that accepts display messages prints. The output for a coding agent is the runner's own, so it must not take its counts from that summary.
 
 ## Track, CaptureValue and DiffValue
 
