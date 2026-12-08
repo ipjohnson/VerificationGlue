@@ -191,7 +191,7 @@ The compact shape discovers 10,000 tests in about a quarter of the time that the
 What these figures leave out:
 
 - Any machine without other load, and the Ubuntu runner of CI. `--registration` reads CPU time with `getrusage` and does not run on Windows.
-- A budget. The owner sets the budget for the CPU time that compact registration adds, as "Risks and open questions" in `docs/design/tests.md` says, and CI does not run `--registration`.
+- A check of the budget. On 2026-12-08 the owner set the budget for the CPU time that compact registration adds at 8 CPU seconds per assembly of 3,334 tests, and the 5.3 above meets it. CI does not run `--registration`, so nothing checks the budget on each change.
 - Tests with rows, containers, mocks or data sources. The benchmark's tests take no parameter and have no setting.
 - An earlier run of this mode, on 2026-12-08, stopped with the first Descriptors build at 2 seconds of CPU and no compiler process for three hours. Its folder was in the session's temporary directory, which was removed while it ran. That removal is the likely cause and was not proved. Each build and each `--list-tests` now has a time limit, of 15 and 2 minutes, after which the run stops the process tree and fails with the last lines of its output.
 

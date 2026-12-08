@@ -4,19 +4,28 @@ This page shows the code the generator writes for a test class. After reading it
 
 ## One file per test class
 
-For each class with `[VerifyTest]` methods, the generator writes `{Namespace}.{Class}.Tests.g.cs`. A module initializer in the file adds one `TestDescriptor` per test to `TestRegistry`, so the tests are registered before `Main` runs and discovery does no scanning. A method with `[Row]` attributes gets one descriptor per row, as [Data rows](../data-rows.md) describes. A class with `[Row]` attributes repeats each of its descriptors once for each class row, with the class row's values in `classArguments` and its segment of the test ID in `classData`. A method with `[RowSource]` or an `ITestDataSource` attribute gets one descriptor under the method's ID, with a `createDataSources` function. For each `[RowSource]` member, that function holds a typed call to the member and a lambda that converts each row to its parameter types. The runner calls it at discovery and replaces the descriptor with one per row.
+For each class with `[VerifyTest]` methods, the generator writes `{Namespace}.{Class}.Tests.g.cs`. A module initializer in the file passes one `TestClassInfo` to `TestRegistry.AddClass`, so the tests are registered before `Main` runs and discovery does no scanning. At discovery the runtime creates one `TestDescriptor` for each test from that data.
 
-Each descriptor holds:
+The file holds data and one `Hooks` class. The data is:
 
-- The test ID: the full name of the class, the method name and the parameter types. A row's ID adds its typed values.
-- A function that calls the `ITestNameFormatter` from the narrowest `[NameFormatter<T>]`, or `DefaultNameFormatter`, for the display name.
-- The row values, or an empty array for a test without rows.
-- The class, the method and the source file and line, which a test explorer uses to open the test.
-- Two functions that create the attributes of the class and of the method. Attributes from `System` namespaces are left out. The runner calls them inside the scope that owns them, so an attribute constructor that throws fails only that class or that test.
-- A `TestParameter` for each parameter of the constructor and of the method, with its name, type, attributes, default value and `[FromKeyedServices]` key. A `[Mock]` parameter carries a function that calls `Mock.Of<T>()`.
-- A function that creates the class with its constructor arguments. The runner calls it only when the container does not return the class.
-- A function that calls the method. Each argument comes from `TestRuntime.Argument`, which tries each source in the order that [Parameters and where they come from](../test-parameters.md) gives.
-- For a test that a `[Container<T>]` applies to, a `TestContainerBinding` in the `container:` argument. It holds `static context => T.BuildAsync(context)` for the bootstrap of the narrowest `[Container<T>]`, and whether `T` implements `ISupportsChildOverrides`. The runner builds the container with it. A test whose `T` is not an `ITestContainerBootstrap` gets no binding and fails when it starts.
+- A `TestClassInfo` with the class, its namespace, its name, its source file, a `TestParameterInfo` for each constructor parameter, and one `TestMethodInfo` for each test method.
+- For each method, a `TestMethodInfo` with the method name, the test ID, `TestReturn`, the line, a `TestParameterInfo` for each parameter, and a `TestSettings` field. The test ID is the full name of the class, the method name and the parameter types. A test explorer uses the file and line to open the test.
+- For a method with `[Row]` or `[Values]` attributes, a `TestRowInfo` for each row with its segment of the test ID, as [Data rows](../data-rows.md) describes. A class with `[Row]` attributes has a `TestClassRowInfo` for each class row. A method with `[RowSource]` or an `ITestDataSource` attribute has `hasDataSources: true`.
+- A `TestParameterInfo` with the parameter's name, type and type name, and `TestParameterFlags` such as `Mock` and `Construct`. It also holds the default value and the `[FromKeyedServices]` key when the parameter has them.
+- One `static readonly` `TestSettings` field, such as `s_settings0`, for each distinct set of traits, schedule, attempts, container binding and skip conditions. The methods of a class that sets nothing share one field.
+- For a test that a `[Container<T>]` applies to, a `TestContainerBinding` in the `container:` argument of its `TestSettings`. It holds `static context => T.BuildAsync(context)` for the bootstrap of the narrowest `[Container<T>]`, and whether `T` implements `ISupportsChildOverrides`. The runner builds the container with it. A test whose `T` is not an `ITestContainerBootstrap` gets no binding and fails when it starts.
+
+`Hooks` derives from `TestClassHooks` and holds the code that the data cannot hold. Each member takes the index of the method in the `TestMethodInfo` array. The generator writes a member only when a test of the class needs it:
+
+- `Invoke` calls the method. Each argument comes from `TestRuntime.Argument`, which tries each source in the order that [Parameters and where they come from](../test-parameters.md) gives.
+- `Create` creates the class with its constructor arguments. The runner calls it only when the container does not return the class.
+- `ClassAttributes`, `MethodAttributes` and `ParameterAttributes` create the attributes. Attributes from `System` namespaces are left out. The runner calls them inside the scope that owns them, so an attribute constructor that throws fails only that class or that test.
+- `RowValues` and `ClassRowValues` return the values of each row and class row.
+- `DataSources` holds, for each `[RowSource]` member, a typed call to the member and a lambda that converts each row to its parameter types. The runner calls it at discovery and replaces the method's test with one test per row.
+- `CreateMock`, `CreateFake` and `Construct` create the arguments of `[Mock]` parameters, `[Fake<T>]` parameters and parameters that the runner constructs.
+- `FormatName` calls the `ITestNameFormatter` from the narrowest `[NameFormatter<T>]`. Without it, the runtime uses `DefaultNameFormatter` for the display name.
+
+A build that sets the MSBuild property `VerificationGlueRegistration` to `Descriptors` gets the older shape, with a `TestDescriptor` and its lambdas for each test.
 
 ## Example
 
@@ -32,61 +41,62 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class Registration
     {
+        private static readonly global::VerificationGlue.Tests.TestSettings s_settings0 = new global::VerificationGlue.Tests.TestSettings();
 
         [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Register()
+        internal static void Register() => global::VerificationGlue.Tests.TestRegistry.AddClass(new global::VerificationGlue.Tests.TestClassInfo(
+            typeof(global::TestsGettingStarted.CartTests),
+            "TestsGettingStarted",
+            "CartTests",
+            "CartTests.cs",
+            new global::VerificationGlue.Tests.TestMethodInfo[]
+            {
+                new("Total_adds_the_line_prices", "TestsGettingStarted.CartTests.Total_adds_the_line_prices()", global::VerificationGlue.Tests.TestReturn.Void, 31, [], s_settings0, hasAttributes: true),
+                new("Checkout_empties_the_cart", "TestsGettingStarted.CartTests.Checkout_empties_the_cart(System.Threading.CancellationToken)", global::VerificationGlue.Tests.TestReturn.Task, 45, new global::VerificationGlue.Tests.TestParameterInfo[]
+                {
+                    new("cancellationToken", typeof(global::System.Threading.CancellationToken), "System.Threading.CancellationToken"),
+                }, s_settings0, hasAttributes: true),
+            }), new global::VerificationGlue.Tests.Generated.Hooks());
+    }
+
+    file sealed class Hooks : global::VerificationGlue.Tests.TestClassHooks
+    {
+
+        public override global::System.Threading.Tasks.ValueTask Invoke(int method, global::VerificationGlue.Tests.TestContext context, object? instance)
         {
-            global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
-                "TestsGettingStarted.CartTests.Total_adds_the_line_prices()",
-                static context => global::VerificationGlue.Tests.DefaultNameFormatter.Format(in context),
-                global::System.Array.Empty<object?>(),
-                typeof(global::TestsGettingStarted.CartTests),
-                "TestsGettingStarted",
-                "CartTests",
-                "Total_adds_the_line_prices",
-                "System.Void",
-                "CartTests.cs",
-                31,
-                static () => [],
-                static () => [new global::VerificationGlue.Tests.VerifyTestAttribute()],
-                global::System.Array.Empty<global::VerificationGlue.Tests.TestParameter>(),
-                global::System.Array.Empty<global::VerificationGlue.Tests.TestParameter>(),
-                static context => new global::TestsGettingStarted.CartTests(),
-                static async (context, instance) =>
-                {
+            switch (method)
+            {
+                case 0:
                     ((global::TestsGettingStarted.CartTests)instance!).Total_adds_the_line_prices();
-                }));
-            global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
-                "TestsGettingStarted.CartTests.Checkout_empties_the_cart(System.Threading.CancellationToken)",
-                static context => global::VerificationGlue.Tests.DefaultNameFormatter.Format(in context),
-                global::System.Array.Empty<object?>(),
-                typeof(global::TestsGettingStarted.CartTests),
-                "TestsGettingStarted",
-                "CartTests",
-                "Checkout_empties_the_cart",
-                "System.Threading.Tasks.Task",
-                "CartTests.cs",
-                45,
-                static () => [],
-                static () => [new global::VerificationGlue.Tests.VerifyTestAttribute()],
-                global::System.Array.Empty<global::VerificationGlue.Tests.TestParameter>(),
-                new global::VerificationGlue.Tests.TestParameter[]
-                {
-                    new("cancellationToken", typeof(global::System.Threading.CancellationToken), "System.Threading.CancellationToken", 0, false, static () => [], null, null, false, null),
-                },
-                static context => new global::TestsGettingStarted.CartTests(),
-                static async (context, instance) =>
-                {
-                    await ((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
-                }));
+                    return default;
+                case 1:
+                    return new global::System.Threading.Tasks.ValueTask(((global::TestsGettingStarted.CartTests)instance!).Checkout_empties_the_cart((global::System.Threading.CancellationToken)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!));
+                default:
+                    throw new global::System.ArgumentOutOfRangeException(nameof(method));
+            }
+        }
+
+        public override object? Create(global::VerificationGlue.Tests.TestContext context) => new global::TestsGettingStarted.CartTests();
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> MethodAttributes(int method)
+        {
+            switch (method)
+            {
+                case 0:
+                    return [new global::VerificationGlue.Tests.VerifyTestAttribute()];
+                case 1:
+                    return [new global::VerificationGlue.Tests.VerifyTestAttribute()];
+                default:
+                    return [];
+            }
         }
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt#L1-L57' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt#L1-L58' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_for_the_getting_started_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Each registration calls the test method itself, such as `Total_adds_the_line_prices()`.
+`Invoke` calls the test method itself, such as `Total_adds_the_line_prices()`. A `void` test returns `default`, and a `Task` test returns its task in a `ValueTask`, so no test compiles a state machine. Both methods list `[VerifyTest]` in `MethodAttributes`, so both have `hasAttributes: true`.
 
 The attributes of the assembly come from one more file, which the generator writes once per assembly. Its module initializer gives `TestRegistry` the function that creates them, and the attribute list of each scope starts with them:
 
@@ -125,49 +135,94 @@ namespace VerificationGlue.Tests.Generated
 {
     file static class Registration
     {
+        private static readonly global::VerificationGlue.Tests.TestSettings s_settings0 = new global::VerificationGlue.Tests.TestSettings(
+            container: new global::VerificationGlue.Tests.TestContainerBinding(
+                static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),
+                supportsChildOverrides: false));
 
         [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Register()
+        internal static void Register() => global::VerificationGlue.Tests.TestRegistry.AddClass(new global::VerificationGlue.Tests.TestClassInfo(
+            typeof(global::TestsContainers.CheckoutTests),
+            "TestsContainers",
+            "CheckoutTests",
+            "ParameterTests.cs",
+            new global::VerificationGlue.Tests.TestMethodInfo[]
+            {
+                new("Constructor_and_method_share_one_mock", "TestsContainers.CheckoutTests.Constructor_and_method_share_one_mock(TestsContainers.IClock)", global::VerificationGlue.Tests.TestReturn.Void, 52, new global::VerificationGlue.Tests.TestParameterInfo[]
+                {
+                    new("sameClock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", global::VerificationGlue.Tests.TestParameterFlags.Mock),
+                }, s_settings0, hasAttributes: true),
+            },
+            constructorParameters: new global::VerificationGlue.Tests.TestParameterInfo[]
+            {
+                new("clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", global::VerificationGlue.Tests.TestParameterFlags.Mock),
+                new("sut", typeof(global::TestsContainers.OrderService), "TestsContainers.OrderService", global::VerificationGlue.Tests.TestParameterFlags.Construct),
+            }), new global::VerificationGlue.Tests.Generated.Hooks());
+    }
+
+    file sealed class Hooks : global::VerificationGlue.Tests.TestClassHooks
+    {
+
+        public override global::System.Threading.Tasks.ValueTask Invoke(int method, global::VerificationGlue.Tests.TestContext context, object? instance)
         {
-            global::VerificationGlue.Tests.TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(
-                "TestsContainers.CheckoutTests.Constructor_and_method_share_one_mock(TestsContainers.IClock)",
-                static context => global::VerificationGlue.Tests.DefaultNameFormatter.Format(in context),
-                global::System.Array.Empty<object?>(),
-                typeof(global::TestsContainers.CheckoutTests),
-                "TestsContainers",
-                "CheckoutTests",
-                "Constructor_and_method_share_one_mock",
-                "System.Void",
-                "ParameterTests.cs",
-                52,
-                static () => [new global::VerificationGlue.Tests.ContainerAttribute<global::TestsContainers.ShopBootstrap>()],
-                static () => [new global::VerificationGlue.Tests.VerifyTestAttribute()],
-                new global::VerificationGlue.Tests.TestParameter[]
-                {
-                    new("clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", 0, true, static () => [new global::VerificationGlue.Mocks.MockAttribute()], static () => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(), null, false, null),
-                    new("sut", typeof(global::TestsContainers.OrderService), "TestsContainers.OrderService", 1, true, static () => [], null, null, false, null, static (context, parameter) => new global::TestsContainers.OrderService(
-                        (global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Dependency(context, parameter, "clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", null, false, null)!,
-                        (global::TestsContainers.IOrderStore)global::VerificationGlue.Tests.TestRuntime.Dependency(context, parameter, "store", typeof(global::TestsContainers.IOrderStore), "TestsContainers.IOrderStore", null, false, null)!)),
-                },
-                new global::VerificationGlue.Tests.TestParameter[]
-                {
-                    new("sameClock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", 0, false, static () => [new global::VerificationGlue.Mocks.MockAttribute()], static () => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(), null, false, null),
-                },
-                static context => new global::TestsContainers.CheckoutTests((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 0)!, (global::TestsContainers.OrderService)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 1)!),
-                static async (context, instance) =>
-                {
+            switch (method)
+            {
+                case 0:
                     ((global::TestsContainers.CheckoutTests)instance!).Constructor_and_method_share_one_mock((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!);
-                },
-                container: new global::VerificationGlue.Tests.TestContainerBinding(
-                    static context => global::TestsContainers.ShopBootstrap.BuildAsync(context),
-                    supportsChildOverrides: false)));
+                    return default;
+                default:
+                    throw new global::System.ArgumentOutOfRangeException(nameof(method));
+            }
+        }
+
+        public override object? Create(global::VerificationGlue.Tests.TestContext context) => new global::TestsContainers.CheckoutTests((global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 0)!, (global::TestsContainers.OrderService)global::VerificationGlue.Tests.TestRuntime.ConstructorArgument(context, 1)!);
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> ClassAttributes() => [new global::VerificationGlue.Tests.ContainerAttribute<global::TestsContainers.ShopBootstrap>()];
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> MethodAttributes(int method)
+        {
+            switch (method)
+            {
+                case 0:
+                    return [new global::VerificationGlue.Tests.VerifyTestAttribute()];
+                default:
+                    return [];
+            }
+        }
+
+        public override object CreateMock(int method, int position) => (method, position) switch
+        {
+            (global::VerificationGlue.Tests.TestClassHooks.Constructor, 0) => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(),
+            (0, 0) => global::VerificationGlue.Mocks.Mock.Of<global::TestsContainers.IClock>(),
+            _ => throw new global::System.ArgumentOutOfRangeException(nameof(method))
+        };
+
+        public override object Construct(int method, int position, global::VerificationGlue.Tests.TestContext context) => (method, position) switch
+        {
+            (global::VerificationGlue.Tests.TestClassHooks.Constructor, 1) => new global::TestsContainers.OrderService(
+                (global::TestsContainers.IClock)global::VerificationGlue.Tests.TestRuntime.Dependency(context, context.ConstructorParameters[1], "clock", typeof(global::TestsContainers.IClock), "TestsContainers.IClock", null, false, null)!,
+                (global::TestsContainers.IOrderStore)global::VerificationGlue.Tests.TestRuntime.Dependency(context, context.ConstructorParameters[1], "store", typeof(global::TestsContainers.IOrderStore), "TestsContainers.IOrderStore", null, false, null)!),
+            _ => throw new global::System.ArgumentOutOfRangeException(nameof(method))
+        };
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::System.Attribute> ParameterAttributes(int method, int position)
+        {
+            switch ((method, position))
+            {
+                case (global::VerificationGlue.Tests.TestClassHooks.Constructor, 0):
+                    return [new global::VerificationGlue.Mocks.MockAttribute()];
+                case (0, 0):
+                    return [new global::VerificationGlue.Mocks.MockAttribute()];
+                default:
+                    return [];
+            }
         }
     }
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L46' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Generator.Specs/Snapshots/GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt#L1-L91' title='Snippet source file'>snippet source</a> | <a href='#snippet-GeneratedCodeSpecs.Registration_with_mocks_for_the_containers_sample.verified.txt' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The registration never names a generated mock class, because the mock generator writes those and this generator cannot see them. It calls `Mock.Of<IClock>()`, and the mock generator writes the mock for each `[Mock]` parameter. The runner creates one mock for both `clock` parameters, because they have the same type and no key. It registers that mock as an override before it builds the container, so the `OrderService` from the container receives it too. The `container:` argument calls `ShopBootstrap.BuildAsync`, because the class has `[Container<ShopBootstrap>]`.
+The registration never names a generated mock class, because the mock generator writes those and this generator cannot see them. `CreateMock` calls `Mock.Of<IClock>()`, and the mock generator writes the mock for each `[Mock]` parameter. A constructor parameter uses the method index `TestClassHooks.Constructor`. The runner creates one mock for both `IClock` parameters, because they have the same type and no key. It registers that mock as an override before it builds the container, so the `OrderService` from the container receives it too. `sut` has `TestParameterFlags.Construct`, so `Construct` creates the `OrderService` with each of its arguments from `TestRuntime.Dependency`. The `container:` argument of `s_settings0` calls `ShopBootstrap.BuildAsync`, because the class has `[Container<ShopBootstrap>]`.
 
 `test/VerificationGlue.Tests.Generator.Specs/GeneratedCodeSpecs.cs` checks that these snapshots match a fresh run of the generator.

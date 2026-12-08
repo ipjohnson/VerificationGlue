@@ -390,14 +390,16 @@ public class DependencyModulesSpecs
 
         var referenced = Tree(output, "Shop.Tests.ReferencedModuleTests.Tests.g.cs");
         Assert.Contains(
+            """ => typeof(global::Shop.Tests.ReferencedModuleTests).GetMethod("An_environment_provider_registers_the_gated_service", global::System.Reflection.BindingFlags.Public | global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.DeclaredOnly, new global::System.Type[] { typeof(global::Shop.IAudit), typeof(global::DependencyModules.Runtime.Interfaces.IModuleEnvironment), typeof(global::VerificationGlue.Tests.TestContext) })!,""",
+            referenced);
+        Assert.Contains(
             """
-                            method: static () => typeof(global::Shop.Tests.ReferencedModuleTests).GetMethod("An_environment_provider_registers_the_gated_service", global::System.Reflection.BindingFlags.Public | global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.DeclaredOnly, new global::System.Type[] { typeof(global::Shop.IAudit), typeof(global::DependencyModules.Runtime.Interfaces.IModuleEnvironment), typeof(global::VerificationGlue.Tests.TestContext) })!,
-                            container: new global::VerificationGlue.Tests.TestContainerBinding(
-                                static context => global::VerificationGlue.Tests.Generated.DependencyModulesContainer.BuildAsync(context, null),
-                                supportsChildOverrides: true)));
+                        container: new global::VerificationGlue.Tests.TestContainerBinding(
+                            static context => global::VerificationGlue.Tests.Generated.DependencyModulesContainer.BuildAsync(context, null),
+                            supportsChildOverrides: true)
             """.ReplaceLineEndings("\n"),
             referenced);
-        Assert.Contains("static () => [new global::Shop.Tests.ReceiptModuleAttribute()]", Tree(output, "Shop.Tests.TestProjectModuleTests.Tests.g.cs"));
+        Assert.Contains("ClassAttributes() => [new global::Shop.Tests.ReceiptModuleAttribute()]", Tree(output, "Shop.Tests.TestProjectModuleTests.Tests.g.cs"));
         Assert.Contains("new global::Shop.Tests.GreetingModuleAttribute(\"hello\")", Tree(output, "Shop.Tests.TestProjectModuleTests.Tests.g.cs"));
         Assert.Contains("DependencyModulesContainer.BuildAsync(context, static () => new global::Shop.SutModule())", Tree(output, "Shop.Tests.ContainerModuleTests.Tests.g.cs"));
         Assert.Contains("DependencyModulesContainer.BuildAsync(context, static () => new global::Shop.Tests.ReceiptModule())", Tree(output, "Shop.Tests.ContainerTestProjectModuleTests.Tests.g.cs"));
@@ -405,8 +407,8 @@ public class DependencyModulesSpecs
 
         var bootstrap = Tree(output, "Shop.Tests.BootstrapTests.Tests.g.cs");
         Assert.Contains("static context => global::Shop.Tests.ShopBootstrap.BuildAsync(context)", bootstrap);
-        Assert.DoesNotContain("method:", bootstrap);
-        Assert.Contains("method: static () => typeof(global::Shop.Tests.ServiceCollectionTests)", Tree(output, "Shop.Tests.ServiceCollectionTests.Tests.g.cs"));
+        Assert.DoesNotContain(" Method(int method)", bootstrap);
+        Assert.Contains(" => typeof(global::Shop.Tests.ServiceCollectionTests).GetMethod(", Tree(output, "Shop.Tests.ServiceCollectionTests.Tests.g.cs"));
         var assembly = Assert.Single(output.SyntaxTrees, tree => tree.FilePath.EndsWith("VerificationGlue.Tests.DependencyModules.g.cs", StringComparison.Ordinal)).ToString();
         Assert.Contains("global::DependencyModules.Testing.Impl.ModuleTestComposition.BuildAsync(", assembly);
         Assert.Contains("global::DependencyModules.Testing.Impl.CurrentTest.Provider ??= new global::VerificationGlue.Tests.Generated.DependencyModulesCurrentTest(null);", assembly);

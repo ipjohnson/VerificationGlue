@@ -182,7 +182,9 @@ public class ClassStateSpecs
         Assert.Contains("""[global::System.Runtime.CompilerServices.UnsafeAccessor(global::System.Runtime.CompilerServices.UnsafeAccessorKind.StaticField, Name = "s_count")]""", text);
         Assert.Contains("""state.NotRead("cart");""", text);
         Assert.Contains("""state.NotRead("_hidden");""", text);
-        Assert.Contains("writeState: global::VerificationGlue.Tests.Generated.ClassState_Shop_PlainTests.Write", Sources.Value["Shop.PlainTests.Tests.g.cs"]);
+        var registration = Sources.Value["Shop.PlainTests.Tests.g.cs"];
+        Assert.Contains("writesState: true", registration);
+        Assert.Contains("global::VerificationGlue.Tests.Generated.ClassState_Shop_PlainTests.Write(instance, state)", registration);
     }
 
     [VerifyTest]
@@ -199,7 +201,8 @@ public class ClassStateSpecs
     {
         Assert.False(Sources.Value.ContainsKey("Shop.NoFieldTests.State.g.cs"));
         Assert.False(Sources.Value.ContainsKey("Shop.StaticTests.State.g.cs"));
-        Assert.DoesNotContain("writeState:", Sources.Value["Shop.NoFieldTests.Tests.g.cs"]);
+        Assert.DoesNotContain("writesState:", Sources.Value["Shop.NoFieldTests.Tests.g.cs"]);
+        Assert.DoesNotContain("WriteState(", Sources.Value["Shop.NoFieldTests.Tests.g.cs"]);
     }
 
     [VerifyTest]

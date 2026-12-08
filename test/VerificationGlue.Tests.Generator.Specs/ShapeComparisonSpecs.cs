@@ -132,7 +132,12 @@ public class ShapeComparisonSpecs
 
     private static string Uid(object descriptor) => (string)descriptor.GetType().GetProperty("Uid")!.GetValue(descriptor)!;
 
-    /// <summary>The failures, skip reason, attempt and output of a run of <paramref name="descriptor"/>, without its times.</summary>
+    /// <summary>
+    /// The failures, skip reason, attempt and output of a run of <paramref name="descriptor"/>, without its times. A run
+    /// that fails on its time limit gives the first line of that failure, its skip reason, its attempt and whether
+    /// it was superseded. Whether its code ends within the grace period, and whether its cleanup runs in time,
+    /// depend on the load of the machine, and the threads that earlier blocked tests still hold.
+    /// </summary>
     private static async Task<string> Outcome(object runner, object descriptor)
     {
         object outcome;
@@ -145,10 +150,19 @@ public class ShapeComparisonSpecs
             return "throws " + Failure(exception is TargetInvocationException { InnerException: { } inner } ? inner : exception);
         }
 
-        var lines = ((IEnumerable<Exception>)outcome.GetType().GetProperty("Failures")!.GetValue(outcome)!).Select(Failure).ToList();
-        foreach (var name in (string[])["SkipReason", "Attempt", "IsSuperseded", "IsStillRunning"])
+        var failures = ((IEnumerable<Exception>)outcome.GetType().GetProperty("Failures")!.GetValue(outcome)!).ToList();
+        var timedOut = failures.FirstOrDefault()?.GetType().Name == "TestTimeLimitException";
+        List<string> lines = timedOut
+            ? [failures[0].GetType().FullName + ": " + failures[0].Message.Split('\n')[0]]
+            : failures.Select(Failure).ToList();
+        foreach (var name in timedOut ? (string[])["SkipReason", "Attempt", "IsSuperseded"] : ["SkipReason", "Attempt", "IsSuperseded", "IsStillRunning"])
         {
             lines.Add(name + ": " + DescriptorFields.Text(outcome.GetType().GetProperty(name)!.GetValue(outcome), 0));
+        }
+
+        if (timedOut)
+        {
+            return string.Join("\n", lines);
         }
 
         var output = outcome.GetType().GetProperty("Output")!.GetValue(outcome)!;
