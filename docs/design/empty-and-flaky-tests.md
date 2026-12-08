@@ -359,7 +359,7 @@ Not checked:
 
 ## Delivery
 
-Part 1 is built, except its cost measures and its hardening entries. Part 5 is not built.
+Part 1 is built, except its cost measures and its hardening entries. Of part 5, the flaky results and `--vg-fail-on-flaky` are built. The history file and the quarantine list are not.
 
 What the build of part 1 changed from the text above:
 
@@ -373,7 +373,7 @@ What the build of part 1 changed from the text above:
 - [x] The counter, the listeners set around the test method, the `checks` field of `ChildReport`, the mark in the result's output, the warning at the end of the run, and `, N ran no check` in the agent's summary line.
 - [x] `AllowNoChecksAttribute`, its descriptor field, and the assembly flag for other check libraries in the generator.
 - [x] `NoCheckAnalyzer` with VGT0021, its page under `docs/diagnostics`, and the release tracking entry.
-- [ ] The flaky first line for a process of the Retry extension, the warning for each flaky test under `dotnet test`, and `FlakyTestException` with `--vg-fail-on-flaky`.
+- [x] The flaky first line for a process of the Retry extension, the warning for each flaky test under `dotnet test`, and `FlakyTestException` with `--vg-fail-on-flaky`.
 - [ ] `--vg-history` with the file format, the lock, the 100-run window, the change of the latest run by a later process, and the flaky rate in the agent's flaky line.
 - [ ] `--vg-quarantine` with the file format, the skipped result, the `QUARANTINED` line, the warnings and exit code 5 for a missing file.
 - [ ] Specs in `test/VerificationGlue.Tests.Specs` against `test/VerificationGlue.Tests.Fixture`:
@@ -383,9 +383,19 @@ What the build of part 1 changed from the text above:
   - [x] a call check counts with no fluent check in the test
   - the history file after two runs, after a filtered run, after a process of the Retry extension, after the 101st run, with a file that does not parse and with a held lock
   - a quarantined test that fails is skipped with its reason and the run exits with 0, and one that passes is passed
-  - `--vg-fail-on-flaky` fails a flaky test and not a quarantined one
-  - the TRX of a flaky test starts its output with `Passed on attempt 2 of 3.`
+  - [x] `--vg-fail-on-flaky` fails a flaky test, by `[Retry]` and by a process of the Retry extension, and not a `[Repeat]` test that passed. `FlakySpecs` covers it, with the TRX row, the failure file, the output for a coding agent and `dotnet test`.
+  - `--vg-fail-on-flaky` does not fail a quarantined test
+  - [x] the TRX of a flaky test starts its output with `Passed on attempt 2 of 3.`, in `LifecycleSpecs`, or with `Passed when --retry-failed-tests ran it again, in process 2.`, in `FlakySpecs`
 - [x] Generator specs for VGT0021: each kind of check in the list, a helper at depth two, a helper in another project, a delegate, and `[AllowNoChecks]`.
 - [ ] The run-time and build-time measures of [Cost](#cost).
+What the build of part 5 changed from the text above:
+
+- The explanation of a test that `--vg-fail-on-flaky` failed is the message of `FlakyTestException`, an empty line, then the `RETRIED` record of the last failed attempt. TRX gets the same text as its message and the stack trace of that attempt.
+- `FlakyTestException` is internal, because only the runner creates it.
+- The output for a coding agent prints a `FLAKY` line for a test that passed in a later process of the Retry extension too: `FLAKY   <test>  passed when --retry-failed-tests ran it again, in process 2`.
+- Under `dotnet test`, SDK 11.0.100-preview.7.26381.103 prints the warning for a flaky test in the error output of the test app, and SDK 10.0.403 drops it. Checked by hand on macOS arm64, because CI has only SDK 10.
+
 - [ ] Pages: sections in [the test lifecycle](../guide/test-lifecycle.md) and [CI setup with TRX and retries](../guide/ci-setup-with-trx-and-retries.md), the changes to the output for a coding agent in [failure-record.md](failure-record.md#where-the-record-goes), and `src/VerificationGlue.Tests/llms` fragments.
+  - [x] flaky results and `--vg-fail-on-flaky`: [Flaky tests](../guide/test-lifecycle.md#flaky-tests), the CI guide's [Retry one test in process](../guide/ci-setup-with-trx-and-retries.md#retry-one-test-in-process), [Attempts](failure-record.md#attempts) and `280-retry-and-repeat.md`
+  - the history file and the quarantine list
 - [ ] Hardening inventory entries with their evidence.

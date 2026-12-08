@@ -69,11 +69,12 @@ internal sealed class NoChecks
 
     /// <summary>True when <paramref name="outcome"/> is the result of a test that passed with no check and allows none.</summary>
     public static bool Marks(TestDescriptor test, TestOutcome outcome) =>
-        !test.AllowNoChecks && !outcome.IsSuperseded && outcome.SkipReason is null && outcome.Failures.Count == 0 && outcome.Checks == 0;
+        !test.AllowNoChecks && !outcome.IsSuperseded && outcome.SkipReason is null && outcome.Failures.Count == 0 && outcome.FailedAsFlaky is null && outcome.Checks == 0;
 
     /// <summary>
-    /// <paramref name="outcome"/> with <see cref="Line"/> at the start of its output, or after the first line when the
-    /// test has attempts, and counts the test. Returns <paramref name="outcome"/> when it is not marked.
+    /// <paramref name="outcome"/> with <see cref="Line"/> at the start of its output, after the line of a later process
+    /// of the Retry extension and the line on the test's attempts, and counts the test. Returns <paramref name="outcome"/>
+    /// when it is not marked.
     /// </summary>
     public TestOutcome Mark(TestDescriptor test, TestOutcome outcome)
     {
@@ -87,26 +88,8 @@ internal sealed class NoChecks
             _names.Add(test.TypeName + "." + test.DisplayName);
         }
 
-        var text = outcome.Output.Text;
-        var end = outcome.Attempt > 0 ? text.IndexOf('\n') : -1;
-        var marked = end < 0
-            ? Line + "\n" + text
-            : text[..(end + 1)] + Line + "\n" + text[(end + 1)..];
-
-        var output = new TestOutput();
-        output.Write(marked, error: false);
-        if (outcome.Output.Error is { Length: > 0 } error)
-        {
-            output.Write(error, error: true);
-        }
-
-        foreach (var file in outcome.Output.Files)
-        {
-            output.Add(file);
-        }
-
-        output.End();
-        return outcome with { Output = output };
+        var after = (outcome.Attempt > 0 ? 1 : 0) + (outcome.Output.Text.StartsWith(FlakyTests.ProcessLineStart, StringComparison.Ordinal) ? 1 : 0);
+        return outcome with { Output = outcome.Output.Insert(Line + "\n", after) };
     }
 
     /// <summary>

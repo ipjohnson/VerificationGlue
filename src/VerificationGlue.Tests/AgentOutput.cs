@@ -18,16 +18,16 @@ internal sealed class AgentOutput
     private int _scopes;
 
     /// <summary>
-    /// Counts the result of <paramref name="test"/>, whose last attempt is <paramref name="outcome"/>, and returns
-    /// the <c>FLAKY</c> line when the test passed on a <c>[Retry]</c> attempt after the first.
+    /// Counts the result of <paramref name="test"/>, published with <paramref name="state"/>, and returns the
+    /// <c>FLAKY</c> line when it passed <paramref name="flaky"/>, which <see cref="FlakyTests.Passed"/> gives.
     /// </summary>
-    public string? Count(TestDescriptor test, TestOutcome outcome, TestNodeStateProperty state)
+    public string? Count(TestDescriptor test, TestNodeStateProperty state, string? flaky)
     {
         switch (state)
         {
-            case PassedTestNodeStateProperty when outcome.Attempt > 1 && test.Repeat == 0:
+            case PassedTestNodeStateProperty when flaky is not null:
                 Interlocked.Increment(ref _flaky);
-                return "FLAKY   " + test.DisplayName + "  passed on attempt " + outcome.Attempt + " of " + test.MaxAttempts;
+                return "FLAKY   " + test.DisplayName + "  passed " + flaky;
             case PassedTestNodeStateProperty:
                 Interlocked.Increment(ref _passed);
                 return null;

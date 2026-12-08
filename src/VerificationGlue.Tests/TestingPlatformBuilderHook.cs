@@ -36,6 +36,7 @@ public static class TestApplicationBuilderExtensions
         builder.CommandLine.AddProvider(() => new ChildProcessOption());
         builder.CommandLine.AddProvider(() => new ShowFailureOption());
         builder.CommandLine.AddProvider(() => new RunParameterOption());
+        builder.CommandLine.AddProvider(() => new FailOnFlakyOption());
         builder.RegisterTestFramework(
             _ => new TestFrameworkCapabilities(trx),
             (_, services) =>
@@ -50,7 +51,8 @@ public static class TestApplicationBuilderExtensions
                     TestPartition.Read(services.GetCommandLineOptions()),
                     ChildProcessOption.Read(services.GetCommandLineOptions()),
                     AgentVariables.Detected(System.Environment.GetEnvironmentVariable),
-                    ShowFailureOption.Read(services.GetCommandLineOptions()));
+                    ShowFailureOption.Read(services.GetCommandLineOptions()),
+                    FailOnFlakyOption.Read(services.GetCommandLineOptions(), System.Environment.GetEnvironmentVariable));
             });
     }
 }

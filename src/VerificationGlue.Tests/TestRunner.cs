@@ -1159,6 +1159,12 @@ internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput
 
     /// <summary>The checks that the test method ran in this attempt, counted by <see cref="CheckCounter"/>.</summary>
     public int Checks { get; init; }
+
+    /// <summary>The last failed attempt of a test whose result passed on a later <c>[Retry]</c> attempt, or null.</summary>
+    public TestOutcome? LastFailed { get; init; }
+
+    /// <summary>The failure that <c>--vg-fail-on-flaky</c> publishes for a flaky result, or null. <see cref="Failures"/> stays empty.</summary>
+    public FlakyTestException? FailedAsFlaky { get; init; }
 }
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>
