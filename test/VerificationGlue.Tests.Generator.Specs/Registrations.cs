@@ -121,6 +121,13 @@ internal static class Registrations
     public static System.Reflection.Assembly Assembly(IEnumerable<(string Path, string Text)> sources, IReadOnlyDictionary<string, string> properties) =>
         Compile(sources, [new TestGenerator()], [], [], properties);
 
+    /// <summary>The same, with <paramref name="generators"/> in place of the test generator alone.</summary>
+    public static System.Reflection.Assembly Assembly(
+        IEnumerable<(string Path, string Text)> sources,
+        IReadOnlyDictionary<string, string> properties,
+        IReadOnlyList<IIncrementalGenerator> generators) =>
+        Compile(sources, [.. generators], [], [], properties);
+
     /// <summary>The registered tests of a loaded <paramref name="assembly"/> by ID, each as a function that runs it and returns its failures.</summary>
     public static Dictionary<string, Func<Task<IReadOnlyList<Exception>>>> Load(System.Reflection.Assembly assembly) => Tests(assembly);
 

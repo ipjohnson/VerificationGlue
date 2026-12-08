@@ -796,7 +796,7 @@ internal static class TestDiscovery
         };
 
     /// <summary>
-    /// The lookup of <paramref name="method"/> as a typed <c>GetMethod</c> call, for a container that loads
+    /// The lookup of <paramref name="method"/> as a typed <c>GetMethod</c> expression, for a container that loads
     /// DependencyModules modules and passes the method to an <c>IModuleEnvironmentProvider</c>. Null for
     /// any other container.
     /// </summary>
@@ -820,7 +820,7 @@ internal static class TestDiscovery
             var matches = string.Concat(declared.Select((parameter, i) =>
                 " && candidate.GetParameters()[" + i + "].ParameterType" +
                 (HasTypeParameter(parameter.Type) ? ".ContainsGenericParameters" : " == typeof(" + parameters[i].Type + ")")));
-            return "static () => global::System.Linq.Enumerable.First(typeof(" + names.Write(method.ContainingType) + ").GetMethods(" + flags + "), " +
+            return "global::System.Linq.Enumerable.First(typeof(" + names.Write(method.ContainingType) + ").GetMethods(" + flags + "), " +
                 "static candidate => candidate.Name == " + Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(method.Name, quote: true) +
                 " && candidate.IsGenericMethodDefinition && candidate.GetGenericArguments().Length == " + method.TypeArguments.Length +
                 " && candidate.GetParameters().Length == " + parameters.Count + matches + ")";
@@ -829,7 +829,7 @@ internal static class TestDiscovery
         var types = parameters.Count == 0
             ? "global::System.Type.EmptyTypes"
             : "new global::System.Type[] { " + string.Join(", ", parameters.Select(parameter => "typeof(" + parameter.Type + ")")) + " }";
-        return "static () => typeof(" + names.Write(method.ContainingType) + ").GetMethod(" +
+        return "typeof(" + names.Write(method.ContainingType) + ").GetMethod(" +
             Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(method.Name, quote: true) + ", " + flags + ", " + types + ")!";
     }
 
