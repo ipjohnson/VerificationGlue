@@ -182,6 +182,7 @@ public class RunnerSpecs
         .. OwnProcessSpecs.Explicit,
         .. RunParameterSpecs.Explicit,
         .. CaptureValueSpecs.Explicit,
+        .. NoCheckSpecs.Explicit,
     ];
 
     [Fact]

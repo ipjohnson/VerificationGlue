@@ -131,6 +131,7 @@ public partial class AotSkipTests
 
     [VerifyTest]
     [SkipWhen<NoOutput>]
+    [AllowNoChecks]
     public void Asks_a_condition_that_takes_the_test_context() => Skip.Unless<HasOutput>();
 }
 

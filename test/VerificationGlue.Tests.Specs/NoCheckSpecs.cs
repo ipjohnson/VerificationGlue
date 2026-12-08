@@ -8,7 +8,8 @@ namespace VerificationGlue.Tests.Specs;
 /// </summary>
 public class NoCheckSpecs
 {
-    private static readonly string[] Names =
+    /// <summary>The fixture's tests in NoCheckTests.cs. All are explicit.</summary>
+    internal static readonly string[] Explicit =
     [
         "Makes_no_check",
         "Makes_a_check",
@@ -24,7 +25,7 @@ public class NoCheckSpecs
         "Checks_only_in_its_setup",
     ];
 
-    private static readonly string Filter = string.Join('|', Names.Select(name => "Name=" + name));
+    private static readonly string Filter = string.Join('|', Explicit.Select(name => "Name=" + name));
 
     private static readonly Lazy<TrxRun> Run = new(() => TrxReport.RunLogged("--filter", Filter));
 
