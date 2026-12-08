@@ -18,7 +18,7 @@ namespace VerificationGlue;
 /// ends, and the outer scope becomes current again. <c>VerificationGlue.Tests</c> opens one scope
 /// per test attempt, which collects <c>CheckEquivalent</c> and <c>CheckSnapshot</c> failures but not
 /// fluent check failures, so a fluent check throws at once unless the test opens a scope with
-/// <see cref="Begin"/>.
+/// <see cref="Begin"/> or has <c>[SoftChecks]</c>.
 /// </remarks>
 public sealed class VerifyScope : IDisposable
 {
@@ -27,7 +27,7 @@ public sealed class VerifyScope : IDisposable
     private static int _watching;
 
     private readonly VerifyScope? _parent;
-    private readonly bool _recordsFluent;
+    private volatile bool _recordsFluent;
     private readonly List<VerifyException> _failures = new();
     private Exception? _thrown;
     private bool _ended;
@@ -65,6 +65,13 @@ public sealed class VerifyScope : IDisposable
     /// <returns>The scope. Dispose it to report its failures.</returns>
     [EditorBrowsable(EditorBrowsableState.Never)]
     public static VerifyScope BeginForRunner() => Open(recordsFluent: false);
+
+    /// <summary>
+    /// Makes a scope opened with <see cref="BeginForRunner"/> record the failures of fluent checks too, as a scope
+    /// opened with <see cref="Begin"/> does. A runner calls it before the test runs.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public void RecordFluentFailures() => _recordsFluent = true;
 
     private static VerifyScope Open(bool recordsFluent)
     {
@@ -128,7 +135,7 @@ public sealed class VerifyScope : IDisposable
     /// <summary>
     /// Records <paramref name="failure"/> in the current scope, or throws it when no scope is open,
     /// so a failure is never lost. A <paramref name="fluent"/> failure also throws when the current
-    /// scope was opened with <see cref="BeginForRunner"/>.
+    /// scope was opened with <see cref="BeginForRunner"/> and <see cref="RecordFluentFailures"/> was not called.
     /// </summary>
     internal static void Report(VerifyException failure, bool fluent = false)
     {

@@ -161,7 +161,7 @@ FAILED  Keeps_every_failure
 
 The fixture class in `test/VerificationGlue.Tests.Fixture/ScopeTests.cs`, `MultipleFailuresTests`, produces this message.
 
-A failed check or a cleanup failure fails a test that otherwise passed. A failed fluent check throws and ends the test, unless the test opened its own `VerifyScope`. A failed `CheckEquivalent` or `CheckSnapshot` records its failure in a `VerifyScope` that the runner opens for each attempt, and the test goes on. The runner reports the failures with the test that made them and never with the next test.
+A failed check or a cleanup failure fails a test that otherwise passed. A failed fluent check throws and ends the test, unless the test opened its own `VerifyScope` or has `[SoftChecks]`. A failed `CheckEquivalent` or `CheckSnapshot` records its failure in a `VerifyScope` that the runner opens for each attempt, and the test goes on. The runner reports the failures with the test that made them and never with the next test.
 
 A class or assembly scope that fails to dispose is reported as a failed node of its own, such as `Shop.OrderTests#class-scope`.
 

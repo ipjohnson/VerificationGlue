@@ -381,7 +381,7 @@ using (VerifyScope.Begin())
 <sup><a href='/samples/MigrateFromShouldly/After/NoCounterpartTests.cs#L55-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-shouldly-all-conditions-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Inside a `VerifyScope` a failed fluent check records its failure and the test goes on, and the scope reports every failure when it ends. `VerificationGlue.Tests` opens a scope for each test, so a test there needs no `using` block. [Soft checks in a VerifyScope](check.md) explains scopes.
+Inside a `VerifyScope` a failed fluent check records its failure and the test goes on, and the scope reports every failure when it ends. In `VerificationGlue.Tests`, `[SoftChecks]` on a test, a class or the assembly does the same for each test without a `using` block. [Soft checks in a VerifyScope](check.md) explains scopes.
 
 ### Dates and times
 

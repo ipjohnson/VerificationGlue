@@ -3,6 +3,9 @@
 VerificationGlue.Tests.AllowNoChecksAttribute
 VerificationGlue.Tests.AllowNoChecksAttribute.Allow.get -> bool
 VerificationGlue.Tests.AllowNoChecksAttribute.AllowNoChecksAttribute(bool allow = true) -> void
+VerificationGlue.Tests.SoftChecksAttribute
+VerificationGlue.Tests.SoftChecksAttribute.Enabled.get -> bool
+VerificationGlue.Tests.SoftChecksAttribute.SoftChecksAttribute(bool enabled = true) -> void
 VerificationGlue.Tests.TestAttempts
 VerificationGlue.Tests.TestAttempts.Repeat.get -> int
 VerificationGlue.Tests.TestAttempts.Retry.get -> int

@@ -1,5 +1,6 @@
 #nullable enable
 static VerificationGlue.VerifyScope.BeginForRunner() -> VerificationGlue.VerifyScope!
+VerificationGlue.VerifyScope.RecordFluentFailures() -> void
 *REMOVED*VerificationGlue.Fluent.BooleanShould.Be(bool? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.BooleanShould>
 *REMOVED*VerificationGlue.Fluent.BooleanShould.Subject.get -> bool?
 *REMOVED*static VerificationGlue.Fluent.ShouldExtensions.Should(this bool? subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.BooleanShould
