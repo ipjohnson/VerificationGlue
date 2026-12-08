@@ -24,7 +24,9 @@ namespace ColdBuild;
 /// which takes no value, runs <see cref="WritersBenchmark"/> in place of the configurations, with <c>--tests</c>,
 /// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--frameworks</c>, which takes no value, runs
 /// <see cref="FrameworksBenchmark"/> in their place, with <c>--tests</c>, <c>--calls-per-test</c> as the checks in
-/// each test, <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--suites</c>, which takes no value, runs
+/// each test, <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--registration</c>, which takes no value,
+/// runs <see cref="RegistrationBenchmark"/> in their place, with <c>--tests</c>, <c>--calls-per-test</c>,
+/// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--suites</c>, which takes no value, runs
 /// <see cref="ComparisonSuites"/> in their place, with <c>--tests</c>, <c>--assemblies</c>, <c>--output</c>,
 /// <c>--packages</c> (the folder of the packed VerificationGlue packages) and <c>--check</c>, which takes no value.
 /// <c>--compare</c>, which takes no value, runs <see cref="ComparisonRun"/> in their place, with <c>--tests</c>,
@@ -86,6 +88,11 @@ public static class Program
         if (options.Frameworks)
         {
             return FrameworksBenchmark.Run(options.Tests, options.CallsPerTest, options.Assemblies, options.Repeat, output, work, lib);
+        }
+
+        if (options.Registration)
+        {
+            return RegistrationBenchmark.Run(options.Tests, options.CallsPerTest, options.Assemblies, options.Repeat, output, work, lib);
         }
 
         if (options.Suites)
@@ -319,6 +326,8 @@ public static class Program
         /// <summary>The modes of <c>--compare</c>: those of <c>--jit</c> and <c>--aot</c>, or both when neither is given.</summary>
         public IReadOnlyList<CompareMode> CompareModes => Modes.Count == 0 ? Enum.GetValues<CompareMode>() : Modes.Distinct().Order().ToArray();
 
+        public bool Registration { get; init; }
+
         public bool Suites { get; init; }
 
         public bool Check { get; init; }
@@ -358,19 +367,20 @@ public static class Program
                     continue;
                 }
 
-                if (args[index] is "--writers" or "--frameworks" or "--suites" or "--compare" or "--check")
+                if (args[index] is "--writers" or "--frameworks" or "--registration" or "--suites" or "--compare" or "--check")
                 {
                     options = args[index] switch
                     {
                         "--writers" => options with { Writers = true },
                         "--frameworks" => options with { Frameworks = true },
+                        "--registration" => options with { Registration = true },
                         "--suites" => options with { Suites = true },
                         "--compare" => options with { Compare = true },
                         _ => options with { Check = true },
                     };
-                    if (new[] { options.Writers, options.Frameworks, options.Suites, options.Compare }.Count(mode => mode) > 1)
+                    if (new[] { options.Writers, options.Frameworks, options.Registration, options.Suites, options.Compare }.Count(mode => mode) > 1)
                     {
-                        throw new ArgumentException("--writers, --frameworks, --suites and --compare are separate runs.");
+                        throw new ArgumentException("--writers, --frameworks, --registration, --suites and --compare are separate runs.");
                     }
 
                     index--;

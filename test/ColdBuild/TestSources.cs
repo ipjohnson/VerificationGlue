@@ -7,9 +7,11 @@ namespace ColdBuild;
 /// <summary>
 /// The test files of one benchmark assembly. Each class holds up to ten <c>[VerifyTest]</c> methods.
 /// Each test has <c>callsPerTest</c> fluent checks and one <c>VerifyEquivalent</c> call, so the build
-/// writes comparers and the module initializer that registers them.
+/// writes comparers and the module initializer that registers them. With <paramref name="realVerifyTest"/>
+/// the tests use <c>[VerifyTest]</c> from VerificationGlue.Tests, and otherwise a stand-in attribute that no
+/// generator reads.
 /// </summary>
-public sealed class TestSources(string assemblyName, int tests, int callsPerTest)
+public sealed class TestSources(string assemblyName, int tests, int callsPerTest, bool realVerifyTest = false)
 {
     public const int TestsPerClass = 10;
 
@@ -59,16 +61,18 @@ public sealed class TestSources(string assemblyName, int tests, int callsPerTest
 
             """);
 
-        // Stands in for [VerifyTest] from VerificationGlue.Tests.
-        yield return ("VerifyTestAttribute.cs", $$"""
-            namespace {{assemblyName}};
+        if (!realVerifyTest)
+        {
+            yield return ("VerifyTestAttribute.cs", $$"""
+                namespace {{assemblyName}};
 
-            [System.AttributeUsage(System.AttributeTargets.Method)]
-            public sealed class VerifyTestAttribute : System.Attribute
-            {
-            }
+                [System.AttributeUsage(System.AttributeTargets.Method)]
+                public sealed class VerifyTestAttribute : System.Attribute
+                {
+                }
 
-            """);
+                """);
+        }
 
         for (var index = 0; index < Classes; index++)
         {
@@ -81,8 +85,9 @@ public sealed class TestSources(string assemblyName, int tests, int callsPerTest
     private string Class(int index, IEnumerable<int> testNumbers)
     {
         var methods = string.Join("\n", testNumbers.Select(Test));
+        var usings = realVerifyTest ? "using VerificationGlue.Fluent;\nusing VerificationGlue.Tests;" : "using VerificationGlue.Fluent;";
         return $$"""
-            using VerificationGlue.Fluent;
+            {{usings}}
             using static VerificationGlue.VerifySyntax;
 
             namespace {{assemblyName}};
