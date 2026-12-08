@@ -1,1 +1,6 @@
 #nullable enable
+VerificationGlue.Mocks.CallCheckReports
+VerificationGlue.Mocks.ICallCheckListener
+VerificationGlue.Mocks.ICallCheckListener.CallCheckRan() -> void
+static VerificationGlue.Mocks.CallCheckReports.Listener.get -> VerificationGlue.Mocks.ICallCheckListener?
+static VerificationGlue.Mocks.CallCheckReports.Listener.set -> void

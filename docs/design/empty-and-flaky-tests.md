@@ -359,25 +359,33 @@ Not checked:
 
 ## Delivery
 
-Nothing here is built.
+Part 1 is built, except its cost measures and its hardening entries. Part 5 is not built.
 
-- [ ] `ICallCheckListener` and `CallCheckReports` in `VerificationGlue.Mocks`, reported from the pending check in `MockAdapter` and from `Received.InOrder`, with their public API entries.
-- [ ] The counter, the listeners set around the test method, the `checks` field of `ChildReport`, the mark in the result's output, the warning at the end of the run, and `, N ran no check` in the agent's summary line.
-- [ ] `AllowNoChecksAttribute`, its descriptor field, and the assembly flag for other check libraries in the generator.
-- [ ] `NoCheckAnalyzer` with VGT0021, its page under `docs/diagnostics`, and the release tracking entry.
+What the build of part 1 changed from the text above:
+
+- The generator writes no separate assembly flag for other check libraries. It folds the flag into each test's `allowNoChecks`: the nearest `[AllowNoChecks]` decides, and with none the value is true when the compilation references one of those libraries. So `[AllowNoChecks(false)]` turns the mark back on in such a project.
+- `Microsoft.Playwright` is one of those libraries, because its `Expect` checks do not report to the hook.
+- VGT0021 does not report a test that never passes: `[Skip]` is on it or its class, or its body calls `Skip.Test`.
+- The warning at the end of the run is not written in the output for a coding agent. Its summary line carries the count.
+- Of this repository, `test/VerificationGlue.Tests.Fixture`, `test/Hardening.Lifecycle.Fixture`, `test/VerificationGlue.Tests.AspNetCore.Fixture` and `test/VerificationGlue.Tests.Playwright.Fixture` set `[assembly: AllowNoChecks]`, because their specs assert exact output. `NoCheckTests` in the first turns it back on. The placeholder tests of `samples/TestsSkipping` and `samples/TestsRunParameters` and of `test/Inventory.Specs` have `[AllowNoChecks]`. The specs whose check is `Snapshot.Match` or a compiled sample disable VGT0021 with a pragma, because the check is in another project.
+
+- [x] `ICallCheckListener` and `CallCheckReports` in `VerificationGlue.Mocks`, reported from the pending check in `MockAdapter` and from `Received.InOrder`, with their public API entries.
+- [x] The counter, the listeners set around the test method, the `checks` field of `ChildReport`, the mark in the result's output, the warning at the end of the run, and `, N ran no check` in the agent's summary line.
+- [x] `AllowNoChecksAttribute`, its descriptor field, and the assembly flag for other check libraries in the generator.
+- [x] `NoCheckAnalyzer` with VGT0021, its page under `docs/diagnostics`, and the release tracking entry.
 - [ ] The flaky first line for a process of the Retry extension, the warning for each flaky test under `dotnet test`, and `FlakyTestException` with `--vg-fail-on-flaky`.
 - [ ] `--vg-history` with the file format, the lock, the 100-run window, the change of the latest run by a later process, and the flaky rate in the agent's flaky line.
 - [ ] `--vg-quarantine` with the file format, the skipped result, the `QUARANTINED` line, the warnings and exit code 5 for a missing file.
 - [ ] Specs in `test/VerificationGlue.Tests.Specs` against `test/VerificationGlue.Tests.Fixture`:
-  - a test with no check is marked, one with a check is not, and `[AllowNoChecks]` at each level turns the mark off
-  - a check in the constructor, middleware or a listener does not count, and a check in an awaited helper and in a started task does
-  - a test with `[OwnProcess]` carries its count from the child
-  - a call check counts with no fluent check in the test
+  - [x] a test with no check is marked, one with a check is not, and `[AllowNoChecks]` turns the mark off. The generator specs check each level.
+  - [x] a check in the constructor or `InitializeAsync` does not count, and a check in an awaited helper and in a started task does. Middleware and listeners are not covered.
+  - [x] a test with `[OwnProcess]` carries its count from the child
+  - [x] a call check counts with no fluent check in the test
   - the history file after two runs, after a filtered run, after a process of the Retry extension, after the 101st run, with a file that does not parse and with a held lock
   - a quarantined test that fails is skipped with its reason and the run exits with 0, and one that passes is passed
   - `--vg-fail-on-flaky` fails a flaky test and not a quarantined one
   - the TRX of a flaky test starts its output with `Passed on attempt 2 of 3.`
-- [ ] Generator specs for VGT0021: each kind of check in the list, a helper at depth two, a helper in another project, a delegate, and `[AllowNoChecks]`.
+- [x] Generator specs for VGT0021: each kind of check in the list, a helper at depth two, a helper in another project, a delegate, and `[AllowNoChecks]`.
 - [ ] The run-time and build-time measures of [Cost](#cost).
 - [ ] Pages: sections in [the test lifecycle](../guide/test-lifecycle.md) and [CI setup with TRX and retries](../guide/ci-setup-with-trx-and-retries.md), the changes to the output for a coding agent in [failure-record.md](failure-record.md#where-the-record-goes), and `src/VerificationGlue.Tests/llms` fragments.
 - [ ] Hardening inventory entries with their evidence.

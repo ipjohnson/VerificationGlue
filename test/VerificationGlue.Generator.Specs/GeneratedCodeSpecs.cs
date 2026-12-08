@@ -2,6 +2,8 @@ using VerificationGlue.Generators.Testing;
 
 namespace VerificationGlue.Generator.Specs;
 
+#pragma warning disable VGT0021 // Snapshot.Match checks in another project, which VGT0021 does not read.
+
 /// <summary>
 /// Snapshots of generated code for real sample files. <c>docs/guide/generated/interceptors.md</c>
 /// shows these snapshots.

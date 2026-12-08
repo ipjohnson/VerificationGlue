@@ -334,7 +334,8 @@ internal static partial class TestEmitter
             method.Schedule,
             method.Leases,
             method.TimeLimit,
-            method.Attempts);
+            method.Attempts,
+            method.AllowNoChecks);
         if (fields.TryGetValue(key, out var existing))
         {
             return existing;
@@ -380,6 +381,11 @@ internal static partial class TestEmitter
         if (Attempts(key.TimeLimit, key.Attempts) is { } attempts)
         {
             arguments.Add(Ex.Named("attempts", attempts));
+        }
+
+        if (key.AllowNoChecks)
+        {
+            arguments.Add(Ex.Named("allowNoChecks", Ex.True));
         }
 
         return arguments.ToArray();
@@ -460,5 +466,6 @@ internal static partial class TestEmitter
         ScheduleModel Schedule,
         EquatableArray<LeaseModel> Leases,
         TimeLimitModel? TimeLimit,
-        AttemptsModel? Attempts);
+        AttemptsModel? Attempts,
+        bool AllowNoChecks);
 }

@@ -178,7 +178,8 @@ public sealed class TestClassInfo
                 classRow?.DisplayName,
                 [.. method.TypeArguments],
                 writeState,
-                settings.OwnProcess);
+                settings.OwnProcess,
+                settings.AllowNoChecks);
         }
     }
 

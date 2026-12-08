@@ -382,6 +382,7 @@ public class EquivalenceSpecs
             Fail("NestedRecords").Message);
     }
 
+#pragma warning disable VGT0021 // Run calls the checks of the compiled sample, which VGT0021 does not read.
     [VerifyTest]
     public void Equivalent_values_pass()
     {
@@ -470,6 +471,7 @@ public class EquivalenceSpecs
     {
         Run("KeyComparers");
     }
+#pragma warning restore VGT0021
 
     [VerifyTest]
     public void Dictionary_values_and_set_items_of_walked_types_compare_member_by_member()

@@ -204,6 +204,9 @@ internal sealed class TimedRun(TestDescriptor test, TestOutput output, TestTimeL
 
     public TestContext? Context { get; set; }
 
+    /// <summary>The checks that the test method of this attempt ran.</summary>
+    public CheckCounter Checks { get; } = new();
+
     /// <summary>The test's container, once it is built and accepted.</summary>
     public ITestContainer? Container
     {

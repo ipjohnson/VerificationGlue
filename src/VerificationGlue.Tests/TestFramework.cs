@@ -47,6 +47,8 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// <summary>Starts the child processes of the tests with <c>[OwnProcess]</c>, or is null when no test has it.</summary>
     private ChildProcesses? _processes;
     private bool _ran;
+    /// <summary>The tests that passed and ran no check.</summary>
+    private readonly NoChecks _noChecks = new();
 
     public TestFramework(
         TrxCapability trx,
@@ -221,7 +223,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
         if (_agent is not null && _ran && _outputDevice is not null)
         {
-            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(_agent.Summary()), CancellationToken.None);
+            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData(_agent.Summary(_noChecks.Count)), CancellationToken.None);
+        }
+        else if (_noChecks.Warning() is { } noChecks)
+        {
+            await DisplayAsync(noChecks);
         }
 
         return new CloseTestSessionResult { IsSuccess = true };
@@ -361,7 +367,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         async ValueTask RunStartedAsync(TestDescriptor test)
         {
             await Publish(context, session, test, InProgressTestNodeStateProperty.CachedInstance, null);
-            var outcome = await runner.RunAsync(test);
+            var outcome = _noChecks.Mark(test, await runner.RunAsync(test));
             await PublishOutcome(context, session, test, outcome);
             await DisplayIfCancelledAsync(context, test.Uid, outcome.Failures);
             if (await runner.CompleteAsync(test) is { } classFailure)
@@ -398,7 +404,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
         var (state, _, record) = Decide(test, outcome);
         var failureRecord = record is null ? null : FailureRecord.Json(test, outcome.Failures, outcome.Record, superseded: false);
-        records.Result(StateName(state), outcome.Start, outcome.Duration, outcome.SkipReason, record, (state as TimeoutTestNodeStateProperty)?.Timeout, outcome.Failures, failureRecord);
+        records.Result(StateName(state), outcome.Start, outcome.Duration, outcome.SkipReason, record, (state as TimeoutTestNodeStateProperty)?.Timeout, outcome.Failures, failureRecord, outcome.Checks);
         foreach (var scopeFailure in await runner.DisposeAsync())
         {
             records.Scope(scopeFailure.Scope.Kind == TestScopeKind.Class ? "class" : "assembly", scopeFailure.Scope.Uid, scopeFailure.Failures);

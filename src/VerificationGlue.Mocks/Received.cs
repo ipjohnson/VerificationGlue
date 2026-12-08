@@ -69,6 +69,7 @@ internal sealed class InOrderCalls
     /// </summary>
     public void Check()
     {
+        CallCheckReports.Ran();
         (MockAdapter Adapter, CallSpec Spec)[] expected;
         lock (_expected)
         {

@@ -385,6 +385,7 @@ internal sealed class TestRunner
             Duration = watch.Elapsed,
             IsStillRunning = run?.IsStillRunning ?? false,
             Record = failures.Count > 0 ? record : null,
+            Checks = run?.Checks.Count ?? 0,
         };
     }
 
@@ -1117,7 +1118,10 @@ internal sealed class TestRunner
                 await initializer.InitializeAsync();
             }
 
-            await test.Invoke(context, instance);
+            using (run.Checks.Listen())
+            {
+                await test.Invoke(context, instance);
+            }
         }
     }
 
@@ -1152,6 +1156,9 @@ internal sealed record TestOutcome(IReadOnlyList<Exception> Failures, TestOutput
 
     /// <summary>The state and failure record that a child process reported, or null for a test that ran in this process.</summary>
     public ChildReport? Child { get; init; }
+
+    /// <summary>The checks that the test method ran in this attempt, counted by <see cref="CheckCounter"/>.</summary>
+    public int Checks { get; init; }
 }
 
 /// <summary>The failures of disposing a class or assembly scope.</summary>

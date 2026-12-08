@@ -229,6 +229,43 @@ A skipped test is not retried. [CI setup with TRX and retries](ci-setup-with-trx
      at Shop.Database.Dispose() in Database.cs:line 17
   ```
 
+## A test that runs no check
+
+A test that makes no check passes when the code returns a wrong value. The build warns about such a test with [VGT0021](../diagnostics/VGT0021.md), and the runner marks one that passed and ran no check.
+
+```csharp
+public partial class StartupTests
+{
+    [VerifyTest]
+    public async Task Starts(AppHost host) => await host.StartAsync();
+
+    [VerifyTest]
+    [AllowNoChecks]
+    public async Task Starts_without_configuration(AppHost host) => await host.StartAsync();
+}
+```
+
+The build reports `warning VGT0021: Starts makes no check.` for the first test. The warning reads the test's body and the methods of its project that the body calls. A call to a fluent check, a `Received()` check, an `Assert` of another library, or a helper whose name starts with `Assert`, `Verify`, `Check`, `Expect` or `Should` counts. The diagnostics page lists what it cannot see.
+
+When the run passes, the output of `Starts` starts with the line `Ran no check.`, and the run ends with this warning:
+
+```text
+1 test passed and ran no check: StartupTests.Starts.
+```
+
+- The runner counts each check that `VerificationGlue` and `VerificationGlue.Mocks` run while the test method runs, including a check in a method it calls or awaits and in a task it starts. A check in the constructor, `InitializeAsync`, middleware, a listener, a scope or a container does not count, because it runs for every test of its class or assembly.
+- A test that failed or skipped is not marked. A data row is its own test with its own count.
+- With `[Retry]` or `[Repeat]`, the count of the last attempt decides, and the mark follows the line on the attempts, such as `Passed on attempt 2 of 3.`.
+- A test with `[OwnProcess]` counts its checks in its child process.
+- The warning names up to 20 tests. In the output for a coding agent, the summary line ends with `, 1 ran no check` instead.
+- The mark does not fail the test.
+- The runner cannot count the checks of FluentAssertions, Shouldly, xunit, NUnit, MSTest, NSubstitute, Moq or Playwright's `Expect`. So a test assembly that references one of them gets no mark. The build warning still runs there.
+- A check on a flow that drops the execution context, such as under `ExecutionContext.SuppressFlow()`, does not reach the count, and the test is marked although it checked.
+
+`[AllowNoChecks]` turns off both the warning and the mark for a test that checks only that the code does not throw. It applies to a test, a class or an assembly, and the attribute nearest the test wins. `[AllowNoChecks(false)]` turns them back on below a wider attribute. Setting VGT0021 to `none` in `.editorconfig` turns off the warning and leaves the mark.
+
+`test/VerificationGlue.Tests.Specs/NoCheckSpecs.cs` checks the mark against `test/VerificationGlue.Tests.Fixture/NoCheckTests.cs`, and `test/VerificationGlue.Tests.Generator.Specs/NoCheckSpecs.cs` checks the warning.
+
 ## Console output and files
 
 A test's result holds what the test writes through `ITestOutput`, `Console.Out` and `Console.Error`. The runner sets `Console.Out` and `Console.Error` to its own writers while the run lasts, and restores the previous writers after the run. Each write goes to the test whose code made it, so two tests that run at the same time each get only their own lines. Standard output and `ITestOutput` lines share one text, in the order they were written. Standard error is kept apart.

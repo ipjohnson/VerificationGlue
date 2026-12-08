@@ -6,6 +6,8 @@ using MockSweep;
 
 namespace VerificationGlue.Mocks.Generator.Specs;
 
+#pragma warning disable VGT0021 // Snapshot.Match checks in another project, which VGT0021 does not read.
+
 public interface ICalculator
 {
     int Add(int a, int b);

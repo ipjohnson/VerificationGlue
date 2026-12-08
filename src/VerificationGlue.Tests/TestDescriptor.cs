@@ -96,6 +96,10 @@ public sealed class TestDescriptor
     /// methods, or is null.
     /// </param>
     /// <param name="ownProcess">True when <c>[OwnProcess]</c> is on the method or the class, so the test runs in a child process.</param>
+    /// <param name="allowNoChecks">
+    /// The <c>Allow</c> of the nearest <c>[AllowNoChecks]</c>, or true with none when the assembly references another
+    /// check library, so the runner does not mark a test that passed with no check.
+    /// </param>
     public TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
@@ -137,10 +141,12 @@ public sealed class TestDescriptor
         string? classDisplayName = null,
         string[]? methodTypeArguments = null,
         Action<object?, TestClassState>? writeState = null,
-        bool ownProcess = false)
+        bool ownProcess = false,
+        bool allowNoChecks = false)
     {
         WriteState = writeState;
         OwnProcess = ownProcess;
+        AllowNoChecks = allowNoChecks;
         MethodTypeArguments = methodTypeArguments ?? [];
         _rowDisplayName = displayName;
         ClassArguments = classArguments ?? [];
@@ -291,6 +297,9 @@ public sealed class TestDescriptor
     /// <summary>True when <c>[OwnProcess]</c> is on the method or the class, so the test runs in a child process.</summary>
     public bool OwnProcess { get; }
 
+    /// <summary>True when the test may pass with no check, so the runner does not mark it.</summary>
+    public bool AllowNoChecks { get; }
+
     /// <summary>The milliseconds of the narrowest <c>[TimeLimit]</c>, or 0 for no limit.</summary>
     public int TimeLimit { get; }
 
@@ -354,7 +363,7 @@ public sealed class TestDescriptor
             uid, _formatName, arguments, TestClass, Namespace, TypeName, MethodName, ReturnTypeName, FilePath, Line,
             CreateClassAttributes, CreateMethodAttributes, [.. ConstructorParameters], [.. Parameters], CreateInstance, Invoke,
             ScheduleGroup, MaxParallel, [.. RunAfter], [.. Resources], null, traits, _method, Container, TakesNoContainer, Exclusive, skipConditions, IsExplicit,
-            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments], WriteState, OwnProcess)
+            TimeLimit, TimeLimitSource, Retry, RetryDelay, Repeat, leases, displayName, [.. ClassArguments], ClassData, ClassDisplayName, [.. MethodTypeArguments], WriteState, OwnProcess, AllowNoChecks)
         {
             SourceFailure = failure,
         };

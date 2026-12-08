@@ -182,6 +182,16 @@ internal static class Diagnostics
         helpLinkUri: HelpLinkBase + "VGT0020.md",
         customTags: WellKnownDiagnosticTags.CompilationEnd);
 
+    public static readonly DiagnosticDescriptor NoCheck = new(
+        id: "VGT0021",
+        title: "A test makes no check",
+        messageFormat: "{0} makes no check. A test that makes no check passes when the code returns a wrong value. Add a check, or add [AllowNoChecks] when the test checks only that the code does not throw.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0021.md",
+        customTags: WellKnownDiagnosticTags.CompilationEnd);
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",
