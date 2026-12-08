@@ -50,14 +50,14 @@ The run writes `artifacts/comparison/results.json`, with the settings, the machi
 
 ## The stored results and the page
 
-[`.github/workflows/comparison.yml`](../../../.github/workflows/comparison.yml) runs the two modes in two jobs, joins their results into one file of `docs/comparison/results`, and writes the page from every file there:
+[`.github/workflows/comparison.yml`](../../../.github/workflows/comparison.yml) runs the two modes in two jobs and joins their results into one file. It keeps the file as the `comparison-result` artifact of the run for 90 days, and a release run also attaches it to the version's GitHub release. It then starts [`.github/workflows/docs-pages.yml`](../../../.github/workflows/docs-pages.yml), which downloads every kept result into one folder and writes the page from every file there before it builds the site:
 
 ```sh
-dotnet run --project test/ColdBuild -c Release -- --join jit/results.json --join aot/results.json --store docs/comparison/results
-dotnet run --project test/ColdBuild -c Release -- --page docs/comparison/results --write docs/comparison.md
+dotnet run --project test/ColdBuild -c Release -- --join jit/results.json --join aot/results.json --store artifacts/comparison/results
+dotnet run --project test/ColdBuild -c Release -- --page artifacts/comparison/results --write docs/comparison.md
 ```
 
-[`comparison.json`](../comparison.json) pins the .NET SDK, which the harness writes into a `global.json` of the work folder, and the runner label of the workflow. It names the baseline run of the history by its file name without `.json`. `ComparisonPageSpecs` fails when `docs/comparison.md` is not the page of the stored results.
+[`comparison.json`](../comparison.json) pins the .NET SDK, which the harness writes into a `global.json` of the work folder, and the runner label of the workflow. It names the baseline run of the history by its file name without `.json`. The committed `docs/comparison.md` is the page with no stored run, and `ComparisonPageSpecs` fails when it is not.
 
 ## A suite folder
 

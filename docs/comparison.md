@@ -1,10 +1,10 @@
 # Test framework comparison
 
-<!-- dotnet run --project test/ColdBuild -c Release -- --page docs/comparison/results --write docs/comparison.md writes this page. Do not edit it by hand. -->
+<!-- docs-pages.yml writes this page from the stored results with dotnet run --project test/ColdBuild -c Release -- --page <folder> --write docs/comparison.md when it builds the site. Do not edit it by hand. -->
 
-This page compares xunit v3, NUnit, MSTest, TUnit and VerificationGlue from a fresh clone to a test result. Each framework runs the same tests with 10 checks each, written as its own documentation recommends. A plain class library with the same methods and no test framework is the baseline. The workflow [`comparison.yml`](../.github/workflows/comparison.yml) runs the comparison each Monday and for each release, and stores each result in `docs/comparison/results`. [The design](design/comparison.md) gives the rules of every measure.
+This page compares xunit v3, NUnit, MSTest, TUnit and VerificationGlue from a fresh clone to a test result. Each framework runs the same tests with 10 checks each, written as its own documentation recommends. A plain class library with the same methods and no test framework is the baseline. The workflow [`comparison.yml`](../.github/workflows/comparison.yml) runs the comparison each Monday and for each release. A release keeps its result on its GitHub release, and a weekly run keeps its result for 90 days. [The design](design/comparison.md) gives the rules of every measure.
 
-No run is stored yet. The first run of `comparison.yml` opens a pull request that adds its result and writes this page from it. To run the comparison on your own machine, run `eng/compare-frameworks.sh`. It writes this page with your machine in it to `artifacts/comparison/comparison.md`.
+No run is stored yet. The site shows the results once `comparison.yml` has run. To run the comparison on your own machine, run `eng/compare-frameworks.sh`. It writes this page with your machine in it to `artifacts/comparison/comparison.md`.
 
 ## Correct a suite
 

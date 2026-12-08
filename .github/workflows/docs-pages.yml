@@ -1,15 +1,19 @@
 name: Documentation Pages
 
 # Builds the VitePress site in spikes/docs-site and publishes it to https://ipjohnson.github.io/VerificationGlue/.
-# The repository's Pages source must be set to GitHub Actions.
+# The repository's Pages source must be set to GitHub Actions. Before the build it writes docs/comparison.md from the
+# results of comparison.yml: the file attached to each GitHub release, and the comparison-result artifact of each
+# scheduled or manual run that GitHub still keeps. comparison.yml starts this workflow when it has a new result.
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['docs/**', 'spikes/docs-site/**', 'assets/logo/**', 'README.md', '.github/workflows/docs-pages.yml']
+    paths: ['docs/**', 'spikes/docs-site/**', 'assets/logo/**', 'README.md', 'test/ColdBuild/Comparison*.cs', '.github/workflows/docs-pages.yml']
 
 permissions:
   contents: read
+  # To download the comparison-result artifacts of comparison.yml.
+  actions: read
 
 concurrency:
   group: pages
@@ -20,6 +24,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Write the comparison page from the stored results
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          results=artifacts/comparison/results
+          mkdir -p "$results"
+          for tag in $(gh release list --limit 100 --json tagName -q '.[].tagName'); do
+            gh release download "$tag" --pattern '*.json' --dir "$results" --clobber 2>/dev/null || true
+          done
+          for id in $(gh run list --workflow comparison.yml --status success --limit 50 --json databaseId -q '.[].databaseId'); do
+            if gh run download "$id" --name comparison-result --dir "artifacts/comparison/runs/$id" 2>/dev/null; then
+              cp artifacts/comparison/runs/"$id"/*.json "$results"/
+            fi
+          done
+          ls "$results"
+          dotnet run --project test/ColdBuild -c Release -- --page "$results" --write docs/comparison.md
 
       - uses: actions/setup-node@v7
         with:

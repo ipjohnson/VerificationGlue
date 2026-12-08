@@ -2,7 +2,7 @@
 
 Status: design, 2026-12-07. Parent: [A published comparison in the next star](../next-star.md#a-published-comparison). Evidence: [Matched comparison with other frameworks](verification-glue.md#matched-comparison-with-other-frameworks), the cold-build mode that this page extends, and [Published comparisons](../research/platform-comparison.md#5-published-comparisons) in the research.
 
-One page on the documentation site compares xunit v3, NUnit, MSTest, TUnit and VerificationGlue from a fresh clone to a test result. Each framework runs the same 10,000 tests with 10 checks each, written as its own docs recommend. The page has eight measures under the JIT and under Native AOT, and the failure output of one failing test in each framework. The numbers come from one CI job on a pinned runner. Each run's results are committed to the repository as JSON, and the page is written from those files. A framework's authors change how their suite is written with a pull request that touches one folder.
+One page on the documentation site compares xunit v3, NUnit, MSTest, TUnit and VerificationGlue from a fresh clone to a test result. Each framework runs the same 10,000 tests with 10 checks each, written as its own docs recommend. The page has eight measures under the JIT and under Native AOT, and the failure output of one failing test in each framework. The numbers come from one CI job on a pinned runner. Each run keeps its results as JSON outside the repository, and the site build writes the page from those files. A framework's authors change how their suite is written with a pull request that touches one folder.
 
 The same harness gives the build-time ratio of [open decision 8](../next-star.md#open-decisions): the median cold-build seconds of the VerificationGlue suite over those of the same suite with no test framework. [The ratio of open decision 8](#the-ratio-of-open-decision-8) gives the rule.
 
@@ -163,7 +163,7 @@ A change to `comparison.json` starts a new series in the history, and the page m
 
 ## Where results are stored
 
-Each published run adds one file, `docs/comparison/results/<yyyy-MM-dd>-<commit>.json`, where the commit is the first 7 characters of the commit under measure. The file holds:
+Each run stores one file, `<yyyy-MM-dd>-<commit>.json`, where the commit is the first 7 characters of the commit under measure. The file holds:
 
 - The schema version, the date, the commit, and the reason for the run: schedule, release or by hand.
 - The settings: the number of tests, assemblies and checks, and the runs of each measure.
@@ -172,7 +172,7 @@ Each published run adds one file, `docs/comparison/results/<yyyy-MM-dd>-<commit>
 - For each suite, mode and measure, the value of each run, the median, and whether a step stopped at its time limit.
 - The failure output of each suite in each mode, after the replacements above.
 
-The files stay in the repository. The history of the page needs every earlier run, and a workflow artifact expires after 90 days. `comparison.json` names the baseline run, the last run before Goal 1 changes the build. The page shows the gap at the baseline and at the latest run, as the next star asks.
+The files are not committed. A release run attaches its file to the version's GitHub release, where it stays. Every run keeps its file as the `comparison-result` artifact, which GitHub removes after 90 days. So the history of the page holds every release and the weekly runs of the last 90 days. The owner chose this on 2026-12-08 so that no secret or token is needed to publish the page. `comparison.json` names the baseline run, the last run before Goal 1 changes the build. The page shows the gap at the baseline and at the latest run, as the next star asks.
 
 ## How the page is regenerated
 
@@ -180,12 +180,12 @@ The page is written from the result files by the harness, and nothing edits it b
 
 ```sh
 dotnet run --project test/ColdBuild -c Release -- --compare --output artifacts/comparison
-dotnet run --project test/ColdBuild -c Release -- --page docs/comparison/results --write docs/comparison.md
+dotnet run --project test/ColdBuild -c Release -- --page artifacts/comparison/results --write docs/comparison.md
 ```
 
 `--compare` runs the suites and writes `results.json` and a page from that one result. `--page` writes the page from every file in the folder. `eng/compare-frameworks.sh` runs both into `artifacts/comparison` for a reader.
 
-`test/ColdBuild.Specs` writes the page from the committed result files and fails when it differs from the committed `docs/comparison.md`. A pull request that changes the page by hand, or the page writer without the page, fails this spec. CI checks the expanded snippets against their samples in the same way.
+`.github/workflows/docs-pages.yml` writes the page when it builds the site. It downloads the file of each GitHub release and the `comparison-result` artifact of each run that GitHub still keeps into one folder, and runs `--page` on it. The committed `docs/comparison.md` is the page with no stored run. `test/ColdBuild.Specs` fails when it differs from that page, so a pull request that changes the page by hand, or the page writer without the page, fails. CI checks the expanded snippets against their samples in the same way.
 
 The workflow `.github/workflows/comparison.yml` replaces `cold-build-frameworks.yml`. It runs:
 
@@ -193,10 +193,10 @@ The workflow `.github/workflows/comparison.yml` replaces `cold-build-frameworks.
 - **For each release**, called by `release.yml` after the packages are on nuget.org.
 - **By hand**, from the Actions tab.
 
-It has two timed jobs, `jit` and `aot`, on the runner label of `comparison.json`. Each job times the plain library too, so the ratios of each mode come from one machine. A GitHub-hosted job stops after 6 hours, and two jobs keep each one under that limit. A third job joins the two results into one file, writes the page and opens a pull request with both. A pull request opened with the default `GITHUB_TOKEN` starts no workflows, so the job uses the `COMPARISON_TOKEN` secret, a token that can write contents and pull requests, and the pull request runs the docs checks like any other. A person merges it, and `docs-pages.yml` publishes the page from main. The job summary of each run has the page as well, and a run by hand can turn off the pull request with its `open-pull-request` input.
+It has two timed jobs, `jit` and `aot`, on the runner label of `comparison.json`. Each job times the plain library too, so the ratios of each mode come from one machine. A GitHub-hosted job stops after 6 hours, and two jobs keep each one under that limit. A third job joins the two results into one file and keeps it, as [Where results are stored](#where-results-are-stored) says. It then starts `docs-pages.yml`, which publishes the site with the page written from every kept result. Both use the workflow's own `GITHUB_TOKEN`, so the repository needs no secret for the page. The job summary of each run has the page from that run as well, and a run by hand can leave the site as it is with its `publish` input.
 
 ```sh
-dotnet run --project test/ColdBuild -c Release -- --join jit/results.json --join aot/results.json --store docs/comparison/results
+dotnet run --project test/ColdBuild -c Release -- --join jit/results.json --join aot/results.json --store artifacts/comparison/results
 ```
 
 `--join` joins the two halves into one result file named for its date and commit. The halves must come from the same commit and size.

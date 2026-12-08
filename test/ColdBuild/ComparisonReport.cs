@@ -10,7 +10,7 @@ namespace ColdBuild;
 /// <summary>
 /// The figures of one <c>--compare</c> run: for each mode it ran, the runs of each measure of each suite, the size of
 /// its output and the output of its failing test, with the machine of each mode. <see cref="ToJson"/> writes the result
-/// file that docs/comparison/results stores, and <see cref="FromJson"/> reads it back.
+/// file that a run stores, and <see cref="FromJson"/> reads it back.
 /// </summary>
 public sealed class ComparisonReport(
     SuiteSize size,
@@ -63,7 +63,7 @@ public sealed class ComparisonReport(
     /// <summary>The SDK of comparison.json when the run pinned it, and null when that SDK was not on the machine.</summary>
     public string? PinnedSdk { get; init; }
 
-    /// <summary>The name of the result file in docs/comparison/results: the date and the first 7 characters of the commit.</summary>
+    /// <summary>The name of the stored result file: the date and the first 7 characters of the commit.</summary>
     public string FileName => $"{date:yyyy-MM-dd}-{commit[..Math.Min(7, commit.Length)]}.json";
 
     public static string SuiteName(string suite) => suite switch
