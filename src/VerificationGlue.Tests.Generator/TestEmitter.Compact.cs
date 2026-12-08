@@ -25,17 +25,13 @@ internal static partial class TestEmitter
     private static readonly ITypeDefinition ArgumentOutOfRangeException = TypeDefinition.Get(typeof(System.ArgumentOutOfRangeException));
 
     /// <summary>
-    /// True when the compact shape covers every test of the class. Data sources, containers, skip conditions,
-    /// <c>WriteState</c> and copied using directives keep the <c>TestDescriptor</c> shape.
+    /// True when the compact shape covers every test of the class. Data sources, <c>WriteState</c> and copied
+    /// using directives keep the <c>TestDescriptor</c> shape.
     /// </summary>
     public static bool CanEmitCompact(TestClassFile file) =>
         Scope(file) is null &&
         file.Class.State is not { Partial: null } &&
-        file.Methods.All(method =>
-            !method.HasRowSources &&
-            !method.HasDataSourceAttributes &&
-            method.Container is null &&
-            method.Skips.Count == 0);
+        file.Methods.All(method => !method.HasRowSources && !method.HasDataSourceAttributes);
 
     public static string EmitCompact(TestClassFile file)
     {
@@ -440,7 +436,8 @@ internal static partial class TestEmitter
 
     /// <summary>
     /// The field of the method's settings. Each distinct set gets one <c>static readonly</c> field, in the order
-    /// of the first method that has it.
+    /// of the first method that has it. The key leaves out where a skip condition is reported, so methods
+    /// with the same <c>[SkipWhen&lt;T&gt;]</c> share a field.
     /// </summary>
     private static Ex Settings(ClassDefinition registration, Dictionary<SettingsKey, Ex> fields, TestMethodModel method)
     {
@@ -448,7 +445,9 @@ internal static partial class TestEmitter
             method.Traits.Distinct().ToArray(),
             method.IsExplicit,
             method.OwnProcess,
+            method.Container,
             method.TakesNoContainer,
+            method.Skips.Select(skip => skip with { ReportAt = null }).ToArray(),
             method.Schedule,
             method.Leases,
             method.TimeLimit,
@@ -486,9 +485,19 @@ internal static partial class TestEmitter
             arguments.Add(Ex.Named("ownProcess", Ex.True));
         }
 
+        if (key.Container is { } container)
+        {
+            arguments.Add(Ex.Named("container", ContainerBinding(container)));
+        }
+
         if (key.TakesNoContainer)
         {
             arguments.Add(Ex.Named("takesNoContainer", Ex.True));
+        }
+
+        if (key.Skips.Count > 0)
+        {
+            arguments.Add(Ex.Named("skipConditions", Ex.NewArrayMultiLine(KnownTypes.TestSkipCondition, key.Skips.Select(SkipCondition).ToArray())));
         }
 
         if (Schedule(key.Schedule, key.Leases) is { } schedule)
@@ -586,7 +595,9 @@ internal static partial class TestEmitter
         EquatableArray<TraitModel> Traits,
         bool IsExplicit,
         bool OwnProcess,
+        ContainerBindingModel? Container,
         bool TakesNoContainer,
+        EquatableArray<SkipUseModel> Skips,
         ScheduleModel Schedule,
         EquatableArray<LeaseModel> Leases,
         TimeLimitModel? TimeLimit,
