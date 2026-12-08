@@ -1,10 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Globalization;
-using System.Threading.Tasks;
-using Microsoft.Testing.Platform.CommandLine;
-using Microsoft.Testing.Platform.Extensions;
-using Microsoft.Testing.Platform.Extensions.CommandLine;
 
 namespace VerificationGlue.Tests;
 
@@ -36,12 +30,6 @@ internal sealed class FlakyTests
     public int Process { get; }
 
     public bool UnderDotnetTest { get; }
-
-    /// <summary>The settings of this process, from the command line and <see cref="ProcessVariable"/>.</summary>
-    public static FlakyTests Read(ICommandLineOptions options, Func<string, string?> variables) => new(
-        options.IsOptionSet(FailOnFlakyOption.OptionName),
-        int.TryParse(variables(ProcessVariable), NumberStyles.None, CultureInfo.InvariantCulture, out var process) && process > 1 ? process : 1,
-        options.IsOptionSet("dotnet-test-pipe"));
 
     /// <summary>
     /// How <paramref name="test"/> passed after a failed attempt, such as <c>on attempt 2 of 3</c>, or null when
@@ -104,33 +92,3 @@ internal sealed class FlakyTests
 /// </summary>
 internal sealed class FlakyTestException(string passed, Exception? inner)
     : Exception(passed + " --vg-fail-on-flaky fails a test that passed only after a failed attempt.", inner);
-
-/// <summary>Registers <c>--vg-fail-on-flaky</c>, which publishes a flaky test's result as failed.</summary>
-internal sealed class FailOnFlakyOption : ICommandLineOptionsProvider
-{
-    public const string OptionName = "vg-fail-on-flaky";
-
-    public string Uid => "VerificationGlue.Tests.FailOnFlaky";
-
-    public string Version => "1.0.0";
-
-    public string DisplayName => "VerificationGlue.Tests fail on flaky";
-
-    public string Description => "Fails a test that passed only after a failed attempt.";
-
-    public Task<bool> IsEnabledAsync() => Task.FromResult(true);
-
-    public IReadOnlyCollection<CommandLineOption> GetCommandLineOptions() =>
-    [
-        new(
-            OptionName,
-            "Fails a test that passed only after a failed attempt: a [Retry] attempt in this process, or a process of --retry-failed-tests before this one. " +
-            "Its failure is FlakyTestException, with the failure of the last failed attempt inside it.",
-            ArgumentArity.Zero,
-            isHidden: false),
-    ];
-
-    public Task<ValidationResult> ValidateOptionArgumentsAsync(CommandLineOption commandOption, string[] arguments) => ValidationResult.ValidTask;
-
-    public Task<ValidationResult> ValidateCommandLineOptionsAsync(ICommandLineOptions commandLineOptions) => ValidationResult.ValidTask;
-}

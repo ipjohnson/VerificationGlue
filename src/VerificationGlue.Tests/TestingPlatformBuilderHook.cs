@@ -52,7 +52,7 @@ public static class TestApplicationBuilderExtensions
                     ChildProcessOption.Read(services.GetCommandLineOptions()),
                     AgentVariables.Detected(System.Environment.GetEnvironmentVariable),
                     ShowFailureOption.Read(services.GetCommandLineOptions()),
-                    FlakyTests.Read(services.GetCommandLineOptions(), System.Environment.GetEnvironmentVariable));
+                    FailOnFlakyOption.Read(services.GetCommandLineOptions(), System.Environment.GetEnvironmentVariable));
             });
     }
 }
