@@ -223,6 +223,14 @@ public partial class CheckTests
     }
 
     [VerifyTest]
+    public void Throws_after_a_failure_in_its_own_scope()
+    {
+        using var scope = VerifyScope.Begin();
+        1.Should().Be(2);
+        throw new InvalidOperationException("The test threw after a failed check in its own scope.");
+    }
+
+    [VerifyTest]
     public void Starts_with_no_failed_checks() => VerifyScope.Current!.Failures.Should().BeEmpty();
 }
 

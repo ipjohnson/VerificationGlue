@@ -119,6 +119,19 @@ public class ContainerSpecs
     }
 
     [Fact]
+    public void An_exception_thrown_after_a_failed_check_in_the_tests_own_scope_is_kept()
+    {
+        var result = Results.Value["Throws_after_a_failure_in_its_own_scope"];
+
+        Assert.Equal("Failed", result.Outcome);
+        var check = result.Message.IndexOf("  check     1.Should().Be(2)", StringComparison.Ordinal);
+        var error = result.Message.IndexOf(
+            "  error     System.InvalidOperationException: The test threw after a failed check in its own scope.",
+            StringComparison.Ordinal);
+        Assert.True(check >= 0 && error > check, result.Message);
+    }
+
+    [Fact]
     public void An_attribute_that_implements_middleware_runs_around_the_test()
     {
         var result = Results.Value["Runs_inside_an_attribute_that_is_middleware"];

@@ -81,4 +81,4 @@ Code that reads a member of a null `Which` throws a `NullReferenceException`. Th
 
 ## When the test throws
 
-The scope ends when the `using` block exits, also when the test throws. If checks have failed by then, the scope throws its `VerifyException`, and the exception the test threw is its `InnerException`. Under Native AOT the scope cannot see the test's exception, so its `VerifyException` has no `InnerException` there. `VerificationGlue.Tests` reports both exceptions on every runtime.
+The scope ends when the `using` block exits, also when the test throws. If checks have failed by then, the scope throws its `VerifyException`, and the exception the test threw is its `InnerException`. Under Native AOT the scope cannot see the test's exception, so its `VerifyException` has no `InnerException` there. `VerificationGlue.Tests` lists the scope's failed checks and then the `InnerException` as an `error`. Under Native AOT it lists only the failed checks.

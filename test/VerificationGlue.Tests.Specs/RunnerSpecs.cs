@@ -134,6 +134,7 @@ public class RunnerSpecs
         "Keeps_every_failure",
         "Fails_in_its_async_setup",
         "Reports_every_failed_check",
+        "Throws_after_a_failure_in_its_own_scope",
         "Tells_the_disposing_listener_that_a_check_failed",
         "Provider_throws_while_resolving",
         "Container_throws_while_resolving",
