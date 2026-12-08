@@ -29,8 +29,7 @@ public sealed class TestGenerator : IIncrementalGenerator
 
     /// <summary>
     /// The build property <c>VerificationGlueRegistration</c>: <see cref="CompactRegistration"/> writes the compact
-    /// shape for each class that <see cref="TestEmitter.CanEmitCompact"/> accepts. Any other value, or none, writes
-    /// a <c>TestDescriptor</c> for each test.
+    /// shape for each class. Any other value, or none, writes a <c>TestDescriptor</c> for each test.
     /// </summary>
     public const string RegistrationProperty = "build_property.VerificationGlueRegistration";
 
@@ -93,7 +92,7 @@ public sealed class TestGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(classes.Combine(compact), static (output, pair) =>
             output.AddSource(
                 TestEmitter.HintName(pair.Left.Class),
-                pair.Right && TestEmitter.CanEmitCompact(pair.Left) ? TestEmitter.EmitCompact(pair.Left) : TestEmitter.Emit(pair.Left)));
+                pair.Right ? TestEmitter.EmitCompact(pair.Left) : TestEmitter.Emit(pair.Left)));
 
         context.RegisterSourceOutput(classes, static (output, file) =>
         {
