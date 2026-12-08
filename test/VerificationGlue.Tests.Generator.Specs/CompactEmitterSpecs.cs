@@ -3,6 +3,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using VerificationGlue.Mocks.Generator;
 
 namespace VerificationGlue.Tests.Generator.Specs;
 
@@ -244,6 +245,170 @@ public class CompactEmitterSpecs
 
         """;
 
+    private const string ParameterTests = """
+        using VerificationGlue.Mocks;
+        using VerificationGlue.Tests;
+
+        namespace Shop
+        {
+            public interface IClock { DateTime Now { get; } }
+
+            public sealed class FixedClock : IClock
+            {
+                public DateTime Now { get; set; } = new(2000, 1, 1);
+            }
+
+            public sealed class NeedsTime(DateTime now) : IClock
+            {
+                public DateTime Now => now;
+            }
+
+            public sealed class OrderService(IClock clock)
+            {
+                public IClock Clock { get; } = clock;
+            }
+
+            public sealed class BrokenService
+            {
+                public BrokenService(IClock clock) => throw new InvalidOperationException("BrokenService cannot be built.");
+            }
+
+            [AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
+            public sealed class NoteAttribute(string text) : Attribute
+            {
+                public string Text { get; } = text;
+
+                public int Level { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.All)]
+            public sealed class ThrowsAttribute : Attribute
+            {
+                public ThrowsAttribute() => throw new InvalidOperationException("ThrowsAttribute cannot be built.");
+            }
+
+            public sealed class Shouting : ITestNameFormatter
+            {
+                public static string Format(in TestNameContext context) => context.MethodName.ToUpperInvariant() + "!";
+            }
+
+            public sealed class Counting : ITestNameFormatter
+            {
+                public static string Format(in TestNameContext context) => context.MethodName + " with " + context.Parameters.Count + " parameters";
+            }
+
+            public static class Report
+            {
+                public static void Write(string line) => TestContext.Current!.Output.WriteLine(line);
+
+                public static string Overrides(TestContext context) =>
+                    string.Join(", ", context.Scope.Overrides.Select(entry => entry.ServiceType.Name + (entry.Key is null ? "" : "@" + entry.Key)));
+            }
+
+            [Note("class", Level = 1)]
+            public partial class ConstructorTests([Mock] IClock clock, OrderService sut)
+            {
+                [VerifyTest]
+                public void Shares_the_constructor_mock([Mock] IClock same, OrderService other, TestContext context) =>
+                    Report.Write($"constructor: {ReferenceEquals(clock, same)} {ReferenceEquals(sut, other)} {ReferenceEquals(sut.Clock, clock)} [{Report.Overrides(context)}]");
+
+                [VerifyTest]
+                public static void Static_test([Mock] IClock clock) => Report.Write($"static: {clock is not null}");
+            }
+
+            public partial class ParameterTests
+            {
+                [VerifyTest]
+                public void Mock_and_constructed([Mock] IClock clock, OrderService sut, TestContext context) =>
+                    Report.Write($"mock: {ReferenceEquals(sut.Clock, clock)} {context.Parameters[0].IsMock} {context.Parameters[1].CanConstruct} [{Report.Overrides(context)}]");
+
+                [VerifyTest]
+                public void Fake_and_constructed([Fake<IClock>] FixedClock clock, OrderService sut, TestContext context) =>
+                    Report.Write($"fake: {ReferenceEquals(sut.Clock, clock)} {context.Parameters[0].FakeService!.Name} [{Report.Overrides(context)}]");
+
+                [VerifyTest]
+                public void Two_fakes_share_one([Fake<IClock>] FixedClock first, [Fake<IClock>] FixedClock second) =>
+                    Report.Write($"two fakes: {ReferenceEquals(first, second)}");
+
+                [VerifyTest]
+                [Row(5)]
+                [Row(6)]
+                public void Row_and_mock(int count, [Mock] IClock clock, OrderService sut) =>
+                    Report.Write($"row {count}: {ReferenceEquals(sut.Clock, clock)}");
+
+                [VerifyTest]
+                public void A_mock_and_a_fake_of_one_service([Mock] IClock mock, [Fake<IClock>] FixedClock fake) { }
+
+                [VerifyTest]
+                public void A_fake_the_runner_cannot_create([Fake<IClock>] NeedsTime clock) { }
+
+                [VerifyTest]
+                public void A_constructor_that_throws([Mock] IClock clock, BrokenService broken) { }
+
+                [VerifyTest]
+                public void A_default_value(OrderService? sut = null) => Report.Write($"default: {sut is null}");
+            }
+
+            [Note("class", Level = 2)]
+            public partial class AttributeTests
+            {
+                [VerifyTest]
+                [Note("method")]
+                [Note("second", Level = 3)]
+                public void Reads_its_attributes([Note("parameter", Level = 4)] TestContext context, CancellationToken token) =>
+                    Report.Write($"attributes: {string.Join(", ", context.Attributes.OfType<NoteAttribute>().Select(note => note.Text + note.Level))} / " +
+                        $"{string.Join(", ", context.Parameters[0].Attributes.OfType<NoteAttribute>().Select(note => note.Text + note.Level))} / {context.Parameters[1].Attributes.Count}");
+
+                [VerifyTest]
+                [Throws]
+                public void Has_a_method_attribute_that_throws() => Report.Write("method attribute ran");
+
+                [VerifyTest]
+                public void Has_a_parameter_attribute_that_throws([Throws] TestContext context) => Report.Write("parameter attribute ran");
+            }
+
+            [Throws]
+            public partial class ThrowingClassTests
+            {
+                [VerifyTest]
+                public void Has_a_class_attribute_that_throws() => Report.Write("class attribute ran");
+            }
+
+            public partial class ThrowingConstructorAttributeTests([Throws] TestContext context)
+            {
+                [VerifyTest]
+                public void Has_a_constructor_parameter_attribute_that_throws() => Report.Write("constructor attribute ran");
+            }
+
+            [NameFormatter<Shouting>]
+            public partial class FormattedTests
+            {
+                [VerifyTest]
+                public void Plain() { }
+
+                [VerifyTest]
+                [NameFormatter<Counting>]
+                public void Own(TestContext context, CancellationToken token) { }
+
+                [VerifyTest]
+                [Row(1)]
+                [Row(2, DisplayName = "second row")]
+                public void Rows(int value) { }
+            }
+
+            public partial class MixedNameTests
+            {
+                [VerifyTest]
+                public void Default_name() { }
+
+                [VerifyTest]
+                [NameFormatter<Shouting>]
+                public void Shouted() { }
+            }
+        }
+
+        """;
+
     private static readonly Dictionary<string, string> Compact = new() { ["VerificationGlueRegistration"] = "Compact" };
 
     [VerifyTest]
@@ -371,18 +536,7 @@ public class CompactEmitterSpecs
             }
 
             """;
-        var input = GeneratorHarness.Compilation([("/repo/Tests/AwaitTests.cs", source)]);
-        var result = CSharpGeneratorDriver.Create(
-                [new TestGenerator().AsSourceGenerator()],
-                parseOptions: GeneratorHarness.ParseOptions,
-                driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true))
-            .RunGenerators(input, CancellationToken.None)
-            .GetRunResult();
-        var file = result.Results.Single().TrackedSteps[TestGenerator.ClassesStep]
-            .SelectMany(step => step.Outputs)
-            .Select(output => output.Value)
-            .OfType<TestClassFile>()
-            .Single();
+        var file = ClassFile("/repo/Tests/AwaitTests.cs", source);
         var method = file.Methods.Single() with
         {
             Name = "Yields",
@@ -396,13 +550,7 @@ public class CompactEmitterSpecs
         Assert.Contains("return Invoke0(context, instance);", text, StringComparison.Ordinal);
         Assert.Contains("TestReturn.Other", text, StringComparison.Ordinal);
 
-        var compilation = GeneratorHarness.Compilation([("/repo/Tests/AwaitTests.cs", source), ("Shop.AwaitTests.Tests.g.cs", text)]);
-        using var stream = new MemoryStream();
-        var emitted = compilation.Emit(stream, cancellationToken: CancellationToken.None);
-        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
-
-        stream.Position = 0;
-        var assembly = new System.Runtime.Loader.AssemblyLoadContext("AwaitTests", isCollectible: true).LoadFromStream(stream);
+        var assembly = CompileWith("/repo/Tests/AwaitTests.cs", source, "Shop.AwaitTests.Tests.g.cs", text);
         var outcome = await Registrations.LoadOutcomes(assembly)["Shop.AwaitTests.Waits()"]();
         Assert.Empty(outcome.Failures);
         Assert.Contains("Yields ran", outcome.Output, StringComparison.Ordinal);
@@ -524,6 +672,194 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
+    public void Registers_the_same_mock_fake_constructed_attribute_and_formatter_tests_as_the_default_build()
+    {
+        var files = Generate(Compact, ParameterTests, new MockGenerator()).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        Assert.Equal(
+            [
+                "Shop.AttributeTests", "Shop.ConstructorTests", "Shop.FormattedTests", "Shop.MixedNameTests", "Shop.ParameterTests",
+                "Shop.ThrowingClassTests", "Shop.ThrowingConstructorAttributeTests",
+            ],
+            files.Select(file => file.Key[..^".Tests.g.cs".Length]).Order(StringComparer.Ordinal));
+        Assert.All(files, file =>
+        {
+            Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal);
+            Assert.DoesNotContain("TestRegistry.Add(", file.Value, StringComparison.Ordinal);
+            Assert.Empty(CSharpSyntaxTree.ParseText(file.Value).GetRoot().DescendantNodes().OfType<AnonymousFunctionExpressionSyntax>());
+        });
+
+        var expected = Registrations.Descriptors(ParameterAssembly(new Dictionary<string, string>()));
+        var actual = Registrations.Descriptors(ParameterAssembly(Compact));
+
+        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
+        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        Assert.Equal(22, actual.Length);
+    }
+
+    [VerifyTest]
+    public async Task Runs_each_mock_fake_constructed_attribute_and_formatter_test_with_the_same_outcome_as_the_default_build()
+    {
+        var expected = Registrations.LoadOutcomes(ParameterAssembly(new Dictionary<string, string>()));
+        var actual = Registrations.LoadOutcomes(ParameterAssembly(Compact));
+
+        Assert.Equal(expected.Keys, actual.Keys);
+        var outcomes = new Dictionary<string, string>();
+        foreach (var uid in expected.Keys)
+        {
+            var compact = Outcome(await actual[uid]());
+            Assert.Equal(Outcome(await expected[uid]()), compact);
+            outcomes.Add(uid, compact);
+        }
+
+        string Of(string uid) => outcomes[uid].ReplaceLineEndings("\n").TrimEnd('\n');
+
+        // The test, the constructor and the class under test share one mock or fake, which the runner registers as an override.
+        Assert.Equal("\nconstructor: True True True [IClock]", Of("Shop.ConstructorTests.Shares_the_constructor_mock(Shop.IClock,Shop.OrderService,VerificationGlue.Tests.TestContext)"));
+        Assert.Equal("\nstatic: True", Of("Shop.ConstructorTests.Static_test(Shop.IClock)"));
+        Assert.Equal("\nmock: True True True [IClock]", Of("Shop.ParameterTests.Mock_and_constructed(Shop.IClock,Shop.OrderService,VerificationGlue.Tests.TestContext)"));
+        Assert.Equal(
+            "\nfake: True IClock [IClock]",
+            Of("Shop.ParameterTests.Fake_and_constructed(Shop.FixedClock,Shop.OrderService,VerificationGlue.Tests.TestContext)"));
+        Assert.Equal("\ntwo fakes: True", Of("Shop.ParameterTests.Two_fakes_share_one(Shop.FixedClock,Shop.FixedClock)"));
+        Assert.Equal("\nrow 6: True", Of("Shop.ParameterTests.Row_and_mock(System.Int32,Shop.IClock,Shop.OrderService)#row(System.Int32:6)"));
+        Assert.Equal("\ndefault: True", Of("Shop.ParameterTests.A_default_value(Shop.OrderService)"));
+        Assert.StartsWith(
+            "System.InvalidOperationException: Test parameter 'fake' of type Shop.FixedClock has no value, because the parameter 'mock' of type Shop.IClock already registers its mock",
+            Of("Shop.ParameterTests.A_mock_and_a_fake_of_one_service(Shop.IClock,Shop.FixedClock)"),
+            StringComparison.Ordinal);
+        Assert.Contains("VGT0016: The runner cannot create the [Fake<IClock>] parameter 'clock'", Of("Shop.ParameterTests.A_fake_the_runner_cannot_create(Shop.NeedsTime)"), StringComparison.Ordinal);
+        Assert.Contains(
+            "the constructor of Shop.BrokenService threw InvalidOperationException: BrokenService cannot be built.",
+            Of("Shop.ParameterTests.A_constructor_that_throws(Shop.IClock,Shop.BrokenService)"),
+            StringComparison.Ordinal);
+
+        // The attributes of the class, the method and each parameter, and a failure for each attribute whose constructor throws.
+        Assert.Equal(
+            "\nattributes: class2, method0, second3 / parameter4 / 0",
+            Of("Shop.AttributeTests.Reads_its_attributes(VerificationGlue.Tests.TestContext,System.Threading.CancellationToken)"));
+        foreach (var uid in (string[])
+            [
+                "Shop.AttributeTests.Has_a_method_attribute_that_throws()",
+                "Shop.AttributeTests.Has_a_parameter_attribute_that_throws(VerificationGlue.Tests.TestContext)",
+                "Shop.ThrowingClassTests.Has_a_class_attribute_that_throws()",
+                "Shop.ThrowingConstructorAttributeTests.Has_a_constructor_parameter_attribute_that_throws()",
+            ])
+        {
+            Assert.Contains("ThrowsAttribute cannot be built.", Of(uid), StringComparison.Ordinal);
+            Assert.DoesNotContain(" ran", Of(uid), StringComparison.Ordinal);
+        }
+    }
+
+    [VerifyTest]
+    public void Shows_the_display_name_of_the_name_formatter_in_each_shape()
+    {
+        static (string Uid, string DisplayName)[] Names(Assembly assembly) => Registrations.Descriptors(assembly)
+            .Select(descriptor => (Read<string>(descriptor, "Uid"), Read<string>(descriptor, "DisplayName")))
+            .Where(test => test.Item1.Contains("NameTests.", StringComparison.Ordinal) || test.Item1.Contains("FormattedTests.", StringComparison.Ordinal))
+            .ToArray();
+
+        var actual = Names(ParameterAssembly(Compact));
+
+        Assert.Equal(Names(ParameterAssembly(new Dictionary<string, string>())), actual);
+        Assert.Equal(
+            [
+                ("Shop.FormattedTests.Plain()", "PLAIN!"),
+                ("Shop.FormattedTests.Own(VerificationGlue.Tests.TestContext,System.Threading.CancellationToken)", "Own with 2 parameters"),
+                ("Shop.FormattedTests.Rows(System.Int32)#row(System.Int32:1)", "ROWS!"),
+                ("Shop.FormattedTests.Rows(System.Int32)#row(System.Int32:2)", "second row"),
+                ("Shop.MixedNameTests.Default_name()", "Default_name"),
+                ("Shop.MixedNameTests.Shouted()", "SHOUTED!"),
+            ],
+            actual);
+    }
+
+    [VerifyTest]
+    public void Writes_a_hook_arm_for_each_mock_fake_constructed_and_attributed_parameter()
+    {
+        var files = Generate(Compact, ParameterTests, new MockGenerator());
+        var constructor = files["Shop.ConstructorTests.Tests.g.cs"];
+        var parameters = files["Shop.ParameterTests.Tests.g.cs"];
+
+        Assert.Contains("(global::VerificationGlue.Tests.TestClassHooks.Constructor, 0) => global::VerificationGlue.Mocks.Mock.Of<global::Shop.IClock>(),", constructor, StringComparison.Ordinal);
+        Assert.Contains("(0, 0) => global::VerificationGlue.Mocks.Mock.Of<global::Shop.IClock>(),", constructor, StringComparison.Ordinal);
+        Assert.Contains("(1, 0) => global::VerificationGlue.Mocks.Mock.Of<global::Shop.IClock>(),", constructor, StringComparison.Ordinal);
+        Assert.Contains("(global::VerificationGlue.Tests.TestClassHooks.Constructor, 1) => new global::Shop.OrderService(", constructor, StringComparison.Ordinal);
+        Assert.Contains("context.ConstructorParameters[1]", constructor, StringComparison.Ordinal);
+        Assert.Contains("case (global::VerificationGlue.Tests.TestClassHooks.Constructor, 0):", constructor, StringComparison.Ordinal);
+
+        Assert.Contains("(1, 0) => new global::Shop.FixedClock(),", parameters, StringComparison.Ordinal);
+        Assert.Contains("(5, 0) => throw global::VerificationGlue.Tests.TestRuntime.FakeNotCreated(", parameters, StringComparison.Ordinal);
+        Assert.Contains("(6, 1) => new global::Shop.BrokenService(", parameters, StringComparison.Ordinal);
+        Assert.Contains("context.Parameters[1]", parameters, StringComparison.Ordinal);
+        Assert.Contains(
+            "new(\"clock\", typeof(global::Shop.FixedClock), \"Shop.FixedClock\", global::VerificationGlue.Tests.TestParameterFlags.Fake, fakeService: typeof(global::Shop.IClock))",
+            parameters,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "new(\"sut\", typeof(global::Shop.OrderService), \"Shop.OrderService\", global::VerificationGlue.Tests.TestParameterFlags.Construct),",
+            parameters,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "new(\"sut\", typeof(global::Shop.OrderService), \"Shop.OrderService\", global::VerificationGlue.Tests.TestParameterFlags.HasDefaultValue, defaultValue: (object?)default(global::Shop.OrderService)),",
+            parameters,
+            StringComparison.Ordinal);
+
+        Assert.Contains("public override string FormatName(int method, global::VerificationGlue.Tests.TestNameContext context)", files["Shop.MixedNameTests.Tests.g.cs"], StringComparison.Ordinal);
+        Assert.DoesNotContain("FormatName", files["Shop.AttributeTests.Tests.g.cs"], StringComparison.Ordinal);
+        Assert.DoesNotContain("CreateMock", files["Shop.AttributeTests.Tests.g.cs"], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Discovery writes a lookup only for a container that loads DependencyModules modules, which the compact shape
+    /// does not cover yet, so the spec sets the lookup in the model of a class without a container.
+    /// </summary>
+    [VerifyTest]
+    public void Looks_up_the_method_of_a_test_that_needs_a_MethodInfo()
+    {
+        const string source = """
+            using VerificationGlue.Tests;
+
+            namespace Shop
+            {
+                public class LookupTests
+                {
+                    [VerifyTest]
+                    public void Plain() { }
+
+                    [VerifyTest]
+                    public void Takes(CancellationToken token) { }
+
+                    [VerifyTest]
+                    [Row(1)]
+                    public void Generic<T>(T value) { }
+                }
+            }
+
+            """;
+        var file = ClassFile("/repo/Tests/LookupTests.cs", source);
+        const string Flags = "global::System.Reflection.BindingFlags.Public | global::System.Reflection.BindingFlags.Instance | global::System.Reflection.BindingFlags.DeclaredOnly";
+        var methods = file.Methods.ToArray();
+        methods[1] = methods[1] with
+        {
+            MethodLookup = "typeof(global::Shop.LookupTests).GetMethod(\"Takes\", " + Flags + ", new global::System.Type[] { typeof(global::System.Threading.CancellationToken) })!",
+        };
+        methods[2] = methods[2] with
+        {
+            MethodLookup = "global::System.Linq.Enumerable.First(typeof(global::Shop.LookupTests).GetMethods(" + Flags + "), " +
+                "static candidate => candidate.Name == \"Generic\" && candidate.IsGenericMethodDefinition)",
+        };
+
+        var text = TestEmitter.EmitCompact(file with { Methods = methods });
+
+        Assert.Contains("public override global::System.Reflection.MethodInfo? Method(int method) => method switch", text, StringComparison.Ordinal);
+        var tests = Registrations.Descriptors(CompileWith("/repo/Tests/LookupTests.cs", source, "Shop.LookupTests.Tests.g.cs", text))
+            .ToDictionary(descriptor => Read<string>(descriptor, "Uid"), descriptor => Read<MethodInfo?>(descriptor, "Method"));
+        Assert.Null(tests["Shop.LookupTests.Plain()"]);
+        Assert.Equal("Void Takes(System.Threading.CancellationToken)", tests["Shop.LookupTests.Takes(System.Threading.CancellationToken)"]?.ToString());
+        Assert.Equal("Void Generic[T](T)", Assert.Single(tests, test => test.Key.StartsWith("Shop.LookupTests.Generic<", StringComparison.Ordinal)).Value?.ToString());
+    }
+
+    [VerifyTest]
     public void Writes_the_descriptor_shape_without_the_property()
     {
         var files = Generate(new Dictionary<string, string>());
@@ -533,15 +869,47 @@ public class CompactEmitterSpecs
         Assert.Contains("TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(", files["Shop.OrderTests.Tests.g.cs"], StringComparison.Ordinal);
     }
 
-    private static Dictionary<string, string> Generate(IReadOnlyDictionary<string, string> properties, string source = Tests)
+    private static Dictionary<string, string> Generate(IReadOnlyDictionary<string, string> properties, string source = Tests, params IIncrementalGenerator[] others)
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
-        var result = GeneratorHarness.Driver(properties, new TestGenerator())
+        var result = GeneratorHarness.Driver(properties, [new TestGenerator(), .. others])
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, CancellationToken.None)
             .GetRunResult();
         var errors = output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(errors.Count == 0, string.Join("\n", errors));
-        return result.Results.Single().GeneratedSources.ToDictionary(source => source.HintName, source => source.SourceText.ToString());
+        return result.Results[0].GeneratedSources.ToDictionary(source => source.HintName, source => source.SourceText.ToString());
+    }
+
+    private static Assembly ParameterAssembly(IReadOnlyDictionary<string, string> properties) =>
+        Registrations.Assembly([("/repo/Tests/ParameterTests.cs", ParameterTests)], properties, [new TestGenerator(), new MockGenerator()]);
+
+    /// <summary>The model of the one test class in <paramref name="source"/>, as the generator's classes step gives it.</summary>
+    private static TestClassFile ClassFile(string path, string source)
+    {
+        var input = GeneratorHarness.Compilation([(path, source)]);
+        var result = CSharpGeneratorDriver.Create(
+                [new TestGenerator().AsSourceGenerator()],
+                parseOptions: GeneratorHarness.ParseOptions,
+                driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true))
+            .RunGenerators(input, CancellationToken.None)
+            .GetRunResult();
+        return result.Results.Single().TrackedSteps[TestGenerator.ClassesStep]
+            .SelectMany(step => step.Outputs)
+            .Select(output => output.Value)
+            .OfType<TestClassFile>()
+            .Single();
+    }
+
+    /// <summary><paramref name="source"/> compiled with <paramref name="registration"/> in place of the generators' output, and loaded.</summary>
+    private static Assembly CompileWith(string path, string source, string hintName, string registration)
+    {
+        var compilation = GeneratorHarness.Compilation([(path, source), (hintName, registration)]);
+        using var stream = new MemoryStream();
+        var emitted = compilation.Emit(stream, cancellationToken: CancellationToken.None);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)));
+
+        stream.Position = 0;
+        return new System.Runtime.Loader.AssemblyLoadContext(hintName, isCollectible: true).LoadFromStream(stream);
     }
 
     private static int Count(string text, string value)

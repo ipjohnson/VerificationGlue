@@ -71,6 +71,7 @@ internal static class KnownTypes
     public static readonly ITypeDefinition TestSchedule = TypeDefinition.Get("VerificationGlue.Tests", "TestSchedule");
     public static readonly ITypeDefinition TestAttempts = TypeDefinition.Get("VerificationGlue.Tests", "TestAttempts");
     public static readonly ITypeDefinition TestClassHooks = TypeDefinition.Get("VerificationGlue.Tests", "TestClassHooks");
+    public static readonly ITypeDefinition TestNameContext = TypeDefinition.Get("VerificationGlue.Tests", "TestNameContext");
     public static readonly ITypeDefinition TestLease = TypeDefinition.Get("VerificationGlue.Tests", "TestLease");
     public static readonly ITypeDefinition TestContainerBinding = TypeDefinition.Get("VerificationGlue.Tests", "TestContainerBinding");
     public static readonly ITypeDefinition TestRuntime = TypeDefinition.Get("VerificationGlue.Tests", "TestRuntime");

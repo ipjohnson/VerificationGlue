@@ -255,7 +255,7 @@ internal static partial class TestEmitter
 
         if (method.MethodLookup is { } lookup)
         {
-            arguments.Add(Ex.Named("method", Code(lookup)));
+            arguments.Add(Ex.Named("method", Lambda(Code(lookup))));
         }
 
         if (method.Container is { } container)
@@ -388,7 +388,7 @@ internal static partial class TestEmitter
                 Ex.Int(position),
                 Ex.Bool(isConstructor),
                 Attributes(parameter.Attributes),
-                parameter.IsMock ? Lambda(Ex.RawAt(ExPrecedence.Primary, KnownTypes.Mock, ".Of<", parameter.Type, ">").Invoke()) : Ex.Null,
+                parameter.IsMock ? Lambda(NewMock(parameter)) : Ex.Null,
                 parameter.ServiceKey is null ? Ex.Null : Code(parameter.ServiceKey),
                 Ex.Bool(parameter.DefaultValue is not null),
                 parameter.DefaultValue is null ? Ex.Null : Code(parameter.DefaultValue),
@@ -398,9 +398,7 @@ internal static partial class TestEmitter
             {
                 arguments.Add(Ex.Null);
                 arguments.Add(TypeOf(fake.Service));
-                arguments.Add(Lambda(fake.Error is null
-                    ? Ex.RawAt(ExPrecedence.Primary, "new ", parameter.Type, "()")
-                    : Ex.Throw(Ex.Call(KnownTypes.TestRuntime, "FakeNotCreated", Ex.Str(fake.Error)))));
+                arguments.Add(Lambda(NewFake(parameter, fake)));
             }
             else if (parameter.Construct is { } construct)
             {
@@ -415,7 +413,19 @@ internal static partial class TestEmitter
     /// <c>static (context, parameter) =&gt; new T(...)</c>, with each constructor argument from
     /// <c>TestRuntime.Dependency</c>. It calls the constructor directly, so it runs under Native AOT.
     /// </summary>
-    private static Ex Construct(ConstructModel construct)
+    private static Ex NewMock(ParameterModel parameter) => Ex.RawAt(ExPrecedence.Primary, KnownTypes.Mock, ".Of<", parameter.Type, ">").Invoke();
+
+    /// <summary><c>new T()</c>, or a throw of the VGT0016 failure when the runner cannot create the fake.</summary>
+    private static Ex NewFake(ParameterModel parameter, FakeModel fake) =>
+        fake.Error is null
+            ? Ex.RawAt(ExPrecedence.Primary, "new ", parameter.Type, "()")
+            : Ex.Throw(Ex.Call(KnownTypes.TestRuntime, "FakeNotCreated", Ex.Str(fake.Error)));
+
+    private static Ex Construct(ConstructModel construct) =>
+        ExLambda.Of("context", "parameter").Static().Body(NewConstructed(construct, Ex.Id("parameter")));
+
+    /// <summary><c>new T(...)</c>, with each constructor argument from <c>TestRuntime.Dependency</c> for the test parameter <paramref name="parameter"/>.</summary>
+    private static Ex NewConstructed(ConstructModel construct, Ex parameter)
     {
         var dependencies = construct.Parameters.Select(dependency => Ex.RawAt(
             ExPrecedence.Unary,
@@ -424,7 +434,7 @@ internal static partial class TestEmitter
                 KnownTypes.TestRuntime,
                 "Dependency",
                 Context,
-                Ex.Id("parameter"),
+                parameter,
                 Ex.Str(dependency.Name),
                 TypeOf(dependency.Type),
                 Ex.Str(dependency.TypeName),
@@ -432,8 +442,7 @@ internal static partial class TestEmitter
                 Ex.Bool(dependency.DefaultValue is not null),
                 dependency.DefaultValue is null ? Ex.Null : Code(dependency.DefaultValue))))).ToArray();
 
-        return ExLambda.Of("context", "parameter").Static().Body(
-            Ex.RawAt(ExPrecedence.Primary, "new ", construct.Type, new ArgumentLines([], dependencies)));
+        return Ex.RawAt(ExPrecedence.Primary, "new ", construct.Type, new ArgumentLines([], dependencies));
     }
 
     private static Ex CreateInstance(TestClassModel testClass, TestMethodModel method)

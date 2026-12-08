@@ -16,28 +16,26 @@ internal static partial class TestEmitter
     private static readonly Ex Instance = Ex.Id("instance");
     private static readonly Ex MethodIndex = Ex.Id("method");
     private static readonly Ex RowIndex = Ex.Id("row");
+    private static readonly Ex Position = Ex.Id("position");
+    private static readonly Ex ConstructorIndex = Ex.On(KnownTypes.TestClassHooks, "Constructor");
+    private static readonly ITypeDefinition MethodInfoType = TypeDefinition.Get(typeof(System.Reflection.MethodInfo)).MakeNullable();
     private static readonly ITypeDefinition Hooks = TypeDefinition.Get(KnownTypes.GeneratedNamespace, "Hooks");
     private static readonly ITypeDefinition ReadOnlyAttributes =
         new GenericTypeDefinition(TypeDefinitionEnum.InterfaceDefinition, "System.Collections.Generic", "IReadOnlyList", new[] { KnownTypes.Attribute });
     private static readonly ITypeDefinition ArgumentOutOfRangeException = TypeDefinition.Get(typeof(System.ArgumentOutOfRangeException));
 
     /// <summary>
-    /// True when the compact shape covers every test of the class. Data sources, name formatters, containers,
-    /// skip conditions, <c>WriteState</c>, parameters that are mocks, fakes, constructed or attributed, and copied
-    /// using directives keep the <c>TestDescriptor</c> shape.
+    /// True when the compact shape covers every test of the class. Data sources, containers, skip conditions,
+    /// <c>WriteState</c> and copied using directives keep the <c>TestDescriptor</c> shape.
     /// </summary>
     public static bool CanEmitCompact(TestClassFile file) =>
         Scope(file) is null &&
         file.Class.State is not { Partial: null } &&
-        file.Class.ConstructorParameters.All(IsPlain) &&
         file.Methods.All(method =>
             !method.HasRowSources &&
             !method.HasDataSourceAttributes &&
-            method.NameFormatter == KnownTypes.DefaultNameFormatter &&
             method.Container is null &&
-            method.Skips.Count == 0 &&
-            method.MethodLookup is null &&
-            method.Parameters.All(IsPlain));
+            method.Skips.Count == 0);
 
     public static string EmitCompact(TestClassFile file)
     {
@@ -122,6 +120,69 @@ internal static partial class TestEmitter
             cases.AddDefault().Return(Ex.Collection());
         }
 
+        var parameters = testClass.ConstructorParameters
+            .Select((parameter, position) => new HookParameter(ConstructorIndex, true, position, parameter))
+            .Concat(methods.SelectMany((method, index) => method.Parameters.Select((parameter, position) => new HookParameter(Ex.Int(index), false, position, parameter))))
+            .ToList();
+        AddParameterHook(hooks, "CreateMock", parameters.Where(entry => entry.Parameter.IsMock), entry => NewMock(entry.Parameter));
+        AddParameterHook(hooks, "CreateFake", parameters.Where(entry => entry.Parameter.Fake is not null), entry => NewFake(entry.Parameter, entry.Parameter.Fake!));
+        AddParameterHook(
+            hooks,
+            "Construct",
+            parameters.Where(entry => entry.Parameter.Fake is null && entry.Parameter.Construct is not null),
+            entry => NewConstructed(entry.Parameter.Construct!, Context.Dot(entry.IsConstructor ? "ConstructorParameters" : "Parameters").Index(Ex.Int(entry.Position))),
+            takesContext: true);
+
+        if (parameters.Any(entry => entry.Parameter.Attributes.Count > 0))
+        {
+            var parameterAttributes = hooks.AddMethod("ParameterAttributes");
+            parameterAttributes.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+            parameterAttributes.SetReturnType(ReadOnlyAttributes);
+            parameterAttributes.AddParameter(typeof(int), "method");
+            parameterAttributes.AddParameter(typeof(int), "position");
+            var cases = parameterAttributes.Switch(Ex.Tuple(MethodIndex, Position));
+            foreach (var entry in parameters.Where(entry => entry.Parameter.Attributes.Count > 0))
+            {
+                cases.AddCase(Ex.Tuple(entry.Method, Ex.Int(entry.Position))).Return(AttributeCollection(entry.Parameter.Attributes));
+            }
+
+            cases.AddDefault().Return(Ex.Collection());
+        }
+
+        if (methods.Any(method => method.NameFormatter != KnownTypes.DefaultNameFormatter))
+        {
+            var formatName = hooks.AddMethod("FormatName");
+            formatName.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+            formatName.SetReturnType(String);
+            formatName.AddParameter(typeof(int), "method");
+            formatName.AddParameter(KnownTypes.TestNameContext, "context");
+            var cases = formatName.Switch(MethodIndex);
+            for (var index = 0; index < methods.Count; index++)
+            {
+                if (methods[index].NameFormatter != KnownTypes.DefaultNameFormatter)
+                {
+                    cases.AddCase(Ex.Int(index)).Return(Code(methods[index].NameFormatter).Call("Format", Ex.InArg(Context)));
+                }
+            }
+
+            cases.AddDefault().Return(Code(KnownTypes.DefaultNameFormatter).Call("Format", Ex.InArg(Context)));
+        }
+
+        if (methods.Any(method => method.MethodLookup is not null))
+        {
+            var lookup = hooks.AddMethod("Method");
+            lookup.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+            lookup.SetReturnType(MethodInfoType);
+            lookup.AddParameter(typeof(int), "method");
+            lookup.LambdaSyntax = true;
+            var arms = methods
+                .Select((method, index) => (method, index))
+                .Where(entry => entry.method.MethodLookup is not null)
+                .Select(entry => Ex.Arm(Pat.Constant(Ex.Int(entry.index)), Code(entry.method.MethodLookup!)))
+                .Append(Ex.Arm(Pat.Discard, Ex.Null));
+            lookup.AddIndentedStatement(Ex.Switch(MethodIndex, arms.ToArray()));
+        }
+
         if (methods.Any(method => method.Rows.Count > 0))
         {
             var rowValues = hooks.AddMethod("RowValues");
@@ -161,6 +222,41 @@ internal static partial class TestEmitter
 
     private static Ex OutOfRange(Ex parameter) => Ex.Throw(Ex.New(ArgumentOutOfRangeException, Ex.NameOf(parameter)));
 
+    /// <summary>
+    /// A hook that takes a method index and a parameter position, such as <c>CreateMock</c>, as a
+    /// <c>(method, position) switch</c> with one arm for each of <paramref name="parameters"/>. Nothing is
+    /// written when there are none.
+    /// </summary>
+    private static void AddParameterHook(
+        ClassDefinition hooks,
+        string name,
+        IEnumerable<HookParameter> parameters,
+        System.Func<HookParameter, Ex> create,
+        bool takesContext = false)
+    {
+        var arms = parameters
+            .Select(entry => Ex.Arm(Pat.Positional(null!, Pat.Constant(entry.Method), Pat.Constant(Ex.Int(entry.Position))), create(entry)))
+            .ToList();
+        if (arms.Count == 0)
+        {
+            return;
+        }
+
+        var hook = hooks.AddMethod(name);
+        hook.Modifiers = ComponentModifier.Public | ComponentModifier.Override;
+        hook.SetReturnType(TypeDefinition.Get(typeof(object)));
+        hook.AddParameter(typeof(int), "method");
+        hook.AddParameter(typeof(int), "position");
+        if (takesContext)
+        {
+            hook.AddParameter(KnownTypes.TestContextType, "context");
+        }
+
+        hook.LambdaSyntax = true;
+        arms.Add(Ex.Arm(Pat.Discard, OutOfRange(MethodIndex)));
+        hook.AddIndentedStatement(Ex.Switch(Ex.Tuple(MethodIndex, Position), arms.ToArray()));
+    }
+
     /// <summary>The ID segment of a row or class row, then its display name, skip reason and traits as named arguments when it has them.</summary>
     private static Ex[] RowInfoArguments(RowModel row)
     {
@@ -185,9 +281,6 @@ internal static partial class TestEmitter
 
     private static Ex Traits(IEnumerable<TraitModel> traits) =>
         Ex.NewArray(Trait, traits.Select(trait => Ex.New(Trait, Ex.Str(trait.Name), Ex.Str(trait.Value))).ToArray());
-
-    private static bool IsPlain(ParameterModel parameter) =>
-        !parameter.IsMock && parameter.Fake is null && parameter.Construct is null && parameter.Attributes.Count == 0 && parameter.Scope is null;
 
     /// <summary>
     /// <c>Invoke</c> with one <c>case</c> for each method and no state machine: a <c>Task</c> or a <c>ValueTask</c> is
@@ -301,9 +394,29 @@ internal static partial class TestEmitter
         return Ex.NewArrayMultiLine(KnownTypes.TestParameterInfo, parameters.Select(parameter =>
         {
             var arguments = new List<Ex> { Ex.Str(parameter.Name), TypeOf(parameter.Type), TypeNameText(parameter.TypeName) };
+            var flags = new List<string>();
+            if (parameter.IsMock)
+            {
+                flags.Add("Mock");
+            }
+
+            if (parameter.Fake is not null)
+            {
+                flags.Add("Fake");
+            }
+            else if (parameter.Construct is not null)
+            {
+                flags.Add("Construct");
+            }
+
             if (parameter.DefaultValue is not null)
             {
-                arguments.Add(Ex.On(KnownTypes.TestParameterFlags, "HasDefaultValue"));
+                flags.Add("HasDefaultValue");
+            }
+
+            if (flags.Count > 0)
+            {
+                arguments.Add(flags.Select(flag => Ex.On(KnownTypes.TestParameterFlags, flag)).Aggregate(Ex.BitOr));
             }
 
             if (parameter.ServiceKey is not null)
@@ -314,6 +427,11 @@ internal static partial class TestEmitter
             if (parameter.DefaultValue is not null)
             {
                 arguments.Add(Ex.Named("defaultValue", Code(parameter.DefaultValue)));
+            }
+
+            if (parameter.Fake is { } fake)
+            {
+                arguments.Add(Ex.Named("fakeService", TypeOf(fake.Service)));
             }
 
             return Ex.NewTargetTyped(arguments.ToArray());
@@ -450,6 +568,12 @@ internal static partial class TestEmitter
 
     private static Ex AttributeCollection(EquatableArray<AttributeModel> attributes) =>
         Ex.Collection(attributes.Select(New).ToArray());
+
+    /// <summary>
+    /// A parameter of the constructor or of a method, with the method index that its hooks take:
+    /// <c>TestClassHooks.Constructor</c> for a constructor parameter.
+    /// </summary>
+    private sealed record HookParameter(Ex Method, bool IsConstructor, int Position, ParameterModel Parameter);
 
     /// <summary>The values of one <c>TestSettings</c>. Methods with equal keys share one field.</summary>
     private sealed record SettingsKey(
