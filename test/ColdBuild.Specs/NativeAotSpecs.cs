@@ -117,7 +117,8 @@ public class NativeAotSpecs
     [VerifyTest]
     public void A_step_over_its_limit_stops_and_gives_false()
     {
-        Assert.False(Program.RunWithin(TimeSpan.FromMilliseconds(1), "dotnet", "--info"));
+        var (sleep, sleepArgs) = OperatingSystem.IsWindows() ? ("ping", new[] { "-n", "60", "127.0.0.1" }) : ("sleep", new[] { "60" });
+        Assert.False(Program.RunWithin(TimeSpan.FromSeconds(1), sleep, sleepArgs));
         Assert.True(Program.RunWithin(TimeSpan.FromMinutes(2), "dotnet", "--version"));
         Assert.Throws<InvalidOperationException>(() => Program.RunWithin(TimeSpan.FromMinutes(2), "dotnet", "no-such-command-of-the-cli"));
     }

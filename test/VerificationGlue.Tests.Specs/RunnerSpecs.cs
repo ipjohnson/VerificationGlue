@@ -183,6 +183,7 @@ public class RunnerSpecs
         .. RunParameterSpecs.Explicit,
         .. CaptureValueSpecs.Explicit,
         .. NoCheckSpecs.Explicit,
+        .. QuarantineSpecs.Explicit,
     ];
 
     [Fact]

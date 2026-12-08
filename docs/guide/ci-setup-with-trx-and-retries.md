@@ -187,7 +187,9 @@ Use `[Repeat]` on a branch to find out whether a test is flaky. With the extensi
 
 The two compose. The extension reads only the last in-process attempt of each test, so a test that passes on an in-process retry does not run again in a new process. A test that fails each in-process attempt runs again in a new process, and that process runs each of its attempts again. So `[Retry(2)]` with `--retry-failed-tests 1` can run a test up to six times. The job passes when a test's last attempt in its last process passes.
 
-The TRX report has one result for each test. The result is the last attempt, and its `Output/StdOut` starts with a line such as `Passed on attempt 2 of 3.`, followed by the earlier attempts' failures and each attempt's output. The earlier attempts are not counted in the `Counters` element. The terminal prints each failed attempt with `(try n)` and lists a test that failed and then passed under `Flaky tests`.
+The TRX report has one result for each test. The result is the last attempt, and its `Output/StdOut` starts with a line such as `Passed on attempt 2 of 3.`, followed by the earlier attempts' failures and each attempt's output. The earlier attempts are not counted in the `Counters` element. The terminal prints each failed attempt with `(try n)` and lists a test that failed and then passed under `Flaky tests`. A test that passed in a later process of the extension starts its `Output/StdOut` with `Passed when --retry-failed-tests ran it again, in process 2.`
+
+`dotnet test` in .NET SDK 10.0.403 prints a test that passed on a `[Retry]` attempt as `failed` and says `Test run summary: Failed!`, because it counts the superseded attempt. The job still passes, because the exit code comes from the test app and is 0. The TRX report and the GitHub Actions and Azure DevOps report extensions read the mark and show the test as passed and flaky. [Flaky tests](test-lifecycle.md#flaky-tests) has the details. To fail the job on a flaky test, add `--vg-fail-on-flaky` and leave out `--retry-failed-tests`, because the option fails the test again in each new process. [Track flaky tests and quarantine a test](track-flaky-tests.md) keeps a history of flaky tests across jobs and lists the known ones that may fail.
 
 A test that runs past its [time limit](test-lifecycle.md#time-limits) has the outcome `Failed` in the TRX report. The report counts it in the `timeout` attribute of `Counters`, not in `failed` or `executed`. A job that reads `executed` must add `timeout`.
 
@@ -343,6 +345,7 @@ A run in which every test is skipped passes with exit code 0. A CI job that must
 
 ## Next
 
+- [Track flaky tests and quarantine a test](track-flaky-tests.md)
 - [Data rows](data-rows.md)
 - [Scheduling groups and resources](scheduling-groups-and-resources.md)
 - [Run tests under Native AOT](run-tests-under-native-aot.md)

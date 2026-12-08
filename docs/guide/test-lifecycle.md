@@ -400,7 +400,7 @@ The runner asks the skip conditions that take nothing, and `[Skip]`, once before
 
 A timed-out attempt whose code stopped is a failed attempt, so `[Retry]` runs the test again.
 
-The runner publishes each attempt under the test's ID. Every attempt but the last is marked as superseded, so the TRX report, the exit code and the MTP Retry extension see one result per test. The terminal prints each failed attempt with `(try n)`, counts the tests that ran more than once as retried, and lists a test that failed and then passed as flaky. That is the output of the test project run with `dotnet run`. `dotnet test` in .NET SDK 10.0.403 prints a summary of its own: it prints the failed attempt as `failed`, counts it under `failed` and says `Test run summary: Failed!`, and it still exits with 0 when the last attempt passed. ipjohnson/VerificationGlue#362 tracks this. The last attempt is the test's result. Its output starts with one line that says how the attempts went, then each earlier attempt's failures, then each attempt's output:
+The runner publishes each attempt under the test's ID. Every attempt but the last is marked as superseded, so the TRX report, the exit code and the MTP Retry extension see one result per test. The terminal prints each failed attempt with `(try n)`, counts the tests that ran more than once as retried, and lists a test that failed and then passed as flaky. That is the output of the test project run with `dotnet run`. `dotnet test` prints a summary of its own, as [Flaky tests](#flaky-tests) says. The last attempt is the test's result. Its output starts with one line that says how the attempts went, then each earlier attempt's failures, then each attempt's output:
 
 ```text
 Passed on attempt 2 of 3.
@@ -423,6 +423,32 @@ Output of attempt 2:
 A test that failed each attempt starts with `Failed on each of 3 attempts.` and fails with the last attempt's failure. A repeated test that failed starts with `Failed on attempt 4 of 20. Attempts 1 to 3 passed.` A repeated test that passed starts with `Passed each of 20 attempts.`
 
 `test/VerificationGlue.Tests.Specs/LifecycleSpecs.cs` checks these rules against `test/VerificationGlue.Tests.Fixture/AttemptTests.cs`.
+
+### Flaky tests
+
+A test is flaky when it passed and an earlier attempt of it in the same run failed. That attempt is a `[Retry]` attempt in the same process, or a process of the MTP Retry extension before this one. A `[Repeat]` test that passed is not flaky, because every attempt passed.
+
+| Where | What a flaky test shows |
+| --- | --- |
+| Terminal of `dotnet run` | `failed (try 1)` with the attempt's record, then the pass. The summary says `Passed!` and lists the test under `Flaky tests`. |
+| TRX report | One `Passed` row. Its `Output/StdOut` starts with `Passed on attempt 2 of 3.`, or with `Passed when --retry-failed-tests ran it again, in process 2.` when an earlier process failed it. |
+| Exit code | 0 |
+| Output for a coding agent | `FLAKY   Reads_the_sandbox_rate  passed on attempt 2 of 3`, and the `SUMMARY` line counts it as flaky |
+| `dotnet test` | `failed Reads_the_sandbox_rate`, then the pass, and `Test run summary: Failed!`. The exit code is still 0. |
+
+`dotnet test` in .NET SDK 10.0.403 and 11.0.100-preview.7 counts the failed attempt as a failed test, because the SDK does not read the mark that says another attempt followed it. The exit code comes from the test app, so it is right, and so are TRX, the Retry extension and the report extensions. The runner writes a warning under `dotnet test` for each flaky test: `Reads_the_sandbox_rate passed on attempt 2 of 3. dotnet test counts its failed attempt as a failure; the exit code does not.` SDK 11.0.100-preview.7 prints it. SDK 10.0.403 drops it. Run the test app with `dotnet run` to see the flaky summary. [The cause of #362](../design/empty-and-flaky-tests.md#the-cause-of-362) explains the gap.
+
+`--vg-fail-on-flaky` fails each flaky test:
+
+```sh
+dotnet test --project tests/Shop.Tests --vg-fail-on-flaky
+```
+
+The test is published as failed with `FlakyTestException`. Its message is `Passed on attempt 2 of 3. --vg-fail-on-flaky fails a test that passed only after a failed attempt.`, and the record of the last failed attempt follows it. The failure of that attempt is the inner exception. Every report then shows a failed test, `dotnet test` included, and the run exits with 2. The failure file keeps each failed attempt, as before. With `--retry-failed-tests`, a test that the option failed runs again in a new process, passes there and is flaky again, so it fails again. Do not combine the two.
+
+`test/VerificationGlue.Tests.Specs/FlakySpecs.cs` checks these rules.
+
+[Track flaky tests and quarantine a test](track-flaky-tests.md) keeps the result of each test across runs with `--vg-history`, and keeps a known failure from failing the run with `--vg-quarantine`.
 
 ## Retries in a new process
 

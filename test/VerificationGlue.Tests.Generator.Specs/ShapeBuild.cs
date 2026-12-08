@@ -57,6 +57,7 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
             "samples/TestsDependencyModules",
             [DependencyInjection, "ModulesShop", "DependencyModules.Runtime", "DependencyModules.Testing"],
             ProjectGenerators.DependencyInjection | ProjectGenerators.DependencyModules),
+        new("samples/TestsFlaky", []),
         new("samples/TestsGettingStarted", []),
         new("samples/TestsLifecycle", []),
         new("samples/TestsModuleContainers", ["ModulesShop", "DependencyModules.Runtime", "DependencyModules.Testing"], ProjectGenerators.DependencyModules),
