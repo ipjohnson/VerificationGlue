@@ -2,5 +2,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <ProjectReference Include="../../src/VerificationGlue.Data.Generator/VerificationGlue.Data.Generator.csproj" />
+    <!-- The specs compile their input and the generated plans against it. -->
+    <ProjectReference Include="../../src/VerificationGlue.Data/VerificationGlue.Data.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
   </ItemGroup>
 </Project>

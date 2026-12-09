@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Runtime.CompilerServices;
 
 namespace VerificationGlue.Data.Specs;
 
@@ -123,7 +124,7 @@ public class GenerateSpecs
     [VerifyTest]
     public void A_call_for_a_type_with_no_plan_names_the_type_the_call_and_the_attribute_that_asks_for_one()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => Generate.A<Unplanned>());
+        var exception = Assert.Throws<InvalidOperationException>(() => GenerateA<Unplanned>());
 
         Assert.StartsWith("Generate.A<VerificationGlue.Data.Specs.Unplanned>() at GenerateSpecs.cs:", exception.Message, StringComparison.Ordinal);
         Assert.Contains(" found no plan for VerificationGlue.Data.Specs.Unplanned. ", exception.Message, StringComparison.Ordinal);
@@ -133,8 +134,8 @@ public class GenerateSpecs
     [VerifyTest]
     public void Many_and_Populate_for_a_type_with_no_plan_throw_the_same_way()
     {
-        var many = Assert.Throws<InvalidOperationException>(() => Generate.Many<Unplanned>(0));
-        var populate = Assert.Throws<InvalidOperationException>(() => Generate.Populate(new Unplanned()));
+        var many = Assert.Throws<InvalidOperationException>(() => GenerateMany<Unplanned>(0));
+        var populate = Assert.Throws<InvalidOperationException>(() => GeneratePopulate(new Unplanned()));
 
         Assert.StartsWith("Generate.Many<VerificationGlue.Data.Specs.Unplanned>(0) at GenerateSpecs.cs:", many.Message, StringComparison.Ordinal);
         Assert.StartsWith("Generate.Populate<VerificationGlue.Data.Specs.Unplanned>() at GenerateSpecs.cs:", populate.Message, StringComparison.Ordinal);
@@ -145,23 +146,23 @@ public class GenerateSpecs
     [VerifyTest]
     public void The_message_writes_the_type_as_CSharp_writes_it()
     {
-        Assert.Contains("typeof(System.Collections.Generic.List<VerificationGlue.Data.Specs.Unplanned>)", NoPlan(() => Generate.A<List<Unplanned>>()), StringComparison.Ordinal);
-        Assert.Contains("typeof(VerificationGlue.Data.Specs.Unplanned[])", NoPlan(() => Generate.A<Unplanned[]>()), StringComparison.Ordinal);
-        Assert.Contains("typeof(System.Int32[,])", NoPlan(() => Generate.A<int[,]>()), StringComparison.Ordinal);
+        Assert.Contains("typeof(System.Collections.Generic.List<VerificationGlue.Data.Specs.Unplanned>)", NoPlan(() => GenerateA<List<Unplanned>>()), StringComparison.Ordinal);
+        Assert.Contains("typeof(VerificationGlue.Data.Specs.Unplanned[])", NoPlan(() => GenerateA<Unplanned[]>()), StringComparison.Ordinal);
+        Assert.Contains("typeof(System.Int32[,])", NoPlan(() => GenerateA<int[,]>()), StringComparison.Ordinal);
         Assert.Contains(
             "typeof(VerificationGlue.Data.Specs.Outer<System.Int32>.Inner<System.String>)",
-            NoPlan(() => Generate.A<Outer<int>.Inner<string>>()),
+            NoPlan(() => GenerateA<Outer<int>.Inner<string>>()),
             StringComparison.Ordinal);
         Assert.Contains(
             "typeof(System.Collections.Generic.Dictionary<System.String, System.Collections.Generic.List<System.Int32>>)",
-            NoPlan(() => Generate.A<Dictionary<string, List<int>>>()),
+            NoPlan(() => GenerateA<Dictionary<string, List<int>>>()),
             StringComparison.Ordinal);
     }
 
     [VerifyTest]
     public void A_call_with_no_file_leaves_the_place_out_of_the_message()
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => Generate.A<Unplanned>(file: ""));
+        var exception = Assert.Throws<InvalidOperationException>(() => GenerateA<Unplanned>(file: ""));
 
         Assert.StartsWith("Generate.A<VerificationGlue.Data.Specs.Unplanned>() found no plan", exception.Message, StringComparison.Ordinal);
     }
@@ -239,6 +240,14 @@ public class GenerateSpecs
         $"{order.Customer.FirstName} {order.Customer.Email}|{order.Id}|{order.Total}|{string.Join(",", order.Lines.Select(line => line.Sku))}";
 
     private static string NoPlan(Action call) => Assert.Throws<InvalidOperationException>(call).Message;
+
+    // A call in a generic method names no type, so the generator writes no plan for the types these pass.
+    private static T GenerateA<T>([CallerFilePath] string file = "", [CallerLineNumber] int line = 0) => Generate.A<T>(file, line);
+
+    private static List<T> GenerateMany<T>(int count, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) => Generate.Many<T>(count, file, line);
+
+    private static void GeneratePopulate<T>(T instance, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+        where T : class => Generate.Populate(instance, file, line);
 
     public sealed class LateType;
 

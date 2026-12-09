@@ -1,0 +1,1 @@
+- Plans fill collections, enums, interfaces and abstract members, back references, `[DoNotGenerate]` and `GenerateAs` in a later step. Until then a member of such a type keeps the value its constructor set, and each other value is a plain draw over its type's range, not a realistic name, email or price.

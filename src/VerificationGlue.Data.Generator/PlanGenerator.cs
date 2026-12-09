@@ -1,15 +1,115 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace VerificationGlue.Data.Generator;
 
 /// <summary>
-/// The generator of <c>VerificationGlue.Data</c>. It writes nothing yet. Step 3 of the delivery in
-/// docs/design/generated-data.md gives it the plan for each type.
+/// The generator of <c>VerificationGlue.Data</c>. It writes a plan for each type that a <c>Generate.A&lt;T&gt;()</c>,
+/// <c>Many&lt;T&gt;</c> or <c>Populate&lt;T&gt;</c> call or <c>[assembly: GenerateType(typeof(T))]</c> names, and
+/// for each type those plans reach, and registers each in <c>Plans&lt;T&gt;</c> from a module initializer. A call in
+/// a generic method, whose type is a type parameter, names no type.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class PlanGenerator : IIncrementalGenerator
 {
+    public const string CallsStep = "Calls";
+    public const string TypesStep = "Types";
+    public const string HandPlansStep = "HandPlans";
+    public const string PlansStep = "Plans";
+
+    private const string GenerateClass = "VerificationGlue.Data.Generate";
+    private const string GenerateTypeAttribute = "VerificationGlue.Data.GenerateTypeAttribute";
+    private const string GeneratePlanClass = "VerificationGlue.Data.GeneratePlan<T>";
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
+        var calls = context.SyntaxProvider
+            .CreateSyntaxProvider(static (node, _) => IsCall(node), static (syntax, token) => ReadCall(syntax, token))
+            .Where(static set => set is not null)
+            .Select(static (set, _) => set!)
+            .WithTrackingName(CallsStep);
+
+        var types = context.SyntaxProvider
+            .ForAttributeWithMetadataName(GenerateTypeAttribute, static (node, _) => node is CompilationUnitSyntax, static (syntax, _) => ReadAttributes(syntax))
+            .SelectMany(static (sets, _) => sets)
+            .WithTrackingName(TypesStep);
+
+        var handPlans = context.SyntaxProvider
+            .CreateSyntaxProvider(static (node, _) => node is ClassDeclarationSyntax { BaseList: not null }, static (syntax, token) => ReadHandPlan(syntax, token))
+            .Where(static key => key is not null)
+            .Select(static (key, _) => key!)
+            .WithTrackingName(HandPlansStep);
+
+        var plans = calls.Collect()
+            .Combine(types.Collect())
+            .Combine(handPlans.Collect())
+            .Select(static (all, _) => PlanMerger.Merge(all.Left.Left.Concat(all.Left.Right), all.Right))
+            .WithTrackingName(PlansStep);
+
+        context.RegisterSourceOutput(plans, static (output, file) =>
+        {
+            if (file.Types.Count > 0)
+            {
+                output.AddSource(PlanEmitter.HintName, PlanEmitter.Emit(file));
+            }
+        });
+    }
+
+    private static bool IsCall(SyntaxNode node) =>
+        node is InvocationExpressionSyntax invocation &&
+        (invocation.Expression switch
+        {
+            MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+            SimpleNameSyntax name => name.Identifier.ValueText,
+            _ => null,
+        }) is "A" or "Many" or "Populate";
+
+    private static PlanSet? ReadCall(GeneratorSyntaxContext syntax, CancellationToken token)
+    {
+        if (syntax.SemanticModel.GetSymbolInfo(syntax.Node, token).Symbol is not IMethodSymbol { TypeArguments.Length: 1 } method ||
+            method.ContainingType.ToDisplayString() != GenerateClass)
+        {
+            return null;
+        }
+
+        return PlanReader.Read(method.TypeArguments[0], syntax.SemanticModel.Compilation);
+    }
+
+    private static EquatableArray<PlanSet> ReadAttributes(GeneratorAttributeSyntaxContext syntax)
+    {
+        var sets = new List<PlanSet>();
+        foreach (var attribute in syntax.Attributes)
+        {
+            if (attribute.ConstructorArguments.Length == 1 &&
+                attribute.ConstructorArguments[0] is { Kind: TypedConstantKind.Type, Value: ITypeSymbol type } &&
+                PlanReader.Read(type, syntax.SemanticModel.Compilation) is { } set)
+            {
+                sets.Add(set);
+            }
+        }
+
+        return sets.ToEquatable();
+    }
+
+    /// <summary>The key of <c>T</c> when the class derives from <c>GeneratePlan&lt;T&gt;</c>, or null.</summary>
+    private static string? ReadHandPlan(GeneratorSyntaxContext syntax, CancellationToken token)
+    {
+        if (syntax.SemanticModel.GetDeclaredSymbol(syntax.Node, token) is not INamedTypeSymbol type)
+        {
+            return null;
+        }
+
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+        {
+            if (current.OriginalDefinition.ToDisplayString() == GeneratePlanClass)
+            {
+                return TypeNames.Name(current.TypeArguments[0]);
+            }
+        }
+
+        return null;
     }
 }

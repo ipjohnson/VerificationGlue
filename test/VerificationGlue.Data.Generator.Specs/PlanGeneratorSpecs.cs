@@ -1,23 +1,526 @@
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
+using VerificationGlue.Generators.Testing;
 
 namespace VerificationGlue.Data.Generator.Specs;
 
+#pragma warning disable VGT0021 // GeneratorSnapshot.Match checks in another project, which VGT0021 does not read.
+
+/// <summary>
+/// Snapshots of the plans the generator writes, one input for each decision of "What the plan decides" in
+/// docs/design/generated-data.md. Each spec also compiles the output against VerificationGlue.Data.
+/// </summary>
 public class PlanGeneratorSpecs
 {
+    private const string Usings = """
+        using System;
+        using System.Collections.Generic;
+        using System.ComponentModel.DataAnnotations;
+        using VerificationGlue.Data;
+
+        """;
+
     [VerifyTest]
-    public void The_generator_runs_and_reports_no_diagnostic()
+    public void A_plan_passes_the_constructor_then_fills_init_required_and_settable_members_and_fields()
     {
-        var compilation = CSharpCompilation.Create(
-            "Shop",
-            [CSharpSyntaxTree.ParseText("namespace Shop; public sealed record Order(int Id, string Customer);")],
-            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        var (harness, run) = Run("""
+            namespace Shop;
 
-        var result = CSharpGeneratorDriver.Create(new PlanGenerator()).RunGenerators(compilation).GetRunResult();
+            public sealed class Customer
+            {
+                public required string Name { get; init; }
+                public string? Email { get; set; }
+            }
 
-        Assert.Single(result.Results);
-        Assert.Null(result.Results[0].Exception);
-        Assert.Empty(result.Diagnostics);
+            public sealed class Order(Customer customer, int number)
+            {
+                public Customer Customer { get; } = customer;
+                public int Number { get; } = number;
+                public required Guid Id { get; init; }
+                public string Reference { get; init; } = "";
+                public required string? Coupon { get; set; }
+                public decimal Total { get; set; }
+                public DateTime? Shipped { get; set; }
+                public string? Note { get; set; }
+                public bool Paid;
+                public int Internal { get; private set; }
+                public readonly int Fixed;
+                public static int Count { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static Order Make() => Generate.A<Order>();
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void The_constructor_with_the_most_parameters_wins_and_a_tie_goes_to_more_parameters_that_are_not_plain_values()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public sealed class Address
+            {
+                public string Street { get; set; } = "";
+            }
+
+            public sealed class Shipment
+            {
+                public Shipment() { }
+                public Shipment(int weight, string carrier) { }
+                public Shipment(Address from, Address to) { }
+                public Shipment(Shipment copy) { }
+                private Shipment(int a, int b, int c) { }
+                public Shipment(int a, out int b) { b = a; }
+            }
+
+            public static class Calls
+            {
+                public static List<Shipment> Make() => Generate.Many<Shipment>(2);
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void A_record_a_struct_and_an_inherited_member_get_plans()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public record Line(string Sku, int Quantity)
+            {
+                public decimal Price { get; init; }
+            }
+
+            public struct Point
+            {
+                public Point(int x) { X = x; }
+                public int X { get; set; }
+                public int Y;
+            }
+
+            public class Entity
+            {
+                public long Id { get; set; }
+                public virtual string Label { get; set; } = "";
+            }
+
+            public sealed class Product : Entity
+            {
+                public string Name { get; set; } = "";
+                public override string Label { get; set; } = "";
+                public Point? Spot { get; set; }
+                public Point Origin { get; init; }
+                public char Grade { get; set; }
+                public byte Small { get; set; }
+                public sbyte Signed { get; set; }
+                public short Short { get; set; }
+                public ushort UShort { get; set; }
+                public uint UInt { get; set; }
+                public ulong ULong { get; set; }
+                public float Single { get; set; }
+                public double Double { get; set; }
+                public DateTimeOffset At { get; set; }
+                public TimeSpan Took { get; set; }
+                public DateOnly Day { get; set; }
+                public TimeOnly Time { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<Line>();
+                    Generate.A<Product>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void GenerateType_Populate_and_a_call_with_using_static_name_types_and_a_generic_helper_names_none()
+    {
+        var (harness, run) = Run("""
+            [assembly: GenerateType(typeof(Shop.Invoice))]
+
+            namespace Shop;
+
+            using static VerificationGlue.Data.Generate;
+
+            public sealed class Invoice
+            {
+                public int Number { get; set; }
+            }
+
+            public sealed class Basket
+            {
+                public int Items { get; set; }
+            }
+
+            public sealed class Wallet
+            {
+                public decimal Balance { get; set; }
+            }
+
+            public sealed class Unused
+            {
+                public int Value { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static T Make<T>() => Generate.A<T>();
+
+                public static void Fill(Basket basket)
+                {
+                    Generate.Populate(basket);
+                    A<Wallet>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void A_type_with_a_plan_written_by_hand_keeps_it_and_a_member_of_that_type_asks_Plans()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public sealed class Money
+            {
+                public decimal Amount { get; set; }
+            }
+
+            internal sealed class MoneyPlan : GeneratePlan<Money>
+            {
+                public override Money Create(GenerateContext context) => new() { Amount = 1m };
+            }
+
+            public sealed class Price
+            {
+                public Money Value { get; set; } = new();
+                public Money? Discount { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<Price>();
+                    Generate.A<Money>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void A_member_whose_type_reaches_the_type_that_holds_it_stops_at_the_second_visit()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public sealed class Category
+            {
+                public string Name { get; set; } = "";
+                public Category? Parent { get; set; }
+                public Category Root { get; set; } = null!;
+                public Category? Main { get; init; }
+                public Category Other { get; init; } = null!;
+                public Tag? Tag { get; set; }
+            }
+
+            public sealed class Tag
+            {
+                public Category? Owner { get; set; }
+            }
+
+            public sealed class Employee(Employee? manager)
+            {
+                public Employee? Manager { get; } = manager;
+            }
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<Category>();
+                    Generate.A<Employee>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void A_member_with_no_plain_draw_and_no_plan_is_left_alone_and_a_value_the_plan_cannot_make_leaves_the_type_without_a_plan()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public interface IShape;
+
+            public abstract class Animal;
+
+            public enum Color { Red, Blue }
+
+            public sealed class Drawing
+            {
+                public Drawing(IShape? shape, Color color, System.Threading.CancellationToken token) { }
+                public List<int> Points { get; set; } = [];
+                public Animal? Pet { get; set; }
+                public Uri? Link { get; set; }
+                public Color Fill { get; set; }
+                public object? Tag { get; set; }
+                public int Width { get; set; }
+            }
+
+            public sealed class Locked
+            {
+                private Locked() { }
+                public int Value { get; set; }
+            }
+
+            public sealed class Needs(IShape shape)
+            {
+                public IShape Shape { get; } = shape;
+            }
+
+            public sealed class Holder
+            {
+                public Needs? Needs { get; set; }
+                public Locked Locked { get; set; } = null!;
+                public Locked? Maybe { get; set; }
+                public int Count { get; set; }
+            }
+
+            public sealed class Strict
+            {
+                public required Needs Needs { get; init; }
+            }
+
+            public sealed class Wraps(Strict? strict, Locked locked)
+            {
+                public Strict? Strict { get; } = strict;
+                public Locked Locked { get; } = locked;
+            }
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<Drawing>();
+                    Generate.A<Holder>();
+                    Generate.A<Strict>();
+                    Generate.A<Wraps>();
+                    Generate.A<Locked>();
+                    Generate.A<IShape>();
+                    Generate.A<Animal>();
+                    Generate.A<int>();
+                    Generate.A<int?>();
+                    Generate.A<List<int>>();
+                    Generate.A<int[]>();
+                    Generate.A<Color>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void Attributes_are_written_as_new_expressions_and_made_when_read()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public enum Level { Low, High }
+
+            [AttributeUsage(AttributeTargets.All, AllowMultiple = true)]
+            public sealed class TagAttribute(string name, Level level, Type type, params int[] values) : Attribute
+            {
+                public double Weight { get; set; }
+                public string? Note;
+                public string Name { get; } = name;
+                public Level Level { get; } = level;
+                public Type Type { get; } = type;
+                public int[] Values { get; } = values;
+            }
+
+            public sealed class Account
+            {
+                [Required, StringLength(20, MinimumLength = 3), Tag("user \"one\"", Level.High, typeof(List<>), 1, 2, Weight = 0.5, Note = null)]
+                public string UserName { get; set; } = "";
+
+                [Range(1, 100)]
+                public int Age { get; set; }
+
+                [Tag("plain", (Level)7, typeof(Dictionary<string, int[]>))]
+                public long Number;
+            }
+
+            public sealed record Login([EmailAddress] string Email, [property: Required] string? Name);
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<Account>();
+                    Generate.A<Login>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void Keywords_and_names_that_flatten_alike_are_written_so_they_compile()
+    {
+        var (harness, run) = Run("""
+            namespace Shop
+            {
+                public sealed class Outer<T>
+                {
+                    public sealed class Inner<TInner>
+                    {
+                        public T? First { get; set; }
+                        public TInner? Second { get; set; }
+                    }
+                }
+
+                public sealed class Keywords(int @class)
+                {
+                    public int Class { get; } = @class;
+                    public string? @event { get; set; }
+                    public int @int;
+                }
+
+                public sealed class A_B
+                {
+                    public int Value { get; set; }
+                }
+
+                public static class Calls
+                {
+                    public static void Make()
+                    {
+                        Generate.A<Outer<int>.Inner<string>>();
+                        Generate.A<Keywords>();
+                        Generate.A<A_B>();
+                        Generate.A<A.B>();
+                    }
+                }
+            }
+
+            namespace Shop.A
+            {
+                public sealed class B
+                {
+                    public int Value { get; set; }
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void A_compilation_with_no_call_gets_no_file()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public sealed record Order(int Id, string Customer);
+
+            public static class Calls
+            {
+                public static int A<T>() => 0;
+
+                public static int Make() => A<Order>();
+            }
+            """);
+
+        Assert.Null(run.Results.Single().Exception);
+        Assert.Empty(run.Diagnostics);
+        Assert.Empty(run.GeneratedTrees);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void An_edit_that_leaves_the_plans_as_they_were_does_not_write_the_file_again()
+    {
+        var (harness, _) = Run("""
+            namespace Shop;
+
+            public sealed class Order
+            {
+                public int Id { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static Order Make() => Generate.A<Order>();
+            }
+            """);
+
+        harness.WithSource("Other.cs", "namespace Shop; public static class Other { public static int Value => 2; }");
+        harness.Run();
+
+        Assert.Equal([IncrementalStepRunReason.Cached], harness.StepReasons(PlanGenerator.PlansStep));
+        Assert.Equal([IncrementalStepRunReason.Cached], harness.StepReasons("SourceOutput"));
+    }
+
+    [VerifyTest]
+    public void An_edit_of_a_planned_type_in_another_file_writes_its_plan_again()
+    {
+        var (harness, _) = Run("""
+            namespace Shop;
+
+            public static class Calls
+            {
+                public static Order Make() => Generate.A<Order>();
+            }
+            """);
+        harness.WithSource("Order.cs", "namespace Shop; public sealed class Order { public int Id { get; set; } }");
+        Assert.DoesNotContain("Member_Total", Plans(harness.Run()), StringComparison.Ordinal);
+
+        harness.WithSource("Order.cs", "namespace Shop; public sealed class Order { public int Id { get; set; } public decimal Total { get; set; } }");
+
+        Assert.Contains("Member_Total", Plans(harness.Run()), StringComparison.Ordinal);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    private static string Plans(GeneratorDriverRunResult run) =>
+        run.Results.Single().GeneratedSources.Single().SourceText.ToString();
+
+    private static (GeneratorDriverHarness Harness, GeneratorDriverRunResult Run) Run(string source)
+    {
+        var harness = new GeneratorDriverHarness(
+                new PlanGenerator(),
+                [.. PlatformReferences.All, MetadataReference.CreateFromFile(typeof(Generate).Assembly.Location)])
+            .WithSource("Shop.cs", Usings + source)
+            .WithSource("Other.cs", "namespace Shop; public static class Other { public static int Value => 1; }");
+        return (harness, harness.Run());
     }
 }

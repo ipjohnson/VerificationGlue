@@ -440,6 +440,16 @@ file sealed class OrderPlan : GeneratePlan<Order>
 - **Interfaces and abstract classes.** A member of such a type picks among the types its `[JsonDerivedType]` attributes list, or else among the concrete types in the compilation that implement it. `[assembly: GenerateAs<IShape, Circle>]` pins one.
 - **Enums.** Each distinct declared value. A `[Flags]` enum also gets combinations.
 
+Step 3 of [Delivery](#delivery) built the generator for the constructor, the members, null and the registration in the assembly. The rest of step 3 adds collections, enums, back references, interfaces, `GenerateAs`, `[DoNotGenerate]` and the diagnostics. Until then these rules hold:
+
+- The plans of an assembly are in one generated file, `VerificationGlue.Data.Plans.g.cs`. Each plan class is file-local, and a module initializer of the file puts each plan in `Plans<T>.Instance`. The registration across assemblies comes with step 7.
+- A copy constructor and a constructor with a `ref` or `out` parameter are not counted. A tie that the rule above leaves goes to the first declared constructor.
+- A property or field with the name of a constructor parameter, ignoring case, is not filled again, unless it is `required` and the constructor has no `[SetsRequiredMembers]`. This leaves the properties of a positional record to its constructor.
+- Until the patterns of step 4, a value is a plain draw over its type's range: the whole range of each integer type, of `float` and of `double`, a `decimal` with two decimals, a printable ASCII `char`, a string of 1 to 20 letters and digits, any `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly` or `TimeOnly`, and a version 4 `Guid`.
+- A type with a `GeneratePlan<T>` written in its compilation keeps that plan. The generator writes none for it, and a member of that type asks `Plans<T>`.
+- A member whose type has no plain draw and no plan is left as the constructor set it. Such types are collections, enums, interfaces, abstract classes, the other types of `System` and `Microsoft` namespaces, and types with no accessible constructor. A constructor parameter or a `required` member of such a type gets `default` when it is nullable or a value type. Otherwise the type that holds it gets no plan, and a `Generate` call for that type throws.
+- A member whose type is already being made above it stops there. A settable member is left as it was, and a nullable constructor parameter or `init` member is null. An `init` member that is not nullable and not `required` is never filled when its type reaches the type that holds it.
+
 ### Which rule fills a member
 
 The generator decides at build time, from the most specific rule to the least:
