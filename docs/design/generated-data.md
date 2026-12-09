@@ -974,6 +974,37 @@ The generator writes code for each planned type and for each assembly, never for
 
 A project that does not reference `VerificationGlue.Data` pays nothing, because the generator ships in that package. A project on `VerificationGlue.Tests` gets the generator through the reference, so its cold build with no `Generate` call must stay within the budget in `test/ColdBuild/budgets.json`.
 
+## Engine spike
+
+Open decision 6 of the next star asks whether the recorded source is our own or an adopted engine. The spike under `spikes/data-engine` compares three engines against the criteria below. The criteria were written and committed before the spike ran.
+
+The engines:
+
+- **Our own recorded source.** SplitMix64 or PCG32 written into the spike, a choice sequence of whole numbers between bounds, and a reducer that shortens the sequence and lowers its numbers, as [Seeds and replay](#seeds-and-replay) describes.
+- **[CsCheck](https://github.com/AnthonyLloyd/CsCheck)**, version 5.0.2 from nuget.org.
+- **[Hegel](https://hegel.dev/)**, the `Hegel` package, version 0.4.6 from nuget.org.
+
+Each engine drives the same generator: the builder of `SequenceGenerator` in `test/Hardening.Specs`, which makes the mock sequences of the hardening harness. The builder draws every choice from a `Random`, and the spike hands it a `Random` whose draws come from the engine. So the three engines make the same kind of value, and only the source of the numbers and the reduction differ.
+
+### The criteria
+
+| Criterion | How the spike measures it | Passes when |
+|---|---|---|
+| Replay of a choice sequence on Linux, macOS and Windows | A fixed list of seeds is run on each platform. For each seed the spike prints a hash of the numbers drawn and of the sequences built. A failing case is saved in the engine's own replay form and replayed in a new process. | The hashes are the same on every platform, and the saved case replays to the same sequence and the same mismatch. |
+| Reduction of the seeded defects in `test/Hardening.Specs` | The two faults of `ModelFault` in `ReferenceModel`: `FirstSetupWins` and `CheckConsumesSequences`. For each fault and each of 10 seeds, the engine searches up to 2,000 cases, then reduces the first failing case. The hand-written `Shrinker` with `SequenceGenerator.Reductions` is the baseline. | The engine finds each fault on every seed, and every reduced case has at most 3 ops, the bar of `A_broken_rule_in_the_model_shrinks_to_a_minimal_sequence_and_prints_its_replay_command`. The spike also reports the size of each reduced case, the runs the reduction took and its time. |
+| Native AOT publish with no trim or AOT warning | A console app for each engine draws values, finds a failure and reduces it. It is published with `PublishAot` on the .NET SDK 10.0.403. | The publish reports no warning, and the binary prints the same result as the JIT. |
+| Cost per draw | One whole number between bounds, with the draw recorded, timed over many draws in a Release build on the JIT. | A draw costs under 100 ns, so a value of 100 draws costs under 10 microseconds. |
+| Dependencies | What the engine adds to `VerificationGlue.Data`, which [depends on nothing](#generated-data). | No package dependency and no native library, or source that its licence lets us compile into the package, as CSharpAuthor's source is compiled in. |
+
+An engine that fails replay, Native AOT or dependencies cannot serve the design as it is, because seeds, stored cases and the Native AOT acceptance of Goal 2 rest on them. Reduction and cost rank the engines that remain.
+
+The spike also publishes two parts of this design under Native AOT, because [Evidence](#evidence) says they ran under the JIT only:
+
+- The `Where(t => t.Member)` chain, which reads the member's path through `[CallerArgumentExpression]`.
+- A Brotli blob of data in a `ReadOnlySpan<byte>` property, expanded on first use.
+
+Each passes when the publish reports no warning and the binary prints the same result as the JIT.
+
 ## Evidence
 
 Two spikes ran on 2026-12-09 outside the repository, on .NET SDK 10.0.403 under the JIT.
