@@ -25,17 +25,22 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Parameter_shape = new("shape", typeof(global::Shop.IShape), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing), isNullable: true);
         private static readonly GenerateMember Parameter_color = new("color", typeof(global::Shop.Color), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing));
         private static readonly GenerateMember Parameter_token = new("token", typeof(global::System.Threading.CancellationToken), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing));
+        private static readonly GenerateMember Member_Points = new("Points", typeof(global::System.Collections.Generic.List<int>), GenerateMemberKind.Property, typeof(global::Shop.Drawing));
+        private static readonly GenerateMember Member_Points_Item = new("Points", typeof(int), GenerateMemberKind.Element, typeof(global::Shop.Drawing));
+        private static readonly GenerateMember Member_Fill = new("Fill", typeof(global::Shop.Color), GenerateMemberKind.Property, typeof(global::Shop.Drawing));
         private static readonly GenerateMember Member_Width = new("Width", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Drawing));
 
         public override global::Shop.Drawing Create(GenerateContext context)
         {
-            var value = new global::Shop.Drawing(default(global::Shop.IShape?), default(global::Shop.Color), default(global::System.Threading.CancellationToken));
+            var value = new global::Shop.Drawing(default(global::Shop.IShape?), Values.Enum_Shop_Color(context.ForMember(Parameter_color)), default(global::System.Threading.CancellationToken));
             Populate(value, context);
             return value;
         }
 
         public override void Populate(global::Shop.Drawing instance, GenerateContext context)
         {
+            instance.Points = Values.List<int>(context.ForMember(Member_Points, instance), Member_Points_Item, 1, 5, static e1 => Values.Int32(e1));
+            instance.Fill = Values.Enum_Shop_Color(context.ForMember(Member_Fill, instance));
             instance.Width = Values.Int32(context.ForMember(Member_Width, instance));
         }
     }
@@ -61,6 +66,22 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        {
+            var count = context.Source.Count(min, max);
+            var list = new global::System.Collections.Generic.List<T>(count);
+            for (var index = 0; index < count; index++)
+            {
+                list.Add(make(context.ForItem(item, index)));
+            }
+
+            return list;
+        }
+
+        private static readonly global::Shop.Color[] Enum_Shop_Color_Values = { (global::Shop.Color)(0), (global::Shop.Color)(1) };
+
+        public static global::Shop.Color Enum_Shop_Color(GenerateContext context) => context.Source.Pick(Enum_Shop_Color_Values);
+
         public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
     }
 }

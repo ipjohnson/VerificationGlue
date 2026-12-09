@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using VerificationGlue.Generators.Testing;
 
 namespace VerificationGlue.Data.Generator.Specs;
@@ -345,11 +346,6 @@ public class PlanGeneratorSpecs
                     Generate.A<Locked>();
                     Generate.A<IShape>();
                     Generate.A<Animal>();
-                    Generate.A<int>();
-                    Generate.A<int?>();
-                    Generate.A<List<int>>();
-                    Generate.A<int[]>();
-                    Generate.A<Color>();
                 }
             }
             """);
@@ -454,6 +450,471 @@ public class PlanGeneratorSpecs
             """);
 
         GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void Arrays_lists_sets_and_dictionaries_get_1_to_5_items_and_the_length_attributes_change_the_count()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public sealed class Line
+            {
+                public string Sku { get; set; } = "";
+            }
+
+            public sealed class Basket(IReadOnlyList<Line> lines)
+            {
+                public IReadOnlyList<Line> Lines { get; } = lines;
+                public required string[] Codes { get; init; }
+                public int[] Numbers { get; set; } = [];
+                public List<int> Counts { get; set; } = [];
+                public IEnumerable<Guid> Ids { get; set; } = [];
+                public IList<string> Notes { get; set; } = [];
+                public ICollection<long> Totals { get; set; } = [];
+                public IReadOnlyCollection<char> Grades { get; set; } = [];
+                public HashSet<int> Tags { get; set; } = [];
+                public ISet<string> Labels { get; set; } = new HashSet<string>();
+                public IReadOnlySet<short> Small { get; set; } = new HashSet<short>();
+                public Dictionary<string, decimal> Prices { get; set; } = [];
+                public IDictionary<int, Line> ByNumber { get; set; } = new Dictionary<int, Line>();
+                public IReadOnlyDictionary<string, List<Line>?> Groups { get; set; } = new Dictionary<string, List<Line>?>();
+                public List<List<int>> Grid { get; set; } = [];
+                public List<string?> Maybe { get; set; } = [];
+                public List<int>? Optional { get; set; }
+                public int[,] Matrix { get; set; } = new int[0, 0];
+                public List<Uri> Links { get; set; } = [];
+
+                [MinLength(2)]
+                public List<int> AtLeastTwo { get; set; } = [];
+
+                [MaxLength(3)]
+                public List<int> AtMostThree { get; set; } = [];
+
+                [MinLength(7), MaxLength(9)]
+                public int[] SevenToNine { get; set; } = [];
+
+                [Length(0, 2)]
+                public List<int> UpToTwo { get; set; } = [];
+
+                [MinLength(10)]
+                public List<int> AtLeastTen { get; set; } = [];
+            }
+
+            public static class Calls
+            {
+                public static Basket Make() => Generate.A<Basket>();
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void An_enum_gets_each_distinct_declared_value_and_a_Flags_enum_also_gets_combinations()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public enum Status { Open, Paid, Shipped, Done = Shipped, Lost = -1 }
+
+            public enum Big : long { Least = long.MinValue, Most = long.MaxValue }
+
+            public enum Huge : ulong { Zero, Top = ulong.MaxValue }
+
+            public enum Empty { }
+
+            [Flags]
+            public enum Access : byte { None = 0, Read = 1, Write = 2, @class = 4 }
+
+            public sealed class Ticket(Status status)
+            {
+                public Status Status { get; } = status;
+                public Status? Previous { get; set; }
+                public Big Big { get; set; }
+                public Huge Huge { get; set; }
+                public Empty Empty { get; set; }
+                public Access Access { get; set; }
+                public DayOfWeek Day { get; set; }
+                public List<Status> History { get; set; } = [];
+                public Dictionary<Status, int> Counts { get; set; } = [];
+            }
+
+            public static class Calls
+            {
+                public static Ticket Make() => Generate.A<Ticket>();
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void A_member_whose_type_is_an_ancestor_points_back_to_it_and_other_cycles_stop_with_null_or_an_empty_collection()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public sealed class Order
+            {
+                public int Id { get; set; }
+                public List<OrderLine> Lines { get; set; } = [];
+                public Customer Customer { get; set; } = null!;
+            }
+
+            public sealed class OrderLine
+            {
+                public string Sku { get; set; } = "";
+                public Order? Order { get; set; }
+            }
+
+            public sealed class Customer(Order? first)
+            {
+                public Order? First { get; } = first;
+                public required Order Latest { get; init; }
+                public Order[] Orders { get; init; } = [];
+            }
+
+            public sealed class Category
+            {
+                public Category? Parent { get; set; }
+                public List<Category> Children { get; set; } = [];
+                public required Dictionary<string, Category> ByName { get; init; }
+            }
+
+            public struct Cell
+            {
+                public Grid? Grid { get; set; }
+            }
+
+            public sealed class Grid
+            {
+                public Cell Cell { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<Order>();
+                    Generate.A<Category>();
+                    Generate.A<Grid>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void An_interface_or_abstract_member_picks_among_its_JsonDerivedType_types_or_the_types_that_implement_it()
+    {
+        var (harness, run) = Run("""
+            using System.Text.Json.Serialization;
+
+            namespace Shop;
+
+            public interface IShape
+            {
+                double Area { get; }
+            }
+
+            public sealed class Circle : IShape
+            {
+                public double Radius { get; set; }
+                public double Area => Radius * Radius * 3.14;
+            }
+
+            public sealed record Square(double Side) : IShape
+            {
+                public double Area => Side * Side;
+            }
+
+            public abstract class ShapeBase : IShape
+            {
+                public abstract double Area { get; }
+            }
+
+            public sealed class Triangle : ShapeBase
+            {
+                public double Base { get; set; }
+                public override double Area => Base;
+            }
+
+            file sealed class Local : IShape
+            {
+                public double Area => 0;
+            }
+
+            public sealed class Generic<T> : IShape
+            {
+                public double Area => 0;
+            }
+
+            [JsonDerivedType(typeof(Dog), "dog")]
+            [JsonDerivedType(typeof(Cat), "cat")]
+            public abstract class Animal
+            {
+                public string Name { get; set; } = "";
+            }
+
+            public sealed class Dog : Animal;
+
+            public sealed class Cat : Animal;
+
+            public sealed class Bird : Animal;
+
+            public interface INothing;
+
+            public interface IMoney;
+
+            public sealed class Money : IMoney;
+
+            internal sealed class MoneyPlan : GeneratePlan<Money>
+            {
+                public override Money Create(GenerateContext context) => new();
+            }
+
+            public sealed class Drawing(IShape main)
+            {
+                public IShape Main { get; } = main;
+                public List<IShape> Shapes { get; set; } = [];
+                public Animal? Pet { get; set; }
+                public ShapeBase? Base { get; set; }
+                public INothing? Nothing { get; set; }
+                public IMoney? Money { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<Drawing>();
+                    Generate.A<IShape>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void The_types_that_implement_an_interface_are_read_from_the_assembly_that_declares_it()
+    {
+        var library = CSharpCompilation.Create(
+            "Library",
+            [CSharpSyntaxTree.ParseText("""
+                namespace Library;
+
+                public interface IClock;
+
+                public sealed class SystemClock : IClock
+                {
+                    public long Ticks { get; set; }
+                }
+
+                internal sealed class HiddenClock : IClock;
+                """)],
+            PlatformReferences.All,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var image = new MemoryStream();
+        Assert.True(library.Emit(image).Success);
+
+        var (harness, _) = Run("""
+            namespace Shop;
+
+            public sealed class FakeClock : Library.IClock;
+
+            public sealed class Timer
+            {
+                public Library.IClock Clock { get; set; } = null!;
+            }
+
+            public static class Calls
+            {
+                public static Timer Make() => Generate.A<Timer>();
+            }
+            """);
+        harness.WithReference("Library", MetadataReference.CreateFromImage(image.ToArray()));
+
+        var plans = Plans(harness.Run());
+
+        Assert.Contains("0 => Library_SystemClock_Plan.Instance.Create(context),", plans, StringComparison.Ordinal);
+        Assert.Contains("_ => Shop_FakeClock_Plan.Instance.Create(context),", plans, StringComparison.Ordinal);
+        Assert.DoesNotContain("HiddenClock", plans, StringComparison.Ordinal);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void GenerateAs_pins_the_type_that_makes_an_interface_an_abstract_class_or_a_class()
+    {
+        var (harness, run) = Run("""
+            [assembly: GenerateAs<Shop.IShape, Shop.Circle>]
+            [assembly: GenerateAs<Shop.Animal, Shop.Dog>]
+            [assembly: GenerateAs<Shop.Animal, Shop.Cat>]
+            [assembly: GenerateAs<Shop.Pet, Shop.Cat>]
+            [assembly: GenerateAs<Shop.Square, Shop.Square>]
+
+            namespace Shop;
+
+            public interface IShape;
+
+            public sealed class Circle : IShape
+            {
+                public double Radius { get; set; }
+            }
+
+            public sealed class Square : IShape;
+
+            public abstract class Animal;
+
+            public class Pet : Animal;
+
+            public sealed class Dog : Pet;
+
+            public sealed class Cat : Pet;
+
+            public sealed class Home
+            {
+                public IShape Shape { get; set; } = null!;
+                public Animal Animal { get; set; } = null!;
+                public Pet Pet { get; set; } = null!;
+                public Square Square { get; set; } = null!;
+            }
+
+            public static class Calls
+            {
+                public static Home Make() => Generate.A<Home>();
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void DoNotGenerate_leaves_a_member_alone_and_gives_a_value_the_plan_must_pass_its_default()
+    {
+        var (harness, run) = Run("""
+            [assembly: DoNotGenerate<Shop.User>(nameof(Shop.User.Orders))]
+            [assembly: DoNotGenerate<Shop.Entity>(nameof(Shop.Entity.Audit))]
+            [assembly: DoNotGenerate<Shop.Account>("owner")]
+
+            namespace Shop;
+
+            public sealed class Order
+            {
+                public int Id { get; set; }
+            }
+
+            public sealed class Log
+            {
+                public string Text { get; set; } = "";
+            }
+
+            public class Entity
+            {
+                public Log Audit { get; set; } = new();
+                public long Id { get; set; }
+            }
+
+            public sealed class User : Entity
+            {
+                public List<Order> Orders { get; set; } = [];
+                public string Name { get; set; } = "";
+
+                [DoNotGenerate]
+                public string? Secret { get; set; }
+
+                [DoNotGenerate]
+                public required string Token { get; init; }
+
+                [DoNotGenerate]
+                public int Field;
+            }
+
+            public sealed record Account([DoNotGenerate] Log Log, [property: DoNotGenerate] Order Order, User Owner, int Number);
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<User>();
+                    Generate.A<Account>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void A_call_for_a_collection_an_enum_or_a_plain_type_gets_a_plan_that_makes_the_value()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public enum Color { Red, Blue }
+
+            public sealed class Order
+            {
+                public int Id { get; set; }
+            }
+
+            public static class Calls
+            {
+                public static void Make()
+                {
+                    Generate.A<int>();
+                    Generate.A<int?>();
+                    Generate.A<string?>();
+                    Generate.A<Color>();
+                    Generate.Many<List<Order>>(2);
+                    Generate.A<Dictionary<string, int[]>>();
+                    Generate.A<object>();
+                }
+            }
+            """);
+
+        GeneratorSnapshot.Match<PlanGeneratorSpecs>(run);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
+    public void An_edit_of_GenerateAs_or_DoNotGenerate_in_another_file_writes_the_plans_again()
+    {
+        var (harness, _) = Run("""
+            [assembly: GenerateType(typeof(Shop.Home))]
+
+            namespace Shop;
+
+            public interface IShape;
+
+            public sealed class Circle : IShape;
+
+            public sealed class Square : IShape;
+
+            public sealed class Home
+            {
+                public IShape Shape { get; set; } = null!;
+                public int Rooms { get; set; }
+            }
+            """);
+        Assert.Contains("_ => Shop_Square_Plan.Instance.Create(context),", Plans(harness.Run()), StringComparison.Ordinal);
+
+        harness.WithSource("Pins.cs", "[assembly: VerificationGlue.Data.GenerateAs<Shop.IShape, Shop.Circle>]");
+        var pinned = Plans(harness.Run());
+        Assert.Contains("Create(GenerateContext context) => Shop_Circle_Plan.Instance.Create(context);", pinned, StringComparison.Ordinal);
+        Assert.Contains("Member_Rooms", pinned, StringComparison.Ordinal);
+
+        harness.WithSource("Pins.cs", "[assembly: VerificationGlue.Data.DoNotGenerate<Shop.Home>(\"Rooms\")]");
+        Assert.DoesNotContain("Member_Rooms", Plans(harness.Run()), StringComparison.Ordinal);
         Assert.Empty(harness.OutputCompilationDiagnostics());
     }
 
