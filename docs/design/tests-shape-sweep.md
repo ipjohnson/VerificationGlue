@@ -1,16 +1,16 @@
 # Registration shape sweep
 
-Status: the shape sweep step of Phase 5 in [tests.md](tests.md#phase-5-compact-registration), done. The sweep writes 32 test classes with 800 test methods, which register 2,160 tests. Each of the 800 combinations compiles with no warning under the compact shape, and registers and runs its tests as the descriptor shape does.
+Status: the shape sweep step of Phase 5 in [tests.md](tests.md#phase-5-compact-registration), done. The sweep writes 32 test classes with 800 test methods, which register 2,160 tests. Each of the 800 combinations compiles with no warning, registers its tests, and runs each test with its display name, attributes and arguments. Until the descriptor shape was removed, the sweep also compared each test with that shape, and every combination matched.
 
 ## What runs
 
 [`ShapeSweepSpecs`](../../test/VerificationGlue.Tests.Generator.Specs/ShapeSweepSpecs.cs) runs with the other specs of `test/VerificationGlue.Tests.Generator.Specs`, as [mocks-shape-sweep.md](mocks-shape-sweep.md) runs `ShapeSpecs` for mocks. It needs no package restore, because [`ShapeSweep`](../../test/VerificationGlue.Tests.Generator.Specs/ShapeSweep.cs) writes every class.
 
 1. `ShapeSweep` writes one file for each test class, and a shared file with the mocked interface, the fake, the container, the skip conditions, the user attribute and the row source.
-2. The spec compiles all the files once with each shape, with the test generator and the mock generator.
-3. In the compact compilation, each file of the test generator is compiled without its `#pragma warning disable`, and the analyzers of the test generator, `TestAnalyzer` and `NoCheckAnalyzer`, run. Every error and warning is assigned to the method or the class whose file holds it.
-4. It compares every descriptor field of each test with `DescriptorFields.Differences`, as `CompactEmitterSpecs` does.
-5. It runs each test with each shape and compares the failures and the output. Each test writes its display name, the user attributes of the test and of each parameter, and the value of each argument. A test that fails or writes nothing in both shapes fails the sweep too.
+2. The spec compiles all the files once, with the test generator and the mock generator.
+3. Each file of the test generator is compiled without its `#pragma warning disable`, and the analyzers of the test generator, `TestAnalyzer` and `NoCheckAnalyzer`, run. Every error and warning is assigned to the method or the class whose file holds it.
+4. It reads every field of each descriptor with `DescriptorFields.Of`, and a field that throws fails the combination. It counts the tests each combination registers.
+5. It runs each test. Each test writes its display name, the user attributes of the test and of each parameter, and the value of each argument. `ShapeSweep.Lines` gives what the tests of each combination must write after the display name. A test that fails, or whose line does not start with the display name of its descriptor, fails the combination.
 6. It writes one line for each combination to the test's output: the class features, the method features, the number of tests it registers and the result. CI keeps the output in the TRX report of the `Run specs` step, which the `run-report-build` artifact holds.
 
 Run it locally from the repository root:
@@ -42,11 +42,11 @@ Each method also has one of three service parameters and one of two attribute fo
 
 ## Results
 
-| Classes | Methods | Tests | Compiles with no warning | Same descriptors | Same outcomes |
+| Classes | Methods | Tests | Compiles with no warning | Registers its tests | Writes what it should |
 |---|---|---|---|---|---|
 | 32 | 800 | 2,160 | 800 | 800 | 800 |
 
-The two compilations and the 4,320 runs take about 15 seconds on one machine.
+The compilation and the 2,160 runs take about 13 seconds on one machine.
 
 ## Triage
 

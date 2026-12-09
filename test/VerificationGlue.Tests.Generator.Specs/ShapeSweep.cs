@@ -158,6 +158,35 @@ internal static class ShapeSweep
 
         """;
 
+    /// <summary>
+    /// What each test of <paramref name="method"/> in <paramref name="sweepClass"/> writes after its display name, in
+    /// any order: the notes of the test, each method parameter with its notes, and the value of each argument.
+    /// </summary>
+    public static IEnumerable<string> Lines(SweepClass sweepClass, SweepMethod method)
+    {
+        string?[] notes = [sweepClass.Features.HasFlag(ClassFeatures.ClassAttribute) ? "class" : null, method.Attributes ? "method" : null];
+        var note = method.Attributes ? "parameter" : "";
+        string?[] parameters = [method.Data == SweepData.None ? null : $"value[{note}]", method.Parameter == SweepParameter.None ? null : $"clock[{note}]"];
+        string?[] labels = sweepClass.Features.HasFlag(ClassFeatures.ClassRows) ? ["a:String", "b:String"] : [null];
+        string?[] values = method.Data switch
+        {
+            SweepData.None => [null],
+            SweepData.GenericRows => ["1:Int32", "x:String"],
+            _ => ["1:Int32", "2:Int32"],
+        };
+        var service = method.Parameter switch
+        {
+            SweepParameter.Mock => "mock",
+            SweepParameter.Fake => "fake",
+            _ => null,
+        };
+
+        return from label in labels
+               from value in values
+               select string.Join(",", notes.OfType<string>()) + " | " + string.Join(" ", parameters.OfType<string>()) + " | " +
+                   string.Join(" ", new[] { label, value, service }.OfType<string>());
+    }
+
     /// <summary>The path of the source file of <paramref name="sweepClass"/>.</summary>
     public static string Path(SweepClass sweepClass) => "/repo/Tests/" + sweepClass.Name + ".cs";
 

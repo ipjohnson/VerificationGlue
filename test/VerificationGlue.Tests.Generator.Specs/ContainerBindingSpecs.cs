@@ -266,38 +266,43 @@ public class ContainerBindingSpecs
                     if (context.Method?.Name != nameof(Run) || context.TestClass != typeof(ManualTests) ||
                         context.Container is null || TestContext.Current != context)
                     {
-                        throw new InvalidOperationException("The manual descriptor's binding or method lookup was not used.");
+                        throw new InvalidOperationException("The manual registration's binding or method lookup was not used.");
                     }
                 }
 
                 [ModuleInitializer]
                 internal static void Register() =>
-                    TestRegistry.Add(new TestDescriptor(
-                        "Shop.ManualTests.Run(VerificationGlue.Tests.TestContext)",
-                        static _ => "Run",
-                        [],
-                        typeof(ManualTests),
-                        "Shop",
-                        "ManualTests",
+                    TestRegistry.AddClass(
+                        new TestClassInfo(
+                            typeof(ManualTests),
+                            "Shop",
+                            "ManualTests",
+                            "",
+                            [
+                                new(
+                                    "Run",
+                                    "Shop.ManualTests.Run(VerificationGlue.Tests.TestContext)",
+                                    TestReturn.Void,
+                                    1,
+                                    [],
+                                    new TestSettings(container: new TestContainerBinding(static context => TestBootstrap.BuildAsync(context), supportsChildOverrides: false)),
+                                    isStatic: true),
+                            ]),
+                        new Hooks());
+
+                private sealed class Hooks : TestClassHooks
+                {
+                    public override ValueTask Invoke(int method, TestContext context, object? instance)
+                    {
+                        Run(context);
+                        return default;
+                    }
+
+                    public override System.Reflection.MethodInfo? Method(int method) => typeof(ManualTests).GetMethod(
                         "Run",
-                        "System.Void",
-                        "",
-                        1,
-                        static () => [],
-                        static () => [],
-                        [],
-                        [],
-                        null,
-                        static (context, _) =>
-                        {
-                            Run(context);
-                            return default;
-                        },
-                        method: static () => typeof(ManualTests).GetMethod(
-                            "Run",
-                            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly,
-                            new Type[] { typeof(TestContext) })!,
-                        container: new TestContainerBinding(static context => TestBootstrap.BuildAsync(context), supportsChildOverrides: false)));
+                        System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.DeclaredOnly,
+                        new Type[] { typeof(TestContext) });
+                }
             }
         }
         """;
@@ -345,7 +350,7 @@ public class ContainerBindingSpecs
     }
 
     [VerifyTest]
-    public async Task A_descriptor_binding_without_a_container_attribute_builds_a_test_container_and_its_method_lookup_is_the_method()
+    public async Task A_registered_binding_without_a_container_attribute_builds_a_test_container_and_its_method_lookup_is_the_method()
     {
         Assert.Empty(await Run(Loaded.Value, "ManualTests.Run"));
     }

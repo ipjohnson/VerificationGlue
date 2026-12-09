@@ -98,7 +98,7 @@ public class NoCheckSpecs
     }
 
     [VerifyTest]
-    public void The_descriptor_holds_the_nearest_AllowNoChecks_in_each_registration_shape()
+    public void The_descriptor_holds_the_nearest_AllowNoChecks()
     {
         const string source = """
             using VerificationGlue.Tests;
@@ -129,20 +129,17 @@ public class NoCheckSpecs
             }
             """;
 
-        foreach (var (_, properties) in GeneratorHarness.Shapes)
-        {
-            Assert.Equal(
-                [
-                    ("Shop.OrderTests.Starts()", true),
-                    ("Shop.OrderTests.Totals()", false),
-                    ("Shop.StartupTests.Reads(System.Int32)", false),
-                    ("Shop.StartupTests.Reads(System.Int32)", false),
-                    ("Shop.StartupTests.Starts()", true),
-                ],
-                Registrations.AllowNoChecks(source, properties)
-                    .Select(test => (test.Uid.Split('#')[0], test.AllowNoChecks))
-                    .OrderBy(test => test.Item1, StringComparer.Ordinal));
-        }
+        Assert.Equal(
+            [
+                ("Shop.OrderTests.Starts()", true),
+                ("Shop.OrderTests.Totals()", false),
+                ("Shop.StartupTests.Reads(System.Int32)", false),
+                ("Shop.StartupTests.Reads(System.Int32)", false),
+                ("Shop.StartupTests.Starts()", true),
+            ],
+            Registrations.AllowNoChecks(source)
+                .Select(test => (test.Uid.Split('#')[0], test.AllowNoChecks))
+                .OrderBy(test => test.Item1, StringComparer.Ordinal));
     }
 
     [VerifyTest]
@@ -165,12 +162,9 @@ public class NoCheckSpecs
             """;
         var assert = Library.Compile("xunit.assert", "namespace Xunit; public static class Assert { public static void True(bool value) { } }");
 
-        foreach (var (_, properties) in GeneratorHarness.Shapes)
-        {
-            Assert.Equal(
-                [("Shop.OrderTests.Starts()", false), ("Shop.OrderTests.Totals()", true)],
-                Registrations.AllowNoChecks(source, properties, assert).OrderBy(test => test.Uid, StringComparer.Ordinal));
-        }
+        Assert.Equal(
+            [("Shop.OrderTests.Starts()", false), ("Shop.OrderTests.Totals()", true)],
+            Registrations.AllowNoChecks(source, assert).OrderBy(test => test.Uid, StringComparer.Ordinal));
     }
 
     private static string Test(string body) => $$"""

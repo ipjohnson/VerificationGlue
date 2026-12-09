@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 namespace VerificationGlue.Tests;
 
 /// <summary>
-/// One registered test. The generator creates a descriptor for each <c>[VerifyTest]</c> method, or one
-/// for each of its <c>[Row]</c> attributes, and adds it to <see cref="TestRegistry"/> from a module initializer.
+/// One registered test. <see cref="TestRegistry"/> creates a descriptor for each <c>[VerifyTest]</c> method, or one
+/// for each of its <c>[Row]</c> attributes, from the <see cref="TestClassInfo"/> that generated code adds.
 /// A method with <c>[RowSource]</c> or an <see cref="ITestDataSource"/> attribute gets one descriptor that
 /// discovery replaces with one descriptor per row.
 /// </summary>
@@ -22,7 +22,7 @@ public sealed class TestDescriptor
     private string? _displayName;
     private MethodInfo? _methodInfo;
 
-    /// <summary>Creates a descriptor. Generated code calls this.</summary>
+    /// <summary>Creates a descriptor from the values of a <see cref="TestClassInfo"/> and its hooks.</summary>
     /// <param name="uid">
     /// The stable test ID: the containing type, the method name and the parameter types, then the typed values
     /// of the class row and of the row.
@@ -100,7 +100,7 @@ public sealed class TestDescriptor
     /// The <c>Allow</c> of the nearest <c>[AllowNoChecks]</c>, or true with none when the assembly references another
     /// check library, so the runner does not mark a test that passed with no check.
     /// </param>
-    public TestDescriptor(
+    internal TestDescriptor(
         string uid,
         Func<TestNameContext, string> formatName,
         object?[] arguments,

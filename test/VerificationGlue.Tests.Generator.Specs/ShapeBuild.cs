@@ -95,9 +95,9 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
 }
 
 /// <summary>
-/// The test sources of a <see cref="ShapeProject"/> compiled with one registration shape and loaded in a load context
-/// of their own. The context loads its own copy of every assembly this specs project carries, so the tests register
-/// in their own <c>TestRegistry</c> and run on their own runner.
+/// The test sources of a <see cref="ShapeProject"/> compiled with the generators of its build and loaded in a load
+/// context of their own. The context loads its own copy of every assembly this specs project carries, so the tests
+/// register in their own <c>TestRegistry</c> and run on their own runner.
 /// </summary>
 internal sealed class ShapeBuild
 {
@@ -127,16 +127,12 @@ internal sealed class ShapeBuild
         global using static VerificationGlue.Tests.TrackSyntax;
         """;
 
-    private ShapeBuild(string shape, AssemblyLoadContext context, Assembly tests, IReadOnlyDictionary<string, string> files)
+    private ShapeBuild(AssemblyLoadContext context, Assembly tests)
     {
-        Shape = shape;
         Context = context;
         Tests = tests;
         Runtime = context.LoadFromAssemblyName(new AssemblyName("VerificationGlue.Tests"));
-        Files = files;
     }
-
-    public string Shape { get; }
 
     /// <summary>
     /// The load context of <see cref="Tests"/>. A collectible context starts to unload when nothing references it,
@@ -150,29 +146,23 @@ internal sealed class ShapeBuild
     /// <summary>The copy of VerificationGlue.Tests that <see cref="Tests"/> runs on.</summary>
     public Assembly Runtime { get; }
 
-    /// <summary>The text of each file the test generator wrote, by hint name.</summary>
-    public IReadOnlyDictionary<string, string> Files { get; }
-
-    /// <summary>Compiles the test sources of <paramref name="project"/> with the build properties of a shape and loads them.</summary>
-    public static ShapeBuild Compile(ShapeProject project, string shape, IReadOnlyDictionary<string, string> properties)
+    /// <summary>Compiles the test sources of <paramref name="project"/> and loads them.</summary>
+    public static ShapeBuild Compile(ShapeProject project)
     {
-        var buildProperties = new Dictionary<string, string>(properties) { ["ProjectDir"] = Path.Combine(GeneratorHarness.RepositoryRoot, project.Directory) + Path.DirectorySeparatorChar };
-        var driver = GeneratorHarness.Driver(buildProperties, Generators(project.Generators))
+        var buildProperties = new Dictionary<string, string> { ["ProjectDir"] = Path.Combine(GeneratorHarness.RepositoryRoot, project.Directory) + Path.DirectorySeparatorChar };
+        GeneratorHarness.Driver(buildProperties, Generators(project.Generators))
             .RunGeneratorsAndUpdateCompilation(Input(project), out var output, out _, CancellationToken.None);
-        var files = driver.GetRunResult().Results
-            .Single(result => result.Generator.GetGeneratorType() == typeof(TestGenerator))
-            .GeneratedSources.ToDictionary(source => source.HintName, source => source.SourceText.ToString());
 
         using var stream = new MemoryStream();
         var emitted = output.Emit(stream, cancellationToken: CancellationToken.None);
         var errors = emitted.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).Take(20).ToList();
-        Assert.True(emitted.Success, $"{project} does not compile with the {shape} shape:\n" + string.Join("\n", errors));
+        Assert.True(emitted.Success, $"{project} does not compile:\n" + string.Join("\n", errors));
 
         stream.Position = 0;
-        var context = new IsolatedContext(project + " " + shape);
+        var context = new IsolatedContext(project.Directory);
         var tests = context.LoadFromStream(stream);
         RuntimeHelpers.RunModuleConstructor(tests.ManifestModule.ModuleHandle);
-        return new ShapeBuild(shape, context, tests, files);
+        return new ShapeBuild(context, tests);
     }
 
     /// <summary>The test sources of <paramref name="project"/> and its references, before the generators run.</summary>
@@ -204,28 +194,6 @@ internal sealed class ShapeBuild
         var task = (Task)Type("RowExpansion").GetMethod("ExpandAsync", Members)!.Invoke(null, [tests, CancellationToken.None])!;
         task.GetAwaiter().GetResult();
         return ((System.Collections.IEnumerable)task.GetType().GetProperty("Result")!.GetValue(task)!).Cast<object>().ToArray();
-    }
-
-    /// <summary>A <c>TestRunner</c> for <paramref name="descriptors"/>, as <see cref="Registrations.CreateRunner"/> creates one.</summary>
-    public object Runner(object[] descriptors)
-    {
-        var selected = Array.CreateInstance(Type("TestDescriptor"), descriptors.Length);
-        Array.Copy(descriptors, selected, descriptors.Length);
-        var leftRunning = Activator.CreateInstance(Type("LeftRunningTasks"), nonPublic: true)!;
-        return Activator.CreateInstance(
-            Type("TestRunner"),
-            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance,
-            null,
-            [selected, Path.GetTempPath(), leftRunning, CancellationToken.None],
-            null)!;
-    }
-
-    /// <summary>Runs <paramref name="descriptor"/> on <paramref name="runner"/> and returns its <c>TestOutcome</c>.</summary>
-    public static async Task<object> RunAsync(object runner, object descriptor)
-    {
-        var task = (Task)runner.GetType().GetMethod("RunAsync", Members)!.Invoke(runner, [descriptor])!;
-        await task;
-        return task.GetType().GetProperty("Result")!.GetValue(task)!;
     }
 
     private Type Type(string name) => Runtime.GetType("VerificationGlue.Tests." + name, throwOnError: true)!;

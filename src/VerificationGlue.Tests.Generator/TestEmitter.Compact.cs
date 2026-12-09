@@ -30,7 +30,7 @@ internal static partial class TestEmitter
         "IReadOnlyList",
         new[] { TypeDefinition.Get(TypeDefinitionEnum.InterfaceDefinition, KnownTypes.TestsNamespace, "ITestDataSource") });
 
-    public static string EmitCompact(TestClassFile file)
+    public static string Emit(TestClassFile file)
     {
         var testClass = file.Class;
         var scope = Scope(file);

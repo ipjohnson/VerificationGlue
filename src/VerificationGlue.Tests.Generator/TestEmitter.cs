@@ -8,8 +8,7 @@ using CSharpAuthor.Expressions;
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// Writes the registration file of one test class: a module initializer that adds a
-/// <c>TestDescriptor</c> per test to <c>TestRegistry</c>.
+/// Writes the registration file of each test class, and the files that the generator writes once for each assembly.
 /// </summary>
 internal static partial class TestEmitter
 {
@@ -19,44 +18,12 @@ internal static partial class TestEmitter
     private static readonly Ex Context = Ex.Id("context");
     private static readonly ITypeDefinition Object = TypeDefinition.Get(typeof(object)).MakeNullable();
     private static readonly ITypeDefinition String = TypeDefinition.Get(typeof(string));
-    private static readonly ITypeDefinition Array = TypeDefinition.Get(typeof(System.Array));
     private static readonly ITypeDefinition InvalidOperationException = TypeDefinition.Get(typeof(System.InvalidOperationException));
     private static readonly ITypeDefinition Trait =
         new GenericTypeDefinition(TypeDefinitionEnum.ClassDefinition, "System.Collections.Generic", "KeyValuePair", new[] { String, String });
     private static readonly ITypeDefinition DependencyModulesContainer = TypeDefinition.Get(KnownTypes.GeneratedNamespace, "DependencyModulesContainer");
-    private static readonly Ex NoRow = Ex.CallGeneric(Array, "Empty", new[] { Object });
 
     public static string HintName(TestClassModel testClass) => testClass.MetadataName + ".Tests.g.cs";
-
-    public static string Emit(TestClassFile file)
-    {
-        var testClass = file.Class;
-        var scope = Scope(file);
-        var source = NewFile(scope, out var addClass);
-        var type = addClass("Registration");
-        type.Modifiers = ComponentModifier.File | ComponentModifier.Static;
-        var register = AddRegister(type);
-        var classRows = testClass.HasClassRows ? testClass.ClassRows.Select(row => (RowModel?)row).ToArray() : new RowModel?[] { null };
-        foreach (var method in file.Methods)
-        {
-            foreach (var classRow in classRows)
-            {
-                var uid = method.Uid + classRow?.Segment;
-                foreach (var row in method.Rows)
-                {
-                    register.AddIndentedStatement(Descriptor(
-                        testClass, method, uid + row.Segment, Ex.NewArray(Object, row.Arguments.Select(Code).ToArray()), null, classRow, row));
-                }
-
-                if (method.IsPlain || method.ExpandsAtDiscovery)
-                {
-                    register.AddIndentedStatement(Descriptor(testClass, method, uid, NoRow, method.ExpandsAtDiscovery ? DataSources(method) : null, classRow, null));
-                }
-            }
-        }
-
-        return Write(source, ExternAliases(file, scope), scope?.Usings ?? []);
-    }
 
     /// <summary>
     /// A registration file whose classes <paramref name="addClass"/> adds to the generated namespace, or, when
@@ -200,9 +167,6 @@ internal static partial class TestEmitter
         }
     }
 
-    /// <summary>A lambda that creates the method's data sources with <see cref="DataSourcesCall"/>.</summary>
-    private static Ex DataSources(TestMethodModel method) => ExLambda.Of("test").Static().Body(DataSourcesCall(method));
-
     /// <summary>
     /// <c>TestDataSources.With(test, ...)</c>, which creates the method's data sources: a typed reader for each
     /// <c>[RowSource]</c> member, then the method's attributes that implement <c>ITestDataSource</c>.
@@ -216,138 +180,6 @@ internal static partial class TestEmitter
                 Code(source.Values),
                 Ex.Bool(source.DeterministicReplay)));
         return Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".With", new ArgumentLines([Ex.Id("test")], members.ToArray()));
-    }
-
-    private static Ex Descriptor(TestClassModel testClass, TestMethodModel method, string uid, Ex row, Ex? dataSources, RowModel? classRow, RowModel? rowModel)
-    {
-        var traits = method.Traits.Concat(classRow?.Traits ?? []).Concat(rowModel?.Traits ?? []).Distinct().ToList();
-        var skips = method.Skips.Select(SkipCondition).ToList();
-        if (rowModel?.Skip is { } rowSkip)
-        {
-            skips.Insert(0, Ex.NewTargetTyped(Ex.Str(rowSkip)));
-        }
-
-        if (classRow?.Skip is { } classSkip)
-        {
-            skips.Insert(0, Ex.NewTargetTyped(Ex.Str(classSkip)));
-        }
-
-        var arguments = new List<Ex>
-        {
-            TypeNameText(uid),
-            Lambda("context", Code(method.NameFormatter).Call("Format", Ex.InArg(Context))),
-            row,
-            Ex.TypeOf(testClass.Type),
-            Ex.Str(testClass.Namespace),
-            Ex.Str(testClass.TypeName),
-            Ex.Str(method.Name),
-            Ex.Str(method.ReturnTypeName),
-            Ex.Str(method.FilePath),
-            Ex.Int(method.Line),
-            Attributes(testClass.Attributes),
-            Attributes(method.Attributes),
-            Parameters(method.IsStatic ? [] : testClass.ConstructorParameters, isConstructor: true),
-            Parameters(method.Parameters, isConstructor: false),
-            CreateInstance(testClass, method),
-            ExLambda.Of("context", "instance").Static().Async().Block(new IndentedStatementComponent(Invoke(testClass, method))),
-        };
-
-        AddSchedule(arguments, method.Schedule);
-        if (dataSources is not null)
-        {
-            arguments.Add(Ex.Named("createDataSources", dataSources));
-        }
-
-        if (traits.Count > 0)
-        {
-            arguments.Add(Ex.Named("traits", Ex.NewArray(Trait, traits.Select(trait => Ex.New(Trait, Ex.Str(trait.Name), Ex.Str(trait.Value))).ToArray())));
-        }
-
-        if (method.MethodLookup is { } lookup)
-        {
-            arguments.Add(Ex.Named("method", Lambda(Code(lookup))));
-        }
-
-        if (method.Container is { } container)
-        {
-            arguments.Add(Ex.Named("container", ContainerBinding(container)));
-        }
-
-        if (method.TakesNoContainer)
-        {
-            arguments.Add(Ex.Named("takesNoContainer", Ex.True));
-        }
-
-        if (skips.Count > 0)
-        {
-            arguments.Add(Ex.Named("skipConditions", Ex.NewArrayMultiLine(KnownTypes.TestSkipCondition, skips.ToArray())));
-        }
-
-        if (method.IsExplicit)
-        {
-            arguments.Add(Ex.Named("isExplicit", Ex.True));
-        }
-
-        if (method.OwnProcess)
-        {
-            arguments.Add(Ex.Named("ownProcess", Ex.True));
-        }
-
-        if (method.AllowNoChecks)
-        {
-            arguments.Add(Ex.Named("allowNoChecks", Ex.True));
-        }
-
-        if (method.TimeLimit is { } limit)
-        {
-            arguments.Add(Ex.Named("timeLimit", Ex.Int(limit.Milliseconds)));
-            arguments.Add(Ex.Named("timeLimitSource", Ex.Str(limit.Source)));
-        }
-
-        if (method.Attempts is { Repeat: > 0 } repeat)
-        {
-            arguments.Add(Ex.Named("repeat", Ex.Int(repeat.Repeat)));
-        }
-        else if (method.Attempts is { } retry)
-        {
-            arguments.Add(Ex.Named("retry", Ex.Int(retry.Retry)));
-            if (retry.RetryDelay > 0)
-            {
-                arguments.Add(Ex.Named("retryDelay", Ex.Int(retry.RetryDelay)));
-            }
-        }
-
-        if (method.Leases.Count > 0)
-        {
-            arguments.Add(Ex.Named("leases", Ex.NewArray(KnownTypes.TestLease, method.Leases.Select(lease => Ex.New(KnownTypes.TestLease, TypeOf(lease.Type), Ex.Int(lease.Count))).ToArray())));
-        }
-
-        if (rowModel?.DisplayName is { } displayName)
-        {
-            arguments.Add(Ex.Named("displayName", Ex.Str(displayName)));
-        }
-
-        if (method.TypeArgumentNames.Count > 0)
-        {
-            arguments.Add(Ex.Named("methodTypeArguments", Strings(method.TypeArgumentNames)));
-        }
-
-        if (testClass.State is { Partial: null } state)
-        {
-            arguments.Add(Ex.Named("writeState", Code(ClassStateEmitter.WriteMethod(state))));
-        }
-
-        if (classRow is not null)
-        {
-            arguments.Add(Ex.Named("classArguments", Ex.NewArray(Object, classRow.Arguments.Select(Code).ToArray())));
-            arguments.Add(Ex.Named("classData", TypeNameText(classRow.Segment)));
-            if (classRow.DisplayName is { } classDisplayName)
-            {
-                arguments.Add(Ex.Named("classDisplayName", Ex.Str(classDisplayName)));
-            }
-        }
-
-        return Ex.Call(KnownTypes.TestRegistry, "Add", NewOnLines(KnownTypes.TestDescriptor, arguments.ToArray()));
     }
 
     /// <summary>
@@ -396,44 +228,6 @@ internal static partial class TestEmitter
     private static Ex Attributes(EquatableArray<AttributeModel> attributes) =>
         Lambda(Ex.Collection(attributes.Select(New).ToArray()));
 
-    private static Ex Parameters(EquatableArray<ParameterModel> parameters, bool isConstructor)
-    {
-        if (parameters.Count == 0)
-        {
-            return Ex.CallGeneric(Array, "Empty", new[] { KnownTypes.TestParameter });
-        }
-
-        return Ex.NewArrayMultiLine(KnownTypes.TestParameter, parameters.Select((parameter, position) =>
-        {
-            var arguments = new List<Ex>
-            {
-                Ex.Str(parameter.Name),
-                TypeOf(parameter.Type),
-                TypeNameText(parameter.TypeName),
-                Ex.Int(position),
-                Ex.Bool(isConstructor),
-                Attributes(parameter.Attributes),
-                parameter.IsMock ? Lambda(NewMock(parameter)) : Ex.Null,
-                parameter.ServiceKey is null ? Ex.Null : Code(parameter.ServiceKey),
-                Ex.Bool(parameter.DefaultValue is not null),
-                parameter.DefaultValue is null ? Ex.Null : Code(parameter.DefaultValue),
-            };
-
-            if (parameter.Fake is { } fake)
-            {
-                arguments.Add(Ex.Null);
-                arguments.Add(TypeOf(fake.Service));
-                arguments.Add(Lambda(NewFake(parameter, fake)));
-            }
-            else if (parameter.Construct is { } construct)
-            {
-                arguments.Add(Construct(construct));
-            }
-
-            return Ex.NewTargetTyped(arguments.ToArray());
-        }).ToArray());
-    }
-
     /// <summary><c>Mock.Of&lt;T&gt;()</c> for a <c>[Mock]</c> parameter.</summary>
     private static Ex NewMock(ParameterModel parameter) => Ex.RawAt(ExPrecedence.Primary, KnownTypes.Mock, ".Of<", parameter.Type, ">").Invoke();
 
@@ -442,13 +236,6 @@ internal static partial class TestEmitter
         fake.Error is null
             ? Ex.RawAt(ExPrecedence.Primary, "new ", parameter.Type, "()")
             : Ex.Throw(Ex.Call(KnownTypes.TestRuntime, "FakeNotCreated", Ex.Str(fake.Error)));
-
-    /// <summary>
-    /// <c>static (context, parameter) =&gt; new T(...)</c>, with each constructor argument from
-    /// <c>TestRuntime.Dependency</c>. It calls the constructor directly, so it runs under Native AOT.
-    /// </summary>
-    private static Ex Construct(ConstructModel construct) =>
-        ExLambda.Of("context", "parameter").Static().Body(NewConstructed(construct, Ex.Id("parameter")));
 
     /// <summary><c>new T(...)</c>, with each constructor argument from <c>TestRuntime.Dependency</c> for the test parameter <paramref name="parameter"/>.</summary>
     private static Ex NewConstructed(ConstructModel construct, Ex parameter)
@@ -471,30 +258,6 @@ internal static partial class TestEmitter
         return Ex.RawAt(ExPrecedence.Primary, "new ", construct.Type, new ArgumentLines([], dependencies));
     }
 
-    private static Ex CreateInstance(TestClassModel testClass, TestMethodModel method)
-    {
-        if (method.IsStatic)
-        {
-            return Ex.Null;
-        }
-
-        if (!testClass.CanConstruct)
-        {
-            return Lambda("context", Ex.Throw(Ex.Call(
-                KnownTypes.TestRuntime,
-                "NoConstructor",
-                Ex.Str(testClass.Namespace.Length == 0 ? testClass.TypeName : testClass.Namespace + "." + testClass.TypeName))));
-        }
-
-        return Lambda("context", Ex.New(testClass.Type, Arguments(testClass.ConstructorParameters, "ConstructorArgument")));
-    }
-
-    private static Ex Invoke(TestClassModel testClass, TestMethodModel method)
-    {
-        var call = CallTarget(testClass, method).Call(CallName(method), Arguments(method.Parameters, "Argument"));
-        return method.Return == ReturnKind.Void ? call : Ex.Await(call);
-    }
-
     /// <summary>
     /// The type of a static test method, or the instance cast to the type that declares the method, so a method
     /// of a derived class that hides an inherited test with <c>new</c> is not called.
@@ -508,32 +271,6 @@ internal static partial class TestEmitter
     /// <summary>The method's name, with the type arguments of a closed generic method.</summary>
     private static string CallName(TestMethodModel method) =>
         method.TypeArguments.Count == 0 ? method.Name : method.Name + "<" + string.Join(", ", method.TypeArguments) + ">";
-
-    /// <summary>The schedule as named arguments, left out when the test is in the default group with no resources.</summary>
-    private static void AddSchedule(List<Ex> arguments, ScheduleModel schedule)
-    {
-        if (schedule.IsDefault)
-        {
-            return;
-        }
-
-        arguments.Add(Ex.Named("scheduleGroup", Ex.Str(schedule.Group)));
-        arguments.Add(Ex.Named("maxParallel", Ex.Int(schedule.MaxParallel)));
-        if (schedule.Exclusive)
-        {
-            arguments.Add(Ex.Named("exclusive", Ex.True));
-        }
-
-        if (schedule.RunAfter.Count > 0)
-        {
-            arguments.Add(Ex.Named("runAfter", Strings(schedule.RunAfter)));
-        }
-
-        if (schedule.Resources.Count > 0)
-        {
-            arguments.Add(Ex.Named("resources", Strings(schedule.Resources)));
-        }
-    }
 
     private static Ex Strings(EquatableArray<string> values) =>
         Ex.NewArray(String, values.Select(Ex.Str).ToArray());

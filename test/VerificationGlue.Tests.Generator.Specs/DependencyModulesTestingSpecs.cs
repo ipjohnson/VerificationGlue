@@ -513,7 +513,6 @@ public class DependencyModulesTestingSpecs
     {
         s_input = Registrations.Assembly(
             DependencyModulesSpecs.Sources(Tests),
-            new Dictionary<string, string>(),
             [DependencyModulesSpecs.Shop.Value],
             DependencyModulesSpecs.References,
             DependencyModulesSpecs.Generators());

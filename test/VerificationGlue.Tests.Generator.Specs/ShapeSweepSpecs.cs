@@ -11,8 +11,8 @@ namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
 /// The registration shape sweep that docs/design/tests-shape-sweep.md describes. It compiles the classes of
-/// <see cref="ShapeSweep"/> with each shape, and checks that the compact shape compiles with no warning and registers
-/// and runs each test as the descriptor shape does. It writes one line for each combination it tried.
+/// <see cref="ShapeSweep"/>, and checks that the registration of each combination compiles with no warning, registers
+/// its tests, and runs each with its attributes and arguments. It writes one line for each combination it tried.
 /// </summary>
 public class ShapeSweepSpecs
 {
@@ -32,11 +32,9 @@ public class ShapeSweepSpecs
     }
 
     [VerifyTest]
-    public async Task Compiles_each_combination_with_no_warning_and_registers_and_runs_it_as_the_descriptor_shape_does()
+    public async Task Compiles_each_combination_with_no_warning_and_runs_each_test_with_its_attributes_and_arguments()
     {
-        var expected = await Build(GeneratorHarness.Shapes[0].Properties, stripPragmas: false);
-        var actual = await Build(GeneratorHarness.Shapes[1].Properties, stripPragmas: true);
-        Assert.True(expected.Errors.Count == 0, "The descriptor shape does not compile:\n" + string.Join("\n", expected.Errors));
+        var build = await Build();
 
         var problems = new Dictionary<string, List<string>>(StringComparer.Ordinal);
         void Add(string key, string problem)
@@ -49,45 +47,53 @@ public class ShapeSweepSpecs
             list.Add(problem);
         }
 
-        foreach (var (key, diagnostic) in actual.Errors.Concat(actual.Warnings))
+        foreach (var (key, diagnostic) in build.Errors.Concat(build.Warnings))
         {
             Add(key, diagnostic);
         }
 
-        var expectedDescriptors = Registrations.Descriptors(expected.Assembly!);
-        var actualDescriptors = actual.Assembly is null ? [] : Registrations.Descriptors(actual.Assembly);
-        foreach (var difference in DescriptorFields.Differences("Descriptors", expectedDescriptors, "Compact", actualDescriptors))
+        var descriptors = build.Assembly is null ? [] : Registrations.Descriptors(build.Assembly);
+        var displayNames = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var descriptor in descriptors)
         {
-            Add(KeyOfTest(difference), difference);
+            var uid = Read(descriptor, "Uid");
+            displayNames.Add(uid, Read(descriptor, "DisplayName"));
+            foreach (var (field, value) in DescriptorFields.Of(descriptor).Where(field => field.Value.StartsWith("throws ", StringComparison.Ordinal)))
+            {
+                Add(KeyOfTest(uid), $"{uid}: {field} {value}");
+            }
         }
 
-        var registered = new Dictionary<string, int>(StringComparer.Ordinal);
-        if (actual.Assembly is not null)
+        var written = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        if (build.Assembly is not null)
         {
-            var expectedTests = Registrations.LoadOutcomes(expected.Assembly!);
-            var actualTests = Registrations.LoadOutcomes(actual.Assembly);
-            foreach (var (uid, run) in actualTests)
+            foreach (var (uid, run) in Registrations.LoadOutcomes(build.Assembly))
             {
                 var key = KeyOfTest(uid);
-                registered[key] = registered.GetValueOrDefault(key) + 1;
-                if (!expectedTests.TryGetValue(uid, out var expectedRun))
-                {
-                    continue;
-                }
-
                 var outcome = await run();
-                var expectedOutcome = Outcome(await expectedRun());
-                if (expectedOutcome != Outcome(outcome))
+                var line = outcome.Output.ReplaceLineEndings("\n").TrimEnd('\n');
+                var prefix = displayNames[uid] + " | ";
+                if (outcome.Failures.Count > 0)
                 {
-                    Add(key, $"{uid}: runs with {Outcome(outcome)} in the Compact shape and {expectedOutcome} in the Descriptors shape");
+                    Add(key, $"{uid}: fails with {Outcome(outcome)}");
                 }
-                else if (outcome.Failures.Count > 0 || outcome.Output.Length == 0)
+                else if (!line.StartsWith(prefix, StringComparison.Ordinal))
                 {
-                    Add(key, $"{uid}: fails or writes nothing in both shapes: {expectedOutcome}");
+                    Add(key, $"{uid}: writes \"{line}\", which does not start with its display name \"{displayNames[uid]}\"");
+                }
+                else
+                {
+                    if (!written.TryGetValue(key, out var lines))
+                    {
+                        written.Add(key, lines = []);
+                    }
+
+                    lines.Add(line[prefix.Length..]);
                 }
             }
         }
 
+        var registered = displayNames.Keys.GroupBy(KeyOfTest, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
         var output = TestContext.Current!.Output;
         output.WriteLine("| Class features | Method | Tests | Result |");
         output.WriteLine("|---|---|---:|---|");
@@ -105,7 +111,14 @@ public class ShapeSweepSpecs
                     found.Add($"registers {tests} tests and not {wanted}");
                 }
 
-                output.WriteLine($"| {sweepClass.Describe()} | {method.Describe()} | {tests} | {(found.Count == 0 ? "compiles with no warning and matches" : string.Join("; ", found))} |");
+                var lines = written.GetValueOrDefault(key, []).Order(StringComparer.Ordinal).ToList();
+                var expected = ShapeSweep.Lines(sweepClass, method).Order(StringComparer.Ordinal).ToList();
+                if (found.Count == 0 && !lines.SequenceEqual(expected))
+                {
+                    found.Add($"writes [{string.Join("; ", lines)}] and not [{string.Join("; ", expected)}]");
+                }
+
+                output.WriteLine($"| {sweepClass.Describe()} | {method.Describe()} | {tests} | {(found.Count == 0 ? "compiles with no warning and runs as written" : string.Join("; ", found))} |");
                 if (found.Count > 0)
                 {
                     failed.Add(key + ": " + string.Join("\n    ", found));
@@ -114,46 +127,39 @@ public class ShapeSweepSpecs
         }
 
         failed.AddRange(problems.Where(problem => problem.Key == "").SelectMany(problem => problem.Value));
-        output.WriteLine($"{ShapeSweep.Classes.Sum(sweepClass => sweepClass.Methods.Count)} combinations, {registered.Values.Sum()} tests, {failed.Count} failed.");
+        output.WriteLine($"{ShapeSweep.Classes.Sum(sweepClass => sweepClass.Methods.Count)} combinations, {descriptors.Length} tests, {failed.Count} failed.");
         Assert.True(failed.Count == 0, $"{failed.Count} combinations or shared files fail. The first 40:\n" + string.Join("\n", failed.Take(40)));
-        Assert.Equal(ShapeSweep.Classes.Sum(sweepClass => sweepClass.Tests), actualDescriptors.Length);
+        Assert.Equal(ShapeSweep.Classes.Sum(sweepClass => sweepClass.Tests), descriptors.Length);
 
-        GC.KeepAlive(expected.Context);
-        GC.KeepAlive(actual.Context);
+        GC.KeepAlive(build.Context);
     }
 
     /// <summary>
-    /// The sweep compiled with the test and mock generators and the build properties in <paramref name="properties"/>,
-    /// and loaded when it compiles. With <paramref name="stripPragmas"/>, the files of the test generator are compiled
-    /// without their <c>#pragma warning disable</c>, and the analyzers of the test generator run. Each error and warning
-    /// is keyed by the combination or class it belongs to, or by an empty key.
+    /// The sweep compiled with the test and mock generators, and loaded when it compiles. The files of the test
+    /// generator are compiled without their <c>#pragma warning disable</c>, and the analyzers of the test generator run.
+    /// Each error and warning is keyed by the combination or class it belongs to, or by an empty key.
     /// </summary>
-    private static async Task<SweepBuild> Build(IReadOnlyDictionary<string, string> properties, bool stripPragmas)
+    private static async Task<SweepBuild> Build()
     {
         var input = GeneratorHarness.Compilation(
             [(SharedPath, ShapeSweep.Shared), .. ShapeSweep.Classes.Select(sweepClass => (ShapeSweep.Path(sweepClass), ShapeSweep.Source(sweepClass)))]);
-        var driver = GeneratorHarness.Driver(properties, new TestGenerator(), new MockGenerator())
+        var driver = GeneratorHarness.Driver(new TestGenerator(), new MockGenerator())
             .RunGeneratorsAndUpdateCompilation(input, out var compilation, out var generatorDiagnostics, CancellationToken.None);
 
-        if (stripPragmas)
+        var testTrees = driver.GetRunResult().Results
+            .Where(result => result.Generator.GetGeneratorType() == typeof(TestGenerator))
+            .SelectMany(result => result.GeneratedSources)
+            .Select(source => source.SyntaxTree.FilePath)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var tree in compilation.SyntaxTrees.Where(tree => testTrees.Contains(tree.FilePath)).ToList())
         {
-            var testTrees = driver.GetRunResult().Results
-                .Where(result => result.Generator.GetGeneratorType() == typeof(TestGenerator))
-                .SelectMany(result => result.GeneratedSources)
-                .Select(source => source.SyntaxTree.FilePath)
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var tree in compilation.SyntaxTrees.Where(tree => testTrees.Contains(tree.FilePath)).ToList())
-            {
-                var text = tree.GetText().ToString();
-                Assert.Contains("#pragma warning disable\n", text, StringComparison.Ordinal);
-                compilation = compilation.ReplaceSyntaxTree(tree, tree.WithChangedText(SourceText.From(text.Replace("#pragma warning disable\n", "", StringComparison.Ordinal))));
-            }
+            var text = tree.GetText().ToString();
+            Assert.Contains("#pragma warning disable\n", text, StringComparison.Ordinal);
+            compilation = compilation.ReplaceSyntaxTree(tree, tree.WithChangedText(SourceText.From(text.Replace("#pragma warning disable\n", "", StringComparison.Ordinal))));
         }
 
-        ImmutableArray<DiagnosticAnalyzer> analyzers = stripPragmas ? [new TestAnalyzer(), new NoCheckAnalyzer()] : [];
-        var diagnostics = generatorDiagnostics.AddRange(analyzers.IsEmpty
-            ? compilation.GetDiagnostics()
-            : await compilation.WithAnalyzers(analyzers).GetAllDiagnosticsAsync());
+        ImmutableArray<DiagnosticAnalyzer> analyzers = [new TestAnalyzer(), new NoCheckAnalyzer()];
+        var diagnostics = generatorDiagnostics.AddRange(await compilation.WithAnalyzers(analyzers).GetAllDiagnosticsAsync());
         var errors = new List<(string, string)>();
         var warnings = new List<(string, string)>();
         foreach (var diagnostic in diagnostics.Where(diagnostic => !diagnostic.IsSuppressed))
@@ -219,6 +225,9 @@ public class ShapeSweepSpecs
         var end = line.IndexOfAny(['(', '<'], prefix.Length);
         return end < 0 ? "" : line[prefix.Length..end];
     }
+
+    private static string Read(object descriptor, string property) =>
+        (string)descriptor.GetType().GetProperty(property, BindingFlags.Public | BindingFlags.Instance)!.GetValue(descriptor)!;
 
     private static string Describe(Diagnostic diagnostic) =>
         $"{diagnostic.Id} at {Path.GetFileName(diagnostic.Location.SourceTree?.FilePath)}:{diagnostic.Location.GetLineSpan().StartLinePosition.Line + 1}: {diagnostic.GetMessage()}";
