@@ -1,0 +1,2 @@
+[{"op":"interleave","A":{"op":"check","Site":{"Member":"Index","Target":0,"Args":[{"Kind":"Exact","Value":"1","Pred":"Even"}]},"Min":1,"Max":2147483647},"At":"BeforeCall","Await":false,"B":{"op":"setup","Site":{"Member":"Index","Target":0,"Args":[{"Kind":"Any","Pred":"Even"}]},"Response":{"Kind":"Sequence","Values":["9","8","5"],"Id":0},"Await":false}},{"op":"invoke","Site":{"Member":"Index","Target":0,"Args":[{"Kind":"Exact","Value":"3","Pred":"Even"}]}}]
+76ce6a00d4f25f2c

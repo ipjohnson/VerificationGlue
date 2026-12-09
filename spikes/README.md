@@ -185,3 +185,15 @@ It proved:
 - Writing the row values as C# and writing the data as C# object creation compiled in the same time as the UTF-8 literal, within the spread of the runs (`harness`).
 
 The compile times are not exact. Other builds loaded the machine during every run, with a load average between 44 and 132 on 11 cores. Today's registration of 1,000 tests with three rows each took 4,020 ms against 85 ms for the compact shape in one run, as wall time on all cores, and 4,938 ms against 901 ms in another, as CPU time on one thread.
+
+## `data-engine/`
+
+The engine spike of the generated data design, ipjohnson/VerificationGlue#466. It compares our own recorded source with CsCheck 5.0.2 and Hegel 0.4.6 against criteria written before it ran, which [Engine spike](../docs/design/generated-data.md#engine-spike) states. `Source` is our source and reducer, `Engines` drives the mock sequence generator of `test/Hardening.Specs` from each engine, and `Aot`, `AotCsCheck` and `AotHegel` are the Native AOT apps. `data-engine/README.md` says how to run each part, and `results/` holds the output.
+
+It proved, on macOS arm64 and in Docker on Linux arm64 and x64:
+
+- Each engine gives the same numbers, the same sequences and the same replay of a saved case on the three platforms. Windows was not run.
+- Each engine finds `ModelFault.FirstSetupWins` and `ModelFault.CheckConsumesSequences` on 10 of 10 seeds. Only the hand-written `Shrinker` reduces every case to at most 3 ops. Ours reduces 34 of 40 to at most 3 ops and the rest to 4, in about 600 runs.
+- Our source and CsCheck publish under Native AOT with no warning. Hegel reports IL2026 and IL2075 and needs its native library beside the binary.
+- A draw costs 8.5 to 9.6 ns on our source, 4.6 to 7.2 ns on CsCheck and 204 ns on Hegel.
+- The `Where(t => t.Member)` chain read through `[CallerArgumentExpression]` and a Brotli blob in a `ReadOnlySpan<byte>` publish under Native AOT with no warning, and print the same as the JIT.

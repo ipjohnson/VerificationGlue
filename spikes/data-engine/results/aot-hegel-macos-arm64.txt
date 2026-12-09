@@ -1,0 +1,30 @@
+$ dotnet publish AotHegel -c Release -o <dir>
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  AotHegel -> AotHegel/bin/Release/net10.0/osx-arm64/AotHegel.dll
+  Generating native code
+~/.nuget/packages/hegel/0.4.6/lib/net8.0/Hegel.dll : warning IL2104: Assembly 'Hegel' produced trim warnings. For more information see https://aka.ms/il2104 [AotHegel/AotHegel.csproj]
+  AotHegel -> <dir>/
+
+$ dotnet publish AotHegel -c Release -o <dir> -p:TrimmerSingleWarn=false, the warnings only
+warning IL2026: Hegel.Runner.<>c__DisplayClass24_0.<UserFrame>b__0(StackFrame): Using member 'System.Diagnostics.StackFrame.GetMethod()' which has 'RequiresUnreferencedCodeAttribute' can break functionality when trimming application code. Metadata for the method might be incomplete or removed. Consider using DiagnosticMethodInfo.Create instead.
+warning IL2075: Hegel.CallerLocation.UserType(Delegate): 'this' argument does not satisfy 'DynamicallyAccessedMemberTypes.PublicFields', 'DynamicallyAccessedMemberTypes.NonPublicFields' in call to 'System.Type.GetFields(BindingFlags)'. The return value of method 'System.Object.GetType()' does not have matching annotations. The source value must declare at least the same requirements as those declared on the target location it is assigned to.
+
+$ ls -l <dir>
+2182088 AotHegel
+96 AotHegel.dSYM
+4785392 libhegel.dylib
+
+$ <dir>/AotHegel
+macOS 27.0.1, Arm64, Hegel engine 0.53.5
+GenerateInteger through Lists.Build: [10, 10], RunStatistics { Total = 650, Valid = 476, Invalid = 0, Overrun = 146, Interesting = 28 }
+reproduce blob AXicY2UAAi5GIMEIobiw8RgABokAUw==
+Generators.Lists(Generators.Integers()): [10, 10], RunStatistics { Total = 400, Valid = 300, Invalid = 0, Overrun = 80, Interesting = 20 }
+The blob replays to [10, 10]
+
+$ dotnet run --project AotHegel -c Release
+macOS 27.0.1, Arm64, Hegel engine 0.53.5
+GenerateInteger through Lists.Build: [10, 10], RunStatistics { Total = 650, Valid = 476, Invalid = 0, Overrun = 146, Interesting = 28 }
+reproduce blob AXicY2UAAi5GIMEIobiw8RgABokAUw==
+Generators.Lists(Generators.Integers()): [10, 10], RunStatistics { Total = 400, Valid = 300, Invalid = 0, Overrun = 80, Interesting = 20 }
+The blob replays to [10, 10]

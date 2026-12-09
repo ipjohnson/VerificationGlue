@@ -1,0 +1,61 @@
+The saved cases in results/saved were written on macOS by `dotnet Engines.dll save results/saved` from a portable Debug publish of Engines.
+
+== macOS, `dotnet Engines.dll hashes 10 200` and `dotnet Engines.dll replay results/saved`
+macOS 27.0.1, Arm64, .NET 10.0.14
+FNV-1a of the numbers drawn and of the JSON of each sequence, for 200 cases of each of seeds 1 to 10.
+baseline, Shrinker: draws cbf29ce484222325 (0 numbers), sequences d2565c186d9780e1
+ours, SplitMix64: draws 298983d6c0686ebd (192,168 numbers), sequences 51ea028a37b43d6c
+ours, PCG32: draws c78035292e1619c5 (196,867 numbers), sequences 970824cbf4362d2a
+CsCheck: draws dff22ffbe254b860 (192,159 numbers), sequences 7795cfcc6837cd8f
+Hegel: draws 5bb30b366b5a5a09 (151,882 numbers), sequences d177af9cda509f35
+macOS 27.0.1, Arm64, .NET 10.0.14
+baseline, Shrinker | FirstSetupWins | sequence 6bf7ee86c9fdc105 | same sequence | fails the same way
+baseline, Shrinker | CheckConsumesSequences | sequence 76ce6a00d4f25f2c | same sequence | fails the same way
+ours, SplitMix64 | FirstSetupWins | sequence b59eabc6679a553c | same sequence | fails the same way
+ours, SplitMix64 | CheckConsumesSequences | sequence 6f8897607eccdd95 | same sequence | fails the same way
+ours, PCG32 | FirstSetupWins | sequence 1f979ea6594d9418 | same sequence | fails the same way
+ours, PCG32 | CheckConsumesSequences | sequence 30dd229c034c0609 | same sequence | fails the same way
+CsCheck, 2,000 runs | FirstSetupWins | sequence f9a28e47b2077cf0 | same sequence | fails the same way
+CsCheck, 2,000 runs | CheckConsumesSequences | sequence bcb9c228089922ae | same sequence | fails the same way
+Hegel | FirstSetupWins | sequence bf0ec9056b35ba77 | same sequence | fails the same way
+Hegel | CheckConsumesSequences | sequence 5cfd2d9f25b8d313 | same sequence | fails the same way
+
+== docker run --platform linux/arm64 mcr.microsoft.com/dotnet/runtime:10.0, the same two commands
+Ubuntu 24.04.5 LTS, Arm64, .NET 10.0.16
+FNV-1a of the numbers drawn and of the JSON of each sequence, for 200 cases of each of seeds 1 to 10.
+baseline, Shrinker: draws cbf29ce484222325 (0 numbers), sequences d2565c186d9780e1
+ours, SplitMix64: draws 298983d6c0686ebd (192,168 numbers), sequences 51ea028a37b43d6c
+ours, PCG32: draws c78035292e1619c5 (196,867 numbers), sequences 970824cbf4362d2a
+CsCheck: draws dff22ffbe254b860 (192,159 numbers), sequences 7795cfcc6837cd8f
+Hegel: draws 5bb30b366b5a5a09 (151,882 numbers), sequences d177af9cda509f35
+Ubuntu 24.04.5 LTS, Arm64, .NET 10.0.16
+baseline, Shrinker | FirstSetupWins | sequence 6bf7ee86c9fdc105 | same sequence | fails the same way
+baseline, Shrinker | CheckConsumesSequences | sequence 76ce6a00d4f25f2c | same sequence | fails the same way
+ours, SplitMix64 | FirstSetupWins | sequence b59eabc6679a553c | same sequence | fails the same way
+ours, SplitMix64 | CheckConsumesSequences | sequence 6f8897607eccdd95 | same sequence | fails the same way
+ours, PCG32 | FirstSetupWins | sequence 1f979ea6594d9418 | same sequence | fails the same way
+ours, PCG32 | CheckConsumesSequences | sequence 30dd229c034c0609 | same sequence | fails the same way
+CsCheck, 2,000 runs | FirstSetupWins | sequence f9a28e47b2077cf0 | same sequence | fails the same way
+CsCheck, 2,000 runs | CheckConsumesSequences | sequence bcb9c228089922ae | same sequence | fails the same way
+Hegel | FirstSetupWins | sequence bf0ec9056b35ba77 | same sequence | fails the same way
+Hegel | CheckConsumesSequences | sequence 5cfd2d9f25b8d313 | same sequence | fails the same way
+
+== docker run --platform linux/amd64 mcr.microsoft.com/dotnet/runtime:10.0, the same two commands
+Ubuntu 24.04.5 LTS, X64, .NET 10.0.16
+FNV-1a of the numbers drawn and of the JSON of each sequence, for 200 cases of each of seeds 1 to 10.
+baseline, Shrinker: draws cbf29ce484222325 (0 numbers), sequences d2565c186d9780e1
+ours, SplitMix64: draws 298983d6c0686ebd (192,168 numbers), sequences 51ea028a37b43d6c
+ours, PCG32: draws c78035292e1619c5 (196,867 numbers), sequences 970824cbf4362d2a
+CsCheck: draws dff22ffbe254b860 (192,159 numbers), sequences 7795cfcc6837cd8f
+Hegel: draws 5bb30b366b5a5a09 (151,882 numbers), sequences d177af9cda509f35
+Ubuntu 24.04.5 LTS, X64, .NET 10.0.16
+baseline, Shrinker | FirstSetupWins | sequence 6bf7ee86c9fdc105 | same sequence | fails the same way
+baseline, Shrinker | CheckConsumesSequences | sequence 76ce6a00d4f25f2c | same sequence | fails the same way
+ours, SplitMix64 | FirstSetupWins | sequence b59eabc6679a553c | same sequence | fails the same way
+ours, SplitMix64 | CheckConsumesSequences | sequence 6f8897607eccdd95 | same sequence | fails the same way
+ours, PCG32 | FirstSetupWins | sequence 1f979ea6594d9418 | same sequence | fails the same way
+ours, PCG32 | CheckConsumesSequences | sequence 30dd229c034c0609 | same sequence | fails the same way
+CsCheck, 2,000 runs | FirstSetupWins | sequence f9a28e47b2077cf0 | same sequence | fails the same way
+CsCheck, 2,000 runs | CheckConsumesSequences | sequence bcb9c228089922ae | same sequence | fails the same way
+Hegel | FirstSetupWins | sequence bf0ec9056b35ba77 | same sequence | fails the same way
+Hegel | CheckConsumesSequences | sequence 5cfd2d9f25b8d313 | same sequence | fails the same way

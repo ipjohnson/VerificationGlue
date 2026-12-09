@@ -1,0 +1,200 @@
+macOS 27.0.1, Arm64, .NET 10.0.14
+Each engine searches up to 2,000 cases of seeds 1 to 10 for each fault, then reduces the first failing case.
+
+engine | fault | seed | found at run | reduction runs | ops | size | JSON chars | search ms | reduction ms | replays
+baseline, Shrinker | FirstSetupWins | 1 | 395 | 25 | 3 | 3 | 412 | 589 | 106 | yes
+baseline, Shrinker | FirstSetupWins | 2 | 84 | 28 | 3 | 3 | 424 | 228 | 30 | yes
+baseline, Shrinker | FirstSetupWins | 3 | 172 | 22 | 3 | 3 | 423 | 49 | 3 | yes
+baseline, Shrinker | FirstSetupWins | 4 | 209 | 41 | 3 | 3 | 396 | 190 | 11 | yes
+baseline, Shrinker | FirstSetupWins | 5 | 121 | 26 | 3 | 3 | 419 | 186 | 13 | yes
+baseline, Shrinker | FirstSetupWins | 6 | 41 | 12 | 3 | 3 | 330 | 9 | 2 | yes
+baseline, Shrinker | FirstSetupWins | 7 | 101 | 12 | 3 | 3 | 332 | 199 | 1 | yes
+baseline, Shrinker | FirstSetupWins | 8 | 84 | 16 | 3 | 3 | 410 | 97 | 3 | yes
+baseline, Shrinker | FirstSetupWins | 9 | 119 | 23 | 3 | 3 | 314 | 58 | 17 | yes
+baseline, Shrinker | FirstSetupWins | 10 | 100 | 30 | 3 | 3 | 439 | 96 | 42 | yes
+baseline, Shrinker | CheckConsumesSequences | 1 | 95 | 12 | 2 | 4 | 460 | 47 | 2 | yes
+baseline, Shrinker | CheckConsumesSequences | 2 | 567 | 43 | 3 | 3 | 536 | 609 | 19 | yes
+baseline, Shrinker | CheckConsumesSequences | 3 | 461 | 33 | 3 | 3 | 288 | 636 | 4 | yes
+baseline, Shrinker | CheckConsumesSequences | 4 | 448 | 37 | 3 | 3 | 383 | 371 | 13 | yes
+baseline, Shrinker | CheckConsumesSequences | 5 | 492 | 33 | 3 | 3 | 275 | 326 | 4 | yes
+baseline, Shrinker | CheckConsumesSequences | 6 | 1032 | 171 | 3 | 3 | 261 | 973 | 303 | yes
+baseline, Shrinker | CheckConsumesSequences | 7 | 569 | 43 | 3 | 3 | 426 | 2985 | 10 | yes
+baseline, Shrinker | CheckConsumesSequences | 8 | 263 | 50 | 3 | 3 | 538 | 289 | 25 | yes
+baseline, Shrinker | CheckConsumesSequences | 9 | 314 | 39 | 3 | 3 | 409 | 364 | 35 | yes
+baseline, Shrinker | CheckConsumesSequences | 10 | 263 | 18 | 3 | 3 | 419 | 834 | 1 | yes
+ours, SplitMix64 | FirstSetupWins | 1 | 36 | 825 | 3 | 6 | 655 | 171 | 676 | yes
+ours, SplitMix64 | FirstSetupWins | 2 | 4 | 440 | 3 | 3 | 434 | 10 | 133 | yes
+ours, SplitMix64 | FirstSetupWins | 3 | 5 | 629 | 3 | 3 | 434 | 2 | 294 | yes
+ours, SplitMix64 | FirstSetupWins | 4 | 12 | 367 | 4 | 4 | 422 | 37 | 213 | yes
+ours, SplitMix64 | FirstSetupWins | 5 | 33 | 582 | 3 | 3 | 314 | 76 | 589 | yes
+ours, SplitMix64 | FirstSetupWins | 6 | 9 | 755 | 3 | 4 | 555 | 8 | 503 | yes
+ours, SplitMix64 | FirstSetupWins | 7 | 5 | 642 | 3 | 3 | 434 | 5 | 553 | yes
+ours, SplitMix64 | FirstSetupWins | 8 | 12 | 622 | 3 | 3 | 408 | 7 | 378 | yes
+ours, SplitMix64 | FirstSetupWins | 9 | 14 | 1013 | 3 | 5 | 588 | 105 | 1109 | yes
+ours, SplitMix64 | FirstSetupWins | 10 | 3 | 612 | 2 | 4 | 376 | 61 | 1552 | yes
+ours, SplitMix64 | CheckConsumesSequences | 1 | 151 | 2902 | 3 | 5 | 746 | 234 | 9132 | yes
+ours, SplitMix64 | CheckConsumesSequences | 2 | 40 | 1850 | 4 | 6 | 860 | 43 | 3793 | yes
+ours, SplitMix64 | CheckConsumesSequences | 3 | 33 | 720 | 3 | 3 | 520 | 14 | 222 | yes
+ours, SplitMix64 | CheckConsumesSequences | 4 | 143 | 556 | 3 | 3 | 283 | 485 | 584 | yes
+ours, SplitMix64 | CheckConsumesSequences | 5 | 50 | 511 | 3 | 3 | 283 | 260 | 1151 | yes
+ours, SplitMix64 | CheckConsumesSequences | 6 | 190 | 548 | 3 | 5 | 560 | 1115 | 1376 | yes
+ours, SplitMix64 | CheckConsumesSequences | 7 | 606 | 581 | 3 | 5 | 624 | 1902 | 1480 | yes
+ours, SplitMix64 | CheckConsumesSequences | 8 | 12 | 584 | 4 | 4 | 461 | 9 | 325 | yes
+ours, SplitMix64 | CheckConsumesSequences | 9 | 260 | 756 | 3 | 3 | 520 | 337 | 368 | yes
+ours, SplitMix64 | CheckConsumesSequences | 10 | 2 | 345 | 3 | 3 | 378 | 1 | 148 | yes
+ours, PCG32 | FirstSetupWins | 1 | 7 | 564 | 3 | 5 | 601 | 5 | 562 | yes
+ours, PCG32 | FirstSetupWins | 2 | 8 | 851 | 2 | 4 | 377 | 5 | 1287 | yes
+ours, PCG32 | FirstSetupWins | 3 | 2 | 748 | 3 | 3 | 532 | 1 | 1158 | yes
+ours, PCG32 | FirstSetupWins | 4 | 17 | 627 | 2 | 5 | 604 | 66 | 1826 | yes
+ours, PCG32 | FirstSetupWins | 5 | 3 | 772 | 3 | 3 | 409 | 49 | 378 | yes
+ours, PCG32 | FirstSetupWins | 6 | 18 | 386 | 3 | 3 | 448 | 14 | 260 | yes
+ours, PCG32 | FirstSetupWins | 7 | 5 | 576 | 3 | 3 | 246 | 1 | 97 | yes
+ours, PCG32 | FirstSetupWins | 8 | 18 | 751 | 3 | 3 | 519 | 48 | 1273 | yes
+ours, PCG32 | FirstSetupWins | 9 | 13 | 513 | 3 | 5 | 575 | 50 | 510 | yes
+ours, PCG32 | FirstSetupWins | 10 | 23 | 586 | 3 | 3 | 246 | 89 | 309 | yes
+ours, PCG32 | CheckConsumesSequences | 1 | 99 | 664 | 2 | 4 | 392 | 322 | 410 | yes
+ours, PCG32 | CheckConsumesSequences | 2 | 78 | 600 | 3 | 3 | 295 | 186 | 114 | yes
+ours, PCG32 | CheckConsumesSequences | 3 | 28 | 754 | 3 | 7 | 780 | 7 | 491 | yes
+ours, PCG32 | CheckConsumesSequences | 4 | 44 | 437 | 3 | 5 | 618 | 22 | 184 | yes
+ours, PCG32 | CheckConsumesSequences | 5 | 187 | 524 | 2 | 4 | 470 | 146 | 444 | yes
+ours, PCG32 | CheckConsumesSequences | 6 | 18 | 1414 | 4 | 4 | 510 | 63 | 1225 | yes
+ours, PCG32 | CheckConsumesSequences | 7 | 86 | 604 | 4 | 4 | 350 | 49 | 84 | yes
+ours, PCG32 | CheckConsumesSequences | 8 | 121 | 355 | 3 | 3 | 492 | 68 | 23 | yes
+ours, PCG32 | CheckConsumesSequences | 9 | 158 | 357 | 3 | 3 | 535 | 170 | 79 | yes
+ours, PCG32 | CheckConsumesSequences | 10 | 88 | 509 | 4 | 4 | 541 | 74 | 140 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 1 | 1 | 918 | 4 | 4 | 491 | 3 | 368 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 2 | 5 | 797 | 7 | 7 | 669 | 2 | 273 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 3 | 6 | 782 | 6 | 6 | 679 | 2 | 614 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 4 | 2 | 808 | 6 | 6 | 855 | 4 | 397 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 5 | 1 | 889 | 7 | 7 | 585 | 0 | 614 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 6 | 2 | 718 | 3 | 5 | 512 | 2 | 219 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 7 | 7 | 1051 | 5 | 7 | 784 | 2 | 593 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 8 | 6 | 767 | 5 | 5 | 572 | 8 | 443 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 9 | 5 | 846 | 6 | 6 | 708 | 8 | 433 | yes
+CsCheck, 2,000 runs | FirstSetupWins | 10 | 37 | 788 | 3 | 3 | 514 | 39 | 770 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 1 | 109 | 1161 | 7 | 12 | 1574 | 322 | 1120 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 2 | 364 | 957 | 8 | 10 | 1302 | 245 | 1811 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 3 | 395 | 892 | 9 | 11 | 1103 | 849 | 1271 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 4 | 122 | 1509 | 19 | 25 | 2936 | 115 | 2879 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 5 | 284 | 985 | 8 | 10 | 959 | 313 | 760 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 6 | 26 | 991 | 4 | 6 | 630 | 18 | 440 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 7 | 170 | 1041 | 9 | 9 | 1162 | 360 | 800 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 8 | 90 | 1376 | 13 | 17 | 1933 | 90 | 830 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 9 | 250 | 1138 | 13 | 13 | 1304 | 275 | 586 | yes
+CsCheck, 2,000 runs | CheckConsumesSequences | 10 | 251 | 1318 | 9 | 13 | 1426 | 334 | 846 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 1 | 4 | 5552 | 3 | 3 | 415 | 3 | 1997 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 2 | 26 | 5773 | 4 | 4 | 355 | 23 | 1590 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 3 | 23 | 5672 | 4 | 4 | 334 | 14 | 3072 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 4 | 15 | 5416 | 4 | 4 | 373 | 14 | 2200 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 5 | 4 | 5881 | 4 | 4 | 440 | 67 | 3367 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 6 | 4 | 6627 | 3 | 3 | 439 | 1 | 2270 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 7 | 16 | 6223 | 2 | 4 | 473 | 8 | 2731 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 8 | 3 | 4909 | 3 | 3 | 461 | 0 | 3223 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 9 | 7 | 5916 | 2 | 4 | 375 | 1 | 4108 | yes
+CsCheck, 20,000 runs | FirstSetupWins | 10 | 2 | 6229 | 3 | 3 | 241 | 0 | 5218 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 1 | 167 | 7916 | 1 | 4 | 389 | 161 | 10154 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 2 | 26 | 6133 | 4 | 4 | 502 | 12 | 6637 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 3 | 256 | 7432 | 4 | 4 | 328 | 647 | 8421 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 4 | 221 | 8922 | 6 | 6 | 545 | 383 | 18555 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 5 | 40 | 7058 | 6 | 6 | 650 | 18 | 9971 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 6 | 155 | 5316 | 4 | 4 | 426 | 332 | 2882 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 7 | 64 | 6595 | 4 | 4 | 428 | 44 | 3748 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 8 | 46 | 6833 | 3 | 3 | 290 | 188 | 6397 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 9 | 21 | 7485 | 3 | 3 | 275 | 127 | 3625 | yes
+CsCheck, 20,000 runs | CheckConsumesSequences | 10 | 48 | 8146 | 5 | 5 | 502 | 113 | 4473 | yes
+Hegel | FirstSetupWins | 1 | 17 | 9502 | 3 | 3 | 313 | 169 | 5792 | yes
+Hegel | FirstSetupWins | 2 | 16 | 5371 | 3 | 3 | 436 | 113 | 4995 | yes
+Hegel | FirstSetupWins | 3 | 9 | 6161 | 3 | 3 | 436 | 8 | 3424 | yes
+Hegel | FirstSetupWins | 4 | 4 | 18025 | 3 | 7 | 755 | 10 | 10421 | yes
+Hegel | FirstSetupWins | 5 | 5 | 7518 | 3 | 5 | 610 | 34 | 4749 | yes
+Hegel | FirstSetupWins | 6 | 2 | 14424 | 3 | 3 | 311 | 3 | 8433 | yes
+Hegel | FirstSetupWins | 7 | 12 | 6503 | 3 | 3 | 246 | 6 | 2706 | yes
+Hegel | FirstSetupWins | 8 | 104 | 11322 | 3 | 7 | 826 | 247 | 10819 | yes
+Hegel | FirstSetupWins | 9 | 55 | 5764 | 4 | 8 | 1092 | 23 | 9185 | yes
+Hegel | FirstSetupWins | 10 | 6 | 4955 | 3 | 5 | 603 | 3 | 4835 | yes
+Hegel | CheckConsumesSequences | 1 | 599 | 9220 | 4 | 4 | 445 | 545 | 7347 | yes
+Hegel | CheckConsumesSequences | 2 | 64 | 10430 | 3 | 5 | 519 | 216 | 7038 | yes
+Hegel | CheckConsumesSequences | 3 | 284 | 17261 | 24 | 26 | 2946 | 911 | 25551 | yes
+Hegel | CheckConsumesSequences | 4 | 123 | 50335 | 24 | 24 | 2487 | 169 | 11088 | yes
+Hegel | CheckConsumesSequences | 5 | 117 | 9473 | 3 | 5 | 670 | 23 | 1354 | yes
+Hegel | CheckConsumesSequences | 6 | 564 | 4150 | 3 | 3 | 406 | 419 | 743 | yes
+Hegel | CheckConsumesSequences | 7 | 16 | 11981 | 3 | 3 | 283 | 63 | 6662 | yes
+Hegel | CheckConsumesSequences | 8 | 811 | 8436 | 4 | 4 | 522 | 700 | 4389 | yes
+Hegel | CheckConsumesSequences | 9 | 95 | 5130 | 3 | 3 | 382 | 161 | 1391 | yes
+Hegel | CheckConsumesSequences | 10 | 535 | 9763 | 4 | 6 | 882 | 465 | 6151 | yes
+
+engine | fault | found | ops, median and max | at most 3 ops | reduction runs, median | reduction ms, median | search runs, median
+baseline, Shrinker | FirstSetupWins | 10 of 10 | 3, 3 | 10 of 10 | 25 | 13 | 119
+baseline, Shrinker | CheckConsumesSequences | 10 of 10 | 3, 3 | 10 of 10 | 39 | 13 | 461
+ours, SplitMix64 | FirstSetupWins | 10 of 10 | 3, 4 | 9 of 10 | 629 | 553 | 12
+ours, SplitMix64 | CheckConsumesSequences | 10 of 10 | 3, 4 | 8 of 10 | 584 | 1151 | 143
+ours, PCG32 | FirstSetupWins | 10 of 10 | 3, 3 | 10 of 10 | 627 | 561 | 13
+ours, PCG32 | CheckConsumesSequences | 10 of 10 | 3, 4 | 7 of 10 | 600 | 183 | 88
+CsCheck, 2,000 runs | FirstSetupWins | 10 of 10 | 6, 7 | 2 of 10 | 808 | 442 | 5
+CsCheck, 2,000 runs | CheckConsumesSequences | 10 of 10 | 9, 19 | 0 of 10 | 1138 | 845 | 250
+CsCheck, 20,000 runs | FirstSetupWins | 10 of 10 | 3, 4 | 6 of 10 | 5881 | 3071 | 7
+CsCheck, 20,000 runs | CheckConsumesSequences | 10 of 10 | 4, 6 | 3 of 10 | 7432 | 6637 | 64
+Hegel | FirstSetupWins | 10 of 10 | 3, 4 | 9 of 10 | 7518 | 5791 | 12
+Hegel | CheckConsumesSequences | 10 of 10 | 4, 24 | 5 of 10 | 9763 | 6661 | 284
+
+baseline, Shrinker, FirstSetupWins, seed 1, reduced to:
+   0: root0.LoadAsync(1).Returns(9);
+   1: root0.LoadAsync(Any).Setup().Returns(cancelled);
+   2: root0.LoadAsync(1);
+
+baseline, Shrinker, CheckConsumesSequences, seed 1, reduced to:
+   0: { Received root0[1]; } with { root0[Any].Returns(9, 8, 5); } in another flow before the mock call, blocking;
+   1: root0[3];
+
+ours, SplitMix64, FirstSetupWins, seed 1, reduced to:
+   0: { root0.Get(0).Returns(factory); } with { root1.Get(0, 0); } in another flow before Returns, awaited;
+   1: await Task.Run(() => { root0.Get(Any).Returns(await 5); });
+   2: root0.Get(0);
+
+ours, SplitMix64, CheckConsumesSequences, seed 1, reduced to:
+   0: root0.Get(0, 0).Returns(await 6, 5, 5);
+   1: { Received root0.Get(0, 0); } with { root1.Get(0, 0); } in another flow before the mock call, blocking;
+   2: root0.Get(0, 0);
+
+ours, PCG32, FirstSetupWins, seed 1, reduced to:
+   0: { root0.Get(3).Returns(factory); } with { root0.Get(3); } in another flow before Returns, awaited;
+   1: root0.Get(3).Throws(r1);
+   2: root0.Get(3);
+
+ours, PCG32, CheckConsumesSequences, seed 1, reduced to:
+   0: root0.Name(Any).Returns(await y, null);
+   1: await Task.Run(() => { Received root0.Name(null); root0.Name(null); });
+
+CsCheck, 2,000 runs, FirstSetupWins, seed 1, reduced to:
+   0: root0.Count.Setup().Does(c1).Returns(8);
+   1: root0.Echo<string>(null).Returns(await factory);
+   2: root0.Count.Returns(factory);
+   3: root0.Count;
+
+CsCheck, 2,000 runs, CheckConsumesSequences, seed 1, reduced to:
+   0: await Task.Run(() => { root0.Get(1, 1); root1.Get(2, Any).Returns(await 8); DidNotReceive root1.Get(2, Any); });
+   1: { root0.Get(3, Any).Returns(7, 6); } with { root1.TryGet(Any, Any).Returns(true); } in another flow before Returns, blocking;
+   2: DidNotReceive root0.Get(1, 1);
+   3: Calls root1.TryGet(Any, Any);
+   4: When(root1.Swap(Any)).Do(c1(writes));
+   5: root0.Get(3, 2);
+   6: ReceivedCalls(root0);
+
+CsCheck, 20,000 runs, FirstSetupWins, seed 1, reduced to:
+   0: root0.Name(Is(NullOrEmpty)).Setup().Returns(y, null, null);
+   1: root0.Name(Any).Returns(await factory);
+   2: root0.Name();
+
+CsCheck, 20,000 runs, CheckConsumesSequences, seed 1, reduced to:
+   0: await Task.Run(() => { root0.Name(Is(null)).Returns(y, x); DidNotReceive root0.Name(Is(null)); root0.Name(null); });
+
+Hegel, FirstSetupWins, seed 1, reduced to:
+   0: root1.Count.Returns(await 5);
+   1: root1.Count.Returns(await factory);
+   2: root1.Count;
+
+Hegel, CheckConsumesSequences, seed 1, reduced to:
+   0: root1.Count;
+   1: root1.Echo<string>(Is(NullOrEmpty)).Setup().Returns(null, y);
+   2: Received root1.Echo<string>(null);
+   3: root1.Echo<string>(null);
