@@ -3,6 +3,8 @@
     <File Path="src/Shared.Generator/Shared.Generator.projitems" />
     <File Path="src/Shared.Generator/GeneratorVersion.cs" />
     <Project Path="src/VerificationGlue.CodeFixes/VerificationGlue.CodeFixes.csproj" />
+    <Project Path="src/VerificationGlue.Data.Generator/VerificationGlue.Data.Generator.csproj" />
+    <Project Path="src/VerificationGlue.Data/VerificationGlue.Data.csproj" />
     <Project Path="src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <Project Path="src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
     <Project Path="src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" />
@@ -95,6 +97,8 @@
     <Project Path="test/NSubstituteComparison.NSubstitute/NSubstituteComparison.NSubstitute.csproj" />
     <Project Path="test/NSubstituteComparison.Specs/NSubstituteComparison.Specs.csproj" />
     <Project Path="test/Shared.Generator.Specs/Shared.Generator.Specs.csproj" />
+    <Project Path="test/VerificationGlue.Data.Generator.Specs/VerificationGlue.Data.Generator.Specs.csproj" />
+    <Project Path="test/VerificationGlue.Data.Specs/VerificationGlue.Data.Specs.csproj" />
     <Project Path="test/VerificationGlue.Generator.Specs/VerificationGlue.Generator.Specs.csproj" />
     <Project Path="test/VerificationGlue.Mocks.Generator.Specs/VerificationGlue.Mocks.Generator.Specs.csproj" />
     <Project Path="test/VerificationGlue.Mocks.Specs/VerificationGlue.Mocks.Specs.csproj" />

@@ -1,6 +1,6 @@
 name: Release
 
-# Packs the seven packages, checks them with eng/pack-and-consume.sh, and pushes them to nuget.org.
+# Packs the eight packages, checks them with eng/pack-and-consume.sh, and pushes them to nuget.org.
 # docs/releasing.md has the steps.
 on:
   push:
@@ -77,7 +77,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           mkdir -p artifacts/release
-          for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing; do
+          for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing; do
             for extension in nupkg snupkg; do
               cp "artifacts/pack-and-consume/feed/$package.$VERSION.$extension" artifacts/release/ \
                 || { echo "::error::No $package $VERSION .$extension"; exit 1; }
@@ -105,7 +105,7 @@ jobs:
           NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing; do
+          for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing; do
             dotnet nuget push "artifacts/release/$package.$VERSION.nupkg" \
               --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
           done
