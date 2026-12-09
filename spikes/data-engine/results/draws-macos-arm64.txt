@@ -1,0 +1,8 @@
+macOS 27.0.1, Arm64, .NET 10.0.14
+Nanoseconds for one whole number from 0 to 99, median of 5 runs of 10,000,000 draws, Release, JIT.
+ours, SplitMix64, recorded: 9.6 ns
+ours, PCG32, recorded: 8.5 ns
+CsCheck, PCG.Next(100): 4.6 ns
+CsCheck, Gen.Int[0, 99]: 7.2 ns
+System.Random.Next(100), for scale: 7.2 ns
+Hegel, TestCase.GenerateInteger(0, 99), 2,000 cases of 100 draws: 203.7 ns

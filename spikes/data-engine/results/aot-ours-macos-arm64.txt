@@ -1,0 +1,55 @@
+$ dotnet publish Aot -c Release -o <dir>
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Source -> Source/bin/Release/net10.0/Source.dll
+  Aot -> Aot/bin/Release/net10.0/osx-arm64/Aot.dll
+  Generating native code
+  Aot -> <dir>/
+
+$ <dir>/Aot
+macOS 27.0.1, Arm64
+
+== The Where chain
+Total 30, Email vip@example.com, Lines[0].Price 7.49, 1 lines, FirstName Mia
+path Total
+path Customer.Email
+path Lines[0].Price
+path Customer.FirstName
+ArgumentException: The selector t => t.Lines.Count() is not a member path. (Parameter 'text')
+The same seed gives FirstName Mia and Sku OL-99990
+
+== The Brotli blob
+13,630 bytes expand to 31,174 bytes and 2,950 words, from A to zygote, hash 7b15cc6b613a35bc
+The first use took 438 microseconds, and a second expansion 353.
+
+== Our recorded source
+SplitMix64: the draws of seeds 1 to 1,000 hash to b909c1933472703c
+SplitMix64: seed 89 fails, and 80 runs reduce it to [10, 10], choices 1,10,1,10,0
+PCG32: the draws of seeds 1 to 1,000 hash to 5285e552fdb2627e
+PCG32: seed 131 fails, and 83 runs reduce it to [10, 10], choices 1,10,1,10,0
+
+All checks passed.
+
+$ dotnet run --project Aot -c Release
+macOS 27.0.1, Arm64
+
+== The Where chain
+Total 30, Email vip@example.com, Lines[0].Price 7.49, 1 lines, FirstName Mia
+path Total
+path Customer.Email
+path Lines[0].Price
+path Customer.FirstName
+ArgumentException: The selector t => t.Lines.Count() is not a member path. (Parameter 'text')
+The same seed gives FirstName Mia and Sku OL-99990
+
+== The Brotli blob
+13,630 bytes expand to 31,174 bytes and 2,950 words, from A to zygote, hash 7b15cc6b613a35bc
+The first use took 2665 microseconds, and a second expansion 348.
+
+== Our recorded source
+SplitMix64: the draws of seeds 1 to 1,000 hash to b909c1933472703c
+SplitMix64: seed 89 fails, and 80 runs reduce it to [10, 10], choices 1,10,1,10,0
+PCG32: the draws of seeds 1 to 1,000 hash to 5285e552fdb2627e
+PCG32: seed 131 fails, and 83 runs reduce it to [10, 10], choices 1,10,1,10,0
+
+All checks passed.

@@ -1,0 +1,2 @@
+[{"op":"setup","Site":{"Member":"Load","Target":0,"Args":[{"Kind":"Exact","Value":"1","Pred":"Even"}]},"Response":{"Kind":"Value","Values":["9"],"Id":0},"Await":false},{"op":"typed","Site":{"Member":"Load","Target":0,"Args":[{"Kind":"Any","Pred":"Even"}]},"Response":{"Kind":"Cancelled","Values":[],"Id":0}},{"op":"invoke","Site":{"Member":"Load","Target":0,"Args":[{"Kind":"Exact","Value":"1","Pred":"Even"}]}}]
+6bf7ee86c9fdc105

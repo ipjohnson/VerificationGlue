@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Runs each engine on the mock sequence generator of test/Hardening.Specs. The builder of
+    SequenceGenerator is private, so the spike creates it by reflection and runs on the JIT only.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>DataEngine</RootNamespace>
+    <!-- The referenced test project brings Microsoft.Testing.Platform, which would write a second entry point. -->
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CsCheck" Version="5.0.2" />
+    <PackageReference Include="Hegel" Version="0.4.6" />
+    <ProjectReference Include="../Source/Source.csproj" />
+    <ProjectReference Include="../../../test/Hardening.Specs/Hardening.Specs.csproj" />
+  </ItemGroup>
+</Project>

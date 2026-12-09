@@ -1,0 +1,18 @@
+$ dotnet publish AotCsCheck -c Release -o <dir>
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  AotCsCheck -> AotCsCheck/bin/Release/net10.0/osx-arm64/AotCsCheck.dll
+  Generating native code
+  AotCsCheck -> <dir>/
+
+$ <dir>/AotCsCheck
+macOS 27.0.1, Arm64
+PCG through Lists.Build: [57, 57], seed eplAIfhIalI1
+Gen.Int[0, 999].List[0, 8]: [321, 321], seed dVBmNhWfD7k1
+The seed eplAIfhIalI1 replays to [57, 57]
+
+$ dotnet run --project AotCsCheck -c Release
+macOS 27.0.1, Arm64
+PCG through Lists.Build: [909, 389, 389], seed 0_kBpUEvJTd1
+Gen.Int[0, 999].List[0, 8]: [114, 437, 437], seed 31c4BOXDJJn1
+The seed 0_kBpUEvJTd1 replays to [909, 389, 389]

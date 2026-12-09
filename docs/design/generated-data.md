@@ -311,7 +311,7 @@ public sealed class Member<T, TValue>
 }
 ```
 
-The compiler checks the lambda: the member exists and `Is` takes its type. The runtime never calls the lambda. It reads the member's path from the text that `[CallerArgumentExpression]` gives: `t => t.Customer.Email` becomes `Customer.Email`, and `t => t.Lines[0].Price` becomes `Lines[0].Price`. The plan applies each override by path before it constructs the object, so a constructor parameter or an `init` member can be overridden. No expression tree is built, no reflection runs, and no code is generated for the call. A spike on .NET SDK 10.0.403 under the JIT read all three paths and built the object, including the constructor-only `Total` (see [Evidence](#evidence)).
+The compiler checks the lambda: the member exists and `Is` takes its type. The runtime never calls the lambda. It reads the member's path from the text that `[CallerArgumentExpression]` gives: `t => t.Customer.Email` becomes `Customer.Email`, and `t => t.Lines[0].Price` becomes `Lines[0].Price`. The plan applies each override by path before it constructs the object, so a constructor parameter or an `init` member can be overridden. No expression tree is built, no reflection runs, and no code is generated for the call. A spike on .NET SDK 10.0.403 read all three paths and built the object, including the constructor-only `Total`, under the JIT and under Native AOT with no warning (see [Evidence](#evidence)).
 
 - A selector that is not a member path, such as a cast or a method call, is a build error from an analyzer. At run time the same selector throws `ArgumentException` with its text.
 - `Is` fixes the value, so Goal 2 never varies or reduces that member. `IsOneOf` and `Between` narrow the draw instead, so the member still varies.
@@ -1005,12 +1005,67 @@ The spike also publishes two parts of this design under Native AOT, because [Evi
 
 Each passes when the publish reports no warning and the binary prints the same result as the JIT.
 
+### Results
+
+The spike ran on 2026-12-09 on macOS arm64 with the .NET SDK 10.0.403, and in Docker on Linux arm64 and Linux x64. It did not run on Windows. `spikes/data-engine/results` holds the output of each run.
+
+| Criterion | Our source | CsCheck 5.0.2 | Hegel 0.4.6 |
+|---|---|---|---|
+| Replay | Passes on the three platforms run | Passes on the three platforms run | Passes on the three platforms run |
+| Reduction | Fails the bar: 34 of 40 reduced cases have at most 3 ops, and the rest have 4 | Fails the bar: 2 of 20 at 2,000 runs, 9 of 20 at 20,000 | Fails the bar: 14 of 20, and 2 cases stay at 24 ops |
+| Native AOT | Passes: no warning, a 2.5 MB binary | Passes: no warning, a 2.8 MB binary | Fails: IL2104, which is IL2026 and IL2075 in `Property.Run` |
+| Cost per draw | Passes: 9.6 ns with SplitMix64, 8.5 ns with PCG32 | Passes: 4.6 ns for `PCG.Next`, 7.2 ns for `Gen.Int[0, 99]` | Fails: 204 ns |
+| Dependencies | Passes: none, 313 lines of source | Passes only with its source compiled in: one package with no dependency of its own, a 600 KB DLL, under Apache-2.0, which allows that | Fails: a 297 KB DLL and a native `libhegel` of 4.1 to 5.5 MB for each of five platforms, under MIT, in beta |
+
+**Replay.** For 200 cases of each of 10 seeds, each engine printed the same hash of its numbers and of its sequences on macOS arm64, Linux arm64 and Linux x64. A reduced case of each engine and fault, saved on macOS in the engine's own form, replayed to the same sequence and the same mismatch in a new process on all three. The forms differ. Ours is the choice sequence, CsCheck's is the seed of one case, and Hegel's is a blob that its engine reads. The saved cases are in `spikes/data-engine/results/saved`, so a Windows machine can run the last part of this criterion with `Engines replay results/saved`.
+
+**Reduction.** Each engine found both faults on all 10 seeds, and every one of the 120 reduced cases replayed to the same failure.
+
+| Engine | Fault | Reduced ops, median and max | At most 3 ops | Runs to reduce, median |
+|---|---|---|---|---|
+| Baseline, `Shrinker` | `FirstSetupWins` | 3, 3 | 10 of 10 | 25 |
+| Baseline, `Shrinker` | `CheckConsumesSequences` | 3, 3 | 10 of 10 | 39 |
+| Ours, SplitMix64 | `FirstSetupWins` | 3, 4 | 9 of 10 | 629 |
+| Ours, SplitMix64 | `CheckConsumesSequences` | 3, 4 | 8 of 10 | 584 |
+| Ours, PCG32 | `FirstSetupWins` | 3, 3 | 10 of 10 | 627 |
+| Ours, PCG32 | `CheckConsumesSequences` | 3, 4 | 7 of 10 | 600 |
+| CsCheck, 2,000 runs | `FirstSetupWins` | 6, 7 | 2 of 10 | 808 |
+| CsCheck, 2,000 runs | `CheckConsumesSequences` | 9, 19 | 0 of 10 | 1,138 |
+| CsCheck, 20,000 runs | `FirstSetupWins` | 3, 4 | 6 of 10 | 5,881 |
+| CsCheck, 20,000 runs | `CheckConsumesSequences` | 4, 6 | 3 of 10 | 7,432 |
+| Hegel | `FirstSetupWins` | 3, 4 | 9 of 10 | 7,518 |
+| Hegel | `CheckConsumesSequences` | 4, 24 | 5 of 10 | 9,763 |
+
+- The baseline is the only one that meets the bar, because `SequenceGenerator.Reductions` knows the ops: it drops an op, runs a group's statements one after another, and drops a statement inside a group. A reducer of choice sequences sees only numbers and the spans that the generator marks. The builder of the hardening harness is private, so the spike marks one span for each top-level op and none inside it. A generated plan can mark a span for each member and each element, which gives the reducer the nesting that the baseline uses.
+- Our reducer took a median of about 600 runs, against 7,518 and 9,763 for Hegel. It deletes spans, deletes blocks of numbers, sets blocks to 0, lowers each number, and lowers equal numbers together, which is a subset of the passes of Hypothesis.
+- CsCheck shrinks by drawing new random cases and keeping a failing one that is smaller. Its result depends on the budget, and the search is not repeatable from a seed of the run. On the list property of the Native AOT apps, two equal numbers of at least 10, it stopped at pairs such as `[833, 833]` in 10,000 runs. Our reducer reached `[10, 10]` in 80 runs, and Hegel reached `[10, 10]`.
+- Hegel reduced `CheckConsumesSequences` on seeds 3 and 4 to 24 ops after 17,261 and 50,335 runs. A second run gave the same cases, Hegel marked neither as nondeterministic or added a caveat, and its blob replays to the same 24 ops. So 24 ops is the minimum Hegel reports for those seeds. The spike did not find why its reducer stopped there.
+
+**Native AOT.** CsCheck and our source published with no warning, and each binary found and reduced the list property. Hegel's publish reported IL2104. With single warnings shown, they are IL2026 for `StackFrame.GetMethod()` in `Hegel.Runner` and IL2075 for `Type.GetFields` in `Hegel.CallerLocation.UserType`, both reached from `Property.Run`. The Hegel binary still ran and printed the same output as the JIT, and `libhegel.dylib` of 4.8 MB had to sit beside it.
+
+**Cost per draw.** One number from 0 to 99, as the median of 5 runs of 10,000,000 draws on the JIT. `System.Random.Next(100)` took 7.2 ns for scale. Each Hegel draw is a call into `libhegel`, measured as 2,000 cases of 100 draws.
+
+### Recommendation for open decision 6
+
+Recommended: our own recorded source, with SplitMix64. The owner decides open decision 6 when this page is reviewed, and `docs/next-star.md` records the decision then.
+
+- It passes replay on the platforms run, Native AOT, cost and dependencies. CsCheck passes the same four if its source is compiled in, and Hegel fails three.
+- Its replay form is the choice sequence that [Stored cases](#stored-cases) needs. A stored case clamps or fills its numbers when a plan changes. CsCheck stores the seed of one case, which gives a different value once a plan draws differently. Hegel's blob is read only by its engine, and the engine is in beta with breaking changes allowed.
+- SplitMix64 and PCG32 reduced and cost about the same. SplitMix64 is the smaller of the two, gives 64 bits a step, and needs no stream number, because the design derives one seed for each stream from a hash.
+- No engine met the reduction bar, including ours. Step 2 of [Delivery](#delivery) should add the remaining passes of Hypothesis to the reducer, step 3 should mark a span for each member and element in the plans, and part 2 of Goal 2 should hold the 3-op bar on these two faults. If our reducer cannot meet it there, Hegel's reduction is the reference to compare with again.
+
+The choices that are not recommended:
+
+- **CsCheck.** It is fast and works under Native AOT, but it reduces by random search, which reached the bar on 9 of 20 cases with 20,000 runs. Its seed replays one case and not a choice sequence, so stored cases would not survive a change to a plan.
+- **Hegel.** Its engine is the model this design copies, and it reduced better than CsCheck. It adds a native library for each platform, has two trim warnings, costs about 20 times as much a draw, and keeps the choice sequence inside its engine.
+
 ## Evidence
 
-Two spikes ran on 2026-12-09 outside the repository, on .NET SDK 10.0.403 under the JIT.
+Two spikes ran on 2026-12-09 outside the repository, on .NET SDK 10.0.403 under the JIT. The [engine spike](#engine-spike) ran both again under Native AOT the same day, in `spikes/data-engine/Aot`.
 
-- **The `Where` chain.** `Where<TValue>(Func<T, TValue>, [CallerArgumentExpression] string)` read the paths `Total`, `Customer.Email` and `Lines[0].Price`, including from `Where( x =>  x.Lines[0].Price )` with extra spaces, and the object was built with the overrides. `Total` was a constructor-only member. Not yet run under Native AOT.
+- **The `Where` chain.** `Where<TValue>(Func<T, TValue>, [CallerArgumentExpression] string)` read the paths `Total`, `Customer.Email` and `Lines[0].Price`, including from `Where( x =>  x.Lines[0].Price )` with extra spaces, and the object was built with the overrides. `Total` was a constructor-only member. Under Native AOT the publish reported no warning, and the binary read the same paths, read `(Order t) => t.Customer.FirstName` as `Customer.FirstName`, threw `ArgumentException` for `t => t.Lines.Count()`, and printed the same output as the JIT.
 - **Compression.** 29,088 bytes of sample lists: SimpleFixture's name and address lists, and words from `/usr/share/dict`. Brotli at the smallest size gave 13,832 bytes as one blob and 14,840 as 15 blobs. gzip gave 15,455 and 16,571. Expanding the Brotli blob took about 420 microseconds. The sample is not the curated data, so the real lists will differ.
+- **The blob under Native AOT.** 31,174 bytes of words from `/usr/share/dict` compressed with Brotli at quality 11 to 13,630 bytes, compiled in as a `ReadOnlySpan<byte>` property and expanded with `BrotliDecoder.TryDecompress`. The publish reported no warning, and the binary of 2.5 MB expanded the blob to the same 2,950 words as the JIT. The first use took 626 microseconds under Native AOT and 1,818 under the JIT, which includes compiling the code. A second expansion took about 290 microseconds on both.
 
 Prior art: Easy Random's `@Randomizer` and `RandomizerContext`, Instancio's `@Given` and `@Seed`, AutoFixture's `ISpecimenBuilder`, its parameter customizations and its use of validation attributes, AutoBogus and its name conventions, jqwik's `ArbitraryProvider` with `TypeUsage`, Bogus datasets, and Hypothesis's choice sequence and integrated shrinking. Every .NET option of these reads types with reflection.
 
@@ -1036,7 +1091,7 @@ Projects that generate data from facts read first, worth reading before each ste
 
 ## Open questions
 
-1. **The engine.** Open decision 6 of the next star stays open. This page assumes our own recorded source. The spike of step 9 compares it with CsCheck and Hegel. If one of them is adopted, the plans draw through its generators and the record keeps the shape above.
+1. **The engine.** Open decision 6 of the next star stays open until the owner decides it. This page assumes our own recorded source, and the [engine spike](#engine-spike) recommends it. If CsCheck or Hegel is adopted instead, the plans draw through its generators and the record keeps the shape above.
 2. **The names this page proposes.** `IGenerator<T>`, `GenerateContext`, `GenerateSource`, `[GenerateFor]`, `[DoNotGenerate]`, `[GenerateType]`, `GenerateAs`, `[Seed]`, `--vg-seed`, the `generated` section, the `data` line and the `VGD` prefix.
 3. **`Where`.** In LINQ it filters, and a reader may expect it to filter the generated values. `For(t => t.Total).Is(30m)` avoids that.
 4. **The profiles of the first version.** Recommended: `typical` and `boundary`.
