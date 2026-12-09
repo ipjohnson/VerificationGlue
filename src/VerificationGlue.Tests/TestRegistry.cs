@@ -10,20 +10,8 @@ namespace VerificationGlue.Tests;
 /// </summary>
 public static class TestRegistry
 {
-    // Each entry is a TestDescriptor or a RegisteredClass, in registration order.
-    private static readonly List<object> s_entries = [];
+    private static readonly List<RegisteredClass> s_entries = [];
     private static readonly object s_lock = new();
-
-    /// <summary>Adds a test. Generated code calls this.</summary>
-    /// <param name="test">The test to add.</param>
-    [EditorBrowsable(EditorBrowsableState.Never)]
-    public static void Add(TestDescriptor test)
-    {
-        lock (s_lock)
-        {
-            s_entries.Add(test);
-        }
-    }
 
     /// <summary>
     /// Adds the tests of a class. Generated code calls this. It keeps <paramref name="info"/> and
@@ -61,17 +49,9 @@ public static class TestRegistry
             lock (s_lock)
             {
                 var tests = new List<TestDescriptor>(s_entries.Count);
-                foreach (var entry in s_entries)
+                foreach (var registered in s_entries)
                 {
-                    if (entry is TestDescriptor test)
-                    {
-                        tests.Add(test);
-                    }
-                    else
-                    {
-                        var registered = (RegisteredClass)entry;
-                        tests.AddRange(registered.Tests ??= registered.Info.CreateDescriptors(registered.Hooks));
-                    }
+                    tests.AddRange(registered.Tests ??= registered.Info.CreateDescriptors(registered.Hooks));
                 }
 
                 return tests.ToArray();

@@ -12,28 +12,22 @@ public class RegistrationSpecs
             new(Registration.Off, 0, [2, 2], [10, 10]),
             new(Registration.Off, 1, [2, 2], [11, 11]),
             new(Registration.Off, 2, [2, 2], [12, 12]),
-            new(Registration.Descriptors, 0, [2.5, 2.5], [15, 15]),
-            new(Registration.Descriptors, 1, [2.5, 2.5], [17, 17]),
-            new(Registration.Descriptors, 2, [2.5, 2.5], [45, 45]),
-            new(Registration.Compact, 0, [2, 2], [13, 13]),
-            new(Registration.Compact, 1, [2, 2], [14, 14]),
-            new(Registration.Compact, 2, [2, 2], [13.5, 13.5]),
+            new(Registration.Compact, 0, [2.5, 2.5], [15, 15]),
+            new(Registration.Compact, 1, [2.5, 2.5], [17, 17]),
+            new(Registration.Compact, 2, [2.5, 2.5], [45, 45]),
         ];
 
         var report = new RegistrationReport(2, 100, 1_100, 10, builds, Discoveries(), new Dictionary<string, string> { ["Microsoft.Testing.Platform"] = "2.5.3" }, "Machine: test.");
 
-        var descriptors = report.BuildResults.Single(result => result.Registration == Registration.Descriptors);
-        Assert.Equal(17, descriptors.CpuSecondsPerAssembly, 6);
-        Assert.Equal(6, descriptors.AddedCpuSecondsPerAssembly, 6);
-        Assert.Equal(17.0 / 11, descriptors.CpuRatioToOff, 6);
-        Assert.Equal(2.5, descriptors.WallSecondsPerAssembly, 6);
         var compact = report.BuildResults.Single(result => result.Registration == Registration.Compact);
-        Assert.Equal(2.5, compact.AddedCpuSecondsPerAssembly, 6);
+        Assert.Equal(17, compact.CpuSecondsPerAssembly, 6);
+        Assert.Equal(6, compact.AddedCpuSecondsPerAssembly, 6);
+        Assert.Equal(17.0 / 11, compact.CpuRatioToOff, 6);
+        Assert.Equal(2.5, compact.WallSecondsPerAssembly, 6);
 
         var markdown = report.ToMarkdown();
         Assert.Contains("| Registration off | 11.0 | 0.0 | 1.00 | 2.0 |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Descriptors | 17.0 | 6.0 | 1.55 | 2.5 |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Compact | 13.5 | 2.5 | 1.23 | 2.0 |", markdown, StringComparison.Ordinal);
+        Assert.Contains("| Compact | 17.0 | 6.0 | 1.55 | 2.5 |", markdown, StringComparison.Ordinal);
         Assert.Contains("run 3 times per build", markdown, StringComparison.Ordinal);
         Assert.Contains("Machine: test.\n\nPackages: Microsoft.Testing.Platform 2.5.3.\n", markdown, StringComparison.Ordinal);
     }
@@ -45,43 +39,39 @@ public class RegistrationSpecs
 
         var report = new RegistrationReport(1, 100, 1_100, 10, builds, Discoveries(), new Dictionary<string, string>(), "");
 
-        var descriptors = report.DiscoveryResults.Single(result => result.Registration == Registration.Descriptors);
-        Assert.Equal(100, descriptors.Tests);
-        Assert.Equal(1.5, descriptors.WallSeconds, 6);
-        Assert.Equal(0.4, descriptors.WallSecondsOverOff, 6);
-        Assert.Equal(1.2, descriptors.CpuSeconds, 6);
-        Assert.Equal(0.3, descriptors.CpuSecondsOverOff, 6);
         var compact = report.DiscoveryResults.Single(result => result.Registration == Registration.Compact);
+        Assert.Equal(100, compact.Tests);
+        Assert.Equal(1.3, compact.WallSeconds, 6);
         Assert.Equal(0.2, compact.WallSecondsOverOff, 6);
+        Assert.Equal(1.0, compact.CpuSeconds, 6);
+        Assert.Equal(0.1, compact.CpuSecondsOverOff, 6);
 
         var markdown = report.ToMarkdown();
         Assert.Contains("### Discovery of 100 tests\n", markdown, StringComparison.Ordinal);
         Assert.Contains("run 3 times per build in rotating order", markdown, StringComparison.Ordinal);
         Assert.Contains("| Registration off | 0 | 1.10 | 0.00 | 0.90 | 0.00 |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Descriptors | 100 | 1.50 | 0.40 | 1.20 | 0.30 |", markdown, StringComparison.Ordinal);
         Assert.Contains("| Compact | 100 | 1.30 | 0.20 | 1.00 | 0.10 |", markdown, StringComparison.Ordinal);
     }
 
     [VerifyTest]
-    [Row(Registration.Off, 0, 0)]
-    [Row(Registration.Descriptors, 3, 0)]
-    [Row(Registration.Compact, 0, 3)]
-    public void A_build_passes_when_every_assembly_calls_the_registry_method_of_its_shape(Registration registration, int add, int addClass)
+    [Row(Registration.Off, 0)]
+    [Row(Registration.Compact, 3)]
+    public void A_build_passes_when_every_assembly_of_a_registering_build_calls_AddClass(Registration registration, int addClass)
     {
-        RegistrationBenchmark.Check(registration, (add, addClass), 3);
+        RegistrationBenchmark.Check(registration, addClass, 3);
     }
 
     [VerifyTest]
-    [Row(Registration.Off, 3, 0)]
-    [Row(Registration.Descriptors, 3, 1)]
-    [Row(Registration.Descriptors, 2, 0)]
-    [Row(Registration.Compact, 0, 2)]
-    [Row(Registration.Compact, 3, 3)]
-    public void A_build_fails_when_an_assembly_calls_the_registry_method_of_another_shape_or_none(Registration registration, int add, int addClass)
+    [Row(Registration.Off, 1)]
+    [Row(Registration.Compact, 2)]
+    [Row(Registration.Compact, 0)]
+    public void A_build_fails_when_an_assembly_calls_AddClass_that_should_not_or_does_not_that_should(Registration registration, int addClass)
     {
-        var thrown = Assert.Throws<InvalidOperationException>(() => RegistrationBenchmark.Check(registration, (add, addClass), 3));
+        var thrown = Assert.Throws<InvalidOperationException>(() => RegistrationBenchmark.Check(registration, addClass, 3));
 
-        Assert.StartsWith($"The {RegistrationReport.Name(registration)} build has {add} assemblies that call TestRegistry.Add", thrown.Message, StringComparison.Ordinal);
+        Assert.Equal(
+            $"The {RegistrationReport.Name(registration)} build has {addClass} assemblies that call TestRegistry.AddClass, and {(registration == Registration.Off ? 0 : 3)} were expected.",
+            thrown.Message);
     }
 
     [VerifyTest]
@@ -108,7 +98,6 @@ public class RegistrationSpecs
 
     [VerifyTest]
     [Row(Registration.Off, false)]
-    [Row(Registration.Descriptors, true)]
     [Row(Registration.Compact, true)]
     public void Only_the_build_without_registration_leaves_out_the_registration_generator(Registration registration, bool registers)
     {
@@ -117,7 +106,7 @@ public class RegistrationSpecs
         var project = RegistrationBenchmark.ProjectFile(registration, versions);
 
         Assert.Equal(registers, project.Contains("""<Analyzer Include="../../lib/VerificationGlue.Tests.Generator.dll" />""", StringComparison.Ordinal));
-        Assert.Equal(registers, project.Contains($"<VerificationGlueRegistration>{registration}</VerificationGlueRegistration>", StringComparison.Ordinal));
+        Assert.DoesNotContain("VerificationGlueRegistration", project, StringComparison.Ordinal);
         Assert.Contains("""<Analyzer Include="../../lib/VerificationGlue.Generator.dll" />""", project, StringComparison.Ordinal);
         Assert.Contains("""<Import Project="../../lib/VerificationGlue.Tests.props" />""", project, StringComparison.Ordinal);
     }
@@ -176,9 +165,6 @@ public class RegistrationSpecs
         new(Registration.Off, 0, 1.0, 0.8, 0),
         new(Registration.Off, 1, 1.2, 1.0, 0),
         new(Registration.Off, 2, 1.1, 0.9, 0),
-        new(Registration.Descriptors, 0, 1.5, 1.2, 100),
-        new(Registration.Descriptors, 1, 1.6, 1.3, 100),
-        new(Registration.Descriptors, 2, 1.4, 1.1, 100),
         new(Registration.Compact, 0, 1.3, 1.0, 100),
         new(Registration.Compact, 1, 1.3, 1.0, 100),
         new(Registration.Compact, 2, 9.0, 7.0, 100),

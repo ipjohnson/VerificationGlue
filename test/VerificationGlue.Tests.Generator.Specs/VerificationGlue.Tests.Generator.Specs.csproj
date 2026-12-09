@@ -21,8 +21,8 @@
   </ItemGroup>
 
   <!--
-    ShapeComparisonSpecs compile the test sources of each sample and fixture project against these, as the
-    project's own build does, and load a copy of each in the load context of each shape.
+    ProjectRegistrationSpecs compile the test sources of each sample and fixture project against these, as the
+    project's own build does, and load a copy of each in the load context of each project.
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />

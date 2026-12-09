@@ -8,8 +8,8 @@ using VerificationGlue.Mocks.Generator;
 namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
-/// The compact registration of the default build, compared with the <c>TestDescriptor</c> shape that
-/// <c>VerificationGlueRegistration=Descriptors</c> writes. Each spec compiles the same tests with both shapes.
+/// The registration file the test generator writes for each test class, which docs/design/tests.md "Compact
+/// registration" describes, and the descriptors, settings and outcomes of the tests it registers.
 /// </summary>
 public class CompactEmitterSpecs
 {
@@ -753,28 +753,20 @@ public class CompactEmitterSpecs
         }
         """;
 
-    private static readonly Dictionary<string, string> Compact = new() { ["VerificationGlueRegistration"] = TestGenerator.CompactRegistration };
-
-    private static readonly Dictionary<string, string> Descriptors = new() { ["VerificationGlueRegistration"] = TestGenerator.DescriptorsRegistration };
-
     [VerifyTest]
-    public void Registers_the_same_tests_as_the_descriptor_shape()
+    public void Registers_each_test_once_and_reads_each_field_of_its_descriptor()
     {
-        var expected = Describe(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)], Descriptors));
-        var actual = Describe(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)], Compact));
+        var descriptors = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)]));
 
-        Assert.Equal(expected.Select(test => test.Uid), actual.Select(test => test.Uid));
-        Assert.Equal(22, actual.Length);
-        foreach (var (test, compact) in expected.Zip(actual))
-        {
-            Assert.Equal(test.Text, compact.Text);
-        }
+        Assert.Equal(22, descriptors.Select(descriptor => Read<string>(descriptor, "Uid")).Distinct().Count());
+        Assert.Equal(22, descriptors.Length);
+        Assert.All(descriptors, descriptor => Assert.DoesNotContain(DescriptorFields.Of(descriptor), field => field.Value.StartsWith("throws ", StringComparison.Ordinal)));
     }
 
     [VerifyTest]
     public void Sets_the_display_name_traits_time_limit_attempts_and_schedule_group()
     {
-        var tests = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)], Compact))
+        var tests = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)]))
             .ToDictionary(descriptor => Read<string>(descriptor, "Uid"));
 
         var limited = tests["Shop.OrderTests.Limited()"];
@@ -803,39 +795,36 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public async Task Runs_each_test_with_the_same_outcome_as_the_default_build()
+    public async Task Runs_each_test()
     {
-        var expected = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)], Descriptors));
-        var actual = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)], Compact));
+        var actual = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/OrderTests.cs", Tests)]));
 
         // A child process and a pool need the platform, which these specs do not start.
-        var run = expected.Keys.Where(uid => !uid.EndsWith(".Own_process()", StringComparison.Ordinal) && !uid.EndsWith(".Leases()", StringComparison.Ordinal)).ToList();
+        var run = actual.Keys.Where(uid => !uid.EndsWith(".Own_process()", StringComparison.Ordinal) && !uid.EndsWith(".Leases()", StringComparison.Ordinal)).ToList();
+        var failures = new Dictionary<string, string>();
         foreach (var uid in run)
         {
-            var test = await expected[uid]();
-            var compact = await actual[uid]();
-            Assert.Equal(Outcome(test), Outcome(compact));
-        }
-
-        var failed = new List<string>();
-        foreach (var uid in run)
-        {
-            if ((await actual[uid]()).Failures.Count > 0)
+            if (await actual[uid]() is { Failures.Count: > 0 } outcome)
             {
-                failed.Add(uid);
+                failures.Add(uid, Outcome(outcome).TrimEnd('\n'));
             }
         }
 
         Assert.Equal(
             ["Shop.Hidden.Instance_test()", "Shop.OrderTests.Fails()", "Shop.OrderTests.Throws_before_it_returns()", "Shop.OrderTests.Fails_after_it_awaits()"],
-            failed);
+            failures.Keys);
+        Assert.StartsWith("System.InvalidOperationException: The runner cannot create Shop.Hidden.", failures["Shop.Hidden.Instance_test()"], StringComparison.Ordinal);
+        Assert.Equal("System.InvalidOperationException: Fails failed.", failures["Shop.OrderTests.Fails()"]);
+        Assert.Equal("System.InvalidOperationException: Thrown before the task.", failures["Shop.OrderTests.Throws_before_it_returns()"]);
+        Assert.Equal("System.InvalidOperationException: Thrown after the await.", failures["Shop.OrderTests.Fails_after_it_awaits()"]);
         Assert.Contains("Plain ran", (await actual["Shop.OrderTests.Plain()"]()).Output, StringComparison.Ordinal);
+        Assert.Contains("Async_task ran", (await actual["Shop.OrderTests.Async_task()"]()).Output, StringComparison.Ordinal);
     }
 
     [VerifyTest]
     public void Writes_no_lambda_and_no_state_machine_for_a_test()
     {
-        var file = Generate(Compact)["Shop.OrderTests.Tests.g.cs"];
+        var file = Generate()["Shop.OrderTests.Tests.g.cs"];
         var root = CSharpSyntaxTree.ParseText(file).GetRoot();
 
         Assert.Contains("TestRegistry.AddClass(", file, StringComparison.Ordinal);
@@ -890,7 +879,7 @@ public class CompactEmitterSpecs
             ReturnTypeName = "System.Runtime.CompilerServices.YieldAwaitable",
         };
 
-        var text = TestEmitter.EmitCompact(file with { Methods = new[] { method } });
+        var text = TestEmitter.Emit(file with { Methods = new[] { method } });
 
         Assert.Contains("private static async global::System.Threading.Tasks.ValueTask Invoke0(global::VerificationGlue.Tests.TestContext context, object? instance)", text, StringComparison.Ordinal);
         Assert.Contains("return Invoke0(context, instance);", text, StringComparison.Ordinal);
@@ -924,7 +913,7 @@ public class CompactEmitterSpecs
             }
 
             """;
-        var file = Generate(Compact, source)["Shop.SumTests.Tests.g.cs"];
+        var file = Generate(source)["Shop.SumTests.Tests.g.cs"];
         var root = CSharpSyntaxTree.ParseText(file).GetRoot();
 
         var methods = root.DescendantNodes().OfType<SwitchExpressionSyntax>()
@@ -949,11 +938,8 @@ public class CompactEmitterSpecs
             ],
             Assert.IsType<ArrayCreationExpressionSyntax>(infos.Expression).Initializer!.Expressions.Select(expression => expression.ToString()));
 
-        static (string Uid, string Arguments)[] Tests(Assembly assembly) => Registrations.Descriptors(assembly)
-            .Select(descriptor => (Read<string>(descriptor, "Uid"), DescriptorFields.Text(Read<object>(descriptor, "Arguments"), 0)))
-            .ToArray();
-        var expected = Tests(Registrations.Assembly([("/repo/Tests/SumTests.cs", source)], Descriptors));
-        Assert.Equal(expected, Tests(Registrations.Assembly([("/repo/Tests/SumTests.cs", source)], Compact)));
+        var tests = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/SumTests.cs", source)]))
+            .Select(descriptor => (Read<string>(descriptor, "Uid"), DescriptorFields.Text(Read<object>(descriptor, "Arguments"), 0)));
         Assert.Equal(
             [
                 ("Shop.SumTests.Plain()", "[]"),
@@ -961,13 +947,13 @@ public class CompactEmitterSpecs
                 ("Shop.SumTests.Adds(System.Int32,System.Int32,System.Int32)#row(System.Int32:2,System.Int32:3,System.Int32:5)", "[2, 3, 5]"),
                 ("Shop.SumTests.Adds(System.Int32,System.Int32,System.Int32)#row(System.Int32:4,System.Int32:4,System.Int32:8)", "[4, 4, 8]"),
             ],
-            expected);
+            tests);
     }
 
     [VerifyTest]
-    public void Registers_the_same_row_class_row_generic_and_inherited_tests_as_the_default_build()
+    public void Registers_the_row_class_row_generic_and_inherited_tests()
     {
-        var files = Generate(Compact, RowTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        var files = Generate(RowTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
         Assert.Equal(
             ["Shop.DatabaseTests", "Shop.Int32Contract", "Shop.InvalidClassRowTests", "Shop.PriceTests", "Shop.StringContract"],
             files.Select(file => file.Key[..^".Tests.g.cs".Length]).Order(StringComparer.Ordinal));
@@ -977,11 +963,8 @@ public class CompactEmitterSpecs
             Assert.DoesNotContain("TestDescriptor", file.Value, StringComparison.Ordinal);
         });
 
-        var expected = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], Descriptors));
-        var actual = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], Compact));
+        var actual = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)]));
 
-        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
         Assert.Equal(27, actual.Length);
         var uids = actual.Select(descriptor => Read<string>(descriptor, "Uid")).ToList();
         Assert.DoesNotContain(uids, uid => uid.Contains("Has_only_an_invalid_row", StringComparison.Ordinal) || uid.Contains("InvalidClassRowTests", StringComparison.Ordinal));
@@ -991,19 +974,23 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public async Task Runs_each_row_class_row_generic_and_inherited_test_with_the_same_outcome_as_the_default_build()
+    public async Task Runs_each_row_class_row_generic_and_inherited_test()
     {
-        var expected = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], Descriptors));
-        var actual = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)], Compact));
+        var actual = Registrations.LoadOutcomes(Registrations.Assembly([("/repo/Tests/RowTests.cs", RowTests)]));
 
-        Assert.Equal(expected.Keys, actual.Keys);
         var output = new StringBuilder();
-        foreach (var uid in expected.Keys)
+        var failed = new List<string>();
+        foreach (var (uid, run) in actual)
         {
-            var compact = await actual[uid]();
-            Assert.Equal(Outcome(await expected[uid]()), Outcome(compact));
-            output.Append(compact.Output);
+            var outcome = await run();
+            output.Append(outcome.Output);
+            if (outcome.Failures.Count > 0)
+            {
+                failed.Add(uid);
+            }
         }
+
+        Assert.Empty(failed);
 
         var text = output.ToString();
         Assert.Contains("Takes ran with Sale String null 3", text, StringComparison.Ordinal);
@@ -1018,9 +1005,9 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public void Registers_the_same_mock_fake_constructed_attribute_and_formatter_tests_as_the_default_build()
+    public void Registers_the_mock_fake_constructed_attribute_and_formatter_tests()
     {
-        var files = Generate(Compact, ParameterTests, new MockGenerator()).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        var files = Generate(ParameterTests, new MockGenerator()).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
         Assert.Equal(
             [
                 "Shop.AttributeTests", "Shop.ConstructorTests", "Shop.FormattedTests", "Shop.MixedNameTests", "Shop.ParameterTests",
@@ -1030,31 +1017,35 @@ public class CompactEmitterSpecs
         Assert.All(files, file =>
         {
             Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal);
-            Assert.DoesNotContain("TestRegistry.Add(", file.Value, StringComparison.Ordinal);
             Assert.Empty(CSharpSyntaxTree.ParseText(file.Value).GetRoot().DescendantNodes().OfType<AnonymousFunctionExpressionSyntax>());
         });
 
-        var expected = Registrations.Descriptors(ParameterAssembly(Descriptors));
-        var actual = Registrations.Descriptors(ParameterAssembly(Compact));
+        var actual = Registrations.Descriptors(ParameterAssembly());
 
-        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
         Assert.Equal(22, actual.Length);
+        var test = actual.Single(descriptor => Read<string>(descriptor, "Uid") == "Shop.ParameterTests.Fake_and_constructed(Shop.FixedClock,Shop.OrderService,VerificationGlue.Tests.TestContext)");
+        var parameters = Read<System.Collections.IEnumerable>(test, "Parameters").Cast<object>()
+            .Select(parameter => (
+                Read<string>(parameter, "Name"),
+                Read<int>(parameter, "Position"),
+                Read<bool>(parameter, "IsFake"),
+                Read<Type?>(parameter, "FakeService")?.FullName,
+                Read<bool>(parameter, "CanConstruct"),
+                Read<bool>(parameter, "IsConstructorParameter")));
+        Assert.Equal(
+            [("clock", 0, true, "Shop.IClock", false, false), ("sut", 1, false, null, true, false), ("context", 2, false, null, false, false)],
+            parameters);
     }
 
     [VerifyTest]
-    public async Task Runs_each_mock_fake_constructed_attribute_and_formatter_test_with_the_same_outcome_as_the_default_build()
+    public async Task Runs_each_mock_fake_constructed_attribute_and_formatter_test()
     {
-        var expected = Registrations.LoadOutcomes(ParameterAssembly(Descriptors));
-        var actual = Registrations.LoadOutcomes(ParameterAssembly(Compact));
+        var actual = Registrations.LoadOutcomes(ParameterAssembly());
 
-        Assert.Equal(expected.Keys, actual.Keys);
         var outcomes = new Dictionary<string, string>();
-        foreach (var uid in expected.Keys)
+        foreach (var (uid, run) in actual)
         {
-            var compact = Outcome(await actual[uid]());
-            Assert.Equal(Outcome(await expected[uid]()), compact);
-            outcomes.Add(uid, compact);
+            outcomes.Add(uid, Outcome(await run()));
         }
 
         string Of(string uid) => outcomes[uid].ReplaceLineEndings("\n").TrimEnd('\n');
@@ -1097,16 +1088,13 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public void Shows_the_display_name_of_the_name_formatter_in_each_shape()
+    public void Shows_the_display_name_of_the_name_formatter()
     {
-        static (string Uid, string DisplayName)[] Names(Assembly assembly) => Registrations.Descriptors(assembly)
+        var actual = Registrations.Descriptors(ParameterAssembly())
             .Select(descriptor => (Read<string>(descriptor, "Uid"), Read<string>(descriptor, "DisplayName")))
             .Where(test => test.Item1.Contains("NameTests.", StringComparison.Ordinal) || test.Item1.Contains("FormattedTests.", StringComparison.Ordinal))
             .ToArray();
 
-        var actual = Names(ParameterAssembly(Compact));
-
-        Assert.Equal(Names(ParameterAssembly(Descriptors)), actual);
         Assert.Equal(
             [
                 ("Shop.FormattedTests.Plain()", "PLAIN!"),
@@ -1122,7 +1110,7 @@ public class CompactEmitterSpecs
     [VerifyTest]
     public void Writes_a_hook_arm_for_each_mock_fake_constructed_and_attributed_parameter()
     {
-        var files = Generate(Compact, ParameterTests, new MockGenerator());
+        var files = Generate(ParameterTests, new MockGenerator());
         var constructor = files["Shop.ConstructorTests.Tests.g.cs"];
         var parameters = files["Shop.ParameterTests.Tests.g.cs"];
 
@@ -1196,7 +1184,7 @@ public class CompactEmitterSpecs
                 "static candidate => candidate.Name == \"Generic\" && candidate.IsGenericMethodDefinition)",
         };
 
-        var text = TestEmitter.EmitCompact(file with { Methods = methods });
+        var text = TestEmitter.Emit(file with { Methods = methods });
 
         Assert.Contains("public override global::System.Reflection.MethodInfo? Method(int method) => method switch", text, StringComparison.Ordinal);
         var tests = Registrations.Descriptors(CompileWith("/repo/Tests/LookupTests.cs", source, "Shop.LookupTests.Tests.g.cs", text))
@@ -1207,17 +1195,14 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public void Registers_the_same_container_and_skip_tests_as_the_default_build()
+    public void Registers_the_container_and_skip_tests()
     {
-        var files = Generate(Compact, ContainerTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        var files = Generate(ContainerTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
         Assert.Equal(["Shop.ClassScopeTests", "Shop.SharedSettingsTests", "Shop.SkipTests"], files.Select(file => file.Key[..^".Tests.g.cs".Length]).Order(StringComparer.Ordinal));
         Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
 
-        var expected = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], Descriptors));
-        var actual = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], Compact));
+        var actual = Registrations.Descriptors(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)]));
 
-        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
         Assert.Equal(22, actual.Length);
         var levels = actual.ToDictionary(
             descriptor => Read<string>(descriptor, "Uid"),
@@ -1230,12 +1215,11 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public async Task Runs_each_container_and_skip_test_with_the_same_outcome_as_the_default_build()
+    public async Task Runs_each_container_and_skip_test()
     {
-        var expected = await SkipOutcomes(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], Descriptors));
-        var actual = await SkipOutcomes(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)], Compact));
+        var actual = await SkipOutcomes(Registrations.Assembly([("/repo/Tests/ContainerTests.cs", ContainerTests)]));
 
-        Assert.Equal(expected, actual);
+        Assert.Equal(22, actual.Count);
         string Of(string uid) => actual[uid].ReplaceLineEndings("\n").TrimEnd('\n');
         Assert.Equal("skip: null\n0 boot", Of("Shop.SharedSettingsTests.Test0(System.String)"));
         Assert.Equal("skip: null\n9 boot", Of("Shop.SharedSettingsTests.Test9(System.String)"));
@@ -1259,7 +1243,7 @@ public class CompactEmitterSpecs
     [VerifyTest]
     public void Ten_tests_with_the_same_container_and_skip_conditions_share_one_settings_field()
     {
-        var text = Generate(Compact, ContainerTests)["Shop.SharedSettingsTests.Tests.g.cs"];
+        var text = Generate(ContainerTests)["Shop.SharedSettingsTests.Tests.g.cs"];
 
         Assert.Equal(1, Count(text, "new global::VerificationGlue.Tests.TestSettings("));
         Assert.Equal(1, Count(text, "new global::VerificationGlue.Tests.TestContainerBinding("));
@@ -1269,7 +1253,7 @@ public class CompactEmitterSpecs
         Assert.Contains("static context => global::Shop.Boot.BuildAsync(context),", text, StringComparison.Ordinal);
         Assert.Contains("global::VerificationGlue.Tests.SkipConditionLevel.Services, static context => global::VerificationGlue.Tests.Generated.", text, StringComparison.Ordinal);
 
-        var skips = Generate(Compact, ContainerTests)["Shop.SkipTests.Tests.g.cs"];
+        var skips = Generate(ContainerTests)["Shop.SkipTests.Tests.g.cs"];
         Assert.Contains("static context => global::VerificationGlue.Tests.TestRuntime.BuildContainerAsync<global::Shop.ExplicitBoot>(context),", skips, StringComparison.Ordinal);
         Assert.Contains("takesNoContainer: true", skips, StringComparison.Ordinal);
         Assert.Contains("new(\"not today\")", skips, StringComparison.Ordinal);
@@ -1280,18 +1264,13 @@ public class CompactEmitterSpecs
     /// or a bootstrap, environments, generic tests that need their <c>MethodInfo</c>, and <c>[ServiceCollection]</c>.
     /// </summary>
     [VerifyTest]
-    public async Task Registers_and_runs_the_DependencyModules_tests_the_same_in_the_Testing_mode()
+    public async Task Registers_and_runs_the_DependencyModules_tests_in_the_Testing_mode()
     {
         var files = ModuleFiles(DependencyModulesSpecs.Tests, DependencyModulesSpecs.References);
         Assert.Contains("Shop.Tests.ServiceCollectionTests.Tests.g.cs", files.Keys);
         Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
 
-        var expected = ModuleAssembly(DependencyModulesSpecs.Tests, DependencyModulesSpecs.References, Descriptors);
-        var actual = ModuleAssembly(DependencyModulesSpecs.Tests, DependencyModulesSpecs.References, Compact);
-
-        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
-        var outcomes = await Outcomes(expected, actual);
+        var outcomes = await Outcomes(ModuleAssembly(DependencyModulesSpecs.Tests, DependencyModulesSpecs.References));
         Assert.Equal(16, outcomes.Count);
         Assert.All(outcomes, outcome => Assert.DoesNotContain("Exception", outcome.Value, StringComparison.Ordinal));
     }
@@ -1302,33 +1281,26 @@ public class CompactEmitterSpecs
     /// read <c>CurrentTest.Provider</c>, which <see cref="DependencyModulesTestingSpecs"/> sets for its own input.
     /// </summary>
     [VerifyTest]
-    public void Registers_the_DependencyModules_Testing_tests_the_same_in_each_shape()
+    public void Registers_the_DependencyModules_Testing_tests()
     {
         var files = ModuleFiles(DependencyModulesTestingSpecs.Tests, DependencyModulesSpecs.References);
         Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
 
-        var expected = Registrations.Descriptors(ModuleAssembly(DependencyModulesTestingSpecs.Tests, DependencyModulesSpecs.References, Descriptors));
-        var actual = Registrations.Descriptors(ModuleAssembly(DependencyModulesTestingSpecs.Tests, DependencyModulesSpecs.References, Compact));
+        var actual = Registrations.Descriptors(ModuleAssembly(DependencyModulesTestingSpecs.Tests, DependencyModulesSpecs.References));
 
-        var differences = DescriptorFields.Differences("Descriptors", expected, "Compact", actual);
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
+        Assert.All(actual, descriptor => Assert.DoesNotContain(DescriptorFields.Of(descriptor), field => field.Value.StartsWith("throws ", StringComparison.Ordinal)));
         Assert.Contains(actual, descriptor => Read<object?>(descriptor, "Container") is { } container && Read<bool>(container, "SupportsChildOverrides"));
     }
 
     [VerifyTest]
-    public async Task Registers_and_runs_the_DependencyModules_tests_the_same_in_the_Runtime_mode()
+    public async Task Registers_and_runs_the_DependencyModules_tests_in_the_Runtime_mode()
     {
         var files = ModuleFiles(RuntimeModuleTests, DependencyModulesSpecs.RuntimeReferences);
         Assert.Equal(2, files.Count);
         Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
         Assert.Contains("supportsChildOverrides: false", files["Shop.Tests.RuntimeContainerTests.Tests.g.cs"], StringComparison.Ordinal);
 
-        var expected = ModuleAssembly(RuntimeModuleTests, DependencyModulesSpecs.RuntimeReferences, Descriptors);
-        var actual = ModuleAssembly(RuntimeModuleTests, DependencyModulesSpecs.RuntimeReferences, Compact);
-
-        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
-        var outcomes = await Outcomes(expected, actual);
+        var outcomes = await Outcomes(ModuleAssembly(RuntimeModuleTests, DependencyModulesSpecs.RuntimeReferences));
         string Of(string name) => outcomes.Single(outcome => outcome.Key.Contains(name, StringComparison.Ordinal)).Value.ReplaceLineEndings("\n").Trim('\n');
         Assert.Equal("orders: 1", Of("RuntimeModeTests.Gets_a_module_service"));
         Assert.Equal("created: 2026-11-17", Of("A_mock_reaches_the_module_service"));
@@ -1339,18 +1311,13 @@ public class CompactEmitterSpecs
     }
 
     [VerifyTest]
-    public async Task Expands_row_sources_and_data_sources_into_the_same_rows_with_the_same_ids_as_the_default_build()
+    public async Task Expands_row_sources_and_data_sources_into_rows_with_their_ids()
     {
-        var files = Generate(Compact, DataSourceTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
+        var files = Generate(DataSourceTests).Where(file => file.Key.EndsWith(".Tests.g.cs", StringComparison.Ordinal)).ToList();
         Assert.Equal(["Shop.RegionTests", "Shop.SourceTests"], files.Select(file => file.Key[..^".Tests.g.cs".Length]).Order(StringComparer.Ordinal));
         Assert.All(files, file => Assert.Contains("TestRegistry.AddClass(", file.Value, StringComparison.Ordinal));
 
-        var expected = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], Descriptors);
-        var actual = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], Compact);
-
-        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
-        var outcomes = await Outcomes(expected, actual);
+        var outcomes = await Outcomes(Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)]));
         const string Ships = "Shop.RegionTests.Ships(System.Int32)";
         const string Adds = "Shop.SourceTests.Adds(System.Int32,System.String)";
         const string Bills = "Shop.SourceTests.Bills(Shop.Customer)";
@@ -1391,7 +1358,7 @@ public class CompactEmitterSpecs
     [VerifyTest]
     public void Writes_a_DataSources_arm_for_each_method_with_a_source_and_the_WriteState_of_the_class()
     {
-        var files = Generate(Compact, DataSourceTests);
+        var files = Generate(DataSourceTests);
         var text = files["Shop.SourceTests.Tests.g.cs"];
 
         Assert.Equal(4, Count(text, "hasDataSources: true"));
@@ -1408,22 +1375,15 @@ public class CompactEmitterSpecs
         Assert.DoesNotContain("static test =>", text, StringComparison.Ordinal);
         Assert.Contains("writesState: true", files["Shop.RegionTests.Tests.g.cs"], StringComparison.Ordinal);
 
-        var expected = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], Descriptors);
-        var actual = Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)], Compact);
-        string[] written = ["_seen, s_label (shared), Pairs (shared); not read: ", "; not read: region"];
-        Assert.Equal(written, WrittenState(expected));
-        Assert.Equal(written, WrittenState(actual));
+        Assert.Equal(
+            ["_seen, s_label (shared), Pairs (shared); not read: ", "; not read: region"],
+            WrittenState(Registrations.Assembly([("/repo/Tests/SourceTests.cs", DataSourceTests)])));
     }
 
     [VerifyTest]
-    public async Task A_test_whose_parameter_type_another_generator_writes_has_the_same_id_and_outcome_in_each_shape()
+    public async Task A_test_whose_parameter_type_another_generator_writes_has_its_id_and_outcome()
     {
-        var expected = GeneratedTypeAssembly(Descriptors);
-        var actual = GeneratedTypeAssembly(Compact);
-
-        var differences = DescriptorFields.Differences("Descriptors", Registrations.Descriptors(expected), "Compact", Registrations.Descriptors(actual));
-        Assert.True(differences.Count == 0, string.Join("\n", differences));
-        var outcomes = await Outcomes(expected, actual);
+        var outcomes = await Outcomes(GeneratedTypeAssembly());
         const string Rowed = "Shop.Tests.NestedTests.Rowed(System.Int32,Shop.ISettings<Shop.Configuration.IOrdersOptions[]>)";
         Assert.Equal(
             [
@@ -1453,7 +1413,7 @@ public class CompactEmitterSpecs
     [VerifyTest]
     public void Copies_the_extern_aliases_usings_and_namespace_declarations_of_a_file_with_a_type_another_generator_writes()
     {
-        GeneratorHarness.Driver(Compact, new GeneratedTypeParameterSpecs.OptionsGenerator(), new TestGenerator()).RunGeneratorsAndUpdateCompilation(
+        GeneratorHarness.Driver(new GeneratedTypeParameterSpecs.OptionsGenerator(), new TestGenerator()).RunGeneratorsAndUpdateCompilation(
             GeneratorHarness.Compilation(GeneratedTypeSources, Vendor.Value.Reference),
             out var output,
             out _,
@@ -1494,32 +1454,10 @@ public class CompactEmitterSpecs
             StringComparison.Ordinal);
     }
 
-    [VerifyTest]
-    public void Writes_the_compact_shape_without_the_property()
-    {
-        var files = Generate(new Dictionary<string, string>());
-
-        Assert.Equal(files, Generate(Compact));
-        Assert.Equal(files, Generate(new Dictionary<string, string> { ["VerificationGlueRegistration"] = "" }));
-        Assert.All(files.Values, file => Assert.DoesNotContain("new global::VerificationGlue.Tests.TestDescriptor(", file, StringComparison.Ordinal));
-        Assert.Contains("TestRegistry.AddClass(", files["Shop.OrderTests.Tests.g.cs"], StringComparison.Ordinal);
-    }
-
-    [VerifyTest]
-    [Row("Descriptors")]
-    [Row(" descriptors ")]
-    public void Writes_the_descriptor_shape_when_the_property_says_so(string value)
-    {
-        var files = Generate(new Dictionary<string, string> { ["VerificationGlueRegistration"] = value });
-
-        Assert.All(files.Values, file => Assert.DoesNotContain("AddClass", file, StringComparison.Ordinal));
-        Assert.Contains("TestRegistry.Add(new global::VerificationGlue.Tests.TestDescriptor(", files["Shop.OrderTests.Tests.g.cs"], StringComparison.Ordinal);
-    }
-
-    private static Dictionary<string, string> Generate(IReadOnlyDictionary<string, string> properties, string source = Tests, params IIncrementalGenerator[] others)
+    private static Dictionary<string, string> Generate(string source = Tests, params IIncrementalGenerator[] others)
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
-        var result = GeneratorHarness.Driver(properties, [new TestGenerator(), .. others])
+        var result = GeneratorHarness.Driver([new TestGenerator(), .. others])
             .RunGeneratorsAndUpdateCompilation(input, out var output, out _, CancellationToken.None)
             .GetRunResult();
         var errors = output.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
@@ -1539,8 +1477,8 @@ public class CompactEmitterSpecs
         ("/repo/Tests/AliasTests.cs", AliasTypeTests),
     ];
 
-    private static Assembly GeneratedTypeAssembly(IReadOnlyDictionary<string, string> properties) =>
-        Registrations.Assembly(GeneratedTypeSources, properties, [Vendor.Value], [], [new GeneratedTypeParameterSpecs.OptionsGenerator(), new TestGenerator()]);
+    private static Assembly GeneratedTypeAssembly() =>
+        Registrations.Assembly(GeneratedTypeSources, [Vendor.Value], [], [new GeneratedTypeParameterSpecs.OptionsGenerator(), new TestGenerator()]);
 
     /// <summary>
     /// What the <c>WriteState</c> of the first test of <c>Shop.SourceTests</c> and of <c>Shop.RegionTests</c> writes
@@ -1564,17 +1502,17 @@ public class CompactEmitterSpecs
         }
     }
 
-    private static Assembly ParameterAssembly(IReadOnlyDictionary<string, string> properties) =>
-        Registrations.Assembly([("/repo/Tests/ParameterTests.cs", ParameterTests)], properties, [new TestGenerator(), new MockGenerator()]);
+    private static Assembly ParameterAssembly() =>
+        Registrations.Assembly([("/repo/Tests/ParameterTests.cs", ParameterTests)], [new TestGenerator(), new MockGenerator()]);
 
     /// <summary><paramref name="source"/> with the DependencyModules inputs and generators of <see cref="DependencyModulesSpecs"/>, compiled and loaded.</summary>
-    private static Assembly ModuleAssembly(string source, IReadOnlyList<MetadataReference> references, IReadOnlyDictionary<string, string> properties) =>
-        Registrations.Assembly(DependencyModulesSpecs.Sources(source), properties, [DependencyModulesSpecs.Shop.Value], references, DependencyModulesSpecs.Generators());
+    private static Assembly ModuleAssembly(string source, IReadOnlyList<MetadataReference> references) =>
+        Registrations.Assembly(DependencyModulesSpecs.Sources(source), [DependencyModulesSpecs.Shop.Value], references, DependencyModulesSpecs.Generators());
 
-    /// <summary>The compact registration file of each test class of <paramref name="source"/>, by hint name.</summary>
+    /// <summary>The registration file of each test class of <paramref name="source"/>, by hint name.</summary>
     private static Dictionary<string, string> ModuleFiles(string source, IReadOnlyList<MetadataReference> references)
     {
-        GeneratorHarness.Driver(Compact, DependencyModulesSpecs.Generators()).RunGeneratorsAndUpdateCompilation(
+        GeneratorHarness.Driver(DependencyModulesSpecs.Generators()).RunGeneratorsAndUpdateCompilation(
             DependencyModulesSpecs.Input(DependencyModulesSpecs.Sources(source), [DependencyModulesSpecs.Shop.Value.Reference, .. references]),
             out var output,
             out _,
@@ -1584,22 +1522,13 @@ public class CompactEmitterSpecs
             .ToDictionary(tree => Path.GetFileName(tree.FilePath), tree => tree.ToString());
     }
 
-    /// <summary>
-    /// Runs each test of both assemblies, asserts that each has the same failures and output in both, and returns the
-    /// outcomes of <paramref name="actual"/> by ID.
-    /// </summary>
-    private static async Task<Dictionary<string, string>> Outcomes(Assembly expected, Assembly actual)
+    /// <summary>Runs each test of <paramref name="assembly"/> and returns its failures and output by ID.</summary>
+    private static async Task<Dictionary<string, string>> Outcomes(Assembly assembly)
     {
-        var expectedTests = Registrations.LoadOutcomes(expected);
-        var actualTests = Registrations.LoadOutcomes(actual);
-        Assert.Equal(expectedTests.Keys, actualTests.Keys);
-
         var outcomes = new Dictionary<string, string>();
-        foreach (var uid in expectedTests.Keys)
+        foreach (var (uid, run) in Registrations.LoadOutcomes(assembly))
         {
-            var outcome = Outcome(await actualTests[uid]());
-            Assert.Equal(Outcome(await expectedTests[uid]()), outcome);
-            outcomes.Add(uid, outcome);
+            outcomes.Add(uid, Outcome(await run()));
         }
 
         return outcomes;
@@ -1665,8 +1594,4 @@ public class CompactEmitterSpecs
 
     private static T Read<T>(object descriptor, string property) =>
         (T)descriptor.GetType().GetProperty(property, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(descriptor)!;
-
-    /// <summary>Each registered test of <paramref name="assembly"/> with every property of its descriptor as text.</summary>
-    private static (string Uid, string Text)[] Describe(Assembly assembly) =>
-        Registrations.Descriptors(assembly).Select(descriptor => (Read<string>(descriptor, "Uid"), DescriptorFields.Text(descriptor, 0))).ToArray();
 }

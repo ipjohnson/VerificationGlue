@@ -179,8 +179,6 @@ internal sealed record TraitModel(string Name, string Value);
 internal sealed record ScheduleModel(string Group, int MaxParallel, bool Exclusive, EquatableArray<string> RunAfter, EquatableArray<string> Resources)
 {
     public const string DefaultGroup = "default";
-
-    public bool IsDefault => Group == DefaultGroup && MaxParallel == 0 && !Exclusive && RunAfter.Count == 0 && Resources.Count == 0;
 }
 
 /// <summary>

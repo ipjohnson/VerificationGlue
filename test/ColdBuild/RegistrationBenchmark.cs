@@ -18,18 +18,14 @@ public enum Registration
     /// <summary>The registration generator does not run, so the build registers no test.</summary>
     Off,
 
-    /// <summary>The registration generator with <c>VerificationGlueRegistration=Descriptors</c>.</summary>
-    Descriptors,
-
-    /// <summary>The registration generator with <c>VerificationGlueRegistration=Compact</c>.</summary>
+    /// <summary>The registration generator, which writes the compact registration of each class.</summary>
     Compact,
 }
 
 /// <summary>
 /// The <c>--registration</c> benchmark: the tests of the default run with the real <c>[VerifyTest]</c> in place of
-/// the stand-in, built cold without the registration generator and with each value of
-/// <c>VerificationGlueRegistration</c>. It reports the user CPU seconds that registration adds to one assembly,
-/// and the time that <c>--list-tests</c> takes to discover every test of each build.
+/// the stand-in, built cold without and with the registration generator. It reports the user CPU seconds that
+/// registration adds to one assembly, and the time that <c>--list-tests</c> takes to discover every test of each build.
 /// </summary>
 public static class RegistrationBenchmark
 {
@@ -105,7 +101,7 @@ public static class RegistrationBenchmark
                 var build = new RegistrationBuild(registration, index, measured.Select(item => item.Wall).ToArray(), measured.Select(item => item.Cpu).ToArray());
                 builds.Add(build);
                 Console.WriteLine($"Run {index + 1}, {RegistrationReport.Name(registration)}: {Join(build.AssemblyCpuSeconds)} CPU s, {Join(build.AssemblyWallSeconds)} s");
-                Check(registration, CountRegistryCalls(projects[registration]), assemblies);
+                Check(registration, CountAddClassCalls(projects[registration]), assemblies);
             }
         }
 
@@ -192,7 +188,6 @@ public static class RegistrationBenchmark
     {
         string Package(string id) => $"""    <PackageReference Include="{id}" Version="{versions[id]}" />""";
 
-        var shape = registration == Registration.Off ? "" : $"    <VerificationGlueRegistration>{registration}</VerificationGlueRegistration>\n";
         var generator = registration == Registration.Off ? "" : """    <Analyzer Include="../../lib/VerificationGlue.Tests.Generator.dll" />""" + "\n";
         return $"""
             <Project Sdk="Microsoft.NET.Sdk">
@@ -200,7 +195,7 @@ public static class RegistrationBenchmark
                 <TargetFramework>net10.0</TargetFramework>
                 <Nullable>enable</Nullable>
                 <LangVersion>latest</LangVersion>
-            {shape}  </PropertyGroup>
+              </PropertyGroup>
               <Import Project="../../lib/VerificationGlue.props" />
               <Import Project="../../lib/VerificationGlue.Mocks.props" />
               <Import Project="../../lib/VerificationGlue.Tests.props" />
@@ -223,22 +218,16 @@ public static class RegistrationBenchmark
     }
 
     /// <summary>
-    /// Fails the run when a build did not write the registration it is meant to time. <paramref name="calls"/>
-    /// counts the assemblies that call <c>TestRegistry.Add</c>, which the descriptors shape writes, and those that
-    /// call <c>TestRegistry.AddClass</c>, which the compact shape writes.
+    /// Fails the run when a build did not write the registration it is meant to time. <paramref name="addClass"/>
+    /// counts the assemblies that call <c>TestRegistry.AddClass</c>.
     /// </summary>
-    public static void Check(Registration registration, (int Add, int AddClass) calls, int assemblies)
+    public static void Check(Registration registration, int addClass, int assemblies)
     {
-        var expected = registration switch
-        {
-            Registration.Off => (0, 0),
-            Registration.Descriptors => (assemblies, 0),
-            _ => (0, assemblies),
-        };
-        if (calls != expected)
+        var expected = registration == Registration.Off ? 0 : assemblies;
+        if (addClass != expected)
         {
             throw new InvalidOperationException(
-                $"The {RegistrationReport.Name(registration)} build has {calls.Add} assemblies that call TestRegistry.Add and {calls.AddClass} that call TestRegistry.AddClass, and {expected.Item1} and {expected.Item2} were expected.");
+                $"The {RegistrationReport.Name(registration)} build has {addClass} assemblies that call TestRegistry.AddClass, and {expected} were expected.");
         }
     }
 
@@ -354,9 +343,8 @@ public static class RegistrationBenchmark
     private static string Assembly(string project) =>
         Path.Combine(Path.GetDirectoryName(project)!, "bin", "Release", "net10.0", Path.GetFileNameWithoutExtension(project) + ".dll");
 
-    private static (int Add, int AddClass) CountRegistryCalls(IEnumerable<string> projects)
+    private static int CountAddClassCalls(IEnumerable<string> projects)
     {
-        var add = 0;
         var addClass = 0;
         foreach (var project in projects)
         {
@@ -374,11 +362,10 @@ public static class RegistrationBenchmark
                 }
             }
 
-            add += names.Contains("Add") ? 1 : 0;
             addClass += names.Contains("AddClass") ? 1 : 0;
         }
 
-        return (add, addClass);
+        return addClass;
     }
 
     private static string Join(IEnumerable<double> values) => string.Join(" + ", values.Select(value => value.ToString("F1", CultureInfo.InvariantCulture)));
@@ -469,7 +456,6 @@ public sealed class RegistrationReport
     public static string Name(Registration registration) => registration switch
     {
         Registration.Off => "Registration off",
-        Registration.Descriptors => "Descriptors",
         _ => "Compact",
     };
 
@@ -479,7 +465,7 @@ public sealed class RegistrationReport
         text.Append("## Cold-build benchmark of test registration\n\n");
         text.Append(CultureInfo.InvariantCulture, $"{Tests:N0} tests and {Calls:N0} calls in {Classes:N0} classes and {Assemblies} assemblies, the tests of the default run with `[VerifyTest]` from VerificationGlue.Tests in place of the stand-in. ");
         text.Append("Each project references VerificationGlue.Tests, VerificationGlue and VerificationGlue.Mocks, imports their props and targets, and runs the VerificationGlue and VerificationGlue.Mocks generators. ");
-        text.Append("Registration off runs no registration generator. Descriptors and Compact run it with `VerificationGlueRegistration` set to that value. ");
+        text.Append("Registration off runs no registration generator. Compact runs it. ");
         text.Append(CultureInfo.InvariantCulture, $"Each build is a cold rebuild with build servers off, run {Builds.Count(build => build.Registration == Registration.Off)} times per build in rotating order. ");
         text.Append("CPU seconds are the user CPU time of the build and every process it waited for. ");
         text.Append("A figure per assembly is the median over runs of the summed figures of all assemblies, divided by the assemblies. ");

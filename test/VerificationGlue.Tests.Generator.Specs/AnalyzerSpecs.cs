@@ -263,7 +263,7 @@ public class AnalyzerSpecs
 
         var result = GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, cancellationToken).GetRunResult();
 
-        Assert.DoesNotContain(result.GeneratedTrees, tree => tree.ToString().Contains("TestRegistry.Add(", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.GeneratedTrees, tree => tree.ToString().Contains("TestRegistry.AddClass(", StringComparison.Ordinal));
         await Task.CompletedTask;
     }
 

@@ -25,8 +25,6 @@ The file holds data and one `Hooks` class. The data is:
 - `CreateMock`, `CreateFake` and `Construct` create the arguments of `[Mock]` parameters, `[Fake<T>]` parameters and parameters that the runner constructs.
 - `FormatName` calls the `ITestNameFormatter` from the narrowest `[NameFormatter<T>]`. Without it, the runtime uses `DefaultNameFormatter` for the display name.
 
-A build that sets the MSBuild property `VerificationGlueRegistration` to `Descriptors` gets the older shape, with a `TestDescriptor` and its lambdas for each test.
-
 ## Example
 
 For `CartTests` in `samples/TestsGettingStarted/CartTests.cs`, the generator writes this file:
