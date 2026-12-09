@@ -1,0 +1,100 @@
+using System;
+
+namespace VerificationGlue.Data;
+
+/// <summary>
+/// Where a generated value goes: the member it fills, the object being filled and the contexts above it. A plan
+/// receives one for the value it makes, and makes one for each member with <see cref="ForMember"/>.
+/// </summary>
+public sealed class GenerateContext
+{
+    internal const int MaxDepth = 64;
+
+    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth)
+    {
+        Source = source;
+        Member = member;
+        Parent = parent;
+        Instance = instance;
+        Path = path;
+        Depth = depth;
+    }
+
+    /// <summary>
+    /// The recorded source that every draw of this value goes through. A plan or a generator that draws from
+    /// anything else gives values that a seed does not replay.
+    /// </summary>
+    public GenerateSource Source { get; }
+
+    /// <summary>The member this value fills.</summary>
+    public GenerateMember Member { get; }
+
+    /// <summary>The context of the value that holds this one, or null for the value a <see cref="Generate"/> call returns.</summary>
+    public GenerateContext? Parent { get; }
+
+    /// <summary>The object being filled, or null for a constructor argument.</summary>
+    public object? Instance { get; }
+
+    /// <summary>
+    /// The path of the member from the value a <see cref="Generate"/> call returns, such as <c>Customer.Email</c>.
+    /// It is empty for that value itself.
+    /// </summary>
+    public string Path { get; }
+
+    /// <summary>How many members below the value of the <see cref="Generate"/> call this one is. That value is at 0.</summary>
+    public int Depth { get; }
+
+    /// <summary>
+    /// The context of <paramref name="member"/> of the value of this context. Pass the object being filled as
+    /// <paramref name="instance"/>, or null for a constructor argument.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The member is more than 64 members deep.</exception>
+    public GenerateContext ForMember(GenerateMember member, object? instance = null)
+    {
+        ArgumentNullException.ThrowIfNull(member);
+        var path = member.Kind == GenerateMemberKind.Root ? Path
+            : Path.Length == 0 ? member.Name
+            : $"{Path}.{member.Name}";
+
+        if (Depth >= MaxDepth)
+        {
+            throw new InvalidOperationException(
+                $"Generating {TypeNames.CSharp(Root.Member.Type)} went more than {MaxDepth} members deep, at '{path}'. A plan that makes a new value of a type that holds it never stops. Point the member back at the value that holds it, or leave it null.");
+        }
+
+        return new GenerateContext(Source, member, this, instance, path, Depth + 1);
+    }
+
+    /// <summary>The value of <paramref name="member"/> from <paramref name="plan"/>, made in the member's context.</summary>
+    public T Value<T>(GenerateMember member, GeneratePlan<T> plan, object? instance = null)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return plan.Create(ForMember(member, instance));
+    }
+
+    /// <summary>A value of <typeparamref name="T"/> from its plan, drawn from this context's source.</summary>
+    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan.</exception>
+    public T A<T>()
+    {
+        var plan = Plans<T>.Instance
+            ?? throw Plans.Missing(typeof(T), $"GenerateContext.A<{TypeNames.CSharp(typeof(T))}>() at '{Path}'");
+        return plan.Create(ForMember(TypeOf<T>.Root));
+    }
+
+    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance) =>
+        new(source, member, parent: null, instance, path: "", depth: 0);
+
+    private GenerateContext Root
+    {
+        get
+        {
+            var context = this;
+            while (context.Parent is not null)
+            {
+                context = context.Parent;
+            }
+
+            return context;
+        }
+    }
+}

@@ -1,1 +1,1 @@
-- `Generate.A<T>()`, `Many`, `Populate` and the `[Generate]` parameter do not exist yet. Do not write them until this file lists them. Their design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md).
+- The `[Generate]` parameter, `Validity`, the overrides of `Generate.A<T>(o => ...)`, `IGenerator<T>` and `[GenerateWith<T>]` do not exist yet. Do not write them until this file lists them. Their design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md).
