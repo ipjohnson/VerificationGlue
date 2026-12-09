@@ -168,13 +168,13 @@ These went when the fluent checks and the record replaced them. The owner decide
 
 ### What the user gets
 
-The sketch below shows the shape. The names are placeholders, not a decided API.
+The sketch below shows the shape. `[Generate]` is the name the owner chose on 2026-12-09. The rest of the output is a sketch. [Generated data](design/generated-data.md) designs the generation layer of parts 1 to 4 and 8.
 
 ```csharp
 public class OrderTests
 {
     [VerifyTest]
-    public void A_total_is_never_negative([Any] Order order)
+    public void A_total_is_never_negative([Generate] Order order)
     {
         order.Total.Should().BeGreaterThanOrEqualTo(0);
     }
@@ -220,7 +220,7 @@ Each part below is one thing a user can do. The order is the proposed order of d
 
 The surface is ours either way: the attributes, the parameters, the failure message, the stored cases and the test IDs. The engine under it is a choice. CsCheck has no reflection and is compatible with AOT. Hegel has a C# frontend over the Hypothesis engine and is in beta. `FakeTimeProvider` exists. Coyote is active again. A spike compares each with our own code before the design is written, and its criteria are written before it runs, as the north star did for tier 3.
 
-The north star says `VerificationGlue` depends on nothing. An engine we adopt therefore lives in a new package, or its source is compiled in as CSharpAuthor's is.
+The north star says `VerificationGlue` depends on nothing. The generation layer therefore ships in its own package, `VerificationGlue.Data`, by the owner's decision on open decision 7. An engine we adopt lives in that package, or its source is compiled in as CSharpAuthor's is.
 
 ### Acceptance
 
@@ -385,7 +385,7 @@ Goal 1 overlaps the open Verify plan. Its phases for comparisons, for the migrat
 4. **Does a condition ever get the values of its parts again?** Recommended: not in this star. `Verify(bool)` is removed, so the question is about `Should().BeTrue()` on a condition. Two ways exist if users ask. Rewriting the compiled assembly cost 1.5 CPU seconds in a probe and is not source generation. Copies written only for failed tests, on a second build, would bring back the tier 3 code that was removed and lose a failure that does not repeat.
 5. **What does `Track` do with no test running?** Recommended: throw, with a message that says so. A call that does nothing hides a missing value until the failure where it was wanted.
 6. **Build the search engine or adopt one?** Recommended: decide after the spike of step 9, with the surface ours in either case.
-7. **Where do searching checks ship?** Recommended: a new package, so `VerificationGlue` keeps no dependency and a project that does not use them pays nothing.
+7. **Where do searching checks ship?** Decided by the owner on 2026-12-09: a new package, `VerificationGlue.Data`, with its own generator. `VerificationGlue.Tests` references it, as it references `VerificationGlue.Mocks`, so a project on our runner installs nothing more. `VerificationGlue` keeps no dependency, and a project that references neither pays nothing. The choices that were not taken were to put it in `VerificationGlue`, or to decide after the spike of step 9. The same day the owner decided that it is the generation layer of Goal 2 from its first version, with every draw recorded, and not a fixture library first. [Generated data](design/generated-data.md) has the design.
 8. **What is the build-time budget?** Recommended: set it after step 2 gives matched numbers, as a ratio to the same suite with no test framework. The measurements suggest that a ratio near 1.5 is reachable with registration as it is today. [The ratio of open decision 8](design/comparison.md#the-ratio-of-open-decision-8) says how the ratio is computed and where CI holds it.
 9. **Which projects go in the sweeps?** Recommended: start with 20 open-source test projects picked by use of xunit `Assert`, FluentAssertions and NSubstitute, pinned by commit, and grow the list when the classification file is stable.
 10. **Does the comparison page name the other frameworks' numbers under our name?** Recommended: yes, with the harness public and a standing offer to their authors to correct their suite.

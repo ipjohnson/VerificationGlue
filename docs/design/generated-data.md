@@ -1,0 +1,815 @@
+# Generated data
+
+Status: design, 2026-12-09. Parent: [Goal 2 of the next star](../next-star.md#goal-2-checks-that-search-for-failures), parts 1 to 4 and 8, and open decisions 6 and 7. Prior art: [SimpleFixture](https://github.com/ipjohnson/SimpleFixture), the owner's earlier library for random test data. Companions: [failure-record.md](failure-record.md), which this page extends with generated values, and [test-data.md](test-data.md), whose identity rule a stored case follows.
+
+A test asks for an `Order` and gets one whose every member holds valid, varied data, with no setup. `Generate.A<Order>()` builds it anywhere, and `[Generate] Order order` builds it as a test parameter. The generator writes a plan for each type at build time: which constructor to call, and which pattern fills each constructor parameter and settable member. The pattern comes from the member's name, its type, the type that declares it and its validation attributes, so `Email` gets an email and `[Range(1, 10)] int Quantity` gets a number from 1 to 10. Nothing is looked up by reflection, so it works under Native AOT.
+
+Every random draw goes through one recorded source. A seed replays a whole run, a failed test shows the values it was given, and Goal 2 reduces a failing value with no shrinker code. A test that needs a specific value says so in its body, with `Generate.A<Order>(o => o.Where(t => t.Total).Is(30m))`.
+
+The package is `VerificationGlue.Data`. It ships its own generator and about 15 KB of compressed English data, and it depends on nothing. `VerificationGlue.Tests` references it, as it references `VerificationGlue.Mocks`, so a project on our runner installs nothing more.
+
+## Decisions
+
+The owner settled these on 2026-12-09, in the conversation that produced this page. The first two answer questions put to the owner. The rest are the owner's own proposals.
+
+1. **The generation layer of Goal 2.** Every draw goes through a recorded source from the first version, so replay, stored cases and reduction build on it without a change to the plans or the rules. The choice that was not taken was a standalone fixture library first, with replay added when Goal 2 starts.
+2. **Its own package.** `VerificationGlue.Data` with its own generator, which `VerificationGlue.Tests` references. This settles open decision 7 of the next star. The choices that were not taken were to put it in `VerificationGlue`, or to decide after the engine spike.
+3. **The names.** `[Generate]` on a parameter, and static methods on `Generate` such as `Generate.A<T>()`. A name that makes the user pick a provider, such as `[DataFrom<TProvider>]`, was refused: the common case picks nothing.
+4. **The common case picks nothing.** The generator builds a plan for each type from its metadata at build time, and the data is valid and varied by default. Profiles change what is drawn.
+5. **Overrides are opt-in.** `[GenerateWith<T>]`, which a team can derive from, or any attribute that implements the generator interface.
+6. **`[Generate]` is shorthand only.** It has no way to set values for one test. A test that needs control uses the fluent form in its body.
+7. **The fluent form is a chain that selects a member with a lambda**, as in `.Where(t => t.Value).Is(20)`.
+8. **The data is always available.** It is compressed into the assembly and expanded once, on first use. A language pack is an assembly with an overriding implementation.
+9. **The data is built from small lists that combine.** A city is a last name or a place word with a suffix that each language defines, so a few kilobytes give many values.
+
+Everything else on this page is a proposal. [Open questions](#open-questions) lists the ones that need the owner.
+
+## What the user gets
+
+The scenarios use these types:
+
+```csharp
+public sealed class Customer
+{
+    public required string FirstName { get; init; }
+    public required string LastName { get; init; }
+    [EmailAddress] public required string Email { get; init; }
+    public Address? Address { get; set; }
+}
+
+public sealed class Address
+{
+    public string Street { get; set; } = "";
+    public string City { get; set; } = "";
+    [StringLength(2)] public string State { get; set; } = "";
+    public string PostalCode { get; set; } = "";
+}
+
+public sealed class Order(Customer customer)
+{
+    public int Id { get; set; }
+    public Customer Customer { get; } = customer;
+    public List<OrderLine> Lines { get; set; } = [];
+    public decimal Total { get; set; }
+    public DateTime Placed { get; set; }
+}
+
+public sealed class OrderLine
+{
+    public string Sku { get; set; } = "";
+    [Range(1, 100)] public int Quantity { get; set; }
+    public decimal Price { get; set; }
+    public Order? Order { get; set; }
+}
+```
+
+### A test takes a generated order
+
+```csharp
+public partial class ShippingTests
+{
+    [VerifyTest]
+    public void Every_order_gets_a_label([Generate] Order order, ShippingService sut)
+    {
+        var label = sut.LabelFor(order);
+
+        label.Should().Contain(order.Customer.LastName);
+    }
+}
+```
+
+One run gives `order` a value such as:
+
+```json
+{
+  "Id": 1,
+  "Customer": {
+    "FirstName": "Ava", "LastName": "Harrison", "Email": "ava.harrison@example.com",
+    "Address": { "Street": "4127 Ashford Lane", "City": "Northbrook", "State": "OH", "PostalCode": "43215" }
+  },
+  "Lines": [
+    { "Sku": "OL-58213", "Quantity": 3, "Price": 24.99 },
+    { "Sku": "OL-10482", "Quantity": 1, "Price": 7.49 }
+  ],
+  "Total": 82.46,
+  "Placed": "2019-03-14T10:22:07Z"
+}
+```
+
+- `Customer` comes through the constructor. The plan passes values by member name, whether a member is a constructor parameter, an `init` member or a setter.
+- `Id` comes from a sequence, because its name ends in `Id`.
+- `Email` is built from the same customer's names, at a reserved domain, so a test never mails a real address.
+- `State` is a real two-letter state that fits `[StringLength(2)]`, and `PostalCode` starts with that state's prefix, because the plan sees `City`, `State` and `PostalCode` together and fills them as one address.
+- `Quantity` fits `[Range(1, 100)]`.
+- `OrderLine.Order` is not shown, because each line points back to `order`. The plan finds the cycle at build time and closes it.
+- `Address` is nullable, so about one run in ten gives `null`.
+- `Placed` is before the reference date of [What else must hold still](#what-else-must-hold-still).
+
+### A test needs a specific value
+
+```csharp
+[VerifyTest]
+public void A_paid_order_cannot_be_cancelled(OrderService sut)
+{
+    var order = Generate.A<Order>(o => o
+        .Where(t => t.Total).Is(30m)
+        .Where(t => t.Customer.Email).Uses(c => "vip@example.com")
+        .Where(t => t.Lines).Count(1));
+
+    sut.Cancel(order).Should().BeFalse();
+}
+```
+
+Each `Where` names a member by its path. `Is` fixes a value, `Uses` hands the member to a function, and `Count` sets the size of a collection. Every other member is generated as usual. A record can also use `with`: `Generate.A<Order>() with { Total = 30m }`.
+
+### A team-wide rule
+
+```csharp
+public static class ShopData
+{
+    [GenerateFor("*Sku")]
+    public static string Sku(GenerateContext c) => $"SKU-{c.Source.Int(1000, 9999)}";
+
+    [GenerateFor("ProductName")]
+    public static readonly string[] ProductNames = ["Tea", "Mug", "Kettle"];
+}
+```
+
+Every member whose name ends in `Sku`, in every planned type of the project, now gets `SKU-` and four digits. The generator writes a direct call to `ShopData.Sku` into each plan.
+
+### A rule with its own attribute
+
+```csharp
+public sealed class CustomerEmailGenerator : IGenerator<string>
+{
+    public string Generate(GenerateContext context) => $"customer{context.Source.Int(1, 99999)}@shop.test";
+}
+
+public sealed class CustomerEmailAttribute : GenerateWithAttribute<CustomerEmailGenerator>;
+```
+
+`Customer.Email` then takes the attribute in place of `[EmailAddress]`:
+
+```csharp
+[CustomerEmail] public required string Email { get; init; }
+```
+
+### A test fails
+
+```text
+FAILED  Shop.OrderTests.A_refund_restores_the_total
+  check     order.Total.Should().Be(30)
+  at        tests/Shop.Tests/OrderTests.cs:16
+  actual    order.Total = 27
+  expected  30
+  params    order = { "Id": 1, "Customer": { "Email": "ava.harrison@example.com" }, "Total": 30.00 }   generated
+  generated customer = Generate.A<Customer>() at OrderTests.cs:14
+              { "FirstName": "Liam", "LastName": "Okafor", "Email": "liam.okafor@example.org" }
+  data      seed 81723, en, VerificationGlue.Data 1.0.0
+  rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "Shop.OrderTests.A_refund_restores_the_total(Shop.Order)" --vg-seed 81723
+```
+
+The `rerun` line gives the same `order` and the same `customer` on any machine.
+
+### Data in another language
+
+```csharp
+[VerifyTest]
+[Culture("de-DE")]
+public void Formats_a_german_address([Generate] Address address, AddressFormatter sut) { ... }
+```
+
+With `VerificationGlue.Data.Locale.De` referenced, `address` gets a German street such as `Lindenstraße 12`, a five-digit postal code and a city such as `Müllersdorf`. Without the pack, it gets English data. The machine's culture never changes the data.
+
+### A generic helper
+
+```csharp
+[assembly: GenerateType(typeof(Shop.Order))]
+
+public static class Builders
+{
+    public static List<T> Some<T>() => Generate.Many<T>(3);
+}
+```
+
+The generator cannot see which `T` the helper is called with, so the assembly attribute names it. This is the rule of `[assembly: GenerateMock(typeof(T))]` in [Mock a type from a generic helper](../guide/mock-a-type-from-a-generic-helper.md). A call for a type with no plan throws an exception that names the type and the attribute.
+
+### Under xunit or NUnit
+
+```csharp
+[Fact]
+public void Totals()
+{
+    using var scope = Generate.Scope(seed: 81723);
+    var order = Generate.A<Order>();
+    ...
+}
+```
+
+`Generate.A<T>()` works in any test framework. Without `Generate.Scope`, the seed is random. `Generate.CurrentSeed` gives the seed so the test can print it, because only our runner writes a failure record.
+
+## The parts
+
+| Part | Where | What it does |
+|---|---|---|
+| `Generate`, `[Generate]`, `IGenerator<T>`, `[GenerateWith<T>]`, `[GenerateFor]`, `GenerateContext`, `GenerateSource` | `VerificationGlue.Data` | The API of this page |
+| The plan generator and its analyzers | `VerificationGlue.Data`, in `analyzers/dotnet/cs` | Writes one plan for each type, the overrides for it, and the registration of [Loading across assemblies](#loading-across-assemblies) |
+| English data | `VerificationGlue.Data` | One compressed blob |
+| Language packs | `VerificationGlue.Data.Locale.<Language>` | A class that overrides the English data |
+| The `[Generate]` parameter provider, seeds, `--vg-seed`, `[Seed]` and the record | `VerificationGlue.Tests` | Sets the source for each attempt, rebuilds generated values for the record |
+| JSON writers for generated types | `VerificationGlue.Tests.Generator` | `ValueWriterDiscovery` also finds the `T` of `Generate.A<T>()` |
+
+`VerificationGlue.Data` references no other package of ours. It does not know `TestContext`. `VerificationGlue.Tests` sets the ambient source and listens through `GenerateReports.Listener`, the pattern of `CheckReports.Listener` in `VerificationGlue`.
+
+## `Generate`
+
+```csharp
+namespace VerificationGlue.Data;
+
+public static class Generate
+{
+    public static T A<T>(
+        [CallerFilePath] string file = "", [CallerLineNumber] int line = 0);
+
+    public static T A<T>(
+        Action<Overrides<T>> overrides,
+        [CallerFilePath] string file = "", [CallerLineNumber] int line = 0);
+
+    public static List<T> Many<T>(int count,
+        [CallerFilePath] string file = "", [CallerLineNumber] int line = 0);
+
+    public static void Populate<T>(T instance);
+
+    public static GenerateScope Scope(int seed, string? profile = null, string? culture = null);
+
+    public static long CurrentSeed { get; }
+}
+```
+
+- The file and line are for the record only. They never key a value, as [Seeds and replay](#seeds-and-replay) explains.
+- `Populate` fills the settable members of an instance that the caller made. The plan comes from the static type `T`, not from `GetType()`.
+- `Generate.A<T>()` returns a `T`. It does not return a builder, so `var order = Generate.A<Order>()` is an `Order`.
+
+### The fluent overrides
+
+```csharp
+public sealed class Overrides<T>
+{
+    public Member<T, TValue> Where<TValue>(
+        Func<T, TValue> member,
+        [CallerArgumentExpression(nameof(member))] string text = "");
+}
+
+public sealed class Member<T, TValue>
+{
+    public Overrides<T> Is(TValue value);
+    public Overrides<T> Uses(Func<GenerateContext, TValue> make);
+    public Overrides<T> Uses<TGenerator>() where TGenerator : IGenerator<TValue>, new();
+    public Overrides<T> IsOneOf(params TValue[] values);
+    public Overrides<T> Between(TValue min, TValue max);   // for a comparable TValue
+    public Overrides<T> Count(int count);                   // for a collection
+    public Overrides<T> Count(int min, int max);
+}
+```
+
+The compiler checks the lambda: the member exists and `Is` takes its type. The runtime never calls the lambda. It reads the member's path from the text that `[CallerArgumentExpression]` gives: `t => t.Customer.Email` becomes `Customer.Email`, and `t => t.Lines[0].Price` becomes `Lines[0].Price`. The plan applies each override by path before it constructs the object, so a constructor parameter or an `init` member can be overridden. No expression tree is built, no reflection runs, and no code is generated for the call. A spike on .NET SDK 10.0.403 under the JIT read all three paths and built the object, including the constructor-only `Total` (see [Evidence](#evidence)).
+
+- A selector that is not a member path, such as a cast or a method call, is a build error from an analyzer. At run time the same selector throws `ArgumentException` with its text.
+- `Is` fixes the value, so Goal 2 never varies or reduces that member. `IsOneOf` and `Between` narrow the draw instead, so the member still varies.
+- Two overrides of one path: the last wins.
+
+### The forms that were considered
+
+| Form | Example | Why not |
+|---|---|---|
+| Anonymous object and an interceptor at each call | `Generate.A<Order>(new { Total = 30m })` | Works with no reflection: the interceptor recovers the anonymous type by casting to an example of the same shape, which is the same type within one assembly. But it is code for each call, which principle 10 of the next star avoids. The repository writes such code only for each `Arg` call of the mocks and each `[VerifyHelper]` call. |
+| Anonymous object and reflection | `Generate.For<Order>().A(new { Total = 30m })` | `[DynamicallyAccessedMembers]` on the anonymous type parameter keeps it trim-safe, but C# cannot infer that parameter while `Order` is named, and a nested anonymous object is not covered. |
+| Expression trees | `.Set(x => x.Total, 30m)` | Allocates a tree on each call and needs a check under trimming. `[CallerArgumentExpression]` gives the same path from the compiler. |
+| A method for each member, generated for each type | `o => o.Total(30m).Customer(c => c.Email("a@b.c"))` | Typed and fast, but it adds generated code to every planned type for a rare need. |
+| An override class with an initializer | `Generate.A(new OrderOverrides { Total = 30m })` | Reads well, but the user must know the generated name, and a count or a function has no clean place. |
+| A profile for each file and line | `Generate.A<T>()` with caller info, and a generated table of the call's paths | Code for each call, and every edit above the call changes its key. |
+
+## `[Generate]`
+
+```csharp
+[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.Field)]
+public sealed class GenerateAttribute : Attribute
+{
+    public string? As { get; init; }        // a pattern by name, such as "Email"
+    public bool Shared { get; init; }       // one value of this type for the whole test
+    public string? Profile { get; init; }
+}
+```
+
+- On a test parameter, `VerificationGlue.Tests` supplies the value as a parameter-level provider, in the second place of the order in [Parameters and where they come from](../guide/test-parameters.md#the-order).
+- Validation attributes on the parameter apply: `[Generate, Range(1, 10)] int quantity`. This replaces SimpleFixture's `[Generate(Min, Max)]`.
+- `Shared = true` makes one value of the type for the test. Every other generated value of the test that needs that type uses it. It is SimpleFixture's `Freeze`.
+- `[Generate]` takes no overrides. A test that needs a specific value calls `Generate.A<T>(o => ...)` in its body.
+
+## The plan for each type
+
+The generator writes one plan for each type that a `Generate.A<T>()`, `Many<T>`, `Populate<T>`, `[Generate]` or `[assembly: GenerateType(typeof(T))]` names, and for each type those plans reach. The plan is a class that constructs the type and fills it, with direct calls and no lookups:
+
+```csharp
+// generated, a sketch
+file sealed class OrderPlan : GeneratePlan<Order>
+{
+    public override Order Create(GenerateContext c)
+    {
+        var customer = c.Value(OrderMembers.Customer, CustomerPlan.Instance);
+        var order = new Order(customer);
+        order.Id = c.Sequence(OrderMembers.Id);
+        order.Lines = c.Many(OrderMembers.Lines, OrderLinePlan.Instance, back: order);
+        order.Total = c.Decimal(OrderMembers.Total, Patterns.Money);
+        order.Placed = c.DateTime(OrderMembers.Placed, Patterns.Past);
+        return order;
+    }
+}
+```
+
+`OrderMembers` holds one static descriptor for each member: its name, path, type, kind, nullability and attributes. The attributes are written as `new XAttribute(args)` expressions, as `AttributeMaterializer` in `VerificationGlue.Tests.Generator` writes them for tests, and are made only when a generator asks for them.
+
+### What the plan decides
+
+- **The constructor.** The accessible constructor with the most parameters. A tie goes to the one with more parameters that are not primitives, as in SimpleFixture. A type with no accessible constructor is a build error.
+- **The members.** Public settable properties, `init` and `required` members, and public fields. `[DoNotGenerate]` on a member leaves it alone. `[assembly: DoNotGenerate<User>(nameof(User.Orders))]` does the same for a type the project does not own, in the shape of `[DoNotWrite]` in [failure-record.md](failure-record.md).
+- **Null.** A member that is not nullable is never null. A nullable member is null about one time in ten in the default profile. A `required` member is always set.
+- **Collections.** Arrays, `List<T>`, `IEnumerable<T>`, `IReadOnlyList<T>`, sets and dictionaries get 1 to 5 items. `[MinLength]`, `[MaxLength]` and `[Length]` change the count. SimpleFixture gave 5 to 10. Fewer items keep failure output short and reduction fast.
+- **Cycles.** The generator sees the type graph, so it finds cycles at build time. A member whose type is an ancestor in the graph points back to that ancestor, as `OrderLine.Order` does in the scenario. This is SimpleFixture's `AutoWire`, made the default, because valid object models have consistent back references. Any other cycle stops at the second visit, with `null` or an empty collection. A cycle through members that are neither nullable nor collections is a build error.
+- **Interfaces and abstract classes.** A member of such a type picks among the types its `[JsonDerivedType]` attributes list, or else among the concrete types in the compilation that implement it. `[assembly: GenerateAs<IShape, Circle>]` pins one.
+- **Enums.** Each distinct declared value. A `[Flags]` enum also gets combinations.
+
+### Which rule fills a member
+
+The generator decides at build time, from the most specific rule to the least:
+
+1. A generator attribute on the member or parameter.
+2. `[GenerateWith]` on the member's type.
+3. A code provider of [Providers in code](#providers-in-code), first by name, then by type.
+4. The built-in pattern. The member's name picks it, validation attributes narrow it, and the member's type is the fallback.
+
+The plan records which rule won for each member. The JSON file of a failure shows it, so a reader sees why `City` is `Northbrook`.
+
+### Diagnostics
+
+The generator reports these with the prefix `VGD`:
+
+- A planned type with no accessible constructor.
+- A member whose type has no plan, no generator and no built-in pattern.
+- A generator attribute whose generator does not implement `IGenerator<T>` for the member's type.
+- Two code providers that match the same member with the same rank.
+- A cycle that cannot be closed.
+- A `Where` selector that is not a member path.
+
+## Guessing a member's pattern
+
+The generator looks at four things, all known at build time.
+
+1. **The member's name, split into tokens.** `ShippingAddressLine1` gives `shipping`, `address`, `line` and `1`. The last token with a meaning picks the pattern, and the others narrow it. The token dictionary is part of the data, about 300 tokens.
+2. **The type that declares it.** `Name` on `Customer`, `User`, `Employee` or `Contact` is a person's name. On `Company`, `Vendor` or `Supplier` it is a company. On `Product` or `Item` it is a product name. On `Category` or `Tag` it is a word. `Title` and `Code` work the same way.
+3. **The member's type.** `Zip` as an `int` is a five-digit number, and as a `string` it uses the postal template. `Rating` as an `int` is 1 to 5. `Percent` is 0 to 100. `Age` is 18 to 90.
+4. **Its sibling members.** `City`, `State` and `PostalCode` on one type are filled as one address. `FirstName`, `LastName` and `Email` on one type give an email built from those names. `CreatedAt` and `UpdatedAt` on one type keep `UpdatedAt` at or after `CreatedAt`.
+
+The user's own code is read too:
+
+- Validation attributes: `[Range]`, `[StringLength]`, `[MinLength]`, `[MaxLength]`, `[Length]`, `[Required]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[AllowedValues]`, `[DeniedValues]` and `[Base64String]`, matched by name with no package reference. `[RegularExpression]` comes later, because it needs a generator of strings for a pattern.
+- The rules of [ValidationModules](https://github.com/ipjohnson/ValidationModules), matched by name.
+- `[JsonPropertyName("email_address")]` gives tokens. `[Display(Name = ...)]` gives tokens.
+- Enum members and `[AllowedValues]` give lists.
+
+A string member that matches nothing gets lorem words that fit its length rules. SimpleFixture padded with `'1'` and cut to fit `[StringLength]`, which could break an email. A plan picks a value that fits instead.
+
+### Built-in patterns
+
+| Pattern | Picked by | Example |
+|---|---|---|
+| First, last and full name | `FirstName`, `GivenName`, `LastName`, `Surname`, `FullName`, `Name` on a person type | `Ava`, `Harrison`, `Ava Harrison` |
+| Email | `Email`, `EmailAddress`, `[EmailAddress]` | `ava.harrison@example.com` |
+| Username, password | `Username`, `Login`, `Password` | `ava.h42`, `Tq7!m2Vx9pLa` (upper, lower, digit, symbol, 12 long) |
+| Phone | `Phone`, `Mobile`, `[Phone]` | `(614) 555-0148` |
+| Street, city, state, postal code, country | `Street`, `AddressLine1`, `City`, `Town`, `State`, `Zip`, `PostalCode`, `Country`, `CountryCode` | `4127 Ashford Lane`, `Northbrook`, `OH`, `43215`, `US` |
+| Company, job title, department | `Company`, `Employer`, `JobTitle`, `Department` | `Harrison & Okafor`, `Senior Data Analyst` |
+| Product, SKU, category | `ProductName`, `Sku`, `Category` | `Ergonomic Steel Kettle`, `OL-58213` |
+| Money, quantity, percent, rating | `Price`, `Amount`, `Total`, `Cost`, `Quantity`, `Count`, `Percent`, `Rating` | `24.99`, `3`, `40`, `4` |
+| Dates | `DateOfBirth`, `Birthday`, `CreatedAt`, `UpdatedAt`, `Expires` | a past date, an age 18 to 90, a future date |
+| Identifiers | `Id`, `*Id` as `int` or `long`; `Guid` members | a sequence; a version 7 UUID |
+| Text | `Description`, `Notes`, `Comment`, `Body`, `Title`, `Subject`, `Slug`, `Tags` | lorem sentences, a title, `ashford-lane` |
+| Web | `Url`, `Website`, `Domain`, `IpAddress`, `MacAddress`, `UserAgent` | `https://example.com/ashford-lane`, `192.0.2.14` |
+| Codes with a checksum | `CardNumber`, `Iban`, `Isbn`, `Ean` | Luhn-valid test card, IBAN with check digits, ISBN-13 |
+| Formats | `Currency`, `Language`, `Culture`, `TimeZone`, `MimeType`, `FileName`, `Version`, `Color` | `EUR`, `de`, `en-GB`, `Europe/Berlin`, `image/png`, `notes.pdf`, `1.4.2`, `#3a7bd5` |
+
+## Generators
+
+```csharp
+public interface IGenerator<T>
+{
+    T Generate(GenerateContext context);
+}
+
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field | AttributeTargets.Parameter |
+                AttributeTargets.Class | AttributeTargets.Struct)]
+public class GenerateWithAttribute<TGenerator> : Attribute where TGenerator : new();
+```
+
+There are two ways to attach a generator, and the generator checks both at build time:
+
+- `[GenerateWith<TGenerator>]` on a member, a parameter or a type. The class is not sealed, so a team derives `[CustomerEmail]` from it.
+- Any attribute that implements `IGenerator<T>` itself, such as `[Between(10, 20)]` with its bounds as constructor arguments.
+
+The generator knows the member's type, checks that the generator implements `IGenerator<TMember>`, and writes a typed call with no cast. A mismatch is a build error.
+
+A generator on a type handles rules across members. It asks for the plan's value and changes it:
+
+```csharp
+public sealed class OrderGenerator : IGenerator<Order>
+{
+    public Order Generate(GenerateContext context)
+    {
+        var order = context.Default<Order>();
+        order.Total = order.Lines.Sum(line => line.Price * line.Quantity);
+        return order;
+    }
+}
+```
+
+### `GenerateContext`
+
+```csharp
+public sealed class GenerateContext
+{
+    public GenerateSource Source { get; }       // every draw recorded
+    public GenerateMember Member { get; }
+    public GenerateContext? Parent { get; }
+    public object? Instance { get; }            // the object being filled; null for a constructor argument
+    public string Profile { get; }
+    public string Culture { get; }
+    public int Depth { get; }
+    public T Default<T>();                      // what the plan gives this member without this generator
+    public T A<T>();                            // a value of another type from its plan
+    public T? Get<T>() where T : class;         // VerificationGlue.Tests puts TestContext here
+}
+
+public sealed class GenerateMember
+{
+    public string Name { get; }                 // "Price"
+    public string Path { get; }                 // "order.Lines[2].Price"
+    public Type Type { get; }
+    public Type? DeclaringType { get; }
+    public GenerateMemberKind Kind { get; }     // Root, Parameter, ConstructorParameter, Property, Field, Element
+    public bool IsNullable { get; }
+    public bool IsRequired { get; }
+    public IReadOnlyList<Attribute> Attributes { get; }
+}
+```
+
+These map SimpleFixture's `DataRequest`: `RequestName` to `Member.Name`, `RequestedType` to `Member.Type`, `DependencyType` to `Member.Kind`, `ParentRequest` to `Parent`, `Instance` to `Instance` and `RequestDepth` to `Depth`. `ExtraInfo`, which held a `PropertyInfo` or `ParameterInfo`, becomes `Member.Attributes` and `Member.Path`, with no reflection.
+
+A generator must draw from `context.Source`. A generator that calls `Random` itself gives values that a seed does not replay and that Goal 2 cannot reduce. An analyzer warns on `new Random` and `Random.Shared` inside a type that implements `IGenerator<T>`.
+
+### `GenerateSource`
+
+```csharp
+public sealed class GenerateSource
+{
+    public int Int(int min, int max);
+    public long Long(long min, long max);
+    public decimal Decimal(decimal min, decimal max, int scale);
+    public double Double(double min, double max);
+    public bool Bool();
+    public T Pick<T>(IReadOnlyList<T> values);
+    public int Count(int min, int max);
+    public string String(int minLength, int maxLength, CharSet chars);
+    public DateTime DateTime(DateTime min, DateTime max);
+    public Guid Guid();
+}
+```
+
+Every method is built on one primitive, a whole number between two bounds. [Seeds and replay](#seeds-and-replay) gives the reason.
+
+## Providers in code
+
+```csharp
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Field | AttributeTargets.Property)]
+public sealed class GenerateForAttribute : Attribute
+{
+    public GenerateForAttribute();                  // match by return type or element type
+    public GenerateForAttribute(string name);       // match by member name; '*' is a wildcard
+    public string? Culture { get; init; }
+}
+```
+
+A static method `T M(GenerateContext)` or a static list of `T` marked `[GenerateFor]` is a provider.
+
+```csharp
+public static class ShopData
+{
+    [GenerateFor("*Sku")]
+    public static string Sku(GenerateContext c) => $"SKU-{c.Source.Int(1000, 9999)}";
+
+    [GenerateFor]
+    public static Money Money(GenerateContext c) => new(c.Source.Decimal(0, 500, 2), "USD");
+
+    [GenerateFor("ProductName")]
+    public static readonly string[] ProductNames = ["Tea", "Mug", "Kettle"];
+
+    [GenerateFor(Dataset.FirstName, Culture = "fr")]
+    public static readonly string[] FrenchFirstNames = ["Camille", "Louis", "Chloé"];
+}
+```
+
+- The generator finds providers with `ForAttributeWithMetadataName`, which looks only at marked members.
+- It checks their shape. A method that is not static, that takes other parameters or that returns `void` is a build error.
+- It writes a direct call, such as `ShopData.Sku(c)`, into each plan whose member the provider matches. There is no lookup and no delegate at run time.
+- A list becomes a dataset that `Source.Pick` draws from.
+- `Dataset.FirstName` and the other built-in dataset names replace a built-in dataset, for every language or for one.
+- A library of shared providers declares `[assembly: GenerateProviders(typeof(ShopData))]`. The generator of a project that references it reads that assembly attribute and no types of the library.
+
+## Profiles
+
+A profile is a named set of patterns. It changes which values are drawn, not how a type is built, so one plan serves every profile.
+
+| Profile | Draws |
+|---|---|
+| `valid` (default) | Values that pass the member's rules and look real |
+| `boundary` | The edges of each rule: minimum and maximum lengths and values, empty collections where allowed, `null` where nullable, the first and last day of a range |
+| `invalid` | One member per value breaks one of its rules, and the record names which. For a test that the code rejects bad input. |
+| `realistic` | `valid`, with `.com` domains and phone numbers outside the reserved ranges |
+
+`[Generate(Profile = "boundary")]`, `Generate.Scope(seed, profile: "boundary")` and `[assembly: GenerateProfile("boundary")]` choose one. Which of these ship in the first version is an [open question](#open-questions).
+
+## The data
+
+### Small lists that combine
+
+English is a set of base lists and rules for combining them. The sizes are estimates from average word lengths. The spike measures the real lists.
+
+| List | Items | Estimated bytes | Used for |
+|---|---|---|---|
+| First names, 100 female and 100 male | 200 | 1,400 | person, email, username, company, street |
+| Last names | 200 | 1,600 | person, city root, street, company, email, domain |
+| Place words: trees, colors, landforms | 60 | 400 | city root, street, company, product color |
+| Place suffixes and prefixes | 50 | 300 | city |
+| Real cities | 50 | 500 | one city draw in five |
+| Street types | 15 | 100 | street |
+| Company endings | 15 | 100 | company |
+| Industry and department words | 40 | 300 | company, job title, department |
+| Product adjectives, materials, nouns | 140 | 1,000 | product name, SKU prefix, category |
+| Job seniority and role words | 33 | 200 | job title |
+| Lorem words | 200 | 1,400 | sentences, titles, descriptions, slugs, tags, file names |
+| US states and abbreviations | 50 | 600 | state, address |
+| Countries, ISO 3166 names, alpha-2 and alpha-3 | 250 | 3,500 | country, country code, phone prefix |
+| Currencies, ISO 4217 | 180 | 3,000 | currency, money |
+| Templates for phone, postal code, address, email | 30 | 300 | phone, postal code, address, email |
+| Tokens for name guessing | 300 | 2,500 | picking a pattern |
+
+That is about 17 KB before ISO time zones, MIME types and file extensions, which bring it toward 30 KB. The owner's budget is 50 KB.
+
+| Pattern | Rule | Distinct values, estimated |
+|---|---|---|
+| Full name | first × last | 40,000 |
+| City | (last name or place word) × suffix, plus `North`, `Port` or `Lake` before it, plus a two-word form such as `Harrison Falls` | 60,000 |
+| Street | (last, first or place word, or an ordinal) × street type, with a house number | 5,000 names, 50 million addresses |
+| Company | last × ending, last & last, place word + industry | 50,000 |
+| Email | name × 4 formats × domain | millions |
+| Product | adjective × material × noun | 72,000 |
+| Job title | seniority × area × role | 4,000 |
+
+English city suffixes, from the owner's list:
+
+- Farm and settlement: `-ton`, `-ham`, `-stead`, `-worth`, `-by`, `-thorpe`, `-wick`, `-wich`, `-ville`, `-town`.
+- Forts: `-bury`, `-borough`, `-burgh`, `-burg`, `-chester`, `-caster`.
+- Water and crossings: `-ford`, `-bridge`, `-mouth`, `-port`, `-pool`, `-bourne`, `-brook`, `-mere`.
+- Woods, fields and landforms: `-ley`, `-leigh`, `-field`, `-dale`, `-den`, `-combe`, `-hill`, `-don`, `-mont`.
+
+A combined value is several draws, one for each part. Goal 2 reduces each draw toward 0, so each list starts with its plainest entry. A reduced city reads `Smithton`.
+
+### Values that need no list
+
+- **Computed values with a checksum.** Card numbers with a Luhn digit, IBANs with check digits for each country, ISBN-13, EAN-13, version 7 UUIDs, hex tokens, versions, MAC addresses, latitude and longitude.
+- **Ranges reserved so they reach no real person or system.** `example.com`, `example.org`, `example.net` and `.test` domains. North American phone numbers 555-0100 to 555-0199. IP ranges 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32, reserved for documentation. Test card prefixes such as 4111. These pass format checks, so the default profile is valid and safe at once.
+
+The runtime's `CultureInfo`, `RegionInfo` and `TimeZoneInfo` are not used as data. Their contents depend on the operating system and ICU, and they fail under `InvariantGlobalization`. A seed must give the same data on every machine, so the country, currency and time zone lists ship in the package.
+
+### Languages
+
+A language pack is a class that overrides the English one:
+
+```csharp
+public class EnglishData                    // in VerificationGlue.Data
+{
+    public virtual Dataset FirstNames => ...;
+    public virtual Dataset PlaceSuffixes => ...;
+    public virtual Template Phone => "(###) 555-01##";
+    public virtual string JoinPlace(string root, string suffix) => root + suffix.ToLowerInvariant();
+}
+
+public class GermanData : EnglishData       // in VerificationGlue.Data.Locale.De
+{
+    public override Dataset FirstNames => ...;
+    public override Dataset PlaceSuffixes => ...;   // -dorf, -hausen, -heim, -berg, -feld, -bach, -stadt, -ingen
+    public override Template Phone => "0### #######";
+    public override string JoinPlace(string root, string suffix) => root + "s" + suffix;   // Müllersdorf
+}
+
+public class AustrianData : GermanData { ... }
+```
+
+Inheritance gives the fallback. What `de-AT` does not override comes from `de`, and what `de` does not override comes from `en`. A pack is code, so it can change how parts join, the order of an address, and where the postal code goes.
+
+The data language is the culture that `[Culture]` sets (see [Run a test under a culture](../guide/run-a-test-under-a-culture.md)) or that `Generate.Scope` sets, and `en` otherwise. It never follows the machine's culture, because a seed must give the same data everywhere.
+
+### Storage
+
+Each language is one Brotli blob, compiled into its assembly as a `ReadOnlySpan<byte>` property. The first draw from the language expands the whole blob into a static field. Measured on 29 KB of sample lists: one blob compressed to 13.8 KB, 15 separate datasets to 14.8 KB in total, and expanding the blob took about 420 microseconds. Splitting costs 7% and gains nothing at this size, so there is one blob for each language. The text of each list stays in the repository, one file per dataset, so a reviewer reads a change as text. A build step writes the blob.
+
+### Sources and licences
+
+The design names the source of each list before it ships. US Census surnames and Social Security baby names are in the public domain. faker-js locale data is MIT-licensed and can be copied with its notice. SimpleFixture's lists belong to the owner.
+
+## Loading across assemblies
+
+Two things cross assemblies, and only one needs registering.
+
+**Providers need nothing.** A plan calls a provider directly, such as `ShopData.Sku(c)`. That call loads the library the first time it runs. Nothing is registered, so nothing is registered twice.
+
+**Plans and language packs need a lookup.** `Generate.A<T>()` is in `VerificationGlue.Data` and must find the plan for `T` without reflection. It reads a static generic slot:
+
+```csharp
+public static class Plans<T>
+{
+    internal static GeneratePlan<T>? Instance;
+}
+```
+
+This is the shape of `DependencyRegistry<T>` in DependencyModules. DependencyModules fills it from a field, `private static int xField = DependencyRegistry<TModule>.Add(Method)`, which runs only when something reads the module type's static fields. Here the generator writes explicit calls instead:
+
+```csharp
+// generated in every assembly that has plans or is a language pack
+[assembly: GeneratedData(typeof(Shop.Tests.GeneratedDataRegistration))]
+
+public static class GeneratedDataRegistration
+{
+    private static int registered;
+
+    public static void Register()
+    {
+        if (Interlocked.Exchange(ref registered, 1) == 1) return;
+        Shop.TestData.GeneratedDataRegistration.Register();   // each reference that has [GeneratedData]
+        Plans<Order>.Instance = new OrderPlan();               // then this assembly's own plans
+        Locales.Add("de", new GermanData());                   // or its language pack
+    }
+
+    [ModuleInitializer]
+    internal static void Init() => Register();
+}
+```
+
+- A module initializer runs before any code of its assembly. The assembly that calls `Generate.A<T>()` is running code, so its initializer has run.
+- A referenced library is loaded by the call to its `Register`. Its own module initializer alone would run only if something loaded it. The call is direct, so the trimmer and Native AOT see it.
+- The guard runs each `Register` once, also when two libraries share a third.
+- References register first and the calling assembly last, so the plan nearest the test wins. When two sibling libraries both have a plan for `Order`, the generator of their parent sees both in their `[GeneratedData]` attributes and writes its own plan for `Order`. The result never depends on the order of references.
+- The generator reads only the assembly attributes of references, not their types.
+
+## Seeds and replay
+
+### One source of whole numbers
+
+`GenerateSource` has one primitive: a whole number between two bounds. A pick from a list, a string, a decimal, a date and a count are each built from those numbers. The source appends each number to a list, the choice sequence.
+
+- Replaying a choice sequence gives the same values.
+- Goal 2 reduces a failing case by shortening its choice sequence or lowering its numbers, then replaying it. A reduced value goes through the same plan and patterns, so it still meets their rules. This is the reduction of part 2 of Goal 2.
+
+### A generator of our own
+
+The random number generator is a small fixed algorithm, such as SplitMix64 or PCG32, written into `VerificationGlue.Data`. `System.Random` is not used, because its seeded output is an implementation detail of the runtime. The output of ours never changes across .NET versions, operating systems or processors.
+
+- A `double` or a `decimal` is assembled from whole numbers with exact arithmetic.
+- No pattern calls `Math.Log`, `Math.Pow` or another function whose last bit can differ by platform.
+
+### Seeds from the run to each value
+
+| Level | Seed | Effect |
+|---|---|---|
+| Run | Random at start and printed once, or `--vg-seed 81723` | One number replays the run |
+| Test | A hash of the run seed and the test ID, with FNV-1a over UTF-8. `string.GetHashCode` changes in each process. | A test gets the same data alone, filtered, in parallel or in another order |
+| Attempt | The same as the test | A `[Retry]` attempt sees the same data, so passing on a retry means flaky, not different data |
+| Value | One stream for each `[Generate]` parameter, keyed by its name. One stream for each `Generate.A<T>()`, keyed by `T` and how many values of `T` the test drew before. | A new `Generate.A<Customer>()` above a `Generate.A<Order>()` leaves the order's values as they were |
+
+`[Seed(81723)]` on a test, a class or the assembly fixes the seed, as Instancio's `@Seed` does.
+
+### What else must hold still
+
+- **Time.** A generated date is relative to the test's `FakeTimeProvider` when [Control time in a test](../guide/control-time-in-a-test.md) gives it one, and relative to a fixed reference date otherwise, never to `DateTime.UtcNow`. A seed from last week gives the same `DateOfBirth` today, and a date before a fixed date stays in the past.
+- **Language.** `en` unless `[Culture]` or `Generate.Scope` sets it.
+- **Package version.** A new version of `VerificationGlue.Data` can change a list, and the same seed then gives other values, which are still valid. The `data` line of the record names the version.
+- **Concurrency.** Two `Generate.A<Order>()` calls racing on parallel tasks of one test can swap their stream numbers. A test generates its data before it goes parallel. The runner warns when two flows of one test draw a value of the same type at once.
+
+### Stored cases
+
+A stored case, part 4 of Goal 2, saves the choice sequence of each stream, not only the seed. It also saves the package version and a hash of each type's plan. When a plan changed since the case was saved, replay clamps a number that is now out of bounds, draws 0 where numbers run out, and the record says `the plan for Order changed since this case was saved`. That meets the acceptance check of Goal 2 that a stored case from an older version replays, or the run says that it cannot and why.
+
+### Outside VerificationGlue.Tests
+
+Under another framework the ambient source takes its seed from `Generate.Scope(seed)`, then the environment variable `VG_DATA_SEED`, then a random one. `Generate.CurrentSeed` gives it to the test.
+
+## The failure record
+
+### What the record already shows
+
+The `params` section writes every test parameter with the JSON writers (see [What the runner already holds](failure-record.md#what-the-runner-already-holds)). A `[Generate]` parameter appears there with no new work. It gains the mark `generated`.
+
+### What this page adds
+
+- **A `generated` section**, after `params`. It lists each value that `Generate.A<T>()`, `Many<T>` or `Populate<T>` produced in the test, with the local it was assigned to when the generator can tell, the call's file and line, and the value.
+- **A `data` line**, with the seed, the language and the package version.
+- **`--vg-seed`** in the `rerun` line.
+- In the JSON file, for each generated value: the paths that an override set, the rule that filled each member, and the choice sequence of its stream.
+
+### How the values get there
+
+1. At the start of each attempt, the runner sets the ambient source to the attempt's seed and sets `GenerateReports.Listener`.
+2. Each `Generate` call reports its stream, its type, its file and its line to the listener. That costs one list entry.
+3. When the test fails, the record builder replays each stream and rebuilds each value as it was generated, then writes it. A test that changed the order afterwards still shows what it was given. `Track(order)` still shows its state at the failure.
+4. A passing test writes nothing. Its cost is the list of draws and the list of calls.
+
+The JSON writers for these types come from `ValueWriterDiscovery` in `VerificationGlue.Tests.Generator`, which writes them today for parameter, tracked and field types. It also finds the `T` of `Generate.A<T>()`, `Many<T>` and `Populate<T>` calls, so `VerificationGlue.Data` needs no writers of its own.
+
+### Attempts
+
+Each attempt replays the same seed, so a `RETRIED` record and the final `FAILED` record show the same generated values. The rules of [Attempts](failure-record.md#attempts) apply unchanged.
+
+## Test identity
+
+A `[Generate]` parameter does not make rows. A test with one keeps its declared signature as its ID, such as `Shop.ShippingTests.Every_order_gets_a_label(Shop.Order,Shop.ShippingService)`, and different data in each run does not change it. Only a case that Goal 2's search finds, or a stored case, gets a `#key(...)` segment under [the rule of test-data.md](test-data.md#the-rule).
+
+## SimpleFixture
+
+| SimpleFixture | Here |
+|---|---|
+| `Generate<T>()` | `Generate.A<T>()` |
+| `Populate(instance)` | `Generate.Populate(instance)` |
+| `Freeze` and `[Freeze]` | `[Generate(Shared = true)]` |
+| `Locate<T>()` and `[Locate]` | Dropped. The class under test of [test-parameters.md](../guide/test-parameters.md#the-class-under-test) builds a class with its dependencies. |
+| Constraints as an anonymous object: `min`, `max`, `prefix`, `_Values`, `_skipProps` | Dropped, because they need reflection. Validation attributes and the fluent overrides replace them. |
+| `Return(...).For<T>().WhenNamed(...).WhenMatching(...)` | `[GenerateFor("name")]` providers and `[GenerateWith]`. A filter chain at run time would hide which rule made a value. |
+| `Customize<T>().New`, `NewFactory`, `Apply`, `Behavior.Add` | An `IGenerator<T>` on the type |
+| `Customize<T>().Set`, `SetProperties` | A member attribute or a provider |
+| `Skip`, `SkipProperties` | `[DoNotGenerate]` |
+| `IConvention`, `DataRequest`, `ConventionPriority` | `IGenerator<T>`, `GenerateContext`, and a fixed order of rules |
+| `StringNamedConvention` lists and camel-case matching | Kept and extended, decided at build time |
+| `Range`, `StringLength`, `EmailAddress`, `Phone`, `Url` read by name | Kept, read at build time, with more attributes |
+| `IRandomDataGeneratorService` | `GenerateSource`, with each draw recorded |
+| `StringType`: `Alpha`, `Numeric`, `LoremIpsum` | Patterns that `As` names |
+| Lists, dictionaries, read-only collections, arrays | Kept, with 1 to 5 items |
+| `CircularReferenceHandling` | Decided at build time, with `AutoWire` the default |
+| `ConstructorSelector` | Kept, at build time, with no non-public constructors |
+| `PopulateFields` | Public fields are always filled |
+| `Export`, `ExportAs`, `ExportAllByInterface` | `[JsonDerivedType]`, the implementations in the compilation, and `GenerateAs` |
+| Moq, NSubstitute and FakeItEasy conventions, `DelegateConvention` | Dropped. A service comes from `[Mock]` or the class under test. |
+| `GContainer`, `IFixtureConfiguration` | Dropped. Nothing is configured at run time. |
+| `SimpleFixture.xUnit`, `AutoData` | `[Generate]` under `VerificationGlue.Tests`, `Generate.A<T>()` elsewhere |
+
+## Cold-build cost
+
+The generator writes code for each planned type and for each assembly, never for each call. `Where` selectors cost nothing at build time. The cost to measure in `test/ColdBuild`, by principle 10 of the next star:
+
+- one plan and one member descriptor class for each planned type;
+- the token matching of each member, done once for each type;
+- finding `Generate.A<T>()` calls, which is a syntax provider over invocations, as the mock generator's search for `Mock.Of<T>()` is;
+- reading the assembly attributes of references.
+
+A project that does not reference `VerificationGlue.Data` pays nothing, because the generator ships in that package. A project on `VerificationGlue.Tests` gets the generator through the reference, so its cold build with no `Generate` call must stay within the budget in `test/ColdBuild/budgets.json`.
+
+## Evidence
+
+Two spikes ran on 2026-12-09 outside the repository, on .NET SDK 10.0.403 under the JIT.
+
+- **The `Where` chain.** `Where<TValue>(Func<T, TValue>, [CallerArgumentExpression] string)` read the paths `Total`, `Customer.Email` and `Lines[0].Price`, including from `Where( x =>  x.Lines[0].Price )` with extra spaces, and the object was built with the overrides. `Total` was a constructor-only member. Not yet run under Native AOT.
+- **Compression.** 29,088 bytes of sample lists: SimpleFixture's name and address lists, and words from `/usr/share/dict`. Brotli at the smallest size gave 13,832 bytes as one blob and 14,840 as 15 blobs. gzip gave 15,455 and 16,571. Expanding the Brotli blob took about 420 microseconds. The sample is not the curated data, so the real lists will differ.
+
+Prior art: Easy Random's `@Randomizer` and `RandomizerContext`, Instancio's `@Given` and `@Seed`, AutoFixture's `ISpecimenBuilder`, its parameter customizations and its use of validation attributes, AutoBogus and its name conventions, jqwik's `ArbitraryProvider` with `TypeUsage`, Bogus datasets, and Hypothesis's choice sequence and integrated shrinking. Every .NET option of these reads types with reflection.
+
+## Open questions
+
+1. **The engine.** Open decision 6 of the next star stays open. This page assumes our own recorded source. The spike of step 9 compares it with CsCheck and Hegel. If one of them is adopted, the plans draw through its generators and the record keeps the shape above.
+2. **The names this page proposes.** `IGenerator<T>`, `GenerateContext`, `GenerateSource`, `[GenerateFor]`, `[DoNotGenerate]`, `[GenerateType]`, `GenerateAs`, `[Seed]`, `--vg-seed`, the `generated` section, the `data` line and the `VGD` prefix.
+3. **`Where`.** In LINQ it filters, and a reader may expect it to filter the generated values. `For(t => t.Total).Is(30m)` avoids that.
+4. **The profiles of the first version.** Recommended: `valid` and `boundary`. `invalid` needs a rule for each attribute about how to break it.
+5. **The defaults.** 1 to 5 items in a collection, a nullable member null one time in ten, `AutoWire` for back references, and one real city in five draws.
+6. **The reference date** when a test has no fake clock.
+7. **The languages of the first version.** Recommended: English only, with German as the first pack to prove the overrides.
+
+## Delivery
+
+Each step says what a user can do when it ends.
+
+1. **The engine spike**, step 9 of the next star. A reader sees our recorded source, CsCheck and Hegel compared against criteria written first, and the `Where` chain and the Brotli blob run under Native AOT.
+2. **The source and seeds.** `GenerateSource`, the random number generator, `Generate.Scope` and the seeds of each level. A seed replays the same numbers on Linux, macOS and Windows.
+3. **Plans for each type.** The generator, `Generate.A<T>()`, `Many`, `Populate`, constructors, members, null, collections, cycles, and the `VGD` diagnostics. `Generate.A<Order>()` returns a populated order with no data lists yet.
+4. **English data and the patterns.** The lists, the combinations, the reserved ranges, the computed values and the name guessing. The order of the scenario looks real and passes its validation attributes.
+5. **Overrides and generators.** `Where`, `[GenerateWith<T>]`, `IGenerator<T>`, `[GenerateFor]` and `[assembly: GenerateProviders]`, and the registration across assemblies.
+6. **The runner.** `[Generate]`, `[Seed]`, `--vg-seed`, the `generated` section, the `data` line and the rerun line.
+7. **Language packs.** The German pack.
+8. **Profiles** beyond `valid`.
+
+Reduction, stored cases and the code fix that turns a case into a row are parts 2 to 5 of Goal 2, and build on steps 2 and 6.
