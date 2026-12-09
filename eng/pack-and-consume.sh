@@ -34,23 +34,29 @@
 #      one mock of two and of three interfaces, and the span members of ISpanFormattable,
 #      IUtf8SpanFormattable and IBufferWriter<T>.
 #      The JIT build then runs the same checks;
-#   5. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
+#   5. samples/DataAot, which references only VerificationGlue.Data, publishes under Native AOT with
+#      warnings as errors and runs. It makes values from the plans that the generator writes for the types of
+#      Generate.A, Many, Populate and [assembly: GenerateType], and checks the constructor, required, init
+#      and settable members, fields, a struct, nullability, a cycle, the member descriptors with their
+#      attributes, the same values from the same seed, and that a type only a generic helper names has no
+#      plan. The JIT build then runs the same checks;
+#   6. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as
 #      errors and runs its tests from the published binary. The JIT build then runs them;
-#   6. samples/AppTestsAot, a test project that references VerificationGlue.Tests.AspNetCore and the app
+#   7. samples/AppTestsAot, a test project that references VerificationGlue.Tests.AspNetCore and the app
 #      in samples/AppTestsAot/Shop, publishes under Native AOT with warnings as errors and runs its app
 #      tests on TestServer and Kestrel from the published binary. The JIT build then runs them, and the
 #      script records how long the runs take;
-#   7. samples/GeneratorConsumer, a generator and a specs project that references
+#   8. samples/GeneratorConsumer, a generator and a specs project that references
 #      VerificationGlue.Generators.Testing and VerificationGlue.Tests, runs its caching and snapshot specs.
 #      A changed verified file fails the snapshot spec and writes the received file.
 #      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
 #      as the verified file once the CI variables are removed;
-#   8. all eight packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
-#      TestHost of each framework, and the seven samples above build with warnings as errors and run on
+#   9. all eight packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
+#      TestHost of each framework, and the eight samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
-#   9. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
-#  10. samples/SourceLinkConsumer, which references only VerificationGlue, finds the PDB of the assembly it
+#  10. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
+#  11. samples/SourceLinkConsumer, which references only VerificationGlue, finds the PDB of the assembly it
 #      loads in the .snupkg and maps each of its source files through Source Link to the file at the commit.
 # Extra arguments are passed to dotnet pack, for example -p:VersionSuffix=ci.42 or --no-build.
 # NATIVE_AOT=false skips each Native AOT publish and run, for a platform where the supported matrix in
@@ -359,6 +365,19 @@ fi
 dotnet build "$mocks/MocksAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$mocks/bin/Release/net10.0/MocksAot" || fail "MocksAot found a mock feature that misbehaves on the JIT"
 
+echo "== Generated data"
+data="$work/data-aot"
+write_sample "$data" DataAot
+if [ "$native_aot" = true ]; then
+  dotnet publish "$data/DataAot.csproj" -c Release -warnaserror \
+    -p:VerificationGlueVersion="$version" -o "$data/publish"
+  [ -x "$data/publish/DataAot" ] || [ -f "$data/publish/DataAot.exe" ] \
+    || fail "the Native AOT publish of DataAot produced no executable"
+  "$data/publish/DataAot" || fail "DataAot found a generated plan that misbehaves under Native AOT"
+fi
+dotnet build "$data/DataAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
+"$data/bin/Release/net10.0/DataAot" || fail "DataAot found a generated plan that misbehaves on the JIT"
+
 echo "== DependencyModules modules"
 modules="$work/modules-consumer"
 write_sample "$modules" ModulesConsumer
@@ -448,7 +467,7 @@ app_tests "$work/app-tests-aot" net10.0
 echo "== net8.0"
 # Each sample gets its own copy, so the net8.0 restore does not replace the net10.0 one above.
 # Without the repository's Directory.Build.props a net8.0 build compiles with C# 12, the default for .NET 8.
-for name in PackageConsumer VerifyAot VerifyAotWithoutGenerator MocksAot ModulesConsumer; do
+for name in PackageConsumer VerifyAot VerifyAotWithoutGenerator MocksAot DataAot ModulesConsumer; do
   net8="$work/net8/$name"
   write_sample "$net8" "$name"
   # Restore ignores a TargetFramework given on the command line, so the copy's project file names net8.0.
