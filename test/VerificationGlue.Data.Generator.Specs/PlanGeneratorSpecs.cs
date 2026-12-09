@@ -78,9 +78,18 @@ public class PlanGeneratorSpecs
                 public Shipment(int a, out int b) { b = a; }
             }
 
+            public sealed class Copyable
+            {
+                public Copyable() { }
+                public Copyable(Copyable other) => Value = other.Value;
+                public int Value { get; set; }
+            }
+
             public static class Calls
             {
                 public static List<Shipment> Make() => Generate.Many<Shipment>(2);
+
+                public static Copyable Copy() => Generate.A<Copyable>();
             }
             """);
 
@@ -255,12 +264,15 @@ public class PlanGeneratorSpecs
                 public Employee? Manager { get; } = manager;
             }
 
+            public sealed record Node(Node? Parent, string Name);
+
             public static class Calls
             {
                 public static void Make()
                 {
                     Generate.A<Category>();
                     Generate.A<Employee>();
+                    Generate.A<Node>();
                 }
             }
             """);

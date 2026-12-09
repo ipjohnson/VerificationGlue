@@ -14,6 +14,8 @@ namespace VerificationGlue.Data.Generated
         internal static void Register()
         {
             Plans<global::Shop.Category>.Instance = Shop_Category_Plan.Instance;
+            Plans<global::Shop.Employee>.Instance = Shop_Employee_Plan.Instance;
+            Plans<global::Shop.Node>.Instance = Shop_Node_Plan.Instance;
             Plans<global::Shop.Tag>.Instance = Shop_Tag_Plan.Instance;
         }
     }
@@ -57,6 +59,43 @@ namespace VerificationGlue.Data.Generated
             {
                 instance.Tag = Values.IsNull(c2) ? default(global::Shop.Tag?) : Shop_Tag_Plan.Instance.Create(c2);
             }
+        }
+    }
+
+    file sealed class Shop_Employee_Plan : GeneratePlan<global::Shop.Employee>
+    {
+        public static readonly Shop_Employee_Plan Instance = new();
+
+        private static readonly GenerateMember Parameter_manager = new("manager", typeof(global::Shop.Employee), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Employee), isNullable: true);
+
+        public override global::Shop.Employee Create(GenerateContext context)
+        {
+            var c0 = context.ForMember(Parameter_manager);
+            var value = new global::Shop.Employee(Values.Seen(c0) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
+            return value;
+        }
+
+        public override void Populate(global::Shop.Employee instance, GenerateContext context)
+        {
+        }
+    }
+
+    file sealed class Shop_Node_Plan : GeneratePlan<global::Shop.Node>
+    {
+        public static readonly Shop_Node_Plan Instance = new();
+
+        private static readonly GenerateMember Parameter_Parent = new("Parent", typeof(global::Shop.Node), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Node), isNullable: true);
+        private static readonly GenerateMember Parameter_Name = new("Name", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Node));
+
+        public override global::Shop.Node Create(GenerateContext context)
+        {
+            var c0 = context.ForMember(Parameter_Parent);
+            var value = new global::Shop.Node(Values.Seen(c0) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), Values.String(context.ForMember(Parameter_Name)));
+            return value;
+        }
+
+        public override void Populate(global::Shop.Node instance, GenerateContext context)
+        {
         }
     }
 

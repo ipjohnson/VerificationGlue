@@ -14,6 +14,7 @@ namespace VerificationGlue.Data.Generated
         internal static void Register()
         {
             Plans<global::Shop.Address>.Instance = Shop_Address_Plan.Instance;
+            Plans<global::Shop.Copyable>.Instance = Shop_Copyable_Plan.Instance;
             Plans<global::Shop.Shipment>.Instance = Shop_Shipment_Plan.Instance;
         }
     }
@@ -37,6 +38,25 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    file sealed class Shop_Copyable_Plan : GeneratePlan<global::Shop.Copyable>
+    {
+        public static readonly Shop_Copyable_Plan Instance = new();
+
+        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Copyable));
+
+        public override global::Shop.Copyable Create(GenerateContext context)
+        {
+            var value = new global::Shop.Copyable();
+            Populate(value, context);
+            return value;
+        }
+
+        public override void Populate(global::Shop.Copyable instance, GenerateContext context)
+        {
+            instance.Value = Values.Int32(context.ForMember(Member_Value, instance));
+        }
+    }
+
     file sealed class Shop_Shipment_Plan : GeneratePlan<global::Shop.Shipment>
     {
         public static readonly Shop_Shipment_Plan Instance = new();
@@ -57,6 +77,8 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
+        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+
         public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
     }
 }

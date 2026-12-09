@@ -27,6 +27,14 @@ public sealed class Profile
     public Profile? Parent { get; set; }
 }
 
+public sealed class Manager(Manager? boss)
+{
+    public Manager? Boss { get; } = boss;
+    public string Name { get; set; } = "";
+}
+
+public sealed record Chain(Chain? Previous, int Length);
+
 public struct Size
 {
     public int Width { get; set; }
@@ -136,6 +144,20 @@ public class GeneratedPlanSpecs
 
         Assert.All(Generate.Many<Profile>(50), profile => Assert.Null(profile.Parent));
         Assert.All(Generate.Many<Account>(50), account => Assert.Null(account.Profile.Parent));
+    }
+
+    [VerifyTest]
+    public void A_constructor_whose_one_parameter_is_its_own_nullable_type_gets_a_plan_that_passes_null_at_the_second_visit()
+    {
+        using var scope = Generate.Scope(Seed);
+
+        var managers = Generate.Many<Manager>(20);
+        var chains = Generate.Many<Chain>(20);
+
+        Assert.All(managers, manager => Assert.Null(manager.Boss));
+        Assert.All(managers, manager => Assert.NotEmpty(manager.Name));
+        Assert.All(chains, chain => Assert.Null(chain.Previous));
+        Assert.Equal(20, chains.Select(chain => chain.Length).Distinct().Count());
     }
 
     [VerifyTest]

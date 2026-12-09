@@ -138,7 +138,8 @@ internal sealed class PlanReader
     /// <summary>
     /// The accessible constructor with the most parameters. A tie goes to the one with more parameters that are not
     /// plain values, then to the first declared. A copy constructor and a constructor with a <c>ref</c> or
-    /// <c>out</c> parameter are not counted.
+    /// <c>out</c> parameter are not counted. A copy constructor takes one parameter of the type that is not nullable,
+    /// so <c>Employee(Employee? manager)</c> counts.
     /// </summary>
     private IMethodSymbol? Constructor(INamedTypeSymbol type)
     {
@@ -148,7 +149,7 @@ internal sealed class PlanReader
         {
             if (!_compilation.IsSymbolAccessibleWithin(constructor, _compilation.Assembly) ||
                 constructor.Parameters.Any(parameter => parameter.RefKind is RefKind.Ref or RefKind.Out) ||
-                (constructor.Parameters.Length == 1 && SymbolEqualityComparer.Default.Equals(constructor.Parameters[0].Type, type)))
+                IsCopy(constructor, type))
             {
                 continue;
             }
@@ -164,6 +165,11 @@ internal sealed class PlanReader
 
         return best;
     }
+
+    private static bool IsCopy(IMethodSymbol constructor, INamedTypeSymbol type) =>
+        constructor.Parameters.Length == 1 &&
+        SymbolEqualityComparer.Default.Equals(constructor.Parameters[0].Type, type) &&
+        !TypeNames.IsNullable(constructor.Parameters[0].Type);
 
     /// <summary>
     /// The public instance properties with a public <c>set</c> or <c>init</c>, and the public instance fields that
