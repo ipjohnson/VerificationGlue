@@ -1,0 +1,1 @@
+- Fix the seed of a test outside VerificationGlue.Tests with `using var scope = Generate.Scope(81723);` at the top of the test, and read it with `Generate.CurrentSeed`. With no scope the seed comes from the environment variable `VG_DATA_SEED`, or is random once for the process, so print `Generate.CurrentSeed` in a failure message to replay it.

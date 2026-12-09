@@ -277,7 +277,7 @@ public static class Generate
 
     public static void Populate<T>(T instance);
 
-    public static GenerateScope Scope(int seed, string? profile = null, string? culture = null);
+    public static GenerateScope Scope(long seed, string? profile = null, string? culture = null);
 
     public static long CurrentSeed { get; }
 }
@@ -286,6 +286,7 @@ public static class Generate
 - The file and line are for the record only. They never key a value, as [Seeds and replay](#seeds-and-replay) explains.
 - `Populate` fills the settable members of an instance that the caller made. The plan comes from the static type `T`, not from `GetType()`.
 - `Generate.A<T>()` returns a `T`. It does not return a builder, so `var order = Generate.A<Order>()` is an `Order`.
+- The seed of `Scope` is a `long`, so the value of `CurrentSeed` or of a test's seed can be passed back. Step 2 of [Delivery](#delivery) built `Scope(long seed)` and `CurrentSeed`. The profile and the culture come with the steps that add profiles and languages.
 
 ### The fluent overrides
 
@@ -647,6 +648,11 @@ A generator must draw from `context.Source`. A generator that calls `Random` its
 ```csharp
 public sealed class GenerateSource
 {
+    public GenerateSource(long seed);
+    public static GenerateSource Replay(IReadOnlyList<ulong> choices);
+    public IReadOnlyList<ulong> Choices { get; }
+    public bool Overran { get; }
+
     public int Int(int min, int max);
     public long Long(long min, long max);
     public decimal Decimal(decimal min, decimal max, int scale);
@@ -661,6 +667,11 @@ public sealed class GenerateSource
 ```
 
 Every method is built on one primitive, a whole number between two bounds. [Seeds and replay](#seeds-and-replay) gives the reason.
+
+- Every bound is included, so `Int(1, 6)` can give 6.
+- `Decimal` draws a whole number of units of its scale, so each value of that scale in the range is equally likely. `Double` cuts its range into 2<sup>53</sup> equal steps.
+- `CharSet` holds the characters of `String` in a fixed order. It has `Digits`, `Lowercase`, `Uppercase`, `Letters`, `LettersAndDigits` and `PrintableAscii`, and a constructor that takes a string.
+- `Guid` gives a version 4 GUID from two draws of 64 bits.
 
 ## Providers in code
 
@@ -884,6 +895,8 @@ The random number generator is a small fixed algorithm, such as SplitMix64 or PC
 | Test | A hash of the run seed and the test ID, with FNV-1a over UTF-8. `string.GetHashCode` changes in each process. | A test gets the same data alone, filtered, in parallel or in another order |
 | Attempt | The same as the test | A `[Retry]` attempt sees the same data, so passing on a retry means flaky, not different data |
 | Value | One stream for each `[Generate]` parameter, keyed by its name. One stream for each `Generate.A<T>()`, keyed by `T` and how many values of `T` the test drew before. | A new `Generate.A<Customer>()` above a `Generate.A<Order>()` leaves the order's values as they were |
+
+`GenerateSeed.ForTest`, `ForParameter` and `ForValue` compute the seeds below the run. Each hashes the seed above it as 8 bytes little-endian, then the UTF-8 bytes of its key. A `GenerateScope` counts the values of each type it gave, which is the index of `ForValue`.
 
 `[Seed(81723)]` on a test, a class or the assembly fixes the seed, as Instancio's `@Seed` does.
 
