@@ -1,1 +1,35 @@
 #nullable enable
+static VerificationGlue.Data.CharSet.Digits.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.CharSet.Letters.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.CharSet.LettersAndDigits.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.CharSet.Lowercase.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.CharSet.PrintableAscii.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.CharSet.Uppercase.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.Generate.CurrentSeed.get -> long
+static VerificationGlue.Data.Generate.Scope(long seed) -> VerificationGlue.Data.GenerateScope!
+static VerificationGlue.Data.GenerateSeed.ForParameter(long testSeed, string! name) -> long
+static VerificationGlue.Data.GenerateSeed.ForTest(long runSeed, string! testId) -> long
+static VerificationGlue.Data.GenerateSeed.ForValue(long testSeed, string! typeKey, int index) -> long
+static VerificationGlue.Data.GenerateSource.Replay(System.Collections.Generic.IReadOnlyList<ulong>! choices) -> VerificationGlue.Data.GenerateSource!
+VerificationGlue.Data.CharSet
+VerificationGlue.Data.CharSet.CharSet(string! chars) -> void
+VerificationGlue.Data.CharSet.Chars.get -> string!
+VerificationGlue.Data.Generate
+VerificationGlue.Data.GenerateScope
+VerificationGlue.Data.GenerateScope.Dispose() -> void
+VerificationGlue.Data.GenerateScope.Seed.get -> long
+VerificationGlue.Data.GenerateSeed
+VerificationGlue.Data.GenerateSource
+VerificationGlue.Data.GenerateSource.Bool() -> bool
+VerificationGlue.Data.GenerateSource.Choices.get -> System.Collections.Generic.IReadOnlyList<ulong>!
+VerificationGlue.Data.GenerateSource.Count(int min, int max) -> int
+VerificationGlue.Data.GenerateSource.DateTime(System.DateTime min, System.DateTime max) -> System.DateTime
+VerificationGlue.Data.GenerateSource.Decimal(decimal min, decimal max, int scale) -> decimal
+VerificationGlue.Data.GenerateSource.Double(double min, double max) -> double
+VerificationGlue.Data.GenerateSource.GenerateSource(long seed) -> void
+VerificationGlue.Data.GenerateSource.Guid() -> System.Guid
+VerificationGlue.Data.GenerateSource.Int(int min, int max) -> int
+VerificationGlue.Data.GenerateSource.Long(long min, long max) -> long
+VerificationGlue.Data.GenerateSource.Overran.get -> bool
+VerificationGlue.Data.GenerateSource.Pick<T>(System.Collections.Generic.IReadOnlyList<T>! values) -> T
+VerificationGlue.Data.GenerateSource.String(int minLength, int maxLength, VerificationGlue.Data.CharSet! chars) -> string!

@@ -1,1 +1,0 @@
-- The package has no public API yet. Do not write `Generate`, `GenerateSource` or `[Generate]` in a test until this file lists them. Their design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md).

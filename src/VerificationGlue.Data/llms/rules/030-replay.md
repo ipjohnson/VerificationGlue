@@ -1,0 +1,1 @@
+- `GenerateSource.Choices` is the list of whole numbers a source drew. `GenerateSource.Replay(choices)` gives the same values from it. It lowers a number above a bound to the bound, and past the end it reads 0, which gives the lower bound and sets `Overran`.
