@@ -1,20 +1,54 @@
 #nullable enable
+abstract VerificationGlue.Data.GeneratePlan<T>.Create(VerificationGlue.Data.GenerateContext! context) -> T
 static VerificationGlue.Data.CharSet.Digits.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Letters.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.LettersAndDigits.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Lowercase.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.PrintableAscii.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Uppercase.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.Generate.A<T>(string! file = "", int line = 0) -> T
 static VerificationGlue.Data.Generate.CurrentSeed.get -> long
+static VerificationGlue.Data.Generate.Many<T>(int count, string! file = "", int line = 0) -> System.Collections.Generic.List<T>!
+static VerificationGlue.Data.Generate.Populate<T>(T! instance, string! file = "", int line = 0) -> void
 static VerificationGlue.Data.Generate.Scope(long seed) -> VerificationGlue.Data.GenerateScope!
 static VerificationGlue.Data.GenerateSeed.ForParameter(long testSeed, string! name) -> long
 static VerificationGlue.Data.GenerateSeed.ForTest(long runSeed, string! testId) -> long
 static VerificationGlue.Data.GenerateSeed.ForValue(long testSeed, string! typeKey, int index) -> long
 static VerificationGlue.Data.GenerateSource.Replay(System.Collections.Generic.IReadOnlyList<ulong>! choices) -> VerificationGlue.Data.GenerateSource!
+static VerificationGlue.Data.Plans<T>.Instance.get -> VerificationGlue.Data.GeneratePlan<T>?
+static VerificationGlue.Data.Plans<T>.Instance.set -> void
 VerificationGlue.Data.CharSet
-VerificationGlue.Data.CharSet.CharSet(string! chars) -> void
 VerificationGlue.Data.CharSet.Chars.get -> string!
+VerificationGlue.Data.CharSet.CharSet(string! chars) -> void
 VerificationGlue.Data.Generate
+VerificationGlue.Data.GenerateContext
+VerificationGlue.Data.GenerateContext.A<T>() -> T
+VerificationGlue.Data.GenerateContext.Depth.get -> int
+VerificationGlue.Data.GenerateContext.ForMember(VerificationGlue.Data.GenerateMember! member, object? instance = null) -> VerificationGlue.Data.GenerateContext!
+VerificationGlue.Data.GenerateContext.Instance.get -> object?
+VerificationGlue.Data.GenerateContext.Member.get -> VerificationGlue.Data.GenerateMember!
+VerificationGlue.Data.GenerateContext.Parent.get -> VerificationGlue.Data.GenerateContext?
+VerificationGlue.Data.GenerateContext.Path.get -> string!
+VerificationGlue.Data.GenerateContext.Source.get -> VerificationGlue.Data.GenerateSource!
+VerificationGlue.Data.GenerateContext.Value<T>(VerificationGlue.Data.GenerateMember! member, VerificationGlue.Data.GeneratePlan<T>! plan, object? instance = null) -> T
+VerificationGlue.Data.GenerateMember
+VerificationGlue.Data.GenerateMember.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
+VerificationGlue.Data.GenerateMember.DeclaringType.get -> System.Type?
+VerificationGlue.Data.GenerateMember.GenerateMember(string! name, System.Type! type, VerificationGlue.Data.GenerateMemberKind kind, System.Type? declaringType = null, bool isNullable = false, bool isRequired = false, System.Func<System.Attribute![]!>? attributes = null) -> void
+VerificationGlue.Data.GenerateMember.IsNullable.get -> bool
+VerificationGlue.Data.GenerateMember.IsRequired.get -> bool
+VerificationGlue.Data.GenerateMember.Kind.get -> VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GenerateMember.Name.get -> string!
+VerificationGlue.Data.GenerateMember.Type.get -> System.Type!
+VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GenerateMemberKind.ConstructorParameter = 2 -> VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GenerateMemberKind.Element = 5 -> VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GenerateMemberKind.Field = 4 -> VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GenerateMemberKind.Parameter = 1 -> VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GenerateMemberKind.Property = 3 -> VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GenerateMemberKind.Root = 0 -> VerificationGlue.Data.GenerateMemberKind
+VerificationGlue.Data.GeneratePlan<T>
+VerificationGlue.Data.GeneratePlan<T>.GeneratePlan() -> void
 VerificationGlue.Data.GenerateScope
 VerificationGlue.Data.GenerateScope.Dispose() -> void
 VerificationGlue.Data.GenerateScope.Seed.get -> long
@@ -33,3 +67,8 @@ VerificationGlue.Data.GenerateSource.Long(long min, long max) -> long
 VerificationGlue.Data.GenerateSource.Overran.get -> bool
 VerificationGlue.Data.GenerateSource.Pick<T>(System.Collections.Generic.IReadOnlyList<T>! values) -> T
 VerificationGlue.Data.GenerateSource.String(int minLength, int maxLength, VerificationGlue.Data.CharSet! chars) -> string!
+VerificationGlue.Data.GenerateTypeAttribute
+VerificationGlue.Data.GenerateTypeAttribute.GenerateTypeAttribute(System.Type! type) -> void
+VerificationGlue.Data.GenerateTypeAttribute.Type.get -> System.Type!
+VerificationGlue.Data.Plans<T>
+virtual VerificationGlue.Data.GeneratePlan<T>.Populate(T instance, VerificationGlue.Data.GenerateContext! context) -> void

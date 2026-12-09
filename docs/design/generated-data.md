@@ -275,7 +275,8 @@ public static class Generate
     public static List<T> Many<T>(int count,
         [CallerFilePath] string file = "", [CallerLineNumber] int line = 0);
 
-    public static void Populate<T>(T instance);
+    public static void Populate<T>(T instance,
+        [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class;
 
     public static GenerateScope Scope(long seed, string? profile = null, string? culture = null);
 
@@ -284,7 +285,10 @@ public static class Generate
 ```
 
 - The file and line are for the record only. They never key a value, as [Seeds and replay](#seeds-and-replay) explains.
-- `Populate` fills the settable members of an instance that the caller made. The plan comes from the static type `T`, not from `GetType()`.
+- `Populate` fills the settable members of an instance that the caller made. The plan comes from the static type `T`, not from `GetType()`. `T` is a class, because a struct passed by value would be filled as a copy.
+- `Many<T>(n)` gives the values of `n` calls of `A<T>()`. Each value has its own stream, as in [Seeds from the run to each value](#seeds-from-the-run-to-each-value).
+- A call for a type with no plan throws `InvalidOperationException`. The message names the call, its file and line, the type, and `[assembly: GenerateType(typeof(T))]`, which asks for a plan for a type that reaches the call only as a generic parameter.
+- Step 3 of [Delivery](#delivery) built `A<T>()`, `Many<T>` and `Populate<T>` with their file and line. `Validity` and the overrides come with steps 6 and 7.
 - `Generate.A<T>()` returns a `T`. It does not return a builder, so `var order = Generate.A<Order>()` is an `Order`.
 - The seed of `Scope` is a `long`, so the value of `CurrentSeed` or of a test's seed can be passed back. Step 2 of [Delivery](#delivery) built `Scope(long seed)` and `CurrentSeed`. The profile and the culture come with the steps that add profiles and languages.
 
@@ -424,7 +428,7 @@ file sealed class OrderPlan : GeneratePlan<Order>
 }
 ```
 
-`OrderMembers` holds one static descriptor for each member: its name, path, type, kind, nullability and attributes. The attributes are written as `new XAttribute(args)` expressions, as `AttributeMaterializer` in `VerificationGlue.Tests.Generator` writes them for tests, and are made only when a generator asks for them.
+`OrderMembers` holds one static `GenerateMember` for each member: its name, type, declaring type, kind, nullability and attributes. The path is not on it, because one member has a path for each place the type is generated. `GenerateContext.Path` gives it. The attributes are written as `new XAttribute(args)` expressions, as `AttributeMaterializer` in `VerificationGlue.Tests.Generator` writes them for tests, and are made only when a generator asks for them.
 
 ### What the plan decides
 
@@ -618,9 +622,12 @@ public sealed class GenerateContext
     public GenerateMember Member { get; }
     public GenerateContext? Parent { get; }
     public object? Instance { get; }            // the object being filled; null for a constructor argument
+    public string Path { get; }                 // "Lines[2].Price", from the value of the Generate call
     public string Profile { get; }
     public string Culture { get; }
     public int Depth { get; }
+    public GenerateContext ForMember(GenerateMember member, object? instance = null);
+    public T Value<T>(GenerateMember member, GeneratePlan<T> plan, object? instance = null);
     public T Default<T>();                      // what the plan gives this member without this generator
     public T A<T>();                            // a value of another type from its plan
     public T? Get<T>() where T : class;         // VerificationGlue.Tests puts TestContext here
@@ -628,8 +635,10 @@ public sealed class GenerateContext
 
 public sealed class GenerateMember
 {
+    public GenerateMember(string name, Type type, GenerateMemberKind kind, Type? declaringType = null,
+        bool isNullable = false, bool isRequired = false, Func<Attribute[]>? attributes = null);
+
     public string Name { get; }                 // "Price"
-    public string Path { get; }                 // "order.Lines[2].Price"
     public Type Type { get; }
     public Type? DeclaringType { get; }
     public GenerateMemberKind Kind { get; }     // Root, Parameter, ConstructorParameter, Property, Field, Element
@@ -639,7 +648,12 @@ public sealed class GenerateMember
 }
 ```
 
-These map SimpleFixture's `DataRequest`: `RequestName` to `Member.Name`, `RequestedType` to `Member.Type`, `DependencyType` to `Member.Kind`, `ParentRequest` to `Parent`, `Instance` to `Instance` and `RequestDepth` to `Depth`. `ExtraInfo`, which held a `PropertyInfo` or `ParameterInfo`, becomes `Member.Attributes` and `Member.Path`, with no reflection.
+These map SimpleFixture's `DataRequest`: `RequestName` to `Member.Name`, `RequestedType` to `Member.Type`, `DependencyType` to `Member.Kind`, `ParentRequest` to `Parent`, `Instance` to `Instance` and `RequestDepth` to `Depth`. `ExtraInfo`, which held a `PropertyInfo` or `ParameterInfo`, becomes `Member.Attributes` and `Path`, with no reflection.
+
+- A plan calls `ForMember` for each member it fills, and `Value` to fill a member from another plan. The new context has the member, the instance, this context as its parent, the path one member longer and the depth one more.
+- `A<T>()` makes its value in a context with a `Root` member of `T`, at the same path.
+- A value more than 64 members deep throws `InvalidOperationException` with its path, in place of a stack overflow. A generated plan closes its cycles, so only a plan written by hand reaches it.
+- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `Value` and `A<T>()`. `Default<T>()` comes with the generators of step 7, `Get<T>()` with the runner of step 8, `Culture` with step 9 and `Profile` with step 10.
 
 A generator must draw from `context.Source`. A generator that calls `Random` itself gives values that a seed does not replay and that Goal 2 cannot reduce. An analyzer warns on `new Random` and `Random.Shared` inside a type that implements `IGenerator<T>`.
 
@@ -838,9 +852,11 @@ Two things cross assemblies, and only one needs registering.
 ```csharp
 public static class Plans<T>
 {
-    internal static GeneratePlan<T>? Instance;
+    public static GeneratePlan<T>? Instance { get; set; }
 }
 ```
+
+The setter is public, because the code that sets it is generated into the user's assembly.
 
 This is the shape of `DependencyRegistry<T>` in DependencyModules. DependencyModules fills it from a field, `private static int xField = DependencyRegistry<TModule>.Add(Method)`, which runs only when something reads the module type's static fields. Here the generator writes explicit calls instead:
 

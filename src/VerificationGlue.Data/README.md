@@ -8,7 +8,7 @@ Generated data for .NET tests. A seed replays the same values on Linux, macOS an
 
 `Generate.Scope(seed)` fixes the seed of a test, and `Generate.CurrentSeed` reads it. With no scope, the seed is the value of the environment variable `VG_DATA_SEED`, or a random number chosen once for the process.
 
-`Generate.A<T>()` and the `[Generate]` parameter are not built yet. [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md) is the design, and its Delivery section lists the steps that add them.
+`Generate.A<T>()`, `Generate.Many<T>(count)` and `Generate.Populate(instance)` make and fill values from the plan for `T` in `Plans<T>`. A plan is a `GeneratePlan<T>`, and it reads where each value goes from a `GenerateContext` and a `GenerateMember`. The generator does not write plans yet, so a call for a type with no plan throws an exception that names the type and `[assembly: GenerateType(typeof(T))]`. The `[Generate]` parameter is not built yet. [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md) is the design, and its Delivery section lists the steps that add the rest.
 
 ## Install
 

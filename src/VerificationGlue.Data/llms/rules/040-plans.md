@@ -1,0 +1,1 @@
+- `Generate.A<Order>()`, `Generate.Many<Order>(3)` and `Generate.Populate(order)` make and fill values from the plan in `Plans<Order>.Instance`, and each value draws from its own stream of the current scope. The generator does not write plans yet, so a call for a type with no plan throws `InvalidOperationException`. Do not write a `GeneratePlan<T>` in user code to work around it.
