@@ -11,6 +11,7 @@ public class DiagnosticPageSpecs
     [
         "VerificationGlue.Generator",
         "VerificationGlue.Mocks.Generator",
+        "VerificationGlue.Data.Generator",
         "VerificationGlue.Tests.Generator",
         "VerificationGlue.Tests.AspNetCore.Generator",
         "VerificationGlue.Tests.DependencyInjection.Generator",

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>Generated test data with a fixed seed that replays the same values on every operating system.</Description>
+    <PackageTags>testing test-data generated-data aot source-generator</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../VerificationGlue.Data.Generator/VerificationGlue.Data.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" PackAsAnalyzer="true" />
+    <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+</Project>
