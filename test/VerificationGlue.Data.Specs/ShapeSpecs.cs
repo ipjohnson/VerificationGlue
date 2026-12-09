@@ -46,6 +46,35 @@ namespace VerificationGlue.Data.Specs.Shapes
         public Cart? Cart { get; set; }
     }
 
+    public interface IBasket;
+
+    public sealed class Basket : IBasket
+    {
+        public List<BasketLine> Lines { get; set; } = [];
+    }
+
+    public sealed class BasketLine
+    {
+        public string Sku { get; set; } = "";
+        public IBasket? Basket { get; set; }
+    }
+
+    public abstract class Record
+    {
+        public long Id { get; set; }
+    }
+
+    public sealed class Invoice : Record
+    {
+        public List<InvoiceLine> Lines { get; set; } = [];
+    }
+
+    public sealed class InvoiceLine
+    {
+        public decimal Amount { get; set; }
+        public Record? Owner { get; set; }
+    }
+
     public sealed class Folder
     {
         public string Name { get; set; } = "";
@@ -168,6 +197,28 @@ namespace VerificationGlue.Data.Specs
 
             Assert.All(carts, cart => Assert.All(cart.Items, item => Assert.Same(cart, item.Cart)));
             Assert.All(carts, cart => Assert.All(cart.Early, item => Assert.Null(item.Cart)));
+        }
+
+        [VerifyTest]
+        public void A_back_reference_declared_as_an_interface_points_at_the_ancestor_that_implements_it()
+        {
+            using var scope = Generate.Scope(Seed);
+
+            var baskets = Generate.Many<Basket>(20);
+
+            Assert.All(baskets, basket => Assert.All(basket.Lines, line => Assert.Same(basket, line.Basket)));
+            Assert.All(baskets, basket => Assert.NotEmpty(basket.Lines));
+        }
+
+        [VerifyTest]
+        public void A_back_reference_declared_as_an_abstract_class_points_at_the_ancestor_that_derives_from_it()
+        {
+            using var scope = Generate.Scope(Seed);
+
+            var invoices = Generate.Many<Invoice>(20);
+
+            Assert.All(invoices, invoice => Assert.All(invoice.Lines, line => Assert.Same(invoice, line.Owner)));
+            Assert.All(invoices, invoice => Assert.NotEmpty(invoice.Lines));
         }
 
         [VerifyTest]

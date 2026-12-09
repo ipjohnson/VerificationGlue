@@ -480,12 +480,11 @@ internal sealed class PlanEmitter
             "public static T? Holder<T>(GenerateContext context)\n" +
             "    where T : class\n" +
             "{\n" +
-            "    var below = context;\n" +
-            "    for (var above = context.Parent; above is not null; below = above, above = above.Parent)\n" +
+            "    for (var above = context.Parent; above is not null; above = above.Parent)\n" +
             "    {\n" +
-            "        if (above.Member.Type == typeof(T) && (below.Instance is null || !ReferenceEquals(below.Instance, context.Instance)))\n" +
+            "        if (above.Instance is T holder && !ReferenceEquals(holder, context.Instance) && !holder.GetType().IsValueType)\n" +
             "        {\n" +
-            "            return below.Instance as T;\n" +
+            "            return holder;\n" +
             "        }\n" +
             "    }\n\n" +
             "    return null;\n" +

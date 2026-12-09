@@ -13,7 +13,7 @@ namespace VerificationGlue.Data.Generator;
 /// <item>A plan that cannot make a value is removed. A needed member of its type, or of a collection of it, then gets <c>default</c> when it is nullable or a value type, and otherwise removes the plan that holds it too. An optional member of its type is left alone. A choice drops the type, and a choice with no type left is removed.</item>
 /// <item>Only the plans that the named types reach stay.</item>
 /// <item>A member whose value is made from a plan that reaches the type that holds it stops the cycle. An optional <c>init</c> member that is neither nullable nor a collection cannot stop, so it is left alone unless it points back.</item>
-/// <item>A member whose type is a class or interface other than the type that holds it, and that reaches that type, points back at the nearest value of its type above it.</item>
+/// <item>A member whose type is a class or interface other than the type that holds it, and that reaches that type, points back at the nearest value above it that is an instance of its type.</item>
 /// </list>
 /// </summary>
 internal static class PlanMerger

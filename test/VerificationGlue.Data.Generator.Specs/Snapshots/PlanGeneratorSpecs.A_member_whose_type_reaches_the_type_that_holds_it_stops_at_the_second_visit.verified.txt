@@ -135,12 +135,11 @@ namespace VerificationGlue.Data.Generated
         public static T? Holder<T>(GenerateContext context)
             where T : class
         {
-            var below = context;
-            for (var above = context.Parent; above is not null; below = above, above = above.Parent)
+            for (var above = context.Parent; above is not null; above = above.Parent)
             {
-                if (above.Member.Type == typeof(T) && (below.Instance is null || !ReferenceEquals(below.Instance, context.Instance)))
+                if (above.Instance is T holder && !ReferenceEquals(holder, context.Instance) && !holder.GetType().IsValueType)
                 {
-                    return below.Instance as T;
+                    return holder;
                 }
             }
 

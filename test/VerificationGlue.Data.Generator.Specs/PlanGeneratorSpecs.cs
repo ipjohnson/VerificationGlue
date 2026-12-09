@@ -558,7 +558,9 @@ public class PlanGeneratorSpecs
         var (harness, run) = Run("""
             namespace Shop;
 
-            public sealed class Order
+            public interface IOrder;
+
+            public sealed class Order : IOrder
             {
                 public int Id { get; set; }
                 public List<OrderLine> Lines { get; set; } = [];
@@ -569,6 +571,7 @@ public class PlanGeneratorSpecs
             {
                 public string Sku { get; set; } = "";
                 public Order? Order { get; set; }
+                public IOrder? Placed { get; set; }
             }
 
             public sealed class Customer(Order? first)

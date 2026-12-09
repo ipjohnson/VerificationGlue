@@ -17,6 +17,7 @@ namespace VerificationGlue.Data.Generated
             Plans<global::Shop.Cell>.Instance = Shop_Cell_Plan.Instance;
             Plans<global::Shop.Customer>.Instance = Shop_Customer_Plan.Instance;
             Plans<global::Shop.Grid>.Instance = Shop_Grid_Plan.Instance;
+            Plans<global::Shop.IOrder>.Instance = Shop_IOrder_Plan.Instance;
             Plans<global::Shop.Order>.Instance = Shop_Order_Plan.Instance;
             Plans<global::Shop.OrderLine>.Instance = Shop_OrderLine_Plan.Instance;
         }
@@ -137,6 +138,13 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    file sealed class Shop_IOrder_Plan : GeneratePlan<global::Shop.IOrder>
+    {
+        public static readonly Shop_IOrder_Plan Instance = new();
+
+        public override global::Shop.IOrder Create(GenerateContext context) => Shop_Order_Plan.Instance.Create(context);
+    }
+
     file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
     {
         public static readonly Shop_Order_Plan Instance = new();
@@ -179,6 +187,7 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly GenerateMember Member_Sku = new("Sku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.OrderLine));
         private static readonly GenerateMember Member_Order = new("Order", typeof(global::Shop.Order), GenerateMemberKind.Property, typeof(global::Shop.OrderLine), isNullable: true);
+        private static readonly GenerateMember Member_Placed = new("Placed", typeof(global::Shop.IOrder), GenerateMemberKind.Property, typeof(global::Shop.OrderLine), isNullable: true);
 
         public override global::Shop.OrderLine Create(GenerateContext context)
         {
@@ -198,6 +207,15 @@ namespace VerificationGlue.Data.Generated
             else if (!Values.Seen(c0, typeof(global::Shop.Order)))
             {
                 instance.Order = Values.IsNull(c0) ? default(global::Shop.Order?) : Shop_Order_Plan.Instance.Create(c0);
+            }
+            var c1 = context.ForMember(Member_Placed, instance);
+            if (Values.Holder<global::Shop.IOrder>(c1) is { } holder1)
+            {
+                instance.Placed = holder1;
+            }
+            else if (!Values.Seen(c1, typeof(global::Shop.IOrder)))
+            {
+                instance.Placed = Values.IsNull(c1) ? default(global::Shop.IOrder?) : Shop_IOrder_Plan.Instance.Create(c1);
             }
         }
     }
@@ -236,12 +254,11 @@ namespace VerificationGlue.Data.Generated
         public static T? Holder<T>(GenerateContext context)
             where T : class
         {
-            var below = context;
-            for (var above = context.Parent; above is not null; below = above, above = above.Parent)
+            for (var above = context.Parent; above is not null; above = above.Parent)
             {
-                if (above.Member.Type == typeof(T) && (below.Instance is null || !ReferenceEquals(below.Instance, context.Instance)))
+                if (above.Instance is T holder && !ReferenceEquals(holder, context.Instance) && !holder.GetType().IsValueType)
                 {
-                    return below.Instance as T;
+                    return holder;
                 }
             }
 
