@@ -4,13 +4,13 @@ Status: design, 2026-12-09. Parent: [Goal 2 of the next star](../next-star.md#go
 
 A test asks for an `Order` and gets one whose every member holds valid, varied data, with no setup. `Generate.A<Order>()` builds it anywhere, and `[Generate] Order order` builds it as a test parameter. The generator writes a plan for each type at build time: which constructor to call, and which pattern fills each constructor parameter and settable member. The pattern comes from the member's name, its type, the type that declares it and its validation attributes, so `Email` gets an email and `[Range(1, 10)] int Quantity` gets a number from 1 to 10. Nothing is looked up by reflection, so it works under Native AOT.
 
-Every random draw goes through one recorded source. A seed replays a whole run, a failed test shows the values it was given, and Goal 2 reduces a failing value with no shrinker code. A test that needs a specific value says so in its body, with `Generate.A<Order>(o => o.Where(t => t.Total).Is(30m))`.
+Every random draw goes through one recorded source. A seed replays a whole run, a failed test shows the values it was given, and Goal 2 reduces a failing value with no shrinker code. A test that needs a specific value says so in its body, with `Generate.A<Order>(o => o.Where(t => t.Total).Is(30m))`. A test that checks how the code rejects bad input asks for `Generate.A<Order>(Validity.Invalid)` and gets an order that breaks exactly one rule, which the record names.
 
 The package is `VerificationGlue.Data`. It ships its own generator and about 15 KB of compressed English data, and it depends on nothing. `VerificationGlue.Tests` references it, as it references `VerificationGlue.Mocks`, so a project on our runner installs nothing more.
 
 ## Decisions
 
-The owner settled these on 2026-12-09, in the conversation that produced this page. The first two answer questions put to the owner. The rest are the owner's own proposals.
+The owner settled these on 2026-12-09, in the conversation that produced this page. The first two answer questions put to the owner. The owner proposed or asked for the rest in the same conversation.
 
 1. **The generation layer of Goal 2.** Every draw goes through a recorded source from the first version, so replay, stored cases and reduction build on it without a change to the plans or the rules. The choice that was not taken was a standalone fixture library first, with replay added when Goal 2 starts.
 2. **Its own package.** `VerificationGlue.Data` with its own generator, which `VerificationGlue.Tests` references. This settles open decision 7 of the next star. The choices that were not taken were to put it in `VerificationGlue`, or to decide after the engine spike.
@@ -21,6 +21,8 @@ The owner settled these on 2026-12-09, in the conversation that produced this pa
 7. **The fluent form is a chain that selects a member with a lambda**, as in `.Where(t => t.Value).Is(20)`.
 8. **The data is always available.** It is compressed into the assembly and expanded once, on first use. A language pack is an assembly with an overriding implementation.
 9. **The data is built from small lists that combine.** A city is a last name or a place word with a suffix that each language defines, so a few kilobytes give many values.
+10. **Valid or invalid.** An optional `Validity` argument, `Valid` by default, on `Generate.A<T>(validity)` and `Generate.A<T>(overrides, validity)`. The build warns when it can work out from what it read that a call cannot give what it asks for.
+11. **Better guesses from the name and its context.** A member's pattern comes from its name read with the names around it: the path from the root, the type that holds it and that type's other members.
 
 Everything else on this page is a proposal. [Open questions](#open-questions) lists the ones that need the owner.
 
@@ -121,6 +123,37 @@ public void A_paid_order_cannot_be_cancelled(OrderService sut)
 ```
 
 Each `Where` names a member by its path. `Is` fixes a value, `Uses` hands the member to a function, and `Count` sets the size of a collection. Every other member is generated as usual. A record can also use `with`: `Generate.A<Order>() with { Total = 30m }`.
+
+### A test of rejection
+
+```csharp
+[VerifyTest]
+public void The_validator_rejects_a_broken_order(OrderValidator sut)
+{
+    var order = Generate.A<Order>(Validity.Invalid);
+
+    sut.Validate(order).IsValid.Should().BeFalse();
+}
+```
+
+`order` breaks exactly one of the rules the generator read, such as `[Range(1, 100)]` on one line's `Quantity`, and every other member is valid. The rule is a recorded draw, so the seed replays it, and a failure record names it.
+
+### Every rule of a request reaches a 400
+
+```csharp
+public static IEnumerable<InvalidCase<CreateOrder>> Rejected() => Generate.EachInvalid<CreateOrder>();
+
+[VerifyTest]
+[RowSource(nameof(Rejected))]
+public async Task Rejects_each_broken_rule(InvalidCase<CreateOrder> @case, HttpClient client)
+{
+    var response = await client.PostAsJsonAsync("/orders", @case.Value);
+
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+}
+```
+
+`EachInvalid` returns one case for each rule the generator can break, and each case is a row with a stable ID, such as `#key("Customer.Email:EmailAddress")`. A rule that the app forgot to enforce fails its own row.
 
 ### A team-wide rule
 
@@ -229,11 +262,15 @@ namespace VerificationGlue.Data;
 public static class Generate
 {
     public static T A<T>(
+        Validity validity = Validity.Valid,
         [CallerFilePath] string file = "", [CallerLineNumber] int line = 0);
 
     public static T A<T>(
         Action<Overrides<T>> overrides,
+        Validity validity = Validity.Valid,
         [CallerFilePath] string file = "", [CallerLineNumber] int line = 0);
+
+    public static IEnumerable<InvalidCase<T>> EachInvalid<T>(bool inferred = false);
 
     public static List<T> Many<T>(int count,
         [CallerFilePath] string file = "", [CallerLineNumber] int line = 0);
@@ -269,6 +306,8 @@ public sealed class Member<T, TValue>
     public Overrides<T> Between(TValue min, TValue max);   // for a comparable TValue
     public Overrides<T> Count(int count);                   // for a collection
     public Overrides<T> Count(int min, int max);
+    public Overrides<T> Invalid();                          // break one rule of this member
+    public Overrides<T> Breaks(Rule rule);                  // break this rule of this member
 }
 ```
 
@@ -277,6 +316,7 @@ The compiler checks the lambda: the member exists and `Is` takes its type. The r
 - A selector that is not a member path, such as a cast or a method call, is a build error from an analyzer. At run time the same selector throws `ArgumentException` with its text.
 - `Is` fixes the value, so Goal 2 never varies or reduces that member. `IsOneOf` and `Between` narrow the draw instead, so the member still varies.
 - Two overrides of one path: the last wins.
+- `Invalid()` and `Breaks(rule)` choose the rule that a `Validity.Invalid` value breaks. They imply `Validity.Invalid`.
 
 ### The forms that were considered
 
@@ -298,6 +338,7 @@ public sealed class GenerateAttribute : Attribute
     public string? As { get; init; }        // a pattern by name, such as "Email"
     public bool Shared { get; init; }       // one value of this type for the whole test
     public string? Profile { get; init; }
+    public Validity Validity { get; init; }  // Valid unless set
 }
 ```
 
@@ -305,6 +346,61 @@ public sealed class GenerateAttribute : Attribute
 - Validation attributes on the parameter apply: `[Generate, Range(1, 10)] int quantity`. This replaces SimpleFixture's `[Generate(Min, Max)]`.
 - `Shared = true` makes one value of the type for the test. Every other generated value of the test that needs that type uses it. It is SimpleFixture's `Freeze`.
 - `[Generate]` takes no overrides. A test that needs a specific value calls `Generate.A<T>(o => ...)` in its body.
+
+## Valid and invalid
+
+```csharp
+public enum Validity { Valid, Invalid }
+
+public sealed class InvalidCase<T>
+{
+    public T Value { get; }
+    public string Path { get; }     // "Customer.Email"
+    public Rule Rule { get; }       // Rule.EmailAddress
+    public string Key { get; }      // "Customer.Email:EmailAddress"
+}
+```
+
+`Validity.Invalid` breaks exactly one rule on exactly one member, and every other member is valid. With two broken rules, a test that checks "the validator rejects this" could pass on the wrong rule. Which rule breaks is a recorded draw, so the seed replays it, reduction keeps the same rule broken while it shrinks the rest, and the record names it.
+
+### The rules the generator breaks
+
+Each rule comes from what the generator read at build time ([Facts from the user's code](#facts-from-the-users-code)):
+
+| Rule | Invalid value |
+|---|---|
+| `[Required]`, FluentValidation `NotEmpty()` and `NotNull()` | `null`, `""`, white space |
+| `[StringLength]`, `[MaxLength]`, `MaximumLength(n)` | `n + 1` characters |
+| `[MinLength]`, `MinimumLength(n)` | `n - 1` characters, or an empty collection |
+| `[Range(a, b)]`, `InclusiveBetween`, `GreaterThan` | Just below `a` or just above `b`, at the member's precision: `100.01` above `100.00` for a value with two decimals |
+| `[EmailAddress]`, `EmailAddress()` | A string one step from valid: `ava.harrison@`, `ava harrison@example.com`, `@example.com` |
+| `[RegularExpression]`, a `[GeneratedRegex]` that validates the member | A string the pattern's automaton rejects, one character away from a match |
+| `[AllowedValues]`, `[DeniedValues]`, `IsInEnum()` | A value outside the set, such as `(Status)999` |
+| A unique index in EF Core | A copy of a value already generated in the test |
+| A rule of ValidationModules | The same as the attribute it matches |
+
+A nullable annotation alone is not a rule. A non-nullable `string` with no `[Required]` and no validator rule is never made null on purpose. The annotation is not checked at run time, so a null there tests the compiler, not the user's validation.
+
+### Declared and inferred rules
+
+A rule the user declared comes from an attribute, a validator or a mapping. A rule the generator inferred comes from [Guessing a member's pattern](#guessing-a-members-pattern), such as `End` after `Start` or `UpdatedAt` after `CreatedAt`. `Invalid` breaks only declared rules. Breaking an inferred rule needs `Breaks(Rule.Inferred)` on a member or `EachInvalid<T>(inferred: true)`, so a test never fails because of a rule the user did not write.
+
+### Choosing the rule
+
+```csharp
+var order = Generate.A<Order>(o => o.Where(t => t.Customer.Email).Invalid());
+var order = Generate.A<Order>(o => o.Where(t => t.Lines).Breaks(Rule.MinLength));
+```
+
+### Every case at once
+
+`Generate.EachInvalid<T>()` returns one `InvalidCase<T>` for each rule of `T` and of the types its plan reaches. The generator knows the list at build time, so the order and the keys are fixed. Used as a `[RowSource]`, each case is a row keyed by `Key`, under [the rule of test-data.md](test-data.md#the-rule). Adding a rule adds a row and leaves the other IDs as they were. This is the negative testing that Schemathesis does from an OpenAPI schema, with the schema read at build time from the code.
+
+A rule that construction cannot reach, such as a constructor that throws on a bad value, is left out of `EachInvalid`, and an info diagnostic names it.
+
+### Validity and profiles
+
+Validity decides whether the value passes its rules. A [profile](#profiles) decides how values spread inside or outside them. `boundary` with `Valid` gives values on each edge, such as the maximum length. `boundary` with `Invalid` gives values just past it, such as the maximum length plus one.
 
 ## The plan for each type
 
@@ -360,24 +456,104 @@ The generator reports these with the prefix `VGD`:
 - Two code providers that match the same member with the same rank.
 - A cycle that cannot be closed.
 - A `Where` selector that is not a member path.
+- `Validity.Invalid` on a type with no rule the generator can read. The warning says the type has no validation rule the generator can read, so it cannot make an invalid value, and asks for a validation attribute or a validator, or for `Validity.Invalid` to be removed.
+- `Invalid()` or `Breaks(rule)` on a member that has no such rule. A warning that names the member.
+- An override that breaks a declared rule on a `Valid` call, when its value is a constant, such as `Where(t => t.Quantity).Is(500)` against `[Range(1, 100)]`. The warning says the value is not valid. This catches a test that thinks it tests the valid path and does not.
+- A rule that construction cannot reach. Info, as above.
+
+These come from an analyzer that reads each call. It generates nothing for the call.
 
 ## Guessing a member's pattern
 
-The generator looks at four things, all known at build time.
+The generator reads a member's name with the names around it, all at build time, and scores the patterns that could fit. The highest score wins, and the plan keeps the reason.
 
-1. **The member's name, split into tokens.** `ShippingAddressLine1` gives `shipping`, `address`, `line` and `1`. The last token with a meaning picks the pattern, and the others narrow it. The token dictionary is part of the data, about 300 tokens.
-2. **The type that declares it.** `Name` on `Customer`, `User`, `Employee` or `Contact` is a person's name. On `Company`, `Vendor` or `Supplier` it is a company. On `Product` or `Item` it is a product name. On `Category` or `Tag` it is a word. `Title` and `Code` work the same way.
-3. **The member's type.** `Zip` as an `int` is a five-digit number, and as a `string` it uses the postal template. `Rating` as an `int` is 1 to 5. `Percent` is 0 to 100. `Age` is 18 to 90.
-4. **Its sibling members.** `City`, `State` and `PostalCode` on one type are filled as one address. `FirstName`, `LastName` and `Email` on one type give an email built from those names. `CreatedAt` and `UpdatedAt` on one type keep `UpdatedAt` at or after `CreatedAt`.
+### The path from the root
 
-The user's own code is read too:
+A member's context is every name from the root of the value down to it, and the namespace of the root's type.
 
-- Validation attributes: `[Range]`, `[StringLength]`, `[MinLength]`, `[MaxLength]`, `[Length]`, `[Required]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[AllowedValues]`, `[DeniedValues]` and `[Base64String]`, matched by name with no package reference. `[RegularExpression]` comes later, because it needs a generator of strings for a pattern.
-- The rules of [ValidationModules](https://github.com/ipjohnson/ValidationModules), matched by name.
-- `[JsonPropertyName("email_address")]` gives tokens. `[Display(Name = ...)]` gives tokens.
-- Enum members and `[AllowedValues]` give lists.
+| Path | Guess |
+|---|---|
+| `Order.ShippingAddress.City` and `Order.BillingAddress.City` | Two addresses that are usually the same and sometimes differ, by a recorded draw |
+| `Employee.Manager.Email` | The same company domain as `Employee.Email` |
+| `Patient.DateOfBirth` and `Customer.DateOfBirth` | An age of 0 to 100 for a patient, and 18 to 90 for a customer |
+| `Invoice.Lines[].Amount` and `Invoice.Total` | `Total` is the sum of the line amounts |
+| `Shop.Billing.Charge.Amount` and `Hr.Payroll.Shift.Rate` | The namespace gives the domain: money in billing, an hourly rate in payroll |
 
-A string member that matches nothing gets lorem words that fit its length rules. SimpleFixture padded with `'1'` and cut to fit `[StringLength]`, which could break an email. A plan picks a value that fits instead.
+### The shape of the type
+
+A type with `Street`, `City` and `PostalCode` is an address, whatever its name is: `Location`, `ShipTo` or `Destination`. The generator scores each type against known shapes:
+
+| Shape | Members | Rule it adds |
+|---|---|---|
+| Address | street, city, state or region, postal code, country | Filled as one coherent address |
+| Person | first, last and full name, email, phone, birth date | `FullName` is `FirstName LastName`, the email is built from the names, the age fits the path |
+| Money | `Amount` with `Currency` | Two decimals, an ISO 4217 currency, an amount that fits the currency |
+| Geographic point | `Latitude` with `Longitude` | Valid ranges, and inside the address's country when the type has one |
+| Range | `Start` and `End`, `From` and `To`, `Min` and `Max`, `CheckIn` and `CheckOut` | `End` is at or after `Start` |
+| Audit | `CreatedAt`, `UpdatedAt`, `DeletedAt` | Created at or before updated, and `DeletedAt` mostly null |
+| Confirmation | `Password` with `ConfirmPassword`, `Email` with `ConfirmEmail` | The two are equal |
+| Count | `ItemCount` with `Items` | `ItemCount` is `Items.Count` |
+| Tree | `Id` with `ParentId`, or a `Parent` of the same type | Each parent exists, and there is no loop |
+
+These rules are inferred. [Declared and inferred rules](#declared-and-inferred-rules) says how `Validity.Invalid` treats them.
+
+### The tokens of a name
+
+- **Splitting.** `ShippingAddressLine1` gives `shipping`, `address`, `line` and `1`. Snake case, kebab case and the name in `[JsonPropertyName]` split the same way. The last token with a meaning picks the pattern, and the others narrow it. The token dictionary is part of the data, about 300 tokens.
+- **Units.** `WeightKg`, `HeightCm`, `DurationMs`, `TimeoutSeconds`, `SizeBytes`, `PriceCents`. A member in cents is an `int` such as 499. A `TimeSpan` named `Timeout` is seconds to minutes long.
+- **Prefixes and suffixes.** `Is`, `Has` and `Can` start a `bool`. `At`, `On`, `Date` and `Time` end a date. `Url`, `Uri`, `Id`, `Count`, `Code`, `Key`, `Hash` and `Token` each have a pattern, and `Code` is a short upper-case string. `Previous` and `Original` are near the current value. `Max` and `Min` pair with the member they bound.
+- **Abbreviations.** `Addr`, `Qty`, `Amt`, `Desc`, `Dob`, `Tel`, `No`, `Num`, `Nbr`, `Pct` and `Dt`.
+- **The declaring type.** `Name` on `Customer`, `User`, `Employee` or `Contact` is a person's name. On `Company`, `Vendor` or `Supplier` it is a company. On `Product` or `Item` it is a product name. On `Category` or `Tag` it is a word. `Title` and `Code` work the same way.
+- **The member's type.** `Zip` as an `int` is a five-digit number, and as a `string` it uses the postal template. `Rating` as an `int` is 1 to 5. `Percent` is 0 to 100.
+
+### Scores and reasons
+
+Each candidate pattern gets a score from the member's tokens, its path, the shape of its type, its own type and its attributes. Two rules keep the guess honest:
+
+- **The reason is visible.** The generated plan file holds a comment table of each member, its pattern and why, such as `Email: token "email", Person shape (FirstName, LastName), email from the names`. The JSON of a failure holds the same reason.
+- **A weak guess is not used.** When no pattern scores well, the member gets lorem words that fit its rules. A wrong guess is worse than plain data, because it looks like a decision.
+
+### A worked example
+
+```csharp
+public sealed class Employee
+{
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    public Employee? Manager { get; set; }
+    public DateOnly HiredOn { get; set; }
+    public DateOnly? TerminatedOn { get; set; }
+    [Range(30_000, 400_000)] public decimal Salary { get; set; }
+    public string Status { get; set; } = "";
+}
+```
+
+- `Name` is a full name, because the type has the person shape.
+- `Email` is built from that name at a company domain, and `Manager.Email` uses the same domain.
+- `Manager` is an `Employee` one level down. The cycle stops at the second visit.
+- `HiredOn` is in the past. `TerminatedOn` is mostly null, and after `HiredOn` when set, by the range shape and the `On` suffix.
+- `Salary` is inside its range, in whole units.
+- `Status` is `"Active"` or `"OnLeave"` when the code compares it with those constants, as [Facts from the user's code](#facts-from-the-users-code) describes, and lorem words otherwise.
+
+With `Validity.Invalid`, `Salary` is `29,999.99` or `400,000.01`, the one declared rule. `TerminatedOn` before `HiredOn` needs `Breaks(Rule.Inferred)`.
+
+### Facts from the user's code
+
+The generator reads these from the compilation at build time. Each becomes a constraint, a list of values or a rule that `Validity.Invalid` can break.
+
+1. **Validation attributes.** `[Range]`, `[StringLength]`, `[MinLength]`, `[MaxLength]`, `[Length]`, `[Required]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[AllowedValues]`, `[DeniedValues]`, `[Base64String]` and `[RegularExpression]`, matched by name with no package reference.
+2. **FluentValidation validators.** `RuleFor(x => x.Email).EmailAddress().MaximumLength(100)` is syntax with literal arguments. The generator reads each `AbstractValidator<T>` in the compilation and turns its rules into rules on `T`. `Ordering.API` in [dotnet/eShop](https://github.com/dotnet/eShop) validates its commands with such validators.
+3. **The rules of [ValidationModules](https://github.com/ipjohnson/ValidationModules)**, matched by name.
+4. **EF Core mappings.** `[MaxLength]`, `[Key]`, `[Index(IsUnique = true)]` and `[ForeignKey]`, and the literal arguments of `IEntityTypeConfiguration<T>` calls such as `HasMaxLength(50)`, `IsRequired()` and `HasIndex(...).IsUnique()`. A unique member gets values that do not repeat in a test. A foreign key points at a generated parent, as Model Bakery does for Django.
+5. **Regular expressions.** `[RegularExpression]`, a `[GeneratedRegex]` method, or `Regex.IsMatch(x.Sku, ...)` in a validator. The generator turns the pattern into a small automaton at build time, as Fare does at run time. The plan draws a path through it from the recorded source, so the strings replay and reduce.
+6. **Route constraints.** `/orders/{id:int:min(1)}` and the parameters of a minimal API say which values bind, so an app test can make requests that reach the handler, or fail binding on purpose.
+7. **Examples the user wrote.** `[Row(...)]` values, literals assigned to members in the test project such as `new Order { Total = 30m }`, `[DefaultValue]`, and `<example>` tags in XML docs, which Swashbuckle also reads. They become seed values that the plan mixes in, as a fuzzer's corpus does.
+8. **Guard clauses** of a value type in the same compilation, such as `ArgumentOutOfRangeException.ThrowIfNegative(value)` or `if (value.Length > 50) throw`. For a type outside the compilation, the plan constructs it, catches `ArgumentException` and draws again, and Goal 2's health check counts how often.
+9. **Serialization contracts.** `[JsonSerializable]` contexts list the types that cross the wire. `[JsonDerivedType]`, `[JsonRequired]` and `JsonStringEnumConverter` say which values are legal.
+10. **Enum members, `const` fields and `switch` arms** in the same compilation give the values of a member such as `string Status`.
+11. **Constants and comparisons in the code under test**, such as `if (order.Total > 100m)`, `status == "Shipped"` and `StartsWith("SKU-")`. They give exact edges: `99.99`, `100.00` and `100.01`. AFL and libFuzzer get much of their power from such dictionaries. A test project's generator sees a referenced project through its reference assembly, which has no method bodies. So this needs an opt-in analyzer in the product project that writes the constants it finds into an assembly attribute.
+
+A string member that matches nothing gets lorem words that fit its rules. SimpleFixture padded with `'1'` and cut to fit `[StringLength]`, which could break an email. A plan picks a value that fits instead.
 
 ### Built-in patterns
 
@@ -530,12 +706,26 @@ A profile is a named set of patterns. It changes which values are drawn, not how
 
 | Profile | Draws |
 |---|---|
-| `valid` (default) | Values that pass the member's rules and look real |
-| `boundary` | The edges of each rule: minimum and maximum lengths and values, empty collections where allowed, `null` where nullable, the first and last day of a range |
-| `invalid` | One member per value breaks one of its rules, and the record names which. For a test that the code rejects bad input. |
-| `realistic` | `valid`, with `.com` domains and phone numbers outside the reserved ranges |
+| `typical` (default) | Values that look real, spread across each rule |
+| `boundary` | The edges of each rule: minimum and maximum lengths and values, empty collections where allowed, `null` where nullable, the first and last day of a range. With `Validity.Invalid`, values just past each edge. |
+| `realistic` | `typical`, with `.com` domains and phone numbers outside the reserved ranges |
+| `hostile` | Strings from the Big List of Naughty Strings that still fit each rule: quotes, control characters, right-to-left text, very long values |
+
+Whether a value passes its rules is not a profile. [Valid and invalid](#valid-and-invalid) covers it.
 
 `[Generate(Profile = "boundary")]`, `Generate.Scope(seed, profile: "boundary")` and `[assembly: GenerateProfile("boundary")]` choose one. Which of these ship in the first version is an [open question](#open-questions).
+
+## Choosing values
+
+Each draw is still a recorded number. These change which numbers count as likely.
+
+- **Edges first, size later.** Draws lean toward the edges of each rule, as Hypothesis does, because bugs gather there. Under Goal 2's search, early cases are small and later cases larger, as QuickCheck's `sized` grows them.
+- **Swarm testing.** Each case turns off a random set of features: no nulls in one case, only ASCII in another, empty collections in a third. Research on Csmith-style fuzzing found that this gives more varied combinations than leaving every feature on.
+- **Pairs of classes.** The plan knows each member's value classes, such as empty, minimum, maximum, typical and null. `Generate.Pairwise<T>()` returns a small fixed set of values that covers every pair of classes across members, by the method of Microsoft's PICT. It is a strong set of cases before random search starts, and each one has a stable key.
+- **Real frequencies.** Census name frequencies weight the name lists, and prices lean to small amounts, so data looks real. Each list still starts with its plainest entry for reduction.
+- **Consistent graphs.** Unique values stay unique in a test, a foreign key points at a parent that exists, and `Generate.Many<Order>(10)` shares a few customers, as factory_bot associations and Model Bakery do.
+- **The same fake for the same input.** `Generate.From(realEmail)` always gives the same fake email for one input, as copycat does. It suits snapshots of captured data that must not hold real values.
+- **Plans as fuzz targets.** A plan draws only from `GenerateSource`, so a coverage-guided fuzzer can supply the numbers from its own bytes, as `arbitrary` lets cargo-fuzz drive Rust types. That is part 9 of Goal 2, the second engine, with no change to the plans.
 
 ## The data
 
@@ -723,7 +913,8 @@ The `params` section writes every test parameter with the JSON writers (see [Wha
 - **A `generated` section**, after `params`. It lists each value that `Generate.A<T>()`, `Many<T>` or `Populate<T>` produced in the test, with the local it was assigned to when the generator can tell, the call's file and line, and the value.
 - **A `data` line**, with the seed, the language and the package version.
 - **`--vg-seed`** in the `rerun` line.
-- In the JSON file, for each generated value: the paths that an override set, the rule that filled each member, and the choice sequence of its stream.
+- For an invalid value, the rule it breaks, such as `invalid   Customer.Email breaks [EmailAddress]`.
+- In the JSON file, for each generated value: the paths that an override set, the rule that filled each member with its reason, the broken rule, and the choice sequence of its stream.
 
 ### How the values get there
 
@@ -740,7 +931,7 @@ Each attempt replays the same seed, so a `RETRIED` record and the final `FAILED`
 
 ## Test identity
 
-A `[Generate]` parameter does not make rows. A test with one keeps its declared signature as its ID, such as `Shop.ShippingTests.Every_order_gets_a_label(Shop.Order,Shop.ShippingService)`, and different data in each run does not change it. Only a case that Goal 2's search finds, or a stored case, gets a `#key(...)` segment under [the rule of test-data.md](test-data.md#the-rule).
+A `[Generate]` parameter does not make rows. A test with one keeps its declared signature as its ID, such as `Shop.ShippingTests.Every_order_gets_a_label(Shop.Order,Shop.ShippingService)`, and different data in each run does not change it. Only a case that Goal 2's search finds, a stored case, or a row from `EachInvalid` or `Pairwise` gets a `#key(...)` segment under [the rule of test-data.md](test-data.md#the-rule). The key of an `EachInvalid` row is its path and rule, such as `#key("Customer.Email:EmailAddress")`.
 
 ## SimpleFixture
 
@@ -776,7 +967,10 @@ The generator writes code for each planned type and for each assembly, never for
 - one plan and one member descriptor class for each planned type;
 - the token matching of each member, done once for each type;
 - finding `Generate.A<T>()` calls, which is a syntax provider over invocations, as the mock generator's search for `Mock.Of<T>()` is;
-- reading the assembly attributes of references.
+- reading the assembly attributes of references;
+- reading each `AbstractValidator<T>` and `IEntityTypeConfiguration<T>` in the compilation, which is a walk of the syntax of those classes only;
+- turning each regular expression into an automaton, once for each pattern;
+- the analyzer that checks `Validity` and constant overrides at each call, which reports and generates nothing.
 
 A project that does not reference `VerificationGlue.Data` pays nothing, because the generator ships in that package. A project on `VerificationGlue.Tests` gets the generator through the reference, so its cold build with no `Generate` call must stay within the budget in `test/ColdBuild/budgets.json`.
 
@@ -789,15 +983,38 @@ Two spikes ran on 2026-12-09 outside the repository, on .NET SDK 10.0.403 under 
 
 Prior art: Easy Random's `@Randomizer` and `RandomizerContext`, Instancio's `@Given` and `@Seed`, AutoFixture's `ISpecimenBuilder`, its parameter customizations and its use of validation attributes, AutoBogus and its name conventions, jqwik's `ArbitraryProvider` with `TypeUsage`, Bogus datasets, and Hypothesis's choice sequence and integrated shrinking. Every .NET option of these reads types with reflection.
 
+Projects that generate data from facts read first, worth reading before each step. Each repository was checked on 2026-12-09. Two uses were confirmed with code search: Wasmtime's fuzzing uses `wasm_smith`, and `Ordering.API` in dotnet/eShop has `AbstractValidator` classes. The notes on what each project does are not yet checked against its code.
+
+| Project | Generates from | What to take |
+|---|---|---|
+| [HypothesisWorks/hypothesis](https://github.com/HypothesisWorks/hypothesis) | Type hints, regular expressions, Django models | The choice sequence, integrated shrinking, edge bias, and model fields read as rules |
+| [schemathesis/schemathesis](https://github.com/schemathesis/schemathesis), [python-jsonschema/hypothesis-jsonschema](https://github.com/python-jsonschema/hypothesis-jsonschema) | OpenAPI and JSON Schema | Valid requests and requests one step from valid, from a schema read once |
+| [litestar-org/polyfactory](https://github.com/litestar-org/polyfactory) | Pydantic, dataclass, attrs and SQLAlchemy models | Constraints in the declaration become bounds |
+| [model-bakers/model_bakery](https://github.com/model-bakers/model_bakery) | Django ORM models | Related objects, foreign keys and unique fields kept consistent |
+| [dubzzz/fast-check](https://github.com/dubzzz/fast-check) | Composed generators | Recursive generators, model-based commands, and a failure report with its seed and path |
+| [anatine/zod-plugins](https://github.com/anatine/zod-plugins), [json-schema-faker/json-schema-faker](https://github.com/json-schema-faker/json-schema-faker) | Zod and JSON schemas | Schema rules combined with name guessing |
+| [brianvoe/gofakeit](https://github.com/brianvoe/gofakeit) | Go struct tags | A tag on a field picks its pattern, as `[Generate(As = ...)]` does |
+| [rust-fuzz/arbitrary](https://github.com/rust-fuzz/arbitrary), [proptest-rs/proptest](https://github.com/proptest-rs/proptest), [cksac/fake-rs](https://github.com/cksac/fake-rs) | `derive` at compile time | The nearest match to this generator; values built from a byte stream a fuzzer drives |
+| [bytecodealliance/wasm-tools](https://github.com/bytecodealliance/wasm-tools) (`wasm-smith`) | The WebAssembly specification | Complex inputs that are valid by construction |
+| [csmith-project/csmith](https://github.com/csmith-project/csmith), [sqlancer/sqlancer](https://github.com/sqlancer/sqlancer), [anse1/sqlsmith](https://github.com/anse1/sqlsmith) | C semantics, a database schema | Read the target first, then make only inputs it accepts |
+| [supabase-community/copycat](https://github.com/supabase-community/copycat) | An input value | The same fake for the same input |
+| [microsoft/pict](https://github.com/microsoft/pict) | Parameters and their classes | Pairwise coverage |
+| [minimaxir/big-list-of-naughty-strings](https://github.com/minimaxir/big-list-of-naughty-strings) | A curated list under the MIT licence | The `hostile` profile |
+| [moodmosaic/Fare](https://github.com/moodmosaic/Fare) | Regular expressions in .NET | Strings from an automaton |
+| [instancio/instancio](https://github.com/instancio/instancio), [datafaker-net/datafaker](https://github.com/datafaker-net/datafaker), [AnthonyLloyd/CsCheck](https://github.com/AnthonyLloyd/CsCheck) | Bean Validation, locale files, C# generators | Validation annotations honoured, locale files as a model for packs, and a candidate engine for open decision 6 |
+
 ## Open questions
 
 1. **The engine.** Open decision 6 of the next star stays open. This page assumes our own recorded source. The spike of step 9 compares it with CsCheck and Hegel. If one of them is adopted, the plans draw through its generators and the record keeps the shape above.
 2. **The names this page proposes.** `IGenerator<T>`, `GenerateContext`, `GenerateSource`, `[GenerateFor]`, `[DoNotGenerate]`, `[GenerateType]`, `GenerateAs`, `[Seed]`, `--vg-seed`, the `generated` section, the `data` line and the `VGD` prefix.
 3. **`Where`.** In LINQ it filters, and a reader may expect it to filter the generated values. `For(t => t.Total).Is(30m)` avoids that.
-4. **The profiles of the first version.** Recommended: `valid` and `boundary`. `invalid` needs a rule for each attribute about how to break it.
-5. **The defaults.** 1 to 5 items in a collection, a nullable member null one time in ten, `AutoWire` for back references, and one real city in five draws.
-6. **The reference date** when a test has no fake clock.
-7. **The languages of the first version.** Recommended: English only, with German as the first pack to prove the overrides.
+4. **The profiles of the first version.** Recommended: `typical` and `boundary`.
+5. **Inferred rules under `Invalid`.** Recommended: only declared rules break, and inferred rules need `Breaks(Rule.Inferred)` or `EachInvalid<T>(inferred: true)`.
+6. **Null on a non-nullable member as a rule.** Recommended: no, unless `[Required]` or a validator says so.
+7. **The analyzer for constants in the code under test.** It is the strongest fact of [Facts from the user's code](#facts-from-the-users-code) and the only one that needs a package in the product project. Recommended: a later, opt-in step.
+8. **The defaults.** 1 to 5 items in a collection, a nullable member null one time in ten, `AutoWire` for back references, and one real city in five draws.
+9. **The reference date** when a test has no fake clock.
+10. **The languages of the first version.** Recommended: English only, with German as the first pack to prove the overrides.
 
 ## Delivery
 
@@ -806,10 +1023,13 @@ Each step says what a user can do when it ends.
 1. **The engine spike**, step 9 of the next star. A reader sees our recorded source, CsCheck and Hegel compared against criteria written first, and the `Where` chain and the Brotli blob run under Native AOT.
 2. **The source and seeds.** `GenerateSource`, the random number generator, `Generate.Scope` and the seeds of each level. A seed replays the same numbers on Linux, macOS and Windows.
 3. **Plans for each type.** The generator, `Generate.A<T>()`, `Many`, `Populate`, constructors, members, null, collections, cycles, and the `VGD` diagnostics. `Generate.A<Order>()` returns a populated order with no data lists yet.
-4. **English data and the patterns.** The lists, the combinations, the reserved ranges, the computed values and the name guessing. The order of the scenario looks real and passes its validation attributes.
-5. **Overrides and generators.** `Where`, `[GenerateWith<T>]`, `IGenerator<T>`, `[GenerateFor]` and `[assembly: GenerateProviders]`, and the registration across assemblies.
-6. **The runner.** `[Generate]`, `[Seed]`, `--vg-seed`, the `generated` section, the `data` line and the rerun line.
-7. **Language packs.** The German pack.
-8. **Profiles** beyond `valid`.
+4. **English data and the patterns.** The lists, the combinations, the reserved ranges, the computed values, and the name guessing with paths, shapes and reasons. The order of the scenario looks real and passes its validation attributes.
+5. **Facts from the user's code.** Validation attributes, FluentValidation validators, EF Core mappings, regular expressions, examples and constants of the same compilation.
+6. **Valid and invalid.** `Validity`, `Invalid()`, `Breaks`, `EachInvalid` and the analyzer warnings. The scenario of every rule reaching a 400 runs.
+7. **Overrides and generators.** `Where`, `[GenerateWith<T>]`, `IGenerator<T>`, `[GenerateFor]` and `[assembly: GenerateProviders]`, and the registration across assemblies.
+8. **The runner.** `[Generate]`, `[Seed]`, `--vg-seed`, the `generated` section, the `data` line, the broken rule and the rerun line.
+9. **Language packs.** The German pack.
+10. **Profiles and choosing values.** `boundary`, `realistic`, `hostile`, edge bias, swarm testing and `Pairwise`.
+11. **Constants of the code under test**, through the opt-in analyzer, if the owner wants it.
 
-Reduction, stored cases and the code fix that turns a case into a row are parts 2 to 5 of Goal 2, and build on steps 2 and 6.
+Reduction, stored cases and the code fix that turns a case into a row are parts 2 to 5 of Goal 2, and build on steps 2 and 8.
