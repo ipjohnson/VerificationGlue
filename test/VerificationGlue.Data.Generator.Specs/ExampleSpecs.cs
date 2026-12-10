@@ -235,6 +235,53 @@ public class ExampleSpecs
     }
 
     [VerifyTest]
+    public void A_guard_that_compares_two_parameters_is_not_read_and_makes_the_plan_draw_again()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            using System;
+            using VerificationGlue.Data;
+
+            public sealed class Window
+            {
+                public Window(int floor, int ceiling)
+                {
+                    if (ceiling < floor)
+                    {
+                        throw new ArgumentException("The ceiling is below the floor.", nameof(ceiling));
+                    }
+
+                    ArgumentOutOfRangeException.ThrowIfGreaterThan(floor, Limits.Highest);
+                    Floor = floor;
+                    Ceiling = ceiling;
+                }
+
+                public int Floor { get; }
+
+                public int Ceiling { get; }
+            }
+
+            public static class Limits
+            {
+                public static readonly int Highest = 100;
+            }
+
+            public static class Calls
+            {
+                public static Window Make() => Generate.A<Window>();
+            }
+            """);
+        var plans = DeclaredRuleSpecs.Plans(run);
+        var output = Output(run);
+
+        Assert.Matches(@"// Window guard +not read +ceiling: if \(ceiling < floor\) throw has an argument that is not a constant", plans);
+        Assert.Matches(@"// Window\.ThrowIfGreaterThan +not read +floor: ThrowIfGreaterThan\(floor, Limits\.Highest\) has an argument that is not a constant", plans);
+        Assert.Contains("public override global::Shop.Window Create(GenerateContext context) => context.Construct(Make);", output, StringComparison.Ordinal);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
+    [VerifyTest]
     public void The_plan_of_a_type_outside_the_compilation_makes_it_again_while_its_constructor_throws_ArgumentException()
     {
         var library = CSharpCompilation.Create(

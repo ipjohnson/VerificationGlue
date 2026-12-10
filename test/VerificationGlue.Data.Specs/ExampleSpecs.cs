@@ -64,6 +64,24 @@ namespace VerificationGlue.Data.Specs.Examples
         private static bool IsEven(int value) => value % 2 == 0;
     }
 
+    public sealed class Window
+    {
+        public Window(int floor, int ceiling)
+        {
+            if (ceiling < floor)
+            {
+                throw new ArgumentException("The ceiling is below the floor.", nameof(ceiling));
+            }
+
+            Floor = floor;
+            Ceiling = ceiling;
+        }
+
+        public int Floor { get; }
+
+        public int Ceiling { get; }
+    }
+
     public sealed class Refused
     {
         public Refused(int value)
@@ -131,6 +149,17 @@ namespace VerificationGlue.Data.Specs
             var retries = Assert.Single(scope.Retries);
             Assert.Equal(typeof(EvenNumber), retries.Key);
             Assert.True(retries.Value > 0);
+        }
+
+        [VerifyTest]
+        public void A_guard_that_compares_two_parameters_makes_the_plan_draw_again()
+        {
+            using var scope = Generate.Scope(21);
+
+            var windows = Generate.Many<Window>(50);
+
+            Assert.All(windows, window => Assert.True(window.Ceiling >= window.Floor));
+            Assert.True(scope.Retries[typeof(Window)] > 0);
         }
 
         [VerifyTest]

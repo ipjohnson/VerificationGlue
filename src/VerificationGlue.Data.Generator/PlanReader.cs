@@ -169,6 +169,7 @@ internal sealed class PlanReader
         var unread = new List<PlanRule>();
         var patternGaps = new List<PatternGap>();
         var guards = GuardClauses.Read(type, constructor, _compilation);
+        var unreadCalls = new List<RuleCall>();
         var sources = new Dictionary<string, ExampleSource>(StringComparer.Ordinal);
         foreach (var parameter in constructor.Parameters)
         {
@@ -176,6 +177,7 @@ internal sealed class PlanReader
             var property = Members(type, settableOnly: false).FirstOrDefault(symbol => string.Equals(symbol.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
             var attributes = parameter.GetAttributes().Concat(property?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty).ToList();
             var facts = MemberFacts.Read(parameter.Name, parameter.Type, attributes, Calls(type, parameter.Name, guards));
+            unreadCalls.AddRange(facts.UnreadCalls);
             var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null, property);
             var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared, unread, patternGaps);
             buildable &= member is not null;
@@ -210,6 +212,7 @@ internal sealed class PlanReader
             var inherited = SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) ? null : symbol.ContainingType.Name;
             var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited, symbol);
             var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), Calls(type, symbol.Name, guards));
+            unreadCalls.AddRange(facts.UnreadCalls);
             var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared, unread, patternGaps);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
@@ -238,8 +241,12 @@ internal sealed class PlanReader
             member.Relation is null && (member.Value with { Reason = "" }) == (mapped[index].Member.Value with { Reason = "" }) && !shapedNames.Contains(member.Name) && sources.TryGetValue(member.Name, out var source)
                 ? WithExamples(type, member, source)
                 : member);
+        // A guard that GuardClauses marks unread, or that MemberFacts cannot read, such as a comparison with another parameter, holds no rule.
+        var guardCalls = guards.Select(guard => guard.Call).ToList();
         var drawsAgain = shaped.Count > 0 &&
-            (!SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _compilation.Assembly) || guards.Any(guard => guard.Call.Unread is not null));
+            (!SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _compilation.Assembly) ||
+                guards.Any(guard => guard.Call.Unread is not null) ||
+                unreadCalls.Any(call => guardCalls.Any(guard => ReferenceEquals(guard, call))));
         return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, withExamples.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable(), PatternGaps: patternGaps.ToEquatable(), DrawsAgain: drawsAgain);
     }
 

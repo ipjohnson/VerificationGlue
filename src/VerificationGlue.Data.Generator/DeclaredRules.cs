@@ -116,6 +116,9 @@ internal sealed class MemberFacts
     /// <summary>The rules of a validator that the generator does not read, each with the reason, in the order they were read.</summary>
     public List<PlanRule> Unread { get; } = [];
 
+    /// <summary>The calls of <see cref="Unread"/>, so the reader can tell which guard clauses no rule holds.</summary>
+    public List<RuleCall> UnreadCalls { get; } = [];
+
     /// <summary>True when a declared rule limits the value beyond its length, so no shape of the type draws or relates it.</summary>
     public bool Fixed =>
         _range is not null || _allowed is not null || _denied.Count > 0 || Multiple is not null || Patterns.Count > 0 || UnreadPatterns.Count > 0 ||
@@ -623,8 +626,11 @@ internal sealed class MemberFacts
         _underlying.SpecialType == SpecialType.System_Collections_IEnumerable ||
         _underlying.AllInterfaces.Any(each => each.SpecialType == SpecialType.System_Collections_IEnumerable);
 
-    private void NotRead(RuleCall call, string reason) =>
+    private void NotRead(RuleCall call, string reason)
+    {
         Unread.Add(new PlanRule(call.Method, call.From, $"{_member}: {call.Display} {reason}", new[] { _member }.ToEquatable(), Inferred: false));
+        UnreadCalls.Add(call);
+    }
 
     private static int? Highest(int? a, int? b) => a is null ? b : b is null ? a : Math.Max(a.Value, b.Value);
 
