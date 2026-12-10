@@ -1,0 +1,49 @@
+using Microsoft.CodeAnalysis;
+
+namespace VerificationGlue.Data.Generator;
+
+internal static class Diagnostics
+{
+    private const string Category = "VerificationGlue.Data";
+
+    private const string HelpLinkBase = "https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/";
+
+    public static readonly DiagnosticDescriptor NoConstructor = new(
+        id: "VGD0003",
+        title: "A type that a plan must make has no accessible constructor",
+        messageFormat: "'{0}' has no constructor that this assembly can call{1}. The generator writes no plan for '{2}', so a Generate call for it throws InvalidOperationException.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0003.md");
+
+    public static readonly DiagnosticDescriptor NotCovered = new(
+        id: "VGD0004",
+        title: "No plan, generator or pattern makes the value of a member",
+        messageFormat: "No plan, generator or pattern makes a value of '{0}'{1}, so the plan of '{2}' {3}. Put [DoNotGenerate] on the member if that is intended.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0004.md");
+
+    // VGD0004 has two severities, and release tracking records one per ID. The release file lists the warning.
+#pragma warning disable RS2001
+    public static readonly DiagnosticDescriptor NotCoveredNeeded = new(
+        id: "VGD0004",
+        title: "No plan, generator or pattern makes a value that a plan must pass",
+        messageFormat: "No plan, generator or pattern makes a value of '{0}'{1}{2}. The generator writes no plan for '{3}', so a Generate call for it throws InvalidOperationException.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0004.md");
+#pragma warning restore RS2001
+
+    public static readonly DiagnosticDescriptor OpenCycle = new(
+        id: "VGD0005",
+        title: "A cycle of members that no member can stop",
+        messageFormat: "'{0}' reaches a cycle that no member can stop: {1}. Each member of it must have a value and is neither nullable nor a collection, so a Generate call for '{0}' throws InvalidOperationException.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0005.md");
+}

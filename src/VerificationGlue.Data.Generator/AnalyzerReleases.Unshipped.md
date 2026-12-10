@@ -1,2 +1,10 @@
 ; Unshipped analyzer release
 ; https://github.com/dotnet/roslyn/blob/main/src/RoslynAnalyzers/Microsoft.CodeAnalysis.Analyzers/ReleaseTrackingAnalyzers.Help.md
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+VGD0003 | VerificationGlue.Data | Error | PlanAnalyzer
+VGD0004 | VerificationGlue.Data | Warning | PlanAnalyzer, Error when the plan must pass the value
+VGD0005 | VerificationGlue.Data | Error | PlanAnalyzer

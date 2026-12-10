@@ -440,7 +440,7 @@ file sealed class OrderPlan : GeneratePlan<Order>
 - **Interfaces and abstract classes.** A member of such a type picks among the types its `[JsonDerivedType]` attributes list, or else among the concrete types in the compilation that implement it. `[assembly: GenerateAs<IShape, Circle>]` pins one.
 - **Enums.** Each distinct declared value. A `[Flags]` enum also gets combinations.
 
-Step 3 of [Delivery](#delivery) built the generator for the constructor, the members, null, collections, enums, cycles, interfaces, `GenerateAs`, `[DoNotGenerate]` and the registration in the assembly. The diagnostics come with the rest of step 3. These rules hold:
+Step 3 of [Delivery](#delivery) built the generator for the constructor, the members, null, collections, enums, cycles, interfaces, `GenerateAs`, `[DoNotGenerate]`, the registration in the assembly and the diagnostics of plans in [Diagnostics](#diagnostics). These rules hold:
 
 - The plans of an assembly are in one generated file, `VerificationGlue.Data.Plans.g.cs`. Each plan class is file-local, and a module initializer of the file puts each plan in `Plans<T>.Instance`. The registration across assemblies comes with step 7.
 - A copy constructor and a constructor with a `ref` or `out` parameter are not counted. A copy constructor takes one parameter of its own type that is not nullable, so `Employee(Employee? manager)` counts, and its plan passes null at the second visit. A tie that the rule above leaves goes to the first declared constructor.
@@ -486,6 +486,12 @@ The generator reports these with the prefix `VGD`:
 - A rule that construction cannot reach. Info, as above.
 
 These come from an analyzer that reads each call. It generates nothing for the call.
+
+`VerificationGlue.Tests.DependencyInjection` reports VGD0001 and VGD0002, so the diagnostics of generated data start at VGD0003. Step 3 of [Delivery](#delivery) built the three that read plans. `PlanAnalyzer` reads each call and `[assembly: GenerateType]` as the generator does and reports at it:
+
+- [VGD0003](../diagnostics/VGD0003.md), an error, for a type with no accessible constructor that keeps the named type from getting a plan. The message gives the path from the named type, such as `customer.Token`.
+- [VGD0004](../diagnostics/VGD0004.md) for a member whose type has no plan. Generators and patterns come with steps 4 and 7. It is a warning when the plan leaves the member as the constructor set it or passes `default`. It is an error when the plan must pass a value that cannot be `default`, so the named type gets no plan. A member with `[DoNotGenerate]` is not reported.
+- [VGD0005](../diagnostics/VGD0005.md), an error, for a cycle whose every member must have a value and is neither nullable nor a collection. A back reference in such a cycle finds no ancestor, because each ancestor is still in its constructor or object initializer.
 
 ## Guessing a member's pattern
 

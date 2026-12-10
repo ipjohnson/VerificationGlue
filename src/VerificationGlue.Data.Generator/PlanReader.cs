@@ -154,14 +154,15 @@ internal sealed class PlanReader
         var key = TypeNames.Name(type);
         if (Constructor(type) is not { } constructor)
         {
-            return new PlanType(key, PlanKind.Object, type.IsValueType, Buildable: false, EquatableArray<PlanMember>.Empty);
+            return new PlanType(key, PlanKind.Object, type.IsValueType, Buildable: false, EquatableArray<PlanMember>.Empty, HasConstructor: false);
         }
 
         var buildable = true;
         var members = new List<PlanMember>();
+        var gaps = new List<PlanGap>();
         foreach (var parameter in constructor.Parameters)
         {
-            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type));
+            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps);
             buildable &= member is not null;
             if (member is not null)
             {
@@ -189,7 +190,7 @@ internal sealed class PlanReader
             }
 
             var placement = mustSet || isInit ? Placement.Initializer : Placement.Settable;
-            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type));
+            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
                 member = member with { DeclaringTypeName = TypeNames.Name(symbol.ContainingType) };
@@ -205,7 +206,7 @@ internal sealed class PlanReader
             }
         }
 
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, members.ToEquatable());
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, members.ToEquatable(), Gaps: gaps.ToEquatable());
     }
 
     /// <summary>
@@ -414,19 +415,32 @@ internal sealed class PlanReader
     /// The model of a member, or null when the plan does not fill it: an optional member whose value no plan can
     /// make or that <paramref name="leftAlone"/> marks, a <paramref name="needed"/> member whose value no plan can
     /// make and that is neither nullable nor a value type, or a member whose type the generated file cannot name. A
-    /// needed member that is left alone gets <c>default</c>.
+    /// needed member that is left alone gets <c>default</c>. Each member whose value no plan can make is added to
+    /// <paramref name="gaps"/>, unless it is left alone and the plan can pass <c>default</c> or skip it.
     /// </summary>
-    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone)
+    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
+            if (needed || !leftAlone)
+            {
+                var reason = type.TypeKind == TypeKind.Dynamic ? "" : ", because the generated file cannot name it";
+                gaps.Add(new PlanGap(name, type.ToDisplayString(), needed, GetsDefault: false, reason));
+            }
+
             return null;
         }
 
         var shape = leftAlone ? null : Shape(type, attributes);
         if (shape is null)
         {
-            if (!needed || !(leftAlone || TypeNames.IsNullable(type) || type.IsValueType))
+            var getsDefault = needed && (leftAlone || TypeNames.IsNullable(type) || type.IsValueType);
+            if (!leftAlone)
+            {
+                gaps.Add(new PlanGap(name, TypeNames.Name(type), needed, getsDefault, ""));
+            }
+
+            if (!getsDefault)
             {
                 return null;
             }

@@ -165,6 +165,16 @@ internal sealed record PlanMember(
     EquatableArray<string> Stops = default,
     bool BackReference = false);
 
+/// <summary>
+/// A member whose type no plan, generator or pattern makes, so the plan leaves it as the constructor set it, passes
+/// <c>default</c> for it, or cannot make the type that holds it. <see cref="PlanAnalyzer"/> reports it.
+/// </summary>
+/// <param name="TypeName">The member's type as <see cref="TypeNames.Name"/> writes it.</param>
+/// <param name="Needed">True when the plan must pass a value, as <see cref="PlanMember.Needed"/>.</param>
+/// <param name="GetsDefault">True when the plan passes <c>default</c>, because the member is needed and is nullable or a value type.</param>
+/// <param name="Reason">Why no plan makes the type, as a clause that starts with ", because", or empty.</param>
+internal sealed record PlanGap(string Name, string TypeName, bool Needed, bool GetsDefault, string Reason);
+
 /// <summary>What a plan class does.</summary>
 internal enum PlanKind
 {
@@ -185,6 +195,8 @@ internal enum PlanKind
 /// <param name="Choices">The keys of the types a choice plan picks among.</param>
 /// <param name="Value">The value a value plan makes.</param>
 /// <param name="ClassName">The name of the plan class, given when the plans of a compilation are merged.</param>
+/// <param name="Gaps">The members of an object plan that no plan, generator or pattern makes.</param>
+/// <param name="HasConstructor">False for an object plan of a type with no constructor the compilation can call.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,
@@ -193,7 +205,9 @@ internal sealed record PlanType(
     EquatableArray<PlanMember> Members,
     EquatableArray<string> Choices = default,
     ValueShape? Value = null,
-    string ClassName = "")
+    string ClassName = "",
+    EquatableArray<PlanGap> Gaps = default,
+    bool HasConstructor = true)
 {
     /// <summary>The keys of the generated plans this plan makes values from.</summary>
     public IEnumerable<string> Plans() =>
