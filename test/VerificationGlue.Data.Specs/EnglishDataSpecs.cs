@@ -10,7 +10,10 @@ public class EnglishDataSpecs
     public static IEnumerable<string> ListFiles =>
     [
         "first-names-female", "first-names-male", "last-names", "place-words", "place-suffixes", "place-prefixes",
-        "place-second-words", "real-cities", "street-types",
+        "place-second-words", "real-cities", "street-types", "us-states", "countries", "currencies", "company-endings",
+        "industries", "departments", "job-seniorities", "job-roles", "product-adjectives", "product-materials",
+        "product-nouns", "lorem-words", "phone-formats", "postal-code-formats", "street-address-formats",
+        "secondary-address-formats", "email-formats", "email-domains", "name-tokens",
     ];
 
     [VerifyTest]
@@ -96,13 +99,111 @@ public class EnglishDataSpecs
     }
 
     [VerifyTest]
-    public void Phone_is_in_the_range_reserved_for_fiction()
+    public void Phone_is_the_first_phone_format()
+    {
+        Assert.Equal(English.PhoneFormats[0], English.Phone.Pattern);
+    }
+
+    [VerifyTest]
+    public void Every_phone_format_is_in_the_range_reserved_for_fiction()
     {
         var source = new GenerateSource(81723);
 
-        for (var i = 0; i < 100; i++)
+        foreach (var format in English.PhoneFormats)
         {
-            Assert.Matches(new Regex(@"^\(\d{3}\) 555-01\d{2}$"), English.Phone.Fill(source));
+            for (var i = 0; i < 20; i++)
+            {
+                Assert.Matches(new Regex(@"(^|\D)555[-. ]?01\d{2}$"), new Template(format).Fill(source));
+            }
+        }
+    }
+
+    [VerifyTest]
+    public void A_state_has_its_postal_abbreviation_and_the_most_populous_comes_first()
+    {
+        var states = English.UsStates;
+
+        Assert.Equal(("California", "CA"), (states[0], states.Field(0, 1)));
+        Assert.True(states.IsWeighted);
+        Assert.Equal(50, Enumerable.Range(0, states.Count).Select(i => states.Field(i, 1)).Distinct().Count());
+        Assert.All(Enumerable.Range(0, states.Count), i => Assert.Matches("^[A-Z]{2}$", states.Field(i, 1)));
+    }
+
+    [VerifyTest]
+    public void A_country_has_its_alpha_2_and_alpha_3_codes_and_the_United_States_comes_first()
+    {
+        var countries = English.Countries;
+        var indexes = Enumerable.Range(0, countries.Count).ToList();
+
+        Assert.Equal(("United States", "US", "USA"), (countries[0], countries.Field(0, 1), countries.Field(0, 2)));
+        Assert.All(indexes, i => Assert.Matches("^[A-Z]{2}$", countries.Field(i, 1)));
+        Assert.All(indexes, i => Assert.Matches("^[A-Z]{3}$", countries.Field(i, 2)));
+        Assert.Equal(countries.Count, indexes.Select(i => countries.Field(i, 1)).Distinct().Count());
+        Assert.Equal(countries.Count, indexes.Select(i => countries.Field(i, 2)).Distinct().Count());
+    }
+
+    [VerifyTest]
+    public void A_currency_has_its_name_number_and_decimal_places_and_USD_comes_first()
+    {
+        var currencies = English.Currencies;
+        var indexes = Enumerable.Range(0, currencies.Count).ToList();
+        var euro = currencies.ToList().IndexOf("EUR");
+        var yen = currencies.ToList().IndexOf("JPY");
+
+        Assert.Equal(("USD", "US Dollar", "840", "2"), (currencies[0], currencies.Field(0, 1), currencies.Field(0, 2), currencies.Field(0, 3)));
+        Assert.Equal(("Euro", "2"), (currencies.Field(euro, 1), currencies.Field(euro, 3)));
+        Assert.Equal("0", currencies.Field(yen, 3));
+        Assert.All(indexes, i => Assert.Matches("^[A-Z]{3}$", currencies[i]));
+        Assert.All(indexes, i => Assert.Matches("^[0-9]{3}$", currencies.Field(i, 2)));
+        Assert.All(indexes, i => Assert.Matches("^[0-4]$", currencies.Field(i, 3)));
+    }
+
+    [VerifyTest]
+    public void The_lorem_words_start_with_lorem_ipsum_and_are_lower_case()
+    {
+        Assert.Equal(["lorem", "ipsum", "dolor", "sit", "amet"], English.LoremWords.Take(5));
+        Assert.All(English.LoremWords, word => Assert.Matches("^[a-z]{2,}$", word));
+    }
+
+    [VerifyTest]
+    public void An_email_format_ends_at_a_domain_that_is_reserved_for_examples()
+    {
+        Assert.All(English.EmailFormats, format => Assert.EndsWith("@{domain}", format));
+        Assert.Equal(["example.com", "example.org", "example.net"], English.EmailDomains);
+    }
+
+    [VerifyTest]
+    public void An_address_format_names_only_the_parts_the_combinations_fill()
+    {
+        var parts = English.StreetAddressFormats.Concat(English.SecondaryAddressFormats).Concat(English.EmailFormats)
+            .SelectMany(format => Regex.Matches(format, @"\{([a-z]+)\}").Select(match => match.Groups[1].Value))
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(["abbreviation", "domain", "f", "first", "l", "last", "name", "number", "ordinal", "type"], parts);
+        Assert.All(English.PostalCodeFormats, format => Assert.Matches("^[#-]+$", format));
+    }
+
+    [VerifyTest]
+    public void A_name_token_has_a_kind_and_an_alias_stands_for_a_token_that_is_not_an_alias()
+    {
+        var tokens = English.NameTokens;
+        var kinds = Enumerable.Range(0, tokens.Count).ToDictionary(i => tokens[i], i => tokens.Field(i, 1));
+
+        Assert.All(kinds.Keys, token => Assert.Matches("^[a-z0-9]+$", token));
+        Assert.All(kinds.Values, kind => Assert.Contains(kind, new[] { "pattern", "alias", "prefix", "modifier", "unit", "context" }));
+        Assert.All(Enumerable.Range(0, tokens.Count).Where(i => tokens.Field(i, 1) == "alias"), i =>
+        {
+            Assert.True(kinds.TryGetValue(tokens.Field(i, 2), out var kind), $"'{tokens[i]}' stands for '{tokens.Field(i, 2)}', which is not a token.");
+            Assert.NotEqual("alias", kind);
+        });
+        Assert.Equal(("qty", "alias", "quantity"), Token("qty"));
+        Assert.Equal(("email", "pattern", "email"), Token("email"));
+
+        (string, string, string) Token(string token)
+        {
+            var i = tokens.ToList().IndexOf(token);
+            return (tokens[i], tokens.Field(i, 1), tokens.Field(i, 2));
         }
     }
 
@@ -127,6 +228,25 @@ public class EnglishDataSpecs
         "place-second-words" => (English.PlaceSecondWords, 10),
         "real-cities" => (English.RealCities, 50),
         "street-types" => (English.StreetTypes, 15),
+        "us-states" => (English.UsStates, 50),
+        "countries" => (English.Countries, 249),
+        "currencies" => (English.Currencies, 155),
+        "company-endings" => (English.CompanyEndings, 15),
+        "industries" => (English.Industries, 20),
+        "departments" => (English.Departments, 20),
+        "job-seniorities" => (English.JobSeniorities, 13),
+        "job-roles" => (English.JobRoles, 20),
+        "product-adjectives" => (English.ProductAdjectives, 60),
+        "product-materials" => (English.ProductMaterials, 20),
+        "product-nouns" => (English.ProductNouns, 60),
+        "lorem-words" => (English.LoremWords, 200),
+        "phone-formats" => (English.PhoneFormats, 5),
+        "postal-code-formats" => (English.PostalCodeFormats, 2),
+        "street-address-formats" => (English.StreetAddressFormats, 4),
+        "secondary-address-formats" => (English.SecondaryAddressFormats, 6),
+        "email-formats" => (English.EmailFormats, 8),
+        "email-domains" => (English.EmailDomains, 3),
+        "name-tokens" => (English.NameTokens, 340),
         _ => throw new ArgumentOutOfRangeException(nameof(file), file, "No list reads this file."),
     };
 

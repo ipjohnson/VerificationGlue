@@ -1,0 +1,20 @@
+Sales
+Marketing
+Finance
+Accounting
+Engineering
+Operations
+Human Resources
+Legal
+Customer Support
+Research
+Product
+Data
+Security
+Purchasing
+Logistics
+Quality
+Facilities
+Communications
+Design
+Training

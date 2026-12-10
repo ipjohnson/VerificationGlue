@@ -1,0 +1,8 @@
+{first}.{last}@{domain}
+{first}{last}@{domain}
+{f}{last}@{domain}
+{first}_{last}@{domain}
+{first}.{last}##@{domain}
+{first}{l}@{domain}
+{last}.{first}@{domain}
+{first}@{domain}
