@@ -368,7 +368,7 @@ public class DeclaredRuleSpecs
     }
 
     /// <summary>The table above each plan, its value lists and each line that fills a member, from the generated file.</summary>
-    private static string Plans(GeneratorDriverRunResult run)
+    internal static string Plans(GeneratorDriverRunResult run)
     {
         Assert.Null(run.Results.Single().Exception);
         Assert.Empty(run.Diagnostics);

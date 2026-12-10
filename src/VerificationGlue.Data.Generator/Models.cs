@@ -210,12 +210,12 @@ internal sealed record Relation(
 
 /// <summary>
 /// A rule that a plan keeps. A declared rule comes from what the user wrote: a validation attribute, a rule of a
-/// ValidationModules rules class, or a JSON contract. An inferred rule comes from guessing, from the shape of a type or
+/// ValidationModules rules class or of a FluentValidation validator, or a JSON contract. An inferred rule comes from guessing, from the shape of a type or
 /// the path from the root, such as <c>End</c> at or after <c>Start</c>. <c>Validity.Invalid</c> breaks a declared
 /// rule, and an inferred rule only when asked.
 /// </summary>
 /// <param name="Rule">The name of the rule, such as <c>Range</c> or <c>Required</c>, or <c>Inferred</c> for an inferred rule.</param>
-/// <param name="From">What gives the rule: an attribute such as <c>[Range]</c>, a rules class such as <c>BookingRules.Range</c>, or the shape or path of an inferred rule, such as <c>Range</c>.</param>
+/// <param name="From">What gives the rule: an attribute such as <c>[Range]</c>, a rules class or validator such as <c>BookingRules.Range</c>, or the shape or path of an inferred rule, such as <c>Range</c>.</param>
 /// <param name="Text">The rule, such as <c>Quantity is 1 to 10</c> or <c>TerminatedOn is at or after HiredOn</c>.</param>
 /// <param name="Members">The members the rule names. A rule whose member the plan does not fill is not written.</param>
 /// <param name="Inferred">True for a rule that guessing inferred, false for a declared rule.</param>
@@ -291,6 +291,7 @@ internal enum PlanKind
 /// <param name="Gaps">The members of an object plan that no plan, generator or pattern makes.</param>
 /// <param name="HasConstructor">False for an object plan of a type with no constructor the compilation can call.</param>
 /// <param name="Rules">The rules of the members of an object plan: the declared rules in the order of the members, then the rules that guessing inferred.</param>
+/// <param name="Unread">The rules of the type's validators that the generator does not read, each with the reason in its text. <c>Validity.Invalid</c> never breaks them.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,
@@ -302,7 +303,8 @@ internal sealed record PlanType(
     string ClassName = "",
     EquatableArray<PlanGap> Gaps = default,
     bool HasConstructor = true,
-    EquatableArray<PlanRule> Rules = default)
+    EquatableArray<PlanRule> Rules = default,
+    EquatableArray<PlanRule> Unread = default)
 {
     /// <summary>The keys of the generated plans this plan makes values from.</summary>
     public IEnumerable<string> Plans() =>

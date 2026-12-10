@@ -1,0 +1,55 @@
+Plans<global::Ordering.CancelOrderCommand>.Instance = Ordering_CancelOrderCommand_Plan.Instance;
+Plans<global::Ordering.CreateOrderCommand>.Instance = Ordering_CreateOrderCommand_Plan.Instance;
+Plans<global::Ordering.OrderItemDTO>.Instance = Ordering_OrderItemDTO_Plan.Instance;
+
+// Member       Pattern  Reason
+// OrderNumber  number   token "number"
+// From                                  Kind      Rule
+// CancelOrderCommandValidator.NotEmpty  declared  OrderNumber is not 0
+file sealed class Ordering_CancelOrderCommand_Plan : GeneratePlan<global::Ordering.CancelOrderCommand>
+private static readonly int[] Parameter_OrderNumber_Denied = { (int)(0) };
+var value = new global::Ordering.CancelOrderCommand(Values.Except(context.ForMember(Parameter_OrderNumber), static d1 => Values.Int_Int32(d1, 1, 99999), Parameter_OrderNumber_Denied));
+
+// Member              Pattern      Reason
+// orderItems          plan         each item, type Ordering.OrderItemDTO
+// userId              id           token "id"
+// userName            username     token "username"
+// city                city         token "city", Address shape (city, street, state, country, zipcode), one address
+// street              street       token "street", Address shape (city, street, state, country, zipcode), one address
+// state               state        token "state", Address shape (city, street, state, country, zipcode), one address
+// country             country      token "country", Address shape (city, street, state, country, zipcode), one address
+// zipcode             postal-code  token "zipcode" for "zip", Address shape (city, street, state, country, zipcode), one address
+// cardNumber          card-number  tokens "card" and "number"
+// cardHolderName      lorem        token "name" scores 30, below 40
+// cardExpiration      future-date  token "expiration" for "expires"
+// cardSecurityNumber  card-number  tokens "card" and "number"
+// cardTypeId          id           token "id"
+// From                                  Kind      Rule
+// CreateOrderCommandValidator.NotEmpty  declared  city is not null, empty or white space
+// CreateOrderCommandValidator.NotEmpty  declared  street is not null, empty or white space
+// CreateOrderCommandValidator.NotEmpty  declared  state is not null, empty or white space
+// CreateOrderCommandValidator.NotEmpty  declared  country is not null, empty or white space
+// CreateOrderCommandValidator.NotEmpty  declared  zipcode is not null, empty or white space
+// CreateOrderCommandValidator.NotEmpty  declared  cardNumber is not null, empty or white space
+// CreateOrderCommandValidator.Length    declared  cardNumber has 12 to 19 characters
+// CreateOrderCommandValidator.NotEmpty  declared  cardHolderName is not null, empty or white space
+// CreateOrderCommandValidator.NotEmpty  declared  cardExpiration is not its default
+// CreateOrderCommandValidator.NotEmpty  declared  cardSecurityNumber is not null, empty or white space
+// CreateOrderCommandValidator.Length    declared  cardSecurityNumber has 3 characters
+// CreateOrderCommandValidator.NotEmpty  declared  cardTypeId is not 0
+// Address                               inferred  city, street, state, country and zipcode are one address in the United States whose city, state and postal code agree, the same as a shipping, billing, mailing or delivery address beside it 4 times in 5
+// CreateOrderCommandValidator.Must      not read  orderItems: Must(ContainOrderItems) runs code
+// CreateOrderCommandValidator.Must      not read  cardExpiration: Must(BeValidExpirationDate) runs code
+file sealed class Ordering_CreateOrderCommand_Plan : GeneratePlan<global::Ordering.CreateOrderCommand>
+private static readonly int[] Parameter_cardTypeId_Denied = { (int)(0) };
+var value = new global::Ordering.CreateOrderCommand(Values.List<global::Ordering.OrderItemDTO>(context.ForMember(Parameter_orderItems), Parameter_orderItems_Item, 1, 5, static e1 => Ordering_OrderItemDTO_Plan.Instance.Create(e1)), Values.UuidText(context.ForMember(Parameter_userId)), Values.Username(context.ForMember(Parameter_userName)), Values.Address_City(context.ForMember(Parameter_city)), Values.Address_Street(context.ForMember(Parameter_street)), Values.Address_StateCode(context.ForMember(Parameter_state)), Values.Address_Country(context.ForMember(Parameter_country)), Values.Address_PostalCode(context.ForMember(Parameter_zipcode)), Values.Fitted(context.ForMember(Parameter_cardNumber), static f1 => Values.CardNumber(f1), 12, 19), Values.Words(context.ForMember(Parameter_cardHolderName), 1, 3), Values.Future_DateTime(context.ForMember(Parameter_cardExpiration)), Values.Fitted(context.ForMember(Parameter_cardSecurityNumber), static f1 => Values.CardNumber(f1), 3, 3), Values.Except(context.ForMember(Parameter_cardTypeId), static d1 => Values.Int_Int32(d1, 1, 100000), Parameter_cardTypeId_Denied));
+
+// Member       Pattern       Reason
+// ProductId    id            token "id"
+// ProductName  product-name  tokens "product" and "name"
+// UnitPrice    money         token "price"
+// Discount     money         token "discount"
+// Units        plain         no token names a pattern
+// PictureUrl   image-url     tokens "picture" for "image" and "url"
+file sealed class Ordering_OrderItemDTO_Plan : GeneratePlan<global::Ordering.OrderItemDTO>
+var value = new global::Ordering.OrderItemDTO(Values.Int_Int32(context.ForMember(Parameter_ProductId), 1, 100000), Values.ProductName(context.ForMember(Parameter_ProductName)), Values.Real_Decimal(context.ForMember(Parameter_UnitPrice), 1m, 1000m, 2), Values.Real_Decimal(context.ForMember(Parameter_Discount), 1m, 1000m, 2), Values.Int32(context.ForMember(Parameter_Units)), Values.ImageUrl(context.ForMember(Parameter_PictureUrl)));

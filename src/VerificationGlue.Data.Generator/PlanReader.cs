@@ -166,6 +166,7 @@ internal sealed class PlanReader
         var members = new List<ShapeMember>();
         var gaps = new List<PlanGap>();
         var declared = new List<PlanRule>();
+        var unread = new List<PlanRule>();
         foreach (var parameter in constructor.Parameters)
         {
             // A positional record puts [property: Range] on the property, so the property of the same name adds its rules.
@@ -174,9 +175,9 @@ internal sealed class PlanReader
                 parameter.Name,
                 parameter.Type,
                 parameter.GetAttributes().Concat(property?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty),
-                RulesClasses.For(type, parameter.Name, _compilation));
+                Calls(type, parameter.Name));
             var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null, property);
-            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared);
+            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared, unread);
             buildable &= member is not null;
             if (member is not null)
             {
@@ -207,8 +208,8 @@ internal sealed class PlanReader
             var placement = mustSet || isInit ? Placement.Initializer : Placement.Settable;
             var inherited = SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) ? null : symbol.ContainingType.Name;
             var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited, symbol);
-            var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), RulesClasses.For(type, symbol.Name, _compilation));
-            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared);
+            var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), Calls(type, symbol.Name));
+            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared, unread);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
                 member = member with { DeclaringTypeName = TypeNames.Name(symbol.ContainingType) };
@@ -225,8 +226,13 @@ internal sealed class PlanReader
         }
 
         var (shaped, inferred) = TypeShapes.Apply(type, members);
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(inferred).ToEquatable());
+        unread.AddRange(FluentValidators.Unread(type, _compilation));
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(inferred).ToEquatable(), Unread: unread.ToEquatable());
     }
+
+    /// <summary>The rules that the rules classes and the validators of the compilation declare for a member of <paramref name="type"/>.</summary>
+    private IEnumerable<RuleCall> Calls(INamedTypeSymbol type, string member) =>
+        RulesClasses.For(type, member, _compilation).Concat(FluentValidators.For(type, member, _compilation));
 
     private static string PlainOf(ITypeSymbol type) => PlainValues.MethodOf(TypeNames.Underlying(type)) ?? "";
 
@@ -447,9 +453,10 @@ internal sealed class PlanReader
     /// needed member that is left alone gets <c>default</c>. Each member whose value no plan can make is added to
     /// <paramref name="gaps"/>, unless it is left alone and the plan can pass <c>default</c> or skip it. The declared
     /// rules of a member the plan fills are added to <paramref name="rules"/>: those of <paramref name="facts"/>, and
-    /// those of the JSON contract of its type.
+    /// those of the JSON contract of its type. The rules of its validators that the generator does not read are added to
+    /// <paramref name="unread"/>.
     /// </summary>
-    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming, MemberFacts facts, List<PlanRule> rules)
+    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming, MemberFacts facts, List<PlanRule> rules, List<PlanRule> unread)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
@@ -485,6 +492,7 @@ internal sealed class PlanReader
         {
             rules.AddRange(facts.Rules);
             rules.AddRange(JsonRules(name, type, naming.Symbol));
+            unread.AddRange(facts.Unread);
         }
 
         return new PlanMember(name, kind, isRequired, placement, needed, shape, AttributeWriter.Write(attributes, _compilation), NotNull: facts.NotNull && shape.IsNullable);
@@ -627,7 +635,6 @@ internal sealed class PlanReader
         }
         else
         {
-            var rangeRule = facts.Rules.LastOrDefault(each => each.Rule == "Range");
             var input = new GuessInput(
                 naming?.Name ?? "",
                 naming?.JsonName,
@@ -637,7 +644,7 @@ internal sealed class PlanReader
                 facts.Picks,
                 length,
                 facts.Range(),
-                rangeRule is null ? "attribute [Range]" : Source(rangeRule),
+                facts.RangeSource() ?? "attribute [Range]",
                 facts.Multiple,
                 facts.Extensions);
             drawn = PatternGuesser.Guess(shape with { Target = method }, input);
