@@ -52,14 +52,22 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Address instance, GenerateContext context)
         {
-            instance.Street = Values.Street(context.ForMember(Member_Street, instance));
-            instance.AddressLine1 = Values.Street(context.ForMember(Member_AddressLine1, instance));
-            instance.City = Values.City(context.ForMember(Member_City, instance));
-            instance.Town = Values.City(context.ForMember(Member_Town, instance));
-            instance.State = Values.State(context.ForMember(Member_State, instance));
-            instance.Zip = Values.PostalCode(context.ForMember(Member_Zip, instance));
-            instance.Country = Values.Country(context.ForMember(Member_Country, instance));
-            instance.CountryCode = Values.CountryCode(context.ForMember(Member_CountryCode, instance));
+            var c0 = context.ForMember(Member_Street, instance);
+            instance.Street = c0.HasOverride ? c0.Override<string>() : Values.Street(c0);
+            var c1 = context.ForMember(Member_AddressLine1, instance);
+            instance.AddressLine1 = c1.HasOverride ? c1.Override<string>() : Values.Street(c1);
+            var c2 = context.ForMember(Member_City, instance);
+            instance.City = c2.HasOverride ? c2.Override<string>() : Values.City(c2);
+            var c3 = context.ForMember(Member_Town, instance);
+            instance.Town = c3.HasOverride ? c3.Override<string>() : Values.City(c3);
+            var c4 = context.ForMember(Member_State, instance);
+            instance.State = c4.HasOverride ? c4.Override<string>() : Values.State(c4);
+            var c5 = context.ForMember(Member_Zip, instance);
+            instance.Zip = c5.HasOverride ? c5.Override<string>() : Values.PostalCode(c5);
+            var c6 = context.ForMember(Member_Country, instance);
+            instance.Country = c6.HasOverride ? c6.Override<string>() : Values.Country(c6);
+            var c7 = context.ForMember(Member_CountryCode, instance);
+            instance.CountryCode = c7.HasOverride ? c7.Override<string>() : Values.CountryCode(c7);
         }
     }
 
@@ -86,10 +94,14 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Everything instance, GenerateContext context)
         {
-            instance.Person = Shop_Person_Plan.Instance.Create(context.ForMember(Member_Person, instance));
-            instance.Address = Shop_Address_Plan.Instance.Create(context.ForMember(Member_Address, instance));
-            instance.Product = Shop_Product_Plan.Instance.Create(context.ForMember(Member_Product, instance));
-            instance.Page = Shop_Page_Plan.Instance.Create(context.ForMember(Member_Page, instance));
+            var c0 = context.ForMember(Member_Person, instance);
+            instance.Person = c0.HasOverride ? c0.Override<global::Shop.Person>() : Shop_Person_Plan.Instance.Create(c0);
+            var c1 = context.ForMember(Member_Address, instance);
+            instance.Address = c1.HasOverride ? c1.Override<global::Shop.Address>() : Shop_Address_Plan.Instance.Create(c1);
+            var c2 = context.ForMember(Member_Product, instance);
+            instance.Product = c2.HasOverride ? c2.Override<global::Shop.Product>() : Shop_Product_Plan.Instance.Create(c2);
+            var c3 = context.ForMember(Member_Page, instance);
+            instance.Page = c3.HasOverride ? c3.Override<global::Shop.Page>() : Shop_Page_Plan.Instance.Create(c3);
         }
     }
 
@@ -155,29 +167,50 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Page instance, GenerateContext context)
         {
-            instance.Url = Values.Url(context.ForMember(Member_Url, instance));
-            instance.Website = Values.Url(context.ForMember(Member_Website, instance));
-            instance.Domain = Values.Domain(context.ForMember(Member_Domain, instance));
-            instance.IpAddress = Values.IpAddress(context.ForMember(Member_IpAddress, instance));
-            instance.MacAddress = Values.MacAddress(context.ForMember(Member_MacAddress, instance));
-            instance.UserAgent = Values.UserAgent(context.ForMember(Member_UserAgent, instance));
-            instance.CardNumber = Values.CardNumber(context.ForMember(Member_CardNumber, instance));
-            instance.Iban = Values.Iban(context.ForMember(Member_Iban, instance));
-            instance.Isbn = Values.Isbn(context.ForMember(Member_Isbn, instance));
-            instance.Ean = Values.Ean(context.ForMember(Member_Ean, instance));
-            instance.Currency = Values.Currency(context.ForMember(Member_Currency, instance));
-            instance.Language = Values.Language(context.ForMember(Member_Language, instance));
-            instance.Culture = Values.Culture(context.ForMember(Member_Culture, instance));
-            instance.TimeZone = Values.TimeZone(context.ForMember(Member_TimeZone, instance));
-            instance.MimeType = Values.MimeType(context.ForMember(Member_MimeType, instance));
-            instance.FileName = Values.FileName(context.ForMember(Member_FileName, instance));
-            instance.Version = Values.Version(context.ForMember(Member_Version, instance));
-            instance.Color = Values.Color(context.ForMember(Member_Color, instance));
-            instance.CreatedAt = Values.Past_DateTime(context.ForMember(Member_CreatedAt, instance));
-            instance.Expires = Values.Future_DateTime(context.ForMember(Member_Expires, instance));
-            instance.Key = Values.UuidV7(context.ForMember(Member_Key, instance));
-            var c0 = context.ForMember(Member_UpdatedAt, instance);
-            instance.UpdatedAt = instance.CreatedAt is { } start0 ? Values.After_DateTime(c0, start0) : Values.Past_DateTime(c0);
+            var c0 = context.ForMember(Member_Url, instance);
+            instance.Url = c0.HasOverride ? c0.Override<string>() : Values.Url(c0);
+            var c1 = context.ForMember(Member_Website, instance);
+            instance.Website = c1.HasOverride ? c1.Override<string>() : Values.Url(c1);
+            var c2 = context.ForMember(Member_Domain, instance);
+            instance.Domain = c2.HasOverride ? c2.Override<string>() : Values.Domain(c2);
+            var c3 = context.ForMember(Member_IpAddress, instance);
+            instance.IpAddress = c3.HasOverride ? c3.Override<string>() : Values.IpAddress(c3);
+            var c4 = context.ForMember(Member_MacAddress, instance);
+            instance.MacAddress = c4.HasOverride ? c4.Override<string>() : Values.MacAddress(c4);
+            var c5 = context.ForMember(Member_UserAgent, instance);
+            instance.UserAgent = c5.HasOverride ? c5.Override<string>() : Values.UserAgent(c5);
+            var c6 = context.ForMember(Member_CardNumber, instance);
+            instance.CardNumber = c6.HasOverride ? c6.Override<string>() : Values.CardNumber(c6);
+            var c7 = context.ForMember(Member_Iban, instance);
+            instance.Iban = c7.HasOverride ? c7.Override<string>() : Values.Iban(c7);
+            var c8 = context.ForMember(Member_Isbn, instance);
+            instance.Isbn = c8.HasOverride ? c8.Override<string>() : Values.Isbn(c8);
+            var c9 = context.ForMember(Member_Ean, instance);
+            instance.Ean = c9.HasOverride ? c9.Override<string>() : Values.Ean(c9);
+            var c10 = context.ForMember(Member_Currency, instance);
+            instance.Currency = c10.HasOverride ? c10.Override<string>() : Values.Currency(c10);
+            var c11 = context.ForMember(Member_Language, instance);
+            instance.Language = c11.HasOverride ? c11.Override<string>() : Values.Language(c11);
+            var c12 = context.ForMember(Member_Culture, instance);
+            instance.Culture = c12.HasOverride ? c12.Override<string>() : Values.Culture(c12);
+            var c13 = context.ForMember(Member_TimeZone, instance);
+            instance.TimeZone = c13.HasOverride ? c13.Override<string>() : Values.TimeZone(c13);
+            var c14 = context.ForMember(Member_MimeType, instance);
+            instance.MimeType = c14.HasOverride ? c14.Override<string>() : Values.MimeType(c14);
+            var c15 = context.ForMember(Member_FileName, instance);
+            instance.FileName = c15.HasOverride ? c15.Override<string>() : Values.FileName(c15);
+            var c16 = context.ForMember(Member_Version, instance);
+            instance.Version = c16.HasOverride ? c16.Override<string>() : Values.Version(c16);
+            var c17 = context.ForMember(Member_Color, instance);
+            instance.Color = c17.HasOverride ? c17.Override<string>() : Values.Color(c17);
+            var c18 = context.ForMember(Member_CreatedAt, instance);
+            instance.CreatedAt = c18.HasOverride ? c18.Override<global::System.DateTime>() : Values.Past_DateTime(c18);
+            var c19 = context.ForMember(Member_Expires, instance);
+            instance.Expires = c19.HasOverride ? c19.Override<global::System.DateTime>() : Values.Future_DateTime(c19);
+            var c20 = context.ForMember(Member_Key, instance);
+            instance.Key = c20.HasOverride ? c20.Override<global::System.Guid>() : Values.UuidV7(c20);
+            var c21 = context.ForMember(Member_UpdatedAt, instance);
+            instance.UpdatedAt = c21.HasOverride ? c21.Override<global::System.DateTime>() : instance.CreatedAt is { } start21 ? Values.After_DateTime(c21, start21) : Values.Past_DateTime(c21);
         }
     }
 
@@ -227,18 +260,30 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Person instance, GenerateContext context)
         {
-            instance.FirstName = Values.Person_FirstName(context.ForMember(Member_FirstName, instance));
-            instance.Surname = Values.Person_LastName(context.ForMember(Member_Surname, instance));
-            instance.FullName = Values.Person_FullName(context.ForMember(Member_FullName, instance));
-            instance.Email = Values.Person_CompanyEmail(context.ForMember(Member_Email, instance));
-            instance.Username = Values.Person_Username(context.ForMember(Member_Username, instance));
-            instance.Login = Values.Person_Username(context.ForMember(Member_Login, instance));
-            instance.Password = Values.Password(context.ForMember(Member_Password, instance));
-            instance.Mobile = Values.Phone(context.ForMember(Member_Mobile, instance));
-            instance.Birthday = Values.BirthDate_DateOnly(context.ForMember(Member_Birthday, instance));
-            instance.Company = Values.Company(context.ForMember(Member_Company, instance));
-            instance.Employer = Values.Company(context.ForMember(Member_Employer, instance));
-            instance.Department = Values.Department(context.ForMember(Member_Department, instance));
+            var c0 = context.ForMember(Member_FirstName, instance);
+            instance.FirstName = c0.HasOverride ? c0.Override<string>() : Values.Person_FirstName(c0);
+            var c1 = context.ForMember(Member_Surname, instance);
+            instance.Surname = c1.HasOverride ? c1.Override<string>() : Values.Person_LastName(c1);
+            var c2 = context.ForMember(Member_FullName, instance);
+            instance.FullName = c2.HasOverride ? c2.Override<string>() : Values.Person_FullName(c2);
+            var c3 = context.ForMember(Member_Email, instance);
+            instance.Email = c3.HasOverride ? c3.Override<string>() : Values.Person_CompanyEmail(c3);
+            var c4 = context.ForMember(Member_Username, instance);
+            instance.Username = c4.HasOverride ? c4.Override<string>() : Values.Person_Username(c4);
+            var c5 = context.ForMember(Member_Login, instance);
+            instance.Login = c5.HasOverride ? c5.Override<string>() : Values.Person_Username(c5);
+            var c6 = context.ForMember(Member_Password, instance);
+            instance.Password = c6.HasOverride ? c6.Override<string>() : Values.Password(c6);
+            var c7 = context.ForMember(Member_Mobile, instance);
+            instance.Mobile = c7.HasOverride ? c7.Override<string>() : Values.Phone(c7);
+            var c8 = context.ForMember(Member_Birthday, instance);
+            instance.Birthday = c8.HasOverride ? c8.Override<global::System.DateOnly>() : Values.BirthDate_DateOnly(c8);
+            var c9 = context.ForMember(Member_Company, instance);
+            instance.Company = c9.HasOverride ? c9.Override<string>() : Values.Company(c9);
+            var c10 = context.ForMember(Member_Employer, instance);
+            instance.Employer = c10.HasOverride ? c10.Override<string>() : Values.Company(c10);
+            var c11 = context.ForMember(Member_Department, instance);
+            instance.Department = c11.HasOverride ? c11.Override<string>() : Values.Department(c11);
         }
     }
 
@@ -292,35 +337,54 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Product instance, GenerateContext context)
         {
-            instance.ProductName = Values.ProductName(context.ForMember(Member_ProductName, instance));
-            instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));
-            instance.Category = Values.Category(context.ForMember(Member_Category, instance));
-            instance.Price = Values.Real_Decimal(context.ForMember(Member_Price, instance), 1m, 1000m, 2);
-            instance.Cost = Values.Real_Decimal(context.ForMember(Member_Cost, instance), 1m, 1000m, 2);
-            instance.Quantity = Values.Int_Int32(context.ForMember(Member_Quantity, instance), 1, 20);
-            instance.Count = Values.Int_Int32(context.ForMember(Member_Count, instance), 0, 100);
-            instance.Percent = Values.Int_Int32(context.ForMember(Member_Percent, instance), 0, 100);
-            instance.Rating = Values.Int_Int32(context.ForMember(Member_Rating, instance), 1, 5);
-            instance.Description = Values.Sentences(context.ForMember(Member_Description, instance), 1, 3);
-            instance.Notes = Values.Sentences(context.ForMember(Member_Notes, instance), 1, 2);
-            instance.Comment = Values.Sentences(context.ForMember(Member_Comment, instance), 1, 2);
-            instance.Body = Values.Sentences(context.ForMember(Member_Body, instance), 2, 5);
-            instance.Title = Values.ProductName(context.ForMember(Member_Title, instance));
-            instance.Subject = Values.Title(context.ForMember(Member_Subject, instance), 3, 7);
-            instance.Slug = Values.Slug(context.ForMember(Member_Slug, instance));
-            instance.Tags = Values.List<string>(context.ForMember(Member_Tags, instance), Member_Tags_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
+            var c0 = context.ForMember(Member_ProductName, instance);
+            instance.ProductName = c0.HasOverride ? c0.Override<string>() : Values.ProductName(c0);
+            var c1 = context.ForMember(Member_Sku, instance);
+            instance.Sku = c1.HasOverride ? c1.Override<string>() : Values.Sku(c1);
+            var c2 = context.ForMember(Member_Category, instance);
+            instance.Category = c2.HasOverride ? c2.Override<string>() : Values.Category(c2);
+            var c3 = context.ForMember(Member_Price, instance);
+            instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, 1m, 1000m, 2);
+            var c4 = context.ForMember(Member_Cost, instance);
+            instance.Cost = c4.HasOverride ? c4.Override<decimal>() : Values.Real_Decimal(c4, 1m, 1000m, 2);
+            var c5 = context.ForMember(Member_Quantity, instance);
+            instance.Quantity = c5.HasOverride ? c5.Override<int>() : Values.Int_Int32(c5, 1, 20);
+            var c6 = context.ForMember(Member_Count, instance);
+            instance.Count = c6.HasOverride ? c6.Override<int>() : Values.Int_Int32(c6, 0, 100);
+            var c7 = context.ForMember(Member_Percent, instance);
+            instance.Percent = c7.HasOverride ? c7.Override<int>() : Values.Int_Int32(c7, 0, 100);
+            var c8 = context.ForMember(Member_Rating, instance);
+            instance.Rating = c8.HasOverride ? c8.Override<int>() : Values.Int_Int32(c8, 1, 5);
+            var c9 = context.ForMember(Member_Description, instance);
+            instance.Description = c9.HasOverride ? c9.Override<string>() : Values.Sentences(c9, 1, 3);
+            var c10 = context.ForMember(Member_Notes, instance);
+            instance.Notes = c10.HasOverride ? c10.Override<string>() : Values.Sentences(c10, 1, 2);
+            var c11 = context.ForMember(Member_Comment, instance);
+            instance.Comment = c11.HasOverride ? c11.Override<string>() : Values.Sentences(c11, 1, 2);
+            var c12 = context.ForMember(Member_Body, instance);
+            instance.Body = c12.HasOverride ? c12.Override<string>() : Values.Sentences(c12, 2, 5);
+            var c13 = context.ForMember(Member_Title, instance);
+            instance.Title = c13.HasOverride ? c13.Override<string>() : Values.ProductName(c13);
+            var c14 = context.ForMember(Member_Subject, instance);
+            instance.Subject = c14.HasOverride ? c14.Override<string>() : Values.Title(c14, 3, 7);
+            var c15 = context.ForMember(Member_Slug, instance);
+            instance.Slug = c15.HasOverride ? c15.Override<string>() : Values.Slug(c15);
+            var c16 = context.ForMember(Member_Tags, instance);
+            instance.Tags = c16.HasOverride ? c16.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c16, Member_Tags_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
         }
     }
 
     file static class Values
     {
+        public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
+
         public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
-                list.Add(make(context.ForItem(item, index)));
+                list.Add(Item(context.ForItem(item, index), make));
             }
 
             return list;

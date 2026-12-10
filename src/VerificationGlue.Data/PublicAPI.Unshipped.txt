@@ -179,3 +179,18 @@ VerificationGlue.Data.RegexAutomaton
 VerificationGlue.Data.RegexAutomaton.Draw(VerificationGlue.Data.GenerateSource! source, int minLength = 0, int maxLength = 2147483647) -> string!
 VerificationGlue.Data.RegexAutomaton.MinLength.get -> int
 VerificationGlue.Data.RegexAutomaton.RegexAutomaton(string![]! charSets, int[]! states, int[]![]! next, int[]! accepting, System.Func<string!, bool>? accepts = null) -> void
+static VerificationGlue.Data.Generate.A<T>(System.Action<VerificationGlue.Data.Overrides<T>!>! overrides, string! file = "", int line = 0) -> T
+VerificationGlue.Data.GenerateContext.Count(int min, int max) -> int
+VerificationGlue.Data.GenerateContext.HasOverride.get -> bool
+VerificationGlue.Data.GenerateContext.HasOverrideBelow.get -> bool
+VerificationGlue.Data.GenerateContext.Override<T>() -> T
+VerificationGlue.Data.Member<T, TValue>
+VerificationGlue.Data.Member<T, TValue>.Between(TValue min, TValue max) -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Member<T, TValue>.Count(int count) -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Member<T, TValue>.Count(int min, int max) -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Member<T, TValue>.Is(TValue value) -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Member<T, TValue>.IsOneOf(params TValue[]! values) -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Member<T, TValue>.Path.get -> string!
+VerificationGlue.Data.Member<T, TValue>.Uses(System.Func<VerificationGlue.Data.GenerateContext!, TValue>! make) -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Overrides<T>
+VerificationGlue.Data.Overrides<T>.Where<TValue>(System.Func<T, TValue>! member, string! text = "") -> VerificationGlue.Data.Member<T, TValue>!

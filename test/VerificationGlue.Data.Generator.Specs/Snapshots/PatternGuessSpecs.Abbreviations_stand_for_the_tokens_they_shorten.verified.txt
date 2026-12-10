@@ -13,14 +13,14 @@
 // From  Kind      Rule
 // Path  inferred  The age of Dob is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise
 file sealed class Shop_Form_Plan : GeneratePlan<global::Shop.Form>
-instance.Addr = Values.Address(context.ForMember(Member_Addr, instance));
-instance.Qty = Values.Int_Int32(context.ForMember(Member_Qty, instance), 1, 20);
-instance.Amt = Values.Real_Decimal(context.ForMember(Member_Amt, instance), 1m, 1000m, 2);
-instance.Desc = Values.Sentences(context.ForMember(Member_Desc, instance), 1, 3);
-instance.Dob = Values.BirthDate_DateOnly(context.ForMember(Member_Dob, instance));
-instance.Tel = Values.Phone(context.ForMember(Member_Tel, instance));
-instance.OrderNo = Values.Int_Int32(context.ForMember(Member_OrderNo, instance), 1, 99999);
-instance.Num = Values.Int_Int32(context.ForMember(Member_Num, instance), 1, 99999);
-instance.AccountNbr = Values.NumberText(context.ForMember(Member_AccountNbr, instance), 1, 99999);
-instance.Pct = Values.Real_Decimal(context.ForMember(Member_Pct, instance), 0m, 100m, 2);
-instance.Dt = Values.Past_DateTime(context.ForMember(Member_Dt, instance));
+instance.Addr = c0.HasOverride ? c0.Override<string>() : Values.Address(c0);
+instance.Qty = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 20);
+instance.Amt = c2.HasOverride ? c2.Override<decimal>() : Values.Real_Decimal(c2, 1m, 1000m, 2);
+instance.Desc = c3.HasOverride ? c3.Override<string>() : Values.Sentences(c3, 1, 3);
+instance.Dob = c4.HasOverride ? c4.Override<global::System.DateOnly>() : Values.BirthDate_DateOnly(c4);
+instance.Tel = c5.HasOverride ? c5.Override<string>() : Values.Phone(c5);
+instance.OrderNo = c6.HasOverride ? c6.Override<int>() : Values.Int_Int32(c6, 1, 99999);
+instance.Num = c7.HasOverride ? c7.Override<int>() : Values.Int_Int32(c7, 1, 99999);
+instance.AccountNbr = c8.HasOverride ? c8.Override<string>() : Values.NumberText(c8, 1, 99999);
+instance.Pct = c9.HasOverride ? c9.Override<decimal>() : Values.Real_Decimal(c9, 0m, 100m, 2);
+instance.Dt = c10.HasOverride ? c10.Override<global::System.DateTime>() : Values.Past_DateTime(c10);

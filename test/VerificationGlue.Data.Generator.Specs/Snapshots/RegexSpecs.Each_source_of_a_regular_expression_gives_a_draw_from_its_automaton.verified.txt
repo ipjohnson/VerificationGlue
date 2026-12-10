@@ -22,13 +22,13 @@ private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Refe
 private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Initials_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "az" }, new int[] { -1, 0, 0 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[0] }, new int[] { 2 });
 private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Lower_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "az" }, new int[] { -1, 0, 0, 0 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[0] }, new int[] { 3 });
 private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Batch_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "BB", "09" }, new int[] { -1, 0, 1, 1 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[0] }, new int[] { 3 });
-instance.Slug = Member_Slug_Regex.Draw(context.ForMember(Member_Slug, instance).Source, 0, 2147483647);
-instance.Isbn = Member_Isbn_Regex.Draw(context.ForMember(Member_Isbn, instance).Source, 0, 2147483647);
-instance.Postcode = Member_Postcode_Regex.Draw(context.ForMember(Member_Postcode, instance).Source, 0, 2147483647);
-instance.Reference = Member_Reference_Regex.Draw(context.ForMember(Member_Reference, instance).Source, 0, 2147483647);
-instance.Initials = Member_Initials_Regex.Draw(context.ForMember(Member_Initials, instance).Source, 0, 2147483647);
-instance.Lower = Member_Lower_Regex.Draw(context.ForMember(Member_Lower, instance).Source, 0, 2147483647);
-instance.Batch = Member_Batch_Regex.Draw(context.ForMember(Member_Batch, instance).Source, 0, 2147483647);
+instance.Slug = c0.HasOverride ? c0.Override<string>() : Member_Slug_Regex.Draw(c0.Source, 0, 2147483647);
+instance.Isbn = c1.HasOverride ? c1.Override<string>() : Member_Isbn_Regex.Draw(c1.Source, 0, 2147483647);
+instance.Postcode = c2.HasOverride ? c2.Override<string>() : Member_Postcode_Regex.Draw(c2.Source, 0, 2147483647);
+instance.Reference = c3.HasOverride ? c3.Override<string>() : Member_Reference_Regex.Draw(c3.Source, 0, 2147483647);
+instance.Initials = c4.HasOverride ? c4.Override<string>() : Member_Initials_Regex.Draw(c4.Source, 0, 2147483647);
+instance.Lower = c5.HasOverride ? c5.Override<string>() : Member_Lower_Regex.Draw(c5.Source, 0, 2147483647);
+instance.Batch = c6.HasOverride ? c6.Override<string>() : Member_Batch_Regex.Draw(c6.Source, 0, 2147483647);
 
 // Member  Pattern  Reason
 // Code    regex    attribute [RegularExpression]
@@ -54,9 +54,9 @@ private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Hand
 private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Sku_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "AZ", "--", "09" }, new int[] { -1, 0, 0, 1, 2, 2, 2 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[] { 4 }, new int[] { 5 }, new int[] { 6 }, new int[0] }, new int[] { 6 });
 private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Color_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "##", "09af" }, new int[] { -1, 0, 1, 1, 1 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[] { 4 }, new int[0] }, new int[] { 4 });
 private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Pin_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "09" }, new int[] { -1, 0, 0, 0, 0 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[] { 4 }, new int[0] }, new int[] { 4 }, static value => Values.FirstMatchSpans(value, "^[A-Z0-9]{4}$"));
-instance.Code = Member_Code_Regex.Draw(context.ForMember(Member_Code, instance).Source, 0, 2147483647);
-instance.Tag = Member_Tag_Regex.Draw(context.ForMember(Member_Tag, instance).Source, 1, 2147483647);
-instance.Handle = Member_Handle_Regex.Draw(context.ForMember(Member_Handle, instance).Source, 6, 8);
-instance.Sku = Member_Sku_Regex.Draw(context.ForMember(Member_Sku, instance).Source, 0, 2147483647);
-instance.Color = Member_Color_Regex.Draw(context.ForMember(Member_Color, instance).Source, 0, 2147483647);
-instance.Pin = Member_Pin_Regex.Draw(context.ForMember(Member_Pin, instance).Source, 0, 2147483647);
+instance.Code = c0.HasOverride ? c0.Override<string>() : Member_Code_Regex.Draw(c0.Source, 0, 2147483647);
+instance.Tag = c1.HasOverride ? c1.Override<string>() : Member_Tag_Regex.Draw(c1.Source, 1, 2147483647);
+instance.Handle = c2.HasOverride ? c2.Override<string>() : Member_Handle_Regex.Draw(c2.Source, 6, 8);
+instance.Sku = c3.HasOverride ? c3.Override<string>() : Member_Sku_Regex.Draw(c3.Source, 0, 2147483647);
+instance.Color = c4.HasOverride ? c4.Override<string>() : Member_Color_Regex.Draw(c4.Source, 0, 2147483647);
+instance.Pin = c5.HasOverride ? c5.Override<string>() : Member_Pin_Regex.Draw(c5.Source, 0, 2147483647);

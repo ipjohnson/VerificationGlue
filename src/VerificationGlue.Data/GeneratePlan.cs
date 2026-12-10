@@ -24,7 +24,7 @@ public abstract class GeneratePlan<T>
 
 /// <summary>
 /// The plan of each type. The generator sets it from the module initializer of each assembly that has plans, so
-/// <see cref="Generate.A{T}"/> finds the plan with no lookup.
+/// <see cref="Generate.A{T}(string, int)"/> finds the plan with no lookup.
 /// </summary>
 public static class Plans<T>
 {

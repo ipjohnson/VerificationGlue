@@ -17,9 +17,15 @@ public sealed class GenerateContext
 
     private readonly GenerateScope? _scope;
 
-    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope)
+    private readonly OverrideTable? _overrides;
+
+    private readonly Override? _override;
+
+    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides)
     {
         _scope = scope;
+        _overrides = overrides;
+        _override = overrides?.Find(path);
         Source = source;
         Member = member;
         Parent = parent;
@@ -89,14 +95,83 @@ public sealed class GenerateContext
                 $"Generating {TypeNames.CSharp(Root.Member.Type)} went more than {MaxDepth} members deep, at '{path}'. A plan that makes a new value of a type that holds it never stops. Point the member back at the value that holds it, or leave it null.");
         }
 
-        return new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope);
+        return new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope, _overrides);
     }
 
-    /// <summary>The value of <paramref name="member"/> from <paramref name="plan"/>, made in the member's context.</summary>
+    /// <summary>
+    /// The value of <paramref name="member"/> from <paramref name="plan"/>, made in the member's context. An override
+    /// of the member's path gives the value in place of the plan.
+    /// </summary>
     public T Value<T>(GenerateMember member, GeneratePlan<T> plan, object? instance = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return plan.Create(ForMember(member, instance));
+        var context = ForMember(member, instance);
+        return context.HasOverride ? context.Override<T>() : plan.Create(context);
+    }
+
+    /// <summary>
+    /// Whether a <see cref="Overrides{T}.Where{TValue}"/> override of the <see cref="Generate"/> call sets the value at
+    /// <see cref="Path"/>. A plan checks it before it draws, and takes the value from <see cref="Override{T}"/>.
+    /// </summary>
+    public bool HasOverride => _override is ValueOverride;
+
+    /// <summary>
+    /// Whether an override of the <see cref="Generate"/> call names a path below <see cref="Path"/>, or sets the number
+    /// of items at it. A plan does not make such a value null, so the override has a value to reach.
+    /// </summary>
+    public bool HasOverrideBelow => _overrides?.IsBelow(Path) == true;
+
+    /// <summary>
+    /// The value that the override of <see cref="Path"/> gives. <c>Is</c> takes no draw, and <c>Uses</c>,
+    /// <c>IsOneOf</c> and <c>Between</c> draw from this context's <see cref="Source"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">No override sets the value at this path, or its value is not a <typeparamref name="T"/>.</exception>
+    public T Override<T>()
+    {
+        if (_override is not ValueOverride entry)
+        {
+            throw new InvalidOperationException($"No override sets the value at '{Path}'. Read {nameof(HasOverride)} before {nameof(Override)}.");
+        }
+
+        entry.Read = true;
+        if (entry is ValueOverride<T> typed)
+        {
+            return typed.Make(this);
+        }
+
+        var value = entry.MakeObject(this);
+        if (value is T same)
+        {
+            return same;
+        }
+
+        if (value is null && default(T) is null)
+        {
+            return default!;
+        }
+
+        throw new InvalidOperationException(
+            $"The override of '{Path}' gives {(value is null ? "null" : TypeNames.CSharp(value.GetType()))}, and the plan of {TypeNames.CSharp(Root.Member.Type)} needs {TypeNames.CSharp(typeof(T))} there.");
+    }
+
+    /// <summary>
+    /// The number of items of the collection at <see cref="Path"/>. A <c>Count</c> override gives it. Otherwise it is
+    /// drawn from <see cref="Source"/> from <paramref name="min"/> to <paramref name="max"/>, both raised to hold the
+    /// highest index that an override below this path names.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="min"/> is negative, or <paramref name="max"/> is less than <paramref name="min"/>.</exception>
+    public int Count(int min, int max)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(min);
+        ArgumentOutOfRangeException.ThrowIfLessThan(max, min);
+        if (_override is CountOverride count)
+        {
+            count.Read = true;
+            return count.Draw(Source);
+        }
+
+        var needs = _overrides?.Needs(Path) ?? 0;
+        return Source.Count(Math.Max(min, needs), Math.Max(max, needs));
     }
 
     /// <summary>A value of <typeparamref name="T"/> from its plan, drawn from this context's source.</summary>
@@ -164,8 +239,8 @@ public sealed class GenerateContext
         }
     }
 
-    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null) =>
-        new(source, member, parent: null, instance, path: "", depth: 0, scope);
+    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null, OverrideTable? overrides = null) =>
+        new(source, member, parent: null, instance, path: "", depth: 0, scope, overrides);
 
     private GenerateContext Root
     {

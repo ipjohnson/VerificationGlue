@@ -34,7 +34,11 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Account Create(GenerateContext context)
         {
-            var value = new global::Shop.Account(default(global::Shop.Log), default(global::Shop.Order), default(global::Shop.User), Values.Int_Int32(context.ForMember(Parameter_Number), 1, 99999));
+            var c0 = context.ForMember(Parameter_Log);
+            var c1 = context.ForMember(Parameter_Order);
+            var c2 = context.ForMember(Parameter_Owner);
+            var c3 = context.ForMember(Parameter_Number);
+            var value = new global::Shop.Account(c0.HasOverride ? c0.Override<global::Shop.Log>() : default(global::Shop.Log), c1.HasOverride ? c1.Override<global::Shop.Order>() : default(global::Shop.Order), c2.HasOverride ? c2.Override<global::Shop.User>() : default(global::Shop.User), c3.HasOverride ? c3.Override<int>() : Values.Int_Int32(c3, 1, 99999));
             return value;
         }
 
@@ -57,9 +61,10 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.User Create(GenerateContext context)
         {
+            var c0 = context.ForMember(Member_Token);
             var value = new global::Shop.User()
             {
-                Token = default(string),
+                Token = c0.HasOverride ? c0.Override<string>() : default(string),
             };
             Populate(value, context);
             return value;
@@ -67,8 +72,10 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.User instance, GenerateContext context)
         {
-            instance.Id = Values.Int_Int64(context.ForMember(Member_Id, instance), 1, 100000);
-            instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
+            var c0 = context.ForMember(Member_Id, instance);
+            instance.Id = c0.HasOverride ? c0.Override<long>() : Values.Int_Int64(c0, 1, 100000);
+            var c1 = context.ForMember(Member_Name, instance);
+            instance.Name = c1.HasOverride ? c1.Override<string>() : Values.FullName(c1);
         }
     }
 

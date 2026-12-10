@@ -44,7 +44,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Main);
             var value = new global::Shop.Category()
             {
-                Main = Values.SeenAbove(c0, typeof(global::Shop.Category)) || Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0),
+                Main = c0.HasOverride ? c0.Override<global::Shop.Category?>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) || Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0),
             };
             Populate(value, context);
             return value;
@@ -52,25 +52,38 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Category instance, GenerateContext context)
         {
-            instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 1);
-            var c0 = context.ForMember(Member_Parent, instance);
-            if (!Values.SeenAbove(c0, typeof(global::Shop.Category)))
+            var c0 = context.ForMember(Member_Name, instance);
+            instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Words(c0, 1, 1);
+            var c1 = context.ForMember(Member_Parent, instance);
+            if (c1.HasOverride)
             {
-                instance.Parent = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0);
+                instance.Parent = c1.Override<global::Shop.Category?>();
             }
-            var c1 = context.ForMember(Member_Root, instance);
-            if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
+            else if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
             {
-                instance.Root = Shop_Category_Plan.Instance.Create(c1);
+                instance.Parent = Values.IsNull(c1) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c1);
             }
-            var c2 = context.ForMember(Member_Tag, instance);
-            if (Values.Holder<global::Shop.Tag>(c2) is { } holder2)
+            var c2 = context.ForMember(Member_Root, instance);
+            if (c2.HasOverride)
             {
-                instance.Tag = holder2;
+                instance.Root = c2.Override<global::Shop.Category>();
             }
-            else if (!Values.Seen(c2, typeof(global::Shop.Tag)))
+            else if (!Values.SeenAbove(c2, typeof(global::Shop.Category)))
             {
-                instance.Tag = Values.IsNull(c2) ? default(global::Shop.Tag?) : Shop_Tag_Plan.Instance.Create(c2);
+                instance.Root = Shop_Category_Plan.Instance.Create(c2);
+            }
+            var c3 = context.ForMember(Member_Tag, instance);
+            if (c3.HasOverride)
+            {
+                instance.Tag = c3.Override<global::Shop.Tag?>();
+            }
+            else if (Values.Holder<global::Shop.Tag>(c3) is { } holder3)
+            {
+                instance.Tag = holder3;
+            }
+            else if (!Values.Seen(c3, typeof(global::Shop.Tag)))
+            {
+                instance.Tag = Values.IsNull(c3) ? default(global::Shop.Tag?) : Shop_Tag_Plan.Instance.Create(c3);
             }
         }
     }
@@ -86,7 +99,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Employee Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_manager);
-            var value = new global::Shop.Employee(Values.SeenAbove(c0, typeof(global::Shop.Employee)) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
+            var value = new global::Shop.Employee(c0.HasOverride ? c0.Override<global::Shop.Employee?>() : Values.SeenAbove(c0, typeof(global::Shop.Employee)) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
             return value;
         }
 
@@ -111,7 +124,8 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Node Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_Parent);
-            var value = new global::Shop.Node(Values.SeenAbove(c0, typeof(global::Shop.Node)) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), Values.Words(context.ForMember(Parameter_Name), 1, 3));
+            var c1 = context.ForMember(Parameter_Name);
+            var value = new global::Shop.Node(c0.HasOverride ? c0.Override<global::Shop.Node?>() : Values.SeenAbove(c0, typeof(global::Shop.Node)) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<string>() : Values.Words(c1, 1, 3));
             return value;
         }
 
@@ -138,7 +152,11 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Tag instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Owner, instance);
-            if (Values.Holder<global::Shop.Category>(c0) is { } holder0)
+            if (c0.HasOverride)
+            {
+                instance.Owner = c0.Override<global::Shop.Category?>();
+            }
+            else if (Values.Holder<global::Shop.Category>(c0) is { } holder0)
             {
                 instance.Owner = holder0;
             }
@@ -165,7 +183,7 @@ namespace VerificationGlue.Data.Generated
             return null;
         }
 
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
 
         public static bool Seen(GenerateContext context, global::System.Type type)
         {

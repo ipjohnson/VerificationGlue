@@ -25,9 +25,9 @@ Plans<global::Shop.Booking>.Instance = Shop_Booking_Plan.Instance;
 // BookingValidator.GreaterThanOrEqualTo  declared  Wing is at least 1
 // BookingValidator.GreaterThan           declared  Wing is greater than 1
 file sealed class Shop_Booking_Plan : GeneratePlan<global::Shop.Booking>
-instance.Guests = Values.Int_Int32(context.ForMember(Member_Guests, instance), 5, 10);
-instance.Nights = Values.Int_Int32(context.ForMember(Member_Nights, instance), 11, 1000010);
-instance.Rooms = Values.Int_Int32(context.ForMember(Member_Rooms, instance), 10, 20);
-instance.Deposit = Values.Real_Decimal(context.ForMember(Member_Deposit, instance), 0m, 49.99m, 2);
-instance.Floor = Values.Int_Int32(context.ForMember(Member_Floor, instance), 4, 8);
-instance.Wing = Values.Int_Int32(context.ForMember(Member_Wing, instance), 2, 1000001);
+instance.Guests = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 5, 10);
+instance.Nights = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 11, 1000010);
+instance.Rooms = c2.HasOverride ? c2.Override<int>() : Values.Int_Int32(c2, 10, 20);
+instance.Deposit = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, 0m, 49.99m, 2);
+instance.Floor = c4.HasOverride ? c4.Override<int>() : Values.Int_Int32(c4, 4, 8);
+instance.Wing = c5.HasOverride ? c5.Override<int>() : Values.Int_Int32(c5, 2, 1000001);

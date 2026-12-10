@@ -33,9 +33,12 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Line Create(GenerateContext context)
         {
-            var value = new global::Shop.Line(Values.Sku(context.ForMember(Parameter_Sku)), Values.Int_Int32(context.ForMember(Parameter_Quantity), 1, 20))
+            var c0 = context.ForMember(Parameter_Sku);
+            var c1 = context.ForMember(Parameter_Quantity);
+            var c2 = context.ForMember(Member_Price);
+            var value = new global::Shop.Line(c0.HasOverride ? c0.Override<string>() : Values.Sku(c0), c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 20))
             {
-                Price = Values.Real_Decimal(context.ForMember(Member_Price), 1m, 1000m, 2),
+                Price = c2.HasOverride ? c2.Override<decimal>() : Values.Real_Decimal(c2, 1m, 1000m, 2),
             };
             return value;
         }
@@ -57,14 +60,16 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Point Create(GenerateContext context)
         {
-            var value = new global::Shop.Point(Values.Int32(context.ForMember(Parameter_x)));
+            var c0 = context.ForMember(Parameter_x);
+            var value = new global::Shop.Point(c0.HasOverride ? c0.Override<int>() : Values.Int32(c0));
             Fill(ref value, context);
             return value;
         }
 
         private static void Fill(ref global::Shop.Point instance, GenerateContext context)
         {
-            instance.Y = Values.Int32(context.ForMember(Member_Y));
+            var c0 = context.ForMember(Member_Y);
+            instance.Y = c0.HasOverride ? c0.Override<int>() : Values.Int32(c0);
         }
     }
 
@@ -112,9 +117,10 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Product Create(GenerateContext context)
         {
+            var c0 = context.ForMember(Member_Origin);
             var value = new global::Shop.Product()
             {
-                Origin = Shop_Point_Plan.Instance.Create(context.ForMember(Member_Origin)),
+                Origin = c0.HasOverride ? c0.Override<global::Shop.Point>() : Shop_Point_Plan.Instance.Create(c0),
             };
             Populate(value, context);
             return value;
@@ -122,30 +128,46 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Product instance, GenerateContext context)
         {
-            instance.Id = Values.Int_Int64(context.ForMember(Member_Id, instance), 1, 100000);
-            instance.Name = Values.ProductName(context.ForMember(Member_Name, instance));
-            instance.Label = Values.Words(context.ForMember(Member_Label, instance), 1, 1);
-            var c0 = context.ForMember(Member_Spot, instance);
-            instance.Spot = Values.IsNull(c0) ? default(global::Shop.Point?) : Shop_Point_Plan.Instance.Create(c0);
-            instance.Grade = Values.Char(context.ForMember(Member_Grade, instance));
-            instance.Small = Values.Byte(context.ForMember(Member_Small, instance));
-            instance.Signed = Values.SByte(context.ForMember(Member_Signed, instance));
-            instance.Short = Values.Int16(context.ForMember(Member_Short, instance));
-            instance.UShort = Values.UInt16(context.ForMember(Member_UShort, instance));
-            instance.UInt = Values.UInt32(context.ForMember(Member_UInt, instance));
-            instance.ULong = Values.UInt64(context.ForMember(Member_ULong, instance));
-            instance.Single = Values.Single(context.ForMember(Member_Single, instance));
-            instance.Double = Values.Double(context.ForMember(Member_Double, instance));
-            instance.At = Values.DateTimeOffset(context.ForMember(Member_At, instance));
-            instance.Took = Values.TimeSpan(context.ForMember(Member_Took, instance));
-            instance.Day = Values.DateOnly(context.ForMember(Member_Day, instance));
-            instance.Time = Values.TimeOfDay_TimeOnly(context.ForMember(Member_Time, instance));
+            var c0 = context.ForMember(Member_Id, instance);
+            instance.Id = c0.HasOverride ? c0.Override<long>() : Values.Int_Int64(c0, 1, 100000);
+            var c1 = context.ForMember(Member_Name, instance);
+            instance.Name = c1.HasOverride ? c1.Override<string>() : Values.ProductName(c1);
+            var c2 = context.ForMember(Member_Label, instance);
+            instance.Label = c2.HasOverride ? c2.Override<string>() : Values.Words(c2, 1, 1);
+            var c3 = context.ForMember(Member_Spot, instance);
+            instance.Spot = c3.HasOverride ? c3.Override<global::Shop.Point?>() : Values.IsNull(c3) ? default(global::Shop.Point?) : Shop_Point_Plan.Instance.Create(c3);
+            var c4 = context.ForMember(Member_Grade, instance);
+            instance.Grade = c4.HasOverride ? c4.Override<char>() : Values.Char(c4);
+            var c5 = context.ForMember(Member_Small, instance);
+            instance.Small = c5.HasOverride ? c5.Override<byte>() : Values.Byte(c5);
+            var c6 = context.ForMember(Member_Signed, instance);
+            instance.Signed = c6.HasOverride ? c6.Override<sbyte>() : Values.SByte(c6);
+            var c7 = context.ForMember(Member_Short, instance);
+            instance.Short = c7.HasOverride ? c7.Override<short>() : Values.Int16(c7);
+            var c8 = context.ForMember(Member_UShort, instance);
+            instance.UShort = c8.HasOverride ? c8.Override<ushort>() : Values.UInt16(c8);
+            var c9 = context.ForMember(Member_UInt, instance);
+            instance.UInt = c9.HasOverride ? c9.Override<uint>() : Values.UInt32(c9);
+            var c10 = context.ForMember(Member_ULong, instance);
+            instance.ULong = c10.HasOverride ? c10.Override<ulong>() : Values.UInt64(c10);
+            var c11 = context.ForMember(Member_Single, instance);
+            instance.Single = c11.HasOverride ? c11.Override<float>() : Values.Single(c11);
+            var c12 = context.ForMember(Member_Double, instance);
+            instance.Double = c12.HasOverride ? c12.Override<double>() : Values.Double(c12);
+            var c13 = context.ForMember(Member_At, instance);
+            instance.At = c13.HasOverride ? c13.Override<global::System.DateTimeOffset>() : Values.DateTimeOffset(c13);
+            var c14 = context.ForMember(Member_Took, instance);
+            instance.Took = c14.HasOverride ? c14.Override<global::System.TimeSpan>() : Values.TimeSpan(c14);
+            var c15 = context.ForMember(Member_Day, instance);
+            instance.Day = c15.HasOverride ? c15.Override<global::System.DateOnly>() : Values.DateOnly(c15);
+            var c16 = context.ForMember(Member_Time, instance);
+            instance.Time = c16.HasOverride ? c16.Override<global::System.TimeOnly>() : Values.TimeOfDay_TimeOnly(c16);
         }
     }
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
 
         public static byte Byte(GenerateContext context) => (byte)context.Source.Int(byte.MinValue, byte.MaxValue);
 

@@ -47,7 +47,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_ByName);
             var value = new global::Shop.Category()
             {
-                ByName = Values.SeenAbove(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Shop_Category_Plan.Instance.Create(e1)),
+                ByName = c0.HasOverride ? c0.Override<global::System.Collections.Generic.Dictionary<string, global::Shop.Category>>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Shop_Category_Plan.Instance.Create(e1)),
             };
             Populate(value, context);
             return value;
@@ -56,12 +56,20 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Category instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Parent, instance);
-            if (!Values.SeenAbove(c0, typeof(global::Shop.Category)))
+            if (c0.HasOverride)
+            {
+                instance.Parent = c0.Override<global::Shop.Category?>();
+            }
+            else if (!Values.SeenAbove(c0, typeof(global::Shop.Category)))
             {
                 instance.Parent = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0);
             }
             var c1 = context.ForMember(Member_Children, instance);
-            if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
+            if (c1.HasOverride)
+            {
+                instance.Children = c1.Override<global::System.Collections.Generic.List<global::Shop.Category>>();
+            }
+            else if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
             {
                 instance.Children = Values.List<global::Shop.Category>(c1, Member_Children_Item, 1, 5, static e1 => Shop_Category_Plan.Instance.Create(e1));
             }
@@ -86,7 +94,11 @@ namespace VerificationGlue.Data.Generated
         private static void Fill(ref global::Shop.Cell instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Grid);
-            if (Values.Holder<global::Shop.Grid>(c0) is { } holder0)
+            if (c0.HasOverride)
+            {
+                instance.Grid = c0.Override<global::Shop.Grid?>();
+            }
+            else if (Values.Holder<global::Shop.Grid>(c0) is { } holder0)
             {
                 instance.Grid = holder0;
             }
@@ -115,10 +127,10 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Parameter_first);
             var c1 = context.ForMember(Member_Latest);
             var c2 = context.ForMember(Member_Orders);
-            var value = new global::Shop.Customer(Values.Holder<global::Shop.Order>(c0) ?? (Values.Seen(c0, typeof(global::Shop.Order)) || Values.IsNull(c0) ? default(global::Shop.Order?) : Shop_Order_Plan.Instance.Create(c0)))
+            var value = new global::Shop.Customer(c0.HasOverride ? c0.Override<global::Shop.Order?>() : Values.Holder<global::Shop.Order>(c0) ?? (Values.Seen(c0, typeof(global::Shop.Order)) || Values.IsNull(c0) ? default(global::Shop.Order?) : Shop_Order_Plan.Instance.Create(c0)))
             {
-                Latest = Values.Holder<global::Shop.Order>(c1) ?? (Shop_Order_Plan.Instance.Create(c1)),
-                Orders = Values.Seen(c2, typeof(global::Shop.Order)) ? global::System.Array.Empty<global::Shop.Order>() : Values.Array<global::Shop.Order>(c2, Member_Orders_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1)),
+                Latest = c1.HasOverride ? c1.Override<global::Shop.Order>() : Values.Holder<global::Shop.Order>(c1) ?? (Shop_Order_Plan.Instance.Create(c1)),
+                Orders = c2.HasOverride ? c2.Override<global::Shop.Order[]>() : Values.Seen(c2, typeof(global::Shop.Order)) ? global::System.Array.Empty<global::Shop.Order>() : Values.Array<global::Shop.Order>(c2, Member_Orders_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1)),
             };
             return value;
         }
@@ -146,7 +158,11 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Grid instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Cell, instance);
-            if (!Values.Seen(c0, typeof(global::Shop.Cell)))
+            if (c0.HasOverride)
+            {
+                instance.Cell = c0.Override<global::Shop.Cell>();
+            }
+            else if (!Values.Seen(c0, typeof(global::Shop.Cell)))
             {
                 instance.Cell = Shop_Cell_Plan.Instance.Create(c0);
             }
@@ -182,20 +198,29 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
-            instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-            var c0 = context.ForMember(Member_Lines, instance);
-            if (!Values.Seen(c0, typeof(global::Shop.OrderLine)))
+            var c0 = context.ForMember(Member_Id, instance);
+            instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+            var c1 = context.ForMember(Member_Lines, instance);
+            if (c1.HasOverride)
             {
-                instance.Lines = Values.List<global::Shop.OrderLine>(c0, Member_Lines_Item, 1, 5, static e1 => Shop_OrderLine_Plan.Instance.Create(e1));
+                instance.Lines = c1.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>();
             }
-            var c1 = context.ForMember(Member_Customer, instance);
-            if (Values.Holder<global::Shop.Customer>(c1) is { } holder1)
+            else if (!Values.Seen(c1, typeof(global::Shop.OrderLine)))
             {
-                instance.Customer = holder1;
+                instance.Lines = Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => Shop_OrderLine_Plan.Instance.Create(e1));
             }
-            else if (!Values.Seen(c1, typeof(global::Shop.Customer)))
+            var c2 = context.ForMember(Member_Customer, instance);
+            if (c2.HasOverride)
             {
-                instance.Customer = Shop_Customer_Plan.Instance.Create(c1);
+                instance.Customer = c2.Override<global::Shop.Customer>();
+            }
+            else if (Values.Holder<global::Shop.Customer>(c2) is { } holder2)
+            {
+                instance.Customer = holder2;
+            }
+            else if (!Values.Seen(c2, typeof(global::Shop.Customer)))
+            {
+                instance.Customer = Shop_Customer_Plan.Instance.Create(c2);
             }
         }
     }
@@ -221,24 +246,33 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.OrderLine instance, GenerateContext context)
         {
-            instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));
-            var c0 = context.ForMember(Member_Order, instance);
-            if (Values.Holder<global::Shop.Order>(c0) is { } holder0)
+            var c0 = context.ForMember(Member_Sku, instance);
+            instance.Sku = c0.HasOverride ? c0.Override<string>() : Values.Sku(c0);
+            var c1 = context.ForMember(Member_Order, instance);
+            if (c1.HasOverride)
             {
-                instance.Order = holder0;
+                instance.Order = c1.Override<global::Shop.Order?>();
             }
-            else if (!Values.Seen(c0, typeof(global::Shop.Order)))
+            else if (Values.Holder<global::Shop.Order>(c1) is { } holder1)
             {
-                instance.Order = Values.IsNull(c0) ? default(global::Shop.Order?) : Shop_Order_Plan.Instance.Create(c0);
+                instance.Order = holder1;
             }
-            var c1 = context.ForMember(Member_Placed, instance);
-            if (Values.Holder<global::Shop.IOrder>(c1) is { } holder1)
+            else if (!Values.Seen(c1, typeof(global::Shop.Order)))
             {
-                instance.Placed = holder1;
+                instance.Order = Values.IsNull(c1) ? default(global::Shop.Order?) : Shop_Order_Plan.Instance.Create(c1);
             }
-            else if (!Values.Seen(c1, typeof(global::Shop.IOrder)))
+            var c2 = context.ForMember(Member_Placed, instance);
+            if (c2.HasOverride)
             {
-                instance.Placed = Values.IsNull(c1) ? default(global::Shop.IOrder?) : Shop_IOrder_Plan.Instance.Create(c1);
+                instance.Placed = c2.Override<global::Shop.IOrder?>();
+            }
+            else if (Values.Holder<global::Shop.IOrder>(c2) is { } holder2)
+            {
+                instance.Placed = holder2;
+            }
+            else if (!Values.Seen(c2, typeof(global::Shop.IOrder)))
+            {
+                instance.Placed = Values.IsNull(c2) ? default(global::Shop.IOrder?) : Shop_IOrder_Plan.Instance.Create(c2);
             }
         }
     }
@@ -247,10 +281,10 @@ namespace VerificationGlue.Data.Generated
     {
         public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var array = new T[context.Source.Count(min, max)];
+            var array = new T[context.Count(min, max)];
             for (var index = 0; index < array.Length; index++)
             {
-                array[index] = make(context.ForItem(item, index));
+                array[index] = Item(context.ForItem(item, index), make);
             }
 
             return array;
@@ -259,15 +293,15 @@ namespace VerificationGlue.Data.Generated
         public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
             where TKey : notnull
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);
             for (var index = 0; dictionary.Count < count && index < count * 4; index++)
             {
                 var at = context.ForItem(pair, index);
-                var made = makeKey(at.ForMember(key));
+                var made = Item(at.ForMember(key), makeKey);
                 if (!dictionary.ContainsKey(made))
                 {
-                    dictionary.Add(made, makeValue(at.ForMember(value)));
+                    dictionary.Add(made, Item(at.ForMember(value), makeValue));
                 }
             }
 
@@ -288,15 +322,17 @@ namespace VerificationGlue.Data.Generated
             return null;
         }
 
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+
+        public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
         public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
-                list.Add(make(context.ForItem(item, index)));
+                list.Add(Item(context.ForItem(item, index), make));
             }
 
             return list;

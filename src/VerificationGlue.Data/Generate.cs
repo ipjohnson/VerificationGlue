@@ -26,15 +26,46 @@ public static class Generate
     /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
     /// <example><c>var order = Generate.A&lt;Order&gt;();</c></example>
     /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan.</exception>
+    // RS0026 flags the two A overloads because both have optional parameters. The optional parameters are the caller
+    // information, and a call with arguments binds the overload with overrides by its first argument.
+#pragma warning disable RS0026
     public static T A<T>([CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+#pragma warning restore RS0026
     {
         var plan = PlanFor<T>($"Generate.A<{TypeNames.CSharp(typeof(T))}>()", file, line);
         return plan.Create(Start<T>(instance: null));
     }
 
     /// <summary>
+    /// A value of <typeparamref name="T"/> from its plan, with the overrides that <paramref name="overrides"/> sets.
+    /// Each <c>Where</c> names a member by its path, and the plan applies each override before it constructs the value,
+    /// so a constructor parameter or an <c>init</c> member can be overridden. Every other member is generated as
+    /// usual, from the same stream that <see cref="A{T}(string, int)"/> would use.
+    /// </summary>
+    /// <param name="overrides">Sets the overrides. It runs once, before the value is made.</param>
+    /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
+    /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
+    /// <example><c>var order = Generate.A&lt;Order&gt;(o =&gt; o.Where(t =&gt; t.Total).Is(30m));</c></example>
+    /// <exception cref="ArgumentException">A selector is not a member path.</exception>
+    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan, or no plan made a value at the path of an override.</exception>
+#pragma warning disable RS0026
+    public static T A<T>(Action<Overrides<T>> overrides, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+#pragma warning restore RS0026
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+        var call = $"Generate.A<{TypeNames.CSharp(typeof(T))}>(overrides)";
+        var plan = PlanFor<T>(call, file, line);
+        var set = new Overrides<T>();
+        overrides(set);
+        var table = set.Table();
+        var value = plan.Create(Start<T>(instance: null, table));
+        table?.ThrowIfUnread(call + At(file, line));
+        return value;
+    }
+
+    /// <summary>
     /// <paramref name="count"/> values of <typeparamref name="T"/> from its plan. They are the values that as many
-    /// calls of <see cref="A{T}"/> would give.
+    /// calls of <see cref="A{T}(string, int)"/> would give.
     /// </summary>
     /// <param name="count">How many values to make.</param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
@@ -58,7 +89,7 @@ public static class Generate
     /// <summary>
     /// Fills the settable members of <paramref name="instance"/>, which the caller made, from the plan of the static
     /// type <typeparamref name="T"/>. The type that <c>GetType()</c> gives is not read. It draws from a stream of
-    /// its own, as <see cref="A{T}"/> does.
+    /// its own, as <see cref="A{T}(string, int)"/> does.
     /// </summary>
     /// <param name="instance">The value to fill.</param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
@@ -104,14 +135,16 @@ public static class Generate
             return plan;
         }
 
-        var at = file.Length == 0 ? "" : $" at {Path.GetFileName(file)}:{line.ToString(CultureInfo.InvariantCulture)}";
-        throw Plans.Missing(typeof(T), call + at);
+        throw Plans.Missing(typeof(T), call + At(file, line));
     }
 
-    private static GenerateContext Start<T>(object? instance)
+    private static string At(string file, int line) =>
+        file.Length == 0 ? "" : $" at {Path.GetFileName(file)}:{line.ToString(CultureInfo.InvariantCulture)}";
+
+    private static GenerateContext Start<T>(object? instance, OverrideTable? overrides = null)
     {
         var scope = Current;
-        return GenerateContext.Start(scope.NextSource(TypeOf<T>.Key), TypeOf<T>.Root, instance, scope);
+        return GenerateContext.Start(scope.NextSource(TypeOf<T>.Key), TypeOf<T>.Root, instance, scope, overrides);
     }
 
     /// <summary>The seed of the process: <paramref name="variable"/> when it is set, or a random number.</summary>

@@ -47,7 +47,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
-            instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
+            var c0 = context.ForMember(Member_Id, instance);
+            instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
         }
     }
 
@@ -97,10 +98,10 @@ namespace VerificationGlue.Data.Generated
     {
         public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var array = new T[context.Source.Count(min, max)];
+            var array = new T[context.Count(min, max)];
             for (var index = 0; index < array.Length; index++)
             {
-                array[index] = make(context.ForItem(item, index));
+                array[index] = Item(context.ForItem(item, index), make);
             }
 
             return array;
@@ -109,30 +110,32 @@ namespace VerificationGlue.Data.Generated
         public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
             where TKey : notnull
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);
             for (var index = 0; dictionary.Count < count && index < count * 4; index++)
             {
                 var at = context.ForItem(pair, index);
-                var made = makeKey(at.ForMember(key));
+                var made = Item(at.ForMember(key), makeKey);
                 if (!dictionary.ContainsKey(made))
                 {
-                    dictionary.Add(made, makeValue(at.ForMember(value)));
+                    dictionary.Add(made, Item(at.ForMember(value), makeValue));
                 }
             }
 
             return dictionary;
         }
 
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+
+        public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
         public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
-                list.Add(make(context.ForItem(item, index)));
+                list.Add(Item(context.ForItem(item, index), make));
             }
 
             return list;

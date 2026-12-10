@@ -288,7 +288,7 @@ public static class Generate
 - `Populate` fills the settable members of an instance that the caller made. The plan comes from the static type `T`, not from `GetType()`. `T` is a class, because a struct passed by value would be filled as a copy.
 - `Many<T>(n)` gives the values of `n` calls of `A<T>()`. Each value has its own stream, as in [Seeds from the run to each value](#seeds-from-the-run-to-each-value).
 - A call for a type with no plan throws `InvalidOperationException`. The message names the call, its file and line, the type, and `[assembly: GenerateType(typeof(T))]`, which asks for a plan for a type that reaches the call only as a generic parameter.
-- Step 3 of [Delivery](#delivery) built `A<T>()`, `Many<T>` and `Populate<T>` with their file and line. `Validity` and the overrides come with steps 6 and 7.
+- Step 3 of [Delivery](#delivery) built `A<T>()`, `Many<T>` and `Populate<T>` with their file and line. Step 7 built `A<T>(overrides)` with its file and line. `Validity` and the `validity` argument of both forms come with step 6.
 - `Generate.A<T>()` returns a `T`. It does not return a builder, so `var order = Generate.A<Order>()` is an `Order`.
 - The seed of `Scope` is a `long`, so the value of `CurrentSeed` or of a test's seed can be passed back. Step 2 of [Delivery](#delivery) built `Scope(long seed)` and `CurrentSeed`. The profile and the culture come with the steps that add profiles and languages.
 
@@ -318,10 +318,25 @@ public sealed class Member<T, TValue>
 
 The compiler checks the lambda: the member exists and `Is` takes its type. The runtime never calls the lambda. It reads the member's path from the text that `[CallerArgumentExpression]` gives: `t => t.Customer.Email` becomes `Customer.Email`, and `t => t.Lines[0].Price` becomes `Lines[0].Price`. The plan applies each override by path before it constructs the object, so a constructor parameter or an `init` member can be overridden. No expression tree is built, no reflection runs, and no code is generated for the call. A spike on .NET SDK 10.0.403 read all three paths and built the object, including the constructor-only `Total`, under the JIT and under Native AOT with no warning (see [Evidence](#evidence)).
 
-- A selector that is not a member path, such as a cast or a method call, is a build error from an analyzer. At run time the same selector throws `ArgumentException` with its text.
+- A selector that is not a member path, such as a cast or a method call, is a build error from an analyzer, [VGD0007](../diagnostics/VGD0007.md). At run time the same selector throws `ArgumentException` with its text. A member path starts at the lambda's parameter and reads properties and fields, with `!` after any of them, and items of an array or list at an index that is a whole-number literal.
 - `Is` fixes the value, so Goal 2 never varies or reduces that member. `IsOneOf` and `Between` narrow the draw instead, so the member still varies.
 - Two overrides of one path: the last wins.
 - `Invalid()` and `Breaks(rule)` choose the rule that a `Validity.Invalid` value breaks. They imply `Validity.Invalid`.
+- Step 7 of [Delivery](#delivery) built `Where`, `Is`, `Uses(make)`, `IsOneOf`, `Between`, both forms of `Count`, and VGD0007. `Uses<TGenerator>()` comes with `IGenerator<T>` in the generators part of step 7. `Invalid()` and `Breaks(rule)` come with step 6.
+
+### How an override reaches a plan
+
+The root `GenerateContext` of the call holds a table from each path to its override, and every fill checks its own `Path` in the table before it draws.
+
+- `Generate.A<T>(overrides)` runs the action once, on a new `Overrides<T>`. Each `Where` reads its path, and each `Is`, `Uses`, `IsOneOf`, `Between` or `Count` puts one entry in the table. `ForMember` and `ForItem` pass the table to each context below the root. A context looks up its own path once, when it is made.
+- Paths compare ignoring case. The plan names the context of a constructor parameter after the parameter, so the parameter `customer` takes the override of the property `Customer` that it sets. This follows the rule of [What the plan decides](#what-the-plan-decides) that a property with the name of a constructor parameter, ignoring case, is not filled again.
+- `HasOverride` says that an entry sets the value at the context's path, and `Override<T>()` gives the value. A generated plan writes a local for the context of each member and checks it first, as in `c0.HasOverride ? c0.Override<decimal>() : Values.Money(c0)`. The constructor arguments and the initializers are made this way before the object is constructed, so a constructor parameter or an `init` member takes its override. An override wins over a back reference, a cycle that stops, a relation such as `Email` built from the names, and the draw of null.
+- `Value(member, plan, instance)` makes the same check, so a plan written by hand gets it. `Create(GenerateContext)` and `Value` keep the signatures that step 3 shipped in `PublicAPI.Unshipped.txt`.
+- `Is(value)` gives the value with no draw. `Uses(make)` calls `make` with the member's context, so `make` draws from `context.Source` and a seed replays it. `IsOneOf` picks one of its values, and `Between` draws from its range in place of the member's pattern. Both draw from the member's `Source`. `Between` takes the whole-number types, `decimal` at the larger scale of its bounds, `float`, `double`, `char`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` and `TimeSpan`, and their nullable forms. Any other type throws `NotSupportedException` at the call.
+- A collection asks `GenerateContext.Count(min, max)` for its number of items. An entry of `Count` gives the number. Otherwise the context draws from `Source`, with both bounds raised to hold the highest index that a path below it names, so `Lines[3].Price` makes at least four lines. Each item checks its own context, so `Lines[0]` takes an override too.
+- `HasOverrideBelow` says that an entry names a path below the context or sets the context's count. A nullable member is not null then, so `Where(t => t.Address!.City)` does not fail when `Address` would have been null.
+- When the plan returns, an entry that no fill read throws `InvalidOperationException` with its path. That happens for a path below a value that an override sets, below a member that `[DoNotGenerate]` leaves alone, a back reference or a cycle that stops, for an index of a set or dictionary that drew fewer items than the index needs, and for `Count` on a member that is not a collection. A test does not run with an override that it asked for and did not get.
+- The same seed and the same overrides give the same value. An override changes which draws a value takes, so the members after it can differ from the value with no overrides.
 
 ### The forms that were considered
 
@@ -494,6 +509,8 @@ These come from an analyzer that reads each call. It generates nothing for the c
 - [VGD0005](../diagnostics/VGD0005.md), an error, for a cycle whose every member must have a value and is neither nullable nor a collection. A back reference in such a cycle finds no ancestor, because each ancestor is still in its constructor or object initializer.
 
 Step 5 added [VGD0006](../diagnostics/VGD0006.md), a warning, for each regular expression of a member that the generator cannot draw, with the reason, such as `uses a lookahead at index 1`. The member gets the value it would get with no pattern.
+
+Step 7 added [VGD0007](../diagnostics/VGD0007.md), an error, for a `Where` selector that is not a member path, with the reason, such as `it calls a method`. `OverrideAnalyzer` reports it at the selector. It needs no plan, so it reports a selector of a generic `T` too.
 
 ## Guessing a member's pattern
 
@@ -716,6 +733,10 @@ public sealed class GenerateContext
     public GenerateContext ForMember(GenerateMember member, object? instance = null);
     public GenerateContext ForItem(GenerateMember item, int index);
     public T Value<T>(GenerateMember member, GeneratePlan<T> plan, object? instance = null);
+    public bool HasOverride { get; }            // a Where override sets the value at Path
+    public bool HasOverrideBelow { get; }       // a Where override names a path below Path, or its count
+    public T Override<T>();                     // the value of that override
+    public int Count(int min, int max);         // the number of items of the collection at Path
     public T Default<T>();                      // what the plan gives this member without this generator
     public T A<T>();                            // a value of another type from its plan
     public T? Get<T>() where T : class;         // VerificationGlue.Tests puts TestContext here
@@ -742,7 +763,8 @@ These map SimpleFixture's `DataRequest`: `RequestName` to `Member.Name`, `Reques
 - A plan calls `ForItem` for each item of a collection it fills. The new context has the item's member, no instance, this context as its parent, the path with `[index]` added and the depth one more.
 - `A<T>()` makes its value in a context with a `Root` member of `T`, at the same path.
 - A value more than 64 members deep throws `InvalidOperationException` with its path, in place of a stack overflow. A generated plan closes its cycles, so only a plan written by hand reaches it.
-- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. `Default<T>()` comes with the generators of step 7, `Get<T>()` with the runner of step 8, `Culture` with step 9 and `Profile` with step 10.
+- `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count` read the overrides of the `Generate` call, as [How an override reaches a plan](#how-an-override-reaches-a-plan) says. A context with no overrides draws `Count` from `Source`.
+- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. Step 7 built `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count`. `Default<T>()` comes with the generators of step 7, `Get<T>()` with the runner of step 8, `Culture` with step 9 and `Profile` with step 10.
 
 A generator must draw from `context.Source`. A generator that calls `Random` itself gives values that a seed does not replay and that Goal 2 cannot reduce. An analyzer warns on `new Random` and `Random.Shared` inside a type that implements `IGenerator<T>`.
 
@@ -1248,6 +1270,9 @@ Projects that generate data from facts read first, worth reading before each ste
 8. **The defaults.** 1 to 5 items in a collection, a nullable member null one time in ten, `AutoWire` for back references, and one real city in five draws.
 9. **The reference date** when a test has no fake clock. The code uses 2026-01-01 00:00 UTC, as `Dates.Reference`, until the owner picks another.
 10. **The languages of the first version.** Recommended: English only, with German as the first pack to prove the overrides.
+11. **Overrides on `Generate.Many<T>`.** `Many<T>(count)` takes no overrides, so a test that needs three orders with the same total calls `A<T>(overrides)` three times. A `Many<T>(count, overrides)` would apply the same table to each value. An index of the list, such as `[0].Total`, would need a path that starts at the list.
+12. **A path for every item.** A path can name `Lines[0].Price`, but no form names the price of every line. `t => t.Lines[*].Price` is not C#. A marker method that the path reader knows, such as `t => t.Lines.Each().Price`, would compile and read as `Lines[*].Price`. The table would then match an index of any value.
+13. **An override that lasts for a scope.** No override applies to every `Customer` that a test makes, wherever it is. `Generate.Scope` could take overrides keyed by type and member, such as every `Customer.Email`, in place of a path from one root. That is close to a code provider of [Providers in code](#providers-in-code) that lives for a scope.
 
 ## Delivery
 

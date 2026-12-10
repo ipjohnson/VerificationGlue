@@ -30,18 +30,18 @@
 // Person          inferred  Phone is built from Name
 // Person          inferred  Nickname is built from Name
 file sealed class Shop_Profile_Plan : GeneratePlan<global::Shop.Profile>
-instance.Contact = Values.Person_Email(context.ForMember(Member_Contact, instance));
-instance.Reach = Values.Phone(context.ForMember(Member_Reach, instance));
-instance.Site = Values.Url(context.ForMember(Member_Site, instance));
-instance.Pan = Values.CardNumber(context.ForMember(Member_Pan, instance));
-instance.Phone = Values.Person_Email(context.ForMember(Member_Phone, instance));
-instance.Status = Values.Words(context.ForMember(Member_Status, instance), 1, 3);
-instance.Motto = Values.Words(context.ForMember(Member_Motto, instance), 1, 3, 1, 8);
-instance.Slogan = Values.Words(context.ForMember(Member_Slogan, instance), 1, 3, 30, 40);
-instance.Remark = Values.Words(context.ForMember(Member_Remark, instance), 1, 3, 5, 2147483647);
-instance.Flag = Values.Words(context.ForMember(Member_Flag, instance), 1, 3, 1, 3);
-instance.Initial = Values.Words(context.ForMember(Member_Initial, instance), 1, 3, 2, 4);
-instance.Description = Values.Sentences(context.ForMember(Member_Description, instance), 1, 3, 1, 20);
-instance.Nickname = Values.IsNull(c0) ? default(string?) : Values.Person_Username(c0);
-instance.Name = Values.Person_FullName(context.ForMember(Member_Name, instance));
-instance.Prices = Values.Dictionary<string, decimal>(context.ForMember(Member_Prices, instance), Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Real_Decimal(e1, 1m, 1000m, 2));
+instance.Contact = c0.HasOverride ? c0.Override<string>() : Values.Person_Email(c0);
+instance.Reach = c1.HasOverride ? c1.Override<string>() : Values.Phone(c1);
+instance.Site = c2.HasOverride ? c2.Override<string>() : Values.Url(c2);
+instance.Pan = c3.HasOverride ? c3.Override<string>() : Values.CardNumber(c3);
+instance.Phone = c4.HasOverride ? c4.Override<string>() : Values.Person_Email(c4);
+instance.Status = c5.HasOverride ? c5.Override<string>() : Values.Words(c5, 1, 3);
+instance.Motto = c6.HasOverride ? c6.Override<string>() : Values.Words(c6, 1, 3, 1, 8);
+instance.Slogan = c7.HasOverride ? c7.Override<string>() : Values.Words(c7, 1, 3, 30, 40);
+instance.Remark = c8.HasOverride ? c8.Override<string>() : Values.Words(c8, 1, 3, 5, 2147483647);
+instance.Flag = c9.HasOverride ? c9.Override<string>() : Values.Words(c9, 1, 3, 1, 3);
+instance.Initial = c10.HasOverride ? c10.Override<string>() : Values.Words(c10, 1, 3, 2, 4);
+instance.Description = c11.HasOverride ? c11.Override<string>() : Values.Sentences(c11, 1, 3, 1, 20);
+instance.Nickname = c12.HasOverride ? c12.Override<string?>() : Values.IsNull(c12) ? default(string?) : Values.Person_Username(c12);
+instance.Name = c13.HasOverride ? c13.Override<string>() : Values.Person_FullName(c13);
+instance.Prices = c14.HasOverride ? c14.Override<global::System.Collections.Generic.Dictionary<string, decimal>>() : Values.Dictionary<string, decimal>(c14, Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Real_Decimal(e1, 1m, 1000m, 2));

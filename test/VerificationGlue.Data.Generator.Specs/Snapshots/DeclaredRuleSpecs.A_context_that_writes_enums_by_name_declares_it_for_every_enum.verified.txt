@@ -5,4 +5,4 @@ Plans<global::Shop.Holder>.Instance = Shop_Holder_Plan.Instance;
 // From                     Kind      Rule
 // JsonStringEnumConverter  declared  Plain is a declared member of Plain, written by its name
 file sealed class Shop_Holder_Plan : GeneratePlan<global::Shop.Holder>
-instance.Plain = Values.Enum_Shop_Plain(context.ForMember(Member_Plain, instance));
+instance.Plain = c0.HasOverride ? c0.Override<global::Shop.Plain>() : Values.Enum_Shop_Plain(c0);

@@ -36,15 +36,16 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Price instance, GenerateContext context)
         {
-            instance.Value = Values.Planned<global::Shop.Money>(context.ForMember(Member_Value, instance));
-            var c0 = context.ForMember(Member_Discount, instance);
-            instance.Discount = Values.IsNull(c0) ? default(global::Shop.Money?) : Values.Planned<global::Shop.Money>(c0);
+            var c0 = context.ForMember(Member_Value, instance);
+            instance.Value = c0.HasOverride ? c0.Override<global::Shop.Money>() : Values.Planned<global::Shop.Money>(c0);
+            var c1 = context.ForMember(Member_Discount, instance);
+            instance.Discount = c1.HasOverride ? c1.Override<global::Shop.Money?>() : Values.IsNull(c1) ? default(global::Shop.Money?) : Values.Planned<global::Shop.Money>(c1);
         }
     }
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
 
         public static T Planned<T>(GenerateContext context) =>
             (Plans<T>.Instance ?? throw new global::System.InvalidOperationException(

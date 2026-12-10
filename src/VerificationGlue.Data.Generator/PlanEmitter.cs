@@ -314,31 +314,32 @@ internal sealed class PlanEmitter
     }
 
     /// <summary>
-    /// The expression of a member's value. It writes a local for the member's context first when the value needs it
-    /// twice. With <paramref name="assign"/>, a member that points back or stops a cycle is assigned under an
-    /// <c>if</c> here, and the result is empty. <paramref name="source"/> reads the source of the member's relation,
-    /// as <see cref="Source"/> gives it.
+    /// The expression of a member's value. It writes a local for the member's context first, and the value is the
+    /// override of the member's path when the <c>Generate</c> call has one. With <paramref name="assign"/>, a member
+    /// that points back or stops a cycle is assigned under an <c>if</c> here, and the result is empty.
+    /// <paramref name="source"/> reads the source of the member's relation, as <see cref="Source"/> gives it.
     /// </summary>
     private string Member(PlanMember member, string instance, ref int locals, string? assign, string? source)
     {
         var shape = member.Value;
+        var number = locals++.ToString(CultureInfo.InvariantCulture);
+        var local = "c" + number;
+        _text.Append(Indent).Append("var ").Append(local).Append(" = context.ForMember(").Append(Field(member)).Append(instance).Append(");\n");
+        var overridden = $"{local}.Override<{shape.DeclaredTypeName}>()";
+        var orOverride = $"{local}.HasOverride ? {overridden} : ";
         if (shape.Fill == Fill.Default)
         {
-            return $"default({shape.DeclaredTypeName})";
+            return $"{orOverride}default({shape.DeclaredTypeName})";
         }
 
         var relation = source is null ? null : member.Relation;
-        var context = $"context.ForMember({Field(member)}{instance})";
         var mayBeNull = shape.IsNullable && !member.IsRequired && !member.NotNull && relation is null or { Kind: RelationKind.AtOrAfter };
+        var made = relation is null ? Draw(member, local) : Relate(member, relation, local, source!, number);
         if (!mayBeNull && member.Stops.Count == 0 && !member.BackReference && relation is null)
         {
-            return Draw(member, context);
+            return orOverride + made;
         }
 
-        var number = locals++.ToString(CultureInfo.InvariantCulture);
-        var local = "c" + number;
-        _text.Append(Indent).Append("var ").Append(local).Append(" = ").Append(context).Append(";\n");
-        var made = relation is null ? Draw(member, local) : Relate(member, relation, local, source!, number);
         var value = mayBeNull ? OrNull(shape, local, made, member.MostlyNull) : made;
 
         string? seen = null;
@@ -363,9 +364,18 @@ internal sealed class PlanEmitter
         {
             var unseen = seen is null ? null : member.Stops.Count == 1 ? "!" + seen : $"!({seen})";
             var block = Indent + "{\n" + Indent + "    " + assign + " = " + value + ";\n" + Indent + "}\n";
+            if (holder is null && unseen is null)
+            {
+                return orOverride + value;
+            }
+
+            _text.Append(Indent).Append("if (").Append(local).Append(".HasOverride)\n")
+                .Append(Indent).Append("{\n")
+                .Append(Indent).Append("    ").Append(assign).Append(" = ").Append(overridden).Append(";\n")
+                .Append(Indent).Append("}\n");
             if (holder is not null)
             {
-                _text.Append(Indent).Append("if (").Append(holder).Append(" is { } holder").Append(number).Append(")\n")
+                _text.Append(Indent).Append("else if (").Append(holder).Append(" is { } holder").Append(number).Append(")\n")
                     .Append(Indent).Append("{\n")
                     .Append(Indent).Append("    ").Append(assign).Append(" = holder").Append(number).Append(";\n")
                     .Append(Indent).Append("}\n")
@@ -373,13 +383,8 @@ internal sealed class PlanEmitter
                 return "";
             }
 
-            if (unseen is not null)
-            {
-                _text.Append(Indent).Append("if (").Append(unseen).Append(")\n").Append(block);
-                return "";
-            }
-
-            return value;
+            _text.Append(Indent).Append("else if (").Append(unseen).Append(")\n").Append(block);
+            return "";
         }
 
         if (seen is not null)
@@ -389,7 +394,7 @@ internal sealed class PlanEmitter
                 : $"{seen} ? default({shape.DeclaredTypeName}) : {made}";
         }
 
-        return holder is null ? value : $"{holder} ?? ({value})";
+        return orOverride + (holder is null ? value : $"{holder} ?? ({value})");
     }
 
     /// <summary>
@@ -498,6 +503,7 @@ internal sealed class PlanEmitter
         var item = shape.Item!;
         var parameter = "e" + depth.ToString(CultureInfo.InvariantCulture);
         var counts = $"{shape.MinCount.ToString(CultureInfo.InvariantCulture)}, {shape.MaxCount.ToString(CultureInfo.InvariantCulture)}";
+        _helpers.Add("Item");
         if (shape.Collection == CollectionKind.Dictionary)
         {
             _helpers.Add("Dictionary");
@@ -737,11 +743,12 @@ internal sealed class PlanEmitter
 
     private static string Helper(string name) => name switch
     {
-        "IsNull" => "public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;",
+        "IsNull" => "public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;",
+        "Item" => "public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);",
         "Mixed" =>
             "public static T Mixed<T>(GenerateContext context, T[] examples, global::System.Func<GenerateContext, T> make) =>\n" +
             "    context.Source.Int(0, 3) == 0 ? context.Source.Pick(examples) : make(context);",
-        "MostlyNull" => "public static bool MostlyNull(GenerateContext context) => context.Source.Int(0, 9) < 8;",
+        "MostlyNull" => "public static bool MostlyNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) < 8;",
         "CountOf" =>
             "public static int CountOf(global::System.Collections.IEnumerable? items)\n" +
             "{\n" +
@@ -835,12 +842,12 @@ internal sealed class PlanEmitter
         "UniqueList" =>
             "public static global::System.Collections.Generic.List<T> UniqueList<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var count = context.Source.Count(min, max);\n" +
+            "    var count = context.Count(min, max);\n" +
             "    var list = new global::System.Collections.Generic.List<T>(count);\n" +
             "    var seen = new global::System.Collections.Generic.HashSet<T>();\n" +
             "    for (var index = 0; list.Count < count && index < count * 4; index++)\n" +
             "    {\n" +
-            "        var made = make(context.ForItem(item, index));\n" +
+            "        var made = Item(context.ForItem(item, index), make);\n" +
             "        if (seen.Add(made))\n" +
             "        {\n" +
             "            list.Add(made);\n" +
@@ -854,32 +861,32 @@ internal sealed class PlanEmitter
         "List" =>
             "public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var count = context.Source.Count(min, max);\n" +
+            "    var count = context.Count(min, max);\n" +
             "    var list = new global::System.Collections.Generic.List<T>(count);\n" +
             "    for (var index = 0; index < count; index++)\n" +
             "    {\n" +
-            "        list.Add(make(context.ForItem(item, index)));\n" +
+            "        list.Add(Item(context.ForItem(item, index), make));\n" +
             "    }\n\n" +
             "    return list;\n" +
             "}",
         "Array" =>
             "public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var array = new T[context.Source.Count(min, max)];\n" +
+            "    var array = new T[context.Count(min, max)];\n" +
             "    for (var index = 0; index < array.Length; index++)\n" +
             "    {\n" +
-            "        array[index] = make(context.ForItem(item, index));\n" +
+            "        array[index] = Item(context.ForItem(item, index), make);\n" +
             "    }\n\n" +
             "    return array;\n" +
             "}",
         "Set" =>
             "public static global::System.Collections.Generic.HashSet<T> Set<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var count = context.Source.Count(min, max);\n" +
+            "    var count = context.Count(min, max);\n" +
             "    var set = new global::System.Collections.Generic.HashSet<T>();\n" +
             "    for (var index = 0; set.Count < count && index < count * 4; index++)\n" +
             "    {\n" +
-            "        set.Add(make(context.ForItem(item, index)));\n" +
+            "        set.Add(Item(context.ForItem(item, index), make));\n" +
             "    }\n\n" +
             "    return set;\n" +
             "}",
@@ -887,15 +894,15 @@ internal sealed class PlanEmitter
             "public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)\n" +
             "    where TKey : notnull\n" +
             "{\n" +
-            "    var count = context.Source.Count(min, max);\n" +
+            "    var count = context.Count(min, max);\n" +
             "    var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);\n" +
             "    for (var index = 0; dictionary.Count < count && index < count * 4; index++)\n" +
             "    {\n" +
             "        var at = context.ForItem(pair, index);\n" +
-            "        var made = makeKey(at.ForMember(key));\n" +
+            "        var made = Item(at.ForMember(key), makeKey);\n" +
             "        if (!dictionary.ContainsKey(made))\n" +
             "        {\n" +
-            "            dictionary.Add(made, makeValue(at.ForMember(value)));\n" +
+            "            dictionary.Add(made, Item(at.ForMember(value), makeValue));\n" +
             "        }\n" +
             "    }\n\n" +
             "    return dictionary;\n" +
