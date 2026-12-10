@@ -13,17 +13,32 @@ namespace VerificationGlue.Data.Generator;
 /// <param name="Type">The type of the constant, an enum for an enum member, or null for <c>null</c>.</param>
 internal readonly record struct RuleConstant(object? Value, ITypeSymbol? Type);
 
-/// <summary>A rule that a ValidationModules rules class declares for a member, such as <c>rules.Range(x.Guests, 1, 8)</c>.</summary>
-/// <param name="Method">The method of <c>ValidationRules&lt;T&gt;</c>, such as <c>Range</c>.</param>
-/// <param name="From">The rules class and the method, such as <c>BookingRules.Range</c>.</param>
+/// <summary>
+/// A rule that a ValidationModules rules class declares for a member, such as <c>rules.Range(x.Guests, 1, 8)</c>, or
+/// that a FluentValidation validator declares, such as <c>RuleFor(x => x.Guests).InclusiveBetween(1, 8)</c>.
+/// </summary>
+/// <param name="Method">The method of <c>ValidationRules&lt;T&gt;</c> or of FluentValidation, such as <c>Range</c>.</param>
+/// <param name="From">The rules class or validator and the method, such as <c>BookingRules.Range</c>.</param>
 /// <param name="Arguments">The constant arguments after the member, or null for an argument that is not a constant.</param>
 /// <param name="Texts">The source of each argument after the member, such as <c>Patterns.Code</c>.</param>
-internal sealed record RuleCall(string Method, string From, RuleConstant?[] Arguments, string[] Texts);
+/// <param name="Fluent">True for a call of a FluentValidation validator.</param>
+/// <param name="Display">The call as the rule table writes it, such as <c>Must(BeValidExpirationDate)</c>.</param>
+/// <param name="Unread">Why the generator does not read the call, such as <c>applies only When a condition holds</c>, or null.</param>
+internal sealed record RuleCall(
+    string Method,
+    string From,
+    RuleConstant?[] Arguments,
+    string[] Texts,
+    bool Fluent = false,
+    string Display = "",
+    string? Unread = null);
 
 /// <summary>
 /// What the declared rules of one member say about its value: the validation attributes of DataAnnotations and of
 /// ValidationModules, matched by the names of their classes with no package reference, the rules of a ValidationModules
-/// rules class, and <c>[JsonRequired]</c>. Each rule is also kept as a declared <see cref="PlanRule"/>.
+/// rules class, the rules of a FluentValidation validator, and <c>[JsonRequired]</c>. Each rule is also kept as a
+/// declared <see cref="PlanRule"/>, and each rule of a validator that the generator does not read is kept in
+/// <see cref="Unread"/>.
 /// </summary>
 internal sealed class MemberFacts
 {
@@ -33,6 +48,13 @@ internal sealed class MemberFacts
     private const decimal OneSided = 1_000_000m;
 
     private static readonly string[] s_defaultExtensions = ["png", "jpg", "jpeg", "gif"];
+
+    /// <summary>The rules of FluentValidation that <see cref="Fluent"/> reads.</summary>
+    private static readonly HashSet<string> s_fluentRules = new(StringComparer.Ordinal)
+    {
+        "NotNull", "NotEmpty", "Length", "MinimumLength", "MaximumLength", "InclusiveBetween", "ExclusiveBetween", "GreaterThan",
+        "GreaterThanOrEqualTo", "LessThan", "LessThanOrEqualTo", "EmailAddress", "CreditCard", "Matches", "IsInEnum", "Equal", "NotEqual",
+    };
 
     private readonly string _member;
     private readonly ITypeSymbol _type;
@@ -62,7 +84,7 @@ internal sealed class MemberFacts
     /// <summary>True when a declared rule says the value is never null.</summary>
     public bool NotNull { get; private set; }
 
-    /// <summary>The patterns that attributes pick, such as <c>email</c> from <c>[EmailAddress]</c>, with the attribute's label.</summary>
+    /// <summary>The patterns that attributes and validator rules pick, such as <c>email</c> from <c>[EmailAddress]</c>, with the attribute's label or the rule's source.</summary>
     public List<(string Pattern, string Label)> Picks { get; } = [];
 
     /// <summary>The divisor of <c>[MultipleOf]</c>, or null.</summary>
@@ -79,6 +101,9 @@ internal sealed class MemberFacts
 
     /// <summary>The declared rules, in the order they were read.</summary>
     public List<PlanRule> Rules { get; } = [];
+
+    /// <summary>The rules of a validator that the generator does not read, each with the reason, in the order they were read.</summary>
+    public List<PlanRule> Unread { get; } = [];
 
     /// <summary>True when a declared rule limits the value beyond its length, so no shape of the type draws or relates it.</summary>
     public bool Fixed =>
@@ -106,13 +131,14 @@ internal sealed class MemberFacts
     }
 
     /// <summary>
-    /// The length of a string: what <c>[StringLength]</c> gives, else <c>[Length]</c>, else <c>[MinLength]</c> and
-    /// <c>[MaxLength]</c>, or null when none does. A minimum alone has no maximum, and a maximum alone a minimum of 1 or
-    /// the maximum.
+    /// The length of a string: the highest minimum and the lowest maximum that <c>[StringLength]</c>, <c>[Length]</c>,
+    /// <c>[MinLength]</c>, <c>[MaxLength]</c> and the rules of rules classes and validators give, or null when none
+    /// does. A minimum alone has no maximum, and a maximum alone a minimum of 1 or the maximum.
     /// </summary>
     public (int Min, int Max)? Length()
     {
-        var (min, max) = _stringLength ?? (_length is { } both ? (both.Min, both.Max) : (_minLength, _maxLength));
+        var min = Highest(Highest(_stringLength?.Min, _length?.Min), _minLength);
+        var max = Lowest(Lowest(_stringLength?.Max, _length?.Max), _maxLength);
         if (min is null && max is null)
         {
             return null;
@@ -352,6 +378,12 @@ internal sealed class MemberFacts
     /// <summary>A rule of a ValidationModules rules class, as the attribute of the same rule reads it.</summary>
     private void Call(RuleCall call)
     {
+        if (call.Fluent)
+        {
+            Fluent(call);
+            return;
+        }
+
         var arguments = call.Arguments;
         int? Whole(int index) => index < arguments.Length && arguments[index]?.Value is int value ? value : null;
         switch (call.Method)
@@ -390,6 +422,158 @@ internal sealed class MemberFacts
         }
     }
 
+    /// <summary>
+    /// A rule of a FluentValidation validator, as the attribute of the same rule reads it. A rule that the generator
+    /// cannot read, or that does not fit the member's type, goes to <see cref="Unread"/> with the reason.
+    /// </summary>
+    private void Fluent(RuleCall call)
+    {
+        if (call.Unread is { } unread)
+        {
+            NotRead(call, unread);
+            return;
+        }
+
+        if (call.Method is "Must" or "MustAsync" or "Custom" or "CustomAsync")
+        {
+            NotRead(call, "runs code");
+            return;
+        }
+
+        if (call.Method is "SetValidator" or "SetAsyncValidator" or "SetInheritanceValidator" or "ChildRules")
+        {
+            NotRead(call, "uses another validator");
+            return;
+        }
+
+        if (!s_fluentRules.Contains(call.Method))
+        {
+            NotRead(call, "is not a rule the generator reads");
+            return;
+        }
+
+        var arguments = call.Arguments;
+        if (arguments.Any(argument => argument is null))
+        {
+            NotRead(call, "has an argument that is not a constant");
+            return;
+        }
+
+        int? Whole(int index) => index < arguments.Length && arguments[index]?.Value is int value ? value : null;
+        var number = IsNumber(_plain);
+        var text = _plain == "String";
+        switch (call.Method)
+        {
+            case "NotNull" when arguments.Length == 0:
+                NotNull = true;
+                Add("NotNull", call.From, $"{_member} is not null");
+                break;
+            case "NotEmpty" when arguments.Length == 0:
+                NotEmpty(call.From);
+                break;
+            case "Length" when text && arguments.Length == 1 && Whole(0) is { } exact:
+                StringLength(exact, exact, call.From);
+                break;
+            case "Length" when text && arguments.Length == 2 && Whole(0) is { } least && Whole(1) is { } most:
+                StringLength(least, most < 0 ? null : most, call.From);
+                break;
+            case "MinimumLength" when text && arguments.Length == 1 && Whole(0) is { } minLength:
+                _minLength = Highest(_minLength, minLength);
+                Add("MinLength", call.From, $"{_member} has at least {Text(minLength)} characters", Text(minLength));
+                break;
+            case "MaximumLength" when text && arguments.Length == 1 && Whole(0) is { } maxLength && maxLength >= 0:
+                _maxLength = Lowest(_maxLength, maxLength);
+                Add("MaxLength", call.From, $"{_member} has at most {Text(maxLength)} characters", Text(maxLength));
+                break;
+            case "InclusiveBetween" when number && arguments.Length == 2:
+                Range(arguments[0], arguments[1], false, false, call.From, merge: true);
+                break;
+            case "ExclusiveBetween" when number && arguments.Length == 2:
+                Range(arguments[0], arguments[1], true, true, call.From, merge: true);
+                break;
+            case "GreaterThan" when number && arguments.Length == 1:
+                Range(arguments[0], null, true, false, call.From, merge: true);
+                break;
+            case "GreaterThanOrEqualTo" when number && arguments.Length == 1:
+                Range(arguments[0], null, false, false, call.From, merge: true);
+                break;
+            case "LessThan" when number && arguments.Length == 1:
+                Range(null, arguments[0], false, true, call.From, merge: true);
+                break;
+            case "LessThanOrEqualTo" when number && arguments.Length == 1:
+                Range(null, arguments[0], false, false, call.From, merge: true);
+                break;
+            case "EmailAddress" when text:
+                Pick("email", "EmailAddress", call.From, $"{_member} is an email address");
+                break;
+            case "CreditCard" when text && arguments.Length == 0:
+                Pick("card-number", "CreditCard", call.From, $"{_member} is a card number that passes the Luhn check");
+                break;
+            case "Matches" when text && arguments.Length == 1 && arguments[0]?.Value is string pattern:
+                Pattern(pattern, call.From);
+                break;
+            case "IsInEnum" when _underlying.TypeKind == TypeKind.Enum && arguments.Length == 0:
+                var flags = _underlying.GetAttributes().Any(each => each.AttributeClass?.ToDisplayString() == "System.FlagsAttribute");
+                Add("EnumDefined", call.From, $"{_member} is {(flags ? "a combination of the declared members" : "a declared member")} of {_underlying.Name}");
+                break;
+            case "Equal" when arguments.Length == 1 && Literal(arguments[0]!.Value) is not null:
+                AllowedValues(arguments, call.From);
+                break;
+            case "NotEqual" when arguments.Length == 1 && Literal(arguments[0]!.Value) is not null:
+                DeniedValues(arguments, call.From);
+                break;
+            default:
+                NotRead(call, $"does not fit {_type.ToDisplayString()} in the form the generator reads");
+                break;
+        }
+    }
+
+    /// <summary>
+    /// <c>NotEmpty()</c>: a string that is not null, empty or white space, as <c>[Required]</c>; a collection that is not
+    /// null and has an item; a value type that is not its default; and any other value that is not null.
+    /// </summary>
+    private void NotEmpty(string from)
+    {
+        if (_plain == "String" || !_underlying.IsValueType && !Collection())
+        {
+            Required(from);
+            return;
+        }
+
+        NotNull = true;
+        if (!_underlying.IsValueType)
+        {
+            _minLength = Highest(_minLength, 1);
+            Add("NotEmpty", from, $"{_member} is not null and has an item");
+            return;
+        }
+
+        (object? empty, string shown) = _underlying.TypeKind == TypeKind.Enum || IsNumber(_plain) ? (0, "0") : _plain switch
+        {
+            "Boolean" => (false, "false"),
+            "Char" => ('\0', "'\\0'"),
+            _ => ((object?)null, "its default"),
+        };
+        if (empty is not null)
+        {
+            _denied.Add(new RuleConstant(empty, null));
+        }
+
+        Add("NotEmpty", from, TypeNames.IsNullable(_type) ? $"{_member} is not null or {shown}" : $"{_member} is not {shown}");
+    }
+
+    private bool Collection() =>
+        _underlying is IArrayTypeSymbol ||
+        _underlying.SpecialType == SpecialType.System_Collections_IEnumerable ||
+        _underlying.AllInterfaces.Any(each => each.SpecialType == SpecialType.System_Collections_IEnumerable);
+
+    private void NotRead(RuleCall call, string reason) =>
+        Unread.Add(new PlanRule(call.Method, call.From, $"{_member}: {call.Display} {reason}", new[] { _member }.ToEquatable(), Inferred: false));
+
+    private static int? Highest(int? a, int? b) => a is null ? b : b is null ? a : Math.Max(a.Value, b.Value);
+
+    private static int? Lowest(int? a, int? b) => a is null ? b : b is null ? a : Math.Min(a.Value, b.Value);
+
     private void Required(string from)
     {
         NotNull = true;
@@ -403,9 +587,10 @@ internal sealed class MemberFacts
             return;
         }
 
-        _stringLength = (min, max);
+        _stringLength = (Highest(_stringLength?.Min, min), Lowest(_stringLength?.Max, max));
         var text = (min, max) switch
         {
+            ({ } least, { } most) when least == most => Text(least),
             ({ } least, { } most) => $"{Text(least)} to {Text(most)}",
             ({ } least, null) => $"at least {Text(least)}",
             _ => $"at most {Text(max!.Value)}",
@@ -466,14 +651,21 @@ internal sealed class MemberFacts
         Range(min, max, exclusiveMin, exclusiveMax, label);
     }
 
-    private void Range(RuleConstant? min, RuleConstant? max, bool exclusiveMin, bool exclusiveMax, string from)
+    /// <summary>
+    /// A range of the member. With <paramref name="merge"/>, a bound left out keeps the bound of the range read before,
+    /// so <c>GreaterThan(0)</c> and <c>LessThan(100)</c> give one range.
+    /// </summary>
+    private void Range(RuleConstant? min, RuleConstant? max, bool exclusiveMin, bool exclusiveMax, string from, bool merge = false)
     {
         if (min?.Value is null && max?.Value is null)
         {
             return;
         }
 
-        _range = (min, max, exclusiveMin, exclusiveMax);
+        _range = merge && _range is { } before
+            ? (min?.Value is null ? before.Min : min, max?.Value is null ? before.Max : max,
+                min?.Value is null ? before.ExclusiveMin : exclusiveMin, max?.Value is null ? before.ExclusiveMax : exclusiveMax)
+            : (min, max, exclusiveMin, exclusiveMax);
         var low = min?.Value is { } a ? Invariant(a) : null;
         var high = max?.Value is { } b ? Invariant(b) : null;
         var text = low is not null && high is not null && !exclusiveMin && !exclusiveMax
@@ -825,7 +1017,7 @@ internal static class RulesClasses
             .ToList();
 
     /// <summary>The constant of an argument, or of each item of an array or collection expression, or one null for an argument that is not a constant.</summary>
-    private static IEnumerable<RuleConstant?> Constants(ExpressionSyntax argument, SemanticModel model)
+    internal static IEnumerable<RuleConstant?> Constants(ExpressionSyntax argument, SemanticModel model)
     {
         IEnumerable<ExpressionSyntax>? items = argument switch
         {

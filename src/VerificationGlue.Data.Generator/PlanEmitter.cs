@@ -481,7 +481,10 @@ internal sealed class PlanEmitter
             $"static {parameter} => {OrNull(item, parameter, Make(item, parameter, field + "_Item", depth + 1))})";
     }
 
-    /// <summary>A comment table of each member of an object plan, its pattern and the reason, in aligned columns.</summary>
+    /// <summary>
+    /// A comment table of each member of an object plan, its pattern and the reason, in aligned columns. Below it, a
+    /// table of the plan's rules, and of the rules of its validators that the generator does not read.
+    /// </summary>
     private void Table(PlanType type)
     {
         if (type.Members.Count == 0)
@@ -508,6 +511,7 @@ internal sealed class PlanEmitter
         var present = new HashSet<string>(type.Members.Select(member => member.Name), StringComparer.Ordinal);
         var rules = type.Rules.Where(rule => rule.Members.All(present.Contains))
             .Select(rule => (rule.From, Kind: rule.Inferred ? "inferred" : "declared", rule.Text))
+            .Concat(type.Unread.Select(rule => (rule.From, Kind: "not read", rule.Text)))
             .ToList();
         if (rules.Count == 0)
         {

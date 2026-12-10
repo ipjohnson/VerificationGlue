@@ -11,7 +11,7 @@ namespace VerificationGlue.Data.Generator;
 /// <param name="TypeName">The name of the planned type that holds the member, such as <c>Customer</c>.</param>
 /// <param name="DeclaringTypeName">The name of the base type that declares an inherited member, or null.</param>
 /// <param name="Plain">The <see cref="PlainValues"/> method of the member's type, such as <c>Int32</c>.</param>
-/// <param name="Picks">The patterns that the member's attributes pick, such as <c>email</c>, with the attribute, such as <c>[EmailAddress]</c>.</param>
+/// <param name="Picks">The patterns that the member's attributes and validator rules pick, such as <c>email</c>, with the attribute, such as <c>[EmailAddress]</c>, or the rule, such as <c>OrderValidator.EmailAddress</c>.</param>
 /// <param name="Length">The length that <c>[StringLength]</c>, <c>[MinLength]</c>, <c>[MaxLength]</c> or <c>[Length]</c> gives a string, or null.</param>
 /// <param name="Range">The inclusive bounds of the member's declared range, or null.</param>
 /// <param name="RangeFrom">What gives the range, such as <c>attribute [Range]</c>, for the reason.</param>
@@ -69,7 +69,7 @@ internal static class PatternGuesser
         var candidates = new List<Candidate>();
         foreach (var (pattern, label) in input.Picks)
         {
-            candidates.Add(new Candidate(pattern, AttributeScore, $"attribute {label}"));
+            candidates.Add(new Candidate(pattern, AttributeScore, label.StartsWith("[", StringComparison.Ordinal) ? $"attribute {label}" : label));
         }
 
         if (input.Extensions is not null && input.Plain == "String")

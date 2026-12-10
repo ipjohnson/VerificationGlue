@@ -1,0 +1,113 @@
+Plans<global::Shop.Address>.Instance = Shop_Address_Plan.Instance;
+Plans<global::Shop.Signup>.Instance = Shop_Signup_Plan.Instance;
+
+// Member  Pattern  Reason
+// City    city     token "city"
+// From                            Kind      Rule
+// AddressValidator.MaximumLength  declared  City has at most 40 characters
+file sealed class Shop_Address_Plan : GeneratePlan<global::Shop.Address>
+instance.City = Values.Fitted(context.ForMember(Member_City, instance), static f1 => Values.City(f1), 1, 40);
+
+// Member    Pattern         Reason
+// Name      full-name       token "name", Person shape (Name, Contact, Nickname, Phone, Fax)
+// Code      code            token "code"
+// Pin       lorem           no token names a pattern, length 6 to 6
+// Handle    lorem           no token names a pattern, length 3 to 12
+// Contact   email           SignupValidator.EmailAddress, Person shape (Name, Contact, Nickname, Phone, Fax), from the names
+// Card      card-number     SignupValidator.CreditCard
+// Sku       sku             token "sku"
+// Age       age             token "age", inside SignupValidator.InclusiveBetween 18 to 65
+// Seats     range           SignupValidator.LessThanOrEqualTo 1 to 8
+// Price     money           token "price", inside SignupValidator.ExclusiveBetween 0.01 to 99.99
+// Weight    range           SignupValidator.LessThan 0.5 to 9.99
+// Count     count           token "count"
+// Accepted  bool            type bool
+// Status    enum            type Shop.Status
+// Country   allowed-values  SignupValidator.Equal
+// Tags      tag             each item, token "tags" for "tag"
+// Rank      rank            token "rank"
+// Level     level           token "level"
+// Nickname  username        token "nickname", Person shape (Name, Contact, Nickname, Phone, Fax), from the names
+// Phone     phone           token "phone", Person shape (Name, Contact, Nickname, Phone, Fax)
+// Fax       phone           token "fax" for "phone", Person shape (Name, Contact, Nickname, Phone, Fax)
+// Notes     note            token "notes" for "note"
+// Referral  lorem           no token names a pattern
+// Coupon    lorem           no token names a pattern
+// Lines     lorem           each item, no token names a pattern
+// Address   plan            type Shop.Address
+// Website   url             token "website"
+// Bio       description     token "bio"
+// From                                  Kind      Rule
+// SignupValidator.NotNull               declared  Name is not null
+// SignupValidator.Length                declared  Code has 4 to 8 characters
+// SignupValidator.Length                declared  Pin has 6 characters
+// SignupValidator.MinimumLength         declared  Handle has at least 3 characters
+// SignupValidator.MaximumLength         declared  Handle has at most 12 characters
+// SignupValidator.NotEmpty              declared  Contact is not null, empty or white space
+// SignupValidator.EmailAddress          declared  Contact is an email address
+// SignupValidator.CreditCard            declared  Card is a card number that passes the Luhn check
+// SignupValidator.Matches               declared  Sku matches ^[A-Z]{3}-[0-9]{4}$
+// SignupValidator.InclusiveBetween      declared  Age is 18 to 65
+// SignupValidator.GreaterThan           declared  Seats is greater than 0
+// SignupValidator.LessThanOrEqualTo     declared  Seats is at most 8
+// SignupValidator.ExclusiveBetween      declared  Price is greater than 0 and less than 100
+// SignupValidator.GreaterThanOrEqualTo  declared  Weight is at least 0.5
+// SignupValidator.LessThan              declared  Weight is less than 10
+// SignupValidator.NotEmpty              declared  Count is not 0
+// SignupValidator.NotEmpty              declared  Accepted is not false
+// SignupValidator.IsInEnum              declared  Status is a declared member of Status
+// SignupValidator.NotEqual              declared  Status is none of Status.Draft
+// SignupValidator.Equal                 declared  Country is one of "US"
+// SignupValidator.NotEmpty              declared  Tags is not null and has an item
+// SignupValidator.NotEmpty              declared  Rank is not null or 0
+// SignupValidator.NotEmpty              declared  Fax is not null, empty or white space
+// BioValidator.MaximumLength            declared  Bio has at most 200 characters
+// Person                                inferred  Contact is built from Name
+// Person                                inferred  Nickname is built from Name
+// SignupValidator.IsInEnum              not read  Level: IsInEnum() does not fit int in the form the generator reads
+// SignupValidator.MaximumLength         not read  Nickname: MaximumLength(Limits.Nickname) has an argument that is not a constant
+// SignupValidator.NotEmpty              not read  Phone: NotEmpty() has a When condition
+// SignupValidator.MaximumLength         not read  Fax: MaximumLength(10) has an Unless condition
+// SignupValidator.NotEmpty              not read  Notes: NotEmpty() is inside When
+// SignupValidator.NotEmpty              not read  Referral: NotEmpty() is in a rule set
+// SignupValidator.NotEmpty              not read  Coupon: NotEmpty() is under a condition
+// SignupValidator.NotEmpty              not read  Lines: NotEmpty() applies to each item
+// SignupValidator.SetValidator          not read  Address: SetValidator(new AddressValidator()) uses another validator
+// SignupValidator.ValidUrl              not read  Website: ValidUrl() is not a rule of FluentValidation
+// SignupValidator.Must                  not read  Website: Must(value => value.StartsWith("https://")) runs code
+// SignupValidator.IsEnumName            not read  Bio: IsEnumName(typeof(Status)) is not a rule the generator reads
+// SignupValidator.RuleFor               not read  RuleFor(x => x.Address.City) does not name a member of Signup
+// SignupValidator.Include               not read  Include(new BioValidator()) uses another validator
+file sealed class Shop_Signup_Plan : GeneratePlan<global::Shop.Signup>
+private static readonly int[] Member_Count_Denied = { (int)(0) };
+private static readonly bool[] Member_Accepted_Denied = { false };
+private static readonly global::Shop.Status[] Member_Status_Denied = { (global::Shop.Status)(0) };
+private static readonly string[] Member_Country_Choices = { "US" };
+private static readonly int[] Member_Rank_Denied = { (int)(0) };
+instance.Name = Values.Person_FullName(context.ForMember(Member_Name, instance));
+instance.Code = Values.Fitted(context.ForMember(Member_Code, instance), static f1 => Values.Code(f1), 4, 8);
+instance.Pin = Values.Words(context.ForMember(Member_Pin, instance), 1, 3, 6, 6);
+instance.Handle = Values.Words(context.ForMember(Member_Handle, instance), 1, 3, 3, 12);
+instance.Contact = Values.Person_Email(context.ForMember(Member_Contact, instance));
+instance.Card = Values.CardNumber(context.ForMember(Member_Card, instance));
+instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));
+instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 65);
+instance.Seats = Values.Int_Int32(context.ForMember(Member_Seats, instance), 1, 8);
+instance.Price = Values.Real_Decimal(context.ForMember(Member_Price, instance), 1m, 99.99m, 2);
+instance.Weight = Values.Real_Double(context.ForMember(Member_Weight, instance), 0.5, 9.99, 2);
+instance.Count = Values.Except(context.ForMember(Member_Count, instance), static d1 => Values.Int_Int32(d1, 0, 100), Member_Count_Denied);
+instance.Accepted = Values.Except(context.ForMember(Member_Accepted, instance), static d1 => Values.Boolean(d1), Member_Accepted_Denied);
+instance.Status = Values.Except(context.ForMember(Member_Status, instance), static d1 => Values.Enum_Shop_Status(d1), Member_Status_Denied);
+instance.Country = context.ForMember(Member_Country, instance).Source.Pick(Member_Country_Choices);
+instance.Tags = Values.List<string>(context.ForMember(Member_Tags, instance), Member_Tags_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
+instance.Rank = Values.Except(context.ForMember(Member_Rank, instance), static d1 => Values.Int_Int32(d1, 1, 100), Member_Rank_Denied);
+instance.Level = Values.Int_Int32(context.ForMember(Member_Level, instance), 1, 10);
+instance.Nickname = Values.Person_Username(context.ForMember(Member_Nickname, instance));
+instance.Phone = Values.Phone(context.ForMember(Member_Phone, instance));
+instance.Fax = Values.Phone(context.ForMember(Member_Fax, instance));
+instance.Notes = Values.Sentences(context.ForMember(Member_Notes, instance), 1, 2);
+instance.Referral = Values.Words(context.ForMember(Member_Referral, instance), 1, 3);
+instance.Coupon = Values.Words(context.ForMember(Member_Coupon, instance), 1, 3);
+instance.Lines = Values.List<string>(context.ForMember(Member_Lines, instance), Member_Lines_Item, 1, 5, static e1 => Values.Words(e1, 1, 3));
+instance.Website = Values.Url(context.ForMember(Member_Website, instance));
+instance.Bio = Values.Sentences(context.ForMember(Member_Bio, instance), 1, 3, 1, 200);

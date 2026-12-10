@@ -5,5 +5,7 @@
     <!-- The specs compile their input and the generated plans against it. -->
     <ProjectReference Include="../../src/VerificationGlue.Data/VerificationGlue.Data.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
+    <!-- The input of the validator specs references it, as a project with validators does. -->
+    <PackageReference Include="FluentValidation" />
   </ItemGroup>
 </Project>
