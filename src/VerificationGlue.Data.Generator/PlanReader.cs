@@ -159,7 +159,7 @@ internal sealed class PlanReader
         }
 
         var buildable = true;
-        var members = new List<PlanMember>();
+        var members = new List<ShapeMember>();
         var gaps = new List<PlanGap>();
         foreach (var parameter in constructor.Parameters)
         {
@@ -168,7 +168,8 @@ internal sealed class PlanReader
             buildable &= member is not null;
             if (member is not null)
             {
-                members.Add(member);
+                var read = Members(type, settableOnly: false).FirstOrDefault(symbol => string.Equals(symbol.Name, parameter.Name, StringComparison.OrdinalIgnoreCase) && Readable(symbol));
+                members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? ""));
             }
         }
 
@@ -202,7 +203,7 @@ internal sealed class PlanReader
 
             if (member is not null)
             {
-                members.Add(member);
+                members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : ""));
             }
             else if (mustSet)
             {
@@ -210,8 +211,18 @@ internal sealed class PlanReader
             }
         }
 
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, members.ToEquatable(), Gaps: gaps.ToEquatable());
+        var (shaped, rules) = TypeShapes.Apply(type, members);
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: rules.ToEquatable());
     }
+
+    private static string PlainOf(ITypeSymbol type) => PlainValues.MethodOf(TypeNames.Underlying(type)) ?? "";
+
+    private static bool Readable(ISymbol symbol) => symbol switch
+    {
+        IPropertySymbol property => property is { DeclaredAccessibility: Accessibility.Public, IsIndexer: false, GetMethod.DeclaredAccessibility: Accessibility.Public },
+        IFieldSymbol field => field.DeclaredAccessibility == Accessibility.Public,
+        _ => false,
+    };
 
     /// <summary>
     /// The plan of a type that picks among others: the types of its <c>GenerateAs</c> attributes, else the types its

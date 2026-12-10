@@ -138,12 +138,17 @@ public class GeneratedPlanSpecs
     }
 
     [VerifyTest]
-    public void A_member_whose_type_is_being_made_above_it_stops_at_the_second_visit()
+    public void A_member_of_the_type_that_holds_it_is_made_one_level_down_and_stops_at_the_second_visit()
     {
         using var scope = Generate.Scope(Seed);
 
-        Assert.All(Generate.Many<Profile>(50), profile => Assert.Null(profile.Parent));
-        Assert.All(Generate.Many<Account>(50), account => Assert.Null(account.Profile.Parent));
+        var profiles = Generate.Many<Profile>(50);
+        var accounts = Generate.Many<Account>(50);
+
+        Assert.All(profiles, profile => Assert.Null(profile.Parent?.Parent));
+        Assert.Contains(profiles, profile => profile.Parent is not null);
+        Assert.All(accounts, account => Assert.Null(account.Profile.Parent?.Parent));
+        Assert.Contains(accounts, account => account.Profile.Parent is not null);
     }
 
     [VerifyTest]
@@ -154,9 +159,10 @@ public class GeneratedPlanSpecs
         var managers = Generate.Many<Manager>(20);
         var chains = Generate.Many<Chain>(20);
 
-        Assert.All(managers, manager => Assert.Null(manager.Boss));
+        Assert.All(managers, manager => Assert.Null(manager.Boss?.Boss));
+        Assert.Contains(managers, manager => manager.Boss is not null);
         Assert.All(managers, manager => Assert.NotEmpty(manager.Name));
-        Assert.All(chains, chain => Assert.Null(chain.Previous));
+        Assert.All(chains, chain => Assert.Null(chain.Previous?.Previous));
         Assert.Equal(20, chains.Select(chain => chain.Length).Distinct().Count());
     }
 

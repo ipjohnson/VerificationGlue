@@ -25,6 +25,7 @@ internal sealed class PlanEmitter
     private readonly SortedSet<string> _helpers = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _enumsUsed = new(StringComparer.Ordinal);
     private readonly StringBuilder _text = new();
+    private string _holder = "";
 
     private PlanEmitter(PlanFile file)
     {
@@ -137,8 +138,11 @@ internal sealed class PlanEmitter
     {
         var parameters = type.Members.Where(member => member.Placement == Placement.Constructor).ToList();
         var initialized = type.Members.Where(member => member.Placement == Placement.Initializer).ToList();
-        var settable = type.Members.Where(member => member.Placement == Placement.Settable).ToList();
+        var settable = Ordered(type.Members.Where(member => member.Placement == Placement.Settable).ToList());
+        var created = parameters.Concat(initialized).ToList();
+        var hoist = created.Any(member => member.Relation is { Source.Length: > 0 } relation && created.Any(source => source.Name == relation.Source));
 
+        _holder = type.Key;
         Table(type);
         Header(type);
         if (type.Members.Count > 0)
@@ -157,16 +161,28 @@ internal sealed class PlanEmitter
 
         _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context)\n        {\n");
         var locals = 0;
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (hoist)
+        {
+            foreach (var member in Ordered(created))
+            {
+                var made = Member(member, "", ref locals, assign: null, Source(member, type, values));
+                var local = "v_" + Field(member);
+                _text.Append(Indent).Append("var ").Append(local).Append(" = ").Append(made).Append(";\n");
+                values[member.Name] = local;
+            }
+        }
+
         var arguments = new List<string>();
         foreach (var member in parameters)
         {
-            arguments.Add(Member(member, "", ref locals, assign: null));
+            arguments.Add(hoist ? values[member.Name] : Member(member, "", ref locals, assign: null, Source(member, type, values)));
         }
 
         var initializers = new List<string>();
         foreach (var member in initialized)
         {
-            initializers.Add($"{Identifier(member.Name)} = {Member(member, "", ref locals, assign: null)}");
+            initializers.Add($"{Identifier(member.Name)} = {(hoist ? values[member.Name] : Member(member, "", ref locals, assign: null, Source(member, type, values)))}");
         }
 
         _text.Append("            var value = new ").Append(type.Key).Append('(').Append(string.Join(", ", arguments)).Append(')');
@@ -192,26 +208,26 @@ internal sealed class PlanEmitter
         if (!type.IsValueType)
         {
             _text.Append("\n        public override void Populate(").Append(type.Key).Append(" instance, GenerateContext context)\n        {\n");
-            Assignments(settable, ", instance");
+            Assignments(settable, ", instance", type);
             _text.Append("        }\n");
         }
         else if (settable.Count > 0)
         {
             _text.Append("\n        private static void Fill(ref ").Append(type.Key).Append(" instance, GenerateContext context)\n        {\n");
-            Assignments(settable, "");
+            Assignments(settable, "", type);
             _text.Append("        }\n");
         }
 
         _text.Append("    }\n");
     }
 
-    private void Assignments(List<PlanMember> members, string instance)
+    private void Assignments(List<PlanMember> members, string instance, PlanType type)
     {
         var locals = 0;
         foreach (var member in members)
         {
             var target = "instance." + Identifier(member.Name);
-            var value = Member(member, instance, ref locals, assign: target);
+            var value = Member(member, instance, ref locals, assign: target, Source(member, type, values: null));
             if (value.Length > 0)
             {
                 _text.Append(Indent).Append(target).Append(" = ").Append(value).Append(";\n");
@@ -220,11 +236,60 @@ internal sealed class PlanEmitter
     }
 
     /// <summary>
+    /// The members in the order the plan makes them: a member whose relation reads another member of
+    /// <paramref name="members"/> comes after it, and the others keep their order.
+    /// </summary>
+    private static List<PlanMember> Ordered(List<PlanMember> members)
+    {
+        int Depth(PlanMember member, int guard) =>
+            guard < members.Count && member.Relation is { Source.Length: > 0 } relation && members.FirstOrDefault(source => source.Name == relation.Source) is { } source
+                ? Depth(source, guard + 1) + 1
+                : 0;
+
+        return members.Select((member, index) => (member, index))
+            .OrderBy(pair => Depth(pair.member, 0))
+            .ThenBy(pair => pair.index)
+            .Select(pair => pair.member)
+            .ToList();
+    }
+
+    /// <summary>
+    /// How the plan reads the source of a member's relation: the local of <c>Create</c> in <paramref name="values"/>,
+    /// or the property or field of the instance in <c>Populate</c>. Empty for a relation with no source, and null
+    /// when the member has no relation or the plan cannot read its source.
+    /// </summary>
+    private static string? Source(PlanMember member, PlanType type, Dictionary<string, string>? values)
+    {
+        if (member.Relation is not { } relation)
+        {
+            return null;
+        }
+
+        if (relation.Source.Length == 0)
+        {
+            return "";
+        }
+
+        if (!type.Members.Any(source => source.Name == relation.Source))
+        {
+            return null;
+        }
+
+        if (values is not null)
+        {
+            return values.TryGetValue(relation.Source, out var local) ? local : null;
+        }
+
+        return relation.SourceRead.Length > 0 ? "instance." + Identifier(relation.SourceRead) : null;
+    }
+
+    /// <summary>
     /// The expression of a member's value. It writes a local for the member's context first when the value needs it
     /// twice. With <paramref name="assign"/>, a member that points back or stops a cycle is assigned under an
-    /// <c>if</c> here, and the result is empty.
+    /// <c>if</c> here, and the result is empty. <paramref name="source"/> reads the source of the member's relation,
+    /// as <see cref="Source"/> gives it.
     /// </summary>
-    private string Member(PlanMember member, string instance, ref int locals, string? assign)
+    private string Member(PlanMember member, string instance, ref int locals, string? assign, string? source)
     {
         var shape = member.Value;
         if (shape.Fill == Fill.Default)
@@ -232,9 +297,10 @@ internal sealed class PlanEmitter
             return $"default({shape.DeclaredTypeName})";
         }
 
+        var relation = source is null ? null : member.Relation;
         var context = $"context.ForMember({Field(member)}{instance})";
-        var mayBeNull = shape.IsNullable && !member.IsRequired;
-        if (!mayBeNull && member.Stops.Count == 0 && !member.BackReference)
+        var mayBeNull = shape.IsNullable && !member.IsRequired && relation is null or { Kind: RelationKind.AtOrAfter };
+        if (!mayBeNull && member.Stops.Count == 0 && !member.BackReference && relation is null)
         {
             return Make(shape, context, Field(member), 1);
         }
@@ -242,14 +308,19 @@ internal sealed class PlanEmitter
         var number = locals++.ToString(CultureInfo.InvariantCulture);
         var local = "c" + number;
         _text.Append(Indent).Append("var ").Append(local).Append(" = ").Append(context).Append(";\n");
-        var made = Make(shape, local, Field(member), 1);
-        var value = mayBeNull ? OrNull(shape, local, made) : made;
+        var made = relation is null ? Make(shape, local, Field(member), 1) : Relate(member, relation, local, source!, number);
+        var value = mayBeNull ? OrNull(shape, local, made, member.MostlyNull) : made;
 
         string? seen = null;
         if (member.Stops.Count > 0)
         {
-            _helpers.Add("Seen");
-            seen = string.Join(" || ", member.Stops.Select(key => $"Values.Seen({local}, typeof({key}))"));
+            // A member of the holder's own type is made once below it, as Employee.Manager is, so it looks above the holder.
+            seen = string.Join(" || ", member.Stops.Select(key =>
+            {
+                var helper = key == _holder ? "SeenAbove" : "Seen";
+                _helpers.Add(helper);
+                return $"Values.{helper}({local}, typeof({key}))";
+            }));
         }
 
         var holder = member.BackReference ? $"Values.Holder<{shape.Target}>({local})" : null;
@@ -284,23 +355,54 @@ internal sealed class PlanEmitter
         if (seen is not null)
         {
             value = shape.Fill == Fill.Collection ? $"{seen} ? {Empty(shape)} : {value}"
-                : mayBeNull ? $"{seen} || Values.IsNull({local}) ? default({shape.DeclaredTypeName}) : {made}"
+                : mayBeNull ? $"{seen} || {IsNull(local, member.MostlyNull)} ? default({shape.DeclaredTypeName}) : {made}"
                 : $"{seen} ? default({shape.DeclaredTypeName}) : {made}";
         }
 
         return holder is null ? value : $"{holder} ?? ({value})";
     }
 
-    /// <summary>The value made in <paramref name="context"/>, or null one time in ten when the shape is nullable.</summary>
-    private string OrNull(ValueShape shape, string context, string value)
-    {
-        if (!shape.IsNullable)
-        {
-            return value;
-        }
+    /// <summary>
+    /// The value made in <paramref name="context"/>, or null one time in ten when the shape is nullable, or 8 times
+    /// in 10 with <paramref name="mostlyNull"/>.
+    /// </summary>
+    private string OrNull(ValueShape shape, string context, string value, bool mostlyNull = false) =>
+        shape.IsNullable ? $"{IsNull(context, mostlyNull)} ? default({shape.DeclaredTypeName}) : {value}" : value;
 
-        _helpers.Add("IsNull");
-        return $"Values.IsNull({context}) ? default({shape.DeclaredTypeName}) : {value}";
+    private string IsNull(string context, bool mostlyNull)
+    {
+        var helper = mostlyNull ? "MostlyNull" : "IsNull";
+        _helpers.Add(helper);
+        return $"Values.{helper}({context})";
+    }
+
+    /// <summary>The expression of a member whose value its relation makes from <paramref name="source"/>.</summary>
+    private string Relate(PlanMember member, Relation relation, string context, string source, string number)
+    {
+        var shape = member.Value;
+        switch (relation.Kind)
+        {
+            case RelationKind.AtOrAfter:
+                var own = Make(shape, context, Field(member), 1);
+                _plain.Add(relation.Method);
+                return $"{source} is {{ }} start{number} ? Values.{relation.Method}({context}, start{number}{relation.Arguments}) : {own}";
+            case RelationKind.Equal:
+                return source;
+            case RelationKind.CountOf:
+                _helpers.Add("CountOf");
+                return $"({shape.DeclaredTypeName})Values.CountOf({source})";
+            case RelationKind.SumOf:
+                _helpers.Add("Sum");
+                return $"({shape.DeclaredTypeName})Values.Sum({source}, static item => {relation.Selector})";
+            default:
+                if (source.Length == 0)
+                {
+                    _helpers.Add("Holder");
+                    source = $"Values.Holder<{relation.TypeName}>({context})";
+                }
+
+                return $"{source} is {{ }} parent{number} ? parent{number}.{Identifier(relation.Selector)} : default({shape.DeclaredTypeName})";
+        }
     }
 
     /// <summary>
@@ -369,6 +471,23 @@ internal sealed class PlanEmitter
         foreach (var (member, pattern, reason) in rows)
         {
             _text.Append("    // ").Append(member.PadRight(nameWidth)).Append(pattern.PadRight(patternWidth)).Append(reason).Append('\n');
+        }
+
+        var present = new HashSet<string>(type.Members.Select(member => member.Name), StringComparer.Ordinal);
+        var rules = type.Rules.Where(rule => rule.Members.All(present.Contains))
+            .Select(rule => (rule.Shape, Kind: rule.Inferred ? "inferred" : "declared", rule.Text))
+            .ToList();
+        if (rules.Count == 0)
+        {
+            return;
+        }
+
+        rules.Insert(0, ("Shape", "Kind", "Rule"));
+        var shapeWidth = rules.Max(rule => rule.Shape.Length) + 2;
+        _text.Append("    //\n");
+        foreach (var (shape, kind, text) in rules)
+        {
+            _text.Append("    // ").Append(shape.PadRight(shapeWidth)).Append(kind.PadRight(10)).Append(text).Append('\n');
         }
     }
 
@@ -526,10 +645,56 @@ internal sealed class PlanEmitter
     private static string Helper(string name) => name switch
     {
         "IsNull" => "public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;",
+        "MostlyNull" => "public static bool MostlyNull(GenerateContext context) => context.Source.Int(0, 9) < 8;",
+        "CountOf" =>
+            "public static int CountOf(global::System.Collections.IEnumerable? items)\n" +
+            "{\n" +
+            "    if (items is global::System.Collections.ICollection collection)\n" +
+            "    {\n" +
+            "        return collection.Count;\n" +
+            "    }\n\n" +
+            "    var count = 0;\n" +
+            "    if (items is not null)\n" +
+            "    {\n" +
+            "        foreach (var _ in items)\n" +
+            "        {\n" +
+            "            count++;\n" +
+            "        }\n" +
+            "    }\n\n" +
+            "    return count;\n" +
+            "}",
+        "Sum" =>
+            "public static decimal Sum<T>(global::System.Collections.Generic.IEnumerable<T>? items, global::System.Func<T, decimal> select)\n" +
+            "{\n" +
+            "    var sum = 0m;\n" +
+            "    if (items is not null)\n" +
+            "    {\n" +
+            "        foreach (var item in items)\n" +
+            "        {\n" +
+            "            if (item is not null)\n" +
+            "            {\n" +
+            "                sum += select(item);\n" +
+            "            }\n" +
+            "        }\n" +
+            "    }\n\n" +
+            "    return sum;\n" +
+            "}",
         "Seen" =>
             "public static bool Seen(GenerateContext context, global::System.Type type)\n" +
             "{\n" +
             "    for (var above = context.Parent; above is not null; above = above.Parent)\n" +
+            "    {\n" +
+            "        if ((global::System.Nullable.GetUnderlyingType(above.Member.Type) ?? above.Member.Type) == type)\n" +
+            "        {\n" +
+            "            return true;\n" +
+            "        }\n" +
+            "    }\n\n" +
+            "    return false;\n" +
+            "}",
+        "SeenAbove" =>
+            "public static bool SeenAbove(GenerateContext context, global::System.Type type)\n" +
+            "{\n" +
+            "    for (var above = context.Parent?.Parent; above is not null; above = above.Parent)\n" +
             "    {\n" +
             "        if ((global::System.Nullable.GetUnderlyingType(above.Member.Type) ?? above.Member.Type) == type)\n" +
             "        {\n" +

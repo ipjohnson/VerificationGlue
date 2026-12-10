@@ -156,12 +156,66 @@ internal sealed record ValueShape(
     }
 }
 
+/// <summary>How a plan makes a member's value from the value of another member, by an inferred rule.</summary>
+internal enum RelationKind
+{
+    /// <summary>
+    /// At or after the source: <c>Values.Method(context, source, Arguments)</c>, or the member's own draw when the
+    /// source is null.
+    /// </summary>
+    AtOrAfter,
+
+    /// <summary>The source's value.</summary>
+    Equal,
+
+    /// <summary>The number of items of the source, a collection.</summary>
+    CountOf,
+
+    /// <summary>The sum of <see cref="Relation.Selector"/> over the items of the source, a collection.</summary>
+    SumOf,
+
+    /// <summary>
+    /// <see cref="Relation.Selector"/> of the source, a value of the same type, or of the nearest value of the type
+    /// above it when there is no source. <c>default</c> when there is none.
+    /// </summary>
+    ParentId,
+}
+
+/// <summary>A member whose value the plan makes from another member's value.</summary>
+/// <param name="Source">The name of the member of the same plan whose value is read, or empty.</param>
+/// <param name="SourceRead">The property or field that reads the source from the value, or empty when it has no public getter.</param>
+/// <param name="Method">The <c>Values</c> method of <see cref="RelationKind.AtOrAfter"/>.</param>
+/// <param name="Arguments">The arguments after the source of <see cref="Method"/>, each after a comma.</param>
+/// <param name="Selector">What <see cref="RelationKind.SumOf"/> adds up for an <c>item</c>, or the member that <see cref="RelationKind.ParentId"/> reads.</param>
+/// <param name="TypeName">The type whose value above <see cref="RelationKind.ParentId"/> looks for when there is no source.</param>
+internal sealed record Relation(
+    RelationKind Kind,
+    string Source,
+    string SourceRead,
+    string Method = "",
+    string Arguments = "",
+    string Selector = "",
+    string TypeName = "");
+
+/// <summary>
+/// A rule that guessing inferred from the shape of a type or the path from the root, such as <c>End</c> at or after
+/// <c>Start</c>. A rule the user declares comes from an attribute, a validator or a mapping, and
+/// <c>Validity.Invalid</c> breaks an inferred rule only when asked.
+/// </summary>
+/// <param name="Shape">The shape or the path that gives the rule, such as <c>Range</c>.</param>
+/// <param name="Text">The rule, such as <c>TerminatedOn is at or after HiredOn</c>.</param>
+/// <param name="Members">The members the rule names. A rule whose member the plan does not fill is not written.</param>
+/// <param name="Inferred">True for a rule that guessing inferred. Every rule a plan holds now is inferred.</param>
+internal sealed record PlanRule(string Shape, string Text, EquatableArray<string> Members, bool Inferred = true);
+
 /// <summary>A constructor parameter, property or field that a plan fills.</summary>
 /// <param name="Needed">True when the plan must pass a value: a constructor parameter, or a <c>required</c> member the constructor does not set.</param>
 /// <param name="Attributes">The member's attributes, each as a <c>new XAttribute(args)</c> expression.</param>
 /// <param name="DeclaringTypeName">The base type that declares an inherited member, or empty for the planned type.</param>
 /// <param name="Stops">The keys of the planned types that reach the type that holds the member. The plan stops when one is already being made above it.</param>
 /// <param name="BackReference">True when the member's type is another type that reaches the type that holds it, so the member points at the nearest value of that type above it.</param>
+/// <param name="Relation">How the plan makes the value from another member's value, or null.</param>
+/// <param name="MostlyNull">True when a nullable value is null 8 times in 10, as the end of a range is, rather than 1 in 10.</param>
 internal sealed record PlanMember(
     string Name,
     MemberKind Kind,
@@ -172,7 +226,9 @@ internal sealed record PlanMember(
     EquatableArray<string> Attributes,
     string DeclaringTypeName = "",
     EquatableArray<string> Stops = default,
-    bool BackReference = false);
+    bool BackReference = false,
+    Relation? Relation = null,
+    bool MostlyNull = false);
 
 /// <summary>
 /// A member whose type no plan, generator or pattern makes, so the plan leaves it as the constructor set it, passes
@@ -206,6 +262,7 @@ internal enum PlanKind
 /// <param name="ClassName">The name of the plan class, given when the plans of a compilation are merged.</param>
 /// <param name="Gaps">The members of an object plan that no plan, generator or pattern makes.</param>
 /// <param name="HasConstructor">False for an object plan of a type with no constructor the compilation can call.</param>
+/// <param name="Rules">The rules that guessing inferred for the members of an object plan.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,
@@ -216,7 +273,8 @@ internal sealed record PlanType(
     ValueShape? Value = null,
     string ClassName = "",
     EquatableArray<PlanGap> Gaps = default,
-    bool HasConstructor = true)
+    bool HasConstructor = true,
+    EquatableArray<PlanRule> Rules = default)
 {
     /// <summary>The keys of the generated plans this plan makes values from.</summary>
     public IEnumerable<string> Plans() =>

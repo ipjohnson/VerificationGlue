@@ -113,9 +113,12 @@ namespace VerificationGlue.Data.Generated
     // Version     version      token "version"
     // Color       color        token "color"
     // CreatedAt   date-time    token "at"
-    // UpdatedAt   date-time    token "at"
+    // UpdatedAt   date-time    token "at", Audit shape (CreatedAt, UpdatedAt), at or after CreatedAt
     // Expires     future-date  token "expires"
     // Key         key          token "key"
+    //
+    // Shape  Kind      Rule
+    // Audit  inferred  UpdatedAt is at or after CreatedAt
     file sealed class Shop_Page_Plan : GeneratePlan<global::Shop.Page>
     {
         public static readonly Shop_Page_Plan Instance = new();
@@ -171,25 +174,33 @@ namespace VerificationGlue.Data.Generated
             instance.Version = Values.Version(context.ForMember(Member_Version, instance));
             instance.Color = Values.Color(context.ForMember(Member_Color, instance));
             instance.CreatedAt = Values.Past_DateTime(context.ForMember(Member_CreatedAt, instance));
-            instance.UpdatedAt = Values.Past_DateTime(context.ForMember(Member_UpdatedAt, instance));
             instance.Expires = Values.Future_DateTime(context.ForMember(Member_Expires, instance));
             instance.Key = Values.UuidV7(context.ForMember(Member_Key, instance));
+            var c0 = context.ForMember(Member_UpdatedAt, instance);
+            instance.UpdatedAt = instance.CreatedAt is { } start0 ? Values.After_DateTime(c0, start0) : Values.Past_DateTime(c0);
         }
     }
 
     // Member      Pattern     Reason
-    // FirstName   first-name  token "firstname"
-    // Surname     last-name   token "surname"
-    // FullName    full-name   token "fullname"
-    // Email       email       token "email"
-    // Username    username    token "username"
-    // Login       username    token "login"
+    // FirstName   first-name  token "firstname", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday)
+    // Surname     last-name   token "surname", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday)
+    // FullName    full-name   token "fullname", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday), FirstName Surname
+    // Email       email       token "email", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday), from the names at a company domain
+    // Username    username    token "username", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday), from the names
+    // Login       username    token "login", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday), from the names
     // Password    password    token "password"
-    // Mobile      phone       token "mobile" for "phone"
-    // Birthday    birth-date  token "birthday"
+    // Mobile      phone       token "mobile" for "phone", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday)
+    // Birthday    birth-date  token "birthday", Person shape (FirstName, Surname, FullName, Email, Username, Login, Mobile, Birthday), age by the path
     // Company     company     token "company"
     // Employer    company     token "employer"
     // Department  department  token "department"
+    //
+    // Shape   Kind      Rule
+    // Person  inferred  FullName is FirstName Surname
+    // Person  inferred  Email is built from FirstName and Surname, at a company domain that each Person above it shares
+    // Person  inferred  Username is built from FirstName and Surname
+    // Person  inferred  Login is built from FirstName and Surname
+    // Path    inferred  The age of Birthday is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise
     file sealed class Shop_Person_Plan : GeneratePlan<global::Shop.Person>
     {
         public static readonly Shop_Person_Plan Instance = new();
@@ -216,12 +227,12 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Person instance, GenerateContext context)
         {
-            instance.FirstName = Values.FirstName(context.ForMember(Member_FirstName, instance));
-            instance.Surname = Values.LastName(context.ForMember(Member_Surname, instance));
-            instance.FullName = Values.FullName(context.ForMember(Member_FullName, instance));
-            instance.Email = Values.Email(context.ForMember(Member_Email, instance));
-            instance.Username = Values.Username(context.ForMember(Member_Username, instance));
-            instance.Login = Values.Username(context.ForMember(Member_Login, instance));
+            instance.FirstName = Values.Person_FirstName(context.ForMember(Member_FirstName, instance));
+            instance.Surname = Values.Person_LastName(context.ForMember(Member_Surname, instance));
+            instance.FullName = Values.Person_FullName(context.ForMember(Member_FullName, instance));
+            instance.Email = Values.Person_CompanyEmail(context.ForMember(Member_Email, instance));
+            instance.Username = Values.Person_Username(context.ForMember(Member_Username, instance));
+            instance.Login = Values.Person_Username(context.ForMember(Member_Login, instance));
             instance.Password = Values.Password(context.ForMember(Member_Password, instance));
             instance.Mobile = Values.Phone(context.ForMember(Member_Mobile, instance));
             instance.Birthday = Values.BirthDate_DateOnly(context.ForMember(Member_Birthday, instance));
@@ -315,7 +326,30 @@ namespace VerificationGlue.Data.Generated
             return list;
         }
 
-        public static global::System.DateOnly BirthDate_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime(Dates.BirthDate(context.Source));
+        public static global::System.DateTime After_DateTime(GenerateContext context, global::System.DateTime start) => Later(context, start);
+
+        private static global::System.DateTime BirthDate(GenerateContext context)
+        {
+            for (var at = context; at is not null; at = at.Parent)
+            {
+                foreach (var name in new[] { at.Member.Name, at.Member.DeclaringType?.Name, at.Member.Type.Name })
+                {
+                    if (name is not null && name.Contains("Patient", global::System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Dates.BirthDate(context.Source, 0, 100);
+                    }
+
+                    if (name is not null && name.Contains("Child", global::System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Dates.BirthDate(context.Source, 0, 17);
+                    }
+                }
+            }
+
+            return Dates.BirthDate(context.Source);
+        }
+
+        public static global::System.DateOnly BirthDate_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime(BirthDate(context));
 
         public static string CardNumber(GenerateContext context) => Computed.CardNumber(context.Source);
 
@@ -326,6 +360,21 @@ namespace VerificationGlue.Data.Generated
         public static string Color(GenerateContext context) => "#" + context.Source.Int(0, 0xFFFFFF).ToString("x6", global::System.Globalization.CultureInfo.InvariantCulture);
 
         public static string Company(GenerateContext context) => English.Company(context.Source);
+
+        private static string CompanyDomain(GenerateContext context)
+        {
+            var type = context.Member.DeclaringType;
+            var top = context.Parent ?? context;
+            for (var at = context.Parent; at is not null; at = at.Parent)
+            {
+                if (type is not null && type.IsAssignableFrom(global::System.Nullable.GetUnderlyingType(at.Member.Type) ?? at.Member.Type))
+                {
+                    top = at;
+                }
+            }
+
+            return Domains.GetValue(top, static at => English.CompanyDomain(at.Source));
+        }
 
         public static string Country(GenerateContext context) => English.Countries.Pick(context.Source);
 
@@ -341,9 +390,9 @@ namespace VerificationGlue.Data.Generated
 
         public static string Domain(GenerateContext context) => English.EmailDomains.Pick(context.Source);
 
-        public static string Ean(GenerateContext context) => Computed.Ean13(context.Source);
+        private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string> Domains = new();
 
-        public static string Email(GenerateContext context) => English.Email(context.Source);
+        public static string Ean(GenerateContext context) => Computed.Ean13(context.Source);
 
         private static readonly EnglishData English = new();
 
@@ -356,8 +405,6 @@ namespace VerificationGlue.Data.Generated
             var name = English.LoremWords.Pick(context.Source);
             return name + "." + context.Source.Pick(FileExtensions);
         }
-
-        public static string FirstName(GenerateContext context) => English.FirstNames.Pick(context.Source);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
@@ -373,8 +420,6 @@ namespace VerificationGlue.Data.Generated
 
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
-
-        public static string FullName(GenerateContext context) => English.FullName(context.Source);
 
         public static global::System.DateTime Future_DateTime(GenerateContext context) => Dates.Future(context.Source);
 
@@ -394,7 +439,13 @@ namespace VerificationGlue.Data.Generated
 
         public static string Language(GenerateContext context) => context.Source.Pick(Languages);
 
-        public static string LastName(GenerateContext context) => English.LastNames.Pick(context.Source);
+        private static global::System.DateTime Later(GenerateContext context, global::System.DateTime start)
+        {
+            var end = start < Dates.Reference ? Dates.Reference
+                : global::System.DateTime.MaxValue - start < global::System.TimeSpan.FromDays(365) ? global::System.DateTime.MaxValue
+                : start.AddDays(365);
+            return start.AddTicks(context.Source.Long(0, (end - start).Ticks / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);
+        }
 
         public static string MacAddress(GenerateContext context) => "02:" + string.Join(":", Hex(context, 2), Hex(context, 2), Hex(context, 2), Hex(context, 2), Hex(context, 2));
 
@@ -405,6 +456,33 @@ namespace VerificationGlue.Data.Generated
         public static string Password(GenerateContext context) => Computed.Password(context.Source);
 
         public static global::System.DateTime Past_DateTime(GenerateContext context) => Dates.Past(context.Source);
+
+        private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
+
+        private static string[] Person(GenerateContext context) =>
+            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+
+        public static string Person_CompanyEmail(GenerateContext context)
+        {
+            var names = Person(context);
+            return English.Email(context.Source, names[0], names[1], CompanyDomain(context));
+        }
+
+        public static string Person_FirstName(GenerateContext context) => Person(context)[0];
+
+        public static string Person_FullName(GenerateContext context)
+        {
+            var names = Person(context);
+            return names[0] + " " + names[1];
+        }
+
+        public static string Person_LastName(GenerateContext context) => Person(context)[1];
+
+        public static string Person_Username(GenerateContext context)
+        {
+            var names = Person(context);
+            return English.Username(context.Source, names[0], names[1]);
+        }
 
         public static string Phone(GenerateContext context) => English.PhoneNumber(context.Source);
 
@@ -482,8 +560,6 @@ namespace VerificationGlue.Data.Generated
         private static readonly string[] UserAgents = { "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Example/1.0", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Example/1.0", "Mozilla/5.0 (X11; Linux x86_64) Example/1.0" };
 
         public static string UserAgent(GenerateContext context) => context.Source.Pick(UserAgents);
-
-        public static string Username(GenerateContext context) => English.Username(context.Source);
 
         public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source);
 

@@ -70,6 +70,7 @@ count	pattern	count
 number	pattern	number
 percent	pattern	percent
 ratio	pattern	ratio
+rate	pattern	rate
 rating	pattern	rating
 score	pattern	score
 rank	pattern	rank
@@ -91,6 +92,8 @@ time	pattern	time
 at	pattern	date-time
 on	pattern	date
 timestamp	pattern	date-time
+checkin	pattern	date
+checkout	pattern	date
 datetime	pattern	date-time
 expires	pattern	future-date
 due	pattern	future-date
@@ -257,6 +260,9 @@ end	modifier	range-end
 finish	modifier	range-end
 from	modifier	range-start
 to	modifier	range-end
+until	modifier	range-end
+hired	modifier	range-start
+terminated	modifier	range-end
 min	modifier	bound
 max	modifier	bound
 upper	modifier	bound
@@ -272,6 +278,7 @@ confirm	modifier	confirmation
 primary	modifier	order
 secondary	modifier	order
 alternate	modifier	order
+parent	modifier	tree
 kg	unit	kilogram
 kilograms	unit	kilogram
 grams	unit	gram

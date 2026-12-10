@@ -26,6 +26,9 @@ namespace VerificationGlue.Data.Generated
     // Root    plan            type Shop.Category
     // Main    plan            type Shop.Category
     // Tag     back reference  the nearest Shop.Tag above it
+    //
+    // Shape  Kind      Rule
+    // Tree   inferred  Parent is a Category made once above the value, so it exists and there is no loop
     file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
     {
         public static readonly Shop_Category_Plan Instance = new();
@@ -41,7 +44,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Main);
             var value = new global::Shop.Category()
             {
-                Main = Values.Seen(c0, typeof(global::Shop.Category)) || Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0),
+                Main = Values.SeenAbove(c0, typeof(global::Shop.Category)) || Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0),
             };
             Populate(value, context);
             return value;
@@ -51,12 +54,12 @@ namespace VerificationGlue.Data.Generated
         {
             instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 1);
             var c0 = context.ForMember(Member_Parent, instance);
-            if (!Values.Seen(c0, typeof(global::Shop.Category)))
+            if (!Values.SeenAbove(c0, typeof(global::Shop.Category)))
             {
                 instance.Parent = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0);
             }
             var c1 = context.ForMember(Member_Root, instance);
-            if (!Values.Seen(c1, typeof(global::Shop.Category)))
+            if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
             {
                 instance.Root = Shop_Category_Plan.Instance.Create(c1);
             }
@@ -83,7 +86,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Employee Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_manager);
-            var value = new global::Shop.Employee(Values.Seen(c0, typeof(global::Shop.Employee)) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
+            var value = new global::Shop.Employee(Values.SeenAbove(c0, typeof(global::Shop.Employee)) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
             return value;
         }
 
@@ -95,6 +98,9 @@ namespace VerificationGlue.Data.Generated
     // Member  Pattern  Reason
     // Parent  plan     type Shop.Node
     // Name    lorem    token "name" scores 30, below 40
+    //
+    // Shape  Kind      Rule
+    // Tree   inferred  Parent is a Node made once above the value, so it exists and there is no loop
     file sealed class Shop_Node_Plan : GeneratePlan<global::Shop.Node>
     {
         public static readonly Shop_Node_Plan Instance = new();
@@ -105,7 +111,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Node Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_Parent);
-            var value = new global::Shop.Node(Values.Seen(c0, typeof(global::Shop.Node)) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), Values.Words(context.ForMember(Parameter_Name), 1, 3));
+            var value = new global::Shop.Node(Values.SeenAbove(c0, typeof(global::Shop.Node)) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), Values.Words(context.ForMember(Parameter_Name), 1, 3));
             return value;
         }
 
@@ -164,6 +170,19 @@ namespace VerificationGlue.Data.Generated
         public static bool Seen(GenerateContext context, global::System.Type type)
         {
             for (var above = context.Parent; above is not null; above = above.Parent)
+            {
+                if ((global::System.Nullable.GetUnderlyingType(above.Member.Type) ?? above.Member.Type) == type)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public static bool SeenAbove(GenerateContext context, global::System.Type type)
+        {
+            for (var above = context.Parent?.Parent; above is not null; above = above.Parent)
             {
                 if ((global::System.Nullable.GetUnderlyingType(above.Member.Type) ?? above.Member.Type) == type)
                 {

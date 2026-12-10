@@ -48,7 +48,7 @@ using (Generate.Scope(81723))
 
 Check(orders.All(each => each.Customer is not null && each.Contact is not null), "a member that is not nullable is never null");
 Check(orders.Count(each => each.Note is null) is >= 20 and <= 70, "a nullable member is null about one time in ten");
-Check(orders.All(each => each.Customer.Referrer is null), "a member whose type is being made above it stops at the second visit");
+Check(orders.All(each => each.Customer.Referrer?.Referrer is null) && orders.Any(each => each.Customer.Referrer is not null), "a member of the type that holds it is made one level down and stops at the second visit");
 
 var customer = new Customer { Name = "Ava" };
 var kept = new Order(customer, 3, new Probe(order.Origin.Context)) { Id = order.Id };
@@ -69,6 +69,29 @@ Check(orders.All(each => each.Reference.Length == 9 && each.Reference[2] == '-')
 Check(orders.All(each => each.Note is null || each.Note.EndsWith('.')), "Note is lorem sentences by its name");
 Check(orders.All(each => each.Number is >= 1 and <= 99_999), "number is a number from 1 to 99999 by its name");
 
+List<Employee> employees;
+List<Place> places;
+using (Generate.Scope(81723))
+{
+    employees = Generate.Many<Employee>(200);
+    places = Generate.Many<Place>(200);
+}
+
+var english = new EnglishData();
+Check(
+    employees.All(each => each.Name.Split(' ') is [var first, var last] &&
+        (each.Email.StartsWith(Local(first), StringComparison.Ordinal) || each.Email.Contains(Local(last), StringComparison.Ordinal)) &&
+        each.Email.Contains(".example.", StringComparison.Ordinal)),
+    "Email is built from Name at a company domain, by the person shape");
+Check(employees.All(each => each.TerminatedOn is null || each.TerminatedOn >= each.HiredOn), "TerminatedOn is at or after HiredOn, by the range shape");
+Check(employees.Count(each => each.TerminatedOn is null) > 100, "a nullable end of a range is mostly null");
+Check(
+    places.All(each => Enumerable.Range(0, english.UsStates.Count).Any(i =>
+        english.UsStates.Field(i, 1) == each.State &&
+        string.CompareOrdinal(each.PostalCode[..3], english.UsStates.Field(i, 2)) >= 0 &&
+        string.CompareOrdinal(each.PostalCode[..3], english.UsStates.Field(i, 3)) <= 0)),
+    "the postal code of an address is one of its state's, by the address shape");
+
 Check(Make<Invoice>().Number != 0, "[assembly: GenerateType] asks for the plan of a type a generic helper makes");
 try
 {
@@ -88,6 +111,8 @@ Console.WriteLine(failures.Count == 0 ? "DataAot passed." : $"DataAot: {failures
 return failures.Count == 0 ? 0 : 1;
 
 static T Make<T>() => Generate.A<T>();
+
+static string Local(string name) => new(name.ToLowerInvariant().Where(char.IsAsciiLetterLower).ToArray());
 
 static string Describe(Order order) =>
     $"{order.Customer.Name}|{order.Number}|{order.Id}|{order.Reference}|{order.Note}|{order.Total}|{order.Paid}|{order.Size.Width},{order.Size.Height}";
@@ -124,6 +149,22 @@ public sealed class Order(Customer customer, int number, Probe origin)
 
     [DoNotGenerate]
     public string Kept { get; set; } = "kept";
+}
+
+public sealed class Employee
+{
+    public string Name { get; set; } = "";
+    public string Email { get; set; } = "";
+    public DateOnly HiredOn { get; set; }
+    public DateOnly? TerminatedOn { get; set; }
+}
+
+public sealed class Place
+{
+    public string Street { get; set; } = "";
+    public string City { get; set; } = "";
+    public string State { get; set; } = "";
+    public string PostalCode { get; set; } = "";
 }
 
 public sealed class Line
