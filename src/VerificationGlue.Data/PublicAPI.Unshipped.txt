@@ -7,8 +7,14 @@ static VerificationGlue.Data.CharSet.LettersAndDigits.get -> VerificationGlue.Da
 static VerificationGlue.Data.CharSet.Lowercase.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.PrintableAscii.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Uppercase.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.Computed.CardNumber(VerificationGlue.Data.GenerateSource! source) -> string!
 static VerificationGlue.Data.Computed.DocumentationIPv4(VerificationGlue.Data.GenerateSource! source) -> System.Net.IPAddress!
 static VerificationGlue.Data.Computed.DocumentationIPv6(VerificationGlue.Data.GenerateSource! source) -> System.Net.IPAddress!
+static VerificationGlue.Data.Computed.Ean13(VerificationGlue.Data.GenerateSource! source) -> string!
+static VerificationGlue.Data.Computed.Iban(VerificationGlue.Data.GenerateSource! source) -> string!
+static VerificationGlue.Data.Computed.Isbn13(VerificationGlue.Data.GenerateSource! source) -> string!
+static VerificationGlue.Data.Computed.Password(VerificationGlue.Data.GenerateSource! source, int length = 12) -> string!
+static VerificationGlue.Data.Computed.UuidV7(VerificationGlue.Data.GenerateSource! source, System.DateTime? reference = null) -> System.Guid
 static VerificationGlue.Data.Dataset.Parse(string! text, bool weighted = false) -> VerificationGlue.Data.Dataset!
 static VerificationGlue.Data.Dates.BirthDate(VerificationGlue.Data.GenerateSource! source, int minAge = 18, int maxAge = 90, System.DateTime? reference = null) -> System.DateTime
 static VerificationGlue.Data.Dates.Future(VerificationGlue.Data.GenerateSource! source, int maxDays = 1825, System.DateTime? reference = null) -> System.DateTime
