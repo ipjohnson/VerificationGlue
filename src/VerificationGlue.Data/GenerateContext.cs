@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace VerificationGlue.Data;
 
@@ -56,6 +57,25 @@ public sealed class GenerateContext
             : Path.Length == 0 ? member.Name
             : $"{Path}.{member.Name}";
 
+        return Child(member, instance, path);
+    }
+
+    /// <summary>
+    /// The context of item <paramref name="index"/> of the collection of this context, at the path
+    /// <c>Lines[2]</c>. <paramref name="item"/> describes every item of the collection, with the
+    /// <see cref="GenerateMemberKind.Element"/> kind. The item has no instance.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative.</exception>
+    /// <exception cref="InvalidOperationException">The item is more than 64 members deep.</exception>
+    public GenerateContext ForItem(GenerateMember item, int index)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        return Child(item, instance: null, string.Create(CultureInfo.InvariantCulture, $"{Path}[{index}]"));
+    }
+
+    private GenerateContext Child(GenerateMember member, object? instance, string path)
+    {
         if (Depth >= MaxDepth)
         {
             throw new InvalidOperationException(

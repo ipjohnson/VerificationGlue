@@ -67,59 +67,148 @@ internal enum Placement
     Settable,
 }
 
-/// <summary>How the plan makes a member's value.</summary>
+/// <summary>How the plan makes a value.</summary>
 internal enum Fill
 {
-    /// <summary>A draw of <see cref="PlanMember.Target"/>, a method of the generated <c>Values</c> class.</summary>
+    /// <summary>A draw of <see cref="ValueShape.Target"/>, a method of the generated <c>Values</c> class.</summary>
     Plain,
 
-    /// <summary>The generated plan of the type whose key is <see cref="PlanMember.Target"/>.</summary>
+    /// <summary>The generated plan of the type whose key is <see cref="ValueShape.Target"/>.</summary>
     Plan,
 
     /// <summary>The plan in <c>Plans&lt;T&gt;</c>, written by hand in the compilation.</summary>
     HandPlan,
 
-    /// <summary><c>default</c> of the member's type, for a value the plan must pass and cannot make.</summary>
+    /// <summary><c>default</c> of the type, for a value the plan must pass and cannot make or must leave alone.</summary>
     Default,
+
+    /// <summary>A declared value of the enum whose key is <see cref="ValueShape.Target"/>, or a combination of a <c>[Flags]</c> enum.</summary>
+    Enum,
+
+    /// <summary>A collection of <see cref="ValueShape.Collection"/> with 1 to 5 items.</summary>
+    Collection,
 }
 
-/// <summary>A constructor parameter, property or field that a plan fills.</summary>
-/// <param name="TypeName">The member's type as <c>typeof</c> takes it.</param>
-/// <param name="DeclaredTypeName">The member's type with <c>?</c> when it is nullable, for <c>default(...)</c>.</param>
-/// <param name="Needed">True when the plan must pass a value: a constructor parameter, or a <c>required</c> member the constructor does not set.</param>
-/// <param name="Target">The method of <c>Values</c> for <see cref="Fill.Plain"/>, or the key of the planned type.</param>
-/// <param name="StopsCycle">True when the member's type reaches the type that holds it, so the plan stops when that type is already being made above it.</param>
-/// <param name="Attributes">The member's attributes, each as a <c>new XAttribute(args)</c> expression.</param>
-/// <param name="DeclaringTypeName">The base type that declares an inherited member, or empty for the planned type.</param>
-internal sealed record PlanMember(
-    string Name,
-    MemberKind Kind,
+/// <summary>The collection a plan makes for a member of a collection type.</summary>
+internal enum CollectionKind
+{
+    /// <summary>An array of one dimension.</summary>
+    Array,
+
+    /// <summary>A <c>List&lt;T&gt;</c>, for <c>List&lt;T&gt;</c> and the list and enumerable interfaces it implements.</summary>
+    List,
+
+    /// <summary>A <c>HashSet&lt;T&gt;</c>, for <c>HashSet&lt;T&gt;</c>, <c>ISet&lt;T&gt;</c> and <c>IReadOnlySet&lt;T&gt;</c>.</summary>
+    Set,
+
+    /// <summary>A <c>Dictionary&lt;TKey, TValue&gt;</c>, for it and its two interfaces.</summary>
+    Dictionary,
+}
+
+/// <summary>A value that a plan makes: a member's value, an item of a collection, or a key or value of a dictionary.</summary>
+/// <param name="TypeName">The type as <c>typeof</c> takes it.</param>
+/// <param name="DeclaredTypeName">The type with <c>?</c> when it is a nullable reference type, for <c>default(...)</c> and type arguments.</param>
+/// <param name="Target">The method of <c>Values</c> for <see cref="Fill.Plain"/>, or the key of the planned type or the enum.</param>
+/// <param name="Item">The item of a collection, or the value of a dictionary.</param>
+/// <param name="Key">The key of a dictionary.</param>
+/// <param name="MinCount">The fewest items of a collection.</param>
+/// <param name="MaxCount">The most items of a collection.</param>
+internal sealed record ValueShape(
+    Fill Fill,
     string TypeName,
     string DeclaredTypeName,
     bool IsNullable,
-    bool IsRequired,
     bool IsValueType,
+    string Target = "",
+    CollectionKind Collection = CollectionKind.List,
+    ValueShape? Item = null,
+    ValueShape? Key = null,
+    int MinCount = 1,
+    int MaxCount = 5)
+{
+    /// <summary>The keys of the generated plans this value is made from, its items' included.</summary>
+    public IEnumerable<string> Plans()
+    {
+        if (Fill == Fill.Plan)
+        {
+            yield return Target;
+        }
+
+        foreach (var inner in new[] { Key, Item })
+        {
+            if (inner is not null)
+            {
+                foreach (var key in inner.Plans())
+                {
+                    yield return key;
+                }
+            }
+        }
+    }
+}
+
+/// <summary>A constructor parameter, property or field that a plan fills.</summary>
+/// <param name="Needed">True when the plan must pass a value: a constructor parameter, or a <c>required</c> member the constructor does not set.</param>
+/// <param name="Attributes">The member's attributes, each as a <c>new XAttribute(args)</c> expression.</param>
+/// <param name="DeclaringTypeName">The base type that declares an inherited member, or empty for the planned type.</param>
+/// <param name="Stops">The keys of the planned types that reach the type that holds the member. The plan stops when one is already being made above it.</param>
+/// <param name="BackReference">True when the member's type is another type that reaches the type that holds it, so the member points at the nearest value of that type above it.</param>
+internal sealed record PlanMember(
+    string Name,
+    MemberKind Kind,
+    bool IsRequired,
     Placement Placement,
     bool Needed,
-    Fill Fill,
-    string Target,
+    ValueShape Value,
     EquatableArray<string> Attributes,
     string DeclaringTypeName = "",
-    bool StopsCycle = false);
+    EquatableArray<string> Stops = default,
+    bool BackReference = false);
 
-/// <summary>A type that gets a plan, with the members of the constructor the plan calls and the members it fills.</summary>
+/// <summary>What a plan class does.</summary>
+internal enum PlanKind
+{
+    /// <summary>Calls a constructor and fills members.</summary>
+    Object,
+
+    /// <summary>Picks one of <see cref="PlanType.Choices"/> and makes a value from its plan, for an interface, an abstract class or a type of <c>GenerateAs</c>.</summary>
+    Choice,
+
+    /// <summary>Makes <see cref="PlanType.Value"/>, for a collection, an enum or a plain type that a call names.</summary>
+    Value,
+}
+
+/// <summary>A type that gets a plan.</summary>
 /// <param name="Key">The fully qualified name, such as <c>global::Shop.Order</c>.</param>
-/// <param name="Buildable">False when the plan cannot make a value, because a value it must pass has no plan and cannot be null.</param>
+/// <param name="Buildable">False when the plan cannot make a value, because a value it must pass has no plan and cannot be null, or a choice has no type.</param>
+/// <param name="Members">The members of an object plan, the constructor's first.</param>
+/// <param name="Choices">The keys of the types a choice plan picks among.</param>
+/// <param name="Value">The value a value plan makes.</param>
 /// <param name="ClassName">The name of the plan class, given when the plans of a compilation are merged.</param>
 internal sealed record PlanType(
     string Key,
+    PlanKind Kind,
     bool IsValueType,
     bool Buildable,
     EquatableArray<PlanMember> Members,
-    string ClassName = "");
+    EquatableArray<string> Choices = default,
+    ValueShape? Value = null,
+    string ClassName = "")
+{
+    /// <summary>The keys of the generated plans this plan makes values from.</summary>
+    public IEnumerable<string> Plans() =>
+        Members.SelectMany(member => member.Value.Plans())
+            .Concat(Choices)
+            .Concat(Value?.Plans() ?? Enumerable.Empty<string>());
+}
+
+/// <summary>An enum whose values a plan draws.</summary>
+/// <param name="Values">Each distinct declared value as a C# constant of the enum, in declaration order.</param>
+/// <param name="MethodName">The name of the method of <c>Values</c>, given when the plans of a compilation are merged.</param>
+internal sealed record PlanEnum(string Key, bool IsFlags, EquatableArray<string> Values, string MethodName = "");
 
 /// <summary>The types that one <c>Generate</c> call or <c>[GenerateType]</c> reaches, starting with the type it names.</summary>
-internal sealed record PlanSet(string Root, EquatableArray<PlanType> Types);
+internal sealed record PlanSet(string Root, EquatableArray<PlanType> Types, EquatableArray<PlanEnum> Enums);
 
 /// <summary>Every plan of a compilation, in the order of their keys.</summary>
-internal sealed record PlanFile(EquatableArray<PlanType> Types);
+internal sealed record PlanFile(EquatableArray<PlanType> Types, EquatableArray<PlanEnum> Enums);

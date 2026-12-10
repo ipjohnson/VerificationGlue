@@ -37,7 +37,8 @@
 #   5. samples/DataAot, which references only VerificationGlue.Data, publishes under Native AOT with
 #      warnings as errors and runs. It makes values from the plans that the generator writes for the types of
 #      Generate.A, Many, Populate and [assembly: GenerateType], and checks the constructor, required, init
-#      and settable members, fields, a struct, nullability, a cycle, the member descriptors with their
+#      and settable members, fields, a struct, nullability, a cycle, collections with a back reference,
+#      enums with [Flags], interface members, GenerateAs, DoNotGenerate, the member descriptors with their
 #      attributes, the same values from the same seed, and that a type only a generic helper names has no
 #      plan. The JIT build then runs the same checks;
 #   6. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and

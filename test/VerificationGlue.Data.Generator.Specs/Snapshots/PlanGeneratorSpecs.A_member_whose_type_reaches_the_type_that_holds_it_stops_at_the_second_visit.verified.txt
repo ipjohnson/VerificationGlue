@@ -35,7 +35,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Main);
             var value = new global::Shop.Category()
             {
-                Main = Values.Seen(c0) || Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0),
+                Main = Values.Seen(c0, typeof(global::Shop.Category)) || Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0),
             };
             Populate(value, context);
             return value;
@@ -45,17 +45,21 @@ namespace VerificationGlue.Data.Generated
         {
             instance.Name = Values.String(context.ForMember(Member_Name, instance));
             var c0 = context.ForMember(Member_Parent, instance);
-            if (!Values.Seen(c0))
+            if (!Values.Seen(c0, typeof(global::Shop.Category)))
             {
                 instance.Parent = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0);
             }
             var c1 = context.ForMember(Member_Root, instance);
-            if (!Values.Seen(c1))
+            if (!Values.Seen(c1, typeof(global::Shop.Category)))
             {
                 instance.Root = Shop_Category_Plan.Instance.Create(c1);
             }
             var c2 = context.ForMember(Member_Tag, instance);
-            if (!Values.Seen(c2))
+            if (Values.Holder<global::Shop.Tag>(c2) is { } holder2)
+            {
+                instance.Tag = holder2;
+            }
+            else if (!Values.Seen(c2, typeof(global::Shop.Tag)))
             {
                 instance.Tag = Values.IsNull(c2) ? default(global::Shop.Tag?) : Shop_Tag_Plan.Instance.Create(c2);
             }
@@ -71,7 +75,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Employee Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_manager);
-            var value = new global::Shop.Employee(Values.Seen(c0) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
+            var value = new global::Shop.Employee(Values.Seen(c0, typeof(global::Shop.Employee)) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
             return value;
         }
 
@@ -90,7 +94,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Node Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_Parent);
-            var value = new global::Shop.Node(Values.Seen(c0) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), Values.String(context.ForMember(Parameter_Name)));
+            var value = new global::Shop.Node(Values.Seen(c0, typeof(global::Shop.Node)) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), Values.String(context.ForMember(Parameter_Name)));
             return value;
         }
 
@@ -115,7 +119,11 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Tag instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Owner, instance);
-            if (!Values.Seen(c0))
+            if (Values.Holder<global::Shop.Category>(c0) is { } holder0)
+            {
+                instance.Owner = holder0;
+            }
+            else if (!Values.Seen(c0, typeof(global::Shop.Category)))
             {
                 instance.Owner = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0);
             }
@@ -124,11 +132,24 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
+        public static T? Holder<T>(GenerateContext context)
+            where T : class
+        {
+            for (var above = context.Parent; above is not null; above = above.Parent)
+            {
+                if (above.Instance is T holder && !ReferenceEquals(holder, context.Instance) && !holder.GetType().IsValueType)
+                {
+                    return holder;
+                }
+            }
+
+            return null;
+        }
+
         public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
 
-        public static bool Seen(GenerateContext context)
+        public static bool Seen(GenerateContext context, global::System.Type type)
         {
-            var type = global::System.Nullable.GetUnderlyingType(context.Member.Type) ?? context.Member.Type;
             for (var above = context.Parent; above is not null; above = above.Parent)
             {
                 if ((global::System.Nullable.GetUnderlyingType(above.Member.Type) ?? above.Member.Type) == type)

@@ -83,6 +83,41 @@ public class GenerateContextSpecs
     }
 
     [VerifyTest]
+    public void An_item_context_has_the_index_in_its_path_and_no_instance()
+    {
+        var node = Generate.A<Node>();
+        var item = new GenerateMember("Child", typeof(Node), GenerateMemberKind.Element, typeof(Node));
+
+        var third = node.Child!.Context.ForItem(item, 2);
+
+        Assert.Same(item, third.Member);
+        Assert.Null(third.Instance);
+        Assert.Same(node.Child.Context, third.Parent);
+        Assert.Equal("Child[2]", third.Path);
+        Assert.Equal(2, third.Depth);
+        Assert.Equal("Child[2][0]", third.ForItem(item, 0).Path);
+        Assert.Equal("[4]", node.Context.ForItem(item, 4).Path);
+    }
+
+    [VerifyTest]
+    public void An_item_needs_a_member_and_an_index_that_is_not_negative_and_stops_at_64_deep()
+    {
+        var context = Generate.A<Node>().Context;
+        var item = new GenerateMember("Child", typeof(Node), GenerateMemberKind.Element);
+
+        Assert.Throws<ArgumentNullException>(() => context.ForItem(null!, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => context.ForItem(item, -1));
+
+        for (var depth = 0; depth < 64; depth++)
+        {
+            context = context.ForItem(item, 0);
+        }
+
+        var exception = Assert.Throws<InvalidOperationException>(() => context.ForItem(item, 0));
+        Assert.Contains($"at '{string.Concat(Enumerable.Repeat("[0]", 65))}'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [VerifyTest]
     public void A_plan_and_a_member_are_both_needed()
     {
         var context = Generate.A<Node>().Context;

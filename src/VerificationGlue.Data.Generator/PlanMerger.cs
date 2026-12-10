@@ -9,10 +9,11 @@ namespace VerificationGlue.Data.Generator;
 /// Merges the plans of every <c>Generate</c> call and <c>[GenerateType]</c> of a compilation into one
 /// <see cref="PlanFile"/>.
 /// <list type="bullet">
-/// <item>A type with a <c>GeneratePlan&lt;T&gt;</c> written in the compilation keeps it. A member of that type asks <c>Plans&lt;T&gt;</c>.</item>
-/// <item>A plan that cannot make a value is removed. A needed member of its type then gets <c>default</c> when it is nullable or a value type, and otherwise removes the plan that holds it too. An optional member of its type is left alone.</item>
+/// <item>A type with a <c>GeneratePlan&lt;T&gt;</c> written in the compilation keeps it. A value of that type asks <c>Plans&lt;T&gt;</c>.</item>
+/// <item>A plan that cannot make a value is removed. A needed member of its type, or of a collection of it, then gets <c>default</c> when it is nullable or a value type, and otherwise removes the plan that holds it too. An optional member of its type is left alone. A choice drops the type, and a choice with no type left is removed.</item>
 /// <item>Only the plans that the named types reach stay.</item>
-/// <item>A member whose type reaches the type that holds it stops the cycle. An optional <c>init</c> member that is not nullable cannot stop, so it is left alone.</item>
+/// <item>A member whose value is made from a plan that reaches the type that holds it stops the cycle. An optional <c>init</c> member that is neither nullable nor a collection cannot stop, so it is left alone unless it points back.</item>
+/// <item>A member whose type is a class or interface other than the type that holds it, and that reaches that type, points back at the nearest value above it that is an instance of its type.</item>
 /// </list>
 /// </summary>
 internal static class PlanMerger
@@ -22,6 +23,7 @@ internal static class PlanMerger
         var hand = new HashSet<string>(handPlanned, StringComparer.Ordinal);
         var roots = new SortedSet<string>(StringComparer.Ordinal);
         var types = new Dictionary<string, PlanType>(StringComparer.Ordinal);
+        var enums = new SortedDictionary<string, PlanEnum>(StringComparer.Ordinal);
         foreach (var set in sets)
         {
             roots.Add(set.Root);
@@ -31,6 +33,11 @@ internal static class PlanMerger
                 {
                     types[type.Key] = type;
                 }
+            }
+
+            foreach (var type in set.Enums)
+            {
+                enums[type.Key] = type;
             }
         }
 
@@ -47,31 +54,10 @@ internal static class PlanMerger
                     continue;
                 }
 
-                var members = new List<PlanMember>();
-                var buildable = true;
-                foreach (var member in type.Members)
+                var resolved = Resolve(type, types, hand);
+                if (resolved != type)
                 {
-                    if (member.Fill != Fill.Plan || types.ContainsKey(member.Target))
-                    {
-                        members.Add(member);
-                    }
-                    else if (hand.Contains(member.Target))
-                    {
-                        members.Add(member with { Fill = Fill.HandPlan });
-                    }
-                    else if (member.Needed && (member.IsNullable || member.IsValueType))
-                    {
-                        members.Add(member with { Fill = Fill.Default, Target = "" });
-                    }
-                    else if (member.Needed)
-                    {
-                        buildable = false;
-                    }
-                }
-
-                if (!buildable || members.Count != type.Members.Count || !members.SequenceEqual(type.Members))
-                {
-                    types[type.Key] = type with { Buildable = buildable, Members = members.ToEquatable() };
+                    types[type.Key] = resolved;
                     changed = true;
                 }
             }
@@ -86,30 +72,126 @@ internal static class PlanMerger
 
         var names = new HashSet<string>(StringComparer.Ordinal);
         var planned = new List<PlanType>();
+        var used = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var key in reached)
         {
             var type = types[key];
             var members = new List<PlanMember>();
             foreach (var member in type.Members)
             {
-                if (member.Fill != Fill.Plan || !Reaches(member.Target, type.Key, types))
+                if (Cycle(type, member, types) is { } closed)
                 {
-                    members.Add(member);
-                }
-                else if (member.Placement == Placement.Initializer && !member.Needed && !member.IsNullable)
-                {
-                    continue;
-                }
-                else
-                {
-                    members.Add(member with { StopsCycle = !member.Needed || member.IsNullable });
+                    members.Add(closed);
                 }
             }
 
-            planned.Add(type with { Members = members.ToEquatable(), ClassName = ClassName(type.Key, names) });
+            foreach (var shape in members.Select(member => member.Value).Concat(new[] { type.Value }.OfType<ValueShape>()))
+            {
+                Enums(shape, used);
+            }
+
+            planned.Add(type with { Members = members.ToEquatable(), ClassName = Identifier(key, "_Plan", names) });
         }
 
-        return new PlanFile(planned.ToEquatable());
+        var methods = new HashSet<string>(StringComparer.Ordinal);
+        var enumsUsed = used.Select(key => enums[key] with { MethodName = "Enum_" + Identifier(key, "", methods) }).ToEquatable();
+        return new PlanFile(planned.ToEquatable(), enumsUsed);
+    }
+
+    /// <summary>The type with each value it makes from a plan that was removed resolved, as <see cref="PlanMerger"/> says.</summary>
+    private static PlanType Resolve(PlanType type, Dictionary<string, PlanType> types, HashSet<string> hand)
+    {
+        switch (type.Kind)
+        {
+            case PlanKind.Choice:
+                var choices = type.Choices.Where(choice => types.ContainsKey(choice) || hand.Contains(choice)).ToEquatable();
+                return choices.Equals(type.Choices) ? type : type with { Choices = choices, Buildable = choices.Count > 0 };
+            case PlanKind.Value:
+                var value = Resolve(type.Value!, types, hand);
+                return value == type.Value ? type : type with { Value = value, Buildable = value is not null };
+        }
+
+        var members = new List<PlanMember>();
+        var buildable = true;
+        foreach (var member in type.Members)
+        {
+            if (Resolve(member.Value, types, hand) is { } shape)
+            {
+                members.Add(member with { Value = shape });
+            }
+            else if (member.Needed && (member.Value.IsNullable || member.Value.IsValueType))
+            {
+                members.Add(member with { Value = new ValueShape(Fill.Default, member.Value.TypeName, member.Value.DeclaredTypeName, member.Value.IsNullable, member.Value.IsValueType) });
+            }
+            else if (member.Needed)
+            {
+                buildable = false;
+            }
+        }
+
+        var equatable = members.ToEquatable();
+        return buildable && equatable.Equals(type.Members) ? type : type with { Buildable = buildable, Members = equatable };
+    }
+
+    /// <summary>The shape with a plan that was removed turned into a plan written by hand, or null when no plan makes it.</summary>
+    private static ValueShape? Resolve(ValueShape shape, Dictionary<string, PlanType> types, HashSet<string> hand)
+    {
+        switch (shape.Fill)
+        {
+            case Fill.Plan when types.ContainsKey(shape.Target):
+                return shape;
+            case Fill.Plan when hand.Contains(shape.Target):
+                return shape with { Fill = Fill.HandPlan };
+            case Fill.Plan:
+                return null;
+            case Fill.Collection:
+                var item = Resolve(shape.Item!, types, hand);
+                var key = shape.Key is null ? null : Resolve(shape.Key, types, hand);
+                return item is null || (shape.Key is not null && key is null) ? null
+                    : item == shape.Item && key == shape.Key ? shape
+                    : shape with { Item = item, Key = key };
+            default:
+                return shape;
+        }
+    }
+
+    /// <summary>
+    /// The member with the cycle it closes marked, or null when it is an optional <c>init</c> member in a cycle that
+    /// it cannot stop.
+    /// </summary>
+    private static PlanMember? Cycle(PlanType type, PlanMember member, Dictionary<string, PlanType> types)
+    {
+        var cycle = member.Value.Plans().Distinct().Where(target => Reaches(target, type.Key, types)).ToList();
+        if (cycle.Count == 0)
+        {
+            return member;
+        }
+
+        var isCollection = member.Value.Fill == Fill.Collection;
+        var backReference = member.Value.Fill == Fill.Plan && member.Value.Target != type.Key && !types[member.Value.Target].IsValueType;
+        var stops = !member.Needed || member.Value.IsNullable || isCollection;
+        if (member.Placement == Placement.Initializer && !member.Needed && !member.Value.IsNullable && !isCollection && !backReference)
+        {
+            return null;
+        }
+
+        return member with { Stops = stops ? cycle.ToEquatable() : EquatableArray<string>.Empty, BackReference = backReference };
+    }
+
+    private static void Enums(ValueShape shape, SortedSet<string> used)
+    {
+        if (shape.Fill == Fill.Enum)
+        {
+            used.Add(shape.Target);
+        }
+
+        foreach (var inner in new[] { shape.Key, shape.Item })
+        {
+            if (inner is not null)
+            {
+                Enums(inner, used);
+            }
+        }
     }
 
     private static void Reach(string key, Dictionary<string, PlanType> types, SortedSet<string> reached)
@@ -119,12 +201,9 @@ internal static class PlanMerger
             return;
         }
 
-        foreach (var member in type.Members)
+        foreach (var target in type.Plans())
         {
-            if (member.Fill == Fill.Plan)
-            {
-                Reach(member.Target, types, reached);
-            }
+            Reach(target, types, reached);
         }
     }
 
@@ -147,24 +226,23 @@ internal static class PlanMerger
                 continue;
             }
 
-            foreach (var member in type.Members)
+            foreach (var target in type.Plans())
             {
-                if (member.Fill == Fill.Plan)
-                {
-                    pending.Push(member.Target);
-                }
+                pending.Push(target);
             }
         }
 
         return false;
     }
 
-    /// <summary>The key as an identifier, such as <c>Shop_Order_Plan</c>, made unique with a number when two keys give the same one.</summary>
-    private static string ClassName(string key, HashSet<string> names)
+    /// <summary>
+    /// The key as an identifier with <paramref name="suffix"/>, such as <c>Shop_Order_Plan</c>, made unique with a
+    /// number when two keys give the same one.
+    /// </summary>
+    private static string Identifier(string key, string suffix, HashSet<string> names)
     {
         var text = new StringBuilder();
-        var name = key.StartsWith("global::", StringComparison.Ordinal) ? key.Substring("global::".Length) : key;
-        foreach (var character in name)
+        foreach (var character in key.Replace("global::", ""))
         {
             if (char.IsLetterOrDigit(character) || character == '_')
             {
@@ -176,7 +254,7 @@ internal static class PlanMerger
             }
         }
 
-        var baseName = text.ToString().TrimEnd('_') + "_Plan";
+        var baseName = text.ToString().TrimEnd('_') + suffix;
         var unique = baseName;
         for (var number = 2; !names.Add(unique); number++)
         {

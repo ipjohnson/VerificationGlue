@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 using VerificationGlue.Data;
 
 [assembly: GenerateType(typeof(Invoice))]
+[assembly: GenerateAs<IPayment, Card>]
+[assembly: DoNotGenerate<Order>(nameof(Order.Loaded))]
 
 Plans<Probe>.Instance = new ProbePlan();
 
@@ -53,6 +55,15 @@ var kept = new Order(customer, 3, new Probe(order.Origin.Context)) { Id = order.
 Generate.Populate(kept);
 Check(ReferenceEquals(kept.Customer, customer) && kept.Number == 3 && kept.Id == order.Id && kept.Total != 0m, "Populate fills the settable members only");
 
+Check(orders.All(each => each.Lines.Count is >= 1 and <= 5 && each.Lines.All(line => ReferenceEquals(line.Order, each))), "a list of 1 to 5 items whose back reference points at the order");
+Check(orders.All(each => each.Tags.Length is >= 1 and <= 5 && each.Prices.Count is >= 1 and <= 5), "an array and a dictionary of 1 to 5 items");
+Check(orders.Select(each => each.Status).Distinct().Count() == 3, "each declared value of an enum");
+Check(orders.Any(each => each.Access is Access.Read) && orders.Any(each => each.Access is (Access.Read | Access.Write)), "a [Flags] enum and its combinations");
+Check(orders.Select(each => each.Shape.GetType()).Distinct().Count() == 2, "an interface member from the types that implement it");
+Check(orders.All(each => each.Payment is Card), "[assembly: GenerateAs] pins the type of an interface");
+Check(orders.All(each => each.Loaded.Count == 0 && each.Kept == "kept"), "[DoNotGenerate] and [assembly: DoNotGenerate] leave a member alone");
+Check(Generate.A<List<Line>>().Count is >= 1 and <= 5, "a plan for a list that a call names");
+
 Check(Make<Invoice>().Number != 0, "[assembly: GenerateType] asks for the plan of a type a generic helper makes");
 try
 {
@@ -96,7 +107,51 @@ public sealed class Order(Customer customer, int number, Probe origin)
 
     [EmailAddress, StringLength(40)]
     public Probe Contact { get; set; } = null!;
+
+    public List<Line> Lines { get; set; } = [];
+    public int[] Tags { get; set; } = [];
+    public Dictionary<string, decimal> Prices { get; set; } = [];
+    public Status Status { get; set; }
+    public Access Access { get; set; }
+    public IShape Shape { get; set; } = null!;
+    public IPayment Payment { get; set; } = null!;
+    public List<int> Loaded { get; set; } = [];
+
+    [DoNotGenerate]
+    public string Kept { get; set; } = "kept";
 }
+
+public sealed class Line
+{
+    public string Sku { get; set; } = "";
+    public Order? Order { get; set; }
+}
+
+public enum Status { Open, Paid, Shipped }
+
+[Flags]
+public enum Access { None = 0, Read = 1, Write = 2 }
+
+public interface IShape;
+
+public sealed class Circle : IShape
+{
+    public double Radius { get; set; }
+}
+
+public sealed class Square : IShape
+{
+    public double Side { get; set; }
+}
+
+public interface IPayment;
+
+public sealed class Card : IPayment
+{
+    public string Number { get; set; } = "";
+}
+
+public sealed class Cash : IPayment;
 
 public struct Size
 {

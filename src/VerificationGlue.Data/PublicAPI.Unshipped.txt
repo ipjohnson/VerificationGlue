@@ -20,10 +20,18 @@ static VerificationGlue.Data.Plans<T>.Instance.set -> void
 VerificationGlue.Data.CharSet
 VerificationGlue.Data.CharSet.Chars.get -> string!
 VerificationGlue.Data.CharSet.CharSet(string! chars) -> void
+VerificationGlue.Data.DoNotGenerateAttribute
+VerificationGlue.Data.DoNotGenerateAttribute.DoNotGenerateAttribute() -> void
+VerificationGlue.Data.DoNotGenerateAttribute<T>
+VerificationGlue.Data.DoNotGenerateAttribute<T>.DoNotGenerateAttribute(string! member) -> void
+VerificationGlue.Data.DoNotGenerateAttribute<T>.Member.get -> string!
 VerificationGlue.Data.Generate
+VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>
+VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>.GenerateAsAttribute() -> void
 VerificationGlue.Data.GenerateContext
 VerificationGlue.Data.GenerateContext.A<T>() -> T
 VerificationGlue.Data.GenerateContext.Depth.get -> int
+VerificationGlue.Data.GenerateContext.ForItem(VerificationGlue.Data.GenerateMember! item, int index) -> VerificationGlue.Data.GenerateContext!
 VerificationGlue.Data.GenerateContext.ForMember(VerificationGlue.Data.GenerateMember! member, object? instance = null) -> VerificationGlue.Data.GenerateContext!
 VerificationGlue.Data.GenerateContext.Instance.get -> object?
 VerificationGlue.Data.GenerateContext.Member.get -> VerificationGlue.Data.GenerateMember!
