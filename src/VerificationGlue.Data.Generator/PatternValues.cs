@@ -222,7 +222,7 @@ internal static class PatternValues
             }
         }
 
-        if (pattern == Year)
+        if (pattern == Year && bounds is null)
         {
             return plain is "Byte" or "SByte" || !s_integers.Contains(plain) && plain != "String"
                 ? null
@@ -234,18 +234,21 @@ internal static class PatternValues
             : s_ranges.TryGetValue(pattern, out var found) ? found : ((decimal, decimal, int)?)null);
         if (bounds is { } b)
         {
-            range = pattern == "range" ? (b.Min, b.Max, s_reals.Contains(plain) ? 2 : 0)
+            // The year range follows Dates.Reference, which only the run knows, so [Range] replaces it.
+            range = pattern is "range" or Year ? (b.Min, b.Max, s_reals.Contains(plain) ? 2 : 0)
                 : range is { } within ? Narrow(within, b) : null;
         }
 
-        if (range is not { } r)
+        if (range is not { } chosen)
         {
             return null;
         }
 
+        var r = (chosen.Item1, chosen.Item2, Math.Max(chosen.Item3, Math.Max(Scale(chosen.Item1), Scale(chosen.Item2))));
+
         if (plain == "String")
         {
-            return r.Item3 == 0 ? ("NumberText", $", {Whole(r.Item1)}, {Whole(r.Item2)}") : ("DecimalText", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {r.Item3.ToString(CultureInfo.InvariantCulture)}");
+            return r.Item3 == 0 ? ("NumberText", $", {Whole(r.Item1)}, {Whole(r.Item2)}") : ("DecimalText", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {Math.Min(r.Item3, 28).ToString(CultureInfo.InvariantCulture)}");
         }
 
         if (s_integers.Contains(plain))
@@ -263,7 +266,7 @@ internal static class PatternValues
 
         if (s_reals.Contains(plain))
         {
-            var scale = r.Item3.ToString(CultureInfo.InvariantCulture);
+            var scale = Math.Min(r.Item3, plain == "Decimal" ? 28 : 15).ToString(CultureInfo.InvariantCulture);
             return plain == "Decimal"
                 ? ("Real_Decimal", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {scale}")
                 : ("Real_" + plain, $", {Real(r.Item1)}, {Real(r.Item2)}, {scale}");
@@ -274,7 +277,14 @@ internal static class PatternValues
 
     /// <summary>True when <paramref name="pattern"/> is a number, so <c>[Range]</c> narrows it.</summary>
     public static bool IsNumber(string pattern, string? unit) =>
-        pattern != Year && (s_ranges.ContainsKey(pattern) || pattern == "measure" || unit is not null && s_units.ContainsKey(unit));
+        pattern == Year || s_ranges.ContainsKey(pattern) || pattern == "measure" || unit is not null && s_units.ContainsKey(unit);
+
+    /// <summary>The digits after the decimal point that <paramref name="value"/> needs, so <c>0.10</c> needs 1.</summary>
+    private static int Scale(decimal value)
+    {
+        var normal = value / 1.0000000000000000000000000000m;
+        return (decimal.GetBits(normal)[3] >> 16) & 0xFF;
+    }
 
     /// <summary>The part of <paramref name="range"/> inside <paramref name="bounds"/>, or the bounds when they do not overlap.</summary>
     private static (decimal Min, decimal Max, int Scale) Narrow((decimal Min, decimal Max, int Scale) range, (decimal Min, decimal Max) bounds)
@@ -538,8 +548,8 @@ internal static class PatternValues
             "English");
 
         Add("Real_Decimal", $"public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale);");
-        Add("Real_Double", $"public static double Real_Double(GenerateContext context, double min, double max, int scale) => global::System.Math.Round({Source}.Double(min, max), scale);");
-        Add("Real_Single", $"public static float Real_Single(GenerateContext context, double min, double max, int scale) => (float)global::System.Math.Round({Source}.Double(min, max), scale);");
+        Add("Real_Double", $"public static double Real_Double(GenerateContext context, double min, double max, int scale) => global::System.Math.Clamp(global::System.Math.Round({Source}.Double(min, max), scale), min, max);");
+        Add("Real_Single", $"public static float Real_Single(GenerateContext context, double min, double max, int scale) => (float)global::System.Math.Clamp(global::System.Math.Round({Source}.Double(min, max), scale), min, max);");
         Add("NumberText", $"public static string NumberText(GenerateContext context, long min, long max) => {Source}.Long(min, max).ToString({Invariant});");
         Add("DecimalText", $"public static string DecimalText(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale).ToString({Invariant});");
 

@@ -42,6 +42,15 @@ namespace VerificationGlue.Data.Specs.Guessing
         [StringLength(8)] public string Motto { get; set; } = "";
         [StringLength(40, MinimumLength = 30)] public string Slogan { get; set; } = "";
     }
+
+    public sealed class Ranged
+    {
+        [Range(2020, 2030)] public int ModelYear { get; set; }
+        [Range(0.1, 0.9)] public decimal Level { get; set; }
+        [Range(0.25, 0.75)] public double Priority { get; set; }
+        [Range(2.5, 4.5)] public decimal Rank { get; set; }
+        [Range(0.5, 3.5)] public int Index { get; set; }
+    }
 }
 
 namespace VerificationGlue.Data.Specs
@@ -110,6 +119,24 @@ namespace VerificationGlue.Data.Specs
                 Assert.InRange(parcel.Slogan.Length, 30, 40);
                 Assert.Equal(parcel.Slogan.Trim(), parcel.Slogan);
             });
+        }
+
+        [VerifyTest]
+        public void A_Range_holds_for_a_year_and_for_bounds_finer_than_the_scale_of_the_pattern()
+        {
+            using var scope = Generate.Scope(2020);
+            var values = Generate.Many<Ranged>(Runs);
+
+            Assert.All(values, value =>
+            {
+                Assert.InRange(value.ModelYear, 2020, 2030);
+                Assert.InRange(value.Level, 0.1m, 0.9m);
+                Assert.InRange(value.Priority, 0.25, 0.75);
+                Assert.InRange(value.Rank, 2.5m, 4.5m);
+                Assert.InRange(value.Index, 1, 3);
+            });
+            Assert.True(values.Select(value => value.Level).Distinct().Count() > 2);
+            Assert.True(values.Select(value => value.Priority).Distinct().Count() > 2);
         }
 
         [VerifyTest]

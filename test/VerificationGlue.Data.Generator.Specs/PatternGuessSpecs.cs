@@ -344,6 +344,11 @@ public class PatternGuessSpecs
                 public decimal Salary { get; set; }
                 [Range(1, 10)] public int Quantity { get; set; }
                 [Range(0.5, 2.5)] public double Factor { get; set; }
+                [Range(2020, 2030)] public int ModelYear { get; set; }
+                [Range(0.1, 0.9)] public decimal Level { get; set; }
+                [Range(0.25, 0.75)] public double Priority { get; set; }
+                [Range(2.5, 4.5)] public decimal Rank { get; set; }
+                [Range(0.5, 3.5)] public int Index { get; set; }
                 public int Width { get; set; }
                 public char Grade { get; set; }
             }

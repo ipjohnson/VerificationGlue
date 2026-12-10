@@ -21,6 +21,11 @@
 // Salary         money        token "salary"
 // Quantity       quantity     token "quantity", inside [Range] 1 to 10
 // Factor         range        attribute [Range] 0.5 to 2.5
+// ModelYear      year         token "year", inside [Range] 2020 to 2030
+// Level          level        token "level", inside [Range] 0.1 to 0.9
+// Priority       priority     token "priority", inside [Range] 0.25 to 0.75
+// Rank           rank         token "rank", inside [Range] 2.5 to 4.5
+// Index          index        token "index", inside [Range] 0.5 to 3.5
 // Width          plain        no token names a pattern
 // Grade          plain        no token names a pattern
 file sealed class Shop_Listing_Plan : GeneratePlan<global::Shop.Listing>
@@ -45,6 +50,11 @@ instance.Price = Values.DecimalText(context.ForMember(Member_Price, instance), 1
 instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 20000m, 250000m, 2);
 instance.Quantity = Values.Int_Int32(context.ForMember(Member_Quantity, instance), 1, 10);
 instance.Factor = Values.Real_Double(context.ForMember(Member_Factor, instance), 0.5, 2.5, 2);
+instance.ModelYear = Values.Int_Int32(context.ForMember(Member_ModelYear, instance), 2020, 2030);
+instance.Level = Values.Real_Decimal(context.ForMember(Member_Level, instance), 0.1m, 0.9m, 1);
+instance.Priority = Values.Real_Double(context.ForMember(Member_Priority, instance), 0.25, 0.75, 2);
+instance.Rank = Values.Real_Decimal(context.ForMember(Member_Rank, instance), 2.5m, 4.5m, 1);
+instance.Index = Values.Int_Int32(context.ForMember(Member_Index, instance), 1, 3);
 instance.Width = Values.Int32(context.ForMember(Member_Width, instance));
 instance.Grade = Values.Char(context.ForMember(Member_Grade, instance));
 
