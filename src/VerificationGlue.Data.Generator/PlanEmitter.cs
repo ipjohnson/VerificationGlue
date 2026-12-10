@@ -89,15 +89,61 @@ internal sealed class PlanEmitter
         return _text.ToString();
     }
 
-    private void Header(PlanType type) =>
+    private void Header(PlanType type)
+    {
         _text.Append("    file sealed class ").Append(type.ClassName).Append(" : GeneratePlan<").Append(type.Key).Append(">\n    {\n")
             .Append("        public static readonly ").Append(type.ClassName).Append(" Instance = new();\n");
+        if (type.Generator is { } generator)
+        {
+            _text.Append("        private static readonly ").Append(generator.TypeName).Append(" Generator = ").Append(generator.Create).Append(";\n");
+        }
+    }
+
+    /// <summary>
+    /// The <c>Create</c> of a type whose generator makes each value: it calls the generator, and <c>Default&lt;T&gt;()</c>
+    /// in it calls <paramref name="plan"/>. Without a plan the class ends here, and the result is true.
+    /// </summary>
+    private bool Generated(PlanType type, string plan)
+    {
+        _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context) => context.Use<").Append(type.Key).Append(">(Generator");
+        if (!type.Generator!.HasDefault)
+        {
+            _text.Append(");\n    }\n");
+            return true;
+        }
+
+        _text.Append(", ").Append(plan).Append(");\n");
+        return false;
+    }
+
+    /// <summary>A comment above a plan whose type's generator makes each value.</summary>
+    private void GeneratorNote(PlanType type)
+    {
+        var generator = type.Generator!;
+        var name = Display(type.Key);
+        _text.Append("    // The generator of attribute ").Append(generator.Attribute).Append(generator.Generator.Length > 0 ? $", {generator.Generator}," : "")
+            .Append(" on the type makes each value.\n")
+            .Append(generator.HasDefault
+                ? $"    // Default<{name}>() in it gives the value of the plan below.\n"
+                : $"    // No plan makes {name} without it, so Default<{name}>() throws in it.\n");
+    }
 
     /// <summary>A plan that picks one of its types with one draw, and makes the value with that type's plan in the same context.</summary>
     private void Choice(PlanType type)
     {
+        if (type.Generator is not null)
+        {
+            GeneratorNote(type);
+        }
+
         Header(type);
-        _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context)");
+        if (type.Generator is not null && Generated(type, "Make"))
+        {
+            return;
+        }
+
+        _text.Append('\n').Append(type.Generator is null ? "        public override " : "        private ").Append(type.Key)
+            .Append(type.Generator is null ? " Create(GenerateContext context)" : " Make(GenerateContext context)");
         if (type.Choices.Count == 1)
         {
             _text.Append(" => ").Append(Planned(type.Choices[0], "context")).Append(";\n    }\n");
@@ -145,6 +191,12 @@ internal sealed class PlanEmitter
         _holder = type.Key;
         Table(type);
         Header(type);
+        if (type.Generator is { HasDefault: false })
+        {
+            Generated(type, "");
+            return;
+        }
+
         if (type.Members.Count > 0)
         {
             _text.Append('\n');
@@ -156,6 +208,12 @@ internal sealed class PlanEmitter
             foreach (var (field, descriptor) in Descriptors(member.Value, Field(member), member.Name, member.DeclaringTypeName.Length > 0 ? member.DeclaringTypeName : type.Key))
             {
                 _text.Append("        private static readonly GenerateMember ").Append(field).Append(" = ").Append(descriptor).Append(";\n");
+            }
+
+            if (member.Generator is { } generator)
+            {
+                _text.Append("        private static readonly ").Append(generator.TypeName).Append(' ').Append(Field(member)).Append("_Generator = ")
+                    .Append(generator.Create).Append(";\n");
             }
 
             if (member.Value.Fill == Fill.Regex)
@@ -179,7 +237,12 @@ internal sealed class PlanEmitter
             }
         }
 
-        if (type.DrawsAgain)
+        if (type.Generator is not null)
+        {
+            Generated(type, type.DrawsAgain ? "static made => made.Construct(Instance.Make)" : "Make");
+            _text.Append("\n        private ").Append(type.Key).Append(" Make(GenerateContext context)\n        {\n");
+        }
+        else if (type.DrawsAgain)
         {
             _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context) => context.Construct(Make);\n")
                 .Append("\n        private ").Append(type.Key).Append(" Make(GenerateContext context)\n        {\n");
@@ -327,6 +390,18 @@ internal sealed class PlanEmitter
         _text.Append(Indent).Append("var ").Append(local).Append(" = context.ForMember(").Append(Field(member)).Append(instance).Append(");\n");
         var overridden = $"{local}.Override<{shape.DeclaredTypeName}>()";
         var orOverride = $"{local}.HasOverride ? {overridden} : ";
+        if (member.Generator is { } generator)
+        {
+            var plan = "null";
+            if (generator.HasDefault)
+            {
+                var inner = "p" + number;
+                plan = $"static {inner} => {(shape.IsNullable && !member.IsRequired && !member.NotNull ? OrNull(shape, inner, Draw(member, inner)) : Draw(member, inner))}";
+            }
+
+            return $"{orOverride}{local}.Use<{shape.DeclaredTypeName}>({Field(member)}_Generator, {plan})";
+        }
+
         if (shape.Fill == Fill.Default)
         {
             return $"{orOverride}default({shape.DeclaredTypeName})";
@@ -536,6 +611,15 @@ internal sealed class PlanEmitter
     /// </summary>
     private void Table(PlanType type)
     {
+        if (type.Generator is not null)
+        {
+            GeneratorNote(type);
+            if (type.Members.Count > 0)
+            {
+                _text.Append("    //\n");
+            }
+        }
+
         if (type.Members.Count == 0)
         {
             return;
@@ -553,8 +637,8 @@ internal sealed class PlanEmitter
         var rows = new List<(string Member, string Pattern, string Reason)> { ("Member", "Pattern", "Reason") };
         foreach (var member in type.Members)
         {
-            var (pattern, reason) = member.BackReference
-                ? ("back reference", $"the nearest {Display(member.Value.Target)} above it")
+            var (pattern, reason) = member.Generator is { } generator ? ("generator", generator.Reason)
+                : member.BackReference ? ("back reference", $"the nearest {Display(member.Value.Target)} above it")
                 : Row(member.Value);
             rows.Add((member.Name, pattern, reason));
         }

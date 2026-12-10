@@ -31,7 +31,8 @@ internal static class AttributeWriter
         return written.ToEquatable();
     }
 
-    private static string? Write(AttributeData attribute, Compilation compilation)
+    /// <summary>The attribute as a <c>new XAttribute(args)</c> expression, or null when the generated file cannot write it.</summary>
+    public static string? Write(AttributeData attribute, Compilation compilation)
     {
         if (attribute.AttributeClass is not { TypeKind: not TypeKind.Error } type ||
             !TypeNames.CanName(type, compilation) ||

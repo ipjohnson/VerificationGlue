@@ -37,6 +37,18 @@ public sealed class Member<T, TValue>
         return Set(make);
     }
 
+    /// <summary>
+    /// Makes the value of the member with one instance of <typeparamref name="TGenerator"/>, which receives the
+    /// member's context. It replaces the plan's value, so <see cref="GenerateContext.Default{T}"/> throws in it.
+    /// </summary>
+    /// <example><c>.Where(t =&gt; t.Customer.Email).Uses&lt;CustomerEmailGenerator&gt;()</c></example>
+    public Overrides<T> Uses<TGenerator>()
+        where TGenerator : IGenerator<TValue>, new()
+    {
+        var generator = new TGenerator();
+        return Set(context => context.Use(generator));
+    }
+
     /// <summary>Picks the value of the member from <paramref name="values"/>, each equally likely, with one draw.</summary>
     /// <example><c>.Where(t =&gt; t.Status).IsOneOf(Status.Paid, Status.Shipped)</c></example>
     /// <exception cref="ArgumentException"><paramref name="values"/> is empty.</exception>

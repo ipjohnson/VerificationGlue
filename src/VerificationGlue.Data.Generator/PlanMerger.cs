@@ -14,6 +14,7 @@ namespace VerificationGlue.Data.Generator;
 /// <item>Only the plans that the named types reach stay.</item>
 /// <item>A member whose value is made from a plan that reaches the type that holds it stops the cycle. An optional <c>init</c> member that is neither nullable nor a collection cannot stop, so it is left alone unless it points back.</item>
 /// <item>A member whose type is a class or interface other than the type that holds it, and that reaches that type, points back at the nearest value above it that is an instance of its type.</item>
+/// <item>A member or a type with a generator keeps it when its plan was removed, with no value for <c>Default&lt;T&gt;()</c>. A member with a generator does not stop or close a cycle, because the generator makes its value.</item>
 /// </list>
 /// </summary>
 internal static class PlanMerger
@@ -105,7 +106,9 @@ internal static class PlanMerger
         {
             case PlanKind.Choice:
                 var choices = type.Choices.Where(choice => types.ContainsKey(choice) || hand.Contains(choice)).ToEquatable();
-                return choices.Equals(type.Choices) ? type : type with { Choices = choices, Buildable = choices.Count > 0 };
+                return choices.Equals(type.Choices) ? type
+                    : choices.Count == 0 && type.Generator is { } chooser ? type.WithoutDefault(chooser)
+                    : type with { Choices = choices, Buildable = choices.Count > 0 };
             case PlanKind.Value:
                 var value = Resolve(type.Value!, types, hand);
                 return value == type.Value ? type : type with { Value = value, Buildable = value is not null };
@@ -119,6 +122,10 @@ internal static class PlanMerger
             {
                 members.Add(member with { Value = shape });
             }
+            else if (member.Generator is { } generator)
+            {
+                members.Add(member with { Value = new ValueShape(Fill.Default, member.Value.TypeName, member.Value.DeclaredTypeName, member.Value.IsNullable, member.Value.IsValueType), Generator = generator with { HasDefault = false } });
+            }
             else if (member.Needed && (member.Value.IsNullable || member.Value.IsValueType))
             {
                 members.Add(member with { Value = new ValueShape(Fill.Default, member.Value.TypeName, member.Value.DeclaredTypeName, member.Value.IsNullable, member.Value.IsValueType) });
@@ -130,7 +137,9 @@ internal static class PlanMerger
         }
 
         var equatable = members.ToEquatable();
-        return buildable && equatable.Equals(type.Members) ? type : type with { Buildable = buildable, Members = equatable };
+        return buildable && equatable.Equals(type.Members) ? type
+            : !buildable && type.Generator is { } own ? type.WithoutDefault(own)
+            : type with { Buildable = buildable, Members = equatable };
     }
 
     /// <summary>The shape with a plan that was removed turned into a plan written by hand, or null when no plan makes it.</summary>
@@ -161,6 +170,11 @@ internal static class PlanMerger
     /// </summary>
     private static PlanMember? Cycle(PlanType type, PlanMember member, Dictionary<string, PlanType> types)
     {
+        if (member.Generator is not null)
+        {
+            return member;
+        }
+
         var cycle = member.Value.Plans().Distinct().Where(target => Reaches(target, type.Key, types)).ToList();
         if (cycle.Count == 0)
         {

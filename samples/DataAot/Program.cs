@@ -101,6 +101,16 @@ Check(
         string.CompareOrdinal(each.PostalCode[..3], english.UsStates.Field(i, 3)) <= 0)),
     "the postal code of an address is one of its state's, by the address shape");
 
+List<Receipt> receipts;
+using (Generate.Scope(81723))
+{
+    receipts = Generate.Many<Receipt>(50);
+}
+
+Check(
+    receipts.All(each => each.Code.StartsWith("R-", StringComparison.Ordinal) && each.Lines == each.Items.Count && each.Lines > 0),
+    "a generator on a member makes its value, and a generator on a type changes the value that Default<T>() gives");
+
 Check(Make<Invoice>().Number != 0, "[assembly: GenerateType] asks for the plan of a type a generic helper makes");
 try
 {
@@ -212,6 +222,33 @@ public struct Size
 {
     public int Width { get; set; }
     public int Height;
+}
+
+public sealed class ReceiptCodeGenerator : IGenerator<string>
+{
+    public string Generate(GenerateContext context) => $"R-{context.Source.Int(100, 999)}";
+}
+
+public sealed class ReceiptGenerator : IGenerator<Receipt>
+{
+    public Receipt Generate(GenerateContext context)
+    {
+        var receipt = context.Default<Receipt>();
+        receipt.Lines = receipt.Items.Count;
+        return receipt;
+    }
+}
+
+[GenerateWith<ReceiptGenerator>]
+public sealed class Receipt
+{
+    [GenerateWith<ReceiptCodeGenerator>]
+    public string Code { get; set; } = "";
+
+    public List<int> Items { get; set; } = [];
+
+    [DoNotGenerate]
+    public int Lines { get; set; }
 }
 
 public sealed class Invoice

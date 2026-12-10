@@ -194,3 +194,10 @@ VerificationGlue.Data.Member<T, TValue>.Path.get -> string!
 VerificationGlue.Data.Member<T, TValue>.Uses(System.Func<VerificationGlue.Data.GenerateContext!, TValue>! make) -> VerificationGlue.Data.Overrides<T>!
 VerificationGlue.Data.Overrides<T>
 VerificationGlue.Data.Overrides<T>.Where<TValue>(System.Func<T, TValue>! member, string! text = "") -> VerificationGlue.Data.Member<T, TValue>!
+VerificationGlue.Data.GenerateContext.Default<T>() -> T
+VerificationGlue.Data.GenerateContext.Use<T>(VerificationGlue.Data.IGenerator<T>! generator, System.Func<VerificationGlue.Data.GenerateContext!, T>? plan = null) -> T
+VerificationGlue.Data.GenerateWithAttribute<TGenerator>
+VerificationGlue.Data.GenerateWithAttribute<TGenerator>.GenerateWithAttribute() -> void
+VerificationGlue.Data.IGenerator<T>
+VerificationGlue.Data.IGenerator<T>.Generate(VerificationGlue.Data.GenerateContext! context) -> T
+VerificationGlue.Data.Member<T, TValue>.Uses<TGenerator>() -> VerificationGlue.Data.Overrides<T>!
