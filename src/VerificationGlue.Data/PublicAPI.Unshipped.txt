@@ -1,11 +1,13 @@
 #nullable enable
 abstract VerificationGlue.Data.GeneratePlan<T>.Create(VerificationGlue.Data.GenerateContext! context) -> T
+override VerificationGlue.Data.Template.ToString() -> string!
 static VerificationGlue.Data.CharSet.Digits.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Letters.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.LettersAndDigits.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Lowercase.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.PrintableAscii.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Uppercase.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.Dataset.Parse(string! text, bool weighted = false) -> VerificationGlue.Data.Dataset!
 static VerificationGlue.Data.Generate.A<T>(string! file = "", int line = 0) -> T
 static VerificationGlue.Data.Generate.CurrentSeed.get -> long
 static VerificationGlue.Data.Generate.Many<T>(int count, string! file = "", int line = 0) -> System.Collections.Generic.List<T>!
@@ -17,14 +19,27 @@ static VerificationGlue.Data.GenerateSeed.ForValue(long testSeed, string! typeKe
 static VerificationGlue.Data.GenerateSource.Replay(System.Collections.Generic.IReadOnlyList<ulong>! choices) -> VerificationGlue.Data.GenerateSource!
 static VerificationGlue.Data.Plans<T>.Instance.get -> VerificationGlue.Data.GeneratePlan<T>?
 static VerificationGlue.Data.Plans<T>.Instance.set -> void
+static VerificationGlue.Data.Template.implicit operator VerificationGlue.Data.Template!(string! pattern) -> VerificationGlue.Data.Template!
 VerificationGlue.Data.CharSet
 VerificationGlue.Data.CharSet.Chars.get -> string!
 VerificationGlue.Data.CharSet.CharSet(string! chars) -> void
+VerificationGlue.Data.Dataset
+VerificationGlue.Data.Dataset.Count.get -> int
+VerificationGlue.Data.Dataset.Dataset(System.Collections.Generic.IReadOnlyList<string!>! values) -> void
+VerificationGlue.Data.Dataset.Field(int index, int field) -> string!
+VerificationGlue.Data.Dataset.GetEnumerator() -> System.Collections.Generic.IEnumerator<string!>!
+VerificationGlue.Data.Dataset.IsWeighted.get -> bool
+VerificationGlue.Data.Dataset.Pick(VerificationGlue.Data.GenerateSource! source) -> string!
+VerificationGlue.Data.Dataset.PickIndex(VerificationGlue.Data.GenerateSource! source) -> int
+VerificationGlue.Data.Dataset.this[int index].get -> string!
+VerificationGlue.Data.Dataset.Weight(int index) -> long
 VerificationGlue.Data.DoNotGenerateAttribute
 VerificationGlue.Data.DoNotGenerateAttribute.DoNotGenerateAttribute() -> void
 VerificationGlue.Data.DoNotGenerateAttribute<T>
 VerificationGlue.Data.DoNotGenerateAttribute<T>.DoNotGenerateAttribute(string! member) -> void
 VerificationGlue.Data.DoNotGenerateAttribute<T>.Member.get -> string!
+VerificationGlue.Data.EnglishData
+VerificationGlue.Data.EnglishData.EnglishData() -> void
 VerificationGlue.Data.Generate
 VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>
 VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>.GenerateAsAttribute() -> void
@@ -79,4 +94,20 @@ VerificationGlue.Data.GenerateTypeAttribute
 VerificationGlue.Data.GenerateTypeAttribute.GenerateTypeAttribute(System.Type! type) -> void
 VerificationGlue.Data.GenerateTypeAttribute.Type.get -> System.Type!
 VerificationGlue.Data.Plans<T>
+VerificationGlue.Data.Template
+VerificationGlue.Data.Template.Fill(VerificationGlue.Data.GenerateSource! source) -> string!
+VerificationGlue.Data.Template.Pattern.get -> string!
+VerificationGlue.Data.Template.Template(string! pattern) -> void
+virtual VerificationGlue.Data.EnglishData.FemaleFirstNames.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.FirstNames.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.JoinPlace(string! root, string! suffix) -> string!
+virtual VerificationGlue.Data.EnglishData.LastNames.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.MaleFirstNames.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.Phone.get -> VerificationGlue.Data.Template!
+virtual VerificationGlue.Data.EnglishData.PlacePrefixes.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.PlaceSecondWords.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.PlaceSuffixes.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.PlaceWords.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.RealCities.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.StreetTypes.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.GeneratePlan<T>.Populate(T instance, VerificationGlue.Data.GenerateContext! context) -> void

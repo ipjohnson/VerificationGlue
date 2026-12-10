@@ -783,26 +783,26 @@ Each draw is still a recorded number. These change which numbers count as likely
 
 ### Small lists that combine
 
-English is a set of base lists and rules for combining them. The sizes are estimates from average word lengths. The spike measures the real lists.
+English is a set of base lists and rules for combining them. The estimates come from average word lengths. The measured bytes are the sizes of the list files that ship, which [Storage](#storage) describes. The name lists are larger than the estimate because each line also holds its weight.
 
-| List | Items | Estimated bytes | Used for |
-|---|---|---|---|
-| First names, 100 female and 100 male | 200 | 1,400 | person, email, username, company, street |
-| Last names | 200 | 1,600 | person, city root, street, company, email, domain |
-| Place words: trees, colors, landforms | 60 | 400 | city root, street, company, product color |
-| Place suffixes and prefixes | 50 | 300 | city |
-| Real cities | 50 | 500 | one city draw in five |
-| Street types | 15 | 100 | street |
-| Company endings | 15 | 100 | company |
-| Industry and department words | 40 | 300 | company, job title, department |
-| Product adjectives, materials, nouns | 140 | 1,000 | product name, SKU prefix, category |
-| Job seniority and role words | 33 | 200 | job title |
-| Lorem words | 200 | 1,400 | sentences, titles, descriptions, slugs, tags, file names |
-| US states and abbreviations | 50 | 600 | state, address |
-| Countries, ISO 3166 names, alpha-2 and alpha-3 | 250 | 3,500 | country, country code, phone prefix |
-| Currencies, ISO 4217 | 180 | 3,000 | currency, money |
-| Templates for phone, postal code, address, email | 30 | 300 | phone, postal code, address, email |
-| Tokens for name guessing | 300 | 2,500 | picking a pattern |
+| List | Items | Estimated bytes | Measured bytes | Used for |
+|---|---|---|---|---|
+| First names, 100 female and 100 male | 200 | 1,400 | 2,808 | person, email, username, company, street |
+| Last names | 200 | 1,600 | 2,804 | person, city root, street, company, email, domain |
+| Place words: trees, colors, landforms | 60 | 400 | 368 | city root, street, company, product color |
+| Place suffixes, prefixes and second words | 52 | 300 | 298 | city |
+| Real cities, with their states | 50 | 500 | 633 | one city draw in five |
+| Street types, with their abbreviations | 15 | 100 | 155 | street |
+| Company endings | 15 | 100 | | company |
+| Industry and department words | 40 | 300 | | company, job title, department |
+| Product adjectives, materials, nouns | 140 | 1,000 | | product name, SKU prefix, category |
+| Job seniority and role words | 33 | 200 | | job title |
+| Lorem words | 200 | 1,400 | | sentences, titles, descriptions, slugs, tags, file names |
+| US states and abbreviations | 50 | 600 | | state, address |
+| Countries, ISO 3166 names, alpha-2 and alpha-3 | 250 | 3,500 | | country, country code, phone prefix |
+| Currencies, ISO 4217 | 180 | 3,000 | | currency, money |
+| Templates for phone, postal code, address, email | 30 | 300 | | phone, postal code, address, email |
+| Tokens for name guessing | 300 | 2,500 | | picking a pattern |
 
 That is about 17 KB before ISO time zones, MIME types and file extensions, which bring it toward 30 KB. The owner's budget is 50 KB.
 
@@ -864,9 +864,22 @@ The data language is the culture that `[Culture]` sets (see [Run a test under a 
 
 Each language is one Brotli blob, compiled into its assembly as a `ReadOnlySpan<byte>` property. The first draw from the language expands the whole blob into a static field. Measured on 29 KB of sample lists: one blob compressed to 13.8 KB, 15 separate datasets to 14.8 KB in total, and expanding the blob took about 420 microseconds. Splitting costs 7% and gains nothing at this size, so there is one blob for each language. The text of each list stays in the repository, one file per dataset, so a reviewer reads a change as text. A build step writes the blob.
 
+The English lists are in `src/VerificationGlue.Data/en/`, one file for each dataset. Each file has one entry per line, plainest entry first. An entry is a value and its other fields, separated by tabs, such as `New York` and `NY`. In a weighted list the last field is the weight. Before each framework's compile, `eng/DataBlob` reads the files and writes `EnglishData.Blob.g.cs` into `obj`. That file holds the blob as `Blob`, a `ReadOnlySpan<byte>` property, and its length as `BlobLength`. The build fails on an empty line, an empty field, a field that starts or ends with a space, a line with a different number of fields from the first line, or a value that an earlier line already holds. The first read of any list of `EnglishData` expands the blob into a static field, and every list and every `EnglishData` share it.
+
+Measured on 2026-12-10, the nine lists that ship are 7,066 bytes in 577 lines. The blob's text, with the names of the lists and the separators, is 7,198 bytes, and Brotli at quality 11 compresses it to 3,565 bytes, 50% of the text. Each build prints the two sizes, and the comment at the top of `EnglishData.Blob.g.cs` repeats them.
+
 ### Sources and licences
 
 The design names the source of each list before it ships. US Census surnames and Social Security baby names are in the public domain. faker-js locale data is MIT-licensed and can be copied with its notice. SimpleFixture's lists belong to the owner.
+
+| File | Source | Licence |
+|---|---|---|
+| `first-names-female.txt`, `first-names-male.txt` | Social Security Administration, national baby name data, `https://www.ssa.gov/oact/babynames/names.zip`. The 100 names of each sex with the most births from 1940 to 2005, the years of birth of adults aged 21 to 86 in 2026. The weight is the number of births over those years. | Public domain, a work of the US government |
+| `last-names.txt` | US Census Bureau, [Frequently Occurring Surnames from the 2010 Census](https://www2.census.gov/topics/genealogy/2010surnames/names.zip). The 200 surnames with the highest count, in title case. The weight is the count of people. | Public domain, a work of the US government |
+| `real-cities.txt` | US Census Bureau, [Vintage 2023 population estimates for incorporated places](https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/sub-est2023.csv). The 50 places with the largest 2023 estimate, with their state's postal abbreviation, in order of population. Consolidated governments go by their city name, such as `Nashville`. | Public domain, a work of the US government |
+| `street-types.txt` | USPS Publication 28, *Postal Addressing Standards*, appendix C1, for each type's standard abbreviation, in title case. | Public domain, a work of the US government |
+| `place-suffixes.txt` | The owner's list in [Small lists that combine](#small-lists-that-combine). | MIT, with the repository |
+| `place-words.txt`, `place-prefixes.txt`, `place-second-words.txt` | Written for this project. | MIT, with the repository |
 
 ## Loading across assemblies
 

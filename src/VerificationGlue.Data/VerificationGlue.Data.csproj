@@ -13,4 +13,43 @@
     <InternalsVisibleTo Include="VerificationGlue.Data.Specs" />
     <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
   </ItemGroup>
+
+  <!--
+    The English lists in en/*.txt are compiled into the assembly as one Brotli blob. eng/DataBlob writes it into
+    obj before each framework's compile, and the blob is not in the repository.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../../eng/DataBlob/DataBlob.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" OutputItemType="DataBlobTool"
+                      SetTargetFramework="TargetFramework=net10.0" SkipGetTargetFrameworkProperties="true" />
+    <EnglishList Include="en/*.txt" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <_DataBlobHost>$(DOTNET_HOST_PATH)</_DataBlobHost>
+    <_DataBlobHost Condition="'$(_DataBlobHost)' == ''">dotnet</_DataBlobHost>
+  </PropertyGroup>
+
+  <!-- Deleting or renaming a list changes no input's timestamp, so the list of names is an input too. -->
+  <Target Name="_WriteEnglishListNames">
+    <PropertyGroup>
+      <_EnglishBlobFile>$(IntermediateOutputPath)EnglishData.Blob.g.cs</_EnglishBlobFile>
+      <_EnglishListNames>$(IntermediateOutputPath)EnglishData.lists.txt</_EnglishListNames>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(_EnglishListNames)" Lines="@(EnglishList->'%(Filename)%(Extension)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="WriteEnglishBlob"
+          DependsOnTargets="ResolveProjectReferences;_WriteEnglishListNames"
+          Inputs="@(EnglishList);@(DataBlobTool);$(_EnglishListNames);$(MSBuildProjectFullPath)"
+          Outputs="$(_EnglishBlobFile)">
+    <Exec Command="&quot;$(_DataBlobHost)&quot; &quot;@(DataBlobTool)&quot; &quot;$(_EnglishBlobFile)&quot; VerificationGlue.Data EnglishData @(EnglishList->'&quot;%(FullPath)&quot;', ' ')" />
+    <Touch Files="$(_EnglishBlobFile)" />
+  </Target>
+
+  <Target Name="AddEnglishBlob" BeforeTargets="BeforeCompile" DependsOnTargets="WriteEnglishBlob">
+    <ItemGroup>
+      <Compile Include="$(_EnglishBlobFile)" />
+      <FileWrites Include="$(_EnglishBlobFile);$(_EnglishListNames)" />
+    </ItemGroup>
+  </Target>
 </Project>
