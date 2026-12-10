@@ -236,6 +236,46 @@ public class FluentValidationSpecs
     }
 
     [VerifyTest]
+    public void Comparisons_join_the_range_read_before_and_keep_the_tighter_bound_on_each_side()
+    {
+        var (harness, run) = Run("""
+            namespace Shop;
+
+            public class Booking
+            {
+                [System.ComponentModel.DataAnnotations.Range(5, 10)] public int Guests { get; set; }
+                public int Nights { get; set; }
+                public int Rooms { get; set; }
+                public decimal Deposit { get; set; }
+                public int Floor { get; set; }
+                public int Wing { get; set; }
+            }
+
+            public class BookingValidator : AbstractValidator<Booking>
+            {
+                public BookingValidator()
+                {
+                    RuleFor(x => x.Guests).GreaterThan(0).LessThanOrEqualTo(100);
+                    RuleFor(x => x.Nights).GreaterThan(10).GreaterThanOrEqualTo(0);
+                    RuleFor(x => x.Rooms).InclusiveBetween(10, 20).InclusiveBetween(1, 100);
+                    RuleFor(x => x.Deposit).LessThan(50m).LessThanOrEqualTo(500m).GreaterThanOrEqualTo(0m);
+                    RuleFor(x => x.Floor).GreaterThan(3).GreaterThanOrEqualTo(3).LessThanOrEqualTo(9).LessThan(9);
+                    RuleFor(x => x.Wing).GreaterThanOrEqualTo(1);
+                    RuleFor(x => x.Wing).GreaterThan(1);
+                }
+            }
+
+            public static class Calls
+            {
+                public static Booking Make() => Generate.A<Booking>();
+            }
+            """);
+
+        Snapshot.Match(typeof(FluentValidationSpecs), nameof(Comparisons_join_the_range_read_before_and_keep_the_tighter_bound_on_each_side), DeclaredRuleSpecs.Plans(run));
+        Assert.Empty(Errors(harness));
+    }
+
+    [VerifyTest]
     public void A_compilation_without_FluentValidation_reads_no_validator()
     {
         var harness = new GeneratorDriverHarness(

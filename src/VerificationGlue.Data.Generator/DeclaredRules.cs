@@ -67,6 +67,7 @@ internal sealed class MemberFacts
     private int? _maxLength;
     private (int? Min, int? Max)? _itemCount;
     private (RuleConstant? Min, RuleConstant? Max, bool ExclusiveMin, bool ExclusiveMax)? _range;
+    private (string? Min, string? Max) _rangeFrom;
     private List<RuleConstant>? _allowed;
     private readonly List<RuleConstant> _denied = [];
 
@@ -486,22 +487,22 @@ internal sealed class MemberFacts
                 Add("MaxLength", call.From, $"{_member} has at most {Text(maxLength)} characters", Text(maxLength));
                 break;
             case "InclusiveBetween" when number && arguments.Length == 2:
-                Range(arguments[0], arguments[1], false, false, call.From, merge: true);
+                Range(arguments[0], arguments[1], false, false, call.From);
                 break;
             case "ExclusiveBetween" when number && arguments.Length == 2:
-                Range(arguments[0], arguments[1], true, true, call.From, merge: true);
+                Range(arguments[0], arguments[1], true, true, call.From);
                 break;
             case "GreaterThan" when number && arguments.Length == 1:
-                Range(arguments[0], null, true, false, call.From, merge: true);
+                Range(arguments[0], null, true, false, call.From);
                 break;
             case "GreaterThanOrEqualTo" when number && arguments.Length == 1:
-                Range(arguments[0], null, false, false, call.From, merge: true);
+                Range(arguments[0], null, false, false, call.From);
                 break;
             case "LessThan" when number && arguments.Length == 1:
-                Range(null, arguments[0], false, true, call.From, merge: true);
+                Range(null, arguments[0], false, true, call.From);
                 break;
             case "LessThanOrEqualTo" when number && arguments.Length == 1:
-                Range(null, arguments[0], false, false, call.From, merge: true);
+                Range(null, arguments[0], false, false, call.From);
                 break;
             case "EmailAddress" when text:
                 Pick("email", "EmailAddress", call.From, $"{_member} is an email address");
@@ -652,20 +653,68 @@ internal sealed class MemberFacts
     }
 
     /// <summary>
-    /// A range of the member. With <paramref name="merge"/>, a bound left out keeps the bound of the range read before,
-    /// so <c>GreaterThan(0)</c> and <c>LessThan(100)</c> give one range.
+    /// A range of the member, joined with the range read before: each side keeps the tighter bound, and an exclusive
+    /// bound wins a tie. So <c>GreaterThan(0)</c> and <c>LessThan(100)</c> give one range, and <c>[Range(5, 10)]</c>
+    /// with <c>GreaterThan(0)</c> stays 5 to 10.
     /// </summary>
-    private void Range(RuleConstant? min, RuleConstant? max, bool exclusiveMin, bool exclusiveMax, string from, bool merge = false)
+    private void Range(RuleConstant? min, RuleConstant? max, bool exclusiveMin, bool exclusiveMax, string from)
     {
         if (min?.Value is null && max?.Value is null)
         {
             return;
         }
 
-        _range = merge && _range is { } before
-            ? (min?.Value is null ? before.Min : min, max?.Value is null ? before.Max : max,
-                min?.Value is null ? before.ExclusiveMin : exclusiveMin, max?.Value is null ? before.ExclusiveMax : exclusiveMax)
-            : (min, max, exclusiveMin, exclusiveMax);
+        if (_range is { } before)
+        {
+            var (low, lowExclusive, keepsLow) = Tighter(before.Min, before.ExclusiveMin, min, exclusiveMin, higher: true);
+            var (high, highExclusive, keepsHigh) = Tighter(before.Max, before.ExclusiveMax, max, exclusiveMax, higher: false);
+            _range = (low, high, lowExclusive, highExclusive);
+            _rangeFrom = (keepsLow ? _rangeFrom.Min : from, keepsHigh ? _rangeFrom.Max : from);
+        }
+        else
+        {
+            _range = (min, max, exclusiveMin, exclusiveMax);
+            _rangeFrom = (min?.Value is null ? null : from, max?.Value is null ? null : from);
+        }
+
+        RangeRule(min, max, exclusiveMin, exclusiveMax, from);
+    }
+
+    /// <summary>
+    /// The tighter of two bounds of one side of a range: the higher minimum when <paramref name="higher"/>, else the
+    /// lower maximum, and the exclusive one of two equal bounds. A bound left out keeps the bound read before, and a
+    /// bound that is not a number, such as a date, replaces it. <c>Before</c> is true when the bound read before is kept.
+    /// </summary>
+    private static (RuleConstant? Bound, bool Exclusive, bool Before) Tighter(RuleConstant? before, bool beforeExclusive, RuleConstant? bound, bool exclusive, bool higher)
+    {
+        if (bound?.Value is null)
+        {
+            return (before, beforeExclusive, true);
+        }
+
+        if (Number(bound) is not { } value || Number(before) is not { } earlier)
+        {
+            return (bound, exclusive, false);
+        }
+
+        var keeps = value == earlier ? beforeExclusive && !exclusive : higher != value > earlier;
+        return keeps ? (before, beforeExclusive, true) : (bound, exclusive, false);
+    }
+
+    /// <summary>
+    /// What gives the bounds of the range that the draw uses, as a reason says it, such as <c>attribute [Range]</c> or
+    /// <c>OrderValidator.GreaterThan and OrderValidator.LessThan</c>, or null when there is no range.
+    /// </summary>
+    public string? RangeSource()
+    {
+        var sources = new[] { _rangeFrom.Min, _rangeFrom.Max }.OfType<string>().Distinct()
+            .Select(from => from.StartsWith("[", StringComparison.Ordinal) ? "attribute " + from : from)
+            .ToList();
+        return sources.Count == 0 ? null : string.Join(" and ", sources);
+    }
+
+    private void RangeRule(RuleConstant? min, RuleConstant? max, bool exclusiveMin, bool exclusiveMax, string from)
+    {
         var low = min?.Value is { } a ? Invariant(a) : null;
         var high = max?.Value is { } b ? Invariant(b) : null;
         var text = low is not null && high is not null && !exclusiveMin && !exclusiveMax

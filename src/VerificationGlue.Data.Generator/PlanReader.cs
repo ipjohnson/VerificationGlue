@@ -635,7 +635,6 @@ internal sealed class PlanReader
         }
         else
         {
-            var rangeRule = facts.Rules.LastOrDefault(each => each.Rule == "Range");
             var input = new GuessInput(
                 naming?.Name ?? "",
                 naming?.JsonName,
@@ -645,7 +644,7 @@ internal sealed class PlanReader
                 facts.Picks,
                 length,
                 facts.Range(),
-                rangeRule is null ? "attribute [Range]" : Source(rangeRule),
+                facts.RangeSource() ?? "attribute [Range]",
                 facts.Multiple,
                 facts.Extensions);
             drawn = PatternGuesser.Guess(shape with { Target = method }, input);

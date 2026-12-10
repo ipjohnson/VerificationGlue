@@ -1,0 +1,33 @@
+Plans<global::Shop.Booking>.Instance = Shop_Booking_Plan.Instance;
+
+// Member   Pattern  Reason
+// Guests   range    attribute [Range] 5 to 10
+// Nights   range    BookingValidator.GreaterThan 11 to 1000010
+// Rooms    range    BookingValidator.InclusiveBetween 10 to 20
+// Deposit  range    BookingValidator.GreaterThanOrEqualTo and BookingValidator.LessThan 0 to 49.99
+// Floor    range    BookingValidator.GreaterThan and BookingValidator.LessThan 4 to 8
+// Wing     range    BookingValidator.GreaterThan 2 to 1000001
+// From                                   Kind      Rule
+// [Range]                                declared  Guests is 5 to 10
+// BookingValidator.GreaterThan           declared  Guests is greater than 0
+// BookingValidator.LessThanOrEqualTo     declared  Guests is at most 100
+// BookingValidator.GreaterThan           declared  Nights is greater than 10
+// BookingValidator.GreaterThanOrEqualTo  declared  Nights is at least 0
+// BookingValidator.InclusiveBetween      declared  Rooms is 10 to 20
+// BookingValidator.InclusiveBetween      declared  Rooms is 1 to 100
+// BookingValidator.LessThan              declared  Deposit is less than 50
+// BookingValidator.LessThanOrEqualTo     declared  Deposit is at most 500
+// BookingValidator.GreaterThanOrEqualTo  declared  Deposit is at least 0
+// BookingValidator.GreaterThan           declared  Floor is greater than 3
+// BookingValidator.GreaterThanOrEqualTo  declared  Floor is at least 3
+// BookingValidator.LessThanOrEqualTo     declared  Floor is at most 9
+// BookingValidator.LessThan              declared  Floor is less than 9
+// BookingValidator.GreaterThanOrEqualTo  declared  Wing is at least 1
+// BookingValidator.GreaterThan           declared  Wing is greater than 1
+file sealed class Shop_Booking_Plan : GeneratePlan<global::Shop.Booking>
+instance.Guests = Values.Int_Int32(context.ForMember(Member_Guests, instance), 5, 10);
+instance.Nights = Values.Int_Int32(context.ForMember(Member_Nights, instance), 11, 1000010);
+instance.Rooms = Values.Int_Int32(context.ForMember(Member_Rooms, instance), 10, 20);
+instance.Deposit = Values.Real_Decimal(context.ForMember(Member_Deposit, instance), 0m, 49.99m, 2);
+instance.Floor = Values.Int_Int32(context.ForMember(Member_Floor, instance), 4, 8);
+instance.Wing = Values.Int_Int32(context.ForMember(Member_Wing, instance), 2, 1000001);

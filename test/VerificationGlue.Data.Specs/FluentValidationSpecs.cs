@@ -149,6 +149,27 @@ namespace VerificationGlue.Data.Specs.Fluent
         }
     }
 
+    public class Booking
+    {
+        [System.ComponentModel.DataAnnotations.Range(5, 10)] public int Guests { get; set; }
+        public int Nights { get; set; }
+        public int Rooms { get; set; }
+        public decimal Deposit { get; set; }
+        public int Floor { get; set; }
+    }
+
+    public class BookingValidator : AbstractValidator<Booking>
+    {
+        public BookingValidator()
+        {
+            RuleFor(x => x.Guests).GreaterThan(0).LessThanOrEqualTo(100);
+            RuleFor(x => x.Nights).GreaterThan(10).GreaterThanOrEqualTo(0);
+            RuleFor(x => x.Rooms).InclusiveBetween(10, 20).InclusiveBetween(1, 100);
+            RuleFor(x => x.Deposit).LessThan(50m).LessThanOrEqualTo(500m).GreaterThanOrEqualTo(0m);
+            RuleFor(x => x.Floor).GreaterThan(3).GreaterThanOrEqualTo(3).LessThanOrEqualTo(9).LessThan(9);
+        }
+    }
+
     /// <summary>
     /// Item 2 of "Facts from the user's code" in docs/design/generated-data.md, run on the JIT. Each spec makes many
     /// values from one seed and validates each one with the FluentValidation validator whose rules the generator read.
@@ -197,6 +218,23 @@ namespace VerificationGlue.Data.Specs.Fluent
             });
             Assert.Contains(signups, signup => signup.Status == Status.Shipped);
             Assert.Contains(signups, signup => signup.Seats == Limits.Seats);
+        }
+
+        [VerifyTest]
+        public void A_value_passes_both_of_two_ranges_on_one_member_whichever_is_read_first()
+        {
+            using var scope = Generate.Scope(24);
+            var validator = new BookingValidator();
+
+            var bookings = Generate.Many<Booking>(Runs);
+
+            Assert.All(bookings, booking =>
+            {
+                var errors = validator.Validate(booking).Errors;
+                Assert.True(errors.Count == 0, string.Join("; ", errors.Select(error => $"{error.PropertyName}: {error.ErrorMessage}")));
+                Assert.True(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(
+                    booking, new System.ComponentModel.DataAnnotations.ValidationContext(booking), null, validateAllProperties: true));
+            });
         }
     }
 }

@@ -17,9 +17,9 @@ instance.City = Values.Fitted(context.ForMember(Member_City, instance), static f
 // Card      card-number     SignupValidator.CreditCard
 // Sku       sku             token "sku"
 // Age       age             token "age", inside SignupValidator.InclusiveBetween 18 to 65
-// Seats     range           SignupValidator.LessThanOrEqualTo 1 to 8
+// Seats     range           SignupValidator.GreaterThan and SignupValidator.LessThanOrEqualTo 1 to 8
 // Price     money           token "price", inside SignupValidator.ExclusiveBetween 0.01 to 99.99
-// Weight    range           SignupValidator.LessThan 0.5 to 9.99
+// Weight    range           SignupValidator.GreaterThanOrEqualTo and SignupValidator.LessThan 0.5 to 9.99
 // Count     count           token "count"
 // Accepted  bool            type bool
 // Status    enum            type Shop.Status
