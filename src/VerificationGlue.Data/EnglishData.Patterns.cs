@@ -1,0 +1,292 @@
+using System;
+using System.Globalization;
+using System.Text;
+
+namespace VerificationGlue.Data;
+
+public partial class EnglishData
+{
+    private static readonly string[] s_usernameFormats = ["{first}.{last}", "{first}.{l}##", "{f}{last}", "{first}_{last}##", "{first}{last}##"];
+
+    /// <summary>
+    /// A first name and a last name, such as <c>Mary Smith</c>: a draw from <see cref="FirstNames"/>, then one from
+    /// <see cref="LastNames"/>.
+    /// </summary>
+    public virtual string FullName(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var first = FirstNames.Pick(source);
+        return first + " " + LastNames.Pick(source);
+    }
+
+    /// <summary>
+    /// A city. The first draw makes one city in five a real one from <see cref="RealCities"/>. The others are made
+    /// from a root, a last name or a place word, in one of three forms: the root joined to a suffix, such as
+    /// <c>Smithton</c>, the same with a word from <see cref="PlacePrefixes"/> before it, such as <c>North Oakbury</c>,
+    /// or the root and a word from <see cref="PlaceSecondWords"/>, such as <c>Harrison Falls</c>. A draw of 0 at
+    /// each step gives <c>Smithton</c>.
+    /// </summary>
+    public virtual string City(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Int(0, 4) == 4)
+        {
+            return RealCities.Pick(source);
+        }
+
+        var form = source.Int(0, 5);
+        var root = source.Bool() ? PlaceWords.Pick(source) : LastNames.Pick(source);
+        return form switch
+        {
+            <= 3 => JoinPlace(root, PlaceSuffixes.Pick(source)),
+            4 => PlacePrefixes.Pick(source) + " " + JoinPlace(root, PlaceSuffixes.Pick(source)),
+            _ => root + " " + PlaceSecondWords.Pick(source),
+        };
+    }
+
+    /// <summary>
+    /// The first line of a street address from one of <see cref="StreetAddressFormats"/>, such as
+    /// <c>4127 Ashford Lane</c>. The format is drawn first, then each part in the order the format names it. The
+    /// house number is from 1 to 9999, the name is a last name, a first name or a place word, and the ordinal is
+    /// from <c>1st</c> to <c>99th</c>. A draw of 0 at each step gives <c>1 Smith Street</c>.
+    /// </summary>
+    public virtual string Street(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return FillFormat(StreetAddressFormats.Pick(source), source, part => part switch
+        {
+            "number" => source.Int(1, 9999).ToString(CultureInfo.InvariantCulture),
+            "name" => source.Int(0, 2) switch
+            {
+                0 => LastNames.Pick(source),
+                1 => FirstNames.Pick(source),
+                _ => PlaceWords.Pick(source),
+            },
+            "ordinal" => Ordinal(source.Int(1, 99)),
+            "type" => StreetTypes.Pick(source),
+            "abbreviation" => StreetTypes.Field(StreetTypes.PickIndex(source), 1),
+            _ => null,
+        });
+    }
+
+    /// <summary>The second line of a street address from one of <see cref="SecondaryAddressFormats"/>, such as <c>Apt 214</c>.</summary>
+    public virtual string SecondaryAddress(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Template(SecondaryAddressFormats.Pick(source)).Fill(source);
+    }
+
+    /// <summary>A postal code from one of <see cref="PostalCodeFormats"/>, such as <c>43215</c>.</summary>
+    public virtual string PostalCode(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Template(PostalCodeFormats.Pick(source)).Fill(source);
+    }
+
+    /// <summary>
+    /// A company in one of three forms, drawn first: a last name and one of <see cref="CompanyEndings"/>, such as
+    /// <c>Smith Inc</c>, two last names, such as <c>Harrison &amp; Okafor</c>, or a place word and one of
+    /// <see cref="Industries"/>, such as <c>Oak Logistics</c>.
+    /// </summary>
+    public virtual string Company(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        switch (source.Int(0, 2))
+        {
+            case 0:
+                var name = LastNames.Pick(source);
+                return name + " " + CompanyEndings.Pick(source);
+            case 1:
+                var first = LastNames.Pick(source);
+                return first + " & " + LastNames.Pick(source);
+            default:
+                var word = PlaceWords.Pick(source);
+                return word + " " + Industries.Pick(source);
+        }
+    }
+
+    /// <summary>
+    /// A product name of an adjective, a material and a noun, each its own draw, such as
+    /// <c>Ergonomic Steel Kettle</c>.
+    /// </summary>
+    public virtual string ProductName(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var adjective = ProductAdjectives.Pick(source);
+        var material = ProductMaterials.Pick(source);
+        return adjective + " " + material + " " + ProductNouns.Pick(source);
+    }
+
+    /// <summary>
+    /// A stock keeping unit, such as <c>KE-58213</c>: the first two letters of a drawn product noun in upper case, a
+    /// hyphen and five digits.
+    /// </summary>
+    public virtual string Sku(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var noun = ProductNouns.Pick(source);
+        return noun[..Math.Min(2, noun.Length)].ToUpperInvariant() + new Template("-#####").Fill(source);
+    }
+
+    /// <summary>
+    /// A job title of a seniority, an area from <see cref="Departments"/> and a role, each its own draw, such as
+    /// <c>Senior Data Analyst</c>.
+    /// </summary>
+    public virtual string JobTitle(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var seniority = JobSeniorities.Pick(source);
+        var area = Departments.Pick(source);
+        return seniority + " " + area + " " + JobRoles.Pick(source);
+    }
+
+    /// <summary>An email built from a drawn first and last name, as the other overload builds it, such as <c>mary.smith@example.com</c>.</summary>
+    public string Email(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var first = FirstNames.Pick(source);
+        return Email(source, first, LastNames.Pick(source));
+    }
+
+    /// <summary>
+    /// An email built from <paramref name="first"/> and <paramref name="last"/> in lower case at one of
+    /// <see cref="EmailDomains"/>, which are reserved for examples, such as <c>ava.harrison@example.com</c>. The
+    /// format is drawn from <see cref="EmailFormats"/> first, then each part in the order the format names it.
+    /// Characters other than the letters a to z and the digits are left out of each name.
+    /// </summary>
+    public virtual string Email(GenerateSource source, string first, string last)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(last);
+        return FillFormat(EmailFormats.Pick(source), source, part => part == "domain" ? EmailDomains.Pick(source) : NamePart(part, first, last));
+    }
+
+    /// <summary>
+    /// A phone number from one of <see cref="PhoneFormats"/>, such as <c>(614) 555-0148</c>, in the range 555-0100
+    /// to 555-0199 that North American numbering reserves for fiction. The format is drawn first, then each digit.
+    /// </summary>
+    public virtual string PhoneNumber(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Template(PhoneFormats.Pick(source)).Fill(source);
+    }
+
+    /// <summary>A username built from a drawn first and last name, as the other overload builds it.</summary>
+    public string Username(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var first = FirstNames.Pick(source);
+        return Username(source, first, LastNames.Pick(source));
+    }
+
+    /// <summary>
+    /// A username built from <paramref name="first"/> and <paramref name="last"/> in lower case, such as
+    /// <c>mary.s42</c>. The format is drawn first, then its digits. Characters other than the letters a to z and the
+    /// digits are left out of each name.
+    /// </summary>
+    public virtual string Username(GenerateSource source, string first, string last)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(last);
+        return FillFormat(source.Pick(s_usernameFormats), source, part => NamePart(part, first, last));
+    }
+
+    /// <summary>
+    /// A city made of <paramref name="root"/> and <paramref name="suffix"/> in lower case, such as <c>Smithton</c>.
+    /// When the root ends in two of the letter that starts the suffix, one is dropped, so <c>Hill</c> and <c>ley</c>
+    /// give <c>Hilley</c>.
+    /// </summary>
+    public virtual string JoinPlace(string root, string suffix)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(suffix);
+        var lower = suffix.ToLowerInvariant();
+        if (root.Length >= 2 && lower.Length > 0
+            && char.ToLowerInvariant(root[^1]) == lower[0]
+            && char.ToLowerInvariant(root[^2]) == lower[0])
+        {
+            return root + lower[1..];
+        }
+
+        return root + lower;
+    }
+
+    /// <summary>
+    /// <paramref name="format"/> with each part in braces replaced by <paramref name="part"/>, each <c>#</c> by a digit
+    /// and each <c>?</c> by an upper-case letter, drawn from left to right.
+    /// </summary>
+    /// <exception cref="FormatException">The format names a part that <paramref name="part"/> does not fill, or a brace is not closed.</exception>
+    internal static string FillFormat(string format, GenerateSource source, Func<string, string?> part)
+    {
+        var text = new StringBuilder(format.Length + 16);
+        for (var i = 0; i < format.Length; i++)
+        {
+            switch (format[i])
+            {
+                case '{':
+                    var end = format.IndexOf('}', i + 1);
+                    if (end < 0)
+                    {
+                        throw new FormatException($"The format '{format}' has a '{{' with no '}}'.");
+                    }
+
+                    var name = format[(i + 1)..end];
+                    text.Append(part(name) ?? throw new FormatException($"The format '{format}' names the part '{name}', which this value does not have."));
+                    i = end;
+                    break;
+                case '#':
+                    text.Append((char)('0' + source.Int(0, 9)));
+                    break;
+                case '?':
+                    text.Append((char)('A' + source.Int(0, 25)));
+                    break;
+                default:
+                    text.Append(format[i]);
+                    break;
+            }
+        }
+
+        return text.ToString();
+    }
+
+    private static string? NamePart(string part, string first, string last) => part switch
+    {
+        "first" => LocalName(first),
+        "last" => LocalName(last),
+        "f" => Initial(first),
+        "l" => Initial(last),
+        _ => null,
+    };
+
+    /// <summary><paramref name="name"/> in lower case with only the letters a to z and the digits, or <c>user</c> when none are left.</summary>
+    private static string LocalName(string name)
+    {
+        var text = new StringBuilder(name.Length);
+        foreach (var c in name)
+        {
+            var lower = char.ToLowerInvariant(c);
+            if (lower is >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                text.Append(lower);
+            }
+        }
+
+        return text.Length == 0 ? "user" : text.ToString();
+    }
+
+    private static string Initial(string name) => LocalName(name)[..1];
+
+    private static string Ordinal(int number)
+    {
+        var ending = (number % 100) is 11 or 12 or 13 ? "th" : (number % 10) switch
+        {
+            1 => "st",
+            2 => "nd",
+            3 => "rd",
+            _ => "th",
+        };
+        return number.ToString(CultureInfo.InvariantCulture) + ending;
+    }
+}

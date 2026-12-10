@@ -126,14 +126,6 @@ public partial class EnglishData
     /// </summary>
     public virtual Dataset NameTokens => Lists.NameTokens;
 
-    /// <summary>A city made of <paramref name="root"/> and <paramref name="suffix"/>, such as <c>Smithton</c>.</summary>
-    public virtual string JoinPlace(string root, string suffix)
-    {
-        ArgumentNullException.ThrowIfNull(root);
-        ArgumentNullException.ThrowIfNull(suffix);
-        return root + suffix.ToLowerInvariant();
-    }
-
     /// <summary>The text of each list in the blob, by the name of its file without the extension.</summary>
     internal static IReadOnlyDictionary<string, string> ExpandBlob()
     {

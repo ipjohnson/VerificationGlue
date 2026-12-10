@@ -7,7 +7,19 @@ static VerificationGlue.Data.CharSet.LettersAndDigits.get -> VerificationGlue.Da
 static VerificationGlue.Data.CharSet.Lowercase.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.PrintableAscii.get -> VerificationGlue.Data.CharSet!
 static VerificationGlue.Data.CharSet.Uppercase.get -> VerificationGlue.Data.CharSet!
+static VerificationGlue.Data.Computed.CardNumber(VerificationGlue.Data.GenerateSource! source) -> string!
+static VerificationGlue.Data.Computed.DocumentationIPv4(VerificationGlue.Data.GenerateSource! source) -> System.Net.IPAddress!
+static VerificationGlue.Data.Computed.DocumentationIPv6(VerificationGlue.Data.GenerateSource! source) -> System.Net.IPAddress!
+static VerificationGlue.Data.Computed.Ean13(VerificationGlue.Data.GenerateSource! source) -> string!
+static VerificationGlue.Data.Computed.Iban(VerificationGlue.Data.GenerateSource! source) -> string!
+static VerificationGlue.Data.Computed.Isbn13(VerificationGlue.Data.GenerateSource! source) -> string!
+static VerificationGlue.Data.Computed.Password(VerificationGlue.Data.GenerateSource! source, int length = 12) -> string!
+static VerificationGlue.Data.Computed.UuidV7(VerificationGlue.Data.GenerateSource! source, System.DateTime? reference = null) -> System.Guid
 static VerificationGlue.Data.Dataset.Parse(string! text, bool weighted = false) -> VerificationGlue.Data.Dataset!
+static VerificationGlue.Data.Dates.BirthDate(VerificationGlue.Data.GenerateSource! source, int minAge = 18, int maxAge = 90, System.DateTime? reference = null) -> System.DateTime
+static VerificationGlue.Data.Dates.Future(VerificationGlue.Data.GenerateSource! source, int maxDays = 1825, System.DateTime? reference = null) -> System.DateTime
+static VerificationGlue.Data.Dates.Past(VerificationGlue.Data.GenerateSource! source, int maxDays = 1825, System.DateTime? reference = null) -> System.DateTime
+static VerificationGlue.Data.Dates.Reference.get -> System.DateTime
 static VerificationGlue.Data.Generate.A<T>(string! file = "", int line = 0) -> T
 static VerificationGlue.Data.Generate.CurrentSeed.get -> long
 static VerificationGlue.Data.Generate.Many<T>(int count, string! file = "", int line = 0) -> System.Collections.Generic.List<T>!
@@ -23,6 +35,7 @@ static VerificationGlue.Data.Template.implicit operator VerificationGlue.Data.Te
 VerificationGlue.Data.CharSet
 VerificationGlue.Data.CharSet.Chars.get -> string!
 VerificationGlue.Data.CharSet.CharSet(string! chars) -> void
+VerificationGlue.Data.Computed
 VerificationGlue.Data.Dataset
 VerificationGlue.Data.Dataset.Count.get -> int
 VerificationGlue.Data.Dataset.Dataset(System.Collections.Generic.IReadOnlyList<string!>! values) -> void
@@ -33,13 +46,16 @@ VerificationGlue.Data.Dataset.Pick(VerificationGlue.Data.GenerateSource! source)
 VerificationGlue.Data.Dataset.PickIndex(VerificationGlue.Data.GenerateSource! source) -> int
 VerificationGlue.Data.Dataset.this[int index].get -> string!
 VerificationGlue.Data.Dataset.Weight(int index) -> long
+VerificationGlue.Data.Dates
 VerificationGlue.Data.DoNotGenerateAttribute
 VerificationGlue.Data.DoNotGenerateAttribute.DoNotGenerateAttribute() -> void
 VerificationGlue.Data.DoNotGenerateAttribute<T>
 VerificationGlue.Data.DoNotGenerateAttribute<T>.DoNotGenerateAttribute(string! member) -> void
 VerificationGlue.Data.DoNotGenerateAttribute<T>.Member.get -> string!
 VerificationGlue.Data.EnglishData
+VerificationGlue.Data.EnglishData.Email(VerificationGlue.Data.GenerateSource! source) -> string!
 VerificationGlue.Data.EnglishData.EnglishData() -> void
+VerificationGlue.Data.EnglishData.Username(VerificationGlue.Data.GenerateSource! source) -> string!
 VerificationGlue.Data.Generate
 VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>
 VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>.GenerateAsAttribute() -> void
@@ -98,17 +114,22 @@ VerificationGlue.Data.Template
 VerificationGlue.Data.Template.Fill(VerificationGlue.Data.GenerateSource! source) -> string!
 VerificationGlue.Data.Template.Pattern.get -> string!
 VerificationGlue.Data.Template.Template(string! pattern) -> void
+virtual VerificationGlue.Data.EnglishData.City(VerificationGlue.Data.GenerateSource! source) -> string!
+virtual VerificationGlue.Data.EnglishData.Company(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.CompanyEndings.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.Countries.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.Currencies.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.Departments.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.Email(VerificationGlue.Data.GenerateSource! source, string! first, string! last) -> string!
 virtual VerificationGlue.Data.EnglishData.EmailDomains.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.EmailFormats.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.FemaleFirstNames.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.FirstNames.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.FullName(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.Industries.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.JobRoles.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.JobSeniorities.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.JobTitle(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.JoinPlace(string! root, string! suffix) -> string!
 virtual VerificationGlue.Data.EnglishData.LastNames.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.LoremWords.get -> VerificationGlue.Data.Dataset!
@@ -116,17 +137,24 @@ virtual VerificationGlue.Data.EnglishData.MaleFirstNames.get -> VerificationGlue
 virtual VerificationGlue.Data.EnglishData.NameTokens.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.Phone.get -> VerificationGlue.Data.Template!
 virtual VerificationGlue.Data.EnglishData.PhoneFormats.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.PhoneNumber(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.PlacePrefixes.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.PlaceSecondWords.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.PlaceSuffixes.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.PlaceWords.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.PostalCode(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.PostalCodeFormats.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.ProductAdjectives.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.ProductMaterials.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.ProductName(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.ProductNouns.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.RealCities.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.SecondaryAddress(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.SecondaryAddressFormats.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.Sku(VerificationGlue.Data.GenerateSource! source) -> string!
+virtual VerificationGlue.Data.EnglishData.Street(VerificationGlue.Data.GenerateSource! source) -> string!
 virtual VerificationGlue.Data.EnglishData.StreetAddressFormats.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.StreetTypes.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.Username(VerificationGlue.Data.GenerateSource! source, string! first, string! last) -> string!
 virtual VerificationGlue.Data.EnglishData.UsStates.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.GeneratePlan<T>.Populate(T instance, VerificationGlue.Data.GenerateContext! context) -> void

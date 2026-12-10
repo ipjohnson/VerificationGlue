@@ -825,10 +825,14 @@ English city suffixes, from the owner's list:
 
 A combined value is several draws, one for each part. Goal 2 reduces each draw toward 0, so each list starts with its plainest entry. A reduced city reads `Smithton`.
 
+`EnglishData` has a method for each combination: `FullName`, `City`, `Street`, `SecondaryAddress`, `PostalCode`, `Company`, `ProductName`, `Sku`, `JobTitle`, `Email`, `Username` and `PhoneNumber`. Each takes a `GenerateSource` and is virtual, so a language pack can change how the parts join. The first draw of `City` is from 0 to 4, and a 4 gives one of the real cities, so one city draw in five is real and a reduced city is made. `JoinPlace` writes the suffix in lower case and drops one letter when the root ends in two of the letter that starts the suffix, so `Hill` and `ley` give `Hilley`. A street, an email and a username fill a format by drawing each part in the order the format names it.
+
 ### Values that need no list
 
 - **Computed values with a checksum.** Card numbers with a Luhn digit, IBANs with check digits for each country, ISBN-13, EAN-13, version 7 UUIDs, hex tokens, versions, MAC addresses, latitude and longitude.
 - **Ranges reserved so they reach no real person or system.** `example.com`, `example.org`, `example.net` and `.test` domains. North American phone numbers 555-0100 to 555-0199. IP ranges 192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32, reserved for documentation. Test card prefixes such as 4111. These pass format checks, so the default profile is valid and safe at once.
+
+`Computed` holds the values of both kinds that need no list. `CardNumber` starts with the first six digits of the test number that Visa, Mastercard, American Express or Discover publishes. `Iban` draws Germany, the United Kingdom, the Netherlands, Austria or Switzerland, whose account numbers carry no national check digit. `Isbn13` starts with 978. `Ean13` starts with 2, which GS1 keeps for numbers used inside one company. `UuidV7` takes its time from up to a year before the reference date. `Dates.Past`, `Dates.Future` and `Dates.BirthDate` give dates relative to the reference date of [What else must hold still](#what-else-must-hold-still).
 
 The runtime's `CultureInfo`, `RegionInfo` and `TimeZoneInfo` are not used as data. Their contents depend on the operating system and ICU, and they fail under `InvariantGlobalization`. A seed must give the same data on every machine, so the country, currency and time zone lists ship in the package.
 
@@ -842,7 +846,7 @@ public class EnglishData                    // in VerificationGlue.Data
     public virtual Dataset FirstNames => ...;
     public virtual Dataset PlaceSuffixes => ...;
     public virtual Template Phone => "(###) 555-01##";
-    public virtual string JoinPlace(string root, string suffix) => root + suffix.ToLowerInvariant();
+    public virtual string JoinPlace(string root, string suffix) => ...;     // Smithton, Hilley
 }
 
 public class GermanData : EnglishData       // in VerificationGlue.Data.Locale.De
@@ -1180,7 +1184,7 @@ Projects that generate data from facts read first, worth reading before each ste
 6. **Null on a non-nullable member as a rule.** Recommended: no, unless `[Required]` or a validator says so.
 7. **The analyzer for constants in the code under test.** It is the strongest fact of [Facts from the user's code](#facts-from-the-users-code) and the only one that needs a package in the product project. Recommended: a later, opt-in step.
 8. **The defaults.** 1 to 5 items in a collection, a nullable member null one time in ten, `AutoWire` for back references, and one real city in five draws.
-9. **The reference date** when a test has no fake clock.
+9. **The reference date** when a test has no fake clock. The code uses 2026-01-01 00:00 UTC, as `Dates.Reference`, until the owner picks another.
 10. **The languages of the first version.** Recommended: English only, with German as the first pack to prove the overrides.
 
 ## Delivery
