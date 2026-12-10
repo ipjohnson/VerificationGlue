@@ -30,6 +30,8 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Color Create(GenerateContext context) => Values.Enum_Shop_Color(context);
     }
 
+    // Member  Pattern  Reason
+    // Id      id       token "id"
     file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
     {
         public static readonly Shop_Order_Plan Instance = new();
@@ -45,7 +47,7 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
-            instance.Id = Values.Int32(context.ForMember(Member_Id, instance));
+            instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
         }
     }
 
@@ -58,7 +60,7 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Root_Value = new("Value", typeof(int[]), GenerateMemberKind.Property, typeof(global::System.Collections.Generic.KeyValuePair<string, int[]>));
         private static readonly GenerateMember Root_Value_Item = new("Item", typeof(int), GenerateMemberKind.Element, typeof(global::System.Collections.Generic.Dictionary<string, int[]>));
 
-        public override global::System.Collections.Generic.Dictionary<string, int[]> Create(GenerateContext context) => Values.Dictionary<string, int[]>(context, Root_Pair, Root_Key, Root_Value, 1, 5, static e1 => Values.String(e1), static e1 => Values.Array<int>(e1, Root_Value_Item, 1, 5, static e2 => Values.Int32(e2)));
+        public override global::System.Collections.Generic.Dictionary<string, int[]> Create(GenerateContext context) => Values.Dictionary<string, int[]>(context, Root_Pair, Root_Key, Root_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Array<int>(e1, Root_Value_Item, 1, 5, static e2 => Values.Int32(e2)));
     }
 
     file sealed class System_Collections_Generic_List_Shop_Order_Plan : GeneratePlan<global::System.Collections.Generic.List<global::Shop.Order>>
@@ -88,7 +90,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly string_Plan Instance = new();
 
-        public override string Create(GenerateContext context) => Values.String(context);
+        public override string Create(GenerateContext context) => Values.Words(context, 1, 3);
     }
 
     file static class Values
@@ -140,8 +142,37 @@ namespace VerificationGlue.Data.Generated
 
         public static global::Shop.Color Enum_Shop_Color(GenerateContext context) => context.Source.Pick(Enum_Shop_Color_Values);
 
+        private static readonly EnglishData English = new();
+
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English.LoremWords.Pick(context.Source);
+            }
+
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
         public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
+        {
+            var count = context.Source.Int(minWords, maxWords);
+            var words = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                words[i] = English.LoremWords.Pick(context.Source);
+            }
+
+            return Fit(context, string.Join(" ", words), minLength, maxLength);
+        }
     }
 }

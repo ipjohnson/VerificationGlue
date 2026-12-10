@@ -10,7 +10,8 @@ namespace VerificationGlue.Data.Generator;
 /// <summary>
 /// Writes the plans of a compilation into one file: a plan class for each type, a <c>Values</c> class with the
 /// draws and helpers they use, and a module initializer that puts each plan in <c>Plans&lt;T&gt;.Instance</c>.
-/// Every class is file-local, so two assemblies with plans never declare the same name.
+/// Every class is file-local, so two assemblies with plans never declare the same name. A comment table above each
+/// object plan gives each member's pattern and the reason for it.
 /// </summary>
 internal sealed class PlanEmitter
 {
@@ -65,9 +66,22 @@ internal sealed class PlanEmitter
         }
 
         _text.Append("\n    file static class Values\n    {\n");
+        var values = new SortedSet<string>(_plain, StringComparer.Ordinal);
+        var pending = new Queue<string>(_plain);
+        while (pending.Count > 0)
+        {
+            foreach (var dependency in PatternValues.Dependencies(pending.Dequeue()))
+            {
+                if (values.Add(dependency))
+                {
+                    pending.Enqueue(dependency);
+                }
+            }
+        }
+
         var declarations = _helpers.Select(Helper)
             .Concat(_enumsUsed.Select(key => EnumDeclaration(_enums[key])))
-            .Concat(_plain.Select(PlainValues.Declaration));
+            .Concat(values.Select(name => PatternValues.Declaration(name) ?? PlainValues.Declaration(name)));
         _text.Append(string.Join("\n\n", declarations.Select(declaration =>
             string.Join("\n", declaration.Split('\n').Select(line => line.Length == 0 ? line : "        " + line)))));
         _text.Append("\n    }\n}\n");
@@ -125,6 +139,7 @@ internal sealed class PlanEmitter
         var initialized = type.Members.Where(member => member.Placement == Placement.Initializer).ToList();
         var settable = type.Members.Where(member => member.Placement == Placement.Settable).ToList();
 
+        Table(type);
         Header(type);
         if (type.Members.Count > 0)
         {
@@ -298,7 +313,7 @@ internal sealed class PlanEmitter
         {
             case Fill.Plain:
                 _plain.Add(shape.Target);
-                return $"Values.{shape.Target}({context})";
+                return $"Values.{shape.Target}({context}{shape.Arguments})";
             case Fill.Plan:
             case Fill.HandPlan:
                 return Planned(shape.Target, context);
@@ -331,6 +346,53 @@ internal sealed class PlanEmitter
         return $"Values.{helper}<{item.DeclaredTypeName}>({context}, {field}_Item, {counts}, " +
             $"static {parameter} => {OrNull(item, parameter, Make(item, parameter, field + "_Item", depth + 1))})";
     }
+
+    /// <summary>A comment table of each member of an object plan, its pattern and the reason, in aligned columns.</summary>
+    private void Table(PlanType type)
+    {
+        if (type.Members.Count == 0)
+        {
+            return;
+        }
+
+        var rows = new List<(string Member, string Pattern, string Reason)> { ("Member", "Pattern", "Reason") };
+        foreach (var member in type.Members)
+        {
+            var (pattern, reason) = member.BackReference
+                ? ("back reference", $"the nearest {Display(member.Value.Target)} above it")
+                : Row(member.Value);
+            rows.Add((member.Name, pattern, reason));
+        }
+
+        var nameWidth = rows.Max(row => row.Member.Length) + 2;
+        var patternWidth = rows.Max(row => row.Pattern.Length) + 2;
+        foreach (var (member, pattern, reason) in rows)
+        {
+            _text.Append("    // ").Append(member.PadRight(nameWidth)).Append(pattern.PadRight(patternWidth)).Append(reason).Append('\n');
+        }
+    }
+
+    private static (string Pattern, string Reason) Row(ValueShape shape)
+    {
+        switch (shape.Fill)
+        {
+            case Fill.Plain:
+                return (shape.Pattern, shape.Reason);
+            case Fill.Plan:
+            case Fill.HandPlan:
+                return ("plan", "type " + Display(shape.Target));
+            case Fill.Enum:
+                return ("enum", "type " + Display(shape.Target));
+            case Fill.Default:
+                return ("default", "the plan passes default");
+        }
+
+        var (pattern, reason) = Row(shape.Item!);
+        return (pattern, "each item, " + reason);
+    }
+
+    private static string Display(string key) =>
+        key.StartsWith("global::", StringComparison.Ordinal) ? key.Substring("global::".Length) : key;
 
     private string Planned(string key, string context)
     {

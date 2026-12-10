@@ -160,8 +160,9 @@ namespace VerificationGlue.Data.Specs
 
             var cart = Generate.A<Cart>();
 
-            var item = cart.Probes[1].Context;
-            Assert.Equal("Probes[1]", item.Path);
+            var last = cart.Probes.Count - 1;
+            var item = cart.Probes[last].Context;
+            Assert.Equal($"Probes[{last}]", item.Path);
             Assert.Equal(GenerateMemberKind.Element, item.Member.Kind);
             Assert.Equal("Probes", item.Member.Name);
             Assert.Equal(typeof(Probe), item.Member.Type);

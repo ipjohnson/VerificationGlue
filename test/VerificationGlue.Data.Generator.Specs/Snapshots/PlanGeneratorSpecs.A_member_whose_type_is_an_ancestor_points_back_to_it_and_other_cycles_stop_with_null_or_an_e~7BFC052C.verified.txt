@@ -23,6 +23,10 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member    Pattern  Reason
+    // Parent    plan     type Shop.Category
+    // Children  plan     each item, type Shop.Category
+    // ByName    plan     each item, type Shop.Category
     file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
     {
         public static readonly Shop_Category_Plan Instance = new();
@@ -40,7 +44,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_ByName);
             var value = new global::Shop.Category()
             {
-                ByName = Values.Seen(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, static e1 => Values.String(e1), static e1 => Shop_Category_Plan.Instance.Create(e1)),
+                ByName = Values.Seen(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Shop_Category_Plan.Instance.Create(e1)),
             };
             Populate(value, context);
             return value;
@@ -61,6 +65,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern         Reason
+    // Grid    back reference  the nearest Shop.Grid above it
     file sealed class Shop_Cell_Plan : GeneratePlan<global::Shop.Cell>
     {
         public static readonly Shop_Cell_Plan Instance = new();
@@ -88,6 +94,10 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern         Reason
+    // first   back reference  the nearest Shop.Order above it
+    // Latest  back reference  the nearest Shop.Order above it
+    // Orders  plan            each item, type Shop.Order
     file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
     {
         public static readonly Shop_Customer_Plan Instance = new();
@@ -115,6 +125,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Cell    plan     type Shop.Cell
     file sealed class Shop_Grid_Plan : GeneratePlan<global::Shop.Grid>
     {
         public static readonly Shop_Grid_Plan Instance = new();
@@ -145,6 +157,10 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.IOrder Create(GenerateContext context) => Shop_Order_Plan.Instance.Create(context);
     }
 
+    // Member    Pattern         Reason
+    // Id        id              token "id"
+    // Lines     plan            each item, type Shop.OrderLine
+    // Customer  back reference  the nearest Shop.Customer above it
     file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
     {
         public static readonly Shop_Order_Plan Instance = new();
@@ -163,7 +179,7 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
-            instance.Id = Values.Int32(context.ForMember(Member_Id, instance));
+            instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
             var c0 = context.ForMember(Member_Lines, instance);
             if (!Values.Seen(c0, typeof(global::Shop.OrderLine)))
             {
@@ -181,6 +197,10 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern         Reason
+    // Sku     sku             token "sku"
+    // Order   back reference  the nearest Shop.Order above it
+    // Placed  back reference  the nearest Shop.IOrder above it
     file sealed class Shop_OrderLine_Plan : GeneratePlan<global::Shop.OrderLine>
     {
         public static readonly Shop_OrderLine_Plan Instance = new();
@@ -198,7 +218,7 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.OrderLine instance, GenerateContext context)
         {
-            instance.Sku = Values.String(context.ForMember(Member_Sku, instance));
+            instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));
             var c0 = context.ForMember(Member_Order, instance);
             if (Values.Holder<global::Shop.Order>(c0) is { } holder0)
             {
@@ -292,8 +312,37 @@ namespace VerificationGlue.Data.Generated
             return false;
         }
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        private static readonly EnglishData English = new();
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English.LoremWords.Pick(context.Source);
+            }
+
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        public static string Sku(GenerateContext context) => English.Sku(context.Source);
+
+        public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
+        {
+            var count = context.Source.Int(minWords, maxWords);
+            var words = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                words[i] = English.LoremWords.Pick(context.Source);
+            }
+
+            return Fit(context, string.Join(" ", words), minLength, maxLength);
+        }
     }
 }

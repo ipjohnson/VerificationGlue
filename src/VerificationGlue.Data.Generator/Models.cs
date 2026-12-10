@@ -70,7 +70,10 @@ internal enum Placement
 /// <summary>How the plan makes a value.</summary>
 internal enum Fill
 {
-    /// <summary>A draw of <see cref="ValueShape.Target"/>, a method of the generated <c>Values</c> class.</summary>
+    /// <summary>
+    /// A draw of <see cref="ValueShape.Target"/>, a method of the generated <c>Values</c> class, with
+    /// <see cref="ValueShape.Arguments"/>: a pattern that guessing picked, lorem words or a plain draw over the type's range.
+    /// </summary>
     Plain,
 
     /// <summary>The generated plan of the type whose key is <see cref="ValueShape.Target"/>.</summary>
@@ -113,6 +116,9 @@ internal enum CollectionKind
 /// <param name="Key">The key of a dictionary.</param>
 /// <param name="MinCount">The fewest items of a collection.</param>
 /// <param name="MaxCount">The most items of a collection.</param>
+/// <param name="Arguments">The arguments after the context of the <c>Values</c> method of <see cref="Fill.Plain"/>, each after a comma.</param>
+/// <param name="Pattern">The pattern of <see cref="Fill.Plain"/>, such as <c>email</c>, <c>lorem</c> or <c>plain</c>.</param>
+/// <param name="Reason">Why guessing picked <see cref="Pattern"/>, such as <c>token "email"</c>.</param>
 internal sealed record ValueShape(
     Fill Fill,
     string TypeName,
@@ -124,7 +130,10 @@ internal sealed record ValueShape(
     ValueShape? Item = null,
     ValueShape? Key = null,
     int MinCount = 1,
-    int MaxCount = 5)
+    int MaxCount = 5,
+    string Arguments = "",
+    string Pattern = "",
+    string Reason = "")
 {
     /// <summary>The keys of the generated plans this value is made from, its items' included.</summary>
     public IEnumerable<string> Plans()

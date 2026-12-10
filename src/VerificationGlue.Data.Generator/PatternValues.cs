@@ -1,0 +1,568 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace VerificationGlue.Data.Generator;
+
+/// <summary>
+/// How a plan draws each pattern for each type it fits, as a method of the generated <c>Values</c> class and the
+/// arguments after the context. The methods call <c>EnglishData</c>, <c>Computed</c> and <c>Dates</c>.
+/// </summary>
+internal static class PatternValues
+{
+    private const string Source = "context.Source";
+    private const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
+    private const string Year = "year";
+
+    private static readonly HashSet<string> s_integers = new(StringComparer.Ordinal)
+    {
+        "Byte", "SByte", "Int16", "UInt16", "Int32", "UInt32", "Int64", "UInt64",
+    };
+
+    private static readonly HashSet<string> s_reals = new(StringComparer.Ordinal) { "Single", "Double", "Decimal" };
+
+    private static readonly HashSet<string> s_dates = new(StringComparer.Ordinal) { "DateTime", "DateTimeOffset", "DateOnly" };
+
+    /// <summary>The range of each pattern that is a number, and its digits after the decimal point.</summary>
+    private static readonly Dictionary<string, (decimal Min, decimal Max, int Scale)> s_ranges = new(StringComparer.Ordinal)
+    {
+        ["age"] = (18, 90, 0),
+        ["money"] = (1, 1000, 2),
+        ["quantity"] = (1, 20, 0),
+        ["count"] = (0, 100, 0),
+        ["number"] = (1, 99_999, 0),
+        ["percent"] = (0, 100, 2),
+        ["ratio"] = (0, 1, 4),
+        ["rating"] = (1, 5, 1),
+        ["score"] = (0, 100, 0),
+        ["rank"] = (1, 100, 0),
+        ["level"] = (1, 10, 0),
+        ["priority"] = (1, 5, 0),
+        ["index"] = (0, 99, 0),
+        ["sequence"] = (1, 100_000, 0),
+        ["version"] = (1, 20, 0),
+        ["month"] = (1, 12, 0),
+        ["day"] = (1, 28, 0),
+        ["week"] = (1, 52, 0),
+        ["hour"] = (0, 23, 0),
+        ["minute"] = (0, 59, 0),
+        ["duration"] = (1, 3600, 0),
+        ["id"] = (1, 100_000, 0),
+        ["key"] = (1, 100_000, 0),
+        ["postal-code"] = (10_000, 99_999, 0),
+        ["size"] = (1, 100, 0),
+        ["latitude"] = (-90, 90, 6),
+        ["longitude"] = (-180, 180, 6),
+    };
+
+    /// <summary>The range of money that the token which picked it gives, such as <c>salary</c>.</summary>
+    private static readonly Dictionary<string, (decimal Min, decimal Max, int Scale)> s_money = new(StringComparer.Ordinal)
+    {
+        ["salary"] = (20_000, 250_000, 2),
+        ["wage"] = (10, 100, 2),
+        ["budget"] = (1_000, 1_000_000, 2),
+        ["revenue"] = (1_000, 1_000_000, 2),
+    };
+
+    /// <summary>The range of a number in each unit.</summary>
+    private static readonly Dictionary<string, (decimal Min, decimal Max, int Scale)> s_units = new(StringComparer.Ordinal)
+    {
+        ["kilogram"] = (0.1m, 200, 2),
+        ["gram"] = (1, 5_000, 0),
+        ["pound"] = (0.2m, 400, 2),
+        ["ounce"] = (0.1m, 100, 2),
+        ["centimeter"] = (1, 250, 1),
+        ["millimeter"] = (1, 2_500, 0),
+        ["meter"] = (1, 1_000, 2),
+        ["kilometer"] = (1, 1_000, 1),
+        ["mile"] = (1, 600, 1),
+        ["foot"] = (1, 1_000, 1),
+        ["inch"] = (1, 100, 1),
+        ["millisecond"] = (1, 60_000, 0),
+        ["second"] = (1, 3_600, 0),
+        ["minute"] = (1, 1_440, 0),
+        ["hour"] = (1, 168, 0),
+        ["day"] = (1, 365, 0),
+        ["week"] = (1, 52, 0),
+        ["month"] = (1, 24, 0),
+        ["year"] = (1, 30, 0),
+        ["byte"] = (1, 10_485_760, 0),
+        ["kilobyte"] = (1, 102_400, 0),
+        ["megabyte"] = (1, 10_240, 0),
+        ["gigabyte"] = (1, 1_024, 0),
+        ["cent"] = (1, 100_000, 0),
+    };
+
+    /// <summary>The method of each pattern that a string has, and the arguments after the context.</summary>
+    private static readonly Dictionary<string, (string Method, string Arguments)> s_strings = new(StringComparer.Ordinal)
+    {
+        ["first-name"] = ("FirstName", ""),
+        ["last-name"] = ("LastName", ""),
+        ["full-name"] = ("FullName", ""),
+        ["initials"] = ("Initials", ""),
+        ["username"] = ("Username", ""),
+        ["password"] = ("Password", ""),
+        ["salutation"] = ("Salutation", ""),
+        ["gender"] = ("Gender", ""),
+        ["email"] = ("Email", ""),
+        ["phone"] = ("Phone", ""),
+        ["address"] = ("Address", ""),
+        ["street"] = ("Street", ""),
+        ["secondary-address"] = ("SecondaryAddress", ""),
+        ["city"] = ("City", ""),
+        ["state"] = ("State", ""),
+        ["county"] = ("County", ""),
+        ["postal-code"] = ("PostalCode", ""),
+        ["country"] = ("Country", ""),
+        ["country-code"] = ("CountryCode", ""),
+        ["company"] = ("Company", ""),
+        ["department"] = ("Department", ""),
+        ["job-title"] = ("JobTitle", ""),
+        ["product-name"] = ("ProductName", ""),
+        ["sku"] = ("Sku", ""),
+        ["category"] = ("Category", ""),
+        ["color"] = ("Color", ""),
+        ["material"] = ("Material", ""),
+        ["size"] = ("Size", ""),
+        ["currency"] = ("Currency", ""),
+        ["version"] = ("Version", ""),
+        ["id"] = ("UuidText", ""),
+        ["guid"] = ("UuidText", ""),
+        ["key"] = ("Hex", ", 32"),
+        ["hash"] = ("Hex", ", 64"),
+        ["token"] = ("Hex", ", 40"),
+        ["code"] = ("Code", ""),
+        ["reference"] = ("Reference", ""),
+        ["serial"] = ("Serial", ""),
+        ["isbn"] = ("Isbn", ""),
+        ["ean"] = ("Ean", ""),
+        ["iban"] = ("Iban", ""),
+        ["bic"] = ("Bic", ""),
+        ["card-number"] = ("CardNumber", ""),
+        ["cvv"] = ("Cvv", ""),
+        ["url"] = ("Url", ""),
+        ["domain"] = ("Domain", ""),
+        ["ip-address"] = ("IpAddress", ""),
+        ["ipv6-address"] = ("Ipv6Address", ""),
+        ["mac-address"] = ("MacAddress", ""),
+        ["user-agent"] = ("UserAgent", ""),
+        ["slug"] = ("Slug", ""),
+        ["image-url"] = ("ImageUrl", ""),
+        ["language"] = ("Language", ""),
+        ["culture"] = ("Culture", ""),
+        ["time-zone"] = ("TimeZone", ""),
+        ["mime-type"] = ("MimeType", ""),
+        ["file-extension"] = ("FileExtension", ""),
+        ["file-name"] = ("FileName", ""),
+        ["path"] = ("FilePath", ""),
+    };
+
+    /// <summary>The words and sentences of each pattern of text: the fewest and most words, or sentences with <c>Sentences</c>.</summary>
+    private static readonly Dictionary<string, (string Method, int Min, int Max)> s_text = new(StringComparer.Ordinal)
+    {
+        ["description"] = ("Sentences", 1, 3),
+        ["summary"] = ("Sentences", 1, 2),
+        ["note"] = ("Sentences", 1, 2),
+        ["comment"] = ("Sentences", 1, 2),
+        ["body"] = ("Sentences", 2, 5),
+        ["text"] = ("Sentences", 1, 3),
+        ["message"] = ("Sentences", 1, 3),
+        ["caption"] = ("Sentences", 1, 1),
+        ["title"] = ("Title", 2, 5),
+        ["subject"] = ("Title", 3, 7),
+        ["word"] = ("Words", 1, 1),
+        ["tag"] = ("Words", 1, 1),
+        ["folder"] = ("Words", 1, 1),
+    };
+
+    /// <summary>The <c>Values</c> method and arguments that draw <paramref name="candidate"/> for <paramref name="plain"/>, or null when it does not fit.</summary>
+    public static (string Method, string Arguments)? Use(Candidate candidate, string plain, (int Min, int Max)? length, (decimal Min, decimal Max)? bounds)
+    {
+        var pattern = candidate.Pattern;
+        switch (plain)
+        {
+            case "Boolean":
+                return pattern == "bool" ? ("Boolean", "") : null;
+            case "Guid":
+                return pattern is "guid" or "id" or "key" or "reference" or "token" or "serial" ? ("UuidV7", "") : null;
+            case "TimeOnly":
+                return pattern is "date" or "date-time" or "time" ? ("TimeOfDay_TimeOnly", "") : null;
+            case "TimeSpan":
+                return pattern switch
+                {
+                    "duration" => ("Duration_TimeSpan", ""),
+                    "time" => ("TimeOfDay_TimeSpan", ""),
+                    _ => null,
+                };
+            case "Char":
+                return null;
+        }
+
+        if (s_dates.Contains(plain))
+        {
+            return pattern switch
+            {
+                "date" or "date-time" or "time" => ("Past_" + plain, ""),
+                "future-date" => ("Future_" + plain, ""),
+                "birth-date" => ("BirthDate_" + plain, ""),
+                _ => null,
+            };
+        }
+
+        if (plain == "String")
+        {
+            if (s_strings.TryGetValue(pattern, out var method))
+            {
+                return method;
+            }
+
+            if (s_text.TryGetValue(pattern, out var text))
+            {
+                return (text.Method, Arguments(text.Min, text.Max, length));
+            }
+        }
+
+        if (pattern == Year && bounds is null)
+        {
+            return plain is "Byte" or "SByte" || !s_integers.Contains(plain) && plain != "String"
+                ? null
+                : (plain == "String" ? "NumberText" : "Int_" + plain, ", Dates.Reference.Year - 80, Dates.Reference.Year");
+        }
+
+        var unit = candidate.Unit is { } named && s_units.TryGetValue(named, out var inUnit) ? inUnit : ((decimal, decimal, int)?)null;
+        var range = unit ?? (pattern == "money" && s_money.TryGetValue(candidate.Head, out var money) ? money
+            : s_ranges.TryGetValue(pattern, out var found) ? found : ((decimal, decimal, int)?)null);
+        if (bounds is { } b)
+        {
+            // The year range follows Dates.Reference, which only the run knows, so [Range] replaces it.
+            range = pattern is "range" or Year ? (b.Min, b.Max, s_reals.Contains(plain) ? 2 : 0)
+                : range is { } within ? Narrow(within, b) : null;
+        }
+
+        if (range is not { } chosen)
+        {
+            return null;
+        }
+
+        var r = (chosen.Item1, chosen.Item2, Math.Max(chosen.Item3, Math.Max(Scale(chosen.Item1), Scale(chosen.Item2))));
+
+        if (plain == "String")
+        {
+            return r.Item3 == 0 ? ("NumberText", $", {Whole(r.Item1)}, {Whole(r.Item2)}") : ("DecimalText", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {Math.Min(r.Item3, 28).ToString(CultureInfo.InvariantCulture)}");
+        }
+
+        if (s_integers.Contains(plain))
+        {
+            if (pattern == "ratio")
+            {
+                return null;
+            }
+
+            var (low, high) = Bounds(plain);
+            var min = Math.Max(Math.Ceiling(r.Item1), low);
+            var max = Math.Min(Math.Floor(r.Item2), high);
+            return min > max ? null : ("Int_" + plain, $", {Whole(min)}, {Whole(max)}");
+        }
+
+        if (s_reals.Contains(plain))
+        {
+            var scale = Math.Min(r.Item3, plain == "Decimal" ? 28 : 15).ToString(CultureInfo.InvariantCulture);
+            return plain == "Decimal"
+                ? ("Real_Decimal", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {scale}")
+                : ("Real_" + plain, $", {Real(r.Item1)}, {Real(r.Item2)}, {scale}");
+        }
+
+        return null;
+    }
+
+    /// <summary>True when <paramref name="pattern"/> is a number, so <c>[Range]</c> narrows it.</summary>
+    public static bool IsNumber(string pattern, string? unit) =>
+        pattern == Year || s_ranges.ContainsKey(pattern) || pattern == "measure" || unit is not null && s_units.ContainsKey(unit);
+
+    /// <summary>The digits after the decimal point that <paramref name="value"/> needs, so <c>0.10</c> needs 1.</summary>
+    private static int Scale(decimal value)
+    {
+        var normal = value / 1.0000000000000000000000000000m;
+        return (decimal.GetBits(normal)[3] >> 16) & 0xFF;
+    }
+
+    /// <summary>The part of <paramref name="range"/> inside <paramref name="bounds"/>, or the bounds when they do not overlap.</summary>
+    private static (decimal Min, decimal Max, int Scale) Narrow((decimal Min, decimal Max, int Scale) range, (decimal Min, decimal Max) bounds)
+    {
+        var min = Math.Max(range.Min, bounds.Min);
+        var max = Math.Min(range.Max, bounds.Max);
+        return min <= max ? (min, max, range.Scale) : (bounds.Min, bounds.Max, range.Scale);
+    }
+
+    /// <summary>The lorem words of a string that no pattern fills, 1 to 3 of them, cut or padded to <paramref name="length"/>.</summary>
+    public static (string Method, string Arguments) Lorem((int Min, int Max)? length) => ("Words", Arguments(1, 3, length));
+
+    private static string Arguments(int min, int max, (int Min, int Max)? length) =>
+        $", {min.ToString(CultureInfo.InvariantCulture)}, {max.ToString(CultureInfo.InvariantCulture)}" +
+        (length is { } fit ? $", {fit.Min.ToString(CultureInfo.InvariantCulture)}, {fit.Max.ToString(CultureInfo.InvariantCulture)}" : "");
+
+    private static (decimal Low, decimal High) Bounds(string plain) => plain switch
+    {
+        "Byte" => (byte.MinValue, byte.MaxValue),
+        "SByte" => (sbyte.MinValue, sbyte.MaxValue),
+        "Int16" => (short.MinValue, short.MaxValue),
+        "UInt16" => (ushort.MinValue, ushort.MaxValue),
+        "Int32" => (int.MinValue, int.MaxValue),
+        "UInt32" => (uint.MinValue, uint.MaxValue),
+        "UInt64" => (0, long.MaxValue),
+        _ => (long.MinValue, long.MaxValue),
+    };
+
+    private static string Whole(decimal value) => decimal.Truncate(value).ToString(CultureInfo.InvariantCulture);
+
+    private static string Decimal(decimal value) => value.ToString(CultureInfo.InvariantCulture) + "m";
+
+    private static string Real(decimal value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The names of the <c>Values</c> members that the member <paramref name="name"/> uses.</summary>
+    public static IEnumerable<string> Dependencies(string name)
+    {
+        if (!s_declarations.TryGetValue(name, out var declaration))
+        {
+            yield break;
+        }
+
+        foreach (var dependency in declaration.Uses)
+        {
+            yield return dependency;
+        }
+    }
+
+    /// <summary>The declaration of the <c>Values</c> member <paramref name="name"/>, or null when <see cref="PlainValues"/> declares it.</summary>
+    public static string? Declaration(string name)
+    {
+        if (name.StartsWith("Int_", StringComparison.Ordinal))
+        {
+            var plain = name.Substring(4);
+            var type = plain switch
+            {
+                "Byte" => "byte",
+                "SByte" => "sbyte",
+                "Int16" => "short",
+                "UInt16" => "ushort",
+                "Int32" => "int",
+                "UInt32" => "uint",
+                "Int64" => "long",
+                _ => "ulong",
+            };
+            var draw = $"{Source}.Long(min, max)";
+            return $"public static {type} {name}(GenerateContext context, long min, long max) => {(type == "long" ? draw : $"({type}){draw}")};";
+        }
+
+        return s_declarations.TryGetValue(name, out var declaration) ? declaration.Text : null;
+    }
+
+    private static readonly Dictionary<string, (string Text, string[] Uses)> s_declarations = Build();
+
+    private static Dictionary<string, (string Text, string[] Uses)> Build()
+    {
+        var all = new Dictionary<string, (string, string[])>(StringComparer.Ordinal);
+        void Add(string name, string text, params string[] uses) => all.Add(name, (text, uses));
+        void English(string name, string expression) =>
+            Add(name, $"public static string {name}(GenerateContext context) => {expression};", "English");
+        void Pick(string name, string list, params string[] values) => Add(
+            name,
+            $"private static readonly string[] {list} = {{ {string.Join(", ", Array.ConvertAll(values, value => "\"" + value + "\""))} }};\n\n" +
+            $"public static string {name}(GenerateContext context) => {Source}.Pick({list});");
+
+        Add("English", "private static readonly EnglishData English = new();");
+        Add("HexDigits", "private static readonly CharSet HexDigits = new(\"0123456789abcdef\");");
+        Add("CodeCharacters", "private static readonly CharSet CodeCharacters = new(\"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\");");
+
+        English("FirstName", $"English.FirstNames.Pick({Source})");
+        English("LastName", $"English.LastNames.Pick({Source})");
+        English("FullName", $"English.FullName({Source})");
+        English("Username", $"English.Username({Source})");
+        English("Email", $"English.Email({Source})");
+        English("Phone", $"English.PhoneNumber({Source})");
+        English("Street", $"English.Street({Source})");
+        English("SecondaryAddress", $"English.SecondaryAddress({Source})");
+        English("City", $"English.City({Source})");
+        English("County", $"English.LastNames.Pick({Source}) + \" County\"");
+        English("PostalCode", $"English.PostalCode({Source})");
+        English("Country", $"English.Countries.Pick({Source})");
+        English("CountryCode", $"English.Countries.Field(English.Countries.PickIndex({Source}), 1)");
+        English("State", $"English.UsStates.Field(English.UsStates.PickIndex({Source}), 1)");
+        English("Company", $"English.Company({Source})");
+        English("Department", $"English.Departments.Pick({Source})");
+        English("JobTitle", $"English.JobTitle({Source})");
+        English("ProductName", $"English.ProductName({Source})");
+        English("Sku", $"English.Sku({Source})");
+        English("Category", $"English.ProductNouns.Pick({Source})");
+        English("Material", $"English.ProductMaterials.Pick({Source})");
+        English("Currency", $"English.Currencies.Pick({Source})");
+        English("Domain", $"English.EmailDomains.Pick({Source})");
+        Add(
+            "Address",
+            "public static string Address(GenerateContext context)\n" +
+            "{\n" +
+            $"    var street = English.Street({Source});\n" +
+            $"    var city = English.City({Source});\n" +
+            $"    var state = English.UsStates.Field(English.UsStates.PickIndex({Source}), 1);\n" +
+            $"    return street + \", \" + city + \", \" + state + \" \" + English.PostalCode({Source});\n" +
+            "}",
+            "English");
+
+        Add("Initials", $"public static string Initials(GenerateContext context) => new Template(\"??\").Fill({Source});");
+        Add("Password", $"public static string Password(GenerateContext context) => Computed.Password({Source});");
+        Add("Reference", $"public static string Reference(GenerateContext context) => new Template(\"??-######\").Fill({Source});");
+        Add("Serial", $"public static string Serial(GenerateContext context) => new Template(\"SN-########\").Fill({Source});");
+        Add("Cvv", $"public static string Cvv(GenerateContext context) => new Template(\"###\").Fill({Source});");
+        Add("Bic", $"public static string Bic(GenerateContext context) => new Template(\"????US##\").Fill({Source});");
+        Add("Isbn", $"public static string Isbn(GenerateContext context) => Computed.Isbn13({Source});");
+        Add("Ean", $"public static string Ean(GenerateContext context) => Computed.Ean13({Source});");
+        Add("Iban", $"public static string Iban(GenerateContext context) => Computed.Iban({Source});");
+        Add("CardNumber", $"public static string CardNumber(GenerateContext context) => Computed.CardNumber({Source});");
+        Add("IpAddress", $"public static string IpAddress(GenerateContext context) => Computed.DocumentationIPv4({Source}).ToString();");
+        Add("Ipv6Address", $"public static string Ipv6Address(GenerateContext context) => Computed.DocumentationIPv6({Source}).ToString();");
+        Add("UuidV7", $"public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7({Source});");
+        Add("UuidText", $"public static string UuidText(GenerateContext context) => Computed.UuidV7({Source}).ToString();");
+        Add("Hex", $"public static string Hex(GenerateContext context, int length) => {Source}.String(length, length, HexDigits);", "HexDigits");
+        Add("Code", $"public static string Code(GenerateContext context) => {Source}.String(4, 8, CodeCharacters);", "CodeCharacters");
+        Add("Color", $"public static string Color(GenerateContext context) => \"#\" + {Source}.Int(0, 0xFFFFFF).ToString(\"x6\", {Invariant});");
+        Add(
+            "MacAddress",
+            $"public static string MacAddress(GenerateContext context) => \"02:\" + string.Join(\":\", Hex(context, 2), Hex(context, 2), Hex(context, 2), Hex(context, 2), Hex(context, 2));",
+            "Hex");
+        Add(
+            "Version",
+            "public static string Version(GenerateContext context)\n" +
+            "{\n" +
+            $"    var major = {Source}.Int(0, 9);\n" +
+            $"    var minor = {Source}.Int(0, 20);\n" +
+            $"    return string.Join(\".\", major.ToString({Invariant}), minor.ToString({Invariant}), {Source}.Int(0, 50).ToString({Invariant}));\n" +
+            "}");
+        Add(
+            "Url",
+            $"public static string Url(GenerateContext context)\n{{\n    var domain = English.EmailDomains.Pick({Source});\n    return \"https://\" + domain + \"/\" + Slug(context);\n}}",
+            "English", "Slug");
+        Add(
+            "ImageUrl",
+            $"public static string ImageUrl(GenerateContext context)\n{{\n    var domain = English.EmailDomains.Pick({Source});\n    return \"https://\" + domain + \"/images/\" + Slug(context) + \".png\";\n}}",
+            "English", "Slug");
+        Add(
+            "Slug",
+            "public static string Slug(GenerateContext context)\n" +
+            "{\n" +
+            $"    var count = {Source}.Int(2, 3);\n" +
+            "    var words = new string[count];\n" +
+            "    for (var i = 0; i < count; i++)\n" +
+            "    {\n" +
+            $"        words[i] = English.LoremWords.Pick({Source});\n" +
+            "    }\n\n" +
+            "    return string.Join(\"-\", words);\n" +
+            "}",
+            "English");
+        Add(
+            "FileName",
+            $"public static string FileName(GenerateContext context)\n{{\n    var name = English.LoremWords.Pick({Source});\n    return name + \".\" + {Source}.Pick(FileExtensions);\n}}",
+            "English", "FileExtension");
+        Add(
+            "FilePath",
+            "public static string FilePath(GenerateContext context)\n" +
+            "{\n" +
+            $"    var folder = English.LoremWords.Pick({Source});\n" +
+            "    return \"/\" + folder + \"/\" + FileName(context);\n" +
+            "}",
+            "English", "FileName");
+
+        Pick("Salutation", "Salutations", "Mr", "Ms", "Mrs", "Dr", "Mx");
+        Pick("Gender", "Genders", "Female", "Male", "Nonbinary");
+        Pick("Size", "Sizes", "XS", "S", "M", "L", "XL");
+        Pick("Language", "Languages", "en", "de", "fr", "es", "it", "nl", "pt", "ja", "zh", "sv");
+        Pick("Culture", "Cultures", "en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "nl-NL", "pt-BR", "ja-JP", "sv-SE");
+        Pick("TimeZone", "TimeZones", "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Europe/Paris", "Asia/Tokyo", "Australia/Sydney", "UTC");
+        Pick("MimeType", "MimeTypes", "application/pdf", "application/json", "image/png", "image/jpeg", "text/plain", "text/csv");
+        Pick("FileExtension", "FileExtensions", "pdf", "png", "jpg", "txt", "csv", "json");
+        Pick("UserAgent", "UserAgents", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Example/1.0", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Example/1.0", "Mozilla/5.0 (X11; Linux x86_64) Example/1.0");
+
+        Add(
+            "Words",
+            "public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)\n" +
+            "{\n" +
+            $"    var count = {Source}.Int(minWords, maxWords);\n" +
+            "    var words = new string[count];\n" +
+            "    for (var i = 0; i < count; i++)\n" +
+            "    {\n" +
+            $"        words[i] = English.LoremWords.Pick({Source});\n" +
+            "    }\n\n" +
+            "    return Fit(context, string.Join(\" \", words), minLength, maxLength);\n" +
+            "}",
+            "English", "Fit");
+        Add(
+            "Title",
+            "public static string Title(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)\n" +
+            "{\n" +
+            $"    var count = {Source}.Int(minWords, maxWords);\n" +
+            "    var words = new string[count];\n" +
+            "    for (var i = 0; i < count; i++)\n" +
+            "    {\n" +
+            $"        var word = English.LoremWords.Pick({Source});\n" +
+            "        words[i] = char.ToUpperInvariant(word[0]) + word.Substring(1);\n" +
+            "    }\n\n" +
+            "    return Fit(context, string.Join(\" \", words), minLength, maxLength);\n" +
+            "}",
+            "English", "Fit");
+        Add(
+            "Sentences",
+            "public static string Sentences(GenerateContext context, int minSentences, int maxSentences, int minLength = 1, int maxLength = int.MaxValue)\n" +
+            "{\n" +
+            $"    var count = {Source}.Int(minSentences, maxSentences);\n" +
+            "    var text = new global::System.Text.StringBuilder();\n" +
+            "    for (var i = 0; i < count; i++)\n" +
+            "    {\n" +
+            "        if (i > 0)\n" +
+            "        {\n" +
+            "            text.Append(' ');\n" +
+            "        }\n\n" +
+            $"        var words = {Source}.Int(4, 10);\n" +
+            "        for (var j = 0; j < words; j++)\n" +
+            "        {\n" +
+            $"            var word = English.LoremWords.Pick({Source});\n" +
+            "            text.Append(j == 0 ? char.ToUpperInvariant(word[0]) + word.Substring(1) : \" \" + word);\n" +
+            "        }\n\n" +
+            "        text.Append('.');\n" +
+            "    }\n\n" +
+            "    return Fit(context, text.ToString(), minLength, maxLength);\n" +
+            "}",
+            "English", "Fit");
+        Add(
+            "Fit",
+            "private static string Fit(GenerateContext context, string text, int minLength, int maxLength)\n" +
+            "{\n" +
+            "    while (text.Length < minLength)\n" +
+            "    {\n" +
+            $"        text += \" \" + English.LoremWords.Pick({Source});\n" +
+            "    }\n\n" +
+            "    if (text.Length > maxLength)\n" +
+            "    {\n" +
+            "        text = text.Substring(0, maxLength).TrimEnd();\n" +
+            "    }\n\n" +
+            "    return text.Length < minLength ? text.PadRight(minLength, 'a') : text;\n" +
+            "}",
+            "English");
+
+        Add("Real_Decimal", $"public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale);");
+        Add("Real_Double", $"public static double Real_Double(GenerateContext context, double min, double max, int scale) => global::System.Math.Clamp(global::System.Math.Round({Source}.Double(min, max), scale), min, max);");
+        Add("Real_Single", $"public static float Real_Single(GenerateContext context, double min, double max, int scale) => (float)global::System.Math.Clamp(global::System.Math.Round({Source}.Double(min, max), scale), min, max);");
+        Add("NumberText", $"public static string NumberText(GenerateContext context, long min, long max) => {Source}.Long(min, max).ToString({Invariant});");
+        Add("DecimalText", $"public static string DecimalText(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale).ToString({Invariant});");
+
+        foreach (var (prefix, call) in new[] { ("Past", "Dates.Past"), ("Future", "Dates.Future"), ("BirthDate", "Dates.BirthDate") })
+        {
+            Add($"{prefix}_DateTime", $"public static global::System.DateTime {prefix}_DateTime(GenerateContext context) => {call}({Source});");
+            Add($"{prefix}_DateTimeOffset", $"public static global::System.DateTimeOffset {prefix}_DateTimeOffset(GenerateContext context) => new({call}({Source}));");
+            Add($"{prefix}_DateOnly", $"public static global::System.DateOnly {prefix}_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime({call}({Source}));");
+        }
+
+        Add("TimeOfDay_TimeOnly", $"public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
+        Add("TimeOfDay_TimeSpan", $"public static global::System.TimeSpan TimeOfDay_TimeSpan(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
+        Add("Duration_TimeSpan", $"public static global::System.TimeSpan Duration_TimeSpan(GenerateContext context) => new({Source}.Long(1, 3_600) * global::System.TimeSpan.TicksPerSecond);");
+        return all;
+    }
+}

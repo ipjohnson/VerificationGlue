@@ -1,0 +1,56 @@
+// Member         Pattern      Reason
+// IsActive       bool         prefix "is"
+// HasChildren    bool         prefix "has"
+// CanEdit        bool         prefix "can"
+// HasEmail       lorem        prefix "has" does not fit string
+// CreatedAt      date-time    token "at"
+// HiredOn        date         token "on"
+// UpdatedOn      date         token "on"
+// LastModified   date-time    token "modified"
+// StartDate      date         token "date"
+// NextDate       future-date  tokens "next" and "date"
+// OpensAt        date-time    token "at"
+// AddOn          lorem        token "on" does not fit string
+// Url            url          token "url"
+// Uri            url          token "uri" for "url"
+// Id             id           token "id"
+// CustomerId     id           token "id"
+// ExternalId     id           token "id"
+// TraceKey       key          token "key"
+// Count          count        token "count"
+// Code           code         token "code"
+// Key            key          token "key"
+// Hash           hash         token "hash"
+// Token          token        token "token"
+// PreviousEmail  email        token "email"
+// OriginalPrice  money        token "price"
+// MaxPrice       money        token "price"
+// MinAge         age          token "age"
+file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
+instance.IsActive = Values.Boolean(context.ForMember(Member_IsActive, instance));
+instance.HasChildren = Values.Boolean(context.ForMember(Member_HasChildren, instance));
+instance.CanEdit = Values.Boolean(context.ForMember(Member_CanEdit, instance));
+instance.HasEmail = Values.Words(context.ForMember(Member_HasEmail, instance), 1, 3);
+instance.CreatedAt = Values.Past_DateTime(context.ForMember(Member_CreatedAt, instance));
+instance.HiredOn = Values.Past_DateOnly(context.ForMember(Member_HiredOn, instance));
+instance.UpdatedOn = Values.Past_DateTimeOffset(context.ForMember(Member_UpdatedOn, instance));
+instance.LastModified = Values.Past_DateTime(context.ForMember(Member_LastModified, instance));
+instance.StartDate = Values.Past_DateTime(context.ForMember(Member_StartDate, instance));
+instance.NextDate = Values.Future_DateTime(context.ForMember(Member_NextDate, instance));
+instance.OpensAt = Values.TimeOfDay_TimeOnly(context.ForMember(Member_OpensAt, instance));
+instance.AddOn = Values.Words(context.ForMember(Member_AddOn, instance), 1, 3);
+instance.Url = Values.Url(context.ForMember(Member_Url, instance));
+instance.Uri = Values.Url(context.ForMember(Member_Uri, instance));
+instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
+instance.CustomerId = Values.Int_Int64(context.ForMember(Member_CustomerId, instance), 1, 100000);
+instance.ExternalId = Values.UuidText(context.ForMember(Member_ExternalId, instance));
+instance.TraceKey = Values.UuidV7(context.ForMember(Member_TraceKey, instance));
+instance.Count = Values.Int_Int32(context.ForMember(Member_Count, instance), 0, 100);
+instance.Code = Values.Code(context.ForMember(Member_Code, instance));
+instance.Key = Values.Hex(context.ForMember(Member_Key, instance), 32);
+instance.Hash = Values.Hex(context.ForMember(Member_Hash, instance), 64);
+instance.Token = Values.Hex(context.ForMember(Member_Token, instance), 40);
+instance.PreviousEmail = Values.Email(context.ForMember(Member_PreviousEmail, instance));
+instance.OriginalPrice = Values.Real_Decimal(context.ForMember(Member_OriginalPrice, instance), 1m, 1000m, 2);
+instance.MaxPrice = Values.Real_Decimal(context.ForMember(Member_MaxPrice, instance), 1m, 1000m, 2);
+instance.MinAge = Values.Int_Int32(context.ForMember(Member_MinAge, instance), 18, 90);

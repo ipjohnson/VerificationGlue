@@ -1,0 +1,64 @@
+// Member         Pattern      Reason
+// Zip            postal-code  token "zip"
+// Mailing        plan         type Shop.Mailing
+// Rating         rating       token "rating"
+// Score          score        token "score"
+// AverageRating  rating       token "rating"
+// Percent        percent      token "percent"
+// Percentage     percent      token "percentage" for "percent"
+// Ratio          ratio        token "ratio"
+// Ratio2         plain        token "ratio" does not fit int
+// Email          plain        token "email" does not fit int
+// Id             id           token "id"
+// Version        version      token "version"
+// Version2       version      token "version"
+// Year           year         token "year"
+// Age            age          token "age"
+// Hour           hour         token "hour"
+// Latitude       latitude     token "latitude"
+// Longitude      longitude    token "longitude"
+// Price          money        token "price"
+// Salary         money        token "salary"
+// Quantity       quantity     token "quantity", inside [Range] 1 to 10
+// Factor         range        attribute [Range] 0.5 to 2.5
+// ModelYear      year         token "year", inside [Range] 2020 to 2030
+// Level          level        token "level", inside [Range] 0.1 to 0.9
+// Priority       priority     token "priority", inside [Range] 0.25 to 0.75
+// Rank           rank         token "rank", inside [Range] 2.5 to 4.5
+// Index          index        token "index", inside [Range] 0.5 to 3.5
+// Width          plain        no token names a pattern
+// Grade          plain        no token names a pattern
+file sealed class Shop_Listing_Plan : GeneratePlan<global::Shop.Listing>
+instance.Zip = Values.Int_Int32(context.ForMember(Member_Zip, instance), 10000, 99999);
+instance.Rating = Values.Int_Int32(context.ForMember(Member_Rating, instance), 1, 5);
+instance.Score = Values.Real_Double(context.ForMember(Member_Score, instance), 0, 100, 0);
+instance.AverageRating = Values.Real_Decimal(context.ForMember(Member_AverageRating, instance), 1m, 5m, 1);
+instance.Percent = Values.Int_Int32(context.ForMember(Member_Percent, instance), 0, 100);
+instance.Percentage = Values.Real_Decimal(context.ForMember(Member_Percentage, instance), 0m, 100m, 2);
+instance.Ratio = Values.Real_Double(context.ForMember(Member_Ratio, instance), 0, 1, 4);
+instance.Ratio2 = Values.Int32(context.ForMember(Member_Ratio2, instance));
+instance.Email = Values.Int32(context.ForMember(Member_Email, instance));
+instance.Id = Values.UuidV7(context.ForMember(Member_Id, instance));
+instance.Version = Values.Version(context.ForMember(Member_Version, instance));
+instance.Version2 = Values.Int_Int32(context.ForMember(Member_Version2, instance), 1, 20);
+instance.Year = Values.Int_Int32(context.ForMember(Member_Year, instance), Dates.Reference.Year - 80, Dates.Reference.Year);
+instance.Age = Values.Int_Int16(context.ForMember(Member_Age, instance), 18, 90);
+instance.Hour = Values.Int_Byte(context.ForMember(Member_Hour, instance), 0, 23);
+instance.Latitude = Values.Real_Double(context.ForMember(Member_Latitude, instance), -90, 90, 6);
+instance.Longitude = Values.Real_Decimal(context.ForMember(Member_Longitude, instance), -180m, 180m, 6);
+instance.Price = Values.DecimalText(context.ForMember(Member_Price, instance), 1m, 1000m, 2);
+instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 20000m, 250000m, 2);
+instance.Quantity = Values.Int_Int32(context.ForMember(Member_Quantity, instance), 1, 10);
+instance.Factor = Values.Real_Double(context.ForMember(Member_Factor, instance), 0.5, 2.5, 2);
+instance.ModelYear = Values.Int_Int32(context.ForMember(Member_ModelYear, instance), 2020, 2030);
+instance.Level = Values.Real_Decimal(context.ForMember(Member_Level, instance), 0.1m, 0.9m, 1);
+instance.Priority = Values.Real_Double(context.ForMember(Member_Priority, instance), 0.25, 0.75, 2);
+instance.Rank = Values.Real_Decimal(context.ForMember(Member_Rank, instance), 2.5m, 4.5m, 1);
+instance.Index = Values.Int_Int32(context.ForMember(Member_Index, instance), 1, 3);
+instance.Width = Values.Int32(context.ForMember(Member_Width, instance));
+instance.Grade = Values.Char(context.ForMember(Member_Grade, instance));
+
+// Member  Pattern      Reason
+// Zip     postal-code  token "zip"
+file sealed class Shop_Mailing_Plan : GeneratePlan<global::Shop.Mailing>
+instance.Zip = Values.PostalCode(context.ForMember(Member_Zip, instance));

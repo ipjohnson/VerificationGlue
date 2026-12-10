@@ -17,6 +17,9 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member    Pattern  Reason
+    // Value     plan     type Shop.Money
+    // Discount  plan     type Shop.Money
     file sealed class Shop_Price_Plan : GeneratePlan<global::Shop.Price>
     {
         public static readonly Shop_Price_Plan Instance = new();

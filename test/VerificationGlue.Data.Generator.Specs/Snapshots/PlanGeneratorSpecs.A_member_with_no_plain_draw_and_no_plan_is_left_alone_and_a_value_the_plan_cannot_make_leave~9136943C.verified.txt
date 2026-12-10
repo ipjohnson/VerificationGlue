@@ -18,6 +18,13 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // shape   default  the plan passes default
+    // color   enum     type Shop.Color
+    // token   default  the plan passes default
+    // Points  plain    each item, no token names a pattern
+    // Fill    enum     type Shop.Color
+    // Width   plain    no token names a pattern
     file sealed class Shop_Drawing_Plan : GeneratePlan<global::Shop.Drawing>
     {
         public static readonly Shop_Drawing_Plan Instance = new();
@@ -45,6 +52,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Count   count    token "count"
     file sealed class Shop_Holder_Plan : GeneratePlan<global::Shop.Holder>
     {
         public static readonly Shop_Holder_Plan Instance = new();
@@ -60,7 +69,7 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Holder instance, GenerateContext context)
         {
-            instance.Count = Values.Int32(context.ForMember(Member_Count, instance));
+            instance.Count = Values.Int_Int32(context.ForMember(Member_Count, instance), 0, 100);
         }
     }
 
@@ -83,5 +92,7 @@ namespace VerificationGlue.Data.Generated
         public static global::Shop.Color Enum_Shop_Color(GenerateContext context) => context.Source.Pick(Enum_Shop_Color_Values);
 
         public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
     }
 }

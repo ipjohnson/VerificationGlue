@@ -18,6 +18,9 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern    Reason
+    // Name    full-name  token "name", declaring type "Customer" is a person
+    // Email   email      token "email"
     file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
     {
         public static readonly Shop_Customer_Plan Instance = new();
@@ -29,7 +32,7 @@ namespace VerificationGlue.Data.Generated
         {
             var value = new global::Shop.Customer()
             {
-                Name = Values.String(context.ForMember(Member_Name)),
+                Name = Values.FullName(context.ForMember(Member_Name)),
             };
             Populate(value, context);
             return value;
@@ -38,10 +41,20 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Customer instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Email, instance);
-            instance.Email = Values.IsNull(c0) ? default(string?) : Values.String(c0);
+            instance.Email = Values.IsNull(c0) ? default(string?) : Values.Email(c0);
         }
     }
 
+    // Member     Pattern    Reason
+    // customer   plan       type Shop.Customer
+    // number     number     token "number"
+    // Id         id         token "id"
+    // Reference  reference  token "reference"
+    // Coupon     lorem      no token names a pattern
+    // Total      money      token "total"
+    // Shipped    plain      no token names a pattern
+    // Note       note       token "note"
+    // Paid       bool       type bool
     file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
     {
         public static readonly Shop_Order_Plan Instance = new();
@@ -58,11 +71,11 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Order Create(GenerateContext context)
         {
-            var value = new global::Shop.Order(Shop_Customer_Plan.Instance.Create(context.ForMember(Parameter_customer)), Values.Int32(context.ForMember(Parameter_number)))
+            var value = new global::Shop.Order(Shop_Customer_Plan.Instance.Create(context.ForMember(Parameter_customer)), Values.Int_Int32(context.ForMember(Parameter_number), 1, 99999))
             {
-                Id = Values.Guid(context.ForMember(Member_Id)),
-                Reference = Values.String(context.ForMember(Member_Reference)),
-                Coupon = Values.String(context.ForMember(Member_Coupon)),
+                Id = Values.UuidV7(context.ForMember(Member_Id)),
+                Reference = Values.Reference(context.ForMember(Member_Reference)),
+                Coupon = Values.Words(context.ForMember(Member_Coupon), 1, 3),
             };
             Populate(value, context);
             return value;
@@ -70,11 +83,11 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
-            instance.Total = Values.Decimal(context.ForMember(Member_Total, instance));
+            instance.Total = Values.Real_Decimal(context.ForMember(Member_Total, instance), 1m, 1000m, 2);
             var c0 = context.ForMember(Member_Shipped, instance);
             instance.Shipped = Values.IsNull(c0) ? default(global::System.DateTime?) : Values.DateTime(c0);
             var c1 = context.ForMember(Member_Note, instance);
-            instance.Note = Values.IsNull(c1) ? default(string?) : Values.String(c1);
+            instance.Note = Values.IsNull(c1) ? default(string?) : Values.Sentences(c1, 1, 2);
             instance.Paid = Values.Boolean(context.ForMember(Member_Paid, instance));
         }
     }
@@ -87,12 +100,69 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DateTime DateTime(GenerateContext context) => context.Source.DateTime(global::System.DateTime.MinValue, global::System.DateTime.MaxValue);
 
-        public static decimal Decimal(GenerateContext context) => context.Source.Decimal(-(decimal.MaxValue / 100m), decimal.MaxValue / 100m, 2);
+        public static string Email(GenerateContext context) => English.Email(context.Source);
 
-        public static global::System.Guid Guid(GenerateContext context) => context.Source.Guid();
+        private static readonly EnglishData English = new();
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English.LoremWords.Pick(context.Source);
+            }
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
+        public static string FullName(GenerateContext context) => English.FullName(context.Source);
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
+
+        public static string Reference(GenerateContext context) => new Template("??-######").Fill(context.Source);
+
+        public static string Sentences(GenerateContext context, int minSentences, int maxSentences, int minLength = 1, int maxLength = int.MaxValue)
+        {
+            var count = context.Source.Int(minSentences, maxSentences);
+            var text = new global::System.Text.StringBuilder();
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0)
+                {
+                    text.Append(' ');
+                }
+
+                var words = context.Source.Int(4, 10);
+                for (var j = 0; j < words; j++)
+                {
+                    var word = English.LoremWords.Pick(context.Source);
+                    text.Append(j == 0 ? char.ToUpperInvariant(word[0]) + word.Substring(1) : " " + word);
+                }
+
+                text.Append('.');
+            }
+
+            return Fit(context, text.ToString(), minLength, maxLength);
+        }
+
+        public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source);
+
+        public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
+        {
+            var count = context.Source.Int(minWords, maxWords);
+            var words = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                words[i] = English.LoremWords.Pick(context.Source);
+            }
+
+            return Fit(context, string.Join(" ", words), minLength, maxLength);
+        }
     }
 }

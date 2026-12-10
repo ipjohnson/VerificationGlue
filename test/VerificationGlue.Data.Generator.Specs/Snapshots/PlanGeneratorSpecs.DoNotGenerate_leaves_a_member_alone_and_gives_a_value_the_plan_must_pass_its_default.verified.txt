@@ -18,6 +18,11 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Log     default  the plan passes default
+    // Order   default  the plan passes default
+    // Owner   default  the plan passes default
+    // Number  number   token "number"
     file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
     {
         public static readonly Shop_Account_Plan Instance = new();
@@ -29,7 +34,7 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Account Create(GenerateContext context)
         {
-            var value = new global::Shop.Account(default(global::Shop.Log), default(global::Shop.Order), default(global::Shop.User), Values.Int32(context.ForMember(Parameter_Number)));
+            var value = new global::Shop.Account(default(global::Shop.Log), default(global::Shop.Order), default(global::Shop.User), Values.Int_Int32(context.ForMember(Parameter_Number), 1, 99999));
             return value;
         }
 
@@ -38,6 +43,10 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern    Reason
+    // Id      id         token "id"
+    // Name    full-name  token "name", declaring type "User" is a person
+    // Token   default    the plan passes default
     file sealed class Shop_User_Plan : GeneratePlan<global::Shop.User>
     {
         public static readonly Shop_User_Plan Instance = new();
@@ -58,17 +67,19 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.User instance, GenerateContext context)
         {
-            instance.Id = Values.Int64(context.ForMember(Member_Id, instance));
-            instance.Name = Values.String(context.ForMember(Member_Name, instance));
+            instance.Id = Values.Int_Int64(context.ForMember(Member_Id, instance), 1, 100000);
+            instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
         }
     }
 
     file static class Values
     {
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        private static readonly EnglishData English = new();
 
-        public static long Int64(GenerateContext context) => context.Source.Long(long.MinValue, long.MaxValue);
+        public static string FullName(GenerateContext context) => English.FullName(context.Source);
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        public static long Int_Int64(GenerateContext context, long min, long max) => context.Source.Long(min, max);
     }
 }

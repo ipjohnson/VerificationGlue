@@ -19,6 +19,10 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member    Pattern   Reason
+    // Sku       sku       token "sku"
+    // Quantity  quantity  token "quantity"
+    // Price     money     token "price"
     file sealed class Shop_Line_Plan : GeneratePlan<global::Shop.Line>
     {
         public static readonly Shop_Line_Plan Instance = new();
@@ -29,9 +33,9 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Line Create(GenerateContext context)
         {
-            var value = new global::Shop.Line(Values.String(context.ForMember(Parameter_Sku)), Values.Int32(context.ForMember(Parameter_Quantity)))
+            var value = new global::Shop.Line(Values.Sku(context.ForMember(Parameter_Sku)), Values.Int_Int32(context.ForMember(Parameter_Quantity), 1, 20))
             {
-                Price = Values.Decimal(context.ForMember(Member_Price)),
+                Price = Values.Real_Decimal(context.ForMember(Member_Price), 1m, 1000m, 2),
             };
             return value;
         }
@@ -41,6 +45,9 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // x       plain    no token names a pattern
+    // Y       plain    no token names a pattern
     file sealed class Shop_Point_Plan : GeneratePlan<global::Shop.Point>
     {
         public static readonly Shop_Point_Plan Instance = new();
@@ -61,6 +68,25 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern       Reason
+    // Id      id            token "id"
+    // Name    product-name  token "name", declaring type "Product" is a product
+    // Label   word          token "label"
+    // Spot    plan          type Shop.Point
+    // Origin  plan          type Shop.Point
+    // Grade   plain         no token names a pattern
+    // Small   plain         no token names a pattern
+    // Signed  plain         no token names a pattern
+    // Short   plain         no token names a pattern
+    // UShort  plain         no token names a pattern
+    // UInt    plain         no token names a pattern
+    // ULong   plain         no token names a pattern
+    // Single  plain         no token names a pattern
+    // Double  plain         no token names a pattern
+    // At      plain         no token names a pattern
+    // Took    plain         no token names a pattern
+    // Day     plain         token "day" does not fit DateOnly
+    // Time    time          token "time"
     file sealed class Shop_Product_Plan : GeneratePlan<global::Shop.Product>
     {
         public static readonly Shop_Product_Plan Instance = new();
@@ -96,9 +122,9 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Product instance, GenerateContext context)
         {
-            instance.Id = Values.Int64(context.ForMember(Member_Id, instance));
-            instance.Name = Values.String(context.ForMember(Member_Name, instance));
-            instance.Label = Values.String(context.ForMember(Member_Label, instance));
+            instance.Id = Values.Int_Int64(context.ForMember(Member_Id, instance), 1, 100000);
+            instance.Name = Values.ProductName(context.ForMember(Member_Name, instance));
+            instance.Label = Values.Words(context.ForMember(Member_Label, instance), 1, 1);
             var c0 = context.ForMember(Member_Spot, instance);
             instance.Spot = Values.IsNull(c0) ? default(global::Shop.Point?) : Shop_Point_Plan.Instance.Create(c0);
             instance.Grade = Values.Char(context.ForMember(Member_Grade, instance));
@@ -113,7 +139,7 @@ namespace VerificationGlue.Data.Generated
             instance.At = Values.DateTimeOffset(context.ForMember(Member_At, instance));
             instance.Took = Values.TimeSpan(context.ForMember(Member_Took, instance));
             instance.Day = Values.DateOnly(context.ForMember(Member_Day, instance));
-            instance.Time = Values.TimeOnly(context.ForMember(Member_Time, instance));
+            instance.Time = Values.TimeOfDay_TimeOnly(context.ForMember(Member_Time, instance));
         }
     }
 
@@ -129,23 +155,44 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DateTimeOffset DateTimeOffset(GenerateContext context) => new global::System.DateTimeOffset(context.Source.Long(global::System.DateTime.MinValue.Ticks, global::System.DateTime.MaxValue.Ticks), global::System.TimeSpan.Zero);
 
-        public static decimal Decimal(GenerateContext context) => context.Source.Decimal(-(decimal.MaxValue / 100m), decimal.MaxValue / 100m, 2);
-
         public static double Double(GenerateContext context) => context.Source.Double(double.MinValue, double.MaxValue);
+
+        private static readonly EnglishData English = new();
+
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English.LoremWords.Pick(context.Source);
+            }
+
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
 
         public static short Int16(GenerateContext context) => (short)context.Source.Int(short.MinValue, short.MaxValue);
 
         public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
 
-        public static long Int64(GenerateContext context) => context.Source.Long(long.MinValue, long.MaxValue);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        public static long Int_Int64(GenerateContext context, long min, long max) => context.Source.Long(min, max);
+
+        public static string ProductName(GenerateContext context) => English.ProductName(context.Source);
+
+        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
 
         public static sbyte SByte(GenerateContext context) => (sbyte)context.Source.Int(sbyte.MinValue, sbyte.MaxValue);
 
         public static float Single(GenerateContext context) => (float)context.Source.Double(float.MinValue, float.MaxValue);
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+        public static string Sku(GenerateContext context) => English.Sku(context.Source);
 
-        public static global::System.TimeOnly TimeOnly(GenerateContext context) => new global::System.TimeOnly(context.Source.Long(global::System.TimeOnly.MinValue.Ticks, global::System.TimeOnly.MaxValue.Ticks));
+        public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new(context.Source.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);
 
         public static global::System.TimeSpan TimeSpan(GenerateContext context) => new global::System.TimeSpan(context.Source.Long(global::System.TimeSpan.MinValue.Ticks, global::System.TimeSpan.MaxValue.Ticks));
 
@@ -154,5 +201,17 @@ namespace VerificationGlue.Data.Generated
         public static uint UInt32(GenerateContext context) => (uint)context.Source.Long(uint.MinValue, uint.MaxValue);
 
         public static ulong UInt64(GenerateContext context) => unchecked((ulong)context.Source.Long(long.MinValue, long.MaxValue));
+
+        public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
+        {
+            var count = context.Source.Int(minWords, maxWords);
+            var words = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                words[i] = English.LoremWords.Pick(context.Source);
+            }
+
+            return Fit(context, string.Join(" ", words), minLength, maxLength);
+        }
     }
 }
