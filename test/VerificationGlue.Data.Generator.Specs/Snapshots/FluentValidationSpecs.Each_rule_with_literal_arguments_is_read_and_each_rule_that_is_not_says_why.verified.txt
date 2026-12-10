@@ -15,7 +15,7 @@ instance.City = Values.Fitted(context.ForMember(Member_City, instance), static f
 // Handle    lorem           no token names a pattern, length 3 to 12
 // Contact   email           SignupValidator.EmailAddress, Person shape (Name, Contact, Nickname, Phone, Fax), from the names
 // Card      card-number     SignupValidator.CreditCard
-// Sku       sku             token "sku"
+// Sku       regex           SignupValidator.Matches
 // Age       age             token "age", inside SignupValidator.InclusiveBetween 18 to 65
 // Seats     range           SignupValidator.GreaterThan and SignupValidator.LessThanOrEqualTo 1 to 8
 // Price     money           token "price", inside SignupValidator.ExclusiveBetween 0.01 to 99.99
@@ -79,6 +79,7 @@ instance.City = Values.Fitted(context.ForMember(Member_City, instance), static f
 // SignupValidator.RuleFor               not read  RuleFor(x => x.Address.City) does not name a member of Signup
 // SignupValidator.Include               not read  Include(new BioValidator()) uses another validator
 file sealed class Shop_Signup_Plan : GeneratePlan<global::Shop.Signup>
+private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Sku_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "AZ", "--", "09" }, new int[] { -1, 0, 0, 0, 1, 2, 2, 2, 2 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[] { 4 }, new int[] { 5 }, new int[] { 6 }, new int[] { 7 }, new int[] { 8 }, new int[0] }, new int[] { 8 });
 private static readonly int[] Member_Count_Denied = { (int)(0) };
 private static readonly bool[] Member_Accepted_Denied = { false };
 private static readonly global::Shop.Status[] Member_Status_Denied = { (global::Shop.Status)(0) };
@@ -90,7 +91,7 @@ instance.Pin = Values.Words(context.ForMember(Member_Pin, instance), 1, 3, 6, 6)
 instance.Handle = Values.Words(context.ForMember(Member_Handle, instance), 1, 3, 3, 12);
 instance.Contact = Values.Person_Email(context.ForMember(Member_Contact, instance));
 instance.Card = Values.CardNumber(context.ForMember(Member_Card, instance));
-instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));
+instance.Sku = Member_Sku_Regex.Draw(context.ForMember(Member_Sku, instance).Source, 0, 2147483647);
 instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 65);
 instance.Seats = Values.Int_Int32(context.ForMember(Member_Seats, instance), 1, 8);
 instance.Price = Values.Real_Decimal(context.ForMember(Member_Price, instance), 1m, 99.99m, 2);

@@ -25,6 +25,7 @@ internal readonly record struct RuleConstant(object? Value, ITypeSymbol? Type);
 /// <param name="Display">The call as the rule table writes it, such as <c>Must(BeValidExpirationDate)</c>.</param>
 /// <param name="Unread">Why the generator does not read the call, such as <c>applies only When a condition holds</c>, or null.</param>
 /// <param name="Entity">True for a call of the <c>Property</c> chain of an EF Core <c>IEntityTypeConfiguration&lt;T&gt;</c>, such as <c>HasMaxLength(50)</c>.</param>
+/// <param name="Regex">The regular expression that an argument names, such as a <c>[GeneratedRegex]</c> method or a predicate that only calls <c>IsMatch</c>, or null.</param>
 internal sealed record RuleCall(
     string Method,
     string From,
@@ -33,7 +34,8 @@ internal sealed record RuleCall(
     bool Fluent = false,
     string Display = "",
     string? Unread = null,
-    bool Entity = false);
+    bool Entity = false,
+    RegexPattern? Regex = null);
 
 /// <summary>
 /// What the declared rules of one member say about its value: the validation attributes of DataAnnotations and of
@@ -100,8 +102,13 @@ internal sealed class MemberFacts
     /// <summary>True when no item of a collection may appear twice.</summary>
     public bool Unique { get; private set; }
 
-    /// <summary>The regular expression of <c>[RegularExpression]</c> or <c>[Pattern]</c>, or null.</summary>
-    public string? Regex { get; private set; }
+    /// <summary>The regular expressions of the member's rules, each with what gives it, in the order they were read.</summary>
+    public List<(RegexPattern Pattern, string From)> Patterns { get; } = [];
+
+    /// <summary>The rules of a regular expression that the generator cannot read, such as a <c>[Pattern]</c> member with no <c>[GeneratedRegex]</c>, as each rule's text names it.</summary>
+    public List<string> UnreadPatterns { get; } = [];
+
+    private RegexBuild? _automaton;
 
     /// <summary>The declared rules, in the order they were read.</summary>
     public List<PlanRule> Rules { get; } = [];
@@ -111,7 +118,7 @@ internal sealed class MemberFacts
 
     /// <summary>True when a declared rule limits the value beyond its length, so no shape of the type draws or relates it.</summary>
     public bool Fixed =>
-        _range is not null || _allowed is not null || _denied.Count > 0 || Multiple is not null || Regex is not null ||
+        _range is not null || _allowed is not null || _denied.Count > 0 || Multiple is not null || Patterns.Count > 0 || UnreadPatterns.Count > 0 ||
         Extensions is not null || Picks.Any(pick => pick.Pattern == "base64");
 
     /// <summary>
@@ -246,6 +253,16 @@ internal sealed class MemberFacts
     /// <summary>The values of <c>[DeniedValues]</c> as C# expressions of the member's type.</summary>
     public List<string> Denied() => _denied.Select(Literal).OfType<string>().Distinct().ToList();
 
+    /// <summary>
+    /// The automaton of the regular expressions of a string member, built once, or null when the member is not a string
+    /// or has none. A pattern of <c>IsMatch</c> takes characters on a side with no anchor when the member has another
+    /// pattern or a length, so that it can join them.
+    /// </summary>
+    public RegexBuild? Automaton() =>
+        _plain == "String" && Patterns.Count > 0
+            ? _automaton ??= RegexAutomata.Build(Patterns.Select(each => each.Pattern).ToList(), pad: Patterns.Count > 1 || Length() is not null)
+            : null;
+
     private void Attribute(AttributeData attribute)
     {
         if (attribute.AttributeClass is not { } type)
@@ -354,13 +371,15 @@ internal sealed class MemberFacts
                 FileExtensions(list, label);
                 break;
             case "RegularExpressionAttribute" when arguments.Length == 1 && arguments[0].Value is string pattern:
-                Pattern(pattern, label);
+                Pattern(new RegexPattern(pattern, 0, FirstMatch: !native), pattern, label);
                 break;
             case "PatternAttribute" when arguments.Length == 1 && arguments[0].Value is string pattern:
-                Pattern(pattern, label);
+                var options = named.TryGetValue("Options", out var optionsArgument) && optionsArgument.Value is int optionsValue ? optionsValue : 0;
+                Pattern(new RegexPattern(pattern, options, FirstMatch: false), pattern, label);
                 break;
             case "PatternAttribute" when arguments.Length == 2 && arguments[0].Value is ITypeSymbol provider && arguments[1].Value is string member:
-                Pattern($"{provider.Name}.{member}", label);
+                var generated = provider.GetMembers(member).Select(RegexSources.Generated).FirstOrDefault(each => each is not null);
+                Pattern(generated, $"{provider.Name}.{member}", label);
                 break;
             case "AllowedValuesAttribute" when arguments.Length == 1 && arguments[0].Kind == TypedConstantKind.Array:
                 AllowedValues(arguments[0].Values.Select(Constant), label);
@@ -417,7 +436,7 @@ internal sealed class MemberFacts
                 MultipleOf(divisor, call.From);
                 break;
             case "Pattern" when call.Texts.Length == 1:
-                Pattern(call.Texts[0], call.From);
+                Pattern(call.Regex ?? (arguments[0]?.Value is string text ? new RegexPattern(text, 0, FirstMatch: false) : null), call.Texts[0], call.From);
                 break;
             case "AllowedValues":
                 AllowedValues(arguments, call.From);
@@ -441,6 +460,12 @@ internal sealed class MemberFacts
         if (call.Unread is { } unread)
         {
             NotRead(call, unread);
+            return;
+        }
+
+        if (call.Method is "Must" or "Matches" && call.Regex is { } regex)
+        {
+            Pattern(regex, call.Display, call.From);
             return;
         }
 
@@ -519,8 +544,8 @@ internal sealed class MemberFacts
             case "CreditCard" when text && arguments.Length == 0:
                 Pick("card-number", "CreditCard", call.From, $"{_member} is a card number that passes the Luhn check");
                 break;
-            case "Matches" when text && arguments.Length == 1 && arguments[0]?.Value is string pattern:
-                Pattern(pattern, call.From);
+            case "Matches" when text && arguments.Length is 1 or 2 && arguments[0]?.Value is string pattern && (arguments.Length == 1 || arguments[1]?.Value is int):
+                Pattern(new RegexPattern(pattern, arguments.Length == 2 && arguments[1]?.Value is int patternOptions ? patternOptions : 0, FirstMatch: false), pattern, call.From);
                 break;
             case "IsInEnum" when _underlying.TypeKind == TypeKind.Enum && arguments.Length == 0:
                 var flags = _underlying.GetAttributes().Any(each => each.AttributeClass?.ToDisplayString() == "System.FlagsAttribute");
@@ -789,10 +814,20 @@ internal sealed class MemberFacts
         Add("FileExtensions", label, $"{_member} ends in {Or(extensions.Select(each => "." + each).ToList())}", extensions);
     }
 
-    private void Pattern(string pattern, string from)
+    /// <summary>A rule of a regular expression, which <paramref name="pattern"/> gives when the generator can read it, and which <paramref name="display"/> names otherwise.</summary>
+    private void Pattern(RegexPattern? pattern, string display, string from)
     {
-        Regex = pattern;
-        Add("RegularExpression", from, $"{_member} matches {pattern}", pattern);
+        if (pattern is null)
+        {
+            UnreadPatterns.Add(display);
+        }
+        else
+        {
+            Patterns.Add((pattern, from));
+        }
+
+        var text = pattern?.Pattern ?? display;
+        Add("RegularExpression", from, $"{_member} matches {text}", text);
     }
 
     private void AllowedValues(IEnumerable<RuleConstant?> values, string from)
@@ -1085,7 +1120,8 @@ internal static class RulesClasses
 
                 var arguments = Arguments(list).Skip(index == 0 ? 1 : 0).ToList();
                 var constants = arguments.SelectMany(argument => Constants(argument, model)).ToArray();
-                yield return (name, new RuleCall(method2, $"{className}.{method2}", constants, arguments.Select(argument => argument.ToString()).ToArray()));
+                var regex = method2 == "Pattern" && arguments.Count >= 1 ? RegexSources.Regex(arguments[0], model) : null;
+                yield return (name, new RuleCall(method2, $"{className}.{method2}", constants, arguments.Select(argument => argument.ToString()).ToArray(), Regex: regex));
             }
         }
     }

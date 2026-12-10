@@ -187,7 +187,11 @@ internal static class FluentValidators
                 var display = Display(((MemberAccessExpressionSyntax)call.Expression).Name.ToString() + call.ArgumentList);
                 var unread = placement ?? conditions[index] ?? (fluent ? null : "is not a rule of FluentValidation");
                 var constants = arguments.SelectMany(argument => RulesClasses.Constants(argument, model)).ToArray();
-                Add(rules.Calls, target, (member, new RuleCall(name, $"{className}.{name}", constants, arguments.Select(argument => argument.ToString()).ToArray(), Fluent: true, display, unread)));
+                var regex = !fluent || arguments.Count == 0 ? null
+                    : name == "Must" ? RegexSources.Predicate(arguments[0], model)
+                    : name == "Matches" && constants.FirstOrDefault()?.Value is not string ? RegexSources.Regex(arguments[0], model)
+                    : null;
+                Add(rules.Calls, target, (member, new RuleCall(name, $"{className}.{name}", constants, arguments.Select(argument => argument.ToString()).ToArray(), Fluent: true, display, unread, Regex: regex)));
             }
         }
     }
