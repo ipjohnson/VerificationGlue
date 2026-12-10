@@ -1,0 +1,40 @@
+Plans<global::Shop.Money>.Instance = Shop_Money_Plan.Instance;
+Plans<global::Shop.Order>.Instance = Shop_Order_Plan.Instance;
+
+// Member    Pattern   Reason
+// Amount    money     token "amount", Money shape (Amount, Currency), the decimal places of Currency
+// Currency  currency  token "currency", Money shape (Amount, Currency), once for the value
+// From   Kind      Rule
+// Money  inferred  Amount has the decimal places of Currency, an ISO 4217 code
+file sealed class Shop_Money_Plan : GeneratePlan<global::Shop.Money>
+var value = new global::Shop.Money(Values.Money_Decimal(context.ForMember(Parameter_Amount), 1m, 1000m, 2), Values.Money_Currency(context.ForMember(Parameter_Currency)));
+
+// Member        Pattern    Reason
+// Total         money      token "total", inside [Range] 1 to 500, mixed with 2 examples from assignments and [Row]
+// Sku           sku        token "sku", mixed with 1 example from [Row]
+// Coupon        lorem      no token names a pattern, mixed with 1 example from <example>
+// Quantity      quantity   token "quantity", mixed with 1 example from [DefaultValue]
+// PlacedAt      date-time  token "at", mixed with 1 example from [DefaultValue]
+// ContactEmail  email      attribute [EmailAddress], mixed with 1 example from assignments
+// Status        enum       type Shop.Status
+// Gift          bool       type bool
+// Price         plan       type Shop.Money
+// From            Kind      Rule
+// [Range]         declared  Total is 1 to 500
+// [StringLength]  declared  Sku has at most 8 characters
+// [EmailAddress]  declared  ContactEmail is an email address
+file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
+private static readonly decimal[] Member_Total_Examples = { (decimal)(45.5m), (decimal)(30) };
+private static readonly string[] Member_Sku_Examples = { "SKU-1" };
+private static readonly string[] Member_Coupon_Examples = { "SPRING25" };
+private static readonly int[] Member_Quantity_Examples = { (int)(3) };
+private static readonly global::System.DateTime[] Member_PlacedAt_Examples = { new global::System.DateTime(639079542000000000L, global::System.DateTimeKind.Utc) };
+private static readonly string[] Member_ContactEmail_Examples = { "ava@example.com" };
+instance.Total = Values.Mixed(context.ForMember(Member_Total, instance), Member_Total_Examples, static x1 => Values.Real_Decimal(x1, 1m, 500m, 2));
+instance.Sku = Values.Mixed(context.ForMember(Member_Sku, instance), Member_Sku_Examples, static x1 => Values.Fitted(x1, static f2 => Values.Sku(f2), 1, 8));
+instance.Coupon = Values.Mixed(context.ForMember(Member_Coupon, instance), Member_Coupon_Examples, static x1 => Values.Words(x1, 1, 3));
+instance.Quantity = Values.Mixed(context.ForMember(Member_Quantity, instance), Member_Quantity_Examples, static x1 => Values.Int_Int32(x1, 1, 20));
+instance.PlacedAt = Values.Mixed(context.ForMember(Member_PlacedAt, instance), Member_PlacedAt_Examples, static x1 => Values.Past_DateTime(x1));
+instance.ContactEmail = Values.Mixed(context.ForMember(Member_ContactEmail, instance), Member_ContactEmail_Examples, static x1 => Values.Email(x1));
+instance.Status = Values.Enum_Shop_Status(context.ForMember(Member_Status, instance));
+instance.Gift = Values.Boolean(context.ForMember(Member_Gift, instance));

@@ -96,7 +96,8 @@ internal static class RegexSources
         _ => null,
     };
 
-    private static RegexPattern? IsMatch(ExpressionSyntax? body, string parameter, SemanticModel model)
+    /// <summary>The pattern of a call of <c>IsMatch</c> on <paramref name="parameter"/>, or null when <paramref name="body"/> is not one the generator can read.</summary>
+    internal static RegexPattern? IsMatch(ExpressionSyntax? body, string parameter, SemanticModel model)
     {
         if (body is null ||
             Strip(body) is not InvocationExpressionSyntax call ||

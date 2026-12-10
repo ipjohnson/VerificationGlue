@@ -168,15 +168,16 @@ internal sealed class PlanReader
         var declared = new List<PlanRule>();
         var unread = new List<PlanRule>();
         var patternGaps = new List<PatternGap>();
+        var guards = GuardClauses.Read(type, constructor, _compilation);
+        var unreadCalls = new List<RuleCall>();
+        var sources = new Dictionary<string, ExampleSource>(StringComparer.Ordinal);
         foreach (var parameter in constructor.Parameters)
         {
             // A positional record puts [property: Range] on the property, so the property of the same name adds its rules.
             var property = Members(type, settableOnly: false).FirstOrDefault(symbol => string.Equals(symbol.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
-            var facts = MemberFacts.Read(
-                parameter.Name,
-                parameter.Type,
-                parameter.GetAttributes().Concat(property?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty),
-                Calls(type, parameter.Name));
+            var attributes = parameter.GetAttributes().Concat(property?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty).ToList();
+            var facts = MemberFacts.Read(parameter.Name, parameter.Type, attributes, Calls(type, parameter.Name, guards));
+            unreadCalls.AddRange(facts.UnreadCalls);
             var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null, property);
             var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared, unread, patternGaps);
             buildable &= member is not null;
@@ -184,6 +185,7 @@ internal sealed class PlanReader
             {
                 var read = property is not null && Readable(property) ? property : null;
                 members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? "", facts.Fixed));
+                sources[member.Name] = new ExampleSource(parameter.Type, property is null ? [parameter] : [parameter, property], attributes, facts);
             }
         }
 
@@ -209,7 +211,8 @@ internal sealed class PlanReader
             var placement = mustSet || isInit ? Placement.Initializer : Placement.Settable;
             var inherited = SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) ? null : symbol.ContainingType.Name;
             var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited, symbol);
-            var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), Calls(type, symbol.Name));
+            var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), Calls(type, symbol.Name, guards));
+            unreadCalls.AddRange(facts.UnreadCalls);
             var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared, unread, patternGaps);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
@@ -219,6 +222,7 @@ internal sealed class PlanReader
             if (member is not null)
             {
                 members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : "", facts.Fixed));
+                sources[member.Name] = new ExampleSource(memberType, [symbol], symbol.GetAttributes(), facts);
             }
             else if (mustSet)
             {
@@ -230,14 +234,51 @@ internal sealed class PlanReader
         var (shaped, inferred) = TypeShapes.Apply(type, mapped);
         unread.AddRange(FluentValidators.Unread(type, _compilation));
         unread.AddRange(mappedUnread);
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable(), PatternGaps: patternGaps.ToEquatable());
+
+        // An example could break an inferred rule, so a member that a shape draws, relates or names in a rule takes none.
+        var shapedNames = new HashSet<string>(inferred.SelectMany(rule => rule.Members), StringComparer.Ordinal);
+        var withExamples = shaped.Select((member, index) =>
+            member.Relation is null && (member.Value with { Reason = "" }) == (mapped[index].Member.Value with { Reason = "" }) && !shapedNames.Contains(member.Name) && sources.TryGetValue(member.Name, out var source)
+                ? WithExamples(type, member, source)
+                : member);
+        // A guard that GuardClauses marks unread, or that MemberFacts cannot read, such as a comparison with another parameter, holds no rule.
+        var guardCalls = guards.Select(guard => guard.Call).ToList();
+        var drawsAgain = shaped.Count > 0 &&
+            (!SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _compilation.Assembly) ||
+                guards.Any(guard => guard.Call.Unread is not null) ||
+                unreadCalls.Any(call => guardCalls.Any(guard => ReferenceEquals(guard, call))));
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, withExamples.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable(), PatternGaps: patternGaps.ToEquatable(), DrawsAgain: drawsAgain);
     }
 
-    /// <summary>The rules that the rules classes, the validators and the EF Core configurations of the compilation declare for a member of <paramref name="type"/>.</summary>
-    private IEnumerable<RuleCall> Calls(INamedTypeSymbol type, string member) =>
+    /// <summary>
+    /// The rules that the rules classes, the validators and the EF Core configurations of the compilation declare for a
+    /// member of <paramref name="type"/>, and the rules of the guard clauses of the type that check it.
+    /// </summary>
+    private IEnumerable<RuleCall> Calls(INamedTypeSymbol type, string member, List<(string Member, RuleCall Call)> guards) =>
         RulesClasses.For(type, member, _compilation)
             .Concat(FluentValidators.For(type, member, _compilation))
-            .Concat(EntityMappings.For(type, member, _compilation));
+            .Concat(EntityMappings.For(type, member, _compilation))
+            .Concat(guards.Where(guard => string.Equals(guard.Member, member, StringComparison.OrdinalIgnoreCase)).Select(guard => guard.Call));
+
+    /// <summary>
+    /// The member with the examples the user wrote for it, from <see cref="Examples"/>, when the plan draws a plain
+    /// value, a regular expression or a value the code gives it. A member of <c>[AllowedValues]</c> picks among those
+    /// values already, and an enum or a <c>bool</c> takes no examples.
+    /// </summary>
+    private PlanMember WithExamples(INamedTypeSymbol type, PlanMember member, ExampleSource source)
+    {
+        var shape = member.Value;
+        if (shape.Fill is not (Fill.Plain or Fill.OneOf or Fill.Regex) || shape.Pattern == "allowed-values" ||
+            Examples.For(_compilation, type, member.Name, source.Type, source.Symbols, source.Attributes, source.Facts) is not { } found)
+        {
+            return member;
+        }
+
+        var count = found.Values.Count;
+        var from = found.Sources.Count == 1 ? found.Sources[0] : string.Join(", ", found.Sources.Take(found.Sources.Count - 1)) + " and " + found.Sources[found.Sources.Count - 1];
+        var mixed = $"mixed with {count.ToString(CultureInfo.InvariantCulture)} example{(count == 1 ? "" : "s")} from {from}";
+        return member with { Value = shape with { Examples = found.Values.ToEquatable(), Reason = shape.Reason.Length == 0 ? mixed : $"{shape.Reason}, {mixed}" } };
+    }
 
     private static string PlainOf(ITypeSymbol type) => PlainValues.MethodOf(TypeNames.Underlying(type)) ?? "";
 
@@ -766,6 +807,9 @@ internal sealed class PlanReader
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)!,
     };
 }
+
+/// <summary>What <see cref="Examples"/> reads for a member: its type, its symbols, its attributes and its declared rules.</summary>
+internal sealed record ExampleSource(ITypeSymbol Type, ISymbol[] Symbols, IReadOnlyList<AttributeData> Attributes, MemberFacts Facts);
 
 /// <summary>The names that guessing reads for a member.</summary>
 /// <param name="TypeName">The name of the planned type that holds the member.</param>

@@ -61,6 +61,7 @@ VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>
 VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>.GenerateAsAttribute() -> void
 VerificationGlue.Data.GenerateContext
 VerificationGlue.Data.GenerateContext.A<T>() -> T
+VerificationGlue.Data.GenerateContext.Construct<T>(System.Func<VerificationGlue.Data.GenerateContext!, T>! make) -> T
 VerificationGlue.Data.GenerateContext.Depth.get -> int
 VerificationGlue.Data.GenerateContext.ForItem(VerificationGlue.Data.GenerateMember! item, int index) -> VerificationGlue.Data.GenerateContext!
 VerificationGlue.Data.GenerateContext.ForMember(VerificationGlue.Data.GenerateMember! member, object? instance = null) -> VerificationGlue.Data.GenerateContext!
@@ -91,6 +92,7 @@ VerificationGlue.Data.GeneratePlan<T>
 VerificationGlue.Data.GeneratePlan<T>.GeneratePlan() -> void
 VerificationGlue.Data.GenerateScope
 VerificationGlue.Data.GenerateScope.Dispose() -> void
+VerificationGlue.Data.GenerateScope.Retries.get -> System.Collections.Generic.IReadOnlyDictionary<System.Type!, int>!
 VerificationGlue.Data.GenerateScope.Seed.get -> long
 VerificationGlue.Data.GenerateSeed
 VerificationGlue.Data.GenerateSource

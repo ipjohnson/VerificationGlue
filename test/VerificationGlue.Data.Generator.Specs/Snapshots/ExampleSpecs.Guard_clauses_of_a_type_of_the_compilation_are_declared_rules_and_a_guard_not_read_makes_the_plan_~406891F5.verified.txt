@@ -1,0 +1,55 @@
+Plans<global::Shop.Basket>.Instance = Shop_Basket_Plan.Instance;
+Plans<global::Shop.Discount>.Instance = Shop_Discount_Plan.Instance;
+Plans<global::Shop.Percent>.Instance = Shop_Percent_Plan.Instance;
+Plans<global::Shop.Quantity>.Instance = Shop_Quantity_Plan.Instance;
+Plans<global::Shop.Sku>.Instance = Shop_Sku_Plan.Instance;
+
+// Member    Pattern  Reason
+// quantity  plan     type Shop.Quantity
+// sku       plan     type Shop.Sku
+// percent   plan     type Shop.Percent
+// discount  plan     type Shop.Discount
+// label     word     token "label"
+// From          Kind      Rule
+// Basket guard  not read  label: if (!IsLabel(label)) throw is a condition the generator does not read
+// The plan makes the value again while its constructor or a setter throws ArgumentException.
+file sealed class Shop_Basket_Plan : GeneratePlan<global::Shop.Basket>
+var value = new global::Shop.Basket(Shop_Quantity_Plan.Instance.Create(context.ForMember(Parameter_quantity)), Shop_Sku_Plan.Instance.Create(context.ForMember(Parameter_sku)), Shop_Percent_Plan.Instance.Create(context.ForMember(Parameter_percent)), Shop_Discount_Plan.Instance.Create(context.ForMember(Parameter_discount)), Values.Words(context.ForMember(Parameter_label), 1, 1));
+
+// Member  Pattern  Reason
+// Points  range    Discount guard 0 to 1000000
+// From            Kind      Rule
+// Discount guard  declared  Points is at least 0
+file sealed class Shop_Discount_Plan : GeneratePlan<global::Shop.Discount>
+instance.Points = Values.Int_Int32(context.ForMember(Member_Points, instance), 0, 1000000);
+
+// Member  Pattern  Reason
+// value   range    Percent guard 0 to 100
+// From           Kind      Rule
+// Percent guard  declared  value is at least 0
+// Percent guard  declared  value is at most 100
+file sealed class Shop_Percent_Plan : GeneratePlan<global::Shop.Percent>
+var value = new global::Shop.Percent(Values.Real_Decimal(context.ForMember(Parameter_value), 0m, 100m, 2));
+
+// Member  Pattern  Reason
+// value   range    Quantity.ThrowIfNegativeOrZero and Quantity.ThrowIfGreaterThan 1 to 99
+// From                            Kind      Rule
+// Quantity.ThrowIfNegativeOrZero  declared  value is greater than 0
+// Quantity.ThrowIfGreaterThan     declared  value is at most 99
+file sealed class Shop_Quantity_Plan : GeneratePlan<global::Shop.Quantity>
+var value = new global::Shop.Quantity(Values.Int_Int32(context.ForMember(Parameter_value), 1, 99));
+
+// Member  Pattern  Reason
+// code    regex    Sku guard
+// note    note     token "note"
+// weight  plain    no token names a pattern
+// From                         Kind      Rule
+// Sku.ThrowIfNullOrWhiteSpace  declared  code is not null, empty or white space
+// Sku guard                    declared  code has at most 12 characters
+// Sku guard                    declared  code matches ^[A-Z]{2}-[0-9]+$
+// Sku guard                    declared  note is not null
+// Sku.ThrowIfNotEqual          not read  weight: ThrowIfNotEqual(weight % 2, 0) checks a value computed from the parameter, which the generator does not read
+// The plan makes the value again while its constructor or a setter throws ArgumentException.
+file sealed class Shop_Sku_Plan : GeneratePlan<global::Shop.Sku>
+private static readonly global::VerificationGlue.Data.RegexAutomaton Parameter_code_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "AZ", "--", "09" }, new int[] { -1, 0, 0, 1, 2 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[] { 4 }, new int[] { 4 } }, new int[] { 4 });
+var value = new global::Shop.Sku(Parameter_code_Regex.Draw(context.ForMember(Parameter_code).Source, 1, 12), Values.Sentences(context.ForMember(Parameter_note), 1, 2), Values.Int32(context.ForMember(Parameter_weight)));

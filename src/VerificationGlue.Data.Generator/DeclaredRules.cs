@@ -21,7 +21,7 @@ internal readonly record struct RuleConstant(object? Value, ITypeSymbol? Type);
 /// <param name="From">The rules class or validator and the method, such as <c>BookingRules.Range</c>.</param>
 /// <param name="Arguments">The constant arguments after the member, or null for an argument that is not a constant.</param>
 /// <param name="Texts">The source of each argument after the member, such as <c>Patterns.Code</c>.</param>
-/// <param name="Fluent">True for a call of a FluentValidation validator.</param>
+/// <param name="Fluent">True for a call of a FluentValidation validator, or for a guard clause, which <see cref="GuardClauses"/> reads as the validator rule of the same meaning.</param>
 /// <param name="Display">The call as the rule table writes it, such as <c>Must(BeValidExpirationDate)</c>.</param>
 /// <param name="Unread">Why the generator does not read the call, such as <c>applies only When a condition holds</c>, or null.</param>
 /// <param name="Entity">True for a call of the <c>Property</c> chain of an EF Core <c>IEntityTypeConfiguration&lt;T&gt;</c>, such as <c>HasMaxLength(50)</c>.</param>
@@ -115,6 +115,9 @@ internal sealed class MemberFacts
 
     /// <summary>The rules of a validator that the generator does not read, each with the reason, in the order they were read.</summary>
     public List<PlanRule> Unread { get; } = [];
+
+    /// <summary>The calls of <see cref="Unread"/>, so the reader can tell which guard clauses no rule holds.</summary>
+    public List<RuleCall> UnreadCalls { get; } = [];
 
     /// <summary>True when a declared rule limits the value beyond its length, so no shape of the type draws or relates it.</summary>
     public bool Fixed =>
@@ -623,8 +626,11 @@ internal sealed class MemberFacts
         _underlying.SpecialType == SpecialType.System_Collections_IEnumerable ||
         _underlying.AllInterfaces.Any(each => each.SpecialType == SpecialType.System_Collections_IEnumerable);
 
-    private void NotRead(RuleCall call, string reason) =>
+    private void NotRead(RuleCall call, string reason)
+    {
         Unread.Add(new PlanRule(call.Method, call.From, $"{_member}: {call.Display} {reason}", new[] { _member }.ToEquatable(), Inferred: false));
+        UnreadCalls.Add(call);
+    }
 
     private static int? Highest(int? a, int? b) => a is null ? b : b is null ? a : Math.Max(a.Value, b.Value);
 
@@ -860,7 +866,7 @@ internal sealed class MemberFacts
     private string Unit() => _plain == "String" ? "characters" : "items";
 
     /// <summary>The value as a C# expression of the member's type, or null when it is not a value of that type.</summary>
-    private string? Literal(RuleConstant constant)
+    public string? Literal(RuleConstant constant)
     {
         var value = constant.Value;
         if (value is null)

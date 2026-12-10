@@ -169,7 +169,7 @@ internal sealed class PlanEmitter
                     .Append(member.Value.Automaton).Append(";\n");
             }
 
-            foreach (var (suffix, listed) in new[] { ("_Choices", member.Value.Choices), ("_Denied", member.Value.Denied) })
+            foreach (var (suffix, listed) in new[] { ("_Choices", member.Value.Choices), ("_Denied", member.Value.Denied), ("_Examples", member.Value.Examples) })
             {
                 if (listed.Count > 0)
                 {
@@ -179,7 +179,16 @@ internal sealed class PlanEmitter
             }
         }
 
-        _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context)\n        {\n");
+        if (type.DrawsAgain)
+        {
+            _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context) => context.Construct(Make);\n")
+                .Append("\n        private ").Append(type.Key).Append(" Make(GenerateContext context)\n        {\n");
+        }
+        else
+        {
+            _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context)\n        {\n");
+        }
+
         var locals = 0;
         var values = new Dictionary<string, string>(StringComparer.Ordinal);
         if (hoist)
@@ -445,6 +454,13 @@ internal sealed class PlanEmitter
     private string Make(ValueShape shape, string context, string field, int depth)
     {
         var depthText = depth.ToString(CultureInfo.InvariantCulture);
+        if (shape.Examples.Count > 0)
+        {
+            _helpers.Add("Mixed");
+            var drawn = "x" + depthText;
+            return $"Values.Mixed({context}, {field}_Examples, static {drawn} => {Make(shape with { Examples = EquatableArray<string>.Empty }, drawn, field, depth + 1)})";
+        }
+
         if (shape.Denied.Count > 0)
         {
             _helpers.Add("Except");
@@ -509,7 +525,8 @@ internal sealed class PlanEmitter
 
     /// <summary>
     /// A comment table of each member of an object plan, its pattern and the reason, in aligned columns. Below it, a
-    /// table of the plan's rules, and of the rules of its validators that the generator does not read.
+    /// table of the plan's rules, and of the rules of its validators that the generator does not read, and a line when
+    /// the plan makes the value again while construction throws <c>ArgumentException</c>.
     /// </summary>
     private void Table(PlanType type)
     {
@@ -518,6 +535,15 @@ internal sealed class PlanEmitter
             return;
         }
 
+        MemberTable(type);
+        if (type.DrawsAgain)
+        {
+            _text.Append("    //\n    // The plan makes the value again while its constructor or a setter throws ArgumentException.\n");
+        }
+    }
+
+    private void MemberTable(PlanType type)
+    {
         var rows = new List<(string Member, string Pattern, string Reason)> { ("Member", "Pattern", "Reason") };
         foreach (var member in type.Members)
         {
@@ -712,6 +738,9 @@ internal sealed class PlanEmitter
     private static string Helper(string name) => name switch
     {
         "IsNull" => "public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;",
+        "Mixed" =>
+            "public static T Mixed<T>(GenerateContext context, T[] examples, global::System.Func<GenerateContext, T> make) =>\n" +
+            "    context.Source.Int(0, 3) == 0 ? context.Source.Pick(examples) : make(context);",
         "MostlyNull" => "public static bool MostlyNull(GenerateContext context) => context.Source.Int(0, 9) < 8;",
         "CountOf" =>
             "public static int CountOf(global::System.Collections.IEnumerable? items)\n" +
