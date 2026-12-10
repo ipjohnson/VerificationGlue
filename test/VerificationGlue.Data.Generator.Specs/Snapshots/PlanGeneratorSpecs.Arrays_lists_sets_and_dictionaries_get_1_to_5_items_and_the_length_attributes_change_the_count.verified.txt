@@ -41,6 +41,14 @@ namespace VerificationGlue.Data.Generated
     // SevenToNine  plain    each item, no token names a pattern
     // UpToTwo      plain    each item, no token names a pattern
     // AtLeastTen   plain    each item, no token names a pattern
+    //
+    // From         Kind      Rule
+    // [MinLength]  declared  AtLeastTwo has at least 2 items
+    // [MaxLength]  declared  AtMostThree has at most 3 items
+    // [MinLength]  declared  SevenToNine has at least 7 items
+    // [MaxLength]  declared  SevenToNine has at most 9 items
+    // [Length]     declared  UpToTwo has 0 to 2 items
+    // [MinLength]  declared  AtLeastTen has at least 10 items
     file sealed class Shop_Basket_Plan : GeneratePlan<global::Shop.Basket>
     {
         public static readonly Shop_Basket_Plan Instance = new();

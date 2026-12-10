@@ -1,7 +1,7 @@
 // Member           Pattern   Reason
 // Password         password  token "password"
 // ConfirmPassword  password  token "password", Confirmation shape (Password, ConfirmPassword), equal to Password
-// Shape         Kind      Rule
+// From          Kind      Rule
 // Confirmation  inferred  ConfirmPassword equals Password
 file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
 instance.Password = Values.Password(context.ForMember(Member_Password, instance));
@@ -13,7 +13,7 @@ instance.Password = Values.Password(context.ForMember(Member_Password, instance)
 // StartsAt   date-time  token "at"
 // MinGuests  plain      no token names a pattern
 // MaxGuests  plain      no token names a pattern, Range shape (MinGuests, MaxGuests), at or after MinGuests
-// Shape  Kind      Rule
+// From   Kind      Rule
 // Range  inferred  CheckOut is at or after CheckIn
 // Range  inferred  EndsAt is at or after StartsAt, and null 8 times in 10
 // Range  inferred  MaxGuests is at or after MinGuests
@@ -28,7 +28,7 @@ instance.MaxGuests = instance.MinGuests is { } start2 ? Values.AtLeast_Int32(c2,
 // Member     Pattern  Reason
 // ItemCount  count    token "count", Count shape (ItemCount, Items), the count of Items
 // Items      lorem    each item, no token names a pattern
-// Shape  Kind      Rule
+// From   Kind      Rule
 // Count  inferred  ItemCount is the count of Items
 file sealed class Shop_Cart_Plan : GeneratePlan<global::Shop.Cart>
 instance.Items = Values.List<string>(context.ForMember(Member_Items, instance), Member_Items_Item, 1, 5, static e1 => Values.Words(e1, 1, 3));
@@ -38,9 +38,9 @@ instance.ItemCount = (int)Values.CountOf(instance.Items);
 // Id        id       token "id"
 // ParentId  id       token "id", Tree shape (Id, ParentId, Parent), the Id of Parent
 // Parent    plan     type Shop.Category
-// Shape  Kind      Rule
-// Tree   inferred  Parent is a Category made once above the value, so it exists and there is no loop
-// Tree   inferred  ParentId is the Id of Parent
+// From  Kind      Rule
+// Tree  inferred  Parent is a Category made once above the value, so it exists and there is no loop
+// Tree  inferred  ParentId is the Id of Parent
 file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
 instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
 if (!Values.SeenAbove(c0, typeof(global::Shop.Category)))
@@ -49,7 +49,7 @@ instance.Parent = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Cat
 // Member    Pattern   Reason
 // Amount    money     token "amount", Money shape (Amount, Currency), the decimal places of Currency
 // Currency  currency  token "currency", Money shape (Amount, Currency), once for the value
-// Shape  Kind      Rule
+// From   Kind      Rule
 // Money  inferred  Amount has the decimal places of Currency, an ISO 4217 code
 file sealed class Shop_Charge_Plan : GeneratePlan<global::Shop.Charge>
 instance.Amount = Values.Money_Decimal(context.ForMember(Member_Amount, instance), 1m, 1000m, 2);
@@ -59,7 +59,7 @@ instance.Currency = Values.Money_Currency(context.ForMember(Member_Currency, ins
 // CreatedAt  date-time  token "at"
 // UpdatedAt  date-time  token "at", Audit shape (CreatedAt, UpdatedAt), at or after CreatedAt
 // DeletedAt  date-time  token "at", Audit shape (UpdatedAt, DeletedAt), at or after UpdatedAt, mostly null
-// Shape  Kind      Rule
+// From   Kind      Rule
 // Audit  inferred  UpdatedAt is at or after CreatedAt
 // Audit  inferred  DeletedAt is at or after UpdatedAt, and null 8 times in 10
 file sealed class Shop_Document_Plan : GeneratePlan<global::Shop.Document>
@@ -89,8 +89,8 @@ file sealed class Shop_Everything_Plan : GeneratePlan<global::Shop.Everything>
 // Member    Pattern  Reason
 // Id        id       token "id"
 // ParentId  id       token "id", Tree shape (Id, ParentId), the Id of the Folder above it
-// Shape  Kind      Rule
-// Tree   inferred  ParentId is the Id of the Folder above it, or default at the root, so each parent exists and there is no loop
+// From  Kind      Rule
+// Tree  inferred  ParentId is the Id of the Folder above it, or default at the root, so each parent exists and there is no loop
 file sealed class Shop_Folder_Plan : GeneratePlan<global::Shop.Folder>
 instance.Id = Values.Int_Int64(context.ForMember(Member_Id, instance), 1, 100000);
 instance.ParentId = Values.Holder<global::Shop.Folder>(c0) is { } parent0 ? parent0.Id : default(long?);
@@ -105,8 +105,8 @@ instance.ConfirmPassword = Values.Password(context.ForMember(Member_ConfirmPassw
 // Member  Pattern  Reason
 // Total   money    token "total", the sum of Price times Quantity over Lines
 // Lines   plan     each item, type Shop.InvoiceLine
-// Shape  Kind      Rule
-// Path   inferred  Total is the sum of Price times Quantity over Lines
+// From  Kind      Rule
+// Path  inferred  Total is the sum of Price times Quantity over Lines
 file sealed class Shop_Invoice_Plan : GeneratePlan<global::Shop.Invoice>
 instance.Lines = Values.List<global::Shop.InvoiceLine>(context.ForMember(Member_Lines, instance), Member_Lines_Item, 1, 5, static e1 => Shop_InvoiceLine_Plan.Instance.Create(e1));
 instance.Total = (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity);
@@ -125,7 +125,7 @@ instance.Quantity = Values.Int_Int32(context.ForMember(Member_Quantity, instance
 // Email        email       token "email", Person shape (FirstName, LastName, FullName, Email, Username, DateOfBirth), from the names
 // Username     username    token "username", Person shape (FirstName, LastName, FullName, Email, Username, DateOfBirth), from the names
 // DateOfBirth  birth-date  token "birth", Person shape (FirstName, LastName, FullName, Email, Username, DateOfBirth), age by the path
-// Shape   Kind      Rule
+// From    Kind      Rule
 // Person  inferred  FullName is FirstName LastName
 // Person  inferred  Email is built from FirstName and LastName
 // Person  inferred  Username is built from FirstName and LastName
@@ -141,7 +141,7 @@ instance.DateOfBirth = Values.BirthDate_DateOnly(context.ForMember(Member_DateOf
 // Member  Pattern    Reason
 // Lat     latitude   token "lat" for "latitude", Geographic point shape (Lat, Lng)
 // Lng     longitude  token "lng" for "longitude", Geographic point shape (Lat, Lng)
-// Shape             Kind      Rule
+// From              Kind      Rule
 // Geographic point  inferred  Lat is from -90 to 90 and Lng from -180 to 180
 file sealed class Shop_Point_Plan : GeneratePlan<global::Shop.Point>
 instance.Lat = Values.Real_Decimal(context.ForMember(Member_Lat, instance), -90m, 90m, 6);
@@ -160,7 +160,7 @@ instance.Rate = Values.Rate_Decimal(context.ForMember(Member_Rate, instance));
 // Country    country      token "country", Address shape (Street, City, State, Zip, Country), one address
 // Latitude   latitude     token "latitude", Geographic point shape (Latitude, Longitude), near the address
 // Longitude  longitude    token "longitude", Geographic point shape (Latitude, Longitude), near the address
-// Shape             Kind      Rule
+// From              Kind      Rule
 // Address           inferred  Street, City, State, Zip and Country are one address in the United States whose city, state and postal code agree, the same as a shipping, billing, mailing or delivery address beside it 4 times in 5
 // Geographic point  inferred  Latitude and Longitude are within 0.02 degrees of a real city of the address's country
 file sealed class Shop_ShipTo_Plan : GeneratePlan<global::Shop.ShipTo>
@@ -175,7 +175,7 @@ instance.Longitude = Values.Address_Longitude_Double(context.ForMember(Member_Lo
 // Member  Pattern    Reason
 // Name    full-name  token "name", Person shape (Name, Email)
 // Email   email      token "email", Person shape (Name, Email), from the names
-// Shape   Kind      Rule
+// From    Kind      Rule
 // Person  inferred  Email is built from Name
 file sealed class Shop_Signer_Plan : GeneratePlan<global::Shop.Signer>
 var value = new global::Shop.Signer(Values.Person_FullName(context.ForMember(Parameter_Name)), Values.Person_Email(context.ForMember(Parameter_Email)));
@@ -183,7 +183,7 @@ var value = new global::Shop.Signer(Values.Person_FullName(context.ForMember(Par
 // Member  Pattern  Reason
 // From    plain    no token names a pattern
 // To      plain    no token names a pattern, Range shape (From, To), at or after From
-// Shape  Kind      Rule
+// From   Kind      Rule
 // Range  inferred  To is at or after From
 file sealed class Shop_Window_Plan : GeneratePlan<global::Shop.Window>
 var v_Parameter_From = Values.TimeOnly(context.ForMember(Parameter_From));

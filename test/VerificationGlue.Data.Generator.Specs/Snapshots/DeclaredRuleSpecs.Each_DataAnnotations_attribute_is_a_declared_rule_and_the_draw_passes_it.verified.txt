@@ -1,0 +1,92 @@
+Plans<global::Shop.Person>.Instance = Shop_Person_Plan.Instance;
+Plans<global::Shop.SignUp>.Instance = Shop_SignUp_Plan.Instance;
+
+// Member  Pattern    Reason
+// Name    full-name  token "name", declaring type "Person" is a person
+// Rank    rank       token "rank", inside [Range] 1 to 5
+// From        Kind      Rule
+// [Required]  declared  Name is not null, empty or white space
+// [Range]     declared  Rank is 1 to 5
+file sealed class Shop_Person_Plan : GeneratePlan<global::Shop.Person>
+var value = new global::Shop.Person(Values.FullName(context.ForMember(Parameter_Name)), Values.Int_Int32(context.ForMember(Parameter_Rank), 1, 5));
+
+// Member      Pattern          Reason
+// Nickname    username         token "nickname"
+// Age         age              token "age"
+// Email       email            attribute [EmailAddress]
+// Mobile      phone            attribute [Phone]
+// Website     url              attribute [Url]
+// Years       measure          unit "years", inside [Range] 18 to 65
+// Factor      range            attribute [Range] 0.5 to 2.5
+// Price       money            token "price", inside [Range] 0.01 to 99.99
+// Inside      range            attribute [Range] 2 to 9
+// Share       range            attribute [Range] 0.01 to 1
+// Booked      range            attribute [Range] 2024-01-01 to 2024-12-31
+// Slot        range            attribute [Range] 00:10:00 to 02:00:00
+// Code        code             token "code"
+// FirstName   first-name       token "firstname"
+// Tags        tag              each item, token "tags" for "tag"
+// State       allowed-values   attribute [AllowedValues]
+// Tier        allowed-values   attribute [AllowedValues]
+// Priority    allowed-values   attribute [AllowedValues]
+// Username    username         token "username"
+// Other       enum             type Shop.Level
+// Payload     base64           attribute [Base64String]
+// Attachment  file-extensions  attribute [FileExtensions] pdf, docx
+// Sku         sku              token "sku"
+// From                 Kind      Rule
+// [Required]           declared  Nickname is not null, empty or white space
+// [Required]           declared  Age is not null
+// [Required]           declared  Email is not null, empty or white space
+// [EmailAddress]       declared  Email is an email address
+// [StringLength]       declared  Email has at most 30 characters
+// [Phone]              declared  Mobile is a phone number
+// [Url]                declared  Website is an http, https or ftp URL
+// [Range]              declared  Years is 18 to 65
+// [Range]              declared  Factor is 0.5 to 2.5
+// [Range]              declared  Price is 0.01 to 99.99
+// [Range]              declared  Inside is greater than 1 and less than 10
+// [Range]              declared  Share is greater than 0 and at most 1
+// [Range]              declared  Booked is 2024-01-01 to 2024-12-31
+// [Range]              declared  Slot is 00:10:00 to 02:00:00
+// [StringLength]       declared  Code has 4 to 12 characters
+// [MaxLength]          declared  FirstName has at most 8 characters
+// [Length]             declared  Tags has 2 to 3 items
+// [AllowedValues]      declared  State is one of "draft" or "active"
+// [AllowedValues]      declared  Tier is one of 1, 2 or 3
+// [AllowedValues]      declared  Priority is one of Level.Low or Level.High
+// [DeniedValues]       declared  Username is none of "admin" or "root"
+// [DeniedValues]       declared  Other is none of Level.Medium
+// [Base64String]       declared  Payload is Base64
+// [StringLength]       declared  Payload has at most 16 characters
+// [FileExtensions]     declared  Attachment ends in .pdf or .docx
+// [RegularExpression]  declared  Sku matches ^[A-Z]{3}$
+file sealed class Shop_SignUp_Plan : GeneratePlan<global::Shop.SignUp>
+private static readonly string[] Member_State_Choices = { "draft", "active" };
+private static readonly int[] Member_Tier_Choices = { (int)(1), (int)(2), (int)(3) };
+private static readonly global::Shop.Level[] Member_Priority_Choices = { (global::Shop.Level)(0), (global::Shop.Level)(2) };
+private static readonly string[] Member_Username_Denied = { "admin", "root" };
+private static readonly global::Shop.Level[] Member_Other_Denied = { (global::Shop.Level)(1) };
+instance.Nickname = Values.Username(context.ForMember(Member_Nickname, instance));
+instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 90);
+instance.Email = Values.Fitted(context.ForMember(Member_Email, instance), static f1 => Values.Email(f1), 1, 30);
+instance.Mobile = Values.Phone(context.ForMember(Member_Mobile, instance));
+instance.Website = Values.Url(context.ForMember(Member_Website, instance));
+instance.Years = Values.Int_Int32(context.ForMember(Member_Years, instance), 18, 30);
+instance.Factor = Values.Real_Double(context.ForMember(Member_Factor, instance), 0.5, 2.5, 2);
+instance.Price = Values.Real_Decimal(context.ForMember(Member_Price, instance), 1m, 99.99m, 2);
+instance.Inside = Values.Int_Int32(context.ForMember(Member_Inside, instance), 2, 9);
+instance.Share = Values.Real_Double(context.ForMember(Member_Share, instance), 0.01, 1, 2);
+instance.Booked = Values.Between_DateTime(context.ForMember(Member_Booked, instance), 638396640000000000L, 638712000000000000L);
+instance.Slot = Values.Between_TimeSpan(context.ForMember(Member_Slot, instance), 6000000000L, 72000000000L);
+instance.Code = Values.Fitted(context.ForMember(Member_Code, instance), static f1 => Values.Code(f1), 4, 12);
+instance.FirstName = Values.Fitted(context.ForMember(Member_FirstName, instance), static f1 => Values.FirstName(f1), 1, 8);
+instance.Tags = Values.List<string>(context.ForMember(Member_Tags, instance), Member_Tags_Item, 2, 3, static e1 => Values.Words(e1, 1, 1));
+instance.State = context.ForMember(Member_State, instance).Source.Pick(Member_State_Choices);
+instance.Tier = context.ForMember(Member_Tier, instance).Source.Pick(Member_Tier_Choices);
+instance.Priority = context.ForMember(Member_Priority, instance).Source.Pick(Member_Priority_Choices);
+instance.Username = Values.Except(context.ForMember(Member_Username, instance), static d1 => Values.Username(d1), Member_Username_Denied);
+instance.Other = Values.Except(context.ForMember(Member_Other, instance), static d1 => Values.Enum_Shop_Level(d1), Member_Other_Denied);
+instance.Payload = Values.Base64(context.ForMember(Member_Payload, instance), 1, 16);
+instance.Attachment = Values.FileNameOf(context.ForMember(Member_Attachment, instance), "pdf", "docx");
+instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));

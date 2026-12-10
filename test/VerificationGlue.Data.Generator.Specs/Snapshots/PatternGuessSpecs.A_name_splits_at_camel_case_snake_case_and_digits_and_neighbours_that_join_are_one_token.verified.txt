@@ -26,7 +26,7 @@
 // ExpiryDate            future-date        tokens "expiry" for "expires" and "date"
 // Emails                email              each item, token "emails" for "email"
 // Categories            category           each item, token "categories" for "category"
-// Shape   Kind      Rule
+// From    Kind      Rule
 // Person  inferred  DisplayName is first_name LAST_NAME
 // Person  inferred  UserName is built from first_name and LAST_NAME
 // Person  inferred  EMail is built from first_name and LAST_NAME, at a company domain that each Signup above it shares

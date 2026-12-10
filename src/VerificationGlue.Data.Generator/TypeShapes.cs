@@ -9,7 +9,8 @@ namespace VerificationGlue.Data.Generator;
 /// <param name="Type">The member's type.</param>
 /// <param name="Plain">The <see cref="PlainValues"/> method of the member's type, or empty when it has none.</param>
 /// <param name="Read">The property or field with a public getter that reads the member from the value, or empty.</param>
-internal sealed record ShapeMember(PlanMember Member, ITypeSymbol Type, string Plain, string Read);
+/// <param name="Fixed">True when a declared rule limits the member's value beyond its length, such as <c>[Range]</c>. No shape draws or relates such a member.</param>
+internal sealed record ShapeMember(PlanMember Member, ITypeSymbol Type, string Plain, string Read, bool Fixed = false);
 
 /// <summary>
 /// Scores a type against the shapes of "The shape of the type" in docs/design/generated-data.md, and against the sum
@@ -62,7 +63,7 @@ internal sealed class TypeShapes
 
     private int Count => _members.Length;
 
-    private bool IsPlain(int i) => _members[i].Value.Fill == Fill.Plain && _facts[i].Plain.Length > 0;
+    private bool IsPlain(int i) => _members[i].Value.Fill == Fill.Plain && _facts[i].Plain.Length > 0 && !_facts[i].Fixed;
 
     private string Plain(int i) => _facts[i].Plain;
 
@@ -90,7 +91,7 @@ internal sealed class TypeShapes
         _members[i] = _members[i] with { Value = _members[i].Value with { Reason = _members[i].Value.Reason + note } };
 
     private void Rule(string shape, string text, params int[] members) =>
-        _rules.Add(new PlanRule(shape, text, members.Select(Name).ToEquatable()));
+        _rules.Add(new PlanRule(PlanRule.InferredRule, shape, text, members.Select(Name).ToEquatable(), Inferred: true));
 
     private string List(IEnumerable<int> members) => string.Join(", ", members.OrderBy(i => i).Select(Name));
 

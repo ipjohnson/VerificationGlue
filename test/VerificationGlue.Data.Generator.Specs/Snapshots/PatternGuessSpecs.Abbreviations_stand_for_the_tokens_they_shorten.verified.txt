@@ -10,8 +10,8 @@
 // AccountNbr  number       token "nbr" for "number"
 // Pct         percent      token "pct" for "percent"
 // Dt          date         token "dt" for "date"
-// Shape  Kind      Rule
-// Path   inferred  The age of Dob is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise
+// From  Kind      Rule
+// Path  inferred  The age of Dob is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise
 file sealed class Shop_Form_Plan : GeneratePlan<global::Shop.Form>
 instance.Addr = Values.Address(context.ForMember(Member_Addr, instance));
 instance.Qty = Values.Int_Int32(context.ForMember(Member_Qty, instance), 1, 20);

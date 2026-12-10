@@ -26,9 +26,10 @@ namespace VerificationGlue.Data.Generated
     // Salary        money      token "salary", inside [Range] 30000 to 400000
     // Status        lorem      no token names a pattern
     //
-    // Shape   Kind      Rule
-    // Person  inferred  Email is built from Name, at a company domain that each Employee above it shares
-    // Range   inferred  TerminatedOn is at or after HiredOn, and null 8 times in 10
+    // From     Kind      Rule
+    // [Range]  declared  Salary is 30000 to 400000
+    // Person   inferred  Email is built from Name, at a company domain that each Employee above it shares
+    // Range    inferred  TerminatedOn is at or after HiredOn, and null 8 times in 10
     file sealed class Shop_Employee_Plan : GeneratePlan<global::Shop.Employee>
     {
         public static readonly Shop_Employee_Plan Instance = new();

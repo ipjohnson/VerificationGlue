@@ -22,6 +22,11 @@ namespace VerificationGlue.Data.Generated
     // UserName  username  token "username"
     // Age       age       token "age", inside [Range] 1 to 100
     // Number    number    token "number"
+    //
+    // From            Kind      Rule
+    // [Required]      declared  UserName is not null, empty or white space
+    // [StringLength]  declared  UserName has 3 to 20 characters
+    // [Range]         declared  Age is 1 to 100
     file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
     {
         public static readonly Shop_Account_Plan Instance = new();
@@ -39,7 +44,7 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Account instance, GenerateContext context)
         {
-            instance.UserName = Values.Username(context.ForMember(Member_UserName, instance));
+            instance.UserName = Values.Fitted(context.ForMember(Member_UserName, instance), static f1 => Values.Username(f1), 3, 20);
             instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 90);
             instance.Number = Values.Int_Int64(context.ForMember(Member_Number, instance), 1, 99999);
         }
@@ -49,8 +54,10 @@ namespace VerificationGlue.Data.Generated
     // Email   email      attribute [EmailAddress], Person shape (Email, Name), from the names
     // Name    full-name  token "name", Person shape (Email, Name)
     //
-    // Shape   Kind      Rule
-    // Person  inferred  Email is built from Name
+    // From            Kind      Rule
+    // [EmailAddress]  declared  Email is an email address
+    // [Required]      declared  Name is not null, empty or white space
+    // Person          inferred  Email is built from Name
     file sealed class Shop_Login_Plan : GeneratePlan<global::Shop.Login>
     {
         public static readonly Shop_Login_Plan Instance = new();
@@ -60,8 +67,7 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Login Create(GenerateContext context)
         {
-            var c0 = context.ForMember(Parameter_Name);
-            var value = new global::Shop.Login(Values.Person_Email(context.ForMember(Parameter_Email)), Values.IsNull(c0) ? default(string?) : Values.Person_FullName(c0));
+            var value = new global::Shop.Login(Values.Person_Email(context.ForMember(Parameter_Email)), Values.Person_FullName(context.ForMember(Parameter_Name)));
             return value;
         }
 
@@ -72,9 +78,33 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
-
         private static readonly EnglishData English = new();
+
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English.LoremWords.Pick(context.Source);
+            }
+
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
+
+            return Fit(context, text, minLength, maxLength);
+        }
 
         public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
 

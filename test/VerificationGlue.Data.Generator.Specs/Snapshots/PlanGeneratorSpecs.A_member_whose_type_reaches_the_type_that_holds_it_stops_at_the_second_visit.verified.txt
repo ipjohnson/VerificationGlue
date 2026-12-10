@@ -27,8 +27,8 @@ namespace VerificationGlue.Data.Generated
     // Main    plan            type Shop.Category
     // Tag     back reference  the nearest Shop.Tag above it
     //
-    // Shape  Kind      Rule
-    // Tree   inferred  Parent is a Category made once above the value, so it exists and there is no loop
+    // From  Kind      Rule
+    // Tree  inferred  Parent is a Category made once above the value, so it exists and there is no loop
     file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
     {
         public static readonly Shop_Category_Plan Instance = new();
@@ -99,8 +99,8 @@ namespace VerificationGlue.Data.Generated
     // Parent  plan     type Shop.Node
     // Name    lorem    token "name" scores 30, below 40
     //
-    // Shape  Kind      Rule
-    // Tree   inferred  Parent is a Node made once above the value, so it exists and there is no loop
+    // From  Kind      Rule
+    // Tree  inferred  Parent is a Node made once above the value, so it exists and there is no loop
     file sealed class Shop_Node_Plan : GeneratePlan<global::Shop.Node>
     {
         public static readonly Shop_Node_Plan Instance = new();

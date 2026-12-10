@@ -28,7 +28,14 @@
 // Index          index        token "index", inside [Range] 0.5 to 3.5
 // Width          plain        no token names a pattern
 // Grade          plain        no token names a pattern
-// Shape             Kind      Rule
+// From              Kind      Rule
+// [Range]           declared  Quantity is 1 to 10
+// [Range]           declared  Factor is 0.5 to 2.5
+// [Range]           declared  ModelYear is 2020 to 2030
+// [Range]           declared  Level is 0.1 to 0.9
+// [Range]           declared  Priority is 0.25 to 0.75
+// [Range]           declared  Rank is 2.5 to 4.5
+// [Range]           declared  Index is 0.5 to 3.5
 // Geographic point  inferred  Latitude is from -90 to 90 and Longitude from -180 to 180
 file sealed class Shop_Listing_Plan : GeneratePlan<global::Shop.Listing>
 instance.Zip = Values.Int_Int32(context.ForMember(Member_Zip, instance), 10000, 99999);

@@ -22,7 +22,7 @@ namespace VerificationGlue.Data.Generated
     // Name    full-name  token "name", declaring type "Customer" is a person, Person shape (Name, Email)
     // Email   email      token "email", Person shape (Name, Email), from the names
     //
-    // Shape   Kind      Rule
+    // From    Kind      Rule
     // Person  inferred  Email is built from Name
     file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
     {

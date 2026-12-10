@@ -20,7 +20,7 @@ internal sealed class PlanReader
     private const string DoNotGenerateOfTAttribute = "VerificationGlue.Data.DoNotGenerateAttribute<T>";
     private const string GenerateAsAttribute = "VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>";
     private const string JsonDerivedTypeAttribute = "System.Text.Json.Serialization.JsonDerivedTypeAttribute";
-    private const string DataAnnotations = "System.ComponentModel.DataAnnotations.";
+    private const string JsonConverterAttribute = "System.Text.Json.Serialization.JsonConverterAttribute";
     private const string JsonPropertyNameAttribute = "System.Text.Json.Serialization.JsonPropertyNameAttribute";
 
     /// <summary>The concrete types of each assembly that are not generic, so the implementations of a type are looked up once.</summary>
@@ -57,8 +57,12 @@ internal sealed class PlanReader
         }
     }
 
-    /// <summary>The plans that <paramref name="root"/> reaches, or null when no plan can make a value of <paramref name="root"/>.</summary>
-    public static PlanSet? Read(ITypeSymbol root, Compilation compilation)
+    /// <summary>
+    /// The plans that <paramref name="root"/> reaches, or null when no plan can make a value of <paramref name="root"/>.
+    /// With <paramref name="objectsOnly"/>, null also when <paramref name="root"/> would get a plan that makes a value
+    /// of a collection, an enum or a plain type.
+    /// </summary>
+    public static PlanSet? Read(ITypeSymbol root, Compilation compilation, bool objectsOnly = false)
     {
         var reader = new PlanReader(compilation);
         var key = TypeNames.Name(root);
@@ -66,7 +70,7 @@ internal sealed class PlanReader
         {
             reader.Enqueue(named);
         }
-        else if (reader.Shape(root, ImmutableArray<AttributeData>.Empty, naming: null) is { } value)
+        else if (!objectsOnly && reader.Shape(root, MemberFacts.None(root), naming: null) is { } value)
         {
             // Plans<T> of a reference type is the same for T and T?, so the value is never null.
             if (!root.IsValueType)
@@ -161,15 +165,23 @@ internal sealed class PlanReader
         var buildable = true;
         var members = new List<ShapeMember>();
         var gaps = new List<PlanGap>();
+        var declared = new List<PlanRule>();
         foreach (var parameter in constructor.Parameters)
         {
-            var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null);
-            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming);
+            // A positional record puts [property: Range] on the property, so the property of the same name adds its rules.
+            var property = Members(type, settableOnly: false).FirstOrDefault(symbol => string.Equals(symbol.Name, parameter.Name, StringComparison.OrdinalIgnoreCase));
+            var facts = MemberFacts.Read(
+                parameter.Name,
+                parameter.Type,
+                parameter.GetAttributes().Concat(property?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty),
+                RulesClasses.For(type, parameter.Name, _compilation));
+            var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null, property);
+            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared);
             buildable &= member is not null;
             if (member is not null)
             {
-                var read = Members(type, settableOnly: false).FirstOrDefault(symbol => string.Equals(symbol.Name, parameter.Name, StringComparison.OrdinalIgnoreCase) && Readable(symbol));
-                members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? ""));
+                var read = property is not null && Readable(property) ? property : null;
+                members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? "", facts.Fixed));
             }
         }
 
@@ -194,8 +206,9 @@ internal sealed class PlanReader
 
             var placement = mustSet || isInit ? Placement.Initializer : Placement.Settable;
             var inherited = SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) ? null : symbol.ContainingType.Name;
-            var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited);
-            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming);
+            var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited, symbol);
+            var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), RulesClasses.For(type, symbol.Name, _compilation));
+            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
                 member = member with { DeclaringTypeName = TypeNames.Name(symbol.ContainingType) };
@@ -203,7 +216,7 @@ internal sealed class PlanReader
 
             if (member is not null)
             {
-                members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : ""));
+                members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : "", facts.Fixed));
             }
             else if (mustSet)
             {
@@ -211,8 +224,8 @@ internal sealed class PlanReader
             }
         }
 
-        var (shaped, rules) = TypeShapes.Apply(type, members);
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: rules.ToEquatable());
+        var (shaped, inferred) = TypeShapes.Apply(type, members);
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(inferred).ToEquatable());
     }
 
     private static string PlainOf(ITypeSymbol type) => PlainValues.MethodOf(TypeNames.Underlying(type)) ?? "";
@@ -289,7 +302,8 @@ internal sealed class PlanReader
         return false;
     }
 
-    private static INamedTypeSymbol[] ConcreteTypes(IAssemblySymbol assembly) =>
+    /// <summary>The concrete types of <paramref name="assembly"/> that are not generic, and the types nested in them.</summary>
+    internal static INamedTypeSymbol[] ConcreteTypes(IAssemblySymbol assembly) =>
         s_concreteTypes.GetValue(assembly, static assembly =>
         {
             var found = new List<INamedTypeSymbol>();
@@ -431,9 +445,11 @@ internal sealed class PlanReader
     /// make or that <paramref name="leftAlone"/> marks, a <paramref name="needed"/> member whose value no plan can
     /// make and that is neither nullable nor a value type, or a member whose type the generated file cannot name. A
     /// needed member that is left alone gets <c>default</c>. Each member whose value no plan can make is added to
-    /// <paramref name="gaps"/>, unless it is left alone and the plan can pass <c>default</c> or skip it.
+    /// <paramref name="gaps"/>, unless it is left alone and the plan can pass <c>default</c> or skip it. The declared
+    /// rules of a member the plan fills are added to <paramref name="rules"/>: those of <paramref name="facts"/>, and
+    /// those of the JSON contract of its type.
     /// </summary>
-    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming)
+    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming, MemberFacts facts, List<PlanRule> rules)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
@@ -446,7 +462,7 @@ internal sealed class PlanReader
             return null;
         }
 
-        var shape = leftAlone ? null : Shape(type, attributes, naming);
+        var shape = leftAlone ? null : Shape(type, facts, naming);
         if (shape is null)
         {
             var getsDefault = needed && (leftAlone || TypeNames.IsNullable(type) || type.IsValueType);
@@ -465,17 +481,64 @@ internal sealed class PlanReader
             shape = new ValueShape(Fill.Default, typeName, isNullable && !type.IsValueType ? typeName + "?" : typeName, isNullable, type.IsValueType);
         }
 
-        return new PlanMember(name, kind, isRequired, placement, needed, shape, AttributeWriter.Write(attributes, _compilation));
+        if (shape.Fill != Fill.Default)
+        {
+            rules.AddRange(facts.Rules);
+            rules.AddRange(JsonRules(name, type, naming.Symbol));
+        }
+
+        return new PlanMember(name, kind, isRequired, placement, needed, shape, AttributeWriter.Write(attributes, _compilation), NotNull: facts.NotNull && shape.IsNullable);
+    }
+
+    /// <summary>
+    /// The rules that the JSON contract of the member's type declares: a type whose <c>[JsonDerivedType]</c> attributes
+    /// list the types it can be, and an enum that <c>JsonStringEnumConverter</c> writes by name, on the enum, on the
+    /// member or in the options of a <c>JsonSerializerContext</c> of the compilation.
+    /// </summary>
+    private IEnumerable<PlanRule> JsonRules(string name, ITypeSymbol type, ISymbol? symbol)
+    {
+        if (TypeNames.Underlying(type) is not INamedTypeSymbol underlying)
+        {
+            yield break;
+        }
+
+        if (underlying.TypeKind == TypeKind.Enum)
+        {
+            var converters = (symbol?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty).Concat(underlying.GetAttributes())
+                .Where(attribute => attribute.AttributeClass?.ToDisplayString() == JsonConverterAttribute)
+                .Select(attribute => attribute.ConstructorArguments.FirstOrDefault().Value as INamedTypeSymbol);
+            if (converters.Any(JsonContracts.IsStringEnumConverter) || JsonContracts.UsesStringEnums(_compilation))
+            {
+                yield return PlanRule.Declared("JsonStringEnum", "JsonStringEnumConverter", $"{name} is a declared member of {underlying.Name}, written by its name", name);
+            }
+
+            yield break;
+        }
+
+        if (!_generateAs.ContainsKey(underlying) && Choosable(underlying))
+        {
+            var derived = underlying.GetAttributes()
+                .Where(attribute => attribute.AttributeClass?.ToDisplayString() == JsonDerivedTypeAttribute)
+                .Select(attribute => attribute.ConstructorArguments.FirstOrDefault().Value as INamedTypeSymbol)
+                .Where(each => each is not null && Plannable(each) && Derives(each, underlying))
+                .Select(each => each!.Name)
+                .Distinct()
+                .ToList();
+            if (derived.Count > 0)
+            {
+                var list = derived.Count == 1 ? derived[0] : string.Join(", ", derived.Take(derived.Count - 1)) + " or " + derived[derived.Count - 1];
+                yield return PlanRule.Declared("JsonDerivedType", "[JsonDerivedType]", $"{name} is {(derived.Count == 1 ? "" : "one of ")}{list}", name, derived.ToArray());
+            }
+        }
     }
 
     /// <summary>
     /// How a plan makes a value of <paramref name="type"/>, or null when no plan can: a plain draw, an enum, a
-    /// planned type, or an array, list, set or dictionary of those. <paramref name="attributes"/> give the count of a
-    /// collection, or the length of a string and the pattern of a plain value. <see cref="PatternGuesser"/> picks the
-    /// pattern of a plain value from <paramref name="naming"/>, and an item or a dictionary value has the naming of
-    /// the member that holds the collection.
+    /// planned type, or an array, list, set or dictionary of those. <paramref name="facts"/> give the count of a
+    /// collection, or the draw of a plain value. An item or a dictionary value has the naming of the member that holds
+    /// the collection and no facts.
     /// </summary>
-    private ValueShape? Shape(ITypeSymbol type, ImmutableArray<AttributeData> attributes, Naming? naming)
+    private ValueShape? Shape(ITypeSymbol type, MemberFacts facts, Naming? naming)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
@@ -489,21 +552,14 @@ internal sealed class PlanReader
 
         if (PlainValues.MethodOf(underlying) is { } method)
         {
-            var input = new GuessInput(
-                naming?.Name ?? "",
-                naming?.JsonName,
-                naming?.TypeName ?? "",
-                naming?.DeclaringTypeName,
-                method,
-                attributes.Select(attribute => attribute.AttributeClass?.ToDisplayString() ?? "").ToArray(),
-                method == "String" ? Length(attributes) : null,
-                Range(attributes));
-            return PatternGuesser.Guess(shape with { Target = method }, input);
+            return Plain(shape with { Target = method }, method, facts, naming);
         }
 
         if (underlying is INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType)
         {
-            return shape with { Fill = Fill.Enum, Target = ReadEnum(enumType) };
+            return facts.Allowed() is { Count: > 0 } allowed
+                ? shape with { Fill = Fill.OneOf, Choices = allowed.ToEquatable(), Pattern = "allowed-values", Reason = Source(facts, "AllowedValues") }
+                : shape with { Fill = Fill.Enum, Target = ReadEnum(enumType), Denied = facts.Denied().ToEquatable() };
         }
 
         if (Plannable(underlying) || Choosable(underlying))
@@ -517,14 +573,14 @@ internal sealed class PlanReader
             return null;
         }
 
-        var item = Shape(collection.Item, ImmutableArray<AttributeData>.Empty, naming);
-        var key = collection.Key is null ? null : Shape(collection.Key, ImmutableArray<AttributeData>.Empty, naming: null);
+        var item = Shape(collection.Item, MemberFacts.None(collection.Item), naming);
+        var key = collection.Key is null ? null : Shape(collection.Key, MemberFacts.None(collection.Key), naming: null);
         if (item is null || (collection.Key is not null && key is null))
         {
             return null;
         }
 
-        var (min, max) = Count(attributes);
+        var (min, max) = facts.Count();
         return shape with
         {
             Fill = Fill.Collection,
@@ -533,8 +589,72 @@ internal sealed class PlanReader
             Key = key is null ? null : key with { IsNullable = false, DeclaredTypeName = key.TypeName },
             MinCount = min,
             MaxCount = max,
+            Unique = facts.Unique && collection.Kind is CollectionKind.List or CollectionKind.Array,
         };
     }
+
+    /// <summary>
+    /// The draw of a plain value: one of the values of <c>[AllowedValues]</c>; a date or time inside its
+    /// <c>[Range]</c>; one of the values that the code of the compilation gives a string member, from
+    /// <see cref="KnownValues"/>; or else the pattern that <see cref="PatternGuesser"/> picks. A string whose draw does not
+    /// fit its length by itself gets <see cref="ValueShape.Fit"/>, and the values of <c>[DeniedValues]</c> are drawn again.
+    /// </summary>
+    private ValueShape Plain(ValueShape shape, string method, MemberFacts facts, Naming? naming)
+    {
+        if (facts.Allowed() is { Count: > 0 } allowed)
+        {
+            return shape with { Fill = Fill.OneOf, Choices = allowed.ToEquatable(), Pattern = "allowed-values", Reason = Source(facts, "AllowedValues") };
+        }
+
+        var length = method == "String" ? facts.Length() : null;
+        var denied = facts.Denied();
+        ValueShape drawn;
+        if (facts.Ticks() is { } ticks)
+        {
+            var rule = facts.Rules.Last(each => each.Rule == "Range");
+            drawn = shape with
+            {
+                Target = "Between_" + method,
+                Arguments = $", {ticks.Min.ToString(CultureInfo.InvariantCulture)}L, {ticks.Max.ToString(CultureInfo.InvariantCulture)}L",
+                Pattern = "range",
+                Reason = $"{Source(rule)} {rule.Text.Substring(rule.Text.IndexOf(" is ", StringComparison.Ordinal) + 4)}",
+            };
+        }
+        else if (method == "String" && facts.Picks.Count == 0 && facts.Regex is null && naming is not null &&
+                 KnownValues.For(_compilation, naming, length, denied) is { } known)
+        {
+            return shape with { Fill = Fill.OneOf, Choices = known.Values.ToEquatable(), Pattern = "known-values", Reason = known.Reason };
+        }
+        else
+        {
+            var rangeRule = facts.Rules.LastOrDefault(each => each.Rule == "Range");
+            var input = new GuessInput(
+                naming?.Name ?? "",
+                naming?.JsonName,
+                naming?.TypeName ?? "",
+                naming?.DeclaringTypeName,
+                method,
+                facts.Picks,
+                length,
+                facts.Range(),
+                rangeRule is null ? "attribute [Range]" : Source(rangeRule),
+                facts.Multiple,
+                facts.Extensions);
+            drawn = PatternGuesser.Guess(shape with { Target = method }, input);
+        }
+
+        if (length is { } fit && drawn.Target is not ("Words" or "Title" or "Sentences" or "Base64"))
+        {
+            drawn = drawn with { Fit = fit };
+        }
+
+        return denied.Count == 0 ? drawn : drawn with { Denied = denied.ToEquatable() };
+    }
+
+    /// <summary>What gives the last rule named <paramref name="rule"/> of <paramref name="facts"/>, as a reason says it.</summary>
+    private static string Source(MemberFacts facts, string rule) => Source(facts.Rules.Last(each => each.Rule == rule));
+
+    private static string Source(PlanRule rule) => rule.From.StartsWith("[", StringComparison.Ordinal) ? "attribute " + rule.From : rule.From;
 
     private static (CollectionKind Kind, ITypeSymbol Item, ITypeSymbol? Key)? Collection(ITypeSymbol type)
     {
@@ -562,105 +682,6 @@ internal sealed class PlanReader
             "System.Collections.Generic.Dictionary<TKey, TValue>" or
             "System.Collections.Generic.IDictionary<TKey, TValue>" or
             "System.Collections.Generic.IReadOnlyDictionary<TKey, TValue>" => (CollectionKind.Dictionary, named.TypeArguments[1], named.TypeArguments[0]),
-            _ => null,
-        };
-    }
-
-    /// <summary>
-    /// The count of a collection: 1 to 5 items, or what <c>[Length]</c>, <c>[MinLength]</c> and <c>[MaxLength]</c>
-    /// give. A minimum alone keeps a maximum of 5 or the minimum, and a maximum alone a minimum of 1 or the maximum.
-    /// </summary>
-    private static (int Min, int Max) Count(ImmutableArray<AttributeData> attributes)
-    {
-        int? min = null;
-        int? max = null;
-        foreach (var attribute in attributes)
-        {
-            var arguments = attribute.ConstructorArguments.Select(argument => argument.Kind == TypedConstantKind.Array ? null : argument.Value).ToArray();
-            switch (attribute.AttributeClass?.ToDisplayString())
-            {
-                case DataAnnotations + "LengthAttribute" when arguments.Length == 2 && arguments[0] is int least && arguments[1] is int most:
-                    (min, max) = (least, most);
-                    break;
-                case DataAnnotations + "MinLengthAttribute" when arguments.Length == 1 && arguments[0] is int least:
-                    min ??= least;
-                    break;
-                case DataAnnotations + "MaxLengthAttribute" when arguments.Length == 1 && arguments[0] is int most && most >= 0:
-                    max ??= most;
-                    break;
-            }
-        }
-
-        var low = Math.Max(0, min ?? Math.Min(1, max ?? 1));
-        return (low, Math.Max(low, max ?? Math.Max(5, low)));
-    }
-
-    /// <summary>
-    /// The length of a string that <c>[StringLength]</c>, <c>[Length]</c>, <c>[MinLength]</c> and <c>[MaxLength]</c>
-    /// give, or null when none does. A minimum alone has no maximum, and a maximum alone a minimum of 1 or the maximum.
-    /// </summary>
-    private static (int Min, int Max)? Length(ImmutableArray<AttributeData> attributes)
-    {
-        int? min = null;
-        int? max = null;
-        foreach (var attribute in attributes)
-        {
-            var arguments = attribute.ConstructorArguments.Select(argument => argument.Kind == TypedConstantKind.Array ? null : argument.Value).ToArray();
-            switch (attribute.AttributeClass?.ToDisplayString())
-            {
-                case DataAnnotations + "StringLengthAttribute" when arguments.Length == 1 && arguments[0] is int most:
-                    max = most;
-                    foreach (var named in attribute.NamedArguments)
-                    {
-                        if (named is { Key: "MinimumLength", Value.Value: int least })
-                        {
-                            min = least;
-                        }
-                    }
-
-                    break;
-                case DataAnnotations + "LengthAttribute" when arguments.Length == 2 && arguments[0] is int least && arguments[1] is int most:
-                    (min, max) = (least, most);
-                    break;
-                case DataAnnotations + "MinLengthAttribute" when arguments.Length == 1 && arguments[0] is int least:
-                    min ??= least;
-                    break;
-                case DataAnnotations + "MaxLengthAttribute" when arguments.Length == 1 && arguments[0] is int most && most >= 0:
-                    max ??= most;
-                    break;
-            }
-        }
-
-        if (min is null && max is null)
-        {
-            return null;
-        }
-
-        var high = Math.Max(0, max ?? int.MaxValue);
-        return (Math.Min(Math.Max(0, min ?? 1), high), high);
-    }
-
-    /// <summary>The bounds of a <c>[Range]</c> of two whole or real numbers, or null.</summary>
-    private static (decimal Min, decimal Max)? Range(ImmutableArray<AttributeData> attributes)
-    {
-        foreach (var attribute in attributes)
-        {
-            if (attribute.AttributeClass?.ToDisplayString() == DataAnnotations + "RangeAttribute" &&
-                attribute.ConstructorArguments.Length == 2 &&
-                Bound(attribute.ConstructorArguments[0].Value) is { } min &&
-                Bound(attribute.ConstructorArguments[1].Value) is { } max &&
-                min <= max)
-            {
-                return (min, max);
-            }
-        }
-
-        return null;
-
-        static decimal? Bound(object? value) => value switch
-        {
-            int number => number,
-            double number when number is >= -7.9e28 and <= 7.9e28 => (decimal)number,
             _ => null,
         };
     }
@@ -716,4 +737,5 @@ internal sealed class PlanReader
 /// <summary>The names that guessing reads for a member.</summary>
 /// <param name="TypeName">The name of the planned type that holds the member.</param>
 /// <param name="DeclaringTypeName">The name of the base type that declares an inherited member, or null.</param>
-internal sealed record Naming(string Name, string? JsonName, string TypeName, string? DeclaringTypeName);
+/// <param name="Symbol">The property or field of the member, or of a constructor parameter's name, or null.</param>
+internal sealed record Naming(string Name, string? JsonName, string TypeName, string? DeclaringTypeName, ISymbol? Symbol = null);

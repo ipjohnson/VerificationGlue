@@ -1,0 +1,34 @@
+Plans<global::Shop.Ticket>.Instance = Shop_Ticket_Plan.Instance;
+
+// Member    Pattern         Reason
+// Status    known-values    switch arms on Ticket.Status
+// Stage     known-values    switch arms on Ticket.Stage
+// Priority  known-values    enum TicketPriority
+// Channel   known-values    const fields of Channels
+// Size      known-values    const fields of SizeNames
+// Queue     known-values    const fields of Queues
+// Region    allowed-values  attribute [AllowedValues]
+// Email     email           attribute [EmailAddress]
+// Notes     note            token "notes" for "note"
+// From             Kind      Rule
+// [MaxLength]      declared  Size has at most 5 characters
+// [DeniedValues]   declared  Queue is none of "billing"
+// [AllowedValues]  declared  Region is one of "x" or "y"
+// [EmailAddress]   declared  Email is an email address
+file sealed class Shop_Ticket_Plan : GeneratePlan<global::Shop.Ticket>
+private static readonly string[] Member_Status_Choices = { "Open", "Closed" };
+private static readonly string[] Member_Stage_Choices = { "New", "Triaged", "Done" };
+private static readonly string[] Member_Priority_Choices = { "Low", "Normal", "Urgent" };
+private static readonly string[] Member_Channel_Choices = { "email", "phone" };
+private static readonly string[] Member_Size_Choices = { "S" };
+private static readonly string[] Member_Queue_Choices = { "support" };
+private static readonly string[] Member_Region_Choices = { "x", "y" };
+instance.Status = context.ForMember(Member_Status, instance).Source.Pick(Member_Status_Choices);
+instance.Stage = context.ForMember(Member_Stage, instance).Source.Pick(Member_Stage_Choices);
+instance.Priority = context.ForMember(Member_Priority, instance).Source.Pick(Member_Priority_Choices);
+instance.Channel = context.ForMember(Member_Channel, instance).Source.Pick(Member_Channel_Choices);
+instance.Size = context.ForMember(Member_Size, instance).Source.Pick(Member_Size_Choices);
+instance.Queue = context.ForMember(Member_Queue, instance).Source.Pick(Member_Queue_Choices);
+instance.Region = context.ForMember(Member_Region, instance).Source.Pick(Member_Region_Choices);
+instance.Email = Values.Email(context.ForMember(Member_Email, instance));
+instance.Notes = Values.Sentences(context.ForMember(Member_Notes, instance), 1, 2);
