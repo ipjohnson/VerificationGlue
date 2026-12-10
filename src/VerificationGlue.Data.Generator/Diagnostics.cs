@@ -64,4 +64,22 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0007.md");
+
+    public static readonly DiagnosticDescriptor GeneratorNotUsed = new(
+        id: "VGD0008",
+        title: "A generator attribute whose generator cannot fill what it is on",
+        messageFormat: "{0} on {1} cannot fill it: {2}. The generated plan does not call this generator.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0008.md");
+
+    public static readonly DiagnosticDescriptor RandomInGenerator = new(
+        id: "VGD0009",
+        title: "A generator that draws from System.Random",
+        messageFormat: "'{0}' in '{1}', which implements IGenerator<T>, draws from System.Random. A seed does not replay its values, and a failing value cannot be reduced. Draw from context.Source.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0009.md");
 }

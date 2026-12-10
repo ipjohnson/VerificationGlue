@@ -10,3 +10,5 @@ VGD0004 | VerificationGlue.Data | Warning | PlanAnalyzer, Error when the plan mu
 VGD0005 | VerificationGlue.Data | Error | PlanAnalyzer
 VGD0006 | VerificationGlue.Data | Warning | PlanAnalyzer
 VGD0007 | VerificationGlue.Data | Error | OverrideAnalyzer
+VGD0008 | VerificationGlue.Data | Error | GeneratorAnalyzer
+VGD0009 | VerificationGlue.Data | Warning | GeneratorAnalyzer

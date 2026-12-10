@@ -21,6 +21,10 @@ public sealed class GenerateContext
 
     private readonly Override? _override;
 
+    private readonly bool _inGenerator;
+
+    private readonly Delegate? _default;
+
     private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides)
     {
         _scope = scope;
@@ -32,6 +36,21 @@ public sealed class GenerateContext
         Instance = instance;
         Path = path;
         Depth = depth;
+    }
+
+    private GenerateContext(GenerateContext context, Delegate? plan)
+    {
+        _scope = context._scope;
+        _overrides = context._overrides;
+        _override = context._override;
+        _inGenerator = true;
+        _default = plan;
+        Source = context.Source;
+        Member = context.Member;
+        Parent = context.Parent;
+        Instance = context.Instance;
+        Path = context.Path;
+        Depth = context.Depth;
     }
 
     /// <summary>
@@ -174,13 +193,60 @@ public sealed class GenerateContext
         return Source.Count(Math.Max(min, needs), Math.Max(max, needs));
     }
 
-    /// <summary>A value of <typeparamref name="T"/> from its plan, drawn from this context's source.</summary>
+    /// <summary>
+    /// A value of <typeparamref name="T"/> from its plan, drawn from this context's source. In the generator of a type,
+    /// ask for a value of that type with <see cref="Default{T}"/>, because its plan calls the generator again.
+    /// </summary>
     /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan.</exception>
     public T A<T>()
     {
         var plan = Plans<T>.Instance
             ?? throw Plans.Missing(typeof(T), $"GenerateContext.A<{TypeNames.CSharp(typeof(T))}>() at '{Path}'");
         return plan.Create(ForMember(TypeOf<T>.Root));
+    }
+
+    /// <summary>
+    /// The value that <paramref name="generator"/> makes in this context. A plan calls it for a member, a parameter or a
+    /// type that a generator attribute is on. In the generator, <see cref="Default{T}"/> gives the value of
+    /// <paramref name="plan"/>, which makes what the plan would make without the generator, or throws when it is null.
+    /// </summary>
+    public T Use<T>(IGenerator<T> generator, Func<GenerateContext, T>? plan = null)
+    {
+        ArgumentNullException.ThrowIfNull(generator);
+        return generator.Generate(new GenerateContext(this, plan));
+    }
+
+    /// <summary>
+    /// In an <see cref="IGenerator{T}"/>, the value that the plan would make here without the generator. A generator on
+    /// a type asks for it and changes it, to keep a rule across members. Each call makes a new value from the same source.
+    /// </summary>
+    /// <example><c>var order = context.Default&lt;Order&gt;(); order.Total = order.Lines.Sum(line =&gt; line.Price);</c></example>
+    /// <exception cref="InvalidOperationException">
+    /// The context was not passed to a generator by a plan, the plan has no value here without the generator, or
+    /// <typeparamref name="T"/> is not the type of the value here.
+    /// </exception>
+    public T Default<T>()
+    {
+        if (_default is Func<GenerateContext, T> make)
+        {
+            return make(this);
+        }
+
+        var asked = $"Default<{TypeNames.CSharp(typeof(T))}>() at '{Path}'";
+        if (!_inGenerator)
+        {
+            throw new InvalidOperationException(
+                $"{asked} was called on a context that no plan passed to a generator. Call it from IGenerator<T>.Generate, on the context the plan passes.");
+        }
+
+        if (_default is null)
+        {
+            throw new InvalidOperationException(
+                $"{asked} has no value, because the plan makes no {TypeNames.CSharp(Member.Type)} here without the generator. The type has no plan of its own, or the generator comes from Uses<TGenerator>(), which replaces the plan's value. Make the value in the generator, or call A<T>() for a value of another type.");
+        }
+
+        throw new InvalidOperationException(
+            $"{asked} asks for {TypeNames.CSharp(typeof(T))}, and the plan makes {TypeNames.CSharp(Member.Type)} here. Call Default<{TypeNames.CSharp(Member.Type)}>().");
     }
 
     /// <summary>

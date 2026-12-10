@@ -15,7 +15,7 @@ internal sealed record PlanCheck(DiagnosticDescriptor Descriptor, object[] Argum
 /// <list type="bullet">
 /// <item>When the type gets no plan, each value its plan must pass and no plan makes: a type with no accessible constructor (VGD0003), or a type that no plan, generator or pattern makes (VGD0004 as an error).</item>
 /// <item>When it gets a plan, each member of the types the plan reaches that the plan leaves as the constructor set it or passes <c>default</c> for, because no plan makes its value (VGD0004 as a warning).</item>
-/// <item>A cycle of members that each must have a value and are neither nullable nor collections, so the cycle never stops (VGD0005).</item>
+/// <item>A cycle of members that each must have a value and are neither nullable nor collections, so the cycle never stops (VGD0005). A generator makes the value of its member or type, so the cycle can stop there.</item>
 /// <item>Each regular expression of a member of the types the plan reaches that the generator cannot draw (VGD0006).</item>
 /// </list>
 /// A path names the member from the named type down, such as <c>customer.Address.City</c>. <c>[]</c> marks an item of a collection.
@@ -86,7 +86,7 @@ internal sealed class PlanChecks
                     _checks.Add(new PlanCheck(Diagnostics.NotCoveredNeeded, [Display(gap.TypeName), gap.Reason, MustPass(Join(path, gap.Name)), _root]));
                 }
 
-                foreach (var member in type.Members.Where(member => member.Needed && !member.Value.IsNullable && !member.Value.IsValueType))
+                foreach (var member in type.Members.Where(member => member.Needed && member.Generator is null && !member.Value.IsNullable && !member.Value.IsValueType))
                 {
                     foreach (var target in Failed(member.Value))
                     {
@@ -148,6 +148,11 @@ internal sealed class PlanChecks
         foreach (var pair in paths)
         {
             var type = _read[pair.Key];
+            if (_planned[pair.Key].Generator is { HasDefault: false })
+            {
+                continue;
+            }
+
             foreach (var gap in type.Gaps)
             {
                 Warn(gap.TypeName, gap.Reason, Join(pair.Value, gap.Name), gap.GetsDefault);
@@ -158,7 +163,7 @@ internal sealed class PlanChecks
                 _checks.Add(new PlanCheck(Diagnostics.PatternNotDrawn, [gap.Pattern, Join(pair.Value, gap.Name), gap.Reason, _root]));
             }
 
-            foreach (var member in type.Members)
+            foreach (var member in type.Members.Where(member => member.Generator is null))
             {
                 if (Failed(member.Value).FirstOrDefault() is { } target)
                 {
@@ -220,10 +225,11 @@ internal sealed class PlanChecks
     }
 
     private IEnumerable<(string Target, string Label)> Edges(PlanType type) =>
-        type.Kind == PlanKind.Choice
+        type.Generator is not null ? []
+        : type.Kind == PlanKind.Choice
             ? type.Choices.Where(_planned.ContainsKey).Select(choice => (choice, Display(type.Key)))
             : type.Members
-                .Where(member => member.Value.Fill == Fill.Plan && member.Stops.Count == 0 && _planned.ContainsKey(member.Value.Target))
+                .Where(member => member.Value.Fill == Fill.Plan && member.Stops.Count == 0 && member.Generator is null && _planned.ContainsKey(member.Value.Target))
                 .Select(member => (member.Value.Target, Display(type.Key) + "." + member.Name));
 
     /// <summary>The keys of the plans a value is made from that were removed and are not written by hand.</summary>

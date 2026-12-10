@@ -261,6 +261,7 @@ internal sealed record PlanRule(
 /// <param name="MostlyNull">True when a nullable value is null 8 times in 10, as the end of a range is, rather than 1 in 10.</param>
 /// <param name="NotNull">True when a declared rule, such as <c>[Required]</c> or <c>[JsonRequired]</c>, says a nullable member is never null.</param>
 /// <param name="Unique">True when a key or a unique index says no two values of the member made in a test are equal. The plan makes it before the other members.</param>
+/// <param name="Generator">The generator of an attribute on the member, which makes its value. <see cref="Value"/> is then what the plan would make without it, and the member has no relation, uniqueness or cycle handling.</param>
 internal sealed record PlanMember(
     string Name,
     MemberKind Kind,
@@ -275,7 +276,8 @@ internal sealed record PlanMember(
     Relation? Relation = null,
     bool MostlyNull = false,
     bool NotNull = false,
-    bool Unique = false);
+    bool Unique = false,
+    GeneratorUse? Generator = null);
 
 /// <summary>
 /// A member whose type no plan, generator or pattern makes, so the plan leaves it as the constructor set it, passes
@@ -321,6 +323,7 @@ internal enum PlanKind
 /// <param name="Unread">The rules of the type's validators and EF Core mappings that the generator does not read or cannot keep, each with the reason in its text. <c>Validity.Invalid</c> never breaks them.</param>
 /// <param name="PatternGaps">The regular expressions of the members of an object plan that the generator cannot draw.</param>
 /// <param name="DrawsAgain">True when the plan makes the value again while its constructor or a setter throws <c>ArgumentException</c>: a type outside the compilation, or one with a guard clause the generator does not read.</param>
+/// <param name="Generator">The generator of an attribute on the type, which the plan calls for each value. The rest of the plan is what it would make without it.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,
@@ -335,8 +338,27 @@ internal sealed record PlanType(
     EquatableArray<PlanRule> Rules = default,
     EquatableArray<PlanRule> Unread = default,
     EquatableArray<PatternGap> PatternGaps = default,
-    bool DrawsAgain = false)
+    bool DrawsAgain = false,
+    GeneratorUse? Generator = null)
 {
+    /// <summary>
+    /// The plan of a type whose generator makes every value, with nothing for <c>Default&lt;T&gt;()</c> to give,
+    /// because no plan can make the type without the generator.
+    /// </summary>
+    public PlanType WithoutDefault(GeneratorUse generator) =>
+        this with
+        {
+            Buildable = true,
+            Members = EquatableArray<PlanMember>.Empty,
+            Choices = EquatableArray<string>.Empty,
+            Gaps = EquatableArray<PlanGap>.Empty,
+            Rules = EquatableArray<PlanRule>.Empty,
+            Unread = EquatableArray<PlanRule>.Empty,
+            PatternGaps = EquatableArray<PatternGap>.Empty,
+            DrawsAgain = false,
+            Generator = generator with { HasDefault = false },
+        };
+
     /// <summary>The keys of the generated plans this plan makes values from.</summary>
     public IEnumerable<string> Plans() =>
         Members.SelectMany(member => member.Value.Plans())

@@ -322,7 +322,7 @@ The compiler checks the lambda: the member exists and `Is` takes its type. The r
 - `Is` fixes the value, so Goal 2 never varies or reduces that member. `IsOneOf` and `Between` narrow the draw instead, so the member still varies.
 - Two overrides of one path: the last wins.
 - `Invalid()` and `Breaks(rule)` choose the rule that a `Validity.Invalid` value breaks. They imply `Validity.Invalid`.
-- Step 7 of [Delivery](#delivery) built `Where`, `Is`, `Uses(make)`, `IsOneOf`, `Between`, both forms of `Count`, and VGD0007. `Uses<TGenerator>()` comes with `IGenerator<T>` in the generators part of step 7. `Invalid()` and `Breaks(rule)` come with step 6.
+- Step 7 of [Delivery](#delivery) built `Where`, `Is`, `Uses(make)`, `IsOneOf`, `Between`, both forms of `Count`, and VGD0007. Its generators part built `Uses<TGenerator>()`, which makes one instance of the generator for the call. The override replaces the plan's value, so `Default<T>()` throws in that generator. `Invalid()` and `Breaks(rule)` come with step 6.
 
 ### How an override reaches a plan
 
@@ -485,6 +485,8 @@ The generator decides at build time, from the most specific rule to the least:
 
 The plan records which rule won for each member. The JSON file of a failure shows it, so a reader sees why `City` is `Northbrook`.
 
+The generators part of step 7 built rules 1 and 2, as [Generators](#generators) says. The table above each plan names the generator of a member as the `generator` pattern, with the attribute that attaches it. A plan whose type has a generator says so above the table. Code providers come with the providers part of step 7.
+
 ### Diagnostics
 
 The generator reports these with the prefix `VGD`:
@@ -511,6 +513,11 @@ These come from an analyzer that reads each call. It generates nothing for the c
 Step 5 added [VGD0006](../diagnostics/VGD0006.md), a warning, for each regular expression of a member that the generator cannot draw, with the reason, such as `uses a lookahead at index 1`. The member gets the value it would get with no pattern.
 
 Step 7 added [VGD0007](../diagnostics/VGD0007.md), an error, for a `Where` selector that is not a member path, with the reason, such as `it calls a method`. `OverrideAnalyzer` reports it at the selector. It needs no plan, so it reports a selector of a generic `T` too.
+
+The generators part of step 7 added two diagnostics that `GeneratorAnalyzer` reports. They need no `Generate` call, so they report at the declaration:
+
+- [VGD0008](../diagnostics/VGD0008.md), an error, at a generator attribute that the plan does not call, with the reason: the generator does not implement `IGenerator<T>` for the type of what the attribute is on, the generated file cannot name the generator or make the attribute, or another generator attribute on the same target fills it first.
+- [VGD0009](../diagnostics/VGD0009.md), a warning, at `new Random` or `Random.Shared` inside a type that implements `IGenerator<T>`, as [`GenerateContext`](#generatecontext) says.
 
 ## Guessing a member's pattern
 
@@ -701,7 +708,7 @@ There are two ways to attach a generator, and the generator checks both at build
 - `[GenerateWith<TGenerator>]` on a member, a parameter or a type. The class is not sealed, so a team derives `[CustomerEmail]` from it.
 - Any attribute that implements `IGenerator<T>` itself, such as `[Between(10, 20)]` with its bounds as constructor arguments.
 
-The generator knows the member's type, checks that the generator implements `IGenerator<TMember>`, and writes a typed call with no cast. A mismatch is a build error.
+The generator knows the member's type, checks that the generator implements `IGenerator<TMember>`, and writes a typed call with no cast. A mismatch is a build error, [VGD0008](../diagnostics/VGD0008.md).
 
 A generator on a type handles rules across members. It asks for the plan's value and changes it:
 
@@ -716,6 +723,15 @@ public sealed class OrderGenerator : IGenerator<Order>
     }
 }
 ```
+
+The generators part of step 7 built both ways, `IGenerator<T>`, `GenerateWithAttribute<TGenerator>` and `Default<T>()`. These rules hold:
+
+- The generator must implement `IGenerator<T>` for exactly the type of what the attribute is on, ignoring nullable reference annotations. `IGenerator<string>` fills a `string?` member, and `IGenerator<int>` does not fill an `int?` member.
+- The plan holds one instance of each generator in a static field, made with `new TGenerator()` or with the attribute's own constructor and arguments, and calls it for every value. The call is `c0.Use<string>(Member_Email_Generator, static p0 => ...)`, after the check for an override, so an override wins over a generator.
+- A generator on a member or a constructor parameter wins over every other rule. A constructor parameter also takes the generator attribute of the property or field of its name, ignoring case, as `[property: CustomerEmail]` on a positional record puts it. The plan does not make the member null, keep it unique, relate it to another member or stop a cycle at it, and a shape of the type infers no rule that names it. `[DoNotGenerate]` wins over a generator.
+- A generator on a type wraps the type's plan, so a member, an item and a `Generate` call of that type all get its value. `Generate.Populate` fills the members of a value it is given and does not call it.
+- A member or a type that no plan can make still gets a plan with a generator, and `Default<T>()` throws in it. VGD0003 and VGD0004 do not report it.
+- `GenerateWithAttribute<TGenerator>` has `Inherited = false`, because the generator of a base type makes values of the base type.
 
 ### `GenerateContext`
 
@@ -738,6 +754,7 @@ public sealed class GenerateContext
     public T Override<T>();                     // the value of that override
     public int Count(int min, int max);         // the number of items of the collection at Path
     public T Default<T>();                      // what the plan gives this member without this generator
+    public T Use<T>(IGenerator<T> generator, Func<GenerateContext, T>? plan = null);   // a plan calls a generator
     public T A<T>();                            // a value of another type from its plan
     public T? Get<T>() where T : class;         // VerificationGlue.Tests puts TestContext here
 }
@@ -764,9 +781,10 @@ These map SimpleFixture's `DataRequest`: `RequestName` to `Member.Name`, `Reques
 - `A<T>()` makes its value in a context with a `Root` member of `T`, at the same path.
 - A value more than 64 members deep throws `InvalidOperationException` with its path, in place of a stack overflow. A generated plan closes its cycles, so only a plan written by hand reaches it.
 - `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count` read the overrides of the `Generate` call, as [How an override reaches a plan](#how-an-override-reaches-a-plan) says. A context with no overrides draws `Count` from `Source`.
-- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. Step 7 built `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count`. `Default<T>()` comes with the generators of step 7, `Get<T>()` with the runner of step 8, `Culture` with step 9 and `Profile` with step 10.
+- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. Step 7 built `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count`, and its generators part built `Default<T>()`. `Get<T>()` comes with the runner of step 8, `Culture` with step 9 and `Profile` with step 10.
+- A plan calls a generator through `Use<T>(IGenerator<T> generator, Func<GenerateContext, T>? plan = null)`, which the generators part of step 7 added. It passes the generator a copy of the context that holds `plan`, and `Default<T>()` calls `plan` in it. `Default<T>()` throws `InvalidOperationException` on a context that no plan passed to a generator, when `plan` is null, and when `T` is not the type of the value.
 
-A generator must draw from `context.Source`. A generator that calls `Random` itself gives values that a seed does not replay and that Goal 2 cannot reduce. An analyzer warns on `new Random` and `Random.Shared` inside a type that implements `IGenerator<T>`.
+A generator must draw from `context.Source`. A generator that calls `Random` itself gives values that a seed does not replay and that Goal 2 cannot reduce. An analyzer warns on `new Random` and `Random.Shared` inside a type that implements `IGenerator<T>`, [VGD0009](../diagnostics/VGD0009.md).
 
 ### `GenerateSource`
 

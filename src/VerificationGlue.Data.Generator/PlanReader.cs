@@ -149,7 +149,22 @@ internal sealed class PlanReader
         _queue.Enqueue(type);
     }
 
+    /// <summary>
+    /// The plan of a type. A generator attribute on the type makes each value, and the rest of the plan is what
+    /// <c>Default&lt;T&gt;()</c> gives in it. A type with a generator gets a plan even when it has no default.
+    /// </summary>
     private PlanType ReadType(INamedTypeSymbol type)
+    {
+        var plan = ReadDefault(type);
+        if (Generators.Use(type.GetAttributes(), type, _compilation) is not { } generator)
+        {
+            return plan;
+        }
+
+        return plan.Buildable ? plan with { Generator = generator } : plan.WithoutDefault(generator);
+    }
+
+    private PlanType ReadDefault(INamedTypeSymbol type)
     {
         if (Choosable(type))
         {
@@ -179,12 +194,13 @@ internal sealed class PlanReader
             var facts = MemberFacts.Read(parameter.Name, parameter.Type, attributes, Calls(type, parameter.Name, guards));
             unreadCalls.AddRange(facts.UnreadCalls);
             var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null, property);
-            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared, unread, patternGaps);
+            var generator = Generators.Use(attributes, parameter.Type, _compilation);
+            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared, unread, patternGaps, generator);
             buildable &= member is not null;
             if (member is not null)
             {
                 var read = property is not null && Readable(property) ? property : null;
-                members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? "", facts.Fixed));
+                members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? "", facts.Fixed || member.Generator is not null));
                 sources[member.Name] = new ExampleSource(parameter.Type, property is null ? [parameter] : [parameter, property], attributes, facts);
             }
         }
@@ -213,7 +229,8 @@ internal sealed class PlanReader
             var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited, symbol);
             var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), Calls(type, symbol.Name, guards));
             unreadCalls.AddRange(facts.UnreadCalls);
-            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared, unread, patternGaps);
+            var generator = Generators.Use(symbol.GetAttributes(), memberType, _compilation);
+            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared, unread, patternGaps, generator);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
                 member = member with { DeclaringTypeName = TypeNames.Name(symbol.ContainingType) };
@@ -221,7 +238,7 @@ internal sealed class PlanReader
 
             if (member is not null)
             {
-                members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : "", facts.Fixed));
+                members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : "", facts.Fixed || member.Generator is not null));
                 sources[member.Name] = new ExampleSource(memberType, [symbol], symbol.GetAttributes(), facts);
             }
             else if (mustSet)
@@ -238,9 +255,13 @@ internal sealed class PlanReader
         // An example could break an inferred rule, so a member that a shape draws, relates or names in a rule takes none.
         var shapedNames = new HashSet<string>(inferred.SelectMany(rule => rule.Members), StringComparer.Ordinal);
         var withExamples = shaped.Select((member, index) =>
-            member.Relation is null && (member.Value with { Reason = "" }) == (mapped[index].Member.Value with { Reason = "" }) && !shapedNames.Contains(member.Name) && sources.TryGetValue(member.Name, out var source)
+            member.Generator is not null ? member with { Relation = null, Unique = false, MostlyNull = false }
+            : member.Relation is null && (member.Value with { Reason = "" }) == (mapped[index].Member.Value with { Reason = "" }) && !shapedNames.Contains(member.Name) && sources.TryGetValue(member.Name, out var source)
                 ? WithExamples(type, member, source)
                 : member);
+        // A generator makes its member's value, so a shape keeps no rule that names it.
+        var generated = new HashSet<string>(shaped.Where(member => member.Generator is not null).Select(member => member.Name), StringComparer.Ordinal);
+        inferred = inferred.Where(rule => !rule.Members.Any(generated.Contains)).ToList();
         // A guard that GuardClauses marks unread, or that MemberFacts cannot read, such as a comparison with another parameter, holds no rule.
         var guardCalls = guards.Select(guard => guard.Call).ToList();
         var drawsAgain = shaped.Count > 0 &&
@@ -501,9 +522,10 @@ internal sealed class PlanReader
     /// rules of a member the plan fills are added to <paramref name="rules"/>: those of <paramref name="facts"/>, and
     /// those of the JSON contract of its type. The rules of its validators that the generator does not read are added to
     /// <paramref name="unread"/>, and the regular expressions of a string member that the generator cannot draw to
-    /// <paramref name="patternGaps"/>.
+    /// <paramref name="patternGaps"/>. A <paramref name="generator"/> makes the value of a member that no plan can
+    /// make too, and a member that is left alone does not call it.
     /// </summary>
-    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming, MemberFacts facts, List<PlanRule> rules, List<PlanRule> unread, List<PatternGap> patternGaps)
+    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming, MemberFacts facts, List<PlanRule> rules, List<PlanRule> unread, List<PatternGap> patternGaps, GeneratorUse? generator)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
@@ -517,7 +539,12 @@ internal sealed class PlanReader
         }
 
         var shape = leftAlone ? null : Shape(type, facts, naming);
-        if (shape is null)
+        if (shape is null && generator is not null && !leftAlone)
+        {
+            generator = generator with { HasDefault = false };
+            shape = DefaultOf(type);
+        }
+        else if (shape is null)
         {
             var getsDefault = needed && (leftAlone || TypeNames.IsNullable(type) || type.IsValueType);
             if (!leftAlone)
@@ -530,9 +557,7 @@ internal sealed class PlanReader
                 return null;
             }
 
-            var typeName = TypeNames.Name(type);
-            var isNullable = TypeNames.IsNullable(type);
-            shape = new ValueShape(Fill.Default, typeName, isNullable && !type.IsValueType ? typeName + "?" : typeName, isNullable, type.IsValueType);
+            shape = DefaultOf(type);
         }
 
         if (shape.Fill != Fill.Default)
@@ -547,7 +572,14 @@ internal sealed class PlanReader
             }
         }
 
-        return new PlanMember(name, kind, isRequired, placement, needed, shape, AttributeWriter.Write(attributes, _compilation), NotNull: facts.NotNull && shape.IsNullable);
+        return new PlanMember(name, kind, isRequired, placement, needed, shape, AttributeWriter.Write(attributes, _compilation), NotNull: facts.NotNull && shape.IsNullable, Generator: leftAlone ? null : generator);
+    }
+
+    private static ValueShape DefaultOf(ITypeSymbol type)
+    {
+        var typeName = TypeNames.Name(type);
+        var isNullable = TypeNames.IsNullable(type);
+        return new ValueShape(Fill.Default, typeName, isNullable && !type.IsValueType ? typeName + "?" : typeName, isNullable, type.IsValueType);
     }
 
     /// <summary>
