@@ -37,6 +37,8 @@ namespace VerificationGlue.Data.Generated
         };
     }
 
+    // Member  Pattern  Reason
+    // Name    lorem    token "name" scores 30, below 40
     file sealed class Shop_Cat_Plan : GeneratePlan<global::Shop.Cat>
     {
         public static readonly Shop_Cat_Plan Instance = new();
@@ -52,10 +54,12 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Cat instance, GenerateContext context)
         {
-            instance.Name = Values.String(context.ForMember(Member_Name, instance));
+            instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 3);
         }
     }
 
+    // Member  Pattern  Reason
+    // Radius  plain    no token names a pattern
     file sealed class Shop_Circle_Plan : GeneratePlan<global::Shop.Circle>
     {
         public static readonly Shop_Circle_Plan Instance = new();
@@ -75,6 +79,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Name    lorem    token "name" scores 30, below 40
     file sealed class Shop_Dog_Plan : GeneratePlan<global::Shop.Dog>
     {
         public static readonly Shop_Dog_Plan Instance = new();
@@ -90,10 +96,16 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Dog instance, GenerateContext context)
         {
-            instance.Name = Values.String(context.ForMember(Member_Name, instance));
+            instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 3);
         }
     }
 
+    // Member  Pattern  Reason
+    // main    plan     type Shop.IShape
+    // Shapes  plan     each item, type Shop.IShape
+    // Pet     plan     type Shop.Animal
+    // Base    plan     type Shop.ShapeBase
+    // Money   plan     type Shop.IMoney
     file sealed class Shop_Drawing_Plan : GeneratePlan<global::Shop.Drawing>
     {
         public static readonly Shop_Drawing_Plan Instance = new();
@@ -150,6 +162,8 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.ShapeBase Create(GenerateContext context) => Shop_Triangle_Plan.Instance.Create(context);
     }
 
+    // Member  Pattern  Reason
+    // Side    plain    no token names a pattern
     file sealed class Shop_Square_Plan : GeneratePlan<global::Shop.Square>
     {
         public static readonly Shop_Square_Plan Instance = new();
@@ -167,6 +181,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Base    plain    no token names a pattern
     file sealed class Shop_Triangle_Plan : GeneratePlan<global::Shop.Triangle>
     {
         public static readonly Shop_Triangle_Plan Instance = new();
@@ -208,6 +224,33 @@ namespace VerificationGlue.Data.Generated
 
         public static double Double(GenerateContext context) => context.Source.Double(double.MinValue, double.MaxValue);
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+        private static readonly EnglishData English = new();
+
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English.LoremWords.Pick(context.Source);
+            }
+
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
+        public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
+        {
+            var count = context.Source.Int(minWords, maxWords);
+            var words = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                words[i] = English.LoremWords.Pick(context.Source);
+            }
+
+            return Fit(context, string.Join(" ", words), minLength, maxLength);
+        }
     }
 }

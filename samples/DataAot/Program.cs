@@ -23,7 +23,7 @@ using (Generate.Scope(81723))
     order = Generate.A<Order>();
 }
 
-Check(order.Customer.Name.Length is >= 1 and <= 20, "a required init member of a type that the plan of Order reaches");
+Check(order.Customer.Name.Split(' ') is [{ Length: > 0 }, { Length: > 0 }], "a required init member of a type that the plan of Order reaches, a full name because Customer is a person");
 Check(order.Id != Guid.Empty, "a required member");
 Check(order.Reference.Length > 0, "an init member");
 Check(order.Note is null || order.Note.Length > 0, "a nullable member");
@@ -63,6 +63,11 @@ Check(orders.Select(each => each.Shape.GetType()).Distinct().Count() == 2, "an i
 Check(orders.All(each => each.Payment is Card), "[assembly: GenerateAs] pins the type of an interface");
 Check(orders.All(each => each.Loaded.Count == 0 && each.Kept == "kept"), "[DoNotGenerate] and [assembly: DoNotGenerate] leave a member alone");
 Check(Generate.A<List<Line>>().Count is >= 1 and <= 5, "a plan for a list that a call names");
+Check(orders.All(each => each.Total is >= 1m and <= 1000m && decimal.Round(each.Total, 2) == each.Total), "Total is money by its name");
+Check(orders.All(each => each.Lines.All(line => line.Sku.Length == 8 && line.Sku[2] == '-')), "Sku is a stock keeping unit by its name");
+Check(orders.All(each => each.Reference.Length == 9 && each.Reference[2] == '-'), "Reference is a reference by its name");
+Check(orders.All(each => each.Note is null || each.Note.EndsWith('.')), "Note is lorem sentences by its name");
+Check(orders.All(each => each.Number is >= 1 and <= 99_999), "number is a number from 1 to 99999 by its name");
 
 Check(Make<Invoice>().Number != 0, "[assembly: GenerateType] asks for the plan of a type a generic helper makes");
 try

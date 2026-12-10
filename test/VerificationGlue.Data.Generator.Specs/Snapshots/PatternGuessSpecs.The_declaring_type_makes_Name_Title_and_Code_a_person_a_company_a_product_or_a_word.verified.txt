@@ -1,0 +1,100 @@
+// Member           Pattern  Reason
+// Customer         plan     type Shop.Customer
+// User             plan     type Shop.User
+// Contact          plan     type Shop.Contact
+// Employee         plan     type Shop.Employee
+// Company          plan     type Shop.Company
+// Vendor           plan     type Shop.Vendor
+// Supplier         plan     type Shop.Supplier
+// Product          plan     type Shop.Product
+// Item             plan     type Shop.Item
+// Category         plan     type Shop.Category
+// Tag              plan     type Shop.Tag
+// Country          plan     type Shop.Country
+// ShippingAddress  plan     type Shop.ShippingAddress
+// Widget           plan     type Shop.Widget
+file sealed class Shop_Catalog_Plan : GeneratePlan<global::Shop.Catalog>
+
+// Member  Pattern  Reason
+// Name    word     token "name", declaring type "Category"
+file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
+instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 1);
+
+// Member  Pattern  Reason
+// Name    company  token "name", declaring type "Company" is an organization
+file sealed class Shop_Company_Plan : GeneratePlan<global::Shop.Company>
+instance.Name = Values.Company(context.ForMember(Member_Name, instance));
+
+// Member  Pattern    Reason
+// Name    full-name  token "name", declaring type "Contact" is a person
+file sealed class Shop_Contact_Plan : GeneratePlan<global::Shop.Contact>
+instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
+
+// Member  Pattern       Reason
+// Name    country       token "name", declaring type "Country"
+// Code    country-code  token "code", declaring type "Country"
+file sealed class Shop_Country_Plan : GeneratePlan<global::Shop.Country>
+instance.Name = Values.Country(context.ForMember(Member_Name, instance));
+instance.Code = Values.CountryCode(context.ForMember(Member_Code, instance));
+
+// Member  Pattern    Reason
+// Name    full-name  token "name", declaring type "Customer" is a person
+file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
+instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
+
+// Member  Pattern    Reason
+// Name    full-name  token "name", declaring type "Employee" is a person
+// Title   job-title  token "title", declaring type "Employee" is a person
+file sealed class Shop_Employee_Plan : GeneratePlan<global::Shop.Employee>
+instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
+instance.Title = Values.JobTitle(context.ForMember(Member_Title, instance));
+
+// Member  Pattern       Reason
+// Name    product-name  token "name", declaring type "Item" is a product
+file sealed class Shop_Item_Plan : GeneratePlan<global::Shop.Item>
+instance.Name = Values.ProductName(context.ForMember(Member_Name, instance));
+
+// Member  Pattern       Reason
+// Name    product-name  token "name", declaring type "Product" is a product
+// Title   product-name  token "title", declaring type "Product" is a product
+// Code    sku           token "code", declaring type "Product" is a product
+file sealed class Shop_Product_Plan : GeneratePlan<global::Shop.Product>
+instance.Name = Values.ProductName(context.ForMember(Member_Name, instance));
+instance.Title = Values.ProductName(context.ForMember(Member_Title, instance));
+instance.Code = Values.Sku(context.ForMember(Member_Code, instance));
+
+// Member  Pattern  Reason
+// State   state    token "state", declaring type "ShippingAddress" is an address
+file sealed class Shop_ShippingAddress_Plan : GeneratePlan<global::Shop.ShippingAddress>
+instance.State = Values.State(context.ForMember(Member_State, instance));
+
+// Member  Pattern  Reason
+// Name    company  token "name", declaring type "Supplier" is an organization
+file sealed class Shop_Supplier_Plan : GeneratePlan<global::Shop.Supplier>
+instance.Name = Values.Company(context.ForMember(Member_Name, instance));
+
+// Member  Pattern  Reason
+// Name    word     token "name", declaring type "Tag"
+file sealed class Shop_Tag_Plan : GeneratePlan<global::Shop.Tag>
+instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 1);
+
+// Member  Pattern    Reason
+// Name    full-name  token "name", declaring type "User" is a person
+file sealed class Shop_User_Plan : GeneratePlan<global::Shop.User>
+instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
+
+// Member  Pattern  Reason
+// Name    company  token "name", declaring type "Vendor" is an organization
+file sealed class Shop_Vendor_Plan : GeneratePlan<global::Shop.Vendor>
+instance.Name = Values.Company(context.ForMember(Member_Name, instance));
+
+// Member  Pattern  Reason
+// Name    lorem    token "name" scores 30, below 40
+// Title   title    token "title"
+// Code    code     token "code"
+// State   lorem    token "state" scores 30, below 40
+file sealed class Shop_Widget_Plan : GeneratePlan<global::Shop.Widget>
+instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 3);
+instance.Title = Values.Title(context.ForMember(Member_Title, instance), 2, 5);
+instance.Code = Values.Code(context.ForMember(Member_Code, instance));
+instance.State = Values.Words(context.ForMember(Member_State, instance), 1, 3);

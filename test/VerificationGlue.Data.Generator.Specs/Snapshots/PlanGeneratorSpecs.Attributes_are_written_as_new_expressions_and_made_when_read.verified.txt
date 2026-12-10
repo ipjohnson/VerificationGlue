@@ -18,6 +18,10 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member    Pattern   Reason
+    // UserName  username  token "username"
+    // Age       age       token "age", inside [Range] 1 to 100
+    // Number    number    token "number"
     file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
     {
         public static readonly Shop_Account_Plan Instance = new();
@@ -35,12 +39,15 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Account instance, GenerateContext context)
         {
-            instance.UserName = Values.String(context.ForMember(Member_UserName, instance));
-            instance.Age = Values.Int32(context.ForMember(Member_Age, instance));
-            instance.Number = Values.Int64(context.ForMember(Member_Number, instance));
+            instance.UserName = Values.Username(context.ForMember(Member_UserName, instance));
+            instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 90);
+            instance.Number = Values.Int_Int64(context.ForMember(Member_Number, instance), 1, 99999);
         }
     }
 
+    // Member  Pattern  Reason
+    // Email   email    attribute [EmailAddress]
+    // Name    lorem    token "name" scores 30, below 40
     file sealed class Shop_Login_Plan : GeneratePlan<global::Shop.Login>
     {
         public static readonly Shop_Login_Plan Instance = new();
@@ -51,7 +58,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Login Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_Name);
-            var value = new global::Shop.Login(Values.String(context.ForMember(Parameter_Email)), Values.IsNull(c0) ? default(string?) : Values.String(c0));
+            var value = new global::Shop.Login(Values.Email(context.ForMember(Parameter_Email)), Values.IsNull(c0) ? default(string?) : Values.Words(c0, 1, 3));
             return value;
         }
 
@@ -64,10 +71,41 @@ namespace VerificationGlue.Data.Generated
     {
         public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        public static string Email(GenerateContext context) => English.Email(context.Source);
 
-        public static long Int64(GenerateContext context) => context.Source.Long(long.MinValue, long.MaxValue);
+        private static readonly EnglishData English = new();
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English.LoremWords.Pick(context.Source);
+            }
+
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        public static long Int_Int64(GenerateContext context, long min, long max) => context.Source.Long(min, max);
+
+        public static string Username(GenerateContext context) => English.Username(context.Source);
+
+        public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
+        {
+            var count = context.Source.Int(minWords, maxWords);
+            var words = new string[count];
+            for (var i = 0; i < count; i++)
+            {
+                words[i] = English.LoremWords.Pick(context.Source);
+            }
+
+            return Fit(context, string.Join(" ", words), minLength, maxLength);
+        }
     }
 }

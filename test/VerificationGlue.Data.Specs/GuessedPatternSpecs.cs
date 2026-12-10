@@ -1,0 +1,130 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using System.Net;
+using VerificationGlue.Data.Specs.Guessing;
+
+namespace VerificationGlue.Data.Specs.Guessing
+{
+    public sealed class Employee
+    {
+        public string Name { get; set; } = "";
+        public string Email { get; set; } = "";
+        public Employee? Manager { get; set; }
+        public DateOnly HiredOn { get; set; }
+        public DateOnly? TerminatedOn { get; set; }
+        [Range(30_000, 400_000)] public decimal Salary { get; set; }
+        public string Status { get; set; } = "";
+    }
+
+    public sealed class Signup
+    {
+        public string FirstName { get; set; } = "";
+        public string PhoneNumber { get; set; } = "";
+        public string ShippingAddressLine1 { get; set; } = "";
+        public string CountryCode { get; set; } = "";
+        public string Website { get; set; } = "";
+        public string IpAddress { get; set; } = "";
+        public string Code { get; set; } = "";
+        public bool IsActive { get; set; }
+        public Guid Id { get; set; }
+        public DateTime ExpiresAt { get; set; }
+        public DateTime DateOfBirth { get; set; }
+        public List<string> Tags { get; set; } = [];
+    }
+
+    public sealed class Parcel
+    {
+        public int PriceCents { get; set; }
+        public int Zip { get; set; }
+        public decimal WeightKg { get; set; }
+        public TimeSpan Timeout { get; set; }
+        public int Rating { get; set; }
+        [StringLength(8)] public string Motto { get; set; } = "";
+        [StringLength(40, MinimumLength = 30)] public string Slogan { get; set; } = "";
+    }
+}
+
+namespace VerificationGlue.Data.Specs
+{
+    /// <summary>The values that the guessed patterns of generated plans give, run on the JIT.</summary>
+    public class GuessedPatternSpecs
+    {
+        private const int Runs = 200;
+
+        [VerifyTest]
+        public void The_employee_of_the_worked_example_gets_a_full_name_an_email_past_dates_a_salary_in_range_and_lorem_words()
+        {
+            using var scope = Generate.Scope(4127);
+            var employees = Generate.Many<Employee>(Runs);
+
+            Assert.All(employees, employee =>
+            {
+                Assert.Matches("^[A-Z][a-z]+ [A-Z][a-z]+$", employee.Name);
+                Assert.Matches(@"^[a-z0-9._]+@example\.(com|org|net)$", employee.Email);
+                Assert.True(employee.HiredOn < DateOnly.FromDateTime(Dates.Reference));
+                Assert.InRange(employee.Salary, 30_000m, 250_000m);
+                Assert.Matches("^[a-z]+( [a-z]+){0,2}$", employee.Status);
+            });
+        }
+
+        [VerifyTest]
+        public void Names_give_phones_addresses_codes_urls_reserved_addresses_bools_ids_and_dates()
+        {
+            using var scope = Generate.Scope(58213);
+            var signups = Generate.Many<Signup>(Runs);
+
+            Assert.All(signups, signup =>
+            {
+                Assert.Matches("^[A-Z][a-z]+$", signup.FirstName);
+                Assert.Matches(@"555[-. ]01\d\d$", signup.PhoneNumber);
+                Assert.Matches(@"^(\d{1,4} |PO Box \d{4}$)", signup.ShippingAddressLine1);
+                Assert.Matches("^[A-Z]{2}$", signup.CountryCode);
+                Assert.StartsWith("https://example.", signup.Website, StringComparison.Ordinal);
+                var ip = IPAddress.Parse(signup.IpAddress).GetAddressBytes();
+                Assert.Contains($"{ip[0]}.{ip[1]}.{ip[2]}", new[] { "192.0.2", "198.51.100", "203.0.113" });
+                Assert.Matches("^[A-Z0-9]{4,8}$", signup.Code);
+                Assert.Equal(7, signup.Id.Version);
+                Assert.True(signup.ExpiresAt > Dates.Reference);
+                Assert.InRange(Dates.Reference.Year - signup.DateOfBirth.Year, 18, 91);
+                Assert.All(signup.Tags, tag => Assert.Matches("^[a-z]+$", tag));
+            });
+            Assert.Contains(signups, signup => signup.IsActive);
+            Assert.Contains(signups, signup => !signup.IsActive);
+        }
+
+        [VerifyTest]
+        public void Units_member_types_and_lengths_give_numbers_in_range_and_strings_that_fit()
+        {
+            using var scope = Generate.Scope(43215);
+            var parcels = Generate.Many<Parcel>(Runs);
+
+            Assert.All(parcels, parcel =>
+            {
+                Assert.InRange(parcel.PriceCents, 1, 100_000);
+                Assert.InRange(parcel.Zip, 10_000, 99_999);
+                Assert.InRange(parcel.WeightKg, 0.1m, 200m);
+                Assert.True(decimal.Round(parcel.WeightKg, 2) == parcel.WeightKg, parcel.WeightKg.ToString(CultureInfo.InvariantCulture));
+                Assert.InRange(parcel.Timeout, TimeSpan.FromSeconds(1), TimeSpan.FromHours(1));
+                Assert.InRange(parcel.Rating, 1, 5);
+                Assert.InRange(parcel.Motto.Length, 1, 8);
+                Assert.InRange(parcel.Slogan.Length, 30, 40);
+                Assert.Equal(parcel.Slogan.Trim(), parcel.Slogan);
+            });
+        }
+
+        [VerifyTest]
+        public void A_seed_replays_the_same_guessed_values()
+        {
+            static string Describe(Signup signup) =>
+                $"{signup.FirstName}|{signup.PhoneNumber}|{signup.ShippingAddressLine1}|{signup.Website}|{signup.Code}|{signup.Id}|{string.Join(",", signup.Tags)}";
+
+            string Run()
+            {
+                using var scope = Generate.Scope(614);
+                return Describe(Generate.A<Signup>());
+            }
+
+            Assert.Equal(Run(), Run());
+        }
+    }
+}

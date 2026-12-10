@@ -14,4 +14,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="VerificationGlue.Data.Generator.Specs" />
   </ItemGroup>
+  <!-- Guessing reads the same token list that VerificationGlue.Data ships. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../VerificationGlue.Data/en/name-tokens.txt" LogicalName="name-tokens.txt" />
+  </ItemGroup>
 </Project>

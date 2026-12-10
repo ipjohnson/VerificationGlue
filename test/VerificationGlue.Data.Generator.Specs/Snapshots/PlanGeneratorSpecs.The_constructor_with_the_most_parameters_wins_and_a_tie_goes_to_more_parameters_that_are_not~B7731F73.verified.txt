@@ -19,6 +19,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Street  street   token "street"
     file sealed class Shop_Address_Plan : GeneratePlan<global::Shop.Address>
     {
         public static readonly Shop_Address_Plan Instance = new();
@@ -34,10 +36,12 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Address instance, GenerateContext context)
         {
-            instance.Street = Values.String(context.ForMember(Member_Street, instance));
+            instance.Street = Values.Street(context.ForMember(Member_Street, instance));
         }
     }
 
+    // Member  Pattern  Reason
+    // Value   plain    no token names a pattern
     file sealed class Shop_Copyable_Plan : GeneratePlan<global::Shop.Copyable>
     {
         public static readonly Shop_Copyable_Plan Instance = new();
@@ -57,6 +61,9 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // from    plan     type Shop.Address
+    // to      plan     type Shop.Address
     file sealed class Shop_Shipment_Plan : GeneratePlan<global::Shop.Shipment>
     {
         public static readonly Shop_Shipment_Plan Instance = new();
@@ -77,8 +84,10 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
+        private static readonly EnglishData English = new();
+
         public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
 
-        public static string String(GenerateContext context) => context.Source.String(1, 20, CharSet.LettersAndDigits);
+        public static string Street(GenerateContext context) => English.Street(context.Source);
     }
 }

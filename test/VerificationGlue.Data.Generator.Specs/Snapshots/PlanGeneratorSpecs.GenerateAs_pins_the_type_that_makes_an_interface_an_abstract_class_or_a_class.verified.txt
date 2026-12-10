@@ -50,6 +50,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Radius  plain    no token names a pattern
     file sealed class Shop_Circle_Plan : GeneratePlan<global::Shop.Circle>
     {
         public static readonly Shop_Circle_Plan Instance = new();
@@ -84,6 +86,11 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Shape   plan     type Shop.IShape
+    // Animal  plan     type Shop.Animal
+    // Pet     plan     type Shop.Pet
+    // Square  plan     type Shop.Square
     file sealed class Shop_Home_Plan : GeneratePlan<global::Shop.Home>
     {
         public static readonly Shop_Home_Plan Instance = new();

@@ -1,0 +1,22 @@
+// Member          Pattern   Reason
+// WeightKg        measure   unit "kg"
+// HeightCm        measure   unit "cm"
+// DistanceKm      measure   unit "km"
+// DurationMs      duration  token "duration", unit "ms"
+// TimeoutSeconds  duration  token "timeout", unit "seconds"
+// SizeBytes       size      token "size", unit "bytes"
+// PriceCents      money     token "price", unit "cents"
+// Timeout         duration  token "timeout"
+// SizeBytesSmall  size      token "size", unit "bytes"
+// WeightLbs       measure   unit "lbs"
+file sealed class Shop_Parcel_Plan : GeneratePlan<global::Shop.Parcel>
+instance.WeightKg = Values.Real_Decimal(context.ForMember(Member_WeightKg, instance), 0.1m, 200m, 2);
+instance.HeightCm = Values.Real_Double(context.ForMember(Member_HeightCm, instance), 1, 250, 1);
+instance.DistanceKm = Values.Real_Single(context.ForMember(Member_DistanceKm, instance), 1, 1000, 1);
+instance.DurationMs = Values.Int_Int32(context.ForMember(Member_DurationMs, instance), 1, 60000);
+instance.TimeoutSeconds = Values.Int_Int32(context.ForMember(Member_TimeoutSeconds, instance), 1, 3600);
+instance.SizeBytes = Values.Int_Int64(context.ForMember(Member_SizeBytes, instance), 1, 10485760);
+instance.PriceCents = Values.Int_Int32(context.ForMember(Member_PriceCents, instance), 1, 100000);
+instance.Timeout = Values.Duration_TimeSpan(context.ForMember(Member_Timeout, instance));
+instance.SizeBytesSmall = Values.Int_Byte(context.ForMember(Member_SizeBytesSmall, instance), 1, 255);
+instance.WeightLbs = Values.DecimalText(context.ForMember(Member_WeightLbs, instance), 0.2m, 400m, 2);

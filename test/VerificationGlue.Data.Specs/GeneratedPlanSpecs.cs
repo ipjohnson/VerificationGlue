@@ -67,8 +67,8 @@ public class GeneratedPlanSpecs
 
         var account = Generate.A<Account>();
 
-        Assert.InRange(account.Profile.Handle.Length, 1, 20);
-        Assert.All(account.Profile.Handle, character => Assert.True(char.IsAsciiLetterOrDigit(character)));
+        Assert.NotEmpty(account.Profile.Handle);
+        Assert.All(account.Profile.Handle, character => Assert.True(char.IsAsciiLetterLower(character) || character == ' '));
         Assert.NotEqual(Guid.Empty, account.Id);
         Assert.NotEmpty(account.Reference);
         Assert.NotEmpty(account.Name);

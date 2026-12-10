@@ -19,6 +19,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Items   plain    no token names a pattern
     file sealed class Shop_Basket_Plan : GeneratePlan<global::Shop.Basket>
     {
         public static readonly Shop_Basket_Plan Instance = new();
@@ -38,6 +40,8 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member  Pattern  Reason
+    // Number  number   token "number"
     file sealed class Shop_Invoice_Plan : GeneratePlan<global::Shop.Invoice>
     {
         public static readonly Shop_Invoice_Plan Instance = new();
@@ -53,10 +57,12 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Invoice instance, GenerateContext context)
         {
-            instance.Number = Values.Int32(context.ForMember(Member_Number, instance));
+            instance.Number = Values.Int_Int32(context.ForMember(Member_Number, instance), 1, 99999);
         }
     }
 
+    // Member   Pattern  Reason
+    // Balance  money    token "balance"
     file sealed class Shop_Wallet_Plan : GeneratePlan<global::Shop.Wallet>
     {
         public static readonly Shop_Wallet_Plan Instance = new();
@@ -72,14 +78,16 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Wallet instance, GenerateContext context)
         {
-            instance.Balance = Values.Decimal(context.ForMember(Member_Balance, instance));
+            instance.Balance = Values.Real_Decimal(context.ForMember(Member_Balance, instance), 1m, 1000m, 2);
         }
     }
 
     file static class Values
     {
-        public static decimal Decimal(GenerateContext context) => context.Source.Decimal(-(decimal.MaxValue / 100m), decimal.MaxValue / 100m, 2);
-
         public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
     }
 }

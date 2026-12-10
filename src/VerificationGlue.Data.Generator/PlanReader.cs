@@ -21,6 +21,7 @@ internal sealed class PlanReader
     private const string GenerateAsAttribute = "VerificationGlue.Data.GenerateAsAttribute<TService, TImplementation>";
     private const string JsonDerivedTypeAttribute = "System.Text.Json.Serialization.JsonDerivedTypeAttribute";
     private const string DataAnnotations = "System.ComponentModel.DataAnnotations.";
+    private const string JsonPropertyNameAttribute = "System.Text.Json.Serialization.JsonPropertyNameAttribute";
 
     /// <summary>The concrete types of each assembly that are not generic, so the implementations of a type are looked up once.</summary>
     private static readonly ConditionalWeakTable<IAssemblySymbol, INamedTypeSymbol[]> s_concreteTypes = new();
@@ -65,7 +66,7 @@ internal sealed class PlanReader
         {
             reader.Enqueue(named);
         }
-        else if (reader.Shape(root, ImmutableArray<AttributeData>.Empty) is { } value)
+        else if (reader.Shape(root, ImmutableArray<AttributeData>.Empty, naming: null) is { } value)
         {
             // Plans<T> of a reference type is the same for T and T?, so the value is never null.
             if (!root.IsValueType)
@@ -162,7 +163,8 @@ internal sealed class PlanReader
         var gaps = new List<PlanGap>();
         foreach (var parameter in constructor.Parameters)
         {
-            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps);
+            var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null);
+            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming);
             buildable &= member is not null;
             if (member is not null)
             {
@@ -190,7 +192,9 @@ internal sealed class PlanReader
             }
 
             var placement = mustSet || isInit ? Placement.Initializer : Placement.Settable;
-            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps);
+            var inherited = SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) ? null : symbol.ContainingType.Name;
+            var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited);
+            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
                 member = member with { DeclaringTypeName = TypeNames.Name(symbol.ContainingType) };
@@ -418,7 +422,7 @@ internal sealed class PlanReader
     /// needed member that is left alone gets <c>default</c>. Each member whose value no plan can make is added to
     /// <paramref name="gaps"/>, unless it is left alone and the plan can pass <c>default</c> or skip it.
     /// </summary>
-    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps)
+    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
@@ -431,7 +435,7 @@ internal sealed class PlanReader
             return null;
         }
 
-        var shape = leftAlone ? null : Shape(type, attributes);
+        var shape = leftAlone ? null : Shape(type, attributes, naming);
         if (shape is null)
         {
             var getsDefault = needed && (leftAlone || TypeNames.IsNullable(type) || type.IsValueType);
@@ -456,9 +460,11 @@ internal sealed class PlanReader
     /// <summary>
     /// How a plan makes a value of <paramref name="type"/>, or null when no plan can: a plain draw, an enum, a
     /// planned type, or an array, list, set or dictionary of those. <paramref name="attributes"/> give the count of a
-    /// collection.
+    /// collection, or the length of a string and the pattern of a plain value. <see cref="PatternGuesser"/> picks the
+    /// pattern of a plain value from <paramref name="naming"/>, and an item or a dictionary value has the naming of
+    /// the member that holds the collection.
     /// </summary>
-    private ValueShape? Shape(ITypeSymbol type, ImmutableArray<AttributeData> attributes)
+    private ValueShape? Shape(ITypeSymbol type, ImmutableArray<AttributeData> attributes, Naming? naming)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
@@ -472,7 +478,16 @@ internal sealed class PlanReader
 
         if (PlainValues.MethodOf(underlying) is { } method)
         {
-            return shape with { Target = method };
+            var input = new GuessInput(
+                naming?.Name ?? "",
+                naming?.JsonName,
+                naming?.TypeName ?? "",
+                naming?.DeclaringTypeName,
+                method,
+                attributes.Select(attribute => attribute.AttributeClass?.ToDisplayString() ?? "").ToArray(),
+                method == "String" ? Length(attributes) : null,
+                Range(attributes));
+            return PatternGuesser.Guess(shape with { Target = method }, input);
         }
 
         if (underlying is INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType)
@@ -491,8 +506,8 @@ internal sealed class PlanReader
             return null;
         }
 
-        var item = Shape(collection.Item, ImmutableArray<AttributeData>.Empty);
-        var key = collection.Key is null ? null : Shape(collection.Key, ImmutableArray<AttributeData>.Empty);
+        var item = Shape(collection.Item, ImmutableArray<AttributeData>.Empty, naming);
+        var key = collection.Key is null ? null : Shape(collection.Key, ImmutableArray<AttributeData>.Empty, naming: null);
         if (item is null || (collection.Key is not null && key is null))
         {
             return null;
@@ -550,7 +565,7 @@ internal sealed class PlanReader
         int? max = null;
         foreach (var attribute in attributes)
         {
-            var arguments = attribute.ConstructorArguments.Select(argument => argument.Value).ToArray();
+            var arguments = attribute.ConstructorArguments.Select(argument => argument.Kind == TypedConstantKind.Array ? null : argument.Value).ToArray();
             switch (attribute.AttributeClass?.ToDisplayString())
             {
                 case DataAnnotations + "LengthAttribute" when arguments.Length == 2 && arguments[0] is int least && arguments[1] is int most:
@@ -567,6 +582,91 @@ internal sealed class PlanReader
 
         var low = Math.Max(0, min ?? Math.Min(1, max ?? 1));
         return (low, Math.Max(low, max ?? Math.Max(5, low)));
+    }
+
+    /// <summary>
+    /// The length of a string that <c>[StringLength]</c>, <c>[Length]</c>, <c>[MinLength]</c> and <c>[MaxLength]</c>
+    /// give, or null when none does. A minimum alone has no maximum, and a maximum alone a minimum of 1 or the maximum.
+    /// </summary>
+    private static (int Min, int Max)? Length(ImmutableArray<AttributeData> attributes)
+    {
+        int? min = null;
+        int? max = null;
+        foreach (var attribute in attributes)
+        {
+            var arguments = attribute.ConstructorArguments.Select(argument => argument.Kind == TypedConstantKind.Array ? null : argument.Value).ToArray();
+            switch (attribute.AttributeClass?.ToDisplayString())
+            {
+                case DataAnnotations + "StringLengthAttribute" when arguments.Length == 1 && arguments[0] is int most:
+                    max = most;
+                    foreach (var named in attribute.NamedArguments)
+                    {
+                        if (named is { Key: "MinimumLength", Value.Value: int least })
+                        {
+                            min = least;
+                        }
+                    }
+
+                    break;
+                case DataAnnotations + "LengthAttribute" when arguments.Length == 2 && arguments[0] is int least && arguments[1] is int most:
+                    (min, max) = (least, most);
+                    break;
+                case DataAnnotations + "MinLengthAttribute" when arguments.Length == 1 && arguments[0] is int least:
+                    min ??= least;
+                    break;
+                case DataAnnotations + "MaxLengthAttribute" when arguments.Length == 1 && arguments[0] is int most && most >= 0:
+                    max ??= most;
+                    break;
+            }
+        }
+
+        if (min is null && max is null)
+        {
+            return null;
+        }
+
+        var high = Math.Max(0, max ?? int.MaxValue);
+        return (Math.Min(Math.Max(0, min ?? 1), high), high);
+    }
+
+    /// <summary>The bounds of a <c>[Range]</c> of two whole or real numbers, or null.</summary>
+    private static (decimal Min, decimal Max)? Range(ImmutableArray<AttributeData> attributes)
+    {
+        foreach (var attribute in attributes)
+        {
+            if (attribute.AttributeClass?.ToDisplayString() == DataAnnotations + "RangeAttribute" &&
+                attribute.ConstructorArguments.Length == 2 &&
+                Bound(attribute.ConstructorArguments[0].Value) is { } min &&
+                Bound(attribute.ConstructorArguments[1].Value) is { } max &&
+                min <= max)
+            {
+                return (min, max);
+            }
+        }
+
+        return null;
+
+        static decimal? Bound(object? value) => value switch
+        {
+            int number => number,
+            double number when number is >= -7.9e28 and <= 7.9e28 => (decimal)number,
+            _ => null,
+        };
+    }
+
+    /// <summary>
+    /// The name in the <c>[JsonPropertyName]</c> of <paramref name="symbol"/>, or for a constructor parameter of the
+    /// property or field of its name, ignoring case. Null when there is none.
+    /// </summary>
+    private static string? JsonName(ISymbol symbol, INamedTypeSymbol type)
+    {
+        var symbols = symbol is IParameterSymbol
+            ? new[] { symbol }.Concat(Members(type, settableOnly: false).Where(member => string.Equals(member.Name, symbol.Name, StringComparison.OrdinalIgnoreCase)))
+            : new[] { symbol };
+        return symbols.SelectMany(each => each.GetAttributes())
+            .Where(attribute => attribute.AttributeClass?.ToDisplayString() == JsonPropertyNameAttribute)
+            .Select(attribute => attribute.ConstructorArguments.FirstOrDefault().Value as string)
+            .FirstOrDefault(name => !string.IsNullOrEmpty(name));
     }
 
     /// <summary>The key of the enum, after reading its distinct declared values and whether it has <c>[Flags]</c>.</summary>
@@ -601,3 +701,8 @@ internal sealed class PlanReader
         _ => Convert.ToString(value, CultureInfo.InvariantCulture)!,
     };
 }
+
+/// <summary>The names that guessing reads for a member.</summary>
+/// <param name="TypeName">The name of the planned type that holds the member.</param>
+/// <param name="DeclaringTypeName">The name of the base type that declares an inherited member, or null.</param>
+internal sealed record Naming(string Name, string? JsonName, string TypeName, string? DeclaringTypeName);

@@ -1,0 +1,24 @@
+// Member      Pattern      Reason
+// Addr        address      token "addr" for "address"
+// Qty         quantity     token "qty" for "quantity"
+// Amt         money        token "amt" for "amount"
+// Desc        description  token "desc" for "description"
+// Dob         birth-date   token "dob" for "birthdate"
+// Tel         phone        token "tel" for "phone"
+// OrderNo     number       token "no" for "number"
+// Num         number       token "num" for "number"
+// AccountNbr  number       token "nbr" for "number"
+// Pct         percent      token "pct" for "percent"
+// Dt          date         token "dt" for "date"
+file sealed class Shop_Form_Plan : GeneratePlan<global::Shop.Form>
+instance.Addr = Values.Address(context.ForMember(Member_Addr, instance));
+instance.Qty = Values.Int_Int32(context.ForMember(Member_Qty, instance), 1, 20);
+instance.Amt = Values.Real_Decimal(context.ForMember(Member_Amt, instance), 1m, 1000m, 2);
+instance.Desc = Values.Sentences(context.ForMember(Member_Desc, instance), 1, 3);
+instance.Dob = Values.BirthDate_DateOnly(context.ForMember(Member_Dob, instance));
+instance.Tel = Values.Phone(context.ForMember(Member_Tel, instance));
+instance.OrderNo = Values.Int_Int32(context.ForMember(Member_OrderNo, instance), 1, 99999);
+instance.Num = Values.Int_Int32(context.ForMember(Member_Num, instance), 1, 99999);
+instance.AccountNbr = Values.NumberText(context.ForMember(Member_AccountNbr, instance), 1, 99999);
+instance.Pct = Values.Real_Decimal(context.ForMember(Member_Pct, instance), 0m, 100m, 2);
+instance.Dt = Values.Past_DateTime(context.ForMember(Member_Dt, instance));

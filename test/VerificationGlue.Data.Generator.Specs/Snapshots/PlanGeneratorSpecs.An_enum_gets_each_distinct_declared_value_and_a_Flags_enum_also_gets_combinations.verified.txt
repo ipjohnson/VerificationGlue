@@ -17,6 +17,16 @@ namespace VerificationGlue.Data.Generated
         }
     }
 
+    // Member    Pattern  Reason
+    // status    enum     type Shop.Status
+    // Previous  enum     type Shop.Status
+    // Big       enum     type Shop.Big
+    // Huge      enum     type Shop.Huge
+    // Empty     enum     type Shop.Empty
+    // Access    enum     type Shop.Access
+    // Day       enum     type System.DayOfWeek
+    // History   enum     each item, type Shop.Status
+    // Counts    count    each item, token "counts" for "count"
     file sealed class Shop_Ticket_Plan : GeneratePlan<global::Shop.Ticket>
     {
         public static readonly Shop_Ticket_Plan Instance = new();
@@ -52,7 +62,7 @@ namespace VerificationGlue.Data.Generated
             instance.Access = Values.Enum_Shop_Access(context.ForMember(Member_Access, instance));
             instance.Day = Values.Enum_System_DayOfWeek(context.ForMember(Member_Day, instance));
             instance.History = Values.List<global::Shop.Status>(context.ForMember(Member_History, instance), Member_History_Item, 1, 5, static e1 => Values.Enum_Shop_Status(e1));
-            instance.Counts = Values.Dictionary<global::Shop.Status, int>(context.ForMember(Member_Counts, instance), Member_Counts_Pair, Member_Counts_Key, Member_Counts_Value, 1, 5, static e1 => Values.Enum_Shop_Status(e1), static e1 => Values.Int32(e1));
+            instance.Counts = Values.Dictionary<global::Shop.Status, int>(context.ForMember(Member_Counts, instance), Member_Counts_Pair, Member_Counts_Key, Member_Counts_Value, 1, 5, static e1 => Values.Enum_Shop_Status(e1), static e1 => Values.Int_Int32(e1, 0, 100));
         }
     }
 
@@ -129,6 +139,6 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DayOfWeek Enum_System_DayOfWeek(GenerateContext context) => context.Source.Pick(Enum_System_DayOfWeek_Values);
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
     }
 }
