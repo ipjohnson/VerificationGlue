@@ -44,9 +44,12 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Account instance, GenerateContext context)
         {
-            instance.UserName = Values.Fitted(context.ForMember(Member_UserName, instance), static f1 => Values.Username(f1), 3, 20);
-            instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 90);
-            instance.Number = Values.Int_Int64(context.ForMember(Member_Number, instance), 1, 99999);
+            var c0 = context.ForMember(Member_UserName, instance);
+            instance.UserName = c0.HasOverride ? c0.Override<string>() : Values.Fitted(c0, static f1 => Values.Username(f1), 3, 20);
+            var c1 = context.ForMember(Member_Age, instance);
+            instance.Age = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 18, 90);
+            var c2 = context.ForMember(Member_Number, instance);
+            instance.Number = c2.HasOverride ? c2.Override<long>() : Values.Int_Int64(c2, 1, 99999);
         }
     }
 
@@ -67,7 +70,9 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Login Create(GenerateContext context)
         {
-            var value = new global::Shop.Login(Values.Person_Email(context.ForMember(Parameter_Email)), Values.Person_FullName(context.ForMember(Parameter_Name)));
+            var c0 = context.ForMember(Parameter_Email);
+            var c1 = context.ForMember(Parameter_Name);
+            var value = new global::Shop.Login(c0.HasOverride ? c0.Override<string>() : Values.Person_Email(c0), c1.HasOverride ? c1.Override<string?>() : Values.Person_FullName(c1));
             return value;
         }
 

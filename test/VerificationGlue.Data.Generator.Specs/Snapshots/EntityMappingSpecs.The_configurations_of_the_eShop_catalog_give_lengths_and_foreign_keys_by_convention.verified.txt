@@ -7,8 +7,10 @@ file sealed class eShop_Catalog_API_Model_CatalogBrand_Plan : GeneratePlan<globa
 var value = new global::eShop.Catalog.API.Model.CatalogBrand();
 Populate(value, context);
 return value;
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-instance.Brand = Values.Fitted(context.ForMember(Member_Brand, instance), static f1 => Values.Company(f1), 1, 100);
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+var c1 = context.ForMember(Member_Brand, instance);
+instance.Brand = c1.HasOverride ? c1.Override<string>() : Values.Fitted(c1, static f1 => Values.Company(f1), 1, 100);
 
 // Member             Pattern       Reason
 // Id                 id            token "id"
@@ -32,21 +34,32 @@ file sealed class eShop_Catalog_API_Model_CatalogItem_Plan : GeneratePlan<global
 var value = new global::eShop.Catalog.API.Model.CatalogItem();
 Populate(value, context);
 return value;
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-instance.Name = Values.Fitted(context.ForMember(Member_Name, instance), static f1 => Values.ProductName(f1), 1, 50);
-instance.Description = Values.Sentences(context.ForMember(Member_Description, instance), 1, 3);
-instance.Price = Values.Real_Decimal(context.ForMember(Member_Price, instance), 1m, 1000m, 2);
-instance.PictureFileName = Values.FileName(context.ForMember(Member_PictureFileName, instance));
-instance.CatalogType = eShop_Catalog_API_Model_CatalogType_Plan.Instance.Create(context.ForMember(Member_CatalogType, instance));
-instance.CatalogBrand = eShop_Catalog_API_Model_CatalogBrand_Plan.Instance.Create(context.ForMember(Member_CatalogBrand, instance));
-instance.AvailableStock = Values.Int32(context.ForMember(Member_AvailableStock, instance));
-instance.RestockThreshold = Values.Int32(context.ForMember(Member_RestockThreshold, instance));
-instance.MaxStockThreshold = Values.Int32(context.ForMember(Member_MaxStockThreshold, instance));
-instance.OnReorder = Values.Boolean(context.ForMember(Member_OnReorder, instance));
-var c0 = context.ForMember(Member_CatalogTypeId, instance);
-instance.CatalogTypeId = instance.CatalogType is { } parent0 ? parent0.Id : default(int);
-var c1 = context.ForMember(Member_CatalogBrandId, instance);
-instance.CatalogBrandId = instance.CatalogBrand is { } parent1 ? parent1.Id : default(int);
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+var c1 = context.ForMember(Member_Name, instance);
+instance.Name = c1.HasOverride ? c1.Override<string>() : Values.Fitted(c1, static f1 => Values.ProductName(f1), 1, 50);
+var c2 = context.ForMember(Member_Description, instance);
+instance.Description = c2.HasOverride ? c2.Override<string>() : Values.Sentences(c2, 1, 3);
+var c3 = context.ForMember(Member_Price, instance);
+instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, 1m, 1000m, 2);
+var c4 = context.ForMember(Member_PictureFileName, instance);
+instance.PictureFileName = c4.HasOverride ? c4.Override<string>() : Values.FileName(c4);
+var c5 = context.ForMember(Member_CatalogType, instance);
+instance.CatalogType = c5.HasOverride ? c5.Override<global::eShop.Catalog.API.Model.CatalogType>() : eShop_Catalog_API_Model_CatalogType_Plan.Instance.Create(c5);
+var c6 = context.ForMember(Member_CatalogBrand, instance);
+instance.CatalogBrand = c6.HasOverride ? c6.Override<global::eShop.Catalog.API.Model.CatalogBrand>() : eShop_Catalog_API_Model_CatalogBrand_Plan.Instance.Create(c6);
+var c7 = context.ForMember(Member_AvailableStock, instance);
+instance.AvailableStock = c7.HasOverride ? c7.Override<int>() : Values.Int32(c7);
+var c8 = context.ForMember(Member_RestockThreshold, instance);
+instance.RestockThreshold = c8.HasOverride ? c8.Override<int>() : Values.Int32(c8);
+var c9 = context.ForMember(Member_MaxStockThreshold, instance);
+instance.MaxStockThreshold = c9.HasOverride ? c9.Override<int>() : Values.Int32(c9);
+var c10 = context.ForMember(Member_OnReorder, instance);
+instance.OnReorder = c10.HasOverride ? c10.Override<bool>() : Values.Boolean(c10);
+var c11 = context.ForMember(Member_CatalogTypeId, instance);
+instance.CatalogTypeId = c11.HasOverride ? c11.Override<int>() : instance.CatalogType is { } parent11 ? parent11.Id : default(int);
+var c12 = context.ForMember(Member_CatalogBrandId, instance);
+instance.CatalogBrandId = c12.HasOverride ? c12.Override<int>() : instance.CatalogBrand is { } parent12 ? parent12.Id : default(int);
 
 // Member  Pattern  Reason
 // Id      id       token "id"
@@ -57,5 +70,7 @@ file sealed class eShop_Catalog_API_Model_CatalogType_Plan : GeneratePlan<global
 var value = new global::eShop.Catalog.API.Model.CatalogType();
 Populate(value, context);
 return value;
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-instance.Type = Values.Words(context.ForMember(Member_Type, instance), 1, 3, 1, 100);
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+var c1 = context.ForMember(Member_Type, instance);
+instance.Type = c1.HasOverride ? c1.Override<string>() : Values.Words(c1, 1, 3, 1, 100);

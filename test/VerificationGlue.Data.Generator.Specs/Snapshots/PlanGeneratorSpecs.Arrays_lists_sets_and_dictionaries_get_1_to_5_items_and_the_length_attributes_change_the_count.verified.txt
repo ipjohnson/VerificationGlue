@@ -108,9 +108,11 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Basket Create(GenerateContext context)
         {
-            var value = new global::Shop.Basket(Values.List<global::Shop.Line>(context.ForMember(Parameter_lines), Parameter_lines_Item, 1, 5, static e1 => Shop_Line_Plan.Instance.Create(e1)))
+            var c0 = context.ForMember(Parameter_lines);
+            var c1 = context.ForMember(Member_Codes);
+            var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::System.Collections.Generic.IReadOnlyList<global::Shop.Line>>() : Values.List<global::Shop.Line>(c0, Parameter_lines_Item, 1, 5, static e1 => Shop_Line_Plan.Instance.Create(e1)))
             {
-                Codes = Values.Array<string>(context.ForMember(Member_Codes), Member_Codes_Item, 1, 5, static e1 => Values.Code(e1)),
+                Codes = c1.HasOverride ? c1.Override<string[]>() : Values.Array<string>(c1, Member_Codes_Item, 1, 5, static e1 => Values.Code(e1)),
             };
             Populate(value, context);
             return value;
@@ -118,27 +120,46 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Basket instance, GenerateContext context)
         {
-            instance.Numbers = Values.Array<int>(context.ForMember(Member_Numbers, instance), Member_Numbers_Item, 1, 5, static e1 => Values.Int_Int32(e1, 1, 99999));
-            instance.Counts = Values.List<int>(context.ForMember(Member_Counts, instance), Member_Counts_Item, 1, 5, static e1 => Values.Int_Int32(e1, 0, 100));
-            instance.Ids = Values.List<global::System.Guid>(context.ForMember(Member_Ids, instance), Member_Ids_Item, 1, 5, static e1 => Values.UuidV7(e1));
-            instance.Notes = Values.List<string>(context.ForMember(Member_Notes, instance), Member_Notes_Item, 1, 5, static e1 => Values.Sentences(e1, 1, 2));
-            instance.Totals = Values.List<long>(context.ForMember(Member_Totals, instance), Member_Totals_Item, 1, 5, static e1 => Values.Int_Int64(e1, 1, 1000));
-            instance.Grades = Values.List<char>(context.ForMember(Member_Grades, instance), Member_Grades_Item, 1, 5, static e1 => Values.Char(e1));
-            instance.Tags = Values.Set<int>(context.ForMember(Member_Tags, instance), Member_Tags_Item, 1, 5, static e1 => Values.Int32(e1));
-            instance.Labels = Values.Set<string>(context.ForMember(Member_Labels, instance), Member_Labels_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
-            instance.Small = Values.Set<short>(context.ForMember(Member_Small, instance), Member_Small_Item, 1, 5, static e1 => Values.Int16(e1));
-            instance.Prices = Values.Dictionary<string, decimal>(context.ForMember(Member_Prices, instance), Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Real_Decimal(e1, 1m, 1000m, 2));
-            instance.ByNumber = Values.Dictionary<int, global::Shop.Line>(context.ForMember(Member_ByNumber, instance), Member_ByNumber_Pair, Member_ByNumber_Key, Member_ByNumber_Value, 1, 5, static e1 => Values.Int32(e1), static e1 => Shop_Line_Plan.Instance.Create(e1));
-            instance.Groups = Values.Dictionary<string, global::System.Collections.Generic.List<global::Shop.Line>?>(context.ForMember(Member_Groups, instance), Member_Groups_Pair, Member_Groups_Key, Member_Groups_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.IsNull(e1) ? default(global::System.Collections.Generic.List<global::Shop.Line>?) : Values.List<global::Shop.Line>(e1, Member_Groups_Value_Item, 1, 5, static e2 => Shop_Line_Plan.Instance.Create(e2)));
-            instance.Grid = Values.List<global::System.Collections.Generic.List<int>>(context.ForMember(Member_Grid, instance), Member_Grid_Item, 1, 5, static e1 => Values.List<int>(e1, Member_Grid_Item_Item, 1, 5, static e2 => Values.Int32(e2)));
-            instance.Maybe = Values.List<string?>(context.ForMember(Member_Maybe, instance), Member_Maybe_Item, 1, 5, static e1 => Values.IsNull(e1) ? default(string?) : Values.Words(e1, 1, 3));
-            var c0 = context.ForMember(Member_Optional, instance);
-            instance.Optional = Values.IsNull(c0) ? default(global::System.Collections.Generic.List<int>?) : Values.List<int>(c0, Member_Optional_Item, 1, 5, static e1 => Values.Int32(e1));
-            instance.AtLeastTwo = Values.List<int>(context.ForMember(Member_AtLeastTwo, instance), Member_AtLeastTwo_Item, 2, 5, static e1 => Values.Int32(e1));
-            instance.AtMostThree = Values.List<int>(context.ForMember(Member_AtMostThree, instance), Member_AtMostThree_Item, 1, 3, static e1 => Values.Int32(e1));
-            instance.SevenToNine = Values.Array<int>(context.ForMember(Member_SevenToNine, instance), Member_SevenToNine_Item, 7, 9, static e1 => Values.Int32(e1));
-            instance.UpToTwo = Values.List<int>(context.ForMember(Member_UpToTwo, instance), Member_UpToTwo_Item, 0, 2, static e1 => Values.Int32(e1));
-            instance.AtLeastTen = Values.List<int>(context.ForMember(Member_AtLeastTen, instance), Member_AtLeastTen_Item, 10, 10, static e1 => Values.Int32(e1));
+            var c0 = context.ForMember(Member_Numbers, instance);
+            instance.Numbers = c0.HasOverride ? c0.Override<int[]>() : Values.Array<int>(c0, Member_Numbers_Item, 1, 5, static e1 => Values.Int_Int32(e1, 1, 99999));
+            var c1 = context.ForMember(Member_Counts, instance);
+            instance.Counts = c1.HasOverride ? c1.Override<global::System.Collections.Generic.List<int>>() : Values.List<int>(c1, Member_Counts_Item, 1, 5, static e1 => Values.Int_Int32(e1, 0, 100));
+            var c2 = context.ForMember(Member_Ids, instance);
+            instance.Ids = c2.HasOverride ? c2.Override<global::System.Collections.Generic.IEnumerable<global::System.Guid>>() : Values.List<global::System.Guid>(c2, Member_Ids_Item, 1, 5, static e1 => Values.UuidV7(e1));
+            var c3 = context.ForMember(Member_Notes, instance);
+            instance.Notes = c3.HasOverride ? c3.Override<global::System.Collections.Generic.IList<string>>() : Values.List<string>(c3, Member_Notes_Item, 1, 5, static e1 => Values.Sentences(e1, 1, 2));
+            var c4 = context.ForMember(Member_Totals, instance);
+            instance.Totals = c4.HasOverride ? c4.Override<global::System.Collections.Generic.ICollection<long>>() : Values.List<long>(c4, Member_Totals_Item, 1, 5, static e1 => Values.Int_Int64(e1, 1, 1000));
+            var c5 = context.ForMember(Member_Grades, instance);
+            instance.Grades = c5.HasOverride ? c5.Override<global::System.Collections.Generic.IReadOnlyCollection<char>>() : Values.List<char>(c5, Member_Grades_Item, 1, 5, static e1 => Values.Char(e1));
+            var c6 = context.ForMember(Member_Tags, instance);
+            instance.Tags = c6.HasOverride ? c6.Override<global::System.Collections.Generic.HashSet<int>>() : Values.Set<int>(c6, Member_Tags_Item, 1, 5, static e1 => Values.Int32(e1));
+            var c7 = context.ForMember(Member_Labels, instance);
+            instance.Labels = c7.HasOverride ? c7.Override<global::System.Collections.Generic.ISet<string>>() : Values.Set<string>(c7, Member_Labels_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
+            var c8 = context.ForMember(Member_Small, instance);
+            instance.Small = c8.HasOverride ? c8.Override<global::System.Collections.Generic.IReadOnlySet<short>>() : Values.Set<short>(c8, Member_Small_Item, 1, 5, static e1 => Values.Int16(e1));
+            var c9 = context.ForMember(Member_Prices, instance);
+            instance.Prices = c9.HasOverride ? c9.Override<global::System.Collections.Generic.Dictionary<string, decimal>>() : Values.Dictionary<string, decimal>(c9, Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Real_Decimal(e1, 1m, 1000m, 2));
+            var c10 = context.ForMember(Member_ByNumber, instance);
+            instance.ByNumber = c10.HasOverride ? c10.Override<global::System.Collections.Generic.IDictionary<int, global::Shop.Line>>() : Values.Dictionary<int, global::Shop.Line>(c10, Member_ByNumber_Pair, Member_ByNumber_Key, Member_ByNumber_Value, 1, 5, static e1 => Values.Int32(e1), static e1 => Shop_Line_Plan.Instance.Create(e1));
+            var c11 = context.ForMember(Member_Groups, instance);
+            instance.Groups = c11.HasOverride ? c11.Override<global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Collections.Generic.List<global::Shop.Line>>>() : Values.Dictionary<string, global::System.Collections.Generic.List<global::Shop.Line>?>(c11, Member_Groups_Pair, Member_Groups_Key, Member_Groups_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.IsNull(e1) ? default(global::System.Collections.Generic.List<global::Shop.Line>?) : Values.List<global::Shop.Line>(e1, Member_Groups_Value_Item, 1, 5, static e2 => Shop_Line_Plan.Instance.Create(e2)));
+            var c12 = context.ForMember(Member_Grid, instance);
+            instance.Grid = c12.HasOverride ? c12.Override<global::System.Collections.Generic.List<global::System.Collections.Generic.List<int>>>() : Values.List<global::System.Collections.Generic.List<int>>(c12, Member_Grid_Item, 1, 5, static e1 => Values.List<int>(e1, Member_Grid_Item_Item, 1, 5, static e2 => Values.Int32(e2)));
+            var c13 = context.ForMember(Member_Maybe, instance);
+            instance.Maybe = c13.HasOverride ? c13.Override<global::System.Collections.Generic.List<string>>() : Values.List<string?>(c13, Member_Maybe_Item, 1, 5, static e1 => Values.IsNull(e1) ? default(string?) : Values.Words(e1, 1, 3));
+            var c14 = context.ForMember(Member_Optional, instance);
+            instance.Optional = c14.HasOverride ? c14.Override<global::System.Collections.Generic.List<int>?>() : Values.IsNull(c14) ? default(global::System.Collections.Generic.List<int>?) : Values.List<int>(c14, Member_Optional_Item, 1, 5, static e1 => Values.Int32(e1));
+            var c15 = context.ForMember(Member_AtLeastTwo, instance);
+            instance.AtLeastTwo = c15.HasOverride ? c15.Override<global::System.Collections.Generic.List<int>>() : Values.List<int>(c15, Member_AtLeastTwo_Item, 2, 5, static e1 => Values.Int32(e1));
+            var c16 = context.ForMember(Member_AtMostThree, instance);
+            instance.AtMostThree = c16.HasOverride ? c16.Override<global::System.Collections.Generic.List<int>>() : Values.List<int>(c16, Member_AtMostThree_Item, 1, 3, static e1 => Values.Int32(e1));
+            var c17 = context.ForMember(Member_SevenToNine, instance);
+            instance.SevenToNine = c17.HasOverride ? c17.Override<int[]>() : Values.Array<int>(c17, Member_SevenToNine_Item, 7, 9, static e1 => Values.Int32(e1));
+            var c18 = context.ForMember(Member_UpToTwo, instance);
+            instance.UpToTwo = c18.HasOverride ? c18.Override<global::System.Collections.Generic.List<int>>() : Values.List<int>(c18, Member_UpToTwo_Item, 0, 2, static e1 => Values.Int32(e1));
+            var c19 = context.ForMember(Member_AtLeastTen, instance);
+            instance.AtLeastTen = c19.HasOverride ? c19.Override<global::System.Collections.Generic.List<int>>() : Values.List<int>(c19, Member_AtLeastTen_Item, 10, 10, static e1 => Values.Int32(e1));
         }
     }
 
@@ -159,7 +180,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Line instance, GenerateContext context)
         {
-            instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));
+            var c0 = context.ForMember(Member_Sku, instance);
+            instance.Sku = c0.HasOverride ? c0.Override<string>() : Values.Sku(c0);
         }
     }
 
@@ -167,10 +189,10 @@ namespace VerificationGlue.Data.Generated
     {
         public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var array = new T[context.Source.Count(min, max)];
+            var array = new T[context.Count(min, max)];
             for (var index = 0; index < array.Length; index++)
             {
-                array[index] = make(context.ForItem(item, index));
+                array[index] = Item(context.ForItem(item, index), make);
             }
 
             return array;
@@ -179,30 +201,32 @@ namespace VerificationGlue.Data.Generated
         public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
             where TKey : notnull
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);
             for (var index = 0; dictionary.Count < count && index < count * 4; index++)
             {
                 var at = context.ForItem(pair, index);
-                var made = makeKey(at.ForMember(key));
+                var made = Item(at.ForMember(key), makeKey);
                 if (!dictionary.ContainsKey(made))
                 {
-                    dictionary.Add(made, makeValue(at.ForMember(value)));
+                    dictionary.Add(made, Item(at.ForMember(value), makeValue));
                 }
             }
 
             return dictionary;
         }
 
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+
+        public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
         public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
-                list.Add(make(context.ForItem(item, index)));
+                list.Add(Item(context.ForItem(item, index), make));
             }
 
             return list;
@@ -210,11 +234,11 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.Collections.Generic.HashSet<T> Set<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var set = new global::System.Collections.Generic.HashSet<T>();
             for (var index = 0; set.Count < count && index < count * 4; index++)
             {
-                set.Add(make(context.ForItem(item, index)));
+                set.Add(Item(context.ForItem(item, index), make));
             }
 
             return set;

@@ -15,12 +15,17 @@ file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
 var value = new global::Shop.Customer();
 Populate(value, context);
 return value;
-instance.Id = context.ForMember(Member_Id, instance).Unique(static u1 => Values.Int_Int32(u1, 1, 100000));
-instance.Email = context.ForMember(Member_Email, instance).Unique(static u1 => Values.Fitted(u1, static f2 => Values.Person_Email(f2), 1, 120));
-instance.Name = Values.Fitted(context.ForMember(Member_Name, instance), static f1 => Values.Person_FullName(f1), 1, 40);
-var c0 = context.ForMember(Member_Orders, instance);
-if (!Values.Seen(c0, typeof(global::Shop.Order)))
-instance.Orders = Values.List<global::Shop.Order>(c0, Member_Orders_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1));
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : c0.Unique(static u1 => Values.Int_Int32(u1, 1, 100000));
+var c1 = context.ForMember(Member_Email, instance);
+instance.Email = c1.HasOverride ? c1.Override<string>() : c1.Unique(static u1 => Values.Fitted(u1, static f2 => Values.Person_Email(f2), 1, 120));
+var c2 = context.ForMember(Member_Name, instance);
+instance.Name = c2.HasOverride ? c2.Override<string?>() : Values.Fitted(c2, static f1 => Values.Person_FullName(f1), 1, 40);
+var c3 = context.ForMember(Member_Orders, instance);
+if (c3.HasOverride)
+instance.Orders = c3.Override<global::System.Collections.Generic.List<global::Shop.Order>>();
+else if (!Values.Seen(c3, typeof(global::Shop.Order)))
+instance.Orders = Values.List<global::Shop.Order>(c3, Member_Orders_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1));
 
 // Member      Pattern         Reason
 // Lines       plan            each item, type Shop.OrderLine
@@ -34,15 +39,19 @@ file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
 var value = new global::Shop.Order();
 Populate(value, context);
 return value;
-instance.Number = context.ForMember(Member_Number, instance).Unique(static u1 => Values.UuidV7(u1));
-instance.Lines = Values.List<global::Shop.OrderLine>(context.ForMember(Member_Lines, instance), Member_Lines_Item, 1, 5, static e1 => Shop_OrderLine_Plan.Instance.Create(e1));
-var c0 = context.ForMember(Member_Customer, instance);
-if (Values.Holder<global::Shop.Customer>(c0) is { } holder0)
-instance.Customer = holder0;
-else if (!Values.Seen(c0, typeof(global::Shop.Customer)))
-instance.Customer = Shop_Customer_Plan.Instance.Create(c0);
-var c1 = context.ForMember(Member_CustomerId, instance);
-instance.CustomerId = instance.Customer is { } parent1 ? parent1.Id : default(int);
+var c0 = context.ForMember(Member_Number, instance);
+instance.Number = c0.HasOverride ? c0.Override<global::System.Guid>() : c0.Unique(static u1 => Values.UuidV7(u1));
+var c1 = context.ForMember(Member_Lines, instance);
+instance.Lines = c1.HasOverride ? c1.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => Shop_OrderLine_Plan.Instance.Create(e1));
+var c2 = context.ForMember(Member_Customer, instance);
+if (c2.HasOverride)
+instance.Customer = c2.Override<global::Shop.Customer>();
+else if (Values.Holder<global::Shop.Customer>(c2) is { } holder2)
+instance.Customer = holder2;
+else if (!Values.Seen(c2, typeof(global::Shop.Customer)))
+instance.Customer = Shop_Customer_Plan.Instance.Create(c2);
+var c3 = context.ForMember(Member_CustomerId, instance);
+instance.CustomerId = c3.HasOverride ? c3.Override<int>() : instance.Customer is { } parent3 ? parent3.Id : default(int);
 
 // Member       Pattern  Reason
 // Id           id       token "id"
@@ -57,11 +66,14 @@ file sealed class Shop_OrderLine_Plan : GeneratePlan<global::Shop.OrderLine>
 var value = new global::Shop.OrderLine();
 Populate(value, context);
 return value;
-instance.LineNumber = context.ForMember(Member_LineNumber, instance).Unique(static u1 => Values.Int_Int32(u1, 1, 99999));
-instance.Sku = context.ForMember(Member_Sku, instance).Unique(static u1 => Values.Sku(u1));
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-var c0 = context.ForMember(Member_OrderNumber, instance);
-instance.OrderNumber = Values.Holder<global::Shop.Order>(c0) is { } parent0 ? parent0.Number : Values.UuidV7(c0);
+var c0 = context.ForMember(Member_LineNumber, instance);
+instance.LineNumber = c0.HasOverride ? c0.Override<int>() : c0.Unique(static u1 => Values.Int_Int32(u1, 1, 99999));
+var c1 = context.ForMember(Member_Sku, instance);
+instance.Sku = c1.HasOverride ? c1.Override<string>() : c1.Unique(static u1 => Values.Sku(u1));
+var c2 = context.ForMember(Member_Id, instance);
+instance.Id = c2.HasOverride ? c2.Override<int>() : Values.Int_Int32(c2, 1, 100000);
+var c3 = context.ForMember(Member_OrderNumber, instance);
+instance.OrderNumber = c3.HasOverride ? c3.Override<global::System.Guid>() : Values.Holder<global::Shop.Order>(c3) is { } parent3 ? parent3.Number : Values.UuidV7(c3);
 
 // Member  Pattern         Reason
 // Id      id              token "id"
@@ -73,13 +85,17 @@ file sealed class Shop_Profile_Plan : GeneratePlan<global::Shop.Profile>
 var value = new global::Shop.Profile();
 Populate(value, context);
 return value;
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-instance.UserId = Values.Int_Int64(context.ForMember(Member_UserId, instance), 1, 100000);
-var c0 = context.ForMember(Member_User, instance);
-if (Values.Holder<global::Shop.User>(c0) is { } holder0)
-instance.User = holder0;
-else if (!Values.Seen(c0, typeof(global::Shop.User)))
-instance.User = Shop_User_Plan.Instance.Create(c0);
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+var c1 = context.ForMember(Member_UserId, instance);
+instance.UserId = c1.HasOverride ? c1.Override<long>() : Values.Int_Int64(c1, 1, 100000);
+var c2 = context.ForMember(Member_User, instance);
+if (c2.HasOverride)
+instance.User = c2.Override<global::Shop.User>();
+else if (Values.Holder<global::Shop.User>(c2) is { } holder2)
+instance.User = holder2;
+else if (!Values.Seen(c2, typeof(global::Shop.User)))
+instance.User = Shop_User_Plan.Instance.Create(c2);
 
 // Member         Pattern  Reason
 // Id             id       token "id"
@@ -91,10 +107,12 @@ file sealed class Shop_Review_Plan : GeneratePlan<global::Shop.Review>
 var value = new global::Shop.Review();
 Populate(value, context);
 return value;
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-instance.Customer = Shop_Customer_Plan.Instance.Create(context.ForMember(Member_Customer, instance));
-var c0 = context.ForMember(Member_CustomerEmail, instance);
-instance.CustomerEmail = instance.Customer is { } parent0 ? parent0.Email : default(string);
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+var c1 = context.ForMember(Member_Customer, instance);
+instance.Customer = c1.HasOverride ? c1.Override<global::Shop.Customer?>() : Shop_Customer_Plan.Instance.Create(c1);
+var c2 = context.ForMember(Member_CustomerEmail, instance);
+instance.CustomerEmail = c2.HasOverride ? c2.Override<string>() : instance.Customer is { } parent2 ? parent2.Email : default(string);
 
 // Member       Pattern  Reason
 // Id           id       token "id"
@@ -106,9 +124,12 @@ file sealed class Shop_Shipment_Plan : GeneratePlan<global::Shop.Shipment>
 var value = new global::Shop.Shipment();
 Populate(value, context);
 return value;
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-instance.OrderPart = Values.Int32(context.ForMember(Member_OrderPart, instance));
-instance.OrderSuffix = Values.Int32(context.ForMember(Member_OrderSuffix, instance));
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+var c1 = context.ForMember(Member_OrderPart, instance);
+instance.OrderPart = c1.HasOverride ? c1.Override<int>() : Values.Int32(c1);
+var c2 = context.ForMember(Member_OrderSuffix, instance);
+instance.OrderSuffix = c2.HasOverride ? c2.Override<int>() : Values.Int32(c2);
 
 // Member   Pattern         Reason
 // Id       id              token "id"
@@ -118,10 +139,14 @@ file sealed class Shop_User_Plan : GeneratePlan<global::Shop.User>
 var value = new global::Shop.User();
 Populate(value, context);
 return value;
-instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
-instance.Login = Values.Username(context.ForMember(Member_Login, instance));
-var c0 = context.ForMember(Member_Profile, instance);
-if (Values.Holder<global::Shop.Profile>(c0) is { } holder0)
-instance.Profile = holder0;
-else if (!Values.Seen(c0, typeof(global::Shop.Profile)))
-instance.Profile = Values.IsNull(c0) ? default(global::Shop.Profile?) : Shop_Profile_Plan.Instance.Create(c0);
+var c0 = context.ForMember(Member_Id, instance);
+instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
+var c1 = context.ForMember(Member_Login, instance);
+instance.Login = c1.HasOverride ? c1.Override<string>() : Values.Username(c1);
+var c2 = context.ForMember(Member_Profile, instance);
+if (c2.HasOverride)
+instance.Profile = c2.Override<global::Shop.Profile?>();
+else if (Values.Holder<global::Shop.Profile>(c2) is { } holder2)
+instance.Profile = holder2;
+else if (!Values.Seen(c2, typeof(global::Shop.Profile)))
+instance.Profile = Values.IsNull(c2) ? default(global::Shop.Profile?) : Shop_Profile_Plan.Instance.Create(c2);

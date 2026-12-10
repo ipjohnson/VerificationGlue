@@ -47,7 +47,8 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Ticket Create(GenerateContext context)
         {
-            var value = new global::Shop.Ticket(Values.Enum_Shop_Status(context.ForMember(Parameter_status)));
+            var c0 = context.ForMember(Parameter_status);
+            var value = new global::Shop.Ticket(c0.HasOverride ? c0.Override<global::Shop.Status>() : Values.Enum_Shop_Status(c0));
             Populate(value, context);
             return value;
         }
@@ -55,14 +56,21 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Ticket instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Previous, instance);
-            instance.Previous = Values.IsNull(c0) ? default(global::Shop.Status?) : Values.Enum_Shop_Status(c0);
-            instance.Big = Values.Enum_Shop_Big(context.ForMember(Member_Big, instance));
-            instance.Huge = Values.Enum_Shop_Huge(context.ForMember(Member_Huge, instance));
-            instance.Empty = Values.Enum_Shop_Empty(context.ForMember(Member_Empty, instance));
-            instance.Access = Values.Enum_Shop_Access(context.ForMember(Member_Access, instance));
-            instance.Day = Values.Enum_System_DayOfWeek(context.ForMember(Member_Day, instance));
-            instance.History = Values.List<global::Shop.Status>(context.ForMember(Member_History, instance), Member_History_Item, 1, 5, static e1 => Values.Enum_Shop_Status(e1));
-            instance.Counts = Values.Dictionary<global::Shop.Status, int>(context.ForMember(Member_Counts, instance), Member_Counts_Pair, Member_Counts_Key, Member_Counts_Value, 1, 5, static e1 => Values.Enum_Shop_Status(e1), static e1 => Values.Int_Int32(e1, 0, 100));
+            instance.Previous = c0.HasOverride ? c0.Override<global::Shop.Status?>() : Values.IsNull(c0) ? default(global::Shop.Status?) : Values.Enum_Shop_Status(c0);
+            var c1 = context.ForMember(Member_Big, instance);
+            instance.Big = c1.HasOverride ? c1.Override<global::Shop.Big>() : Values.Enum_Shop_Big(c1);
+            var c2 = context.ForMember(Member_Huge, instance);
+            instance.Huge = c2.HasOverride ? c2.Override<global::Shop.Huge>() : Values.Enum_Shop_Huge(c2);
+            var c3 = context.ForMember(Member_Empty, instance);
+            instance.Empty = c3.HasOverride ? c3.Override<global::Shop.Empty>() : Values.Enum_Shop_Empty(c3);
+            var c4 = context.ForMember(Member_Access, instance);
+            instance.Access = c4.HasOverride ? c4.Override<global::Shop.Access>() : Values.Enum_Shop_Access(c4);
+            var c5 = context.ForMember(Member_Day, instance);
+            instance.Day = c5.HasOverride ? c5.Override<global::System.DayOfWeek>() : Values.Enum_System_DayOfWeek(c5);
+            var c6 = context.ForMember(Member_History, instance);
+            instance.History = c6.HasOverride ? c6.Override<global::System.Collections.Generic.List<global::Shop.Status>>() : Values.List<global::Shop.Status>(c6, Member_History_Item, 1, 5, static e1 => Values.Enum_Shop_Status(e1));
+            var c7 = context.ForMember(Member_Counts, instance);
+            instance.Counts = c7.HasOverride ? c7.Override<global::System.Collections.Generic.Dictionary<global::Shop.Status, int>>() : Values.Dictionary<global::Shop.Status, int>(c7, Member_Counts_Pair, Member_Counts_Key, Member_Counts_Value, 1, 5, static e1 => Values.Enum_Shop_Status(e1), static e1 => Values.Int_Int32(e1, 0, 100));
         }
     }
 
@@ -71,30 +79,32 @@ namespace VerificationGlue.Data.Generated
         public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
             where TKey : notnull
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);
             for (var index = 0; dictionary.Count < count && index < count * 4; index++)
             {
                 var at = context.ForItem(pair, index);
-                var made = makeKey(at.ForMember(key));
+                var made = Item(at.ForMember(key), makeKey);
                 if (!dictionary.ContainsKey(made))
                 {
-                    dictionary.Add(made, makeValue(at.ForMember(value)));
+                    dictionary.Add(made, Item(at.ForMember(value), makeValue));
                 }
             }
 
             return dictionary;
         }
 
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+
+        public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
         public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Source.Count(min, max);
+            var count = context.Count(min, max);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
-                list.Add(make(context.ForItem(item, index)));
+                list.Add(Item(context.ForItem(item, index), make));
             }
 
             return list;

@@ -67,7 +67,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Circle instance, GenerateContext context)
         {
-            instance.Radius = Values.Double(context.ForMember(Member_Radius, instance));
+            var c0 = context.ForMember(Member_Radius, instance);
+            instance.Radius = c0.HasOverride ? c0.Override<double>() : Values.Double(c0);
         }
     }
 
@@ -109,10 +110,14 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Home instance, GenerateContext context)
         {
-            instance.Shape = Shop_IShape_Plan.Instance.Create(context.ForMember(Member_Shape, instance));
-            instance.Animal = Shop_Animal_Plan.Instance.Create(context.ForMember(Member_Animal, instance));
-            instance.Pet = Shop_Pet_Plan.Instance.Create(context.ForMember(Member_Pet, instance));
-            instance.Square = Shop_Square_Plan.Instance.Create(context.ForMember(Member_Square, instance));
+            var c0 = context.ForMember(Member_Shape, instance);
+            instance.Shape = c0.HasOverride ? c0.Override<global::Shop.IShape>() : Shop_IShape_Plan.Instance.Create(c0);
+            var c1 = context.ForMember(Member_Animal, instance);
+            instance.Animal = c1.HasOverride ? c1.Override<global::Shop.Animal>() : Shop_Animal_Plan.Instance.Create(c1);
+            var c2 = context.ForMember(Member_Pet, instance);
+            instance.Pet = c2.HasOverride ? c2.Override<global::Shop.Pet>() : Shop_Pet_Plan.Instance.Create(c2);
+            var c3 = context.ForMember(Member_Square, instance);
+            instance.Square = c3.HasOverride ? c3.Override<global::Shop.Square>() : Shop_Square_Plan.Instance.Create(c3);
         }
     }
 

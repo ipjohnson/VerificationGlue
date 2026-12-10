@@ -55,4 +55,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0006.md");
+
+    public static readonly DiagnosticDescriptor SelectorNotAPath = new(
+        id: "VGD0007",
+        title: "A Where selector that is not a member path",
+        messageFormat: "The selector '{0}' of Where is not a member path: {1}. Overrides read the path from the selector's text and never call it, so the call throws ArgumentException. Select a property or field of the parameter, its members and the items of an array or list at a whole-number index, such as 't => t.Lines[0].Price'.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0007.md");
 }

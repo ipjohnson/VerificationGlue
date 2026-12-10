@@ -14,14 +14,14 @@ Plans<global::Shop.Sku>.Instance = Shop_Sku_Plan.Instance;
 // Basket guard  not read  label: if (!IsLabel(label)) throw is a condition the generator does not read
 // The plan makes the value again while its constructor or a setter throws ArgumentException.
 file sealed class Shop_Basket_Plan : GeneratePlan<global::Shop.Basket>
-var value = new global::Shop.Basket(Shop_Quantity_Plan.Instance.Create(context.ForMember(Parameter_quantity)), Shop_Sku_Plan.Instance.Create(context.ForMember(Parameter_sku)), Shop_Percent_Plan.Instance.Create(context.ForMember(Parameter_percent)), Shop_Discount_Plan.Instance.Create(context.ForMember(Parameter_discount)), Values.Words(context.ForMember(Parameter_label), 1, 1));
+var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::Shop.Quantity>() : Shop_Quantity_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<global::Shop.Sku>() : Shop_Sku_Plan.Instance.Create(c1), c2.HasOverride ? c2.Override<global::Shop.Percent>() : Shop_Percent_Plan.Instance.Create(c2), c3.HasOverride ? c3.Override<global::Shop.Discount>() : Shop_Discount_Plan.Instance.Create(c3), c4.HasOverride ? c4.Override<string>() : Values.Words(c4, 1, 1));
 
 // Member  Pattern  Reason
 // Points  range    Discount guard 0 to 1000000
 // From            Kind      Rule
 // Discount guard  declared  Points is at least 0
 file sealed class Shop_Discount_Plan : GeneratePlan<global::Shop.Discount>
-instance.Points = Values.Int_Int32(context.ForMember(Member_Points, instance), 0, 1000000);
+instance.Points = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 0, 1000000);
 
 // Member  Pattern  Reason
 // value   range    Percent guard 0 to 100
@@ -29,7 +29,7 @@ instance.Points = Values.Int_Int32(context.ForMember(Member_Points, instance), 0
 // Percent guard  declared  value is at least 0
 // Percent guard  declared  value is at most 100
 file sealed class Shop_Percent_Plan : GeneratePlan<global::Shop.Percent>
-var value = new global::Shop.Percent(Values.Real_Decimal(context.ForMember(Parameter_value), 0m, 100m, 2));
+var value = new global::Shop.Percent(c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 0m, 100m, 2));
 
 // Member  Pattern  Reason
 // value   range    Quantity.ThrowIfNegativeOrZero and Quantity.ThrowIfGreaterThan 1 to 99
@@ -37,7 +37,7 @@ var value = new global::Shop.Percent(Values.Real_Decimal(context.ForMember(Param
 // Quantity.ThrowIfNegativeOrZero  declared  value is greater than 0
 // Quantity.ThrowIfGreaterThan     declared  value is at most 99
 file sealed class Shop_Quantity_Plan : GeneratePlan<global::Shop.Quantity>
-var value = new global::Shop.Quantity(Values.Int_Int32(context.ForMember(Parameter_value), 1, 99));
+var value = new global::Shop.Quantity(c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 99));
 
 // Member  Pattern  Reason
 // code    regex    Sku guard
@@ -52,4 +52,4 @@ var value = new global::Shop.Quantity(Values.Int_Int32(context.ForMember(Paramet
 // The plan makes the value again while its constructor or a setter throws ArgumentException.
 file sealed class Shop_Sku_Plan : GeneratePlan<global::Shop.Sku>
 private static readonly global::VerificationGlue.Data.RegexAutomaton Parameter_code_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "AZ", "--", "09" }, new int[] { -1, 0, 0, 1, 2 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[] { 4 }, new int[] { 4 } }, new int[] { 4 });
-var value = new global::Shop.Sku(Parameter_code_Regex.Draw(context.ForMember(Parameter_code).Source, 1, 12), Values.Sentences(context.ForMember(Parameter_note), 1, 2), Values.Int32(context.ForMember(Parameter_weight)));
+var value = new global::Shop.Sku(c0.HasOverride ? c0.Override<string>() : Parameter_code_Regex.Draw(c0.Source, 1, 12), c1.HasOverride ? c1.Override<string?>() : Values.Sentences(c1, 1, 2), c2.HasOverride ? c2.Override<int>() : Values.Int32(c2));

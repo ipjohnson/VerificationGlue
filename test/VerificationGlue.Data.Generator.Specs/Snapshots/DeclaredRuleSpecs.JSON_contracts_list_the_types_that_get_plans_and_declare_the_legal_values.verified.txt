@@ -7,7 +7,7 @@ Plans<global::Shop.Square>.Instance = Shop_Square_Plan.Instance;
 // Member  Pattern  Reason
 // Radius  plain    no token names a pattern
 file sealed class Shop_Circle_Plan : GeneratePlan<global::Shop.Circle>
-instance.Radius = Values.Double(context.ForMember(Member_Radius, instance));
+instance.Radius = c0.HasOverride ? c0.Override<double>() : Values.Double(c0);
 
 // Member   Pattern  Reason
 // Id       id       token "id"
@@ -23,19 +23,19 @@ instance.Radius = Values.Double(context.ForMember(Member_Radius, instance));
 // JsonStringEnumConverter  declared  Kind is a declared member of Kind, written by its name
 // [JsonDerivedType]        declared  Shape is one of Circle or Square
 file sealed class Shop_Envelope_Plan : GeneratePlan<global::Shop.Envelope>
-instance.Id = Values.UuidText(context.ForMember(Member_Id, instance));
-instance.Version = Values.Int_Int32(context.ForMember(Member_Version, instance), 1, 20);
-instance.Status = Values.Enum_Shop_Status(context.ForMember(Member_Status, instance));
-instance.Kind = Values.Enum_Shop_Kind(context.ForMember(Member_Kind, instance));
-instance.Plain = Values.Enum_Shop_Plain(context.ForMember(Member_Plain, instance));
+instance.Id = c0.HasOverride ? c0.Override<string?>() : Values.UuidText(c0);
+instance.Version = c1.HasOverride ? c1.Override<int?>() : Values.Int_Int32(c1, 1, 20);
+instance.Status = c2.HasOverride ? c2.Override<global::Shop.Status>() : Values.Enum_Shop_Status(c2);
+instance.Kind = c3.HasOverride ? c3.Override<global::Shop.Kind>() : Values.Enum_Shop_Kind(c3);
+instance.Plain = c4.HasOverride ? c4.Override<global::Shop.Plain>() : Values.Enum_Shop_Plain(c4);
 
 // Member  Pattern  Reason
 // Total   money    token "total"
 file sealed class Shop_Receipt_Plan : GeneratePlan<global::Shop.Receipt>
-instance.Total = Values.Real_Decimal(context.ForMember(Member_Total, instance), 1m, 1000m, 2);
+instance.Total = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
 file sealed class Shop_Shape_Plan : GeneratePlan<global::Shop.Shape>
 
 // Member  Pattern  Reason
 // Side    plain    no token names a pattern
 file sealed class Shop_Square_Plan : GeneratePlan<global::Shop.Square>
-instance.Side = Values.Double(context.ForMember(Member_Side, instance));
+instance.Side = c0.HasOverride ? c0.Override<double>() : Values.Double(c0);

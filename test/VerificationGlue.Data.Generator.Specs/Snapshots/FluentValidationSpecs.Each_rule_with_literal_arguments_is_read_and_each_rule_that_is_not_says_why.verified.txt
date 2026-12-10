@@ -6,7 +6,7 @@ Plans<global::Shop.Signup>.Instance = Shop_Signup_Plan.Instance;
 // From                            Kind      Rule
 // AddressValidator.MaximumLength  declared  City has at most 40 characters
 file sealed class Shop_Address_Plan : GeneratePlan<global::Shop.Address>
-instance.City = Values.Fitted(context.ForMember(Member_City, instance), static f1 => Values.City(f1), 1, 40);
+instance.City = c0.HasOverride ? c0.Override<string>() : Values.Fitted(c0, static f1 => Values.City(f1), 1, 40);
 
 // Member    Pattern         Reason
 // Name      full-name       token "name", Person shape (Name, Contact, Nickname, Phone, Fax)
@@ -85,30 +85,30 @@ private static readonly bool[] Member_Accepted_Denied = { false };
 private static readonly global::Shop.Status[] Member_Status_Denied = { (global::Shop.Status)(0) };
 private static readonly string[] Member_Country_Choices = { "US" };
 private static readonly int[] Member_Rank_Denied = { (int)(0) };
-instance.Name = Values.Person_FullName(context.ForMember(Member_Name, instance));
-instance.Code = Values.Fitted(context.ForMember(Member_Code, instance), static f1 => Values.Code(f1), 4, 8);
-instance.Pin = Values.Words(context.ForMember(Member_Pin, instance), 1, 3, 6, 6);
-instance.Handle = Values.Words(context.ForMember(Member_Handle, instance), 1, 3, 3, 12);
-instance.Contact = Values.Person_Email(context.ForMember(Member_Contact, instance));
-instance.Card = Values.CardNumber(context.ForMember(Member_Card, instance));
-instance.Sku = Member_Sku_Regex.Draw(context.ForMember(Member_Sku, instance).Source, 0, 2147483647);
-instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 65);
-instance.Seats = Values.Int_Int32(context.ForMember(Member_Seats, instance), 1, 8);
-instance.Price = Values.Real_Decimal(context.ForMember(Member_Price, instance), 1m, 99.99m, 2);
-instance.Weight = Values.Real_Double(context.ForMember(Member_Weight, instance), 0.5, 9.99, 2);
-instance.Count = Values.Except(context.ForMember(Member_Count, instance), static d1 => Values.Int_Int32(d1, 0, 100), Member_Count_Denied);
-instance.Accepted = Values.Except(context.ForMember(Member_Accepted, instance), static d1 => Values.Boolean(d1), Member_Accepted_Denied);
-instance.Status = Values.Except(context.ForMember(Member_Status, instance), static d1 => Values.Enum_Shop_Status(d1), Member_Status_Denied);
-instance.Country = context.ForMember(Member_Country, instance).Source.Pick(Member_Country_Choices);
-instance.Tags = Values.List<string>(context.ForMember(Member_Tags, instance), Member_Tags_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
-instance.Rank = Values.Except(context.ForMember(Member_Rank, instance), static d1 => Values.Int_Int32(d1, 1, 100), Member_Rank_Denied);
-instance.Level = Values.Int_Int32(context.ForMember(Member_Level, instance), 1, 10);
-instance.Nickname = Values.Person_Username(context.ForMember(Member_Nickname, instance));
-instance.Phone = Values.Phone(context.ForMember(Member_Phone, instance));
-instance.Fax = Values.Phone(context.ForMember(Member_Fax, instance));
-instance.Notes = Values.Sentences(context.ForMember(Member_Notes, instance), 1, 2);
-instance.Referral = Values.Words(context.ForMember(Member_Referral, instance), 1, 3);
-instance.Coupon = Values.Words(context.ForMember(Member_Coupon, instance), 1, 3);
-instance.Lines = Values.List<string>(context.ForMember(Member_Lines, instance), Member_Lines_Item, 1, 5, static e1 => Values.Words(e1, 1, 3));
-instance.Website = Values.Url(context.ForMember(Member_Website, instance));
-instance.Bio = Values.Sentences(context.ForMember(Member_Bio, instance), 1, 3, 1, 200);
+instance.Name = c0.HasOverride ? c0.Override<string?>() : Values.Person_FullName(c0);
+instance.Code = c1.HasOverride ? c1.Override<string>() : Values.Fitted(c1, static f1 => Values.Code(f1), 4, 8);
+instance.Pin = c2.HasOverride ? c2.Override<string>() : Values.Words(c2, 1, 3, 6, 6);
+instance.Handle = c3.HasOverride ? c3.Override<string>() : Values.Words(c3, 1, 3, 3, 12);
+instance.Contact = c4.HasOverride ? c4.Override<string>() : Values.Person_Email(c4);
+instance.Card = c5.HasOverride ? c5.Override<string>() : Values.CardNumber(c5);
+instance.Sku = c6.HasOverride ? c6.Override<string>() : Member_Sku_Regex.Draw(c6.Source, 0, 2147483647);
+instance.Age = c7.HasOverride ? c7.Override<int>() : Values.Int_Int32(c7, 18, 65);
+instance.Seats = c8.HasOverride ? c8.Override<int>() : Values.Int_Int32(c8, 1, 8);
+instance.Price = c9.HasOverride ? c9.Override<decimal>() : Values.Real_Decimal(c9, 1m, 99.99m, 2);
+instance.Weight = c10.HasOverride ? c10.Override<double>() : Values.Real_Double(c10, 0.5, 9.99, 2);
+instance.Count = c11.HasOverride ? c11.Override<int>() : Values.Except(c11, static d1 => Values.Int_Int32(d1, 0, 100), Member_Count_Denied);
+instance.Accepted = c12.HasOverride ? c12.Override<bool>() : Values.Except(c12, static d1 => Values.Boolean(d1), Member_Accepted_Denied);
+instance.Status = c13.HasOverride ? c13.Override<global::Shop.Status>() : Values.Except(c13, static d1 => Values.Enum_Shop_Status(d1), Member_Status_Denied);
+instance.Country = c14.HasOverride ? c14.Override<string>() : c14.Source.Pick(Member_Country_Choices);
+instance.Tags = c15.HasOverride ? c15.Override<global::System.Collections.Generic.List<string>?>() : Values.List<string>(c15, Member_Tags_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
+instance.Rank = c16.HasOverride ? c16.Override<int?>() : Values.Except(c16, static d1 => Values.Int_Int32(d1, 1, 100), Member_Rank_Denied);
+instance.Level = c17.HasOverride ? c17.Override<int>() : Values.Int_Int32(c17, 1, 10);
+instance.Nickname = c18.HasOverride ? c18.Override<string>() : Values.Person_Username(c18);
+instance.Phone = c19.HasOverride ? c19.Override<string>() : Values.Phone(c19);
+instance.Fax = c20.HasOverride ? c20.Override<string>() : Values.Phone(c20);
+instance.Notes = c21.HasOverride ? c21.Override<string>() : Values.Sentences(c21, 1, 2);
+instance.Referral = c22.HasOverride ? c22.Override<string>() : Values.Words(c22, 1, 3);
+instance.Coupon = c23.HasOverride ? c23.Override<string>() : Values.Words(c23, 1, 3);
+instance.Lines = c24.HasOverride ? c24.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c24, Member_Lines_Item, 1, 5, static e1 => Values.Words(e1, 1, 3));
+instance.Website = c26.HasOverride ? c26.Override<string>() : Values.Url(c26);
+instance.Bio = c27.HasOverride ? c27.Override<string>() : Values.Sentences(c27, 1, 3, 1, 200);

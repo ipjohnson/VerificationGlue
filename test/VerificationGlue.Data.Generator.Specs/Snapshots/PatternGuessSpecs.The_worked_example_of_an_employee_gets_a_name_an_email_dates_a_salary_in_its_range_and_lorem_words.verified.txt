@@ -51,26 +51,35 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Employee instance, GenerateContext context)
         {
-            instance.Name = Values.Person_FullName(context.ForMember(Member_Name, instance));
-            instance.Email = Values.Person_CompanyEmail(context.ForMember(Member_Email, instance));
-            var c0 = context.ForMember(Member_Manager, instance);
-            if (!Values.SeenAbove(c0, typeof(global::Shop.Employee)))
+            var c0 = context.ForMember(Member_Name, instance);
+            instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Person_FullName(c0);
+            var c1 = context.ForMember(Member_Email, instance);
+            instance.Email = c1.HasOverride ? c1.Override<string>() : Values.Person_CompanyEmail(c1);
+            var c2 = context.ForMember(Member_Manager, instance);
+            if (c2.HasOverride)
             {
-                instance.Manager = Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0);
+                instance.Manager = c2.Override<global::Shop.Employee?>();
             }
-            instance.HiredOn = Values.Past_DateOnly(context.ForMember(Member_HiredOn, instance));
-            instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 30000m, 250000m, 0);
-            instance.Status = Values.Words(context.ForMember(Member_Status, instance), 1, 3);
-            var c1 = context.ForMember(Member_TerminatedOn, instance);
-            instance.TerminatedOn = Values.MostlyNull(c1) ? default(global::System.DateOnly?) : instance.HiredOn is { } start1 ? Values.After_DateOnly(c1, start1) : Values.Past_DateOnly(c1);
+            else if (!Values.SeenAbove(c2, typeof(global::Shop.Employee)))
+            {
+                instance.Manager = Values.IsNull(c2) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c2);
+            }
+            var c3 = context.ForMember(Member_HiredOn, instance);
+            instance.HiredOn = c3.HasOverride ? c3.Override<global::System.DateOnly>() : Values.Past_DateOnly(c3);
+            var c4 = context.ForMember(Member_Salary, instance);
+            instance.Salary = c4.HasOverride ? c4.Override<decimal>() : Values.Real_Decimal(c4, 30000m, 250000m, 0);
+            var c5 = context.ForMember(Member_Status, instance);
+            instance.Status = c5.HasOverride ? c5.Override<string>() : Values.Words(c5, 1, 3);
+            var c6 = context.ForMember(Member_TerminatedOn, instance);
+            instance.TerminatedOn = c6.HasOverride ? c6.Override<global::System.DateOnly?>() : Values.MostlyNull(c6) ? default(global::System.DateOnly?) : instance.HiredOn is { } start6 ? Values.After_DateOnly(c6, start6) : Values.Past_DateOnly(c6);
         }
     }
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
 
-        public static bool MostlyNull(GenerateContext context) => context.Source.Int(0, 9) < 8;
+        public static bool MostlyNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) < 8;
 
         public static bool SeenAbove(GenerateContext context, global::System.Type type)
         {

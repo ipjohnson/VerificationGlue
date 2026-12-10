@@ -36,7 +36,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Address instance, GenerateContext context)
         {
-            instance.Street = Values.Street(context.ForMember(Member_Street, instance));
+            var c0 = context.ForMember(Member_Street, instance);
+            instance.Street = c0.HasOverride ? c0.Override<string>() : Values.Street(c0);
         }
     }
 
@@ -57,7 +58,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Copyable instance, GenerateContext context)
         {
-            instance.Value = Values.Int32(context.ForMember(Member_Value, instance));
+            var c0 = context.ForMember(Member_Value, instance);
+            instance.Value = c0.HasOverride ? c0.Override<int>() : Values.Int32(c0);
         }
     }
 
@@ -73,7 +75,9 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Shipment Create(GenerateContext context)
         {
-            var value = new global::Shop.Shipment(Shop_Address_Plan.Instance.Create(context.ForMember(Parameter_from)), Shop_Address_Plan.Instance.Create(context.ForMember(Parameter_to)));
+            var c0 = context.ForMember(Parameter_from);
+            var c1 = context.ForMember(Parameter_to);
+            var value = new global::Shop.Shipment(c0.HasOverride ? c0.Override<global::Shop.Address>() : Shop_Address_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<global::Shop.Address>() : Shop_Address_Plan.Instance.Create(c1));
             return value;
         }
 

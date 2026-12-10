@@ -33,9 +33,10 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Customer Create(GenerateContext context)
         {
+            var c0 = context.ForMember(Member_Name);
             var value = new global::Shop.Customer()
             {
-                Name = Values.Person_FullName(context.ForMember(Member_Name)),
+                Name = c0.HasOverride ? c0.Override<string>() : Values.Person_FullName(c0),
             };
             Populate(value, context);
             return value;
@@ -44,7 +45,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Customer instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Email, instance);
-            instance.Email = Values.IsNull(c0) ? default(string?) : Values.Person_Email(c0);
+            instance.Email = c0.HasOverride ? c0.Override<string?>() : Values.IsNull(c0) ? default(string?) : Values.Person_Email(c0);
         }
     }
 
@@ -74,11 +75,16 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Order Create(GenerateContext context)
         {
-            var value = new global::Shop.Order(Shop_Customer_Plan.Instance.Create(context.ForMember(Parameter_customer)), Values.Int_Int32(context.ForMember(Parameter_number), 1, 99999))
+            var c0 = context.ForMember(Parameter_customer);
+            var c1 = context.ForMember(Parameter_number);
+            var c2 = context.ForMember(Member_Id);
+            var c3 = context.ForMember(Member_Reference);
+            var c4 = context.ForMember(Member_Coupon);
+            var value = new global::Shop.Order(c0.HasOverride ? c0.Override<global::Shop.Customer>() : Shop_Customer_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 99999))
             {
-                Id = Values.UuidV7(context.ForMember(Member_Id)),
-                Reference = Values.Reference(context.ForMember(Member_Reference)),
-                Coupon = Values.Words(context.ForMember(Member_Coupon), 1, 3),
+                Id = c2.HasOverride ? c2.Override<global::System.Guid>() : Values.UuidV7(c2),
+                Reference = c3.HasOverride ? c3.Override<string>() : Values.Reference(c3),
+                Coupon = c4.HasOverride ? c4.Override<string?>() : Values.Words(c4, 1, 3),
             };
             Populate(value, context);
             return value;
@@ -86,18 +92,20 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
-            instance.Total = Values.Real_Decimal(context.ForMember(Member_Total, instance), 1m, 1000m, 2);
-            var c0 = context.ForMember(Member_Shipped, instance);
-            instance.Shipped = Values.IsNull(c0) ? default(global::System.DateTime?) : Values.DateTime(c0);
-            var c1 = context.ForMember(Member_Note, instance);
-            instance.Note = Values.IsNull(c1) ? default(string?) : Values.Sentences(c1, 1, 2);
-            instance.Paid = Values.Boolean(context.ForMember(Member_Paid, instance));
+            var c0 = context.ForMember(Member_Total, instance);
+            instance.Total = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
+            var c1 = context.ForMember(Member_Shipped, instance);
+            instance.Shipped = c1.HasOverride ? c1.Override<global::System.DateTime?>() : Values.IsNull(c1) ? default(global::System.DateTime?) : Values.DateTime(c1);
+            var c2 = context.ForMember(Member_Note, instance);
+            instance.Note = c2.HasOverride ? c2.Override<string?>() : Values.IsNull(c2) ? default(string?) : Values.Sentences(c2, 1, 2);
+            var c3 = context.ForMember(Member_Paid, instance);
+            instance.Paid = c3.HasOverride ? c3.Override<bool>() : Values.Boolean(c3);
         }
     }
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
 
         public static bool Boolean(GenerateContext context) => context.Source.Bool();
 

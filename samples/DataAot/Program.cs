@@ -55,6 +55,15 @@ var kept = new Order(customer, 3, new Probe(order.Origin.Context)) { Id = order.
 Generate.Populate(kept);
 Check(ReferenceEquals(kept.Customer, customer) && kept.Number == 3 && kept.Id == order.Id && kept.Total != 0m, "Populate fills the settable members only");
 
+var overridden = Generate.A<Order>(o => o
+    .Where(t => t.Customer.Name).Is("Ada Lovelace")
+    .Where(t => t.Number).Is(7)
+    .Where(t => t.Lines[0].Sku).Is("AB-12345")
+    .Where(t => t.Tags).Count(2));
+Check(
+    overridden.Customer.Name == "Ada Lovelace" && overridden.Number == 7 && overridden.Lines[0].Sku == "AB-12345" && overridden.Tags.Length == 2,
+    "Where reads each path from its text, and the plan applies it to an init member, a constructor parameter, an item and a count");
+
 Check(orders.All(each => each.Lines.Count is >= 1 and <= 5 && each.Lines.All(line => ReferenceEquals(line.Order, each))), "a list of 1 to 5 items whose back reference points at the order");
 Check(orders.All(each => each.Tags.Length is >= 1 and <= 5 && each.Prices.Count is >= 1 and <= 5), "an array and a dictionary of 1 to 5 items");
 Check(orders.Select(each => each.Status).Distinct().Count() == 3, "each declared value of an enum");

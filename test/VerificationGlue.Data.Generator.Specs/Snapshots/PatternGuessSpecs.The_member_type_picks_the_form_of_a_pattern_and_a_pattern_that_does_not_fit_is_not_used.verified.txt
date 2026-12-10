@@ -38,36 +38,36 @@
 // [Range]           declared  Index is 0.5 to 3.5
 // Geographic point  inferred  Latitude is from -90 to 90 and Longitude from -180 to 180
 file sealed class Shop_Listing_Plan : GeneratePlan<global::Shop.Listing>
-instance.Zip = Values.Int_Int32(context.ForMember(Member_Zip, instance), 10000, 99999);
-instance.Rating = Values.Int_Int32(context.ForMember(Member_Rating, instance), 1, 5);
-instance.Score = Values.Real_Double(context.ForMember(Member_Score, instance), 0, 100, 0);
-instance.AverageRating = Values.Real_Decimal(context.ForMember(Member_AverageRating, instance), 1m, 5m, 1);
-instance.Percent = Values.Int_Int32(context.ForMember(Member_Percent, instance), 0, 100);
-instance.Percentage = Values.Real_Decimal(context.ForMember(Member_Percentage, instance), 0m, 100m, 2);
-instance.Ratio = Values.Real_Double(context.ForMember(Member_Ratio, instance), 0, 1, 4);
-instance.Ratio2 = Values.Int32(context.ForMember(Member_Ratio2, instance));
-instance.Email = Values.Int32(context.ForMember(Member_Email, instance));
-instance.Id = Values.UuidV7(context.ForMember(Member_Id, instance));
-instance.Version = Values.Version(context.ForMember(Member_Version, instance));
-instance.Version2 = Values.Int_Int32(context.ForMember(Member_Version2, instance), 1, 20);
-instance.Year = Values.Int_Int32(context.ForMember(Member_Year, instance), Dates.Reference.Year - 80, Dates.Reference.Year);
-instance.Age = Values.Int_Int16(context.ForMember(Member_Age, instance), 18, 90);
-instance.Hour = Values.Int_Byte(context.ForMember(Member_Hour, instance), 0, 23);
-instance.Latitude = Values.Real_Double(context.ForMember(Member_Latitude, instance), -90, 90, 6);
-instance.Longitude = Values.Real_Decimal(context.ForMember(Member_Longitude, instance), -180m, 180m, 6);
-instance.Price = Values.DecimalText(context.ForMember(Member_Price, instance), 1m, 1000m, 2);
-instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 20000m, 250000m, 0);
-instance.Quantity = Values.Int_Int32(context.ForMember(Member_Quantity, instance), 1, 10);
-instance.Factor = Values.Real_Double(context.ForMember(Member_Factor, instance), 0.5, 2.5, 2);
-instance.ModelYear = Values.Int_Int32(context.ForMember(Member_ModelYear, instance), 2020, 2030);
-instance.Level = Values.Real_Decimal(context.ForMember(Member_Level, instance), 0.1m, 0.9m, 1);
-instance.Priority = Values.Real_Double(context.ForMember(Member_Priority, instance), 0.25, 0.75, 2);
-instance.Rank = Values.Real_Decimal(context.ForMember(Member_Rank, instance), 2.5m, 4.5m, 1);
-instance.Index = Values.Int_Int32(context.ForMember(Member_Index, instance), 1, 3);
-instance.Width = Values.Int32(context.ForMember(Member_Width, instance));
-instance.Grade = Values.Char(context.ForMember(Member_Grade, instance));
+instance.Zip = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 10000, 99999);
+instance.Rating = c2.HasOverride ? c2.Override<int>() : Values.Int_Int32(c2, 1, 5);
+instance.Score = c3.HasOverride ? c3.Override<double>() : Values.Real_Double(c3, 0, 100, 0);
+instance.AverageRating = c4.HasOverride ? c4.Override<decimal>() : Values.Real_Decimal(c4, 1m, 5m, 1);
+instance.Percent = c5.HasOverride ? c5.Override<int>() : Values.Int_Int32(c5, 0, 100);
+instance.Percentage = c6.HasOverride ? c6.Override<decimal>() : Values.Real_Decimal(c6, 0m, 100m, 2);
+instance.Ratio = c7.HasOverride ? c7.Override<double>() : Values.Real_Double(c7, 0, 1, 4);
+instance.Ratio2 = c8.HasOverride ? c8.Override<int>() : Values.Int32(c8);
+instance.Email = c9.HasOverride ? c9.Override<int>() : Values.Int32(c9);
+instance.Id = c10.HasOverride ? c10.Override<global::System.Guid>() : Values.UuidV7(c10);
+instance.Version = c11.HasOverride ? c11.Override<string>() : Values.Version(c11);
+instance.Version2 = c12.HasOverride ? c12.Override<int>() : Values.Int_Int32(c12, 1, 20);
+instance.Year = c13.HasOverride ? c13.Override<int>() : Values.Int_Int32(c13, Dates.Reference.Year - 80, Dates.Reference.Year);
+instance.Age = c14.HasOverride ? c14.Override<short>() : Values.Int_Int16(c14, 18, 90);
+instance.Hour = c15.HasOverride ? c15.Override<byte>() : Values.Int_Byte(c15, 0, 23);
+instance.Latitude = c16.HasOverride ? c16.Override<double>() : Values.Real_Double(c16, -90, 90, 6);
+instance.Longitude = c17.HasOverride ? c17.Override<decimal>() : Values.Real_Decimal(c17, -180m, 180m, 6);
+instance.Price = c18.HasOverride ? c18.Override<string>() : Values.DecimalText(c18, 1m, 1000m, 2);
+instance.Salary = c19.HasOverride ? c19.Override<decimal>() : Values.Real_Decimal(c19, 20000m, 250000m, 0);
+instance.Quantity = c20.HasOverride ? c20.Override<int>() : Values.Int_Int32(c20, 1, 10);
+instance.Factor = c21.HasOverride ? c21.Override<double>() : Values.Real_Double(c21, 0.5, 2.5, 2);
+instance.ModelYear = c22.HasOverride ? c22.Override<int>() : Values.Int_Int32(c22, 2020, 2030);
+instance.Level = c23.HasOverride ? c23.Override<decimal>() : Values.Real_Decimal(c23, 0.1m, 0.9m, 1);
+instance.Priority = c24.HasOverride ? c24.Override<double>() : Values.Real_Double(c24, 0.25, 0.75, 2);
+instance.Rank = c25.HasOverride ? c25.Override<decimal>() : Values.Real_Decimal(c25, 2.5m, 4.5m, 1);
+instance.Index = c26.HasOverride ? c26.Override<int>() : Values.Int_Int32(c26, 1, 3);
+instance.Width = c27.HasOverride ? c27.Override<int>() : Values.Int32(c27);
+instance.Grade = c28.HasOverride ? c28.Override<char>() : Values.Char(c28);
 
 // Member  Pattern      Reason
 // Zip     postal-code  token "zip"
 file sealed class Shop_Mailing_Plan : GeneratePlan<global::Shop.Mailing>
-instance.Zip = Values.PostalCode(context.ForMember(Member_Zip, instance));
+instance.Zip = c0.HasOverride ? c0.Override<string>() : Values.PostalCode(c0);

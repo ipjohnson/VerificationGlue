@@ -36,7 +36,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Basket instance, GenerateContext context)
         {
-            instance.Items = Values.Int32(context.ForMember(Member_Items, instance));
+            var c0 = context.ForMember(Member_Items, instance);
+            instance.Items = c0.HasOverride ? c0.Override<int>() : Values.Int32(c0);
         }
     }
 
@@ -57,7 +58,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Invoice instance, GenerateContext context)
         {
-            instance.Number = Values.Int_Int32(context.ForMember(Member_Number, instance), 1, 99999);
+            var c0 = context.ForMember(Member_Number, instance);
+            instance.Number = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 99999);
         }
     }
 
@@ -78,7 +80,8 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Wallet instance, GenerateContext context)
         {
-            instance.Balance = Values.Real_Decimal(context.ForMember(Member_Balance, instance), 1m, 1000m, 2);
+            var c0 = context.ForMember(Member_Balance, instance);
+            instance.Balance = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
         }
     }
 
