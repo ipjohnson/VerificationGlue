@@ -380,6 +380,7 @@ public class DeclaredRuleSpecs
                 line.StartsWith("            Plans<", StringComparison.Ordinal) ||
                 line.Contains("_Choices = ", StringComparison.Ordinal) ||
                 line.Contains("_Denied = ", StringComparison.Ordinal) ||
+                line.Contains("_Examples = ", StringComparison.Ordinal) ||
                 line.Contains(".Source.Pick(", StringComparison.Ordinal) ||
                 line.Contains("_Regex", StringComparison.Ordinal) ||
                 line.Contains("Values.", StringComparison.Ordinal))

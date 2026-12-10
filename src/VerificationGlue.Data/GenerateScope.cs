@@ -12,6 +12,7 @@ public sealed class GenerateScope : IDisposable
     private readonly GenerateScope? _previous;
     private readonly Dictionary<string, int> _drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<(Type? DeclaringType, string Name), HashSet<object>> _kept = new(MemberComparer.Instance);
+    private readonly Dictionary<Type, int> _retries = [];
     private bool _disposed;
 
     internal GenerateScope(long seed, GenerateScope? previous)
@@ -22,6 +23,22 @@ public sealed class GenerateScope : IDisposable
 
     /// <summary>The seed that this scope gives <see cref="Generate.CurrentSeed"/>.</summary>
     public long Seed { get; }
+
+    /// <summary>
+    /// For each type, how many times a plan made a value of it again in this scope because its constructor or a setter
+    /// threw <see cref="ArgumentException"/>, as <see cref="GenerateContext.Construct{T}"/> counts. A type with no retry
+    /// is not listed. A high count says that the plan of the type draws values that its own checks reject.
+    /// </summary>
+    public IReadOnlyDictionary<Type, int> Retries
+    {
+        get
+        {
+            lock (_retries)
+            {
+                return new Dictionary<Type, int>(_retries);
+            }
+        }
+    }
 
     /// <summary>
     /// Makes the scope that was open when this one began current again, or the nearest one before it that is not
@@ -78,6 +95,15 @@ public sealed class GenerateScope : IDisposable
             }
 
             return values.Add(value);
+        }
+    }
+
+    internal void Retried(Type type)
+    {
+        lock (_retries)
+        {
+            _retries.TryGetValue(type, out var count);
+            _retries[type] = count + 1;
         }
     }
 

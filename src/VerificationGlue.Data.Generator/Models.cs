@@ -133,6 +133,7 @@ internal enum CollectionKind
 /// <param name="Fit">The length a declared rule gives a string whose draw does not fit it by itself. The plan draws again, then cuts or pads.</param>
 /// <param name="Unique">True when a declared rule says no item of a list or an array appears twice.</param>
 /// <param name="Automaton">The <c>new RegexAutomaton(...)</c> expression of <see cref="Fill.Regex"/>.</param>
+/// <param name="Examples">The values the user wrote for the member that pass its declared rules, each as a C# expression of the type. The plan picks one of them one time in four.</param>
 internal sealed record ValueShape(
     Fill Fill,
     string TypeName,
@@ -152,7 +153,8 @@ internal sealed record ValueShape(
     EquatableArray<string> Denied = default,
     (int Min, int Max)? Fit = null,
     bool Unique = false,
-    string Automaton = "")
+    string Automaton = "",
+    EquatableArray<string> Examples = default)
 {
     /// <summary>The keys of the generated plans this value is made from, its items' included.</summary>
     public IEnumerable<string> Plans()
@@ -318,6 +320,7 @@ internal enum PlanKind
 /// <param name="Rules">The rules of the members of an object plan: the declared rules in the order of the members, then the rules that guessing inferred.</param>
 /// <param name="Unread">The rules of the type's validators and EF Core mappings that the generator does not read or cannot keep, each with the reason in its text. <c>Validity.Invalid</c> never breaks them.</param>
 /// <param name="PatternGaps">The regular expressions of the members of an object plan that the generator cannot draw.</param>
+/// <param name="DrawsAgain">True when the plan makes the value again while its constructor or a setter throws <c>ArgumentException</c>: a type outside the compilation, or one with a guard clause the generator does not read.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,
@@ -331,7 +334,8 @@ internal sealed record PlanType(
     bool HasConstructor = true,
     EquatableArray<PlanRule> Rules = default,
     EquatableArray<PlanRule> Unread = default,
-    EquatableArray<PatternGap> PatternGaps = default)
+    EquatableArray<PatternGap> PatternGaps = default,
+    bool DrawsAgain = false)
 {
     /// <summary>The keys of the generated plans this plan makes values from.</summary>
     public IEnumerable<string> Plans() =>

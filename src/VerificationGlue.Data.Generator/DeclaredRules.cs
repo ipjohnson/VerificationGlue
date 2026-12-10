@@ -21,7 +21,7 @@ internal readonly record struct RuleConstant(object? Value, ITypeSymbol? Type);
 /// <param name="From">The rules class or validator and the method, such as <c>BookingRules.Range</c>.</param>
 /// <param name="Arguments">The constant arguments after the member, or null for an argument that is not a constant.</param>
 /// <param name="Texts">The source of each argument after the member, such as <c>Patterns.Code</c>.</param>
-/// <param name="Fluent">True for a call of a FluentValidation validator.</param>
+/// <param name="Fluent">True for a call of a FluentValidation validator, or for a guard clause, which <see cref="GuardClauses"/> reads as the validator rule of the same meaning.</param>
 /// <param name="Display">The call as the rule table writes it, such as <c>Must(BeValidExpirationDate)</c>.</param>
 /// <param name="Unread">Why the generator does not read the call, such as <c>applies only When a condition holds</c>, or null.</param>
 /// <param name="Entity">True for a call of the <c>Property</c> chain of an EF Core <c>IEntityTypeConfiguration&lt;T&gt;</c>, such as <c>HasMaxLength(50)</c>.</param>
@@ -860,7 +860,7 @@ internal sealed class MemberFacts
     private string Unit() => _plain == "String" ? "characters" : "items";
 
     /// <summary>The value as a C# expression of the member's type, or null when it is not a value of that type.</summary>
-    private string? Literal(RuleConstant constant)
+    public string? Literal(RuleConstant constant)
     {
         var value = constant.Value;
         if (value is null)

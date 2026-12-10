@@ -13,6 +13,8 @@ public sealed class GenerateContext
 
     internal const int MaxUniqueDraws = 100;
 
+    internal const int MaxConstructDraws = 100;
+
     private readonly GenerateScope? _scope;
 
     private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope)
@@ -128,6 +130,38 @@ public sealed class GenerateContext
 
         throw new InvalidOperationException(
             $"Generating {TypeNames.CSharp(Root.Member.Type)} drew {MaxUniqueDraws} values of '{Path}' that each equal a value made before in this scope. A key or a unique index names the member, and its pattern gives too few values for the values this test makes. Make fewer values, or give the member a pattern with more values.");
+    }
+
+    /// <summary>
+    /// A value from <paramref name="make"/>, made again while it throws <see cref="ArgumentException"/>, up to 99 more
+    /// times, from the same source, so a seed replays the same values. A plan calls it for a type whose constructor or
+    /// setters may reject a value that the generator cannot see, such as a type of another assembly. The scope that
+    /// was current when the value of the <see cref="Generate"/> call began counts each value made again in
+    /// <see cref="GenerateScope.Retries"/>.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">100 values in a row each threw <see cref="ArgumentException"/>. The last one is the inner exception.</exception>
+    public T Construct<T>(Func<GenerateContext, T> make)
+    {
+        ArgumentNullException.ThrowIfNull(make);
+        var scope = _scope ?? Generate.Current;
+        for (var draw = 1; ; draw++)
+        {
+            try
+            {
+                return make(this);
+            }
+            catch (ArgumentException exception)
+            {
+                if (draw == MaxConstructDraws)
+                {
+                    throw new InvalidOperationException(
+                        $"Generating {TypeNames.CSharp(Root.Member.Type)} made {MaxConstructDraws} values of {TypeNames.CSharp(typeof(T))} at '{Path}', and each threw {exception.GetType().Name}. The last said: {exception.Message} Its constructor or a setter rejects most values that its plan draws. Give the member a rule that the generator reads, such as [Range] or [StringLength], or a guard clause in the same compilation.",
+                        exception);
+                }
+
+                scope.Retried(typeof(T));
+            }
+        }
     }
 
     internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null) =>
