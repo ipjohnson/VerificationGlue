@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/eng/">
+    <Project Path="eng/DataBlob/DataBlob.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <File Path="src/Shared.Generator/Shared.Generator.projitems" />
     <File Path="src/Shared.Generator/GeneratorVersion.cs" />

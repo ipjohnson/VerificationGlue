@@ -1,0 +1,15 @@
+Street	St
+Avenue	Ave
+Road	Rd
+Lane	Ln
+Drive	Dr
+Court	Ct
+Place	Pl
+Way	Way
+Boulevard	Blvd
+Circle	Cir
+Terrace	Ter
+Parkway	Pkwy
+Trail	Trl
+Square	Sq
+Highway	Hwy

@@ -1,0 +1,50 @@
+New York	NY
+Los Angeles	CA
+Chicago	IL
+Houston	TX
+Phoenix	AZ
+Philadelphia	PA
+San Antonio	TX
+San Diego	CA
+Dallas	TX
+Jacksonville	FL
+Austin	TX
+Fort Worth	TX
+San Jose	CA
+Columbus	OH
+Charlotte	NC
+Indianapolis	IN
+San Francisco	CA
+Seattle	WA
+Denver	CO
+Oklahoma City	OK
+Nashville	TN
+Washington	DC
+El Paso	TX
+Las Vegas	NV
+Boston	MA
+Detroit	MI
+Portland	OR
+Louisville	KY
+Memphis	TN
+Baltimore	MD
+Milwaukee	WI
+Albuquerque	NM
+Tucson	AZ
+Fresno	CA
+Sacramento	CA
+Mesa	AZ
+Atlanta	GA
+Kansas City	MO
+Colorado Springs	CO
+Omaha	NE
+Raleigh	NC
+Miami	FL
+Virginia Beach	VA
+Long Beach	CA
+Oakland	CA
+Minneapolis	MN
+Bakersfield	CA
+Tulsa	OK
+Tampa	FL
+Arlington	TX

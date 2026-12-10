@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The build step of a language's data. VerificationGlue.Data runs it before it compiles, and it writes the
+    language's list files as one Brotli blob in a C# file. Program.cs describes the arguments and the blob.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+</Project>
