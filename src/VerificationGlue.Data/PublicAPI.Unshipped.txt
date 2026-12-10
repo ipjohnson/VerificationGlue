@@ -10,6 +10,10 @@ static VerificationGlue.Data.CharSet.Uppercase.get -> VerificationGlue.Data.Char
 static VerificationGlue.Data.Computed.DocumentationIPv4(VerificationGlue.Data.GenerateSource! source) -> System.Net.IPAddress!
 static VerificationGlue.Data.Computed.DocumentationIPv6(VerificationGlue.Data.GenerateSource! source) -> System.Net.IPAddress!
 static VerificationGlue.Data.Dataset.Parse(string! text, bool weighted = false) -> VerificationGlue.Data.Dataset!
+static VerificationGlue.Data.Dates.BirthDate(VerificationGlue.Data.GenerateSource! source, int minAge = 18, int maxAge = 90, System.DateTime? reference = null) -> System.DateTime
+static VerificationGlue.Data.Dates.Future(VerificationGlue.Data.GenerateSource! source, int maxDays = 1825, System.DateTime? reference = null) -> System.DateTime
+static VerificationGlue.Data.Dates.Past(VerificationGlue.Data.GenerateSource! source, int maxDays = 1825, System.DateTime? reference = null) -> System.DateTime
+static VerificationGlue.Data.Dates.Reference.get -> System.DateTime
 static VerificationGlue.Data.Generate.A<T>(string! file = "", int line = 0) -> T
 static VerificationGlue.Data.Generate.CurrentSeed.get -> long
 static VerificationGlue.Data.Generate.Many<T>(int count, string! file = "", int line = 0) -> System.Collections.Generic.List<T>!
@@ -36,6 +40,7 @@ VerificationGlue.Data.Dataset.Pick(VerificationGlue.Data.GenerateSource! source)
 VerificationGlue.Data.Dataset.PickIndex(VerificationGlue.Data.GenerateSource! source) -> int
 VerificationGlue.Data.Dataset.this[int index].get -> string!
 VerificationGlue.Data.Dataset.Weight(int index) -> long
+VerificationGlue.Data.Dates
 VerificationGlue.Data.DoNotGenerateAttribute
 VerificationGlue.Data.DoNotGenerateAttribute.DoNotGenerateAttribute() -> void
 VerificationGlue.Data.DoNotGenerateAttribute<T>
