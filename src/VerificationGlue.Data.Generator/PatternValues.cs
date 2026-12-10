@@ -8,7 +8,7 @@ namespace VerificationGlue.Data.Generator;
 /// How a plan draws each pattern for each type it fits, as a method of the generated <c>Values</c> class and the
 /// arguments after the context. The methods call <c>EnglishData</c>, <c>Computed</c> and <c>Dates</c>.
 /// </summary>
-internal static class PatternValues
+internal static partial class PatternValues
 {
     private const string Source = "context.Source";
     private const string Invariant = "global::System.Globalization.CultureInfo.InvariantCulture";
@@ -33,6 +33,7 @@ internal static class PatternValues
         ["number"] = (1, 99_999, 0),
         ["percent"] = (0, 100, 2),
         ["ratio"] = (0, 1, 4),
+        ["rate"] = (0, 100, 2),
         ["rating"] = (1, 5, 1),
         ["score"] = (0, 100, 0),
         ["rank"] = (1, 100, 0),
@@ -58,7 +59,7 @@ internal static class PatternValues
     /// <summary>The range of money that the token which picked it gives, such as <c>salary</c>.</summary>
     private static readonly Dictionary<string, (decimal Min, decimal Max, int Scale)> s_money = new(StringComparer.Ordinal)
     {
-        ["salary"] = (20_000, 250_000, 2),
+        ["salary"] = (20_000, 250_000, 0),
         ["wage"] = (10, 100, 2),
         ["budget"] = (1_000, 1_000_000, 2),
         ["revenue"] = (1_000, 1_000_000, 2),
@@ -222,6 +223,12 @@ internal static class PatternValues
             }
         }
 
+        // The namespace of the root picks a rate at run time: an hourly wage in payroll, money in billing, a percent otherwise.
+        if (pattern == "rate" && bounds is null && plain is "Decimal" or "Double")
+        {
+            return ("Rate_" + plain, "");
+        }
+
         if (pattern == Year && bounds is null)
         {
             return plain is "Byte" or "SByte" || !s_integers.Contains(plain) && plain != "String"
@@ -275,6 +282,30 @@ internal static class PatternValues
         return null;
     }
 
+    /// <summary>
+    /// The <c>Values</c> method and the arguments after the start that draw a value of <paramref name="plain"/> at or
+    /// after a start, for a member whose own draw is <paramref name="own"/>, or null when there is none. A date is
+    /// after the start and no later than the reference date when the start is before it, and otherwise up to a year
+    /// after the start. A number is drawn from its own range, raised to the start.
+    /// </summary>
+    public static (string Method, string Arguments)? AtOrAfter(string plain, ValueShape own)
+    {
+        if (s_dates.Contains(plain) || plain == "TimeOnly")
+        {
+            return ("After_" + plain, "");
+        }
+
+        if (s_integers.Contains(plain))
+        {
+            var (low, high) = Bounds(plain);
+            return own.Target == "Int_" + plain ? ("AtLeast_" + plain, own.Arguments)
+                : own.Target == plain ? ("AtLeast_" + plain, $", {Whole(low)}, {Whole(high)}")
+                : null;
+        }
+
+        return s_reals.Contains(plain) && own.Target == "Real_" + plain ? ("AtLeast_" + plain, own.Arguments) : null;
+    }
+
     /// <summary>True when <paramref name="pattern"/> is a number, so <c>[Range]</c> narrows it.</summary>
     public static bool IsNumber(string pattern, string? unit) =>
         pattern == Year || s_ranges.ContainsKey(pattern) || pattern == "measure" || unit is not null && s_units.ContainsKey(unit);
@@ -322,6 +353,12 @@ internal static class PatternValues
     /// <summary>The names of the <c>Values</c> members that the member <paramref name="name"/> uses.</summary>
     public static IEnumerable<string> Dependencies(string name)
     {
+        if (name.StartsWith("Address_Zip_", StringComparison.Ordinal))
+        {
+            yield return "Place";
+            yield break;
+        }
+
         if (!s_declarations.TryGetValue(name, out var declaration))
         {
             yield break;
@@ -354,8 +391,35 @@ internal static class PatternValues
             return $"public static {type} {name}(GenerateContext context, long min, long max) => {(type == "long" ? draw : $"({type}){draw}")};";
         }
 
+        if (name.StartsWith("AtLeast_", StringComparison.Ordinal) && TypeOf(name.Substring(8)) is { } integer)
+        {
+            return $"public static {integer} {name}(GenerateContext context, {integer} start, long min, long max)\n" +
+                "{\n" +
+                "    var low = global::System.Math.Max((long)start, min);\n" +
+                $"    return ({integer}){Source}.Long(low, global::System.Math.Max(low, max));\n" +
+                "}";
+        }
+
+        if (name.StartsWith("Address_Zip_", StringComparison.Ordinal) && TypeOf(name.Substring(12)) is { } zip)
+        {
+            return $"public static {zip} {name}(GenerateContext context) => {zip}.Parse(Place(context).PostalCode, {Invariant});";
+        }
+
         return s_declarations.TryGetValue(name, out var declaration) ? declaration.Text : null;
     }
+
+    private static string? TypeOf(string plain) => plain switch
+    {
+        "Byte" => "byte",
+        "SByte" => "sbyte",
+        "Int16" => "short",
+        "UInt16" => "ushort",
+        "Int32" => "int",
+        "UInt32" => "uint",
+        "Int64" => "long",
+        "UInt64" => "ulong",
+        _ => null,
+    };
 
     private static readonly Dictionary<string, (string Text, string[] Uses)> s_declarations = Build();
 
@@ -553,12 +617,15 @@ internal static class PatternValues
         Add("NumberText", $"public static string NumberText(GenerateContext context, long min, long max) => {Source}.Long(min, max).ToString({Invariant});");
         Add("DecimalText", $"public static string DecimalText(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale).ToString({Invariant});");
 
-        foreach (var (prefix, call) in new[] { ("Past", "Dates.Past"), ("Future", "Dates.Future"), ("BirthDate", "Dates.BirthDate") })
+        foreach (var (prefix, call, uses) in new[] { ("Past", $"Dates.Past({Source})", ""), ("Future", $"Dates.Future({Source})", ""), ("BirthDate", "BirthDate(context)", "BirthDate") })
         {
-            Add($"{prefix}_DateTime", $"public static global::System.DateTime {prefix}_DateTime(GenerateContext context) => {call}({Source});");
-            Add($"{prefix}_DateTimeOffset", $"public static global::System.DateTimeOffset {prefix}_DateTimeOffset(GenerateContext context) => new({call}({Source}));");
-            Add($"{prefix}_DateOnly", $"public static global::System.DateOnly {prefix}_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime({call}({Source}));");
+            var each = uses.Length == 0 ? Array.Empty<string>() : new[] { uses };
+            Add($"{prefix}_DateTime", $"public static global::System.DateTime {prefix}_DateTime(GenerateContext context) => {call};", each);
+            Add($"{prefix}_DateTimeOffset", $"public static global::System.DateTimeOffset {prefix}_DateTimeOffset(GenerateContext context) => new({call});", each);
+            Add($"{prefix}_DateOnly", $"public static global::System.DateOnly {prefix}_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime({call});", each);
         }
+
+        Shapes(Add);
 
         Add("TimeOfDay_TimeOnly", $"public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
         Add("TimeOfDay_TimeSpan", $"public static global::System.TimeSpan TimeOfDay_TimeSpan(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");

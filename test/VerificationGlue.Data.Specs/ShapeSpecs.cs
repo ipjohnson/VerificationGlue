@@ -235,16 +235,20 @@ namespace VerificationGlue.Data.Specs
         }
 
         [VerifyTest]
-        public void A_cycle_of_the_same_type_stops_with_null_or_an_empty_collection()
+        public void A_cycle_of_the_same_type_is_made_one_level_down_and_stops_with_null_or_an_empty_collection()
         {
             using var scope = Generate.Scope(Seed);
 
             var folders = Generate.Many<Folder>(20);
+            var below = folders.SelectMany(folder => folder.Children.Concat(folder.Pinned).Append(folder.Parent).OfType<Folder>()).ToList();
 
-            Assert.All(folders, folder => Assert.Null(folder.Parent));
-            Assert.All(folders, folder => Assert.Empty(folder.Children));
-            Assert.All(folders, folder => Assert.Empty(folder.Pinned));
-            Assert.All(folders, folder => Assert.NotEmpty(folder.Name));
+            Assert.Contains(folders, folder => folder.Parent is not null);
+            Assert.All(folders, folder => Assert.NotEmpty(folder.Children));
+            Assert.All(folders, folder => Assert.NotEmpty(folder.Pinned));
+            Assert.All(below, folder => Assert.Null(folder.Parent));
+            Assert.All(below, folder => Assert.Empty(folder.Children));
+            Assert.All(below, folder => Assert.Empty(folder.Pinned));
+            Assert.All(folders.Concat(below), folder => Assert.NotEmpty(folder.Name));
         }
 
         [VerifyTest]

@@ -61,19 +61,44 @@ namespace VerificationGlue.Data.Specs
         private const int Runs = 200;
 
         [VerifyTest]
-        public void The_employee_of_the_worked_example_gets_a_full_name_an_email_past_dates_a_salary_in_range_and_lorem_words()
+        public void The_employee_of_the_worked_example_gets_the_values_the_design_describes()
         {
             using var scope = Generate.Scope(4127);
             var employees = Generate.Many<Employee>(Runs);
+            var reference = DateOnly.FromDateTime(Dates.Reference);
+
+            static string Domain(string email) => email[(email.IndexOf('@') + 1)..];
+
+            static string Local(string name) => new(name.ToLowerInvariant().Where(char.IsAsciiLetterLower).ToArray());
 
             Assert.All(employees, employee =>
             {
-                Assert.Matches("^[A-Z][a-z]+ [A-Z][a-z]+$", employee.Name);
-                Assert.Matches(@"^[a-z0-9._]+@example\.(com|org|net)$", employee.Email);
-                Assert.True(employee.HiredOn < DateOnly.FromDateTime(Dates.Reference));
+                Assert.Matches(@"^[A-Z]\S* [A-Z]\S*$", employee.Name);
+                var names = employee.Name.Split(' ');
+                Assert.Matches(@"^[a-z0-9._]+@[a-z]+\.example\.(com|org|net)$", employee.Email);
+                Assert.True(
+                    employee.Email.Contains(Local(names[1]), StringComparison.Ordinal) || employee.Email.StartsWith(Local(names[0]), StringComparison.Ordinal),
+                    $"{employee.Email} is built from {employee.Name}");
+                Assert.True(employee.HiredOn < reference);
+                if (employee.TerminatedOn is { } terminated)
+                {
+                    Assert.InRange(terminated, employee.HiredOn, reference);
+                }
+
                 Assert.InRange(employee.Salary, 30_000m, 250_000m);
+                Assert.Equal(decimal.Truncate(employee.Salary), employee.Salary);
                 Assert.Matches("^[a-z]+( [a-z]+){0,2}$", employee.Status);
+                if (employee.Manager is { } manager)
+                {
+                    Assert.Equal(Domain(employee.Email), Domain(manager.Email));
+                    Assert.Null(manager.Manager);
+                }
             });
+
+            Assert.InRange(employees.Count(employee => employee.TerminatedOn is null), Runs * 6 / 10, Runs * 95 / 100);
+            Assert.Contains(employees, employee => employee.TerminatedOn is not null);
+            Assert.Contains(employees, employee => employee.Manager is not null);
+            Assert.True(employees.Select(employee => Domain(employee.Email)).Distinct().Count() > Runs / 2);
         }
 
         [VerifyTest]

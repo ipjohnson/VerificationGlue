@@ -1,50 +1,50 @@
-New York	NY
-Los Angeles	CA
-Chicago	IL
-Houston	TX
-Phoenix	AZ
-Philadelphia	PA
-San Antonio	TX
-San Diego	CA
-Dallas	TX
-Jacksonville	FL
-Austin	TX
-Fort Worth	TX
-San Jose	CA
-Columbus	OH
-Charlotte	NC
-Indianapolis	IN
-San Francisco	CA
-Seattle	WA
-Denver	CO
-Oklahoma City	OK
-Nashville	TN
-Washington	DC
-El Paso	TX
-Las Vegas	NV
-Boston	MA
-Detroit	MI
-Portland	OR
-Louisville	KY
-Memphis	TN
-Baltimore	MD
-Milwaukee	WI
-Albuquerque	NM
-Tucson	AZ
-Fresno	CA
-Sacramento	CA
-Mesa	AZ
-Atlanta	GA
-Kansas City	MO
-Colorado Springs	CO
-Omaha	NE
-Raleigh	NC
-Miami	FL
-Virginia Beach	VA
-Long Beach	CA
-Oakland	CA
-Minneapolis	MN
-Bakersfield	CA
-Tulsa	OK
-Tampa	FL
-Arlington	TX
+New York	NY	40.71	-74.01
+Los Angeles	CA	34.05	-118.24
+Chicago	IL	41.88	-87.63
+Houston	TX	29.76	-95.37
+Phoenix	AZ	33.45	-112.07
+Philadelphia	PA	39.95	-75.17
+San Antonio	TX	29.42	-98.49
+San Diego	CA	32.72	-117.16
+Dallas	TX	32.78	-96.80
+Jacksonville	FL	30.33	-81.66
+Austin	TX	30.27	-97.74
+Fort Worth	TX	32.76	-97.33
+San Jose	CA	37.34	-121.89
+Columbus	OH	39.96	-83.00
+Charlotte	NC	35.23	-80.84
+Indianapolis	IN	39.77	-86.16
+San Francisco	CA	37.77	-122.42
+Seattle	WA	47.61	-122.33
+Denver	CO	39.74	-104.99
+Oklahoma City	OK	35.47	-97.52
+Nashville	TN	36.16	-86.78
+Washington	DC	38.90	-77.04
+El Paso	TX	31.76	-106.49
+Las Vegas	NV	36.17	-115.14
+Boston	MA	42.36	-71.06
+Detroit	MI	42.33	-83.05
+Portland	OR	45.52	-122.68
+Louisville	KY	38.25	-85.76
+Memphis	TN	35.15	-90.05
+Baltimore	MD	39.29	-76.61
+Milwaukee	WI	43.04	-87.91
+Albuquerque	NM	35.08	-106.65
+Tucson	AZ	32.22	-110.97
+Fresno	CA	36.74	-119.79
+Sacramento	CA	38.58	-121.49
+Mesa	AZ	33.42	-111.83
+Atlanta	GA	33.75	-84.39
+Kansas City	MO	39.10	-94.58
+Colorado Springs	CO	38.83	-104.82
+Omaha	NE	41.26	-95.93
+Raleigh	NC	35.78	-78.64
+Miami	FL	25.76	-80.19
+Virginia Beach	VA	36.85	-75.98
+Long Beach	CA	33.77	-118.19
+Oakland	CA	37.80	-122.27
+Minneapolis	MN	44.98	-93.27
+Bakersfield	CA	35.37	-119.02
+Tulsa	OK	36.15	-95.99
+Tampa	FL	27.95	-82.46
+Arlington	TX	32.74	-97.11

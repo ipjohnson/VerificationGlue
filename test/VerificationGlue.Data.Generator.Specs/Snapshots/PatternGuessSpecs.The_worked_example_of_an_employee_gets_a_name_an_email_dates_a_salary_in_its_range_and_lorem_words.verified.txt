@@ -18,13 +18,17 @@ namespace VerificationGlue.Data.Generated
     }
 
     // Member        Pattern    Reason
-    // Name          full-name  token "name", declaring type "Employee" is a person
-    // Email         email      token "email"
+    // Name          full-name  token "name", declaring type "Employee" is a person, Person shape (Name, Email)
+    // Email         email      token "email", Person shape (Name, Email), from the names at a company domain
     // Manager       plan       type Shop.Employee
     // HiredOn       date       token "on"
-    // TerminatedOn  date       token "on"
+    // TerminatedOn  date       token "on", Range shape (HiredOn, TerminatedOn), at or after HiredOn, mostly null
     // Salary        money      token "salary", inside [Range] 30000 to 400000
     // Status        lorem      no token names a pattern
+    //
+    // Shape   Kind      Rule
+    // Person  inferred  Email is built from Name, at a company domain that each Employee above it shares
+    // Range   inferred  TerminatedOn is at or after HiredOn, and null 8 times in 10
     file sealed class Shop_Employee_Plan : GeneratePlan<global::Shop.Employee>
     {
         public static readonly Shop_Employee_Plan Instance = new();
@@ -46,18 +50,18 @@ namespace VerificationGlue.Data.Generated
 
         public override void Populate(global::Shop.Employee instance, GenerateContext context)
         {
-            instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
-            instance.Email = Values.Email(context.ForMember(Member_Email, instance));
+            instance.Name = Values.Person_FullName(context.ForMember(Member_Name, instance));
+            instance.Email = Values.Person_CompanyEmail(context.ForMember(Member_Email, instance));
             var c0 = context.ForMember(Member_Manager, instance);
-            if (!Values.Seen(c0, typeof(global::Shop.Employee)))
+            if (!Values.SeenAbove(c0, typeof(global::Shop.Employee)))
             {
                 instance.Manager = Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0);
             }
             instance.HiredOn = Values.Past_DateOnly(context.ForMember(Member_HiredOn, instance));
-            var c1 = context.ForMember(Member_TerminatedOn, instance);
-            instance.TerminatedOn = Values.IsNull(c1) ? default(global::System.DateOnly?) : Values.Past_DateOnly(c1);
-            instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 30000m, 250000m, 2);
+            instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 30000m, 250000m, 0);
             instance.Status = Values.Words(context.ForMember(Member_Status, instance), 1, 3);
+            var c1 = context.ForMember(Member_TerminatedOn, instance);
+            instance.TerminatedOn = Values.MostlyNull(c1) ? default(global::System.DateOnly?) : instance.HiredOn is { } start1 ? Values.After_DateOnly(c1, start1) : Values.Past_DateOnly(c1);
         }
     }
 
@@ -65,9 +69,11 @@ namespace VerificationGlue.Data.Generated
     {
         public static bool IsNull(GenerateContext context) => context.Source.Int(0, 9) == 0;
 
-        public static bool Seen(GenerateContext context, global::System.Type type)
+        public static bool MostlyNull(GenerateContext context) => context.Source.Int(0, 9) < 8;
+
+        public static bool SeenAbove(GenerateContext context, global::System.Type type)
         {
-            for (var above = context.Parent; above is not null; above = above.Parent)
+            for (var above = context.Parent?.Parent; above is not null; above = above.Parent)
             {
                 if ((global::System.Nullable.GetUnderlyingType(above.Member.Type) ?? above.Member.Type) == type)
                 {
@@ -78,7 +84,31 @@ namespace VerificationGlue.Data.Generated
             return false;
         }
 
-        public static string Email(GenerateContext context) => English.Email(context.Source);
+        public static global::System.DateOnly After_DateOnly(GenerateContext context, global::System.DateOnly start)
+        {
+            var reference = global::System.DateOnly.FromDateTime(Dates.Reference);
+            var end = start < reference ? reference
+                : global::System.DateOnly.MaxValue.DayNumber - start.DayNumber < 365 ? global::System.DateOnly.MaxValue
+                : start.AddDays(365);
+            return start.AddDays(context.Source.Int(0, end.DayNumber - start.DayNumber));
+        }
+
+        private static string CompanyDomain(GenerateContext context)
+        {
+            var type = context.Member.DeclaringType;
+            var top = context.Parent ?? context;
+            for (var at = context.Parent; at is not null; at = at.Parent)
+            {
+                if (type is not null && type.IsAssignableFrom(global::System.Nullable.GetUnderlyingType(at.Member.Type) ?? at.Member.Type))
+                {
+                    top = at;
+                }
+            }
+
+            return Domains.GetValue(top, static at => English.CompanyDomain(at.Source));
+        }
+
+        private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string> Domains = new();
 
         private static readonly EnglishData English = new();
 
@@ -97,9 +127,24 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static string FullName(GenerateContext context) => English.FullName(context.Source);
-
         public static global::System.DateOnly Past_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime(Dates.Past(context.Source));
+
+        private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
+
+        private static string[] Person(GenerateContext context) =>
+            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+
+        public static string Person_CompanyEmail(GenerateContext context)
+        {
+            var names = Person(context);
+            return English.Email(context.Source, names[0], names[1], CompanyDomain(context));
+        }
+
+        public static string Person_FullName(GenerateContext context)
+        {
+            var names = Person(context);
+            return names[0] + " " + names[1];
+        }
 
         public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
 

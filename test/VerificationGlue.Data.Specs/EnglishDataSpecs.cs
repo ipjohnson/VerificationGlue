@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 
@@ -91,11 +92,16 @@ public class EnglishDataSpecs
     }
 
     [VerifyTest]
-    public void A_real_city_has_its_state_and_a_street_type_its_abbreviation()
+    public void A_real_city_has_its_state_and_coordinates_in_the_United_States_and_a_street_type_its_abbreviation()
     {
-        Assert.Equal(("New York", "NY"), (English.RealCities[0], English.RealCities.Field(0, 1)));
+        Assert.Equal(("New York", "NY", "40.71", "-74.01"), (English.RealCities[0], English.RealCities.Field(0, 1), English.RealCities.Field(0, 2), English.RealCities.Field(0, 3)));
         Assert.Equal(("Street", "St"), (English.StreetTypes[0], English.StreetTypes.Field(0, 1)));
-        Assert.All(Enumerable.Range(0, English.RealCities.Count), i => Assert.Matches("^[A-Z]{2}$", English.RealCities.Field(i, 1)));
+        Assert.All(Enumerable.Range(0, English.RealCities.Count), i =>
+        {
+            Assert.Matches("^[A-Z]{2}$", English.RealCities.Field(i, 1));
+            Assert.InRange(double.Parse(English.RealCities.Field(i, 2), CultureInfo.InvariantCulture), 24.5, 49.4);
+            Assert.InRange(double.Parse(English.RealCities.Field(i, 3), CultureInfo.InvariantCulture), -124.8, -66.9);
+        });
     }
 
     [VerifyTest]
@@ -123,10 +129,24 @@ public class EnglishDataSpecs
     {
         var states = English.UsStates;
 
-        Assert.Equal(("California", "CA"), (states[0], states.Field(0, 1)));
+        Assert.Equal(("California", "CA", "900", "961"), (states[0], states.Field(0, 1), states.Field(0, 2), states.Field(0, 3)));
         Assert.True(states.IsWeighted);
         Assert.Equal(50, Enumerable.Range(0, states.Count).Select(i => states.Field(i, 1)).Distinct().Count());
         Assert.All(Enumerable.Range(0, states.Count), i => Assert.Matches("^[A-Z]{2}$", states.Field(i, 1)));
+    }
+
+    [VerifyTest]
+    public void The_ZIP_prefix_ranges_of_the_states_are_three_digits_and_do_not_overlap()
+    {
+        var states = English.UsStates;
+        var ranges = Enumerable.Range(0, states.Count)
+            .Select(i => (Low: int.Parse(states.Field(i, 2), CultureInfo.InvariantCulture), High: int.Parse(states.Field(i, 3), CultureInfo.InvariantCulture)))
+            .OrderBy(range => range.Low)
+            .ToList();
+
+        Assert.All(Enumerable.Range(0, states.Count), i => Assert.Matches("^[0-9]{3} [0-9]{3}$", states.Field(i, 2) + " " + states.Field(i, 3)));
+        Assert.All(ranges, range => Assert.True(range.Low <= range.High, $"{range.Low} to {range.High}"));
+        Assert.All(ranges.Zip(ranges.Skip(1)), pair => Assert.True(pair.First.High < pair.Second.Low, $"{pair.First} and {pair.Second}"));
     }
 
     [VerifyTest]
@@ -246,7 +266,7 @@ public class EnglishDataSpecs
         "secondary-address-formats" => (English.SecondaryAddressFormats, 6),
         "email-formats" => (English.EmailFormats, 8),
         "email-domains" => (English.EmailDomains, 3),
-        "name-tokens" => (English.NameTokens, 340),
+        "name-tokens" => (English.NameTokens, 347),
         _ => throw new ArgumentOutOfRangeException(nameof(file), file, "No list reads this file."),
     };
 

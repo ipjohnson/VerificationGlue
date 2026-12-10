@@ -39,7 +39,10 @@ public partial class EnglishData
     /// <summary>The second words of a two-word city, such as <c>Falls</c> in <c>Harrison Falls</c>.</summary>
     public virtual Dataset PlaceSecondWords => Lists.PlaceSecondWords;
 
-    /// <summary>Real cities. Field 1 of each entry is the city's state, such as <c>NY</c>.</summary>
+    /// <summary>
+    /// Real cities. Field 1 of each entry is the city's state, such as <c>NY</c>, and fields 2 and 3 the latitude and
+    /// longitude of its centre in degrees, such as <c>40.71</c> and <c>-74.01</c>.
+    /// </summary>
     public virtual Dataset RealCities => Lists.RealCities;
 
     /// <summary>Street types, such as <c>Street</c>. Field 1 of each entry is its abbreviation, such as <c>St</c>.</summary>
@@ -47,7 +50,8 @@ public partial class EnglishData
 
     /// <summary>
     /// The 50 US states, weighted by population. Field 1 of each entry is the state's postal abbreviation, such as
-    /// <c>CA</c>.
+    /// <c>CA</c>, and fields 2 and 3 the lowest and highest first three digits of its ZIP codes, such as <c>900</c>
+    /// and <c>961</c>.
     /// </summary>
     public virtual Dataset UsStates => Lists.UsStates;
 

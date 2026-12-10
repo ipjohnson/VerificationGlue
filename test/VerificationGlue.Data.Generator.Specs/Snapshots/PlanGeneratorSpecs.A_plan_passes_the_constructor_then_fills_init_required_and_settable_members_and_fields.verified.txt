@@ -19,8 +19,11 @@ namespace VerificationGlue.Data.Generated
     }
 
     // Member  Pattern    Reason
-    // Name    full-name  token "name", declaring type "Customer" is a person
-    // Email   email      token "email"
+    // Name    full-name  token "name", declaring type "Customer" is a person, Person shape (Name, Email)
+    // Email   email      token "email", Person shape (Name, Email), from the names
+    //
+    // Shape   Kind      Rule
+    // Person  inferred  Email is built from Name
     file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
     {
         public static readonly Shop_Customer_Plan Instance = new();
@@ -32,7 +35,7 @@ namespace VerificationGlue.Data.Generated
         {
             var value = new global::Shop.Customer()
             {
-                Name = Values.FullName(context.ForMember(Member_Name)),
+                Name = Values.Person_FullName(context.ForMember(Member_Name)),
             };
             Populate(value, context);
             return value;
@@ -41,7 +44,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Customer instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Email, instance);
-            instance.Email = Values.IsNull(c0) ? default(string?) : Values.Email(c0);
+            instance.Email = Values.IsNull(c0) ? default(string?) : Values.Person_Email(c0);
         }
     }
 
@@ -100,8 +103,6 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DateTime DateTime(GenerateContext context) => context.Source.DateTime(global::System.DateTime.MinValue, global::System.DateTime.MaxValue);
 
-        public static string Email(GenerateContext context) => English.Email(context.Source);
-
         private static readonly EnglishData English = new();
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
@@ -119,9 +120,24 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static string FullName(GenerateContext context) => English.FullName(context.Source);
-
         public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+
+        private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
+
+        private static string[] Person(GenerateContext context) =>
+            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+
+        public static string Person_Email(GenerateContext context)
+        {
+            var names = Person(context);
+            return English.Email(context.Source, names[0], names[1]);
+        }
+
+        public static string Person_FullName(GenerateContext context)
+        {
+            var names = Person(context);
+            return names[0] + " " + names[1];
+        }
 
         public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
 

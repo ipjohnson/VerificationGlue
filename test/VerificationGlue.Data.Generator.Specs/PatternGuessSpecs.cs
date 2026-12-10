@@ -502,6 +502,144 @@ public class PatternGuessSpecs
         Assert.Empty(harness.OutputCompilationDiagnostics());
     }
 
+    [VerifyTest]
+    public void The_shape_of_a_type_and_the_path_from_the_root_change_the_draws_and_add_inferred_rules()
+    {
+        var (harness, run) = Run("""
+            namespace Shop
+            {
+                public sealed class Person
+                {
+                    public string FirstName { get; set; } = "";
+                    public string LastName { get; set; } = "";
+                    public string FullName { get; set; } = "";
+                    public string Email { get; set; } = "";
+                    public string Username { get; set; } = "";
+                    public DateOnly DateOfBirth { get; set; }
+                }
+
+                public sealed record Signer(string Name, string Email);
+
+                public sealed class ShipTo
+                {
+                    public string Street { get; set; } = "";
+                    public string City { get; set; } = "";
+                    public string State { get; set; } = "";
+                    public int Zip { get; set; }
+                    public string Country { get; set; } = "";
+                    public double Latitude { get; set; }
+                    public double Longitude { get; set; }
+                }
+
+                public sealed class Point
+                {
+                    public decimal Lat { get; set; }
+                    public decimal Lng { get; set; }
+                }
+
+                public sealed class Charge
+                {
+                    public decimal Amount { get; set; }
+                    public string Currency { get; set; } = "";
+                }
+
+                public sealed class Booking
+                {
+                    public DateOnly CheckIn { get; set; }
+                    public DateOnly CheckOut { get; set; }
+                    public DateTime? EndsAt { get; set; }
+                    public DateTime StartsAt { get; set; }
+                    public int MinGuests { get; set; }
+                    public int MaxGuests { get; set; }
+                }
+
+                public sealed record Window(TimeOnly From, TimeOnly To);
+
+                public sealed class Document
+                {
+                    public DateTimeOffset CreatedAt { get; set; }
+                    public DateTimeOffset UpdatedAt { get; set; }
+                    public DateTimeOffset? DeletedAt { get; set; }
+                }
+
+                public sealed class Account
+                {
+                    public string Password { get; set; } = "";
+                    public string ConfirmPassword { get; set; } = "";
+                }
+
+                public sealed class Cart
+                {
+                    public int ItemCount { get; set; }
+                    public List<string> Items { get; set; } = [];
+                }
+
+                public sealed class Category
+                {
+                    public int Id { get; set; }
+                    public int? ParentId { get; set; }
+                    public Category? Parent { get; set; }
+                }
+
+                public sealed class Folder
+                {
+                    public long Id { get; set; }
+                    public long? ParentId { get; set; }
+                }
+
+                public sealed class Invoice
+                {
+                    public decimal Total { get; set; }
+                    public List<InvoiceLine> Lines { get; set; } = [];
+                }
+
+                public sealed class InvoiceLine
+                {
+                    public decimal Price { get; set; }
+                    public int Quantity { get; set; }
+                }
+
+                public sealed class Hidden(string password)
+                {
+                    public string ConfirmPassword { get; set; } = password;
+                }
+
+                public sealed class Shift
+                {
+                    public decimal Rate { get; set; }
+                }
+
+                public sealed class Everything
+                {
+                    public Person Person { get; set; } = null!;
+                    public Signer Signer { get; set; } = null!;
+                    public ShipTo ShippingAddress { get; set; } = null!;
+                    public ShipTo BillingAddress { get; set; } = null!;
+                    public Point Point { get; set; } = null!;
+                    public Charge Charge { get; set; } = null!;
+                    public Booking Booking { get; set; } = null!;
+                    public Window Window { get; set; } = null!;
+                    public Document Document { get; set; } = null!;
+                    public Account Account { get; set; } = null!;
+                    public Cart Cart { get; set; } = null!;
+                    public Category Category { get; set; } = null!;
+                    public Folder Folder { get; set; } = null!;
+                    public Invoice Invoice { get; set; } = null!;
+                    public Hidden Hidden { get; set; } = null!;
+                    public Shift Shift { get; set; } = null!;
+                }
+
+                public static class Calls
+                {
+                    public static Everything Make() => Generate.A<Everything>();
+                }
+            }
+            """);
+
+        Snapshot.Match(typeof(PatternGuessSpecs), nameof(The_shape_of_a_type_and_the_path_from_the_root_change_the_draws_and_add_inferred_rules), Guesses(run));
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
     /// <summary>The table above each plan and each line that fills a member, from the generated file.</summary>
     private static string Guesses(GeneratorDriverRunResult run)
     {

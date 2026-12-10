@@ -15,8 +15,8 @@
 // Year           year         token "year"
 // Age            age          token "age"
 // Hour           hour         token "hour"
-// Latitude       latitude     token "latitude"
-// Longitude      longitude    token "longitude"
+// Latitude       latitude     token "latitude", Geographic point shape (Latitude, Longitude)
+// Longitude      longitude    token "longitude", Geographic point shape (Latitude, Longitude)
 // Price          money        token "price"
 // Salary         money        token "salary"
 // Quantity       quantity     token "quantity", inside [Range] 1 to 10
@@ -28,6 +28,8 @@
 // Index          index        token "index", inside [Range] 0.5 to 3.5
 // Width          plain        no token names a pattern
 // Grade          plain        no token names a pattern
+// Shape             Kind      Rule
+// Geographic point  inferred  Latitude is from -90 to 90 and Longitude from -180 to 180
 file sealed class Shop_Listing_Plan : GeneratePlan<global::Shop.Listing>
 instance.Zip = Values.Int_Int32(context.ForMember(Member_Zip, instance), 10000, 99999);
 instance.Rating = Values.Int_Int32(context.ForMember(Member_Rating, instance), 1, 5);
@@ -47,7 +49,7 @@ instance.Hour = Values.Int_Byte(context.ForMember(Member_Hour, instance), 0, 23)
 instance.Latitude = Values.Real_Double(context.ForMember(Member_Latitude, instance), -90, 90, 6);
 instance.Longitude = Values.Real_Decimal(context.ForMember(Member_Longitude, instance), -180m, 180m, 6);
 instance.Price = Values.DecimalText(context.ForMember(Member_Price, instance), 1m, 1000m, 2);
-instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 20000m, 250000m, 2);
+instance.Salary = Values.Real_Decimal(context.ForMember(Member_Salary, instance), 20000m, 250000m, 0);
 instance.Quantity = Values.Int_Int32(context.ForMember(Member_Quantity, instance), 1, 10);
 instance.Factor = Values.Real_Double(context.ForMember(Member_Factor, instance), 0.5, 2.5, 2);
 instance.ModelYear = Values.Int_Int32(context.ForMember(Member_ModelYear, instance), 2020, 2030);

@@ -1,17 +1,17 @@
 // Member                Pattern            Reason
 // ShippingAddressLine1  street             tokens "address", "line" and "1"
 // ShippingAddressLine2  secondary-address  tokens "address", "line" and "2"
-// first_name            first-name         token "firstname"
-// LAST_NAME             last-name          token "lastname"
-// GivenName             first-name         tokens "given" and "name"
-// FamilyName            last-name          tokens "family" and "name"
-// DisplayName           full-name          tokens "display" and "name"
-// UserName              username           token "username"
-// EMail                 email              token "email"
-// EmailAddress          email              tokens "email" and "address"
+// first_name            first-name         token "firstname", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth)
+// LAST_NAME             last-name          token "lastname", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth)
+// GivenName             first-name         tokens "given" and "name", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth)
+// FamilyName            last-name          tokens "family" and "name", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth)
+// DisplayName           full-name          tokens "display" and "name", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth), first_name LAST_NAME
+// UserName              username           token "username", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth), from the names
+// EMail                 email              token "email", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth), from the names at a company domain
+// EmailAddress          email              tokens "email" and "address", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth), from the names at a company domain
 // IPAddress             ip-address         tokens "ip" and "address"
 // MacAddress            mac-address        tokens "mac" and "address"
-// PhoneNumber           phone              tokens "phone" and "number"
+// PhoneNumber           phone              tokens "phone" and "number", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth)
 // PostalCode            postal-code        tokens "postal" and "code"
 // ZipCode               postal-code        token "zipcode" for "zip"
 // CountryCode           country-code       tokens "country" and "code"
@@ -22,21 +22,27 @@
 // ImageUrl              image-url          tokens "image" and "url"
 // TimeZone              time-zone          token "timezone"
 // UserAgent             user-agent         token "useragent"
-// DateOfBirth           birth-date         token "birth"
+// DateOfBirth           birth-date         token "birth", Person shape (first_name, LAST_NAME, GivenName, FamilyName, DisplayName, UserName, EMail, EmailAddress, PhoneNumber, DateOfBirth), age by the path
 // ExpiryDate            future-date        tokens "expiry" for "expires" and "date"
 // Emails                email              each item, token "emails" for "email"
 // Categories            category           each item, token "categories" for "category"
+// Shape   Kind      Rule
+// Person  inferred  DisplayName is first_name LAST_NAME
+// Person  inferred  UserName is built from first_name and LAST_NAME
+// Person  inferred  EMail is built from first_name and LAST_NAME, at a company domain that each Signup above it shares
+// Person  inferred  EmailAddress is built from first_name and LAST_NAME, at a company domain that each Signup above it shares
+// Path    inferred  The age of DateOfBirth is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise
 file sealed class Shop_Signup_Plan : GeneratePlan<global::Shop.Signup>
 instance.ShippingAddressLine1 = Values.Street(context.ForMember(Member_ShippingAddressLine1, instance));
 instance.ShippingAddressLine2 = Values.SecondaryAddress(context.ForMember(Member_ShippingAddressLine2, instance));
-instance.first_name = Values.FirstName(context.ForMember(Member_first_name, instance));
-instance.LAST_NAME = Values.LastName(context.ForMember(Member_LAST_NAME, instance));
-instance.GivenName = Values.FirstName(context.ForMember(Member_GivenName, instance));
-instance.FamilyName = Values.LastName(context.ForMember(Member_FamilyName, instance));
-instance.DisplayName = Values.FullName(context.ForMember(Member_DisplayName, instance));
-instance.UserName = Values.Username(context.ForMember(Member_UserName, instance));
-instance.EMail = Values.Email(context.ForMember(Member_EMail, instance));
-instance.EmailAddress = Values.Email(context.ForMember(Member_EmailAddress, instance));
+instance.first_name = Values.Person_FirstName(context.ForMember(Member_first_name, instance));
+instance.LAST_NAME = Values.Person_LastName(context.ForMember(Member_LAST_NAME, instance));
+instance.GivenName = Values.Person_FirstName(context.ForMember(Member_GivenName, instance));
+instance.FamilyName = Values.Person_LastName(context.ForMember(Member_FamilyName, instance));
+instance.DisplayName = Values.Person_FullName(context.ForMember(Member_DisplayName, instance));
+instance.UserName = Values.Person_Username(context.ForMember(Member_UserName, instance));
+instance.EMail = Values.Person_CompanyEmail(context.ForMember(Member_EMail, instance));
+instance.EmailAddress = Values.Person_CompanyEmail(context.ForMember(Member_EmailAddress, instance));
 instance.IPAddress = Values.IpAddress(context.ForMember(Member_IPAddress, instance));
 instance.MacAddress = Values.MacAddress(context.ForMember(Member_MacAddress, instance));
 instance.PhoneNumber = Values.Phone(context.ForMember(Member_PhoneNumber, instance));

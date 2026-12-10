@@ -1,9 +1,9 @@
 // Member       Pattern      Reason
-// Contact      email        attribute [EmailAddress]
-// Reach        phone        attribute [Phone]
+// Contact      email        attribute [EmailAddress], Person shape (Contact, Reach, Phone, Nickname, Name), from the names
+// Reach        phone        attribute [Phone], Person shape (Contact, Reach, Phone, Nickname, Name)
 // Site         url          attribute [Url]
 // Pan          card-number  attribute [CreditCard]
-// Phone        email        attribute [EmailAddress]
+// Phone        email        attribute [EmailAddress], Person shape (Contact, Reach, Phone, Nickname, Name), from the names
 // Status       lorem        no token names a pattern
 // Motto        lorem        no token names a pattern, length 1 to 8
 // Slogan       lorem        no token names a pattern, length 30 to 40
@@ -11,15 +11,19 @@
 // Flag         lorem        token "flag" does not fit string, length 1 to 3
 // Initial      lorem        no token names a pattern, length 2 to 4
 // Description  description  token "description"
-// Nickname     username     token "nickname"
-// Name         lorem        token "name" scores 30, below 40
+// Nickname     username     token "nickname", Person shape (Contact, Reach, Phone, Nickname, Name), from the names
+// Name         full-name    token "name", Person shape (Contact, Reach, Phone, Nickname, Name)
 // Prices       money        each item, token "prices" for "price"
+// Shape   Kind      Rule
+// Person  inferred  Contact is built from Name
+// Person  inferred  Phone is built from Name
+// Person  inferred  Nickname is built from Name
 file sealed class Shop_Profile_Plan : GeneratePlan<global::Shop.Profile>
-instance.Contact = Values.Email(context.ForMember(Member_Contact, instance));
+instance.Contact = Values.Person_Email(context.ForMember(Member_Contact, instance));
 instance.Reach = Values.Phone(context.ForMember(Member_Reach, instance));
 instance.Site = Values.Url(context.ForMember(Member_Site, instance));
 instance.Pan = Values.CardNumber(context.ForMember(Member_Pan, instance));
-instance.Phone = Values.Email(context.ForMember(Member_Phone, instance));
+instance.Phone = Values.Person_Email(context.ForMember(Member_Phone, instance));
 instance.Status = Values.Words(context.ForMember(Member_Status, instance), 1, 3);
 instance.Motto = Values.Words(context.ForMember(Member_Motto, instance), 1, 3, 1, 8);
 instance.Slogan = Values.Words(context.ForMember(Member_Slogan, instance), 1, 3, 30, 40);
@@ -27,6 +31,6 @@ instance.Remark = Values.Words(context.ForMember(Member_Remark, instance), 1, 3,
 instance.Flag = Values.Words(context.ForMember(Member_Flag, instance), 1, 3, 1, 3);
 instance.Initial = Values.Words(context.ForMember(Member_Initial, instance), 1, 3, 2, 4);
 instance.Description = Values.Sentences(context.ForMember(Member_Description, instance), 1, 3, 1, 20);
-instance.Nickname = Values.IsNull(c0) ? default(string?) : Values.Username(c0);
-instance.Name = Values.Words(context.ForMember(Member_Name, instance), 1, 3);
+instance.Nickname = Values.IsNull(c0) ? default(string?) : Values.Person_Username(c0);
+instance.Name = Values.Person_FullName(context.ForMember(Member_Name, instance));
 instance.Prices = Values.Dictionary<string, decimal>(context.ForMember(Member_Prices, instance), Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Real_Decimal(e1, 1m, 1000m, 2));

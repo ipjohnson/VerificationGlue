@@ -163,6 +163,102 @@ public partial class EnglishData
     }
 
     /// <summary>
+    /// An email built from <paramref name="first"/> and <paramref name="last"/> as the overload without a domain
+    /// builds it, at <paramref name="domain"/>, such as <c>ava.harrison@smith.example.com</c>.
+    /// </summary>
+    public virtual string Email(GenerateSource source, string first, string last, string domain)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(last);
+        ArgumentNullException.ThrowIfNull(domain);
+        return FillFormat(EmailFormats.Pick(source), source, part => part == "domain" ? domain : NamePart(part, first, last));
+    }
+
+    /// <summary>
+    /// The domain of one company's emails: a drawn last name in lower case under one of <see cref="EmailDomains"/>,
+    /// such as <c>smith.example.com</c>, so it stays under a domain reserved for examples.
+    /// </summary>
+    public virtual string CompanyDomain(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var name = LastNames.Pick(source);
+        return LocalName(name) + "." + EmailDomains.Pick(source);
+    }
+
+    /// <summary>
+    /// An address in the United States, the first of <see cref="Countries"/>, whose parts agree. The city is drawn
+    /// first, as <see cref="City"/> draws it. When it is one of <see cref="RealCities"/> and its state is in
+    /// <see cref="UsStates"/>, the state is that city's, and otherwise the state is drawn. The street is drawn next,
+    /// then the first three digits of the postal code from the state's range and the last two. The point is within
+    /// 0.02 degrees of the city when it is real, and otherwise of a drawn real city of the state, or of the country
+    /// when the state has none.
+    /// </summary>
+    public virtual PostalAddress Address(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var city = City(source);
+        var real = IndexOf(RealCities, 0, city);
+        var state = real >= 0 ? IndexOf(UsStates, 1, RealCities.Field(real, 1)) : -1;
+        if (state < 0)
+        {
+            real = -1;
+            state = UsStates.PickIndex(source);
+        }
+
+        var street = Street(source);
+        var prefix = source.Int(Whole(UsStates.Field(state, 2)), Whole(UsStates.Field(state, 3)));
+        var postalCode = prefix.ToString("D3", CultureInfo.InvariantCulture) + source.Int(0, 99).ToString("D2", CultureInfo.InvariantCulture);
+
+        var near = real;
+        if (near < 0)
+        {
+            var code = UsStates.Field(state, 1);
+            var inState = 0;
+            for (var i = 0; i < RealCities.Count; i++)
+            {
+                inState += RealCities.Field(i, 1) == code ? 1 : 0;
+            }
+
+            near = inState == 0 ? RealCities.PickIndex(source) : NthOf(RealCities, 1, code, source.Int(0, inState - 1));
+        }
+
+        var latitude = Math.Round(Real(RealCities.Field(near, 2)) + source.Double(-0.02, 0.02), 6);
+        var longitude = Math.Round(Real(RealCities.Field(near, 3)) + source.Double(-0.02, 0.02), 6);
+        return new PostalAddress(street, city, UsStates[state], UsStates.Field(state, 1), postalCode, Countries[0], Countries.Field(0, 1), latitude, longitude);
+    }
+
+    private static int IndexOf(Dataset list, int field, string value)
+    {
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list.Field(i, field) == value)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int NthOf(Dataset list, int field, string value, int n)
+    {
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list.Field(i, field) == value && n-- == 0)
+            {
+                return i;
+            }
+        }
+
+        throw new InvalidOperationException($"The list has no entry {n} whose field {field} is '{value}'.");
+    }
+
+    private static int Whole(string text) => int.Parse(text, NumberStyles.None, CultureInfo.InvariantCulture);
+
+    private static double Real(string text) => double.Parse(text, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    /// <summary>
     /// A phone number from one of <see cref="PhoneFormats"/>, such as <c>(614) 555-0148</c>, in the range 555-0100
     /// to 555-0199 that North American numbering reserves for fiction. The format is drawn first, then each digit.
     /// </summary>
