@@ -28,8 +28,8 @@ namespace VerificationGlue.Data.Generated
     // Children  plan     each item, type Shop.Category
     // ByName    plan     each item, type Shop.Category
     //
-    // Shape  Kind      Rule
-    // Tree   inferred  Parent is a Category made once above the value, so it exists and there is no loop
+    // From  Kind      Rule
+    // Tree  inferred  Parent is a Category made once above the value, so it exists and there is no loop
     file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
     {
         public static readonly Shop_Category_Plan Instance = new();

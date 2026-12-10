@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace VerificationGlue.Data.Generator;
 
@@ -176,8 +178,11 @@ internal static partial class PatternValues
         ["folder"] = ("Words", 1, 1),
     };
 
-    /// <summary>The <c>Values</c> method and arguments that draw <paramref name="candidate"/> for <paramref name="plain"/>, or null when it does not fit.</summary>
-    public static (string Method, string Arguments)? Use(Candidate candidate, string plain, (int Min, int Max)? length, (decimal Min, decimal Max)? bounds)
+    /// <summary>
+    /// The <c>Values</c> method and arguments that draw <paramref name="candidate"/> for <paramref name="plain"/>, or
+    /// null when it does not fit. A number with <paramref name="multiple"/> is a multiple of it inside its range.
+    /// </summary>
+    public static (string Method, string Arguments)? Use(Candidate candidate, string plain, (int Min, int Max)? length, (decimal Min, decimal Max)? bounds, decimal? multiple = null, IReadOnlyList<string>? extensions = null)
     {
         var pattern = candidate.Pattern;
         switch (plain)
@@ -212,6 +217,17 @@ internal static partial class PatternValues
 
         if (plain == "String")
         {
+            if (pattern == "base64")
+            {
+                var fit = length ?? (1, int.MaxValue);
+                return ("Base64", $", {fit.Min.ToString(CultureInfo.InvariantCulture)}, {fit.Max.ToString(CultureInfo.InvariantCulture)}");
+            }
+
+            if (pattern == "file-extensions" && extensions is { Count: > 0 })
+            {
+                return ("FileNameOf", string.Concat(extensions.Select(extension => ", " + SymbolDisplay.FormatLiteral(extension, quote: true))));
+            }
+
             if (s_strings.TryGetValue(pattern, out var method))
             {
                 return method;
@@ -268,11 +284,18 @@ internal static partial class PatternValues
             var (low, high) = Bounds(plain);
             var min = Math.Max(Math.Ceiling(r.Item1), low);
             var max = Math.Min(Math.Floor(r.Item2), high);
-            return min > max ? null : ("Int_" + plain, $", {Whole(min)}, {Whole(max)}");
+            return min > max ? null
+                : multiple is { } divisor ? Multiple(plain, (min, max), divisor)
+                : ("Int_" + plain, $", {Whole(min)}, {Whole(max)}");
         }
 
         if (s_reals.Contains(plain))
         {
+            if (multiple is { } divisor)
+            {
+                return Multiple(plain, (r.Item1, r.Item2), divisor);
+            }
+
             var scale = Math.Min(r.Item3, plain == "Decimal" ? 28 : 15).ToString(CultureInfo.InvariantCulture);
             return plain == "Decimal"
                 ? ("Real_Decimal", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {scale}")
@@ -304,6 +327,36 @@ internal static partial class PatternValues
         }
 
         return s_reals.Contains(plain) && own.Target == "Real_" + plain ? ("AtLeast_" + plain, own.Arguments) : null;
+    }
+
+    /// <summary>
+    /// The <c>Values</c> method and arguments that draw a multiple of <paramref name="divisor"/> inside
+    /// <paramref name="range"/>, or inside the range of a whole type or a million either side of zero for a real one.
+    /// Null when no multiple is inside, or a whole type has a divisor that is not whole.
+    /// </summary>
+    public static (string Method, string Arguments)? Multiple(string plain, (decimal Min, decimal Max)? range, decimal divisor)
+    {
+        var whole = s_integers.Contains(plain);
+        if (!whole && !s_reals.Contains(plain) || divisor <= 0 || whole && divisor != Math.Floor(divisor))
+        {
+            return null;
+        }
+
+        var (low, high) = range ?? (whole ? Bounds(plain) : (-1_000_000m, 1_000_000m));
+        if (whole)
+        {
+            var (least, most) = Bounds(plain);
+            (low, high) = (Math.Max(low, least), Math.Min(high, most));
+        }
+
+        var first = Math.Ceiling(low / divisor);
+        var last = Math.Floor(high / divisor);
+        if (first > last || first < long.MinValue || last > long.MaxValue)
+        {
+            return null;
+        }
+
+        return ("MultipleOf_" + plain, $", {Whole(first)}L, {Whole(last)}L, {Decimal(divisor)}");
     }
 
     /// <summary>True when <paramref name="pattern"/> is a number, so <c>[Range]</c> narrows it.</summary>
@@ -400,6 +453,11 @@ internal static partial class PatternValues
                 "}";
         }
 
+        if (name.StartsWith("MultipleOf_", StringComparison.Ordinal) && (TypeOf(name.Substring(11)) ?? RealOf(name.Substring(11))) is { } number)
+        {
+            return $"public static {number} {name}(GenerateContext context, long first, long last, decimal divisor) => ({number})({Source}.Long(first, last) * divisor);";
+        }
+
         if (name.StartsWith("Address_Zip_", StringComparison.Ordinal) && TypeOf(name.Substring(12)) is { } zip)
         {
             return $"public static {zip} {name}(GenerateContext context) => {zip}.Parse(Place(context).PostalCode, {Invariant});";
@@ -407,6 +465,14 @@ internal static partial class PatternValues
 
         return s_declarations.TryGetValue(name, out var declaration) ? declaration.Text : null;
     }
+
+    private static string? RealOf(string plain) => plain switch
+    {
+        "Single" => "float",
+        "Double" => "double",
+        "Decimal" => "decimal",
+        _ => null,
+    };
 
     private static string? TypeOf(string plain) => plain switch
     {
@@ -626,6 +692,45 @@ internal static partial class PatternValues
         }
 
         Shapes(Add);
+
+        Add("Between_DateTime", $"public static global::System.DateTime Between_DateTime(GenerateContext context, long min, long max) => new({Source}.Long(min, max));");
+        Add("Between_DateTimeOffset", $"public static global::System.DateTimeOffset Between_DateTimeOffset(GenerateContext context, long min, long max) => new({Source}.Long(min, max), global::System.TimeSpan.Zero);");
+        Add("Between_DateOnly", $"public static global::System.DateOnly Between_DateOnly(GenerateContext context, long min, long max) => global::System.DateOnly.FromDateTime(new global::System.DateTime({Source}.Long(min, max)));");
+        Add("Between_TimeOnly", $"public static global::System.TimeOnly Between_TimeOnly(GenerateContext context, long min, long max) => new({Source}.Long(min, max));");
+        Add("Between_TimeSpan", $"public static global::System.TimeSpan Between_TimeSpan(GenerateContext context, long min, long max) => new({Source}.Long(min, max));");
+        Add(
+            "Base64",
+            "public static string Base64(GenerateContext context, int minLength, int maxLength)\n" +
+            "{\n" +
+            "    if (maxLength < 4)\n" +
+            "    {\n" +
+            "        return \"\";\n" +
+            "    }\n\n" +
+            "    var low = global::System.Math.Max(1, (minLength + 3) / 4);\n" +
+            "    var high = global::System.Math.Max(low, global::System.Math.Min(maxLength / 4, low + 8));\n" +
+            $"    var bytes = new byte[{Source}.Int(low, high) * 3];\n" +
+            "    for (var i = 0; i < bytes.Length; i++)\n" +
+            "    {\n" +
+            $"        bytes[i] = (byte){Source}.Int(0, 255);\n" +
+            "    }\n\n" +
+            "    return global::System.Convert.ToBase64String(bytes);\n" +
+            "}");
+        Add(
+            "FileNameOf",
+            $"public static string FileNameOf(GenerateContext context, params string[] extensions) => English.LoremWords.Pick({Source}) + \".\" + {Source}.Pick(extensions);",
+            "English");
+        Add(
+            "Fitted",
+            "public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)\n" +
+            "{\n" +
+            "    var text = make(context);\n" +
+            "    for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)\n" +
+            "    {\n" +
+            "        text = make(context);\n" +
+            "    }\n\n" +
+            "    return Fit(context, text, minLength, maxLength);\n" +
+            "}",
+            "Fit");
 
         Add("TimeOfDay_TimeOnly", $"public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
         Add("TimeOfDay_TimeSpan", $"public static global::System.TimeSpan TimeOfDay_TimeSpan(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");

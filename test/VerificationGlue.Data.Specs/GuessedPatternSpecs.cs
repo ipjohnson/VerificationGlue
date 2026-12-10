@@ -16,6 +16,15 @@ namespace VerificationGlue.Data.Specs.Guessing
         public string Status { get; set; } = "";
     }
 
+    public static class Payroll
+    {
+        public static bool IsPaid(Employee employee) => employee.Status switch
+        {
+            "Active" or "OnLeave" => true,
+            _ => false,
+        };
+    }
+
     public sealed class Signup
     {
         public string FirstName { get; set; } = "";
@@ -87,7 +96,7 @@ namespace VerificationGlue.Data.Specs
 
                 Assert.InRange(employee.Salary, 30_000m, 250_000m);
                 Assert.Equal(decimal.Truncate(employee.Salary), employee.Salary);
-                Assert.Matches("^[a-z]+( [a-z]+){0,2}$", employee.Status);
+                Assert.Contains(employee.Status, new[] { "Active", "OnLeave" });
                 if (employee.Manager is { } manager)
                 {
                     Assert.Equal(Domain(employee.Email), Domain(manager.Email));

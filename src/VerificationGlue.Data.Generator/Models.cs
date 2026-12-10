@@ -90,6 +90,9 @@ internal enum Fill
 
     /// <summary>A collection of <see cref="ValueShape.Collection"/> with 1 to 5 items.</summary>
     Collection,
+
+    /// <summary>One of <see cref="ValueShape.Choices"/>, which a declared rule or the code of the compilation lists.</summary>
+    OneOf,
 }
 
 /// <summary>The collection a plan makes for a member of a collection type.</summary>
@@ -119,6 +122,10 @@ internal enum CollectionKind
 /// <param name="Arguments">The arguments after the context of the <c>Values</c> method of <see cref="Fill.Plain"/>, each after a comma.</param>
 /// <param name="Pattern">The pattern of <see cref="Fill.Plain"/>, such as <c>email</c>, <c>lorem</c> or <c>plain</c>.</param>
 /// <param name="Reason">Why guessing picked <see cref="Pattern"/>, such as <c>token "email"</c>.</param>
+/// <param name="Choices">The values of <see cref="Fill.OneOf"/>, each as a C# expression of the type.</param>
+/// <param name="Denied">The values a declared rule denies, each as a C# expression of the type. The plan draws again when it makes one.</param>
+/// <param name="Fit">The length a declared rule gives a string whose draw does not fit it by itself. The plan draws again, then cuts or pads.</param>
+/// <param name="Unique">True when a declared rule says no item of a list or an array appears twice.</param>
 internal sealed record ValueShape(
     Fill Fill,
     string TypeName,
@@ -133,7 +140,11 @@ internal sealed record ValueShape(
     int MaxCount = 5,
     string Arguments = "",
     string Pattern = "",
-    string Reason = "")
+    string Reason = "",
+    EquatableArray<string> Choices = default,
+    EquatableArray<string> Denied = default,
+    (int Min, int Max)? Fit = null,
+    bool Unique = false)
 {
     /// <summary>The keys of the generated plans this value is made from, its items' included.</summary>
     public IEnumerable<string> Plans()
@@ -198,15 +209,30 @@ internal sealed record Relation(
     string TypeName = "");
 
 /// <summary>
-/// A rule that guessing inferred from the shape of a type or the path from the root, such as <c>End</c> at or after
-/// <c>Start</c>. A rule the user declares comes from an attribute, a validator or a mapping, and
-/// <c>Validity.Invalid</c> breaks an inferred rule only when asked.
+/// A rule that a plan keeps. A declared rule comes from what the user wrote: a validation attribute, a rule of a
+/// ValidationModules rules class, or a JSON contract. An inferred rule comes from guessing, from the shape of a type or
+/// the path from the root, such as <c>End</c> at or after <c>Start</c>. <c>Validity.Invalid</c> breaks a declared
+/// rule, and an inferred rule only when asked.
 /// </summary>
-/// <param name="Shape">The shape or the path that gives the rule, such as <c>Range</c>.</param>
-/// <param name="Text">The rule, such as <c>TerminatedOn is at or after HiredOn</c>.</param>
+/// <param name="Rule">The name of the rule, such as <c>Range</c> or <c>Required</c>, or <c>Inferred</c> for an inferred rule.</param>
+/// <param name="From">What gives the rule: an attribute such as <c>[Range]</c>, a rules class such as <c>BookingRules.Range</c>, or the shape or path of an inferred rule, such as <c>Range</c>.</param>
+/// <param name="Text">The rule, such as <c>Quantity is 1 to 10</c> or <c>TerminatedOn is at or after HiredOn</c>.</param>
 /// <param name="Members">The members the rule names. A rule whose member the plan does not fill is not written.</param>
-/// <param name="Inferred">True for a rule that guessing inferred. Every rule a plan holds now is inferred.</param>
-internal sealed record PlanRule(string Shape, string Text, EquatableArray<string> Members, bool Inferred = true);
+/// <param name="Inferred">True for a rule that guessing inferred, false for a declared rule.</param>
+/// <param name="Arguments">The values of a declared rule as the invariant culture writes them, such as the bounds of a range.</param>
+internal sealed record PlanRule(
+    string Rule,
+    string From,
+    string Text,
+    EquatableArray<string> Members,
+    bool Inferred,
+    EquatableArray<string> Arguments = default)
+{
+    public const string InferredRule = "Inferred";
+
+    public static PlanRule Declared(string rule, string from, string text, string member, params string[] arguments) =>
+        new(rule, from, text, new[] { member }.ToEquatable(), Inferred: false, arguments.ToEquatable());
+}
 
 /// <summary>A constructor parameter, property or field that a plan fills.</summary>
 /// <param name="Needed">True when the plan must pass a value: a constructor parameter, or a <c>required</c> member the constructor does not set.</param>
@@ -216,6 +242,7 @@ internal sealed record PlanRule(string Shape, string Text, EquatableArray<string
 /// <param name="BackReference">True when the member's type is another type that reaches the type that holds it, so the member points at the nearest value of that type above it.</param>
 /// <param name="Relation">How the plan makes the value from another member's value, or null.</param>
 /// <param name="MostlyNull">True when a nullable value is null 8 times in 10, as the end of a range is, rather than 1 in 10.</param>
+/// <param name="NotNull">True when a declared rule, such as <c>[Required]</c> or <c>[JsonRequired]</c>, says a nullable member is never null.</param>
 internal sealed record PlanMember(
     string Name,
     MemberKind Kind,
@@ -228,7 +255,8 @@ internal sealed record PlanMember(
     EquatableArray<string> Stops = default,
     bool BackReference = false,
     Relation? Relation = null,
-    bool MostlyNull = false);
+    bool MostlyNull = false,
+    bool NotNull = false);
 
 /// <summary>
 /// A member whose type no plan, generator or pattern makes, so the plan leaves it as the constructor set it, passes
@@ -262,7 +290,7 @@ internal enum PlanKind
 /// <param name="ClassName">The name of the plan class, given when the plans of a compilation are merged.</param>
 /// <param name="Gaps">The members of an object plan that no plan, generator or pattern makes.</param>
 /// <param name="HasConstructor">False for an object plan of a type with no constructor the compilation can call.</param>
-/// <param name="Rules">The rules that guessing inferred for the members of an object plan.</param>
+/// <param name="Rules">The rules of the members of an object plan: the declared rules in the order of the members, then the rules that guessing inferred.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,

@@ -157,6 +157,15 @@ internal sealed class PlanEmitter
             {
                 _text.Append("        private static readonly GenerateMember ").Append(field).Append(" = ").Append(descriptor).Append(";\n");
             }
+
+            foreach (var (suffix, listed) in new[] { ("_Choices", member.Value.Choices), ("_Denied", member.Value.Denied) })
+            {
+                if (listed.Count > 0)
+                {
+                    _text.Append("        private static readonly ").Append(Element(member.Value)).Append("[] ").Append(Field(member)).Append(suffix)
+                        .Append(" = { ").Append(string.Join(", ", listed)).Append(" };\n");
+                }
+            }
         }
 
         _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context)\n        {\n");
@@ -299,7 +308,7 @@ internal sealed class PlanEmitter
 
         var relation = source is null ? null : member.Relation;
         var context = $"context.ForMember({Field(member)}{instance})";
-        var mayBeNull = shape.IsNullable && !member.IsRequired && relation is null or { Kind: RelationKind.AtOrAfter };
+        var mayBeNull = shape.IsNullable && !member.IsRequired && !member.NotNull && relation is null or { Kind: RelationKind.AtOrAfter };
         if (!mayBeNull && member.Stops.Count == 0 && !member.BackReference && relation is null)
         {
             return Make(shape, context, Field(member), 1);
@@ -411,8 +420,26 @@ internal sealed class PlanEmitter
     /// </summary>
     private string Make(ValueShape shape, string context, string field, int depth)
     {
+        var depthText = depth.ToString(CultureInfo.InvariantCulture);
+        if (shape.Denied.Count > 0)
+        {
+            _helpers.Add("Except");
+            var again = "d" + depthText;
+            return $"Values.Except({context}, static {again} => {Make(shape with { Denied = EquatableArray<string>.Empty }, again, field, depth + 1)}, {field}_Denied)";
+        }
+
+        if (shape is { Fit: { } fit, Fill: Fill.Plain })
+        {
+            _plain.Add("Fitted");
+            var fitted = "f" + depthText;
+            return $"Values.Fitted({context}, static {fitted} => {Make(shape with { Fit = null }, fitted, field, depth + 1)}, " +
+                $"{fit.Min.ToString(CultureInfo.InvariantCulture)}, {fit.Max.ToString(CultureInfo.InvariantCulture)})";
+        }
+
         switch (shape.Fill)
         {
+            case Fill.OneOf:
+                return $"{context}.Source.Pick({field}_Choices)";
             case Fill.Plain:
                 _plain.Add(shape.Target);
                 return $"Values.{shape.Target}({context}{shape.Arguments})";
@@ -440,11 +467,16 @@ internal sealed class PlanEmitter
 
         var helper = shape.Collection switch
         {
-            CollectionKind.Array => "Array",
+            CollectionKind.Array => shape.Unique ? "UniqueArray" : "Array",
             CollectionKind.Set => "Set",
-            _ => "List",
+            _ => shape.Unique ? "UniqueList" : "List",
         };
         _helpers.Add(helper);
+        if (helper == "UniqueArray")
+        {
+            _helpers.Add("UniqueList");
+        }
+
         return $"Values.{helper}<{item.DeclaredTypeName}>({context}, {field}_Item, {counts}, " +
             $"static {parameter} => {OrNull(item, parameter, Make(item, parameter, field + "_Item", depth + 1))})";
     }
@@ -475,19 +507,19 @@ internal sealed class PlanEmitter
 
         var present = new HashSet<string>(type.Members.Select(member => member.Name), StringComparer.Ordinal);
         var rules = type.Rules.Where(rule => rule.Members.All(present.Contains))
-            .Select(rule => (rule.Shape, Kind: rule.Inferred ? "inferred" : "declared", rule.Text))
+            .Select(rule => (rule.From, Kind: rule.Inferred ? "inferred" : "declared", rule.Text))
             .ToList();
         if (rules.Count == 0)
         {
             return;
         }
 
-        rules.Insert(0, ("Shape", "Kind", "Rule"));
-        var shapeWidth = rules.Max(rule => rule.Shape.Length) + 2;
+        rules.Insert(0, ("From", "Kind", "Rule"));
+        var fromWidth = rules.Max(rule => rule.From.Length) + 2;
         _text.Append("    //\n");
-        foreach (var (shape, kind, text) in rules)
+        foreach (var (from, kind, text) in rules)
         {
-            _text.Append("    // ").Append(shape.PadRight(shapeWidth)).Append(kind.PadRight(10)).Append(text).Append('\n');
+            _text.Append("    // ").Append(from.PadRight(fromWidth)).Append(kind.PadRight(10)).Append(text).Append('\n');
         }
     }
 
@@ -496,6 +528,7 @@ internal sealed class PlanEmitter
         switch (shape.Fill)
         {
             case Fill.Plain:
+            case Fill.OneOf:
                 return (shape.Pattern, shape.Reason);
             case Fill.Plan:
             case Fill.HandPlan:
@@ -567,6 +600,9 @@ internal sealed class PlanEmitter
             yield return descriptor;
         }
     }
+
+    /// <summary>The type of a value that a draw returns, which for a nullable value type is the type it holds.</summary>
+    private static string Element(ValueShape shape) => shape.IsValueType ? shape.TypeName.TrimEnd('?') : shape.TypeName;
 
     private static string Field(PlanMember member) =>
         (member.Kind == MemberKind.ConstructorParameter ? "Parameter_" : "Member_") + member.Name;
@@ -720,6 +756,35 @@ internal sealed class PlanEmitter
             "public static T Planned<T>(GenerateContext context) =>\n" +
             "    (Plans<T>.Instance ?? throw new global::System.InvalidOperationException(\n" +
             "        $\"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered.\")).Create(context);",
+        "Except" =>
+            "public static T Except<T>(GenerateContext context, global::System.Func<GenerateContext, T> make, T[] denied)\n" +
+            "{\n" +
+            "    var value = make(context);\n" +
+            "    for (var i = 0; i < 16 && global::System.Array.IndexOf(denied, value) >= 0; i++)\n" +
+            "    {\n" +
+            "        value = make(context);\n" +
+            "    }\n\n" +
+            "    return value;\n" +
+            "}",
+        "UniqueList" =>
+            "public static global::System.Collections.Generic.List<T> UniqueList<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
+            "{\n" +
+            "    var count = context.Source.Count(min, max);\n" +
+            "    var list = new global::System.Collections.Generic.List<T>(count);\n" +
+            "    var seen = new global::System.Collections.Generic.HashSet<T>();\n" +
+            "    for (var index = 0; list.Count < count && index < count * 4; index++)\n" +
+            "    {\n" +
+            "        var made = make(context.ForItem(item, index));\n" +
+            "        if (seen.Add(made))\n" +
+            "        {\n" +
+            "            list.Add(made);\n" +
+            "        }\n" +
+            "    }\n\n" +
+            "    return list;\n" +
+            "}",
+        "UniqueArray" =>
+            "public static T[] UniqueArray<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make) =>\n" +
+            "    UniqueList(context, item, min, max, make).ToArray();",
         "List" =>
             "public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +

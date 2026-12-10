@@ -1,0 +1,8 @@
+Plans<global::Shop.Holder>.Instance = Shop_Holder_Plan.Instance;
+
+// Member  Pattern  Reason
+// Plain   enum     type Shop.Plain
+// From                     Kind      Rule
+// JsonStringEnumConverter  declared  Plain is a declared member of Plain, written by its name
+file sealed class Shop_Holder_Plan : GeneratePlan<global::Shop.Holder>
+instance.Plain = Values.Enum_Shop_Plain(context.ForMember(Member_Plain, instance));

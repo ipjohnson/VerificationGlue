@@ -106,6 +106,9 @@ namespace VerificationGlue.Data.Generated
     // Pet     plan     type Shop.Animal
     // Base    plan     type Shop.ShapeBase
     // Money   plan     type Shop.IMoney
+    //
+    // From               Kind      Rule
+    // [JsonDerivedType]  declared  Pet is one of Dog or Cat
     file sealed class Shop_Drawing_Plan : GeneratePlan<global::Shop.Drawing>
     {
         public static readonly Shop_Drawing_Plan Instance = new();

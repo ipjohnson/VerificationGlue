@@ -11,18 +11,24 @@ namespace VerificationGlue.Data.Generator;
 /// <param name="TypeName">The name of the planned type that holds the member, such as <c>Customer</c>.</param>
 /// <param name="DeclaringTypeName">The name of the base type that declares an inherited member, or null.</param>
 /// <param name="Plain">The <see cref="PlainValues"/> method of the member's type, such as <c>Int32</c>.</param>
-/// <param name="Attributes">The full names of the member's attribute classes.</param>
+/// <param name="Picks">The patterns that the member's attributes pick, such as <c>email</c>, with the attribute, such as <c>[EmailAddress]</c>.</param>
 /// <param name="Length">The length that <c>[StringLength]</c>, <c>[MinLength]</c>, <c>[MaxLength]</c> or <c>[Length]</c> gives a string, or null.</param>
-/// <param name="Range">The bounds of the member's <c>[Range]</c>, or null.</param>
+/// <param name="Range">The inclusive bounds of the member's declared range, or null.</param>
+/// <param name="RangeFrom">What gives the range, such as <c>attribute [Range]</c>, for the reason.</param>
+/// <param name="Multiple">The divisor of a declared <c>MultipleOf</c>, or null.</param>
+/// <param name="Extensions">The extensions of <c>[FileExtensions]</c>, or null.</param>
 internal sealed record GuessInput(
     string Name,
     string? JsonName,
     string TypeName,
     string? DeclaringTypeName,
     string Plain,
-    IReadOnlyList<string> Attributes,
+    IReadOnlyList<(string Pattern, string Label)> Picks,
     (int Min, int Max)? Length,
-    (decimal Min, decimal Max)? Range = null);
+    (decimal Min, decimal Max)? Range = null,
+    string RangeFrom = "attribute [Range]",
+    decimal? Multiple = null,
+    IReadOnlyList<string>? Extensions = null);
 
 /// <summary>A pattern that could fill a member, with its score and the reason for it.</summary>
 /// <param name="Head">The token that picked the pattern, as an alias stands for it, such as <c>salary</c>.</param>
@@ -57,24 +63,18 @@ internal static class PatternGuesser
         "tag", "material", "color", "file-name",
     };
 
-    private static readonly Dictionary<string, string> s_attributes = new(StringComparer.Ordinal)
-    {
-        ["System.ComponentModel.DataAnnotations.EmailAddressAttribute"] = "email",
-        ["System.ComponentModel.DataAnnotations.PhoneAttribute"] = "phone",
-        ["System.ComponentModel.DataAnnotations.UrlAttribute"] = "url",
-        ["System.ComponentModel.DataAnnotations.CreditCardAttribute"] = "card-number",
-    };
-
     /// <summary>The pattern of the value <paramref name="input"/> describes, how a plan draws it, and why.</summary>
     public static ValueShape Guess(ValueShape shape, GuessInput input)
     {
         var candidates = new List<Candidate>();
-        foreach (var attribute in input.Attributes)
+        foreach (var (pattern, label) in input.Picks)
         {
-            if (s_attributes.TryGetValue(attribute, out var pattern))
-            {
-                candidates.Add(new Candidate(pattern, AttributeScore, $"attribute [{attribute.Substring(attribute.LastIndexOf('.') + 1).Replace("Attribute", "")}]"));
-            }
+            candidates.Add(new Candidate(pattern, AttributeScore, $"attribute {label}"));
+        }
+
+        if (input.Extensions is not null && input.Plain == "String")
+        {
+            candidates.Add(new Candidate("file-extensions", AttributeScore, "attribute [FileExtensions] " + string.Join(", ", input.Extensions)));
         }
 
         if (input.Name.Length > 0)
@@ -89,7 +89,7 @@ internal static class PatternGuesser
 
         if (input.Range is { } bounds)
         {
-            candidates.Add(new Candidate("range", TypeScore, $"attribute [Range] {Number(bounds.Min)} to {Number(bounds.Max)}"));
+            candidates.Add(new Candidate("range", TypeScore, $"{input.RangeFrom} {Number(bounds.Min)} to {Number(bounds.Max)}"));
         }
 
         switch (input.Plain)
@@ -117,7 +117,7 @@ internal static class PatternGuesser
                 continue;
             }
 
-            var use = PatternValues.Use(candidate, input.Plain, input.Length, input.Range);
+            var use = PatternValues.Use(candidate, input.Plain, input.Length, input.Range, input.Multiple, input.Extensions);
             if (use is null)
             {
                 missed ??= $"{candidate.Reason} does not fit {TypeLabel(input.Plain)}";
@@ -125,8 +125,13 @@ internal static class PatternGuesser
             }
 
             var reason = candidate.Pattern != "range" && input.Range is { } range && PatternValues.IsNumber(candidate.Pattern, candidate.Unit)
-                ? $"{candidate.Reason}, inside [Range] {Number(range.Min)} to {Number(range.Max)}"
+                ? $"{candidate.Reason}, inside {input.RangeFrom.Replace("attribute ", "")} {Number(range.Min)} to {Number(range.Max)}"
                 : candidate.Reason;
+            if (input.Multiple is { } divisor && use.Value.Method.StartsWith("MultipleOf_", StringComparison.Ordinal))
+            {
+                reason += $", a multiple of {Number(divisor)}";
+            }
+
             return shape with { Target = use.Value.Method, Arguments = use.Value.Arguments, Pattern = candidate.Pattern, Reason = reason };
         }
 
@@ -142,6 +147,11 @@ internal static class PatternGuesser
             }
 
             return shape with { Target = method, Arguments = arguments, Pattern = "lorem", Reason = fallback };
+        }
+
+        if (input.Multiple is { } multiple && PatternValues.Multiple(input.Plain, null, multiple) is { } multipleOf)
+        {
+            return shape with { Target = multipleOf.Method, Arguments = multipleOf.Arguments, Pattern = "plain", Reason = $"{fallback}, a multiple of {Number(multiple)}" };
         }
 
         return shape with { Target = input.Plain, Pattern = "plain", Reason = fallback };

@@ -117,7 +117,7 @@ namespace VerificationGlue.Data.Generated
     // Expires     future-date  token "expires"
     // Key         key          token "key"
     //
-    // Shape  Kind      Rule
+    // From   Kind      Rule
     // Audit  inferred  UpdatedAt is at or after CreatedAt
     file sealed class Shop_Page_Plan : GeneratePlan<global::Shop.Page>
     {
@@ -195,7 +195,7 @@ namespace VerificationGlue.Data.Generated
     // Employer    company     token "employer"
     // Department  department  token "department"
     //
-    // Shape   Kind      Rule
+    // From    Kind      Rule
     // Person  inferred  FullName is FirstName Surname
     // Person  inferred  Email is built from FirstName and Surname, at a company domain that each Person above it shares
     // Person  inferred  Username is built from FirstName and Surname

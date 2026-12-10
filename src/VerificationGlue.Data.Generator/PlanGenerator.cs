@@ -10,7 +10,8 @@ namespace VerificationGlue.Data.Generator;
 /// The generator of <c>VerificationGlue.Data</c>. It writes a plan for each type that a <c>Generate.A&lt;T&gt;()</c>,
 /// <c>Many&lt;T&gt;</c> or <c>Populate&lt;T&gt;</c> call or <c>[assembly: GenerateType(typeof(T))]</c> names, and
 /// for each type those plans reach, and registers each in <c>Plans&lt;T&gt;</c> from a module initializer. A call in
-/// a generic method, whose type is a type parameter, names no type.
+/// a generic method, whose type is a type parameter, names no type. A class or struct that a
+/// <c>[JsonSerializable(typeof(T))]</c> of a <c>JsonSerializerContext</c> in the compilation lists also gets a plan.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class PlanGenerator : IIncrementalGenerator
@@ -18,6 +19,7 @@ public sealed class PlanGenerator : IIncrementalGenerator
     public const string CallsStep = "Calls";
     public const string TypesStep = "Types";
     public const string HandPlansStep = "HandPlans";
+    public const string SerializableStep = "Serializable";
     public const string PlansStep = "Plans";
 
     private const string GenerateClass = "VerificationGlue.Data.Generate";
@@ -33,9 +35,14 @@ public sealed class PlanGenerator : IIncrementalGenerator
             .WithTrackingName(CallsStep);
 
         var types = context.SyntaxProvider
-            .ForAttributeWithMetadataName(GenerateTypeAttribute, static (node, _) => node is CompilationUnitSyntax, static (syntax, _) => ReadAttributes(syntax))
+            .ForAttributeWithMetadataName(GenerateTypeAttribute, static (node, _) => node is CompilationUnitSyntax, static (syntax, _) => ReadAttributes(syntax, objectsOnly: false))
             .SelectMany(static (sets, _) => sets)
             .WithTrackingName(TypesStep);
+
+        var serializable = context.SyntaxProvider
+            .ForAttributeWithMetadataName(JsonContracts.SerializableAttribute, static (node, _) => node is ClassDeclarationSyntax, static (syntax, _) => ReadAttributes(syntax, objectsOnly: true))
+            .SelectMany(static (sets, _) => sets)
+            .WithTrackingName(SerializableStep);
 
         var handPlans = context.SyntaxProvider
             .CreateSyntaxProvider(static (node, _) => node is ClassDeclarationSyntax { BaseList: not null }, static (syntax, token) => ReadHandPlan(syntax, token))
@@ -45,8 +52,9 @@ public sealed class PlanGenerator : IIncrementalGenerator
 
         var plans = calls.Collect()
             .Combine(types.Collect())
+            .Combine(serializable.Collect())
             .Combine(handPlans.Collect())
-            .Select(static (all, _) => PlanMerger.Merge(all.Left.Left.Concat(all.Left.Right), all.Right))
+            .Select(static (all, _) => PlanMerger.Merge(all.Left.Left.Left.Concat(all.Left.Left.Right).Concat(all.Left.Right), all.Right))
             .WithTrackingName(PlansStep);
 
         context.RegisterSourceOutput(plans, static (output, file) =>
@@ -78,14 +86,15 @@ public sealed class PlanGenerator : IIncrementalGenerator
         return PlanReader.Read(method.TypeArguments[0], syntax.SemanticModel.Compilation);
     }
 
-    private static EquatableArray<PlanSet> ReadAttributes(GeneratorAttributeSyntaxContext syntax)
+    /// <summary>The plans of the types that the attributes name. With <paramref name="objectsOnly"/>, a type that is not a class or struct the generated file can construct, or an interface or abstract class, is skipped.</summary>
+    private static EquatableArray<PlanSet> ReadAttributes(GeneratorAttributeSyntaxContext syntax, bool objectsOnly)
     {
         var sets = new List<PlanSet>();
         foreach (var attribute in syntax.Attributes)
         {
             if (attribute.ConstructorArguments.Length == 1 &&
                 attribute.ConstructorArguments[0] is { Kind: TypedConstantKind.Type, Value: ITypeSymbol type } &&
-                PlanReader.Read(type, syntax.SemanticModel.Compilation) is { } set)
+                PlanReader.Read(type, syntax.SemanticModel.Compilation, objectsOnly) is { } set)
             {
                 sets.Add(set);
             }

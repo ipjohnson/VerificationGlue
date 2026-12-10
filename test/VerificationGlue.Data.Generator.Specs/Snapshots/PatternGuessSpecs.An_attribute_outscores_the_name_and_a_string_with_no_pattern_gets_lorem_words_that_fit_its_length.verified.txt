@@ -14,10 +14,21 @@
 // Nickname     username     token "nickname", Person shape (Contact, Reach, Phone, Nickname, Name), from the names
 // Name         full-name    token "name", Person shape (Contact, Reach, Phone, Nickname, Name)
 // Prices       money        each item, token "prices" for "price"
-// Shape   Kind      Rule
-// Person  inferred  Contact is built from Name
-// Person  inferred  Phone is built from Name
-// Person  inferred  Nickname is built from Name
+// From            Kind      Rule
+// [EmailAddress]  declared  Contact is an email address
+// [Phone]         declared  Reach is a phone number
+// [Url]           declared  Site is an http, https or ftp URL
+// [CreditCard]    declared  Pan is a card number that passes the Luhn check
+// [EmailAddress]  declared  Phone is an email address
+// [StringLength]  declared  Motto has at most 8 characters
+// [StringLength]  declared  Slogan has 30 to 40 characters
+// [MinLength]     declared  Remark has at least 5 characters
+// [MaxLength]     declared  Flag has at most 3 characters
+// [Length]        declared  Initial has 2 to 4 characters
+// [MaxLength]     declared  Description has at most 20 characters
+// Person          inferred  Contact is built from Name
+// Person          inferred  Phone is built from Name
+// Person          inferred  Nickname is built from Name
 file sealed class Shop_Profile_Plan : GeneratePlan<global::Shop.Profile>
 instance.Contact = Values.Person_Email(context.ForMember(Member_Contact, instance));
 instance.Reach = Values.Phone(context.ForMember(Member_Reach, instance));
