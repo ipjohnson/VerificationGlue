@@ -8,3 +8,4 @@ Rule ID | Category | Severity | Notes
 VGD0003 | VerificationGlue.Data | Error | PlanAnalyzer
 VGD0004 | VerificationGlue.Data | Warning | PlanAnalyzer, Error when the plan must pass the value
 VGD0005 | VerificationGlue.Data | Error | PlanAnalyzer
+VGD0006 | VerificationGlue.Data | Warning | PlanAnalyzer

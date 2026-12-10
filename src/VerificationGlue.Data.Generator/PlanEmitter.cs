@@ -158,6 +158,17 @@ internal sealed class PlanEmitter
                 _text.Append("        private static readonly GenerateMember ").Append(field).Append(" = ").Append(descriptor).Append(";\n");
             }
 
+            if (member.Value.Fill == Fill.Regex)
+            {
+                if (member.Value.Automaton.Contains("Values.FirstMatchSpans("))
+                {
+                    _helpers.Add("FirstMatchSpans");
+                }
+
+                _text.Append("        private static readonly global::VerificationGlue.Data.RegexAutomaton ").Append(Field(member)).Append("_Regex = ")
+                    .Append(member.Value.Automaton).Append(";\n");
+            }
+
             foreach (var (suffix, listed) in new[] { ("_Choices", member.Value.Choices), ("_Denied", member.Value.Denied) })
             {
                 if (listed.Count > 0)
@@ -453,6 +464,8 @@ internal sealed class PlanEmitter
         {
             case Fill.OneOf:
                 return $"{context}.Source.Pick({field}_Choices)";
+            case Fill.Regex:
+                return $"{field}_Regex.Draw({context}.Source{shape.Arguments})";
             case Fill.Plain:
                 _plain.Add(shape.Target);
                 return $"Values.{shape.Target}({context}{shape.Arguments})";
@@ -546,6 +559,7 @@ internal sealed class PlanEmitter
         {
             case Fill.Plain:
             case Fill.OneOf:
+            case Fill.Regex:
                 return (shape.Pattern, shape.Reason);
             case Fill.Plan:
             case Fill.HandPlan:
@@ -773,6 +787,12 @@ internal sealed class PlanEmitter
             "public static T Planned<T>(GenerateContext context) =>\n" +
             "    (Plans<T>.Instance ?? throw new global::System.InvalidOperationException(\n" +
             "        $\"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered.\")).Create(context);",
+        "FirstMatchSpans" =>
+            "public static bool FirstMatchSpans(string value, string pattern)\n" +
+            "{\n" +
+            "    var match = global::System.Text.RegularExpressions.Regex.Match(value, pattern);\n" +
+            "    return match.Success && match.Index == 0 && match.Length == value.Length;\n" +
+            "}",
         "Except" =>
             "public static T Except<T>(GenerateContext context, global::System.Func<GenerateContext, T> make, T[] denied)\n" +
             "{\n" +

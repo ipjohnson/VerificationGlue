@@ -93,6 +93,12 @@ internal enum Fill
 
     /// <summary>One of <see cref="ValueShape.Choices"/>, which a declared rule or the code of the compilation lists.</summary>
     OneOf,
+
+    /// <summary>
+    /// A string that <see cref="ValueShape.Automaton"/>, the automaton of the member's regular expressions, draws, with
+    /// <see cref="ValueShape.Arguments"/> after the source: its least and most characters.
+    /// </summary>
+    Regex,
 }
 
 /// <summary>The collection a plan makes for a member of a collection type.</summary>
@@ -126,6 +132,7 @@ internal enum CollectionKind
 /// <param name="Denied">The values a declared rule denies, each as a C# expression of the type. The plan draws again when it makes one.</param>
 /// <param name="Fit">The length a declared rule gives a string whose draw does not fit it by itself. The plan draws again, then cuts or pads.</param>
 /// <param name="Unique">True when a declared rule says no item of a list or an array appears twice.</param>
+/// <param name="Automaton">The <c>new RegexAutomaton(...)</c> expression of <see cref="Fill.Regex"/>.</param>
 internal sealed record ValueShape(
     Fill Fill,
     string TypeName,
@@ -144,7 +151,8 @@ internal sealed record ValueShape(
     EquatableArray<string> Choices = default,
     EquatableArray<string> Denied = default,
     (int Min, int Max)? Fit = null,
-    bool Unique = false)
+    bool Unique = false,
+    string Automaton = "")
 {
     /// <summary>The keys of the generated plans this value is made from, its items' included.</summary>
     public IEnumerable<string> Plans()
@@ -277,6 +285,14 @@ internal sealed record PlanMember(
 /// <param name="Reason">Why no plan makes the type, as a clause that starts with ", because", or empty.</param>
 internal sealed record PlanGap(string Name, string TypeName, bool Needed, bool GetsDefault, string Reason);
 
+/// <summary>
+/// A regular expression of a member that the generator cannot draw, so the member gets the value it would get with no
+/// pattern, which may not match. <see cref="PlanAnalyzer"/> reports it.
+/// </summary>
+/// <param name="Pattern">The pattern, or what names it when the generator cannot read it, such as <c>Patterns.Sku</c>.</param>
+/// <param name="Reason">Why, as a clause such as <c>uses a lookahead at index 3</c>.</param>
+internal sealed record PatternGap(string Name, string Pattern, string Reason);
+
 /// <summary>What a plan class does.</summary>
 internal enum PlanKind
 {
@@ -301,6 +317,7 @@ internal enum PlanKind
 /// <param name="HasConstructor">False for an object plan of a type with no constructor the compilation can call.</param>
 /// <param name="Rules">The rules of the members of an object plan: the declared rules in the order of the members, then the rules that guessing inferred.</param>
 /// <param name="Unread">The rules of the type's validators and EF Core mappings that the generator does not read or cannot keep, each with the reason in its text. <c>Validity.Invalid</c> never breaks them.</param>
+/// <param name="PatternGaps">The regular expressions of the members of an object plan that the generator cannot draw.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,
@@ -313,7 +330,8 @@ internal sealed record PlanType(
     EquatableArray<PlanGap> Gaps = default,
     bool HasConstructor = true,
     EquatableArray<PlanRule> Rules = default,
-    EquatableArray<PlanRule> Unread = default)
+    EquatableArray<PlanRule> Unread = default,
+    EquatableArray<PatternGap> PatternGaps = default)
 {
     /// <summary>The keys of the generated plans this plan makes values from.</summary>
     public IEnumerable<string> Plans() =>

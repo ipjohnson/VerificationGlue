@@ -307,6 +307,59 @@ public class PlanDiagnosticSpecs
     }
 
     [VerifyTest]
+    public void A_pattern_the_generator_cannot_draw_is_VGD0006_with_its_reason_at_the_call()
+    {
+        var source = """
+            using System.ComponentModel.DataAnnotations;
+            using System.Text.RegularExpressions;
+
+            namespace ValidationModules.Constraints
+            {
+                public sealed class PatternAttribute : Attribute
+                {
+                    public PatternAttribute(Type regexProvider, string regexMember) { }
+                }
+            }
+
+            namespace Shop
+            {
+                public static class Patterns
+                {
+                    public static Regex Plain() => new("^x$");
+                }
+
+                public sealed class Account
+                {
+                    [RegularExpression(@"^(?=.*\d).{8,}$")] public string Password { get; set; } = "";
+                    [ValidationModules.Constraints.Pattern(typeof(Patterns), nameof(Patterns.Plain))] public string Code { get; set; } = "";
+                    [RegularExpression("^[a-z]+$")] public string Name { get; set; } = "";
+                    [RegularExpression(@"^\w+$")] public int Number { get; set; }
+                }
+
+                public sealed class Order
+                {
+                    public Account Owner { get; set; } = new();
+                }
+
+                public static class Calls
+                {
+                    public static Order Make() => Generate.A<Order>();
+                }
+            }
+            """;
+
+        var diagnostics = Analyze(source);
+
+        Assert.All(diagnostics, diagnostic => Assert.Equal(("VGD0006", DiagnosticSeverity.Warning, "Generate.A<Order>()"), (diagnostic.Id, diagnostic.Severity, Text(source, diagnostic))));
+        Assert.Equal(
+            [
+                "The pattern 'Patterns.Plain' of 'Owner.Code' names no [GeneratedRegex] member or constant pattern that the generator can read, so the plan of 'Shop.Order' gives the member a value that may not match it. Use the syntax that the page of VGD0006 lists, or set the member in the test.",
+                "The pattern '^(?=.*\\d).{8,}$' of 'Owner.Password' uses a lookahead at index 1, so the plan of 'Shop.Order' gives the member a value that may not match it. Use the syntax that the page of VGD0006 lists, or set the member in the test.",
+            ],
+            Messages(diagnostics));
+    }
+
+    [VerifyTest]
     public void A_plan_written_by_hand_and_a_call_in_a_generic_method_report_nothing()
     {
         Assert.Empty(Analyze("""

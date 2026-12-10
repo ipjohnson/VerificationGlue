@@ -173,3 +173,7 @@ virtual VerificationGlue.Data.EnglishData.StreetTypes.get -> VerificationGlue.Da
 virtual VerificationGlue.Data.EnglishData.Username(VerificationGlue.Data.GenerateSource! source, string! first, string! last) -> string!
 virtual VerificationGlue.Data.EnglishData.UsStates.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.GeneratePlan<T>.Populate(T instance, VerificationGlue.Data.GenerateContext! context) -> void
+VerificationGlue.Data.RegexAutomaton
+VerificationGlue.Data.RegexAutomaton.Draw(VerificationGlue.Data.GenerateSource! source, int minLength = 0, int maxLength = 2147483647) -> string!
+VerificationGlue.Data.RegexAutomaton.MinLength.get -> int
+VerificationGlue.Data.RegexAutomaton.RegexAutomaton(string![]! charSets, int[]! states, int[]![]! next, int[]! accepting, System.Func<string!, bool>? accepts = null) -> void

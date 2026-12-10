@@ -46,4 +46,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0005.md");
+
+    public static readonly DiagnosticDescriptor PatternNotDrawn = new(
+        id: "VGD0006",
+        title: "A regular expression that the generator cannot draw",
+        messageFormat: "The pattern '{0}' of '{1}' {2}, so the plan of '{3}' gives the member a value that may not match it. Use the syntax that the page of VGD0006 lists, or set the member in the test.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0006.md");
 }

@@ -92,6 +92,21 @@ namespace ValidationModules.Constraints
     }
 
     public sealed class UniqueItemsAttribute : ValidationConstraintAttribute;
+
+    public sealed class PatternAttribute : ValidationConstraintAttribute
+    {
+        public PatternAttribute(string pattern) => Pattern = pattern;
+
+        public PatternAttribute(Type regexProvider, string regexMember) => (RegexProvider, RegexMember) = (regexProvider, regexMember);
+
+        public string? Pattern { get; }
+
+        public Type? RegexProvider { get; }
+
+        public string? RegexMember { get; }
+
+        public System.Text.RegularExpressions.RegexOptions Options { get; init; }
+    }
 }
 
 namespace ValidationModules
@@ -118,6 +133,8 @@ namespace ValidationModules
         public RuleChain AllowedValues<TValue>(TValue value, params TValue[] allowed) => new();
 
         public RuleChain Unique<TItem>(IEnumerable<TItem>? items) => new();
+
+        public RuleChain Pattern(string? value, Func<System.Text.RegularExpressions.Regex> pattern, string? field = null) => new();
     }
 
     public sealed class RuleChain

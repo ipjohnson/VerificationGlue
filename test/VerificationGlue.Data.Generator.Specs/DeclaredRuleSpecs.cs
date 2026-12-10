@@ -367,7 +367,7 @@ public class DeclaredRuleSpecs
         Assert.Empty(harness.OutputCompilationDiagnostics());
     }
 
-    /// <summary>The table above each plan, its value lists and each line that fills a member, from the generated file.</summary>
+    /// <summary>The table above each plan, its value lists, its automata and each line that fills a member, from the generated file.</summary>
     internal static string Plans(GeneratorDriverRunResult run)
     {
         Assert.Null(run.Results.Single().Exception);
@@ -381,6 +381,7 @@ public class DeclaredRuleSpecs
                 line.Contains("_Choices = ", StringComparison.Ordinal) ||
                 line.Contains("_Denied = ", StringComparison.Ordinal) ||
                 line.Contains(".Source.Pick(", StringComparison.Ordinal) ||
+                line.Contains("_Regex", StringComparison.Ordinal) ||
                 line.Contains("Values.", StringComparison.Ordinal))
             .Select(line => line.StartsWith("    // Member ", StringComparison.Ordinal) ? "\n" + line.Trim() : line.Trim())).TrimStart('\n') + "\n";
     }

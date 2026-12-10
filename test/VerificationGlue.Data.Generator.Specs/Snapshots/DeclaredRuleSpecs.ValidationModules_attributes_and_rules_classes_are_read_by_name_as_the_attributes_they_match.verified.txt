@@ -41,7 +41,7 @@ instance.Nights = Values.UniqueList<int>(context.ForMember(Member_Nights, instan
 // Below      range            attribute [Range] 0 to 9
 // Pack       plain            no token names a pattern, a multiple of 5
 // Step       range            attribute [Range] 1 to 2, a multiple of 0.25
-// Slug       slug             token "slug"
+// Slug       regex            attribute [Pattern]
 // Contact    email            attribute [EmailAddress]
 // Reach      phone            attribute [Phone]
 // Site       url              attribute [Url]
@@ -80,6 +80,7 @@ instance.Nights = Values.UniqueList<int>(context.ForMember(Member_Nights, instan
 // [UniqueItems]     declared  Grades has no item twice
 // [ItemCount]       declared  Few has at most 2 items
 file sealed class Shop_Listing_Plan : GeneratePlan<global::Shop.Listing>
+private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Slug_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "az" }, new int[] { -1, 0 }, new int[][] { new int[] { 1 }, new int[] { 1 } }, new int[] { 1 });
 private static readonly string[] Member_Condition_Choices = { "new", "used" };
 private static readonly int[] Member_Slot_Denied = { (int)(0) };
 instance.Title = Values.Title(context.ForMember(Member_Title, instance), 2, 5);
@@ -91,7 +92,7 @@ instance.Views = Values.Int_Int32(context.ForMember(Member_Views, instance), 100
 instance.Below = Values.Int_Int32(context.ForMember(Member_Below, instance), 0, 9);
 instance.Pack = Values.MultipleOf_Int32(context.ForMember(Member_Pack, instance), -429496729L, 429496729L, 5m);
 instance.Step = Values.MultipleOf_Decimal(context.ForMember(Member_Step, instance), 4L, 8L, 0.25m);
-instance.Slug = Values.Slug(context.ForMember(Member_Slug, instance));
+instance.Slug = Member_Slug_Regex.Draw(context.ForMember(Member_Slug, instance).Source, 0, 2147483647);
 instance.Contact = Values.Email(context.ForMember(Member_Contact, instance));
 instance.Reach = Values.Phone(context.ForMember(Member_Reach, instance));
 instance.Site = Values.Url(context.ForMember(Member_Site, instance));

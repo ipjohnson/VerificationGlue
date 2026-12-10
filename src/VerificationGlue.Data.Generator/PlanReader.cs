@@ -167,6 +167,7 @@ internal sealed class PlanReader
         var gaps = new List<PlanGap>();
         var declared = new List<PlanRule>();
         var unread = new List<PlanRule>();
+        var patternGaps = new List<PatternGap>();
         foreach (var parameter in constructor.Parameters)
         {
             // A positional record puts [property: Range] on the property, so the property of the same name adds its rules.
@@ -177,7 +178,7 @@ internal sealed class PlanReader
                 parameter.GetAttributes().Concat(property?.GetAttributes() ?? ImmutableArray<AttributeData>.Empty),
                 Calls(type, parameter.Name));
             var naming = new Naming(parameter.Name, JsonName(parameter, type), type.Name, null, property);
-            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared, unread);
+            var member = Member(parameter.Name, MemberKind.ConstructorParameter, parameter.Type, isRequired: false, Placement.Constructor, needed: true, parameter.GetAttributes(), LeftAlone(parameter, type), gaps, naming, facts, declared, unread, patternGaps);
             buildable &= member is not null;
             if (member is not null)
             {
@@ -209,7 +210,7 @@ internal sealed class PlanReader
             var inherited = SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) ? null : symbol.ContainingType.Name;
             var naming = new Naming(symbol.Name, JsonName(symbol, type), type.Name, inherited, symbol);
             var facts = MemberFacts.Read(symbol.Name, memberType, symbol.GetAttributes(), Calls(type, symbol.Name));
-            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared, unread);
+            var member = Member(symbol.Name, kind, memberType, isRequired, placement, needed: mustSet, symbol.GetAttributes(), LeftAlone(symbol, type), gaps, naming, facts, declared, unread, patternGaps);
             if (member is not null && !SymbolEqualityComparer.Default.Equals(symbol.ContainingType, type) && TypeNames.CanName(symbol.ContainingType, _compilation))
             {
                 member = member with { DeclaringTypeName = TypeNames.Name(symbol.ContainingType) };
@@ -229,7 +230,7 @@ internal sealed class PlanReader
         var (shaped, inferred) = TypeShapes.Apply(type, mapped);
         unread.AddRange(FluentValidators.Unread(type, _compilation));
         unread.AddRange(mappedUnread);
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable());
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable(), PatternGaps: patternGaps.ToEquatable());
     }
 
     /// <summary>The rules that the rules classes, the validators and the EF Core configurations of the compilation declare for a member of <paramref name="type"/>.</summary>
@@ -458,9 +459,10 @@ internal sealed class PlanReader
     /// <paramref name="gaps"/>, unless it is left alone and the plan can pass <c>default</c> or skip it. The declared
     /// rules of a member the plan fills are added to <paramref name="rules"/>: those of <paramref name="facts"/>, and
     /// those of the JSON contract of its type. The rules of its validators that the generator does not read are added to
-    /// <paramref name="unread"/>.
+    /// <paramref name="unread"/>, and the regular expressions of a string member that the generator cannot draw to
+    /// <paramref name="patternGaps"/>.
     /// </summary>
-    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming, MemberFacts facts, List<PlanRule> rules, List<PlanRule> unread)
+    private PlanMember? Member(string name, MemberKind kind, ITypeSymbol type, bool isRequired, Placement placement, bool needed, ImmutableArray<AttributeData> attributes, bool leftAlone, List<PlanGap> gaps, Naming naming, MemberFacts facts, List<PlanRule> rules, List<PlanRule> unread, List<PatternGap> patternGaps)
     {
         if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, _compilation))
         {
@@ -497,6 +499,11 @@ internal sealed class PlanReader
             rules.AddRange(facts.Rules);
             rules.AddRange(JsonRules(name, type, naming.Symbol));
             unread.AddRange(facts.Unread);
+            if (TypeNames.Underlying(type).SpecialType == SpecialType.System_String)
+            {
+                patternGaps.AddRange(facts.UnreadPatterns.Select(pattern => new PatternGap(name, pattern, "names no [GeneratedRegex] member or constant pattern that the generator can read")));
+                patternGaps.AddRange((facts.Automaton()?.Unsupported ?? []).Select(each => new PatternGap(name, each.Pattern.Pattern, each.Reason)));
+            }
         }
 
         return new PlanMember(name, kind, isRequired, placement, needed, shape, AttributeWriter.Write(attributes, _compilation), NotNull: facts.NotNull && shape.IsNullable);
@@ -632,7 +639,22 @@ internal sealed class PlanReader
                 Reason = $"{Source(rule)} {rule.Text.Substring(rule.Text.IndexOf(" is ", StringComparison.Ordinal) + 4)}",
             };
         }
-        else if (method == "String" && facts.Picks.Count == 0 && facts.Regex is null && naming is not null &&
+        else if (method == "String" && facts.Automaton() is { Code: { } automaton })
+        {
+            var least = Math.Max(length?.Min ?? 0, facts.Rules.Any(rule => rule.Rule == "Required") ? 1 : 0);
+            var most = Math.Max(least, length?.Max ?? int.MaxValue);
+            drawn = shape with
+            {
+                Fill = Fill.Regex,
+                Target = "",
+                Automaton = automaton,
+                Arguments = $", {least.ToString(CultureInfo.InvariantCulture)}, {most.ToString(CultureInfo.InvariantCulture)}",
+                Pattern = "regex",
+                Reason = string.Join(" and ", facts.Patterns.Select(pattern => pattern.From).Distinct().Select(from => from.StartsWith("[", StringComparison.Ordinal) ? "attribute " + from : from)),
+            };
+            return denied.Count == 0 ? drawn : drawn with { Denied = denied.ToEquatable() };
+        }
+        else if (method == "String" && facts.Picks.Count == 0 && facts.Patterns.Count == 0 && facts.UnreadPatterns.Count == 0 && naming is not null &&
                  KnownValues.For(_compilation, naming, length, denied) is { } known)
         {
             return shape with { Fill = Fill.OneOf, Choices = known.Values.ToEquatable(), Pattern = "known-values", Reason = known.Reason };

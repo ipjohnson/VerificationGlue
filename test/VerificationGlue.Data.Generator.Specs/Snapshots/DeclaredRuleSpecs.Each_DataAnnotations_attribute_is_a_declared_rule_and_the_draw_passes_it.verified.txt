@@ -33,7 +33,7 @@ var value = new global::Shop.Person(Values.FullName(context.ForMember(Parameter_
 // Other       enum             type Shop.Level
 // Payload     base64           attribute [Base64String]
 // Attachment  file-extensions  attribute [FileExtensions] pdf, docx
-// Sku         sku              token "sku"
+// Sku         regex            attribute [RegularExpression]
 // From                 Kind      Rule
 // [Required]           declared  Nickname is not null, empty or white space
 // [Required]           declared  Age is not null
@@ -67,6 +67,7 @@ private static readonly int[] Member_Tier_Choices = { (int)(1), (int)(2), (int)(
 private static readonly global::Shop.Level[] Member_Priority_Choices = { (global::Shop.Level)(0), (global::Shop.Level)(2) };
 private static readonly string[] Member_Username_Denied = { "admin", "root" };
 private static readonly global::Shop.Level[] Member_Other_Denied = { (global::Shop.Level)(1) };
+private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Sku_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "AZ" }, new int[] { -1, 0, 0, 0 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[0] }, new int[] { 3 }, static value => Values.FirstMatchSpans(value, "^[A-Z]{3}$"));
 instance.Nickname = Values.Username(context.ForMember(Member_Nickname, instance));
 instance.Age = Values.Int_Int32(context.ForMember(Member_Age, instance), 18, 90);
 instance.Email = Values.Fitted(context.ForMember(Member_Email, instance), static f1 => Values.Email(f1), 1, 30);
@@ -89,4 +90,4 @@ instance.Username = Values.Except(context.ForMember(Member_Username, instance), 
 instance.Other = Values.Except(context.ForMember(Member_Other, instance), static d1 => Values.Enum_Shop_Level(d1), Member_Other_Denied);
 instance.Payload = Values.Base64(context.ForMember(Member_Payload, instance), 1, 16);
 instance.Attachment = Values.FileNameOf(context.ForMember(Member_Attachment, instance), "pdf", "docx");
-instance.Sku = Values.Sku(context.ForMember(Member_Sku, instance));
+instance.Sku = Member_Sku_Regex.Draw(context.ForMember(Member_Sku, instance).Source, 0, 2147483647);
