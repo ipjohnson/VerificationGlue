@@ -245,8 +245,9 @@ internal sealed class PlanEmitter
     }
 
     /// <summary>
-    /// The members in the order the plan makes them: a member whose relation reads another member of
-    /// <paramref name="members"/> comes after it, and the others keep their order.
+    /// The members in the order the plan makes them: a unique member first, so the key of a value is set before the
+    /// values below it read it, and a member whose relation reads another member of <paramref name="members"/> after
+    /// it. The others keep their order.
     /// </summary>
     private static List<PlanMember> Ordered(List<PlanMember> members)
     {
@@ -256,7 +257,7 @@ internal sealed class PlanEmitter
                 : 0;
 
         return members.Select((member, index) => (member, index))
-            .OrderBy(pair => Depth(pair.member, 0))
+            .OrderBy(pair => pair.member is { Unique: true, Relation: null } ? -1 : Depth(pair.member, 0))
             .ThenBy(pair => pair.index)
             .Select(pair => pair.member)
             .ToList();
@@ -311,13 +312,13 @@ internal sealed class PlanEmitter
         var mayBeNull = shape.IsNullable && !member.IsRequired && !member.NotNull && relation is null or { Kind: RelationKind.AtOrAfter };
         if (!mayBeNull && member.Stops.Count == 0 && !member.BackReference && relation is null)
         {
-            return Make(shape, context, Field(member), 1);
+            return Draw(member, context);
         }
 
         var number = locals++.ToString(CultureInfo.InvariantCulture);
         var local = "c" + number;
         _text.Append(Indent).Append("var ").Append(local).Append(" = ").Append(context).Append(";\n");
-        var made = relation is null ? Make(shape, local, Field(member), 1) : Relate(member, relation, local, source!, number);
+        var made = relation is null ? Draw(member, local) : Relate(member, relation, local, source!, number);
         var value = mayBeNull ? OrNull(shape, local, made, member.MostlyNull) : made;
 
         string? seen = null;
@@ -372,6 +373,15 @@ internal sealed class PlanEmitter
     }
 
     /// <summary>
+    /// The draw of a member in <paramref name="context"/>, through <c>GenerateContext.Unique</c> when a key or a unique
+    /// index names it.
+    /// </summary>
+    private string Draw(PlanMember member, string context) =>
+        member.Unique
+            ? $"{context}.Unique(static u1 => {Make(member.Value, "u1", Field(member), 2)})"
+            : Make(member.Value, context, Field(member), 1);
+
+    /// <summary>
     /// The value made in <paramref name="context"/>, or null one time in ten when the shape is nullable, or 8 times
     /// in 10 with <paramref name="mostlyNull"/>.
     /// </summary>
@@ -403,6 +413,9 @@ internal sealed class PlanEmitter
             case RelationKind.SumOf:
                 _helpers.Add("Sum");
                 return $"({shape.DeclaredTypeName})Values.Sum({source}, static item => {relation.Selector})";
+            case RelationKind.ForeignKey when source.Length == 0:
+                _helpers.Add("Holder");
+                return $"Values.Holder<{relation.TypeName}>({context}) is {{ }} parent{number} ? parent{number}.{Identifier(relation.Selector)} : {Make(shape, context, Field(member), 1)}";
             default:
                 if (source.Length == 0)
                 {

@@ -1,0 +1,90 @@
+// Member  Pattern  Reason
+// BlogId  id       token "id"
+// Url     url      token "url"
+// Posts   plan     each item, type Blogging.Post
+// From         Kind      Rule
+// [MaxLength]  declared  Url has at most 200 characters
+// [Key]        declared  BlogId does not repeat in a test
+// [Index]      declared  Url does not repeat in a test
+file sealed class Blogging_Blog_Plan : GeneratePlan<global::Blogging.Blog>
+var value = new global::Blogging.Blog();
+Populate(value, context);
+return value;
+instance.BlogId = context.ForMember(Member_BlogId, instance).Unique(static u1 => Values.Int_Int32(u1, 1, 100000));
+instance.Url = context.ForMember(Member_Url, instance).Unique(static u1 => Values.Fitted(u1, static f2 => Values.Url(f2), 1, 200));
+var c0 = context.ForMember(Member_Posts, instance);
+if (!Values.Seen(c0, typeof(global::Blogging.Post)))
+instance.Posts = Values.List<global::Blogging.Post>(c0, Member_Posts_Item, 1, 5, static e1 => Blogging_Post_Plan.Instance.Create(e1));
+
+// Member    Pattern    Reason
+// PersonId  id         token "id"
+// Name      full-name  token "name", declaring type "Person" is a person
+file sealed class Blogging_Person_Plan : GeneratePlan<global::Blogging.Person>
+var value = new global::Blogging.Person();
+Populate(value, context);
+return value;
+instance.PersonId = Values.Int_Int32(context.ForMember(Member_PersonId, instance), 1, 100000);
+instance.Name = Values.FullName(context.ForMember(Member_Name, instance));
+
+// Member    Pattern         Reason
+// PostId    id              token "id"
+// Slug      slug            token "slug"
+// Title     title           token "title"
+// BlogId    id              token "id", foreign key, the BlogId of Blog
+// Blog      back reference  the nearest Blogging.Blog above it
+// AuthorId  id              token "id", foreign key, the PersonId of Author
+// Author    plan            type Blogging.Person
+// From          Kind      Rule
+// [Required]    declared  Slug is not null, empty or white space
+// [MaxLength]   declared  Slug has at most 80 characters
+// [ForeignKey]  declared  BlogId is the BlogId of Blog, and Blog is never null
+// [ForeignKey]  declared  AuthorId is the PersonId of Author
+// [Index]       declared  BlogId and Slug together do not repeat in a test, because Slug does not
+file sealed class Blogging_Post_Plan : GeneratePlan<global::Blogging.Post>
+var value = new global::Blogging.Post();
+Populate(value, context);
+return value;
+instance.Slug = context.ForMember(Member_Slug, instance).Unique(static u1 => Values.Fitted(u1, static f2 => Values.Slug(f2), 1, 80));
+instance.PostId = Values.Int_Int32(context.ForMember(Member_PostId, instance), 1, 100000);
+instance.Title = Values.Title(context.ForMember(Member_Title, instance), 2, 5);
+var c0 = context.ForMember(Member_Blog, instance);
+if (Values.Holder<global::Blogging.Blog>(c0) is { } holder0)
+instance.Blog = holder0;
+else if (!Values.Seen(c0, typeof(global::Blogging.Blog)))
+instance.Blog = Blogging_Blog_Plan.Instance.Create(c0);
+var c1 = context.ForMember(Member_Author, instance);
+instance.Author = Values.IsNull(c1) ? default(global::Blogging.Person?) : Blogging_Person_Plan.Instance.Create(c1);
+var c2 = context.ForMember(Member_BlogId, instance);
+instance.BlogId = instance.Blog is { } parent2 ? parent2.BlogId : default(int);
+var c3 = context.ForMember(Member_AuthorId, instance);
+instance.AuthorId = instance.Author is { } parent3 ? parent3.PersonId : default(int?);
+
+// Member    Pattern  Reason
+// PostId    id       token "id", foreign key, the PostId of Post
+// Post      plan     type Blogging.Post
+// TagLabel  word     token "label", foreign key, the Label of Tag
+// Tag       plan     type Blogging.Tag
+// From          Kind      Rule
+// [ForeignKey]  declared  PostId is the PostId of Post, and Post is never null
+// [ForeignKey]  declared  TagLabel is the Label of Tag, and Tag is never null
+// [PrimaryKey]  not read  PostId and TagLabel: a foreign key sets each member, so the plan does not keep the combination from repeating
+file sealed class Blogging_PostTag_Plan : GeneratePlan<global::Blogging.PostTag>
+var value = new global::Blogging.PostTag();
+Populate(value, context);
+return value;
+instance.Post = Blogging_Post_Plan.Instance.Create(context.ForMember(Member_Post, instance));
+instance.Tag = Blogging_Tag_Plan.Instance.Create(context.ForMember(Member_Tag, instance));
+var c0 = context.ForMember(Member_PostId, instance);
+instance.PostId = instance.Post is { } parent0 ? parent0.PostId : default(int);
+var c1 = context.ForMember(Member_TagLabel, instance);
+instance.TagLabel = instance.Tag is { } parent1 ? parent1.Label : default(string);
+
+// Member  Pattern  Reason
+// Label   word     token "label"
+// From   Kind      Rule
+// [Key]  declared  Label does not repeat in a test
+file sealed class Blogging_Tag_Plan : GeneratePlan<global::Blogging.Tag>
+var value = new global::Blogging.Tag();
+Populate(value, context);
+return value;
+instance.Label = context.ForMember(Member_Label, instance).Unique(static u1 => Values.Words(u1, 1, 1));

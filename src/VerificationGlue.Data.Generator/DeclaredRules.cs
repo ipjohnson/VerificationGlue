@@ -24,6 +24,7 @@ internal readonly record struct RuleConstant(object? Value, ITypeSymbol? Type);
 /// <param name="Fluent">True for a call of a FluentValidation validator.</param>
 /// <param name="Display">The call as the rule table writes it, such as <c>Must(BeValidExpirationDate)</c>.</param>
 /// <param name="Unread">Why the generator does not read the call, such as <c>applies only When a condition holds</c>, or null.</param>
+/// <param name="Entity">True for a call of the <c>Property</c> chain of an EF Core <c>IEntityTypeConfiguration&lt;T&gt;</c>, such as <c>HasMaxLength(50)</c>.</param>
 internal sealed record RuleCall(
     string Method,
     string From,
@@ -31,12 +32,14 @@ internal sealed record RuleCall(
     string[] Texts,
     bool Fluent = false,
     string Display = "",
-    string? Unread = null);
+    string? Unread = null,
+    bool Entity = false);
 
 /// <summary>
 /// What the declared rules of one member say about its value: the validation attributes of DataAnnotations and of
 /// ValidationModules, matched by the names of their classes with no package reference, the rules of a ValidationModules
-/// rules class, the rules of a FluentValidation validator, and <c>[JsonRequired]</c>. Each rule is also kept as a
+/// rules class, the rules of a FluentValidation validator, the <c>Property</c> calls of an EF Core mapping, and
+/// <c>[JsonRequired]</c>. Each rule is also kept as a
 /// declared <see cref="PlanRule"/>, and each rule of a validator that the generator does not read is kept in
 /// <see cref="Unread"/>.
 /// </summary>
@@ -385,6 +388,12 @@ internal sealed class MemberFacts
             return;
         }
 
+        if (call.Entity)
+        {
+            Entity(call);
+            return;
+        }
+
         var arguments = call.Arguments;
         int? Whole(int index) => index < arguments.Length && arguments[index]?.Value is int value ? value : null;
         switch (call.Method)
@@ -525,6 +534,27 @@ internal sealed class MemberFacts
                 break;
             default:
                 NotRead(call, $"does not fit {_type.ToDisplayString()} in the form the generator reads");
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A call of the <c>Property</c> chain of an EF Core mapping: <c>HasMaxLength(n)</c> as <c>[MaxLength]</c> reads it,
+    /// for a string or a collection such as <c>byte[]</c>, and <c>IsRequired()</c>, which keeps a member that can be
+    /// null from being null. EF Core checks no more than that, so an empty string passes it.
+    /// </summary>
+    private void Entity(RuleCall call)
+    {
+        var arguments = call.Arguments;
+        switch (call.Method)
+        {
+            case "HasMaxLength" when arguments.Length == 1 && arguments[0]?.Value is int maxLength && maxLength >= 0 && (_plain == "String" || Collection()):
+                _maxLength = Lowest(_maxLength, maxLength);
+                Add("MaxLength", call.From, $"{_member} has at most {Text(maxLength)} {Unit()}", Text(maxLength));
+                break;
+            case "IsRequired" when (arguments.Length == 0 || arguments[0]?.Value is true) && (!_underlying.IsValueType || TypeNames.IsNullable(_type)):
+                NotNull = true;
+                Add("Required", call.From, $"{_member} is not null");
                 break;
         }
     }

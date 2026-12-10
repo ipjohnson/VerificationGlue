@@ -25,7 +25,19 @@
     <!-- Only samples/MigrateFromWebApplicationFactory/Before references these. -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.0" Condition="'$(TargetFramework)' != 'net8.0'" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.0" Condition="'$(TargetFramework)' == 'net8.0'" />
-    <!-- Only samples/OrdersApi references it. Its pooled databases in samples/TestsPools are in-memory SQLite databases. -->
+    <!--
+      Only test/VerificationGlue.Data.Specs and test/VerificationGlue.Data.Generator.Specs reference them, to check that
+      the generator reads EF Core mappings and that the values save to a database with their keys and constraints.
+      VerificationGlue.Data reads EF Core by name. They stay on 10.0.0, whose dependencies take the
+      Microsoft.Extensions.Logging.Abstractions version above. The specs take Sqlite.Core with Microsoft.Data.Sqlite,
+      whose SQLitePCLRaw bundle has no known vulnerability, in place of the bundle of Microsoft.EntityFrameworkCore.Sqlite 10.0.0.
+    -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="10.0.0" />
+    <!--
+      samples/OrdersApi and test/VerificationGlue.Data.Specs reference it. The pooled databases of samples/TestsPools
+      are in-memory SQLite databases.
+    -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" />

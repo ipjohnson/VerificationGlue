@@ -69,6 +69,7 @@ VerificationGlue.Data.GenerateContext.Member.get -> VerificationGlue.Data.Genera
 VerificationGlue.Data.GenerateContext.Parent.get -> VerificationGlue.Data.GenerateContext?
 VerificationGlue.Data.GenerateContext.Path.get -> string!
 VerificationGlue.Data.GenerateContext.Source.get -> VerificationGlue.Data.GenerateSource!
+VerificationGlue.Data.GenerateContext.Unique<T>(System.Func<VerificationGlue.Data.GenerateContext!, T>! make) -> T
 VerificationGlue.Data.GenerateContext.Value<T>(VerificationGlue.Data.GenerateMember! member, VerificationGlue.Data.GeneratePlan<T>! plan, object? instance = null) -> T
 VerificationGlue.Data.GenerateMember
 VerificationGlue.Data.GenerateMember.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!

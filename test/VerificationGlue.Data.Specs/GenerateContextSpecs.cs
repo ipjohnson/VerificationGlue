@@ -125,4 +125,63 @@ public class GenerateContextSpecs
         Assert.Throws<ArgumentNullException>(() => context.ForMember(null!));
         Assert.Throws<ArgumentNullException>(() => context.Value<Node>(ShopPlans.NodeChild, null!));
     }
+
+    [VerifyTest]
+    public void Unique_draws_again_until_the_value_is_new_in_the_scope_comparing_strings_ignoring_case()
+    {
+        using var scope = Generate.Scope(31);
+        var context = Generate.A<Node>().Context.ForMember(Handle);
+        var names = new Queue<string>(["Ava", "AVA", "ava", "Bo"]);
+
+        Assert.Equal("Ava", context.Unique(_ => names.Dequeue()));
+        Assert.Equal("Bo", context.Unique(_ => names.Dequeue()));
+        Assert.Empty(names);
+    }
+
+    [VerifyTest]
+    public void Unique_keeps_no_null_and_shares_values_with_the_member_of_the_same_name_ignoring_case()
+    {
+        using var scope = Generate.Scope(32);
+        var node = Generate.A<Node>().Context;
+
+        Assert.Null(node.ForMember(Handle).Unique(_ => (string?)null));
+        Assert.Null(node.ForMember(Handle).Unique(_ => (string?)null));
+
+        var parameter = new GenerateMember("handle", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(Node));
+        var other = new GenerateMember("Handle", typeof(string), GenerateMemberKind.Property, typeof(Unplanned));
+        Assert.Equal("one", node.ForMember(Handle).Unique(_ => "one"));
+        Assert.Equal("one", node.ForMember(other).Unique(_ => "one"));
+        var draws = 0;
+        Assert.Equal("two", node.ForMember(parameter).Unique(_ => ++draws == 1 ? "one" : "two"));
+    }
+
+    [VerifyTest]
+    public void Unique_keeps_values_for_the_scope_of_the_value_and_a_new_scope_starts_empty()
+    {
+        GenerateContext Coin()
+        {
+            return Generate.A<Node>().Context.ForMember(Side);
+        }
+
+        using (Generate.Scope(33))
+        {
+            var context = Coin();
+            Assert.True(context.Unique(_ => true));
+            using (Generate.Scope(34))
+            {
+                Assert.False(context.Unique(source => source.Source.Bool()));
+                Assert.True(Coin().Unique(_ => true));
+            }
+
+            var exception = Assert.Throws<InvalidOperationException>(() => Coin().Unique(source => source.Source.Bool()));
+            Assert.Equal(
+                "Generating VerificationGlue.Data.Specs.Node drew 100 values of 'Side' that each equal a value made before in this scope. A key or a unique index names the member, and its pattern gives too few values for the values this test makes. Make fewer values, or give the member a pattern with more values.",
+                exception.Message);
+            Assert.Throws<ArgumentNullException>(() => context.Unique<int>(null!));
+        }
+    }
+
+    private static readonly GenerateMember Handle = new("Handle", typeof(string), GenerateMemberKind.Property, typeof(Node));
+
+    private static readonly GenerateMember Side = new("Side", typeof(bool), GenerateMemberKind.Property, typeof(Node));
 }

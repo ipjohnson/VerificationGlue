@@ -108,8 +108,11 @@ public static class Generate
         throw Plans.Missing(typeof(T), call + at);
     }
 
-    private static GenerateContext Start<T>(object? instance) =>
-        GenerateContext.Start(Current.NextSource(TypeOf<T>.Key), TypeOf<T>.Root, instance);
+    private static GenerateContext Start<T>(object? instance)
+    {
+        var scope = Current;
+        return GenerateContext.Start(scope.NextSource(TypeOf<T>.Key), TypeOf<T>.Root, instance, scope);
+    }
 
     /// <summary>The seed of the process: <paramref name="variable"/> when it is set, or a random number.</summary>
     internal static long ProcessSeed(string? variable)
