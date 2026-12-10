@@ -225,14 +225,18 @@ internal sealed class PlanReader
             }
         }
 
-        var (shaped, inferred) = TypeShapes.Apply(type, members);
+        var (mapped, mappedRules, mappedUnread) = EntityMappings.Apply(type, members, _compilation);
+        var (shaped, inferred) = TypeShapes.Apply(type, mapped);
         unread.AddRange(FluentValidators.Unread(type, _compilation));
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(inferred).ToEquatable(), Unread: unread.ToEquatable());
+        unread.AddRange(mappedUnread);
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, shaped.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable());
     }
 
-    /// <summary>The rules that the rules classes and the validators of the compilation declare for a member of <paramref name="type"/>.</summary>
+    /// <summary>The rules that the rules classes, the validators and the EF Core configurations of the compilation declare for a member of <paramref name="type"/>.</summary>
     private IEnumerable<RuleCall> Calls(INamedTypeSymbol type, string member) =>
-        RulesClasses.For(type, member, _compilation).Concat(FluentValidators.For(type, member, _compilation));
+        RulesClasses.For(type, member, _compilation)
+            .Concat(FluentValidators.For(type, member, _compilation))
+            .Concat(EntityMappings.For(type, member, _compilation));
 
     private static string PlainOf(ITypeSymbol type) => PlainValues.MethodOf(TypeNames.Underlying(type)) ?? "";
 

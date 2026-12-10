@@ -11,6 +11,7 @@ public sealed class GenerateScope : IDisposable
 {
     private readonly GenerateScope? _previous;
     private readonly Dictionary<string, int> _drawn = new(StringComparer.Ordinal);
+    private readonly Dictionary<(Type? DeclaringType, string Name), HashSet<object>> _kept = new(MemberComparer.Instance);
     private bool _disposed;
 
     internal GenerateScope(long seed, GenerateScope? previous)
@@ -58,5 +59,47 @@ public sealed class GenerateScope : IDisposable
         }
 
         return new GenerateSource(GenerateSeed.ForValue(Seed, typeKey, index));
+    }
+
+    /// <summary>
+    /// Keeps <paramref name="value"/> as a value of <paramref name="member"/> and returns true, or returns false when
+    /// the scope kept an equal value of the member before. A member is its declaring type and its name ignoring case,
+    /// so a constructor parameter and the property of its name are one member, and an inherited member is one member
+    /// for each type that inherits it.
+    /// </summary>
+    internal bool Keep(GenerateMember member, object value)
+    {
+        lock (_kept)
+        {
+            var key = (member.DeclaringType, member.Name);
+            if (!_kept.TryGetValue(key, out var values))
+            {
+                _kept[key] = values = new HashSet<object>(ValueComparer.Instance);
+            }
+
+            return values.Add(value);
+        }
+    }
+
+    private sealed class MemberComparer : IEqualityComparer<(Type? DeclaringType, string Name)>
+    {
+        public static readonly MemberComparer Instance = new();
+
+        public bool Equals((Type? DeclaringType, string Name) x, (Type? DeclaringType, string Name) y) =>
+            x.DeclaringType == y.DeclaringType && string.Equals(x.Name, y.Name, StringComparison.OrdinalIgnoreCase);
+
+        public int GetHashCode((Type? DeclaringType, string Name) obj) =>
+            HashCode.Combine(obj.DeclaringType, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Name));
+    }
+
+    /// <summary>Compares strings ignoring case, as the default collation of SQL Server does, and other values with <see cref="object.Equals(object)"/>.</summary>
+    private sealed class ValueComparer : IEqualityComparer<object>
+    {
+        public static readonly ValueComparer Instance = new();
+
+        public new bool Equals(object? x, object? y) =>
+            x is string a && y is string b ? string.Equals(a, b, StringComparison.OrdinalIgnoreCase) : object.Equals(x, y);
+
+        public int GetHashCode(object obj) => obj is string text ? StringComparer.OrdinalIgnoreCase.GetHashCode(text) : obj.GetHashCode();
     }
 }

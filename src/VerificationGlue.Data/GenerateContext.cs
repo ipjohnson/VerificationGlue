@@ -11,8 +11,13 @@ public sealed class GenerateContext
 {
     internal const int MaxDepth = 64;
 
-    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth)
+    internal const int MaxUniqueDraws = 100;
+
+    private readonly GenerateScope? _scope;
+
+    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope)
     {
+        _scope = scope;
         Source = source;
         Member = member;
         Parent = parent;
@@ -82,7 +87,7 @@ public sealed class GenerateContext
                 $"Generating {TypeNames.CSharp(Root.Member.Type)} went more than {MaxDepth} members deep, at '{path}'. A plan that makes a new value of a type that holds it never stops. Point the member back at the value that holds it, or leave it null.");
         }
 
-        return new GenerateContext(Source, member, this, instance, path, Depth + 1);
+        return new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope);
     }
 
     /// <summary>The value of <paramref name="member"/> from <paramref name="plan"/>, made in the member's context.</summary>
@@ -101,8 +106,32 @@ public sealed class GenerateContext
         return plan.Create(ForMember(TypeOf<T>.Root));
     }
 
-    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance) =>
-        new(source, member, parent: null, instance, path: "", depth: 0);
+    /// <summary>
+    /// A value from <paramref name="make"/> that equals no value of the same member made before in the scope that was
+    /// current when the value of the <see cref="Generate"/> call began, comparing strings ignoring case. A plan calls it
+    /// for a member that a key or a unique index names. It draws again up to 99 times, from the same source, so a seed
+    /// replays the same values. A null value is not kept, so a nullable member may be null more than once.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">100 draws in a row each equal a value made before.</exception>
+    public T Unique<T>(Func<GenerateContext, T> make)
+    {
+        ArgumentNullException.ThrowIfNull(make);
+        var scope = _scope ?? Generate.Current;
+        for (var draw = 0; draw < MaxUniqueDraws; draw++)
+        {
+            var value = make(this);
+            if (value is null || scope.Keep(Member, value))
+            {
+                return value;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"Generating {TypeNames.CSharp(Root.Member.Type)} drew {MaxUniqueDraws} values of '{Path}' that each equal a value made before in this scope. A key or a unique index names the member, and its pattern gives too few values for the values this test makes. Make fewer values, or give the member a pattern with more values.");
+    }
+
+    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null) =>
+        new(source, member, parent: null, instance, path: "", depth: 0, scope);
 
     private GenerateContext Root
     {

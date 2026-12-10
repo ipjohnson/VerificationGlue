@@ -1,0 +1,61 @@
+// Member  Pattern  Reason
+// Id      id       token "id"
+// Brand   company  token "brand"
+// From                                              Kind      Rule
+// CatalogBrandEntityTypeConfiguration.HasMaxLength  declared  Brand has at most 100 characters
+file sealed class eShop_Catalog_API_Model_CatalogBrand_Plan : GeneratePlan<global::eShop.Catalog.API.Model.CatalogBrand>
+var value = new global::eShop.Catalog.API.Model.CatalogBrand();
+Populate(value, context);
+return value;
+instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
+instance.Brand = Values.Fitted(context.ForMember(Member_Brand, instance), static f1 => Values.Company(f1), 1, 100);
+
+// Member             Pattern       Reason
+// Id                 id            token "id"
+// Name               product-name  token "name", declaring type "CatalogItem" is a product
+// Description        description   token "description"
+// Price              money         token "price"
+// PictureFileName    file-name     token "filename"
+// CatalogTypeId      id            token "id", foreign key, the Id of CatalogType
+// CatalogType        plan          type eShop.Catalog.API.Model.CatalogType
+// CatalogBrandId     id            token "id", foreign key, the Id of CatalogBrand
+// CatalogBrand       plan          type eShop.Catalog.API.Model.CatalogBrand
+// AvailableStock     plain         no token names a pattern
+// RestockThreshold   plain         no token names a pattern
+// MaxStockThreshold  plain         no token names a pattern
+// OnReorder          bool          type bool
+// From                                             Kind      Rule
+// CatalogItemEntityTypeConfiguration.HasMaxLength  declared  Name has at most 50 characters
+// CatalogItemEntityTypeConfiguration.HasOne        declared  CatalogBrandId is the Id of CatalogBrand, and CatalogBrand is never null
+// CatalogItemEntityTypeConfiguration.HasOne        declared  CatalogTypeId is the Id of CatalogType, and CatalogType is never null
+file sealed class eShop_Catalog_API_Model_CatalogItem_Plan : GeneratePlan<global::eShop.Catalog.API.Model.CatalogItem>
+var value = new global::eShop.Catalog.API.Model.CatalogItem();
+Populate(value, context);
+return value;
+instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
+instance.Name = Values.Fitted(context.ForMember(Member_Name, instance), static f1 => Values.ProductName(f1), 1, 50);
+instance.Description = Values.Sentences(context.ForMember(Member_Description, instance), 1, 3);
+instance.Price = Values.Real_Decimal(context.ForMember(Member_Price, instance), 1m, 1000m, 2);
+instance.PictureFileName = Values.FileName(context.ForMember(Member_PictureFileName, instance));
+instance.CatalogType = eShop_Catalog_API_Model_CatalogType_Plan.Instance.Create(context.ForMember(Member_CatalogType, instance));
+instance.CatalogBrand = eShop_Catalog_API_Model_CatalogBrand_Plan.Instance.Create(context.ForMember(Member_CatalogBrand, instance));
+instance.AvailableStock = Values.Int32(context.ForMember(Member_AvailableStock, instance));
+instance.RestockThreshold = Values.Int32(context.ForMember(Member_RestockThreshold, instance));
+instance.MaxStockThreshold = Values.Int32(context.ForMember(Member_MaxStockThreshold, instance));
+instance.OnReorder = Values.Boolean(context.ForMember(Member_OnReorder, instance));
+var c0 = context.ForMember(Member_CatalogTypeId, instance);
+instance.CatalogTypeId = instance.CatalogType is { } parent0 ? parent0.Id : default(int);
+var c1 = context.ForMember(Member_CatalogBrandId, instance);
+instance.CatalogBrandId = instance.CatalogBrand is { } parent1 ? parent1.Id : default(int);
+
+// Member  Pattern  Reason
+// Id      id       token "id"
+// Type    lorem    no token names a pattern, length 1 to 100
+// From                                             Kind      Rule
+// CatalogTypeEntityTypeConfiguration.HasMaxLength  declared  Type has at most 100 characters
+file sealed class eShop_Catalog_API_Model_CatalogType_Plan : GeneratePlan<global::eShop.Catalog.API.Model.CatalogType>
+var value = new global::eShop.Catalog.API.Model.CatalogType();
+Populate(value, context);
+return value;
+instance.Id = Values.Int_Int32(context.ForMember(Member_Id, instance), 1, 100000);
+instance.Type = Values.Words(context.ForMember(Member_Type, instance), 1, 3, 1, 100);

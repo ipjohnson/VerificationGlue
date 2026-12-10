@@ -190,6 +190,13 @@ internal enum RelationKind
     /// above it when there is no source. <c>default</c> when there is none.
     /// </summary>
     ParentId,
+
+    /// <summary>
+    /// <see cref="Relation.Selector"/>, the key of the principal, of the source, a navigation, or <c>default</c> when
+    /// the navigation is null. With no source, the key of the nearest value of <see cref="Relation.TypeName"/> above
+    /// it, or the member's own draw when there is none.
+    /// </summary>
+    ForeignKey,
 }
 
 /// <summary>A member whose value the plan makes from another member's value.</summary>
@@ -197,8 +204,8 @@ internal enum RelationKind
 /// <param name="SourceRead">The property or field that reads the source from the value, or empty when it has no public getter.</param>
 /// <param name="Method">The <c>Values</c> method of <see cref="RelationKind.AtOrAfter"/>.</param>
 /// <param name="Arguments">The arguments after the source of <see cref="Method"/>, each after a comma.</param>
-/// <param name="Selector">What <see cref="RelationKind.SumOf"/> adds up for an <c>item</c>, or the member that <see cref="RelationKind.ParentId"/> reads.</param>
-/// <param name="TypeName">The type whose value above <see cref="RelationKind.ParentId"/> looks for when there is no source.</param>
+/// <param name="Selector">What <see cref="RelationKind.SumOf"/> adds up for an <c>item</c>, or the member that <see cref="RelationKind.ParentId"/> and <see cref="RelationKind.ForeignKey"/> read.</param>
+/// <param name="TypeName">The type whose value above <see cref="RelationKind.ParentId"/> and <see cref="RelationKind.ForeignKey"/> look for when there is no source.</param>
 internal sealed record Relation(
     RelationKind Kind,
     string Source,
@@ -210,7 +217,7 @@ internal sealed record Relation(
 
 /// <summary>
 /// A rule that a plan keeps. A declared rule comes from what the user wrote: a validation attribute, a rule of a
-/// ValidationModules rules class or of a FluentValidation validator, or a JSON contract. An inferred rule comes from guessing, from the shape of a type or
+/// ValidationModules rules class or of a FluentValidation validator, an EF Core mapping, or a JSON contract. An inferred rule comes from guessing, from the shape of a type or
 /// the path from the root, such as <c>End</c> at or after <c>Start</c>. <c>Validity.Invalid</c> breaks a declared
 /// rule, and an inferred rule only when asked.
 /// </summary>
@@ -243,6 +250,7 @@ internal sealed record PlanRule(
 /// <param name="Relation">How the plan makes the value from another member's value, or null.</param>
 /// <param name="MostlyNull">True when a nullable value is null 8 times in 10, as the end of a range is, rather than 1 in 10.</param>
 /// <param name="NotNull">True when a declared rule, such as <c>[Required]</c> or <c>[JsonRequired]</c>, says a nullable member is never null.</param>
+/// <param name="Unique">True when a key or a unique index says no two values of the member made in a test are equal. The plan makes it before the other members.</param>
 internal sealed record PlanMember(
     string Name,
     MemberKind Kind,
@@ -256,7 +264,8 @@ internal sealed record PlanMember(
     bool BackReference = false,
     Relation? Relation = null,
     bool MostlyNull = false,
-    bool NotNull = false);
+    bool NotNull = false,
+    bool Unique = false);
 
 /// <summary>
 /// A member whose type no plan, generator or pattern makes, so the plan leaves it as the constructor set it, passes
@@ -291,7 +300,7 @@ internal enum PlanKind
 /// <param name="Gaps">The members of an object plan that no plan, generator or pattern makes.</param>
 /// <param name="HasConstructor">False for an object plan of a type with no constructor the compilation can call.</param>
 /// <param name="Rules">The rules of the members of an object plan: the declared rules in the order of the members, then the rules that guessing inferred.</param>
-/// <param name="Unread">The rules of the type's validators that the generator does not read, each with the reason in its text. <c>Validity.Invalid</c> never breaks them.</param>
+/// <param name="Unread">The rules of the type's validators and EF Core mappings that the generator does not read or cannot keep, each with the reason in its text. <c>Validity.Invalid</c> never breaks them.</param>
 internal sealed record PlanType(
     string Key,
     PlanKind Kind,
