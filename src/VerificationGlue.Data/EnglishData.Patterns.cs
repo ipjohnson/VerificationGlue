@@ -140,6 +140,38 @@ public partial class EnglishData
         return seniority + " " + area + " " + JobRoles.Pick(source);
     }
 
+    /// <summary>An email built from a drawn first and last name, as the other overload builds it, such as <c>mary.smith@example.com</c>.</summary>
+    public string Email(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var first = FirstNames.Pick(source);
+        return Email(source, first, LastNames.Pick(source));
+    }
+
+    /// <summary>
+    /// An email built from <paramref name="first"/> and <paramref name="last"/> in lower case at one of
+    /// <see cref="EmailDomains"/>, which are reserved for examples, such as <c>ava.harrison@example.com</c>. The
+    /// format is drawn from <see cref="EmailFormats"/> first, then each part in the order the format names it.
+    /// Characters other than the letters a to z and the digits are left out of each name.
+    /// </summary>
+    public virtual string Email(GenerateSource source, string first, string last)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(last);
+        return FillFormat(EmailFormats.Pick(source), source, part => part == "domain" ? EmailDomains.Pick(source) : NamePart(part, first, last));
+    }
+
+    /// <summary>
+    /// A phone number from one of <see cref="PhoneFormats"/>, such as <c>(614) 555-0148</c>, in the range 555-0100
+    /// to 555-0199 that North American numbering reserves for fiction. The format is drawn first, then each digit.
+    /// </summary>
+    public virtual string PhoneNumber(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return new Template(PhoneFormats.Pick(source)).Fill(source);
+    }
+
     /// <summary>A username built from a drawn first and last name, as the other overload builds it.</summary>
     public string Username(GenerateSource source)
     {
