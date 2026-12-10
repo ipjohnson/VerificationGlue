@@ -783,7 +783,7 @@ Each draw is still a recorded number. These change which numbers count as likely
 
 ### Small lists that combine
 
-English is a set of base lists and rules for combining them. The estimates come from average word lengths. The measured bytes are the sizes of the list files that ship, which [Storage](#storage) describes. The name lists are larger than the estimate because each line also holds its weight.
+English is a set of base lists and rules for combining them. The estimates come from average word lengths. The measured bytes are the sizes of the list files that ship, which [Storage](#storage) describes. The name and state lists are larger than the estimate because each line also holds its weight. The token list is three times its estimate because each token also holds its kind and its meaning.
 
 | List | Items | Estimated bytes | Measured bytes | Used for |
 |---|---|---|---|---|
@@ -793,18 +793,18 @@ English is a set of base lists and rules for combining them. The estimates come 
 | Place suffixes, prefixes and second words | 52 | 300 | 298 | city |
 | Real cities, with their states | 50 | 500 | 633 | one city draw in five |
 | Street types, with their abbreviations | 15 | 100 | 155 | street |
-| Company endings | 15 | 100 | | company |
-| Industry and department words | 40 | 300 | | company, job title, department |
-| Product adjectives, materials, nouns | 140 | 1,000 | | product name, SKU prefix, category |
-| Job seniority and role words | 33 | 200 | | job title |
-| Lorem words | 200 | 1,400 | | sentences, titles, descriptions, slugs, tags, file names |
-| US states and abbreviations | 50 | 600 | | state, address |
-| Countries, ISO 3166 names, alpha-2 and alpha-3 | 250 | 3,500 | | country, country code, phone prefix |
-| Currencies, ISO 4217 | 180 | 3,000 | | currency, money |
-| Templates for phone, postal code, address, email | 30 | 300 | | phone, postal code, address, email |
-| Tokens for name guessing | 300 | 2,500 | | picking a pattern |
+| Company endings | 15 | 100 | 114 | company |
+| Industry and department words | 40 | 300 | 384 | company, job title, department |
+| Product adjectives, materials, nouns | 140 | 1,000 | 1,009 | product name, SKU prefix, category |
+| Job seniority and role words | 33 | 200 | 302 | job title |
+| Lorem words | 200 | 1,400 | 1,469 | sentences, titles, descriptions, slugs, tags, file names |
+| US states and abbreviations, with their populations | 50 | 600 | 1,027 | state, address |
+| Countries, ISO 3166 names, alpha-2 and alpha-3 | 249 | 3,500 | 4,529 | country, country code |
+| Currencies, ISO 4217, with names, numbers and decimal places | 155 | 3,000 | 3,528 | currency, money |
+| Templates for phone, postal code, address, email, and the email domains | 28 | 300 | 441 | phone, postal code, address, email |
+| Tokens for name guessing, with their kinds and meanings | 340 | 2,500 | 7,319 | picking a pattern |
 
-That is about 17 KB before ISO time zones, MIME types and file extensions, which bring it toward 30 KB. The owner's budget is 50 KB.
+The measured total is 27,188 bytes before ISO time zones, MIME types and file extensions. The owner's budget is 50 KB.
 
 | Pattern | Rule | Distinct values, estimated |
 |---|---|---|
@@ -866,7 +866,11 @@ Each language is one Brotli blob, compiled into its assembly as a `ReadOnlySpan<
 
 The English lists are in `src/VerificationGlue.Data/en/`, one file for each dataset. Each file has one entry per line, plainest entry first. An entry is a value and its other fields, separated by tabs, such as `New York` and `NY`. In a weighted list the last field is the weight. Before each framework's compile, `eng/DataBlob` reads the files and writes `EnglishData.Blob.g.cs` into `obj`. That file holds the blob as `Blob`, a `ReadOnlySpan<byte>` property, and its length as `BlobLength`. The build fails on an empty line, an empty field, a field that starts or ends with a space, a line with a different number of fields from the first line, or a value that an earlier line already holds. The first read of any list of `EnglishData` expands the blob into a static field, and every list and every `EnglishData` share it.
 
-Measured on 2026-12-10, the nine lists that ship are 7,066 bytes in 577 lines. The blob's text, with the names of the lists and the separators, is 7,198 bytes, and Brotli at quality 11 compresses it to 3,565 bytes, 50% of the text. Each build prints the two sizes, and the comment at the top of `EnglishData.Blob.g.cs` repeats them.
+Measured on 2026-12-10, the 28 lists that ship are 27,188 bytes in 1,827 lines. The blob's text, with the names of the lists and the separators, is 27,602 bytes, and Brotli at quality 11 compresses it to 11,454 bytes, 41% of the text.
+
+A template list holds the pattern of a `Template`, where `#` is a digit and `?` an upper-case letter. A name in braces is a part that the combination fills. The street formats use `{number}`, `{name}`, `{type}`, `{abbreviation}` and `{ordinal}`, and the email formats use `{first}`, `{last}`, `{f}` and `{l}` for the initials, and `{domain}`. `EnglishData.Phone` is the first of `PhoneFormats`.
+
+Each line of `name-tokens.txt` is a token in lower case, its kind and its meaning. A `pattern` token names the pattern it picks, such as `email`. An `alias` stands for another token that is not an alias, such as `qty` for `quantity`. A `prefix` starts a `bool`, such as `is`. A `modifier` narrows the token after it, and its meaning is its group, such as `name-part` for `first` or `bound` for `max`. A `unit` names the unit of a number, such as `millisecond` for `ms`. A `context` is a type or path name that sets the domain, such as `person` for `customer`. Each build prints the two sizes, and the comment at the top of `EnglishData.Blob.g.cs` repeats them.
 
 ### Sources and licences
 
@@ -880,6 +884,14 @@ The design names the source of each list before it ships. US Census surnames and
 | `street-types.txt` | USPS Publication 28, *Postal Addressing Standards*, appendix C1, for each type's standard abbreviation, in title case. | Public domain, a work of the US government |
 | `place-suffixes.txt` | The owner's list in [Small lists that combine](#small-lists-that-combine). | MIT, with the repository |
 | `place-words.txt`, `place-prefixes.txt`, `place-second-words.txt` | Written for this project. | MIT, with the repository |
+| `us-states.txt` | The names and abbreviations are from USPS Publication 28, [appendix B](https://pe.usps.com/text/pub28/28apb.htm). The weights are the July 2023 estimates of the US Census Bureau, [Vintage 2023 state population totals](https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/state/totals/NST-EST2023-ALLDATA.csv). The 50 states without the District of Columbia, in order of population. | Public domain, works of the US government |
+| `countries.txt` | The 249 current ISO 3166-1 codes, as listed by [datasets/country-codes](https://github.com/datasets/country-codes). Each name is the English label of the [Wikidata](https://query.wikidata.org/) item that holds both codes. 11 labels were changed to the ISO 3166 short name without its article: Angola, which had no label, and Åland Islands, Bahamas, China, Côte d'Ivoire, Czechia, Gambia, Macao, Netherlands, Saint Martin and Türkiye. `United States` first, and the rest in alphabetical order with accents ignored. | Wikidata labels are CC0. ISO allows free-of-charge use of its country codes. |
+| `currencies.txt` | ISO 4217 [List One](https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml), published by SIX Group, the maintenance agency, on 2026-09-17. Each current code with its name, numeric code and minor unit. Funds and the units with no minor unit, such as `XAU` and `XXX`, are left out. `USD` first, and the rest in order of code. | ISO allows free-of-charge use of its currency codes. SIX publishes the list free of charge and states no licence for it. |
+| `lorem-words.txt` | The standard Lorem ipsum passage, then Cicero, *De finibus bonorum et malorum* 1.10.32–33, which it is drawn from. The first 200 distinct words of two or more letters, in lower case, in the order they first appear. | Public domain |
+| `company-endings.txt`, `industries.txt`, `departments.txt`, `job-seniorities.txt`, `job-roles.txt`, `product-adjectives.txt`, `product-materials.txt`, `product-nouns.txt` | Written for this project. | MIT, with the repository |
+| `phone-formats.txt`, `postal-code-formats.txt`, `street-address-formats.txt`, `secondary-address-formats.txt`, `email-formats.txt` | Written for this project. The phone formats keep to 555-0100 to 555-0199, which North American numbering reserves for fiction. The second address lines use the unit designators of USPS Publication 28, appendix C2. | MIT, with the repository |
+| `email-domains.txt` | The three second-level domains that [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606) reserves for examples. | MIT, with the repository |
+| `name-tokens.txt` | Written for this project, from the tokens, abbreviations and units in [The tokens of a name](#the-tokens-of-a-name) and the names in [Built-in patterns](#built-in-patterns). | MIT, with the repository |
 
 ## Loading across assemblies
 

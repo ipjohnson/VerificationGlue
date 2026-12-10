@@ -1,0 +1,50 @@
+California	CA	38965193
+Texas	TX	30503301
+Florida	FL	22610726
+New York	NY	19571216
+Pennsylvania	PA	12961683
+Illinois	IL	12549689
+Ohio	OH	11785935
+Georgia	GA	11029227
+North Carolina	NC	10835491
+Michigan	MI	10037261
+New Jersey	NJ	9290841
+Virginia	VA	8715698
+Washington	WA	7812880
+Arizona	AZ	7431344
+Tennessee	TN	7126489
+Massachusetts	MA	7001399
+Indiana	IN	6862199
+Missouri	MO	6196156
+Maryland	MD	6180253
+Wisconsin	WI	5910955
+Colorado	CO	5877610
+Minnesota	MN	5737915
+South Carolina	SC	5373555
+Alabama	AL	5108468
+Louisiana	LA	4573749
+Kentucky	KY	4526154
+Oregon	OR	4233358
+Oklahoma	OK	4053824
+Connecticut	CT	3617176
+Utah	UT	3417734
+Iowa	IA	3207004
+Nevada	NV	3194176
+Arkansas	AR	3067732
+Kansas	KS	2940546
+Mississippi	MS	2939690
+New Mexico	NM	2114371
+Nebraska	NE	1978379
+Idaho	ID	1964726
+West Virginia	WV	1770071
+Hawaii	HI	1435138
+New Hampshire	NH	1402054
+Maine	ME	1395722
+Montana	MT	1132812
+Rhode Island	RI	1095962
+Delaware	DE	1031890
+South Dakota	SD	919318
+North Dakota	ND	783926
+Alaska	AK	733406
+Vermont	VT	647464
+Wyoming	WY	584057
