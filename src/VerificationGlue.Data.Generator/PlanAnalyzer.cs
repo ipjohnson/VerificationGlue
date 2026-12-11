@@ -60,7 +60,7 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
 
             start.RegisterOperationAction(operation =>
             {
-                if (operation.Operation is IInvocationOperation { TargetMethod: { Name: "A" or "Many" or "Populate", TypeArguments.Length: 1 } method } invocation &&
+                if (operation.Operation is IInvocationOperation { TargetMethod: { Name: "A" or "Many" or "Populate" or "EachInvalid", TypeArguments.Length: 1 } method } invocation &&
                     SymbolEqualityComparer.Default.Equals(method.ContainingType, generate))
                 {
                     Report(method.TypeArguments[0], invocation.Syntax.GetLocation(), operation.ReportDiagnostic);

@@ -354,3 +354,15 @@ static VerificationGlue.Data.InvalidValues.Phone(VerificationGlue.Data.GenerateC
 static VerificationGlue.Data.InvalidValues.Sized(VerificationGlue.Data.GenerateContext! context, int length, string? pattern = null, VerificationGlue.Data.RegexAutomaton? automaton = null) -> string!
 static VerificationGlue.Data.InvalidValues.Url(VerificationGlue.Data.GenerateContext! context, int min = 0, int max = 2147483647) -> string!
 virtual VerificationGlue.Data.GeneratePlan<T>.Rules.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.GenerateRule!>!
+static VerificationGlue.Data.Generate.EachInvalid<T>(bool inferred = false, string! file = "", int line = 0) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.InvalidCase<T>!>!
+VerificationGlue.Data.IInvalidCase
+VerificationGlue.Data.IInvalidCase.Key.get -> string!
+VerificationGlue.Data.IInvalidCase.Path.get -> string!
+VerificationGlue.Data.IInvalidCase.Rule.get -> VerificationGlue.Data.Rule
+VerificationGlue.Data.InvalidCase<T>
+VerificationGlue.Data.InvalidCase<T>.Key.get -> string!
+VerificationGlue.Data.InvalidCase<T>.Path.get -> string!
+VerificationGlue.Data.InvalidCase<T>.Rule.get -> VerificationGlue.Data.Rule
+VerificationGlue.Data.InvalidCase<T>.Value.get -> T
+override VerificationGlue.Data.InvalidCase<T>.ToString() -> string!
+VerificationGlue.Data.ReplayedValue.Broken.get -> VerificationGlue.Data.GenerateRule?

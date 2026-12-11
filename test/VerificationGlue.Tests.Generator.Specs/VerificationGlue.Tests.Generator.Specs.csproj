@@ -39,6 +39,7 @@
     <ProjectReference Include="../../samples/ModulesShop/ModulesShop.csproj" />
     <ProjectReference Include="../../samples/MutationShop/MutationShop.csproj" />
     <ProjectReference Include="../../samples/OrdersApi/OrdersApi.csproj" />
+    <ProjectReference Include="../../samples/RequestRulesApi/RequestRulesApi.csproj" />
     <ProjectReference Include="../../samples/ShopApi/ShopApi.csproj" />
     <ProjectReference Include="../../samples/TestsSkippingConditions/TestsSkippingConditions.csproj" />
     <ProjectReference Include="../VerificationGlue.Tests.AspNetCore.FixtureShop/VerificationGlue.Tests.AspNetCore.FixtureShop.csproj" />

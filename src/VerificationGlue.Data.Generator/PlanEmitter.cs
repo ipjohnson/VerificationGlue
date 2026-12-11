@@ -533,7 +533,7 @@ internal sealed class PlanEmitter
         {
             if (!member.BackReference && member.Generator is null && member.Relation is null && !member.Stops.Any(inner.Contains))
             {
-                reached.AddRange(Reached(member.Value, at.Length == 0 ? member.Name : at + "." + member.Name, inner));
+                reached.AddRange(Reached(member.Value, at.Length == 0 ? member.PathName : at + "." + member.PathName, inner));
             }
         }
 
@@ -598,7 +598,7 @@ internal sealed class PlanEmitter
         }
 
         var own = OwnRules(type)
-            .Select(each => Entry(each.Rule, each.Member.Name, each.Member.Value, Field(each.Member), Field(each.Member)))
+            .Select(each => Entry(each.Rule, each.Member.PathName, each.Member.Value, Field(each.Member), Field(each.Member)))
             .OfType<string>()
             .ToList();
         var reached = new List<(string Path, string ClassName)>();
@@ -609,7 +609,7 @@ internal sealed class PlanEmitter
             {
                 if (!member.BackReference && member.Generator is null && member.Relation is null && !member.Stops.Any(above.Contains))
                 {
-                    reached.AddRange(Reached(member.Value, member.Name, above));
+                    reached.AddRange(Reached(member.Value, member.PathName, above));
                 }
             }
         }

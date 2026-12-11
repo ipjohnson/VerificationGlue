@@ -308,6 +308,7 @@ internal sealed record PlanRule(
 /// <param name="NotNull">True when a declared rule, such as <c>[Required]</c> or <c>[JsonRequired]</c>, says a nullable member is never null.</param>
 /// <param name="Unique">True when a key or a unique index says no two values of the member made in a test are equal. The plan makes it before the other members.</param>
 /// <param name="Generator">The generator of an attribute on the member, which makes its value. <see cref="Value"/> is then what the plan would make without it, and the member has no relation, uniqueness or cycle handling.</param>
+/// <param name="PropertyName">The property that a constructor parameter sets, such as <c>Customer</c> for <c>customer</c>, whose name the path of a rule uses, or empty.</param>
 internal sealed record PlanMember(
     string Name,
     MemberKind Kind,
@@ -323,7 +324,12 @@ internal sealed record PlanMember(
     bool MostlyNull = false,
     bool NotNull = false,
     bool Unique = false,
-    GeneratorUse? Generator = null);
+    GeneratorUse? Generator = null,
+    string PropertyName = "")
+{
+    /// <summary>The name that a path from the value uses: <see cref="PropertyName"/> when it is set, or <see cref="Name"/>.</summary>
+    public string PathName => PropertyName.Length > 0 ? PropertyName : Name;
+}
 
 /// <summary>
 /// A member whose type no plan, generator or pattern makes, so the plan leaves it as the constructor set it, passes

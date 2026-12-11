@@ -49,6 +49,7 @@
     <Project Path="samples/ModulesShop/ModulesShop.csproj" />
     <Project Path="samples/MutationShop/MutationShop.csproj" />
     <Project Path="samples/OrdersApi/OrdersApi.csproj" />
+    <Project Path="samples/RequestRulesApi/RequestRulesApi.csproj" />
     <Project Path="samples/Shop/Shop.csproj" />
     <Project Path="samples/ShopApi/ShopApi.csproj" />
     <Project Path="samples/TestsAspNetCore/TestsAspNetCore.csproj" />
@@ -69,6 +70,7 @@
     <Project Path="samples/TestsPartitions/TestsPartitions.csproj" />
     <Project Path="samples/TestsPlaywright/TestsPlaywright.csproj" />
     <Project Path="samples/TestsPools/TestsPools.csproj" />
+    <Project Path="samples/TestsRequestRules/TestsRequestRules.csproj" />
     <Project Path="samples/TestsRunParameters/TestsRunParameters.csproj" />
     <Project Path="samples/TestsScheduling/TestsScheduling.csproj" />
     <Project Path="samples/TestsSkipping/TestsSkipping.csproj" />

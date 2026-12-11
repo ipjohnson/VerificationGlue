@@ -91,7 +91,7 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_Paid = new("Paid", typeof(bool), GenerateMemberKind.Field, typeof(global::Shop.Order), pattern: "bool", reason: "type bool");
         private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
 
-        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(global::System.Array.Empty<global::VerificationGlue.Data.GenerateRule>(), ("customer", Shop_Customer_Plan.OwnRules));
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(global::System.Array.Empty<global::VerificationGlue.Data.GenerateRule>(), ("Customer", Shop_Customer_Plan.OwnRules));
 
         public override global::Shop.Order Create(GenerateContext context)
         {

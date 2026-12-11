@@ -46,6 +46,6 @@ internal static class Plans
     {
         var name = TypeNames.CSharp(type);
         return new InvalidOperationException(
-            $"{call} found no plan for {name}. The VerificationGlue.Data generator writes a plan for each type that a Generate.A<T>(), Many<T> or Populate<T> call names, and for each type those plans reach. A type that reaches the call only as a generic parameter needs [assembly: GenerateType(typeof({name}))] in the project that calls it.");
+            $"{call} found no plan for {name}. The VerificationGlue.Data generator writes a plan for each type that a Generate.A<T>(), Many<T>, Populate<T> or EachInvalid<T> call names, and for each type those plans reach. A type that reaches the call only as a generic parameter needs [assembly: GenerateType(typeof({name}))] in the project that calls it.");
     }
 }

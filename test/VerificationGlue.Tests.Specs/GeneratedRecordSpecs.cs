@@ -20,6 +20,10 @@ public class GeneratedRecordSpecs
         "Fails_each_attempt_with_the_same_values",
         "Fails_after_filling_a_value",
         "Passes_with_generated_values",
+        "Fails_with_an_invalid_value",
+        "Fails_with_an_invalid_parameter",
+        "Fails_for_a_broken_range(invalid: Seats:Range)",
+        "Fails_for_a_broken_range(invalid: Email:EmailAddress)",
     ];
 
     private const string File = "test/VerificationGlue.Tests.Fixture/GeneratedRecordTests.cs";
@@ -139,6 +143,73 @@ public class GeneratedRecordSpecs
         // [Retry(2)] runs the test up to three times.
         Assert.Equal(3, records.Count);
         Assert.All(records, record => Assert.Equal(Values(records[0]), Values(record)));
+    }
+
+    [Fact]
+    public void An_invalid_value_names_the_rule_it_breaks_after_its_value()
+    {
+        var lines = Seeded.Value.Lines("Fails_with_an_invalid_value");
+
+        var call = lines.FindIndex(line => Regex.IsMatch(line, @"^  generated Generate\.A<Fixture\.Ticket>\(overrides\) at GeneratedRecordTests\.cs:\d+ ="));
+        var invalid = lines.FindIndex(line => line == "  invalid   Seats breaks [Range]");
+        Assert.True(call >= 0 && invalid > call, string.Join("\n", lines));
+        Assert.All(lines.Skip(call + 1).Take(invalid - call - 1), line => Assert.StartsWith("              ", line));
+
+        var broken = Seeded.Value.Records("Fails_with_an_invalid_value")[0].GetProperty("generated")[0].GetProperty("broken");
+        Assert.Equal("Seats", broken.GetProperty("path").GetString());
+        Assert.Equal("Range", broken.GetProperty("rule").GetString());
+        Assert.Equal("[Range]", broken.GetProperty("from").GetString());
+        Assert.Equal("Seats is 1 to 9", broken.GetProperty("text").GetString());
+    }
+
+    [Fact]
+    public void An_invalid_parameter_names_the_rule_it_breaks()
+    {
+        var lines = Seeded.Value.Lines("Fails_with_an_invalid_parameter");
+
+        var parameter = lines.FindIndex(line => line.StartsWith("  params    ticket (generated) =", StringComparison.Ordinal));
+        Assert.Matches(@"^  invalid   (Seats breaks \[Range\]|Email breaks \[EmailAddress\])$", lines[parameter + 1]);
+        var ticket = Assert.Single(Seeded.Value.Records("Fails_with_an_invalid_parameter")[0].GetProperty("params").EnumerateArray(), each => each.GetProperty("name").GetString() == "ticket");
+        Assert.Contains(ticket.GetProperty("broken").GetProperty("path").GetString(), new[] { "Seats", "Email" });
+    }
+
+    [Fact]
+    public void Each_invalid_case_is_a_row_keyed_by_its_path_and_rule()
+    {
+        var run = Seeded.Value;
+
+        Assert.Equal("Failed", run.Outcome("Fails_for_a_broken_range(invalid: Seats:Range)"));
+        Assert.Equal("Passed", run.Outcome("Fails_for_a_broken_range(invalid: Email:EmailAddress)"));
+        var record = run.Records("Fails_for_a_broken_range(invalid: Seats:Range)")[0];
+        Assert.EndsWith("#key(\"Seats:Range\")", record.GetProperty("test").GetProperty("uid").GetString());
+    }
+
+    [Fact]
+    public void A_row_of_EachInvalid_shows_its_value_in_the_generated_section_and_in_its_parameter()
+    {
+        var name = "Fails_for_a_broken_range(invalid: Seats:Range)";
+        var lines = Seeded.Value.Lines(name);
+
+        Assert.Contains(lines, line => Regex.IsMatch(line, @"^  generated Generate\.EachInvalid<Fixture\.Ticket>\(\) at GeneratedRecordTests\.cs:\d+ ="));
+        Assert.Contains("  invalid   Seats breaks [Range]", lines);
+        var record = Seeded.Value.Records(name)[0];
+        var generated = record.GetProperty("generated")[0];
+        Assert.Equal("Seats", generated.GetProperty("broken").GetProperty("path").GetString());
+        var invalid = Assert.Single(record.GetProperty("params").EnumerateArray(), each => each.GetProperty("name").GetString() == "invalid");
+        Assert.Equal(JsonSerializer.Serialize(generated.GetProperty("value")), JsonSerializer.Serialize(invalid.GetProperty("value").GetProperty("Value")));
+        Assert.Equal("Seats:Range", invalid.GetProperty("value").GetProperty("Key").GetString());
+    }
+
+    [Fact]
+    public void The_rerun_line_of_an_invalid_row_gives_the_same_value()
+    {
+        var name = "Fails_for_a_broken_range(invalid: Seats:Range)";
+        var first = Seeded.Value;
+        var uid = first.Records(name)[0].GetProperty("test").GetProperty("uid").GetString()!;
+
+        using var again = RecordRun.Start("--filter-uid", uid, "--vg-seed", "81723");
+
+        Assert.Equal(first.Text(name), again.Text(name));
     }
 
     [Fact]

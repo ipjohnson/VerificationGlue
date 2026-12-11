@@ -16,6 +16,7 @@ public static class GenerateSeed
 
     private const byte ParameterLevel = 1;
     private const byte ValueLevel = 2;
+    private const byte CaseLevel = 3;
 
     /// <summary>
     /// The seed of a test: the hash of the run's seed and the test's ID. A test gets the same seed alone, filtered,
@@ -54,6 +55,20 @@ public static class GenerateSeed
         Span<byte> bytes = stackalloc byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(bytes, index);
         hash = Fnv1a(hash, bytes);
+        return unchecked((long)hash);
+    }
+
+    /// <summary>
+    /// The seed of the stream of one case of <see cref="Generate.EachInvalid{T}"/>, keyed by the type and by the case's
+    /// <see cref="InvalidCase{T}.Key"/>, so it does not depend on the other values of the test or on their order.
+    /// </summary>
+    internal static long ForCase(long testSeed, string typeKey, string caseKey)
+    {
+        var hash = Seed(FnvOffsetBasis, testSeed);
+        hash = Byte(hash, CaseLevel);
+        hash = Utf8(hash, typeKey);
+        hash = Byte(hash, 0);
+        hash = Utf8(hash, caseKey);
         return unchecked((long)hash);
     }
 
