@@ -117,7 +117,7 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
     }
 
     /// <summary>False for a type parameter, an error type, or a type that holds one.</summary>
-    private static bool Named(ITypeSymbol type) => type switch
+    internal static bool Named(ITypeSymbol type) => type switch
     {
         ITypeParameterSymbol or IErrorTypeSymbol => false,
         IArrayTypeSymbol array => Named(array.ElementType),
@@ -129,7 +129,7 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
     /// The keys of the types with a <c>GeneratePlan&lt;T&gt;</c> class in the compilation, as <see cref="PlanGenerator"/>
     /// finds them. The plans that the generator wrote are not counted.
     /// </summary>
-    private static HashSet<string> HandPlanned(Compilation compilation, INamedTypeSymbol? plan)
+    internal static HashSet<string> HandPlanned(Compilation compilation, INamedTypeSymbol? plan)
     {
         var keys = new HashSet<string>(StringComparer.Ordinal);
         if (plan is null)

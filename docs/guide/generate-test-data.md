@@ -241,6 +241,8 @@ private static bool IsValid(object value) =>
 
 A rule that the generator inferred from a shape, such as `CheckOut` at or after `CheckIn`, breaks only with `Breaks(Rule.Inferred)`. A nullable annotation is not a rule, so a type with no validation attribute or validator rule has nothing to break, and the call throws. `[Generate(Validity = Validity.Invalid)]` does the same for a parameter.
 
+The build warns before the test runs. `Validity.Invalid` on a type with no rule to break is [VGD0013](../diagnostics/VGD0013.md), and `Invalid()` or `Breaks(rule)` on a member with no such rule is [VGD0014](../diagnostics/VGD0014.md). A valid call whose override sets a constant that breaks a rule, such as `Where(t => t.Quantity).Is(500)` against `[Range(1, 100)]`, is [VGD0015](../diagnostics/VGD0015.md), because the test then does not test the valid path.
+
 When an invalid value fails a test, the record names the rule it broke on a line of its own after the value:
 
 ```text
@@ -313,7 +315,7 @@ public async Task Rejects_each_broken_rule(InvalidCase<CreateOrder> invalid, Htt
 
 The test runs once for each of the 11 rules, such as `Rejects_each_broken_rule(invalid: Lines[0].Quantity:Range)`. A rule that the app does not check fails its own row, and its record shows the request and the rule it broke. A case makes its value when the test reads it, from the test's seed, so the `rerun` line gives the same request again.
 
-`EachInvalid` leaves out a rule that construction cannot reach: a rule that a guard clause of the type checks, because the constructor would throw, and a key or a unique index, which needs a value made before. `EachInvalid<T>(inferred: true)` adds a row for each rule the generator inferred.
+`EachInvalid` leaves out a rule that construction cannot reach: a rule that a guard clause of the type checks, because the constructor would throw, and a key or a unique index, which needs a value made before. The build names each rule that a guard clause checks as the info [VGD0016](../diagnostics/VGD0016.md). `EachInvalid<T>(inferred: true)` adds a row for each rule the generator inferred.
 
 ## Rerun with the same values
 

@@ -428,7 +428,7 @@ var order = Generate.A<Order>(o => o.Where(t => t.Lines).Breaks(Rule.MinLength))
 
 `Generate.EachInvalid<T>()` returns one `InvalidCase<T>` for each rule of `T` and of the types its plan reaches. The generator knows the list at build time, so the order and the keys are fixed. Used as a `[RowSource]`, each case is a row keyed by `Key`, under [the rule of test-data.md](test-data.md#the-rule). Adding a rule adds a row and leaves the other IDs as they were. This is the negative testing that Schemathesis does from an OpenAPI schema, with the schema read at build time from the code.
 
-A rule that construction cannot reach, such as a constructor that throws on a bad value, is left out of `EachInvalid`, and an info diagnostic names it. The diagnostic comes with the analyzer part of step 6.
+A rule that construction cannot reach, such as a constructor that throws on a bad value, is left out of `EachInvalid`, and the info diagnostic [VGD0016](../diagnostics/VGD0016.md) names it.
 
 ### Validity and profiles
 
@@ -436,7 +436,7 @@ Validity decides whether the value passes its rules. A [profile](#profiles) deci
 
 ### What step 6 built
 
-The core part of step 6 built `Validity`, `Rule`, `Invalid()` and `Breaks(rule)`. Its rows part built `EachInvalid`, `InvalidCase<T>`, the broken rule in the record and the sample of every rule reaching a 400. The analyzer warnings come with its last part. These rules hold:
+The core part of step 6 built `Validity`, `Rule`, `Invalid()` and `Breaks(rule)`. Its rows part built `EachInvalid`, `InvalidCase<T>`, the broken rule in the record and the sample of every rule reaching a 400. Its analyzer part built VGD0013 to VGD0016 of [Diagnostics](#diagnostics). These rules hold:
 
 - Each rule of a plan carries how a value breaks it, which the generator decides at build time from the rule and the member's other rules. Each plan class writes `OwnRules`, a `GenerateRule` for each rule of its members that a value can break, and overrides `GeneratePlan<T>.Rules` to join them with the `OwnRules` of each plan it reaches, under the path of the value, such as `Customer` or `Lines[0]`. A constructor parameter's path is the name of the property it sets, so `Order(Customer customer)` gives `Customer`, as the `Where` of an override names it. A back reference, a member that a generator makes, a member whose value comes from another member's, a member that stops a cycle and a type already on the path are not followed. A plan whose type has a generator lists none. A `[Generate]` parameter lists the rules of its own attributes at the empty path, and its plan checks the override of the value itself.
 - `Validity.Invalid` fixes the rules that the call may break before the value begins: the declared rules of `Rules`, without a rule at or below a path that an override of the call sets. The first draw of the value's stream picks one, when there are two or more, so the seed replays it and `GeneratedValue.Replay` makes the same value. `ReplayedValue.Overridden` does not list the broken rule. The value is never the shared value of a `[Generate(Shared = true)]` parameter.
@@ -552,6 +552,13 @@ The providers part of step 7 added two errors:
 
 - [VGD0010](../diagnostics/VGD0010.md) at a `[GenerateFor]` that the plans cannot use, with the reason, such as `it is not static`. `ProviderAnalyzer` reports it at the attribute. It also reports a provider of a type that `[assembly: GenerateProviders]` shares when the member or a type that holds it is not public.
 - [VGD0011](../diagnostics/VGD0011.md) for two providers that match one value at the same rank. `PlanAnalyzer` reports it at each call whose plans reach the value, with its path, such as `'Sku' of 'Shop.Product'`. `ProviderAnalyzer` reports two lists that replace one built-in list for the same culture at each of them.
+
+The analyzer part of step 6 added four diagnostics that `ValidityAnalyzer` reports. It reads the plans as the generator does, and `PlanRules`, which the generator uses to write `GeneratePlan<T>.Rules`, gives it the rules of each member at its path. A type that is or holds a type parameter and a type with a plan written by hand get none:
+
+- [VGD0013](../diagnostics/VGD0013.md), a warning, at the `Validity.Invalid` argument of `Generate.A<T>` or at `[Generate(Validity = Validity.Invalid)]` when `Rules` has no declared rule. The reason says whether the type has no rule, only inferred rules, or only rules that a guard clause reads. Overrides are not counted.
+- [VGD0014](../diagnostics/VGD0014.md), a warning, at `Invalid()` or `Breaks(rule)` when `Rules` has no such rule at the path of the selector, at any index. The message lists the rules that the member has, as `Rule.StringLength from [StringLength]`. It reads a mark outside a `Generate` call too, such as in an `Action<Overrides<T>>` kept in a field.
+- [VGD0015](../diagnostics/VGD0015.md), a warning, at the constant of `Is` when it breaks a declared rule of the member, on a `Generate.A<T>` call whose validity is `Valid` and that marks no member. It checks a rule as its validator does: null for `[Required]`, the length of a string, a number outside a range or not a multiple, an email or a URL, a pattern with no match ignoring case, the allowed and denied values, and an enum member. A range of dates and a value that is not a constant are not checked.
+- [VGD0016](../diagnostics/VGD0016.md), an info, at `Generate.EachInvalid<T>()`, `Validity.Invalid` and `[Generate(Validity = Validity.Invalid)]` for each rule of a member that a guard clause reads. `PlanRule.Guarded` marks such a rule.
 
 ## Guessing a member's pattern
 
