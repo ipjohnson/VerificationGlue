@@ -651,6 +651,7 @@ public class PatternGuessSpecs
             .Where(line => line.StartsWith("    // ", StringComparison.Ordinal) ||
                 line.StartsWith("    file sealed class", StringComparison.Ordinal) ||
                 line.Contains("Values.", StringComparison.Ordinal))
+            .Where(line => !line.Contains("GenerateRule.", StringComparison.Ordinal))
             .Select(line => line.StartsWith("    // Member ", StringComparison.Ordinal) ? "\n" + line.Trim() : line.Trim())).TrimStart('\n') + "\n";
     }
 

@@ -1,0 +1,46 @@
+file sealed class Shop_Address_Plan : GeneratePlan<global::Shop.Address>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<string>("State", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "State has 2 characters", false, static c => c.Source.Bool() ? global::VerificationGlue.Data.InvalidValues.Sized(c, 1, null, null) : global::VerificationGlue.Data.InvalidValues.Sized(c, 3, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("PostalCode", global::VerificationGlue.Data.Rule.RegularExpression, "[RegularExpression]", "PostalCode matches ^\\d{5}$", false, static c => global::VerificationGlue.Data.InvalidValues.Pattern(c, Member_PostalCode_Regex, 0, 2147483647, "^\\d{5}$", 0, true)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+
+file sealed class Shop_Basket_Plan : GeneratePlan<global::Shop.Basket>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Count("Items", global::VerificationGlue.Data.Rule.MinLength, "[MinLength]", "Items has at least 1 items", 0),
+global::VerificationGlue.Data.GenerateRule.Count("Items", global::VerificationGlue.Data.Rule.MaxLength, "[MaxLength]", "Items has at most 4 items", 5),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Total", global::VerificationGlue.Data.Rule.Range, "[Range]", "Total is 0.01 to 10000", false, static c => c.Source.Bool() ? (decimal)(0) : (decimal)(10000.01m)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules, ("buyer", Shop_Buyer_Plan.OwnRules), ("buyer.Address", Shop_Address_Plan.OwnRules), ("Items[0]", Shop_Item_Plan.OwnRules), ("Clerk", Shop_Employee_Plan.OwnRules));
+
+file sealed class Shop_Buyer_Plan : GeneratePlan<global::Shop.Buyer>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<string>("Name", global::VerificationGlue.Data.Rule.Required, "[Required]", "Name is not null, empty or white space", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Name", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "Name has at most 40 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 41, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Required, "[Required]", "Email is not null, empty or white space", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.EmailAddress, "[EmailAddress]", "Email is an email address", false, static c => global::VerificationGlue.Data.InvalidValues.Email(c, 1, 30)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "Email has at most 30 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 31, "email", null)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Inferred, "Person", "Email is built from Name", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Fitted(c, static f2 => Values.Person_Email(f2), 1, 30), Values.Email(c))),
+global::VerificationGlue.Data.GenerateRule.Value<string?>("Nickname", global::VerificationGlue.Data.Rule.Inferred, "Person", "Nickname is built from Name", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_Username(c), Values.Username(c))),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules, ("Address", Shop_Address_Plan.OwnRules));
+
+file sealed class Shop_Crate_Plan : GeneratePlan<global::Shop.Crate>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<int>("Boxes", global::VerificationGlue.Data.Rule.Range, "[Range]", "Boxes is 1 to 5", false, static c => c.Source.Bool() ? (int)(0) : (int)(6)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+
+file sealed class Shop_Employee_Plan : GeneratePlan<global::Shop.Employee>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<int>("Grade", global::VerificationGlue.Data.Rule.Range, "[Range]", "Grade is 1 to 9", false, static c => c.Source.Bool() ? (int)(0) : (int)(10)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+
+file sealed class Shop_Item_Plan : GeneratePlan<global::Shop.Item>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<string>("Sku", global::VerificationGlue.Data.Rule.Required, "[Required]", "Sku is not null, empty or white space", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Sku", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "Sku has at most 8 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 9, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Quantity", global::VerificationGlue.Data.Rule.Range, "[Range]", "Quantity is 1 to 100", false, static c => c.Source.Bool() ? (int)(0) : (int)(101)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);

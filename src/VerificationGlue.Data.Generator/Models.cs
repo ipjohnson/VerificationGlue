@@ -233,6 +233,42 @@ internal sealed record Relation(
     string Selector = "",
     string TypeName = "");
 
+/// <summary>How a plan breaks a rule for <c>Validity.Invalid</c>.</summary>
+internal enum BreakKind
+{
+    /// <summary>A value that <see cref="RuleBreak.Expression"/> makes in the member's context.</summary>
+    Value,
+
+    /// <summary>A collection with one of <see cref="RuleBreak.Counts"/> items.</summary>
+    Count,
+
+    /// <summary>A copy of a value of the member made before in the scope, for a key or a unique index.</summary>
+    Repeat,
+
+    /// <summary>
+    /// The plan breaks the rule where it makes the member from another member's value, and keeps the members of
+    /// <see cref="RuleBreak.Keeps"/> from being null.
+    /// </summary>
+    Planned,
+}
+
+/// <summary>How a plan breaks a rule of its first member.</summary>
+/// <param name="Expression">
+/// The value of <see cref="BreakKind.Value"/>, as a C# expression with <c>{context}</c> for the member's context,
+/// <c>{valid}</c> for the value the plan makes there, <c>{regex}</c> for the member's automaton or <c>null</c>, and
+/// <c>{plain:Name}</c> for a call of the <c>Values</c> method <c>Name</c> in the context.
+/// </param>
+/// <param name="Counts">The counts of <see cref="BreakKind.Count"/>.</param>
+/// <param name="Keeps">The members that a <see cref="BreakKind.Planned"/> rule reads.</param>
+internal sealed record RuleBreak(BreakKind Kind, string Expression = "", EquatableArray<int> Counts = default, EquatableArray<string> Keeps = default)
+{
+    public static RuleBreak Value(string expression) => new(BreakKind.Value, expression);
+
+    public static RuleBreak Count(params int[] counts) => new(BreakKind.Count, Counts: counts.ToEquatable());
+
+    public static RuleBreak Planned(params string[] keeps) => new(BreakKind.Planned, Keeps: keeps.ToEquatable());
+}
+
 /// <summary>
 /// A rule that a plan keeps. A declared rule comes from what the user wrote: a validation attribute, a rule of a
 /// ValidationModules rules class or of a FluentValidation validator, an EF Core mapping, or a JSON contract. An inferred rule comes from guessing, from the shape of a type or
@@ -245,13 +281,15 @@ internal sealed record Relation(
 /// <param name="Members">The members the rule names. A rule whose member the plan does not fill is not written.</param>
 /// <param name="Inferred">True for a rule that guessing inferred, false for a declared rule.</param>
 /// <param name="Arguments">The values of a declared rule as the invariant culture writes them, such as the bounds of a range.</param>
+/// <param name="Break">How a plan breaks the rule at its first member, or null when the generator cannot break it with a value.</param>
 internal sealed record PlanRule(
     string Rule,
     string From,
     string Text,
     EquatableArray<string> Members,
     bool Inferred,
-    EquatableArray<string> Arguments = default)
+    EquatableArray<string> Arguments = default,
+    RuleBreak? Break = null)
 {
     public const string InferredRule = "Inferred";
 
@@ -389,7 +427,8 @@ internal sealed record PlanSet(string Root, EquatableArray<PlanType> Types, Equa
 /// <param name="Attributes">The parameter's attributes as C# expressions, for its <c>GenerateMember</c>.</param>
 /// <param name="AsMissed">The <c>As</c> of the parameter's <c>[Generate]</c> when no pattern of that name fits its type, or null.</param>
 /// <param name="ClassName">The name of the plan class, given when the plans of a compilation are merged.</param>
-internal sealed record PlanParameter(string Key, string Name, ValueShape Value, EquatableArray<string> Attributes, string? AsMissed = null, string ClassName = "");
+/// <param name="Rules">The rules of the parameter's own attributes, which <c>Validity.Invalid</c> breaks at the value itself.</param>
+internal sealed record PlanParameter(string Key, string Name, ValueShape Value, EquatableArray<string> Attributes, string? AsMissed = null, string ClassName = "", EquatableArray<PlanRule> Rules = default);
 
 /// <summary>Every plan of a compilation, in the order of their keys.</summary>
 internal sealed record PlanFile(EquatableArray<PlanType> Types, EquatableArray<PlanEnum> Enums, EquatableArray<PlanParameter> Parameters = default);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace VerificationGlue.Data;
 
@@ -13,6 +14,13 @@ public abstract class GeneratePlan<T>
     public abstract T Create(GenerateContext context);
 
     /// <summary>
+    /// The rules that a <see cref="Validity.Invalid"/> value of the plan can break: those of its members, then those of
+    /// the values it makes from other plans, each with its path from the value. The generator writes them. A plan
+    /// written by hand has none unless it overrides this.
+    /// </summary>
+    public virtual IReadOnlyList<GenerateRule> Rules => [];
+
+    /// <summary>
     /// Fills the settable members of <paramref name="instance"/>, which the caller made. The plan of a type with no
     /// settable members does nothing.
     /// </summary>
@@ -24,7 +32,7 @@ public abstract class GeneratePlan<T>
 
 /// <summary>
 /// The plan of each type. The generator sets it from the module initializer of each assembly that has plans, so
-/// <see cref="Generate.A{T}(string, int)"/> finds the plan with no lookup.
+/// <see cref="Generate.A{T}(Validity, string, int)"/> finds the plan with no lookup.
 /// </summary>
 public static class Plans<T>
 {

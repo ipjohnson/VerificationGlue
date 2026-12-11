@@ -51,6 +51,15 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_TerminatedOn = new("TerminatedOn", typeof(global::System.DateOnly?), GenerateMemberKind.Property, typeof(global::Shop.Employee), isNullable: true, pattern: "date", reason: "token \"on\", Range shape (HiredOn, TerminatedOn), at or after HiredOn, mostly null");
         private static readonly GenerateMember Member_Salary = new("Salary", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Employee), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(30000, 400000) }, pattern: "money", reason: "token \"salary\", inside [Range] 30000 to 400000");
         private static readonly GenerateMember Member_Status = new("Status", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Employee), pattern: "lorem", reason: "no token names a pattern");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Value<decimal>("Salary", global::VerificationGlue.Data.Rule.Range, "[Range]", "Salary is 30000 to 400000", false, static c => c.Source.Bool() ? (decimal)(29999) : (decimal)(400001)),
+            global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Inferred, "Person", "Email is built from Name, at a company domain that each Employee above it shares", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_CompanyEmail(c), Values.Email(c))),
+            global::VerificationGlue.Data.GenerateRule.Planned("TerminatedOn", global::VerificationGlue.Data.Rule.Inferred, "Range", "TerminatedOn is at or after HiredOn, and null 8 times in 10", true, "HiredOn"),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Employee Create(GenerateContext context)
         {
@@ -81,7 +90,7 @@ namespace VerificationGlue.Data.Generated
             var c5 = context.ForMember(Member_Status, instance);
             instance.Status = c5.HasOverride ? c5.Override<string>() : Values.Words(c5, 1, 3);
             var c6 = context.ForMember(Member_TerminatedOn, instance);
-            instance.TerminatedOn = c6.HasOverride ? c6.Override<global::System.DateOnly?>() : Values.MostlyNull(c6) ? default(global::System.DateOnly?) : instance.HiredOn is { } start6 ? Values.After_DateOnly(c6, start6) : Values.Past_DateOnly(c6);
+            instance.TerminatedOn = c6.HasOverride ? c6.Override<global::System.DateOnly?>() : Values.MostlyNull(c6) ? default(global::System.DateOnly?) : c6.BreaksRule ? (instance.HiredOn is { } early6 ? global::VerificationGlue.Data.InvalidValues.Before(early6) : Values.Past_DateOnly(c6)) : instance.HiredOn is { } start6 ? Values.After_DateOnly(c6, start6) : Values.Past_DateOnly(c6);
         }
     }
 
@@ -129,6 +138,8 @@ namespace VerificationGlue.Data.Generated
         }
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string> Domains = new();
+
+        public static string Email(GenerateContext context) => English.Email(context.Source);
 
         private static readonly EnglishData English = new();
 

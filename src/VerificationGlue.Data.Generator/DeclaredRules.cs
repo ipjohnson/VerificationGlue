@@ -26,6 +26,7 @@ internal readonly record struct RuleConstant(object? Value, ITypeSymbol? Type);
 /// <param name="Unread">Why the generator does not read the call, such as <c>applies only When a condition holds</c>, or null.</param>
 /// <param name="Entity">True for a call of the <c>Property</c> chain of an EF Core <c>IEntityTypeConfiguration&lt;T&gt;</c>, such as <c>HasMaxLength(50)</c>.</param>
 /// <param name="Regex">The regular expression that an argument names, such as a <c>[GeneratedRegex]</c> method or a predicate that only calls <c>IsMatch</c>, or null.</param>
+/// <param name="Guard">True for a guard clause of the type, which throws when the value breaks it.</param>
 internal sealed record RuleCall(
     string Method,
     string From,
@@ -35,7 +36,8 @@ internal sealed record RuleCall(
     string Display = "",
     string? Unread = null,
     bool Entity = false,
-    RegexPattern? Regex = null);
+    RegexPattern? Regex = null,
+    bool Guard = false);
 
 /// <summary>
 /// What the declared rules of one member say about its value: the validation attributes of DataAnnotations and of
@@ -76,6 +78,9 @@ internal sealed class MemberFacts
     private List<RuleConstant>? _allowed;
     private readonly List<RuleConstant> _denied = [];
 
+    // How a plan breaks each rule of Rules, at the same index, when it needs what the rule read.
+    private readonly List<Func<RuleBreak?>?> _breakers = [];
+
     private MemberFacts(string member, ITypeSymbol type)
     {
         _member = member;
@@ -112,6 +117,9 @@ internal sealed class MemberFacts
 
     /// <summary>The declared rules, in the order they were read.</summary>
     public List<PlanRule> Rules { get; } = [];
+
+    /// <summary>True when a guard clause of the type reads the member, so a value that breaks a rule may make construction throw.</summary>
+    public bool Guarded { get; private set; }
 
     /// <summary>The rules of a validator that the generator does not read, each with the reason, in the order they were read.</summary>
     public List<PlanRule> Unread { get; } = [];
@@ -404,6 +412,7 @@ internal sealed class MemberFacts
     /// <summary>A rule of a ValidationModules rules class, as the attribute of the same rule reads it.</summary>
     private void Call(RuleCall call)
     {
+        Guarded |= call.Guard;
         if (call.Fluent)
         {
             Fluent(call);
@@ -787,6 +796,7 @@ internal sealed class MemberFacts
             }.OfType<string>());
         var flags = new[] { exclusiveMin ? "ExclusiveMin" : null, exclusiveMax ? "ExclusiveMax" : null }.OfType<string>();
         Add("Range", from, $"{_member} is {text}", [low ?? "", high ?? "", .. flags]);
+        BreakLast(() => RangeBreak(min, max, exclusiveMin, exclusiveMax));
     }
 
     private void MultipleOf(RuleConstant? divisor, string from)
@@ -798,6 +808,7 @@ internal sealed class MemberFacts
 
         Multiple = value;
         Add("MultipleOf", from, $"{_member} is a multiple of {Invariant(value)}", Invariant(value));
+        BreakLast(() => MultipleBreak(value));
     }
 
     private void Pick(string pattern, string rule, string label, string text)
@@ -834,7 +845,14 @@ internal sealed class MemberFacts
 
         var text = pattern?.Pattern ?? display;
         Add("RegularExpression", from, $"{_member} matches {text}", text);
+        BreakLast(() => pattern is null || _plain != "String" ? null : RuleBreak.Value(
+            $"global::VerificationGlue.Data.InvalidValues.Pattern({{context}}, {{regex}}, {Text(Bounds().Min)}, {Text(Bounds().Max)}, {Regex(pattern)}" +
+            string.Concat(Patterns.Select(each => each.Pattern).Where(other => !ReferenceEquals(other, pattern)).Select(other => $", ({Regex(other)})")) + ")"));
     }
+
+    /// <summary>The pattern, its options and whether the first match must span the string, as arguments.</summary>
+    private static string Regex(RegexPattern pattern) =>
+        $"{SymbolDisplay.FormatLiteral(pattern.Pattern, quote: true)}, {Text(pattern.Options)}, {(pattern.FirstMatch ? "true" : "false")}";
 
     private void AllowedValues(IEnumerable<RuleConstant?> values, string from)
     {
@@ -846,6 +864,7 @@ internal sealed class MemberFacts
 
         _allowed = list;
         Add("AllowedValues", from, $"{_member} is one of {Or(list.Select(Display).ToList())}", list.Select(value => value.Value is null ? "" : Invariant(value.Value)).ToArray());
+        BreakLast(() => Outside(list) is { } outside ? RuleBreak.Value(outside) : null);
     }
 
     private void DeniedValues(IEnumerable<RuleConstant?> values, string from)
@@ -858,12 +877,315 @@ internal sealed class MemberFacts
 
         _denied.AddRange(list);
         Add("DeniedValues", from, $"{_member} is none of {Or(list.Select(Display).ToList())}", list.Select(value => value.Value is null ? "" : Invariant(value.Value)).ToArray());
+        BreakLast(() => list.Select(Literal).OfType<string>().Distinct().ToList() is { Count: > 0 } denied
+            ? RuleBreak.Value(denied.Count == 1 ? denied[0] : $"{{context}}.Source.Pick(new {TypeNames.Name(_underlying)}[] {{ {string.Join(", ", denied)} }})")
+            : null);
     }
 
-    private void Add(string rule, string from, string text, params string[] arguments) =>
+    private void Add(string rule, string from, string text, params string[] arguments)
+    {
         Rules.Add(PlanRule.Declared(rule, from, text, _member, arguments));
+        _breakers.Add(null);
+    }
+
+    /// <summary>Breaks the rule that was added last with what <paramref name="make"/> gives once every rule of the member is read.</summary>
+    private void BreakLast(Func<RuleBreak?> make) => _breakers[_breakers.Count - 1] = make;
 
     private string Unit() => _plain == "String" ? "characters" : "items";
+
+    /// <summary>
+    /// The declared rules, each with how a plan breaks it for <c>Validity.Invalid</c>. A rule that no value can break
+    /// alone, such as <c>[Required]</c> on a value type, gets none, and so does every rule of a member that a guard
+    /// clause reads, because construction would throw.
+    /// </summary>
+    public List<PlanRule> RulesWithBreaks()
+    {
+        var rules = new List<PlanRule>(Rules.Count);
+        for (var i = 0; i < Rules.Count; i++)
+        {
+            var rule = Rules[i];
+            var made = Guarded ? null : _breakers[i] is { } breaker ? breaker() : Break(rule);
+            rules.Add(made is null ? rule : rule with { Break = made });
+        }
+
+        return rules;
+    }
+
+    /// <summary>How a plan breaks a rule that needs only the member's facts.</summary>
+    private RuleBreak? Break(PlanRule rule)
+    {
+        const string Invalid = "global::VerificationGlue.Data.InvalidValues.";
+        var text = _plain == "String";
+        var collection = !text && Collection();
+        int? Argument(int index) => index < rule.Arguments.Count && int.TryParse(rule.Arguments[index], NumberStyles.None, CultureInfo.InvariantCulture, out var value) ? value : null;
+        var (least, most) = Bounds();
+        var sized = most < int.MaxValue ? $", {Text(least)}, {Text(most)}" : least > 0 ? $", {Text(least)}" : "";
+        switch (rule.Rule)
+        {
+            case "Required" when CanBeNull():
+                return RuleBreak.Value(text && Picks.Count == 0 && Rules.All(each => each.Rule is "Required" or "NotNull" or "NotEmpty" or "JsonRequired")
+                    ? Invalid + "Blank({context})"
+                    : "default!");
+            case "NotNull" when CanBeNull():
+                return RuleBreak.Value("default!");
+            case "NotEmpty" when collection:
+                return RuleBreak.Count(0);
+            case "NotEmpty" when _underlying.IsValueType:
+                // FluentValidation compares a nullable value with null, its default, so only null breaks it there.
+                return RuleBreak.Value(CanBeNull() ? "default!" : $"default({TypeNames.Name(_underlying)})");
+            case "MinLength" when Argument(0) is { } minimum && minimum > 0:
+                return Lengths(minimum - 1, null, text, collection);
+            case "MaxLength" when Argument(0) is { } maximum && maximum < int.MaxValue:
+                return Lengths(null, maximum + 1, text, collection);
+            case "StringLength" or "Length":
+                return Lengths(Argument(0) is > 0 and var low ? low - 1 : null, Argument(1) is { } high && high < int.MaxValue ? high + 1 : null, text, collection);
+            case "EmailAddress" when text:
+                return RuleBreak.Value(Invalid + "Email({context}" + sized + ")");
+            case "Phone" when text:
+                return RuleBreak.Value(Invalid + "Phone({context}" + sized + ")");
+            case "Url" when text:
+                return RuleBreak.Value(Invalid + "Url({context}" + sized + ")");
+            case "CreditCard" when text:
+                return RuleBreak.Value(Invalid + "Card({context})");
+            case "Base64String" when text:
+                return RuleBreak.Value(Invalid + "Base64({context}" + sized + ")");
+            case "FileExtensions" when text && Extensions is { } extensions:
+                return RuleBreak.Value(Invalid + "Extension({context}, new[] { " + string.Join(", ", extensions.Select(each => SymbolDisplay.FormatLiteral(each, quote: true))) + " }" + sized + ")");
+            case "EnumDefined" when Undefined(_underlying) is { } undefined:
+                return RuleBreak.Value(undefined);
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>The fewest and most characters a string member may have, with at least one under <c>[Required]</c>.</summary>
+    private (int Min, int Max) Bounds()
+    {
+        var (min, max) = Length() ?? (0, int.MaxValue);
+        return (Rules.Any(rule => rule.Rule is "Required" or "NotEmpty") ? Math.Max(1, min) : min, max);
+    }
+
+    private bool CanBeNull() => !_type.IsValueType || TypeNames.IsNullable(_type);
+
+    /// <summary>
+    /// A string or a collection of <paramref name="below"/> or <paramref name="above"/> characters or items, picked by a
+    /// draw when there are both. A string keeps an email or the member's automaton when it can.
+    /// </summary>
+    private RuleBreak? Lengths(int? below, int? above, bool text, bool collection)
+    {
+        var counts = new[] { below, above }.OfType<int>().ToArray();
+        if (counts.Length == 0 || !text && !collection)
+        {
+            return null;
+        }
+
+        if (collection)
+        {
+            return RuleBreak.Count(counts);
+        }
+
+        var kept = Picks.Select(pick => pick.Pattern).FirstOrDefault(pattern => pattern is "email" or "phone" or "url" or "base64");
+        var pattern = kept is null ? "null" : SymbolDisplay.FormatLiteral(kept, quote: true);
+        var sized = counts.Select(count => $"global::VerificationGlue.Data.InvalidValues.Sized({{context}}, {Text(count)}, {pattern}, {{regex}})").ToList();
+        return RuleBreak.Value(sized.Count == 1 ? sized[0] : $"{{context}}.Source.Bool() ? {sized[0]} : {sized[1]}");
+    }
+
+    /// <summary>
+    /// A value just outside one side of a range: the exclusive bound itself, or one step past an inclusive bound, which
+    /// is 1 for a whole number, one in the last digit of the bound for a real number with at least two decimals, a
+    /// tick for a date or a time and a day for a <c>DateOnly</c>. A bound written as a whole number takes a step of 1. With <c>[MultipleOf]</c>, it is the nearest multiple
+    /// outside. A draw picks a side when there are two.
+    /// </summary>
+    private RuleBreak? RangeBreak(RuleConstant? min, RuleConstant? max, bool exclusiveMin, bool exclusiveMax)
+    {
+        var sides = new List<string>();
+        if (IsNumber(_plain))
+        {
+            // [Range(1, 500)] converts a decimal to int before it compares, so 500.01 passes it: a whole bound takes a whole step.
+            var whole = IsWhole(_plain) || min?.Value is { } least && IsIntegral(least) || max?.Value is { } most && IsIntegral(most);
+            if (Number(min) is { } low && Outside(low, exclusiveMin, below: true, whole) is { } under && Fits(under))
+            {
+                sides.Add(Literal(new RuleConstant(under, null))!);
+            }
+
+            if (Number(max) is { } high && Outside(high, exclusiveMax, below: false, whole) is { } over && Fits(over))
+            {
+                sides.Add(Literal(new RuleConstant(over, null))!);
+            }
+        }
+        else if (_plain is "DateTime" or "DateTimeOffset" or "DateOnly" or "TimeOnly" or "TimeSpan")
+        {
+            var step = _plain == "DateOnly" ? TimeSpan.TicksPerDay : 1;
+            var (lowest, highest) = _plain switch
+            {
+                "TimeOnly" => (0L, TimeSpan.TicksPerDay - 1),
+                "TimeSpan" => (TimeSpan.MinValue.Ticks, TimeSpan.MaxValue.Ticks),
+                _ => (DateTime.MinValue.Ticks, DateTime.MaxValue.Ticks),
+            };
+            if (TicksOf(min) is { } low && (exclusiveMin ? low : low - step) is var under && under >= lowest)
+            {
+                sides.Add(Time(under));
+            }
+
+            if (TicksOf(max) is { } high && (exclusiveMax ? high : high + step) is var over && over <= highest)
+            {
+                sides.Add(Time(over));
+            }
+        }
+
+        return sides.Count switch
+        {
+            0 => null,
+            1 => RuleBreak.Value(sides[0]),
+            _ => RuleBreak.Value($"{{context}}.Source.Bool() ? {sides[0]} : {sides[1]}"),
+        };
+    }
+
+    /// <summary>The nearest value outside <paramref name="bound"/> on one side, as <see cref="RangeBreak"/> says.</summary>
+    private decimal? Outside(decimal bound, bool exclusive, bool below, bool whole)
+    {
+        if (Multiple is { } divisor)
+        {
+            var multiple = (below ? Math.Floor(bound / divisor) : Math.Ceiling(bound / divisor)) * divisor;
+            return multiple == bound && !exclusive ? multiple + (below ? -divisor : divisor) : multiple;
+        }
+
+        if (whole)
+        {
+            var integral = bound == Math.Floor(bound);
+            return below
+                ? exclusive && integral ? bound : Math.Ceiling(bound) - 1
+                : exclusive && integral ? bound : Math.Floor(bound) + 1;
+        }
+
+        if (exclusive)
+        {
+            return bound;
+        }
+
+        var step = Step(Math.Max(2, Scale(bound)));
+        return below ? bound - step : bound + step;
+    }
+
+    /// <summary>A value of <c>[MultipleOf]</c> inside the member's range that is not a multiple of <paramref name="divisor"/>.</summary>
+    private RuleBreak? MultipleBreak(decimal divisor)
+    {
+        var (low, high) = Range() ?? (-OneSided, OneSided);
+        var step = IsWhole(_plain) ? 1m : Step(Math.Max(2, Scale(divisor) + 1));
+        if (step >= divisor)
+        {
+            return null;
+        }
+
+        var after = (Math.Ceiling(low / divisor) * divisor) + step;
+        if (after <= high && Fits(after))
+        {
+            return RuleBreak.Value(Literal(new RuleConstant(after, null))!);
+        }
+
+        var before = (Math.Floor(high / divisor) * divisor) - step;
+        return before >= low && Fits(before) ? RuleBreak.Value(Literal(new RuleConstant(before, null))!) : null;
+    }
+
+    /// <summary>True when <paramref name="value"/> is a value of the member's number type.</summary>
+    private bool Fits(decimal value) => _plain switch
+    {
+        "Byte" => value is >= byte.MinValue and <= byte.MaxValue,
+        "SByte" => value is >= sbyte.MinValue and <= sbyte.MaxValue,
+        "Int16" => value is >= short.MinValue and <= short.MaxValue,
+        "UInt16" => value is >= ushort.MinValue and <= ushort.MaxValue,
+        "Int32" => value is >= int.MinValue and <= int.MaxValue,
+        "UInt32" => value is >= uint.MinValue and <= uint.MaxValue,
+        "Int64" => value is >= long.MinValue and <= long.MaxValue,
+        "UInt64" => value is >= ulong.MinValue and <= ulong.MaxValue,
+        _ => true,
+    };
+
+    /// <summary>A date or a time of the member's type at <paramref name="ticks"/>.</summary>
+    private string Time(long ticks)
+    {
+        var at = ticks.ToString(CultureInfo.InvariantCulture) + "L";
+        return _plain switch
+        {
+            "DateTimeOffset" => $"new global::System.DateTimeOffset({at}, global::System.TimeSpan.Zero)",
+            "DateOnly" => $"global::System.DateOnly.FromDateTime(new global::System.DateTime({at}))",
+            "TimeOnly" => $"new global::System.TimeOnly({at})",
+            "TimeSpan" => $"new global::System.TimeSpan({at})",
+            _ => $"new global::System.DateTime({at})",
+        };
+    }
+
+    /// <summary>
+    /// A value of the member's type that is not one of <paramref name="allowed"/> and not denied: another member of an
+    /// enum, or a number past it, the other <see cref="bool"/>, a number one past the highest, or a string with its
+    /// first character changed. Null when there is none.
+    /// </summary>
+    private string? Outside(List<RuleConstant> allowed)
+    {
+        var taken = new HashSet<string>(allowed.Select(Literal).OfType<string>().Concat(Denied()), StringComparer.Ordinal);
+        IEnumerable<string?> candidates;
+        if (_underlying is INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType)
+        {
+            candidates = enumType.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue)
+                .Select(field => Literal(new RuleConstant(field.ConstantValue, enumType)))
+                .Append(Undefined(enumType));
+        }
+        else if (_plain == "Boolean")
+        {
+            candidates = ["true", "false"];
+        }
+        else if (IsNumber(_plain))
+        {
+            var numbers = allowed.Select(each => Number(each)).OfType<decimal>().ToList();
+            var step = IsWhole(_plain) ? 1m : Step(Math.Max(2, numbers.Select(Scale).DefaultIfEmpty(0).Max()));
+            candidates = numbers.Count == 0 ? [] : new[] { numbers.Max() + step, numbers.Min() - step }.Where(Fits).Select(each => Literal(new RuleConstant(each, null)));
+        }
+        else if (_plain == "String")
+        {
+            candidates = allowed.Select(each => each.Value as string).OfType<string>()
+                .SelectMany(each => "xyz".Select(first => first + (each.Length == 0 ? "" : each.Substring(1))))
+                .Select(each => SymbolDisplay.FormatLiteral(each, quote: true));
+        }
+        else
+        {
+            candidates = [];
+        }
+
+        return candidates.OfType<string>().FirstOrDefault(each => !taken.Contains(each));
+    }
+
+    /// <summary>
+    /// A number that no member of <paramref name="type"/> has, cast to it: one past the highest member, or for a
+    /// <c>[Flags]</c> enum the lowest bit that no member sets. Null for a type that is not an enum.
+    /// </summary>
+    public static string? Undefined(ITypeSymbol type)
+    {
+        if (type is not INamedTypeSymbol { TypeKind: TypeKind.Enum } enumType)
+        {
+            return null;
+        }
+
+        var values = enumType.GetMembers().OfType<IFieldSymbol>().Where(field => field.HasConstantValue)
+            .Select(field => Convert.ToDecimal(field.ConstantValue, CultureInfo.InvariantCulture)).ToList();
+        decimal undefined;
+        if (enumType.GetAttributes().Any(each => each.AttributeClass?.ToDisplayString() == "System.FlagsAttribute"))
+        {
+            var all = values.Aggregate(0UL, (or, each) => or | unchecked((ulong)(long)each));
+            var bit = 0;
+            while (bit < 63 && (all & (1UL << bit)) != 0)
+            {
+                bit++;
+            }
+
+            undefined = 1UL << bit;
+        }
+        else
+        {
+            undefined = values.Count == 0 ? 1 : values.Max() + 1;
+        }
+
+        return $"({TypeNames.Name(enumType)})({Invariant(undefined)})";
+    }
 
     /// <summary>The value as a C# expression of the member's type, or null when it is not a value of that type.</summary>
     public string? Literal(RuleConstant constant)

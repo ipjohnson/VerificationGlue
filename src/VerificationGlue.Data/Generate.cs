@@ -23,17 +23,32 @@ public static class Generate
     /// the type and by how many values of the type the scope gave before. When a <c>[Generate(Shared = true)]</c>
     /// parameter made a value of <typeparamref name="T"/> in the scope, it is that value.
     /// </summary>
+    /// <param name="validity">
+    /// <see cref="Validity.Invalid"/> for a value that breaks exactly one declared rule of one member, chosen by a
+    /// recorded draw. It is never the shared value.
+    /// </param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
     /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
     /// <example><c>var order = Generate.A&lt;Order&gt;();</c></example>
-    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan.</exception>
-    // RS0026 flags the two A overloads because both have optional parameters. The optional parameters are the caller
-    // information, and a call with arguments binds the overload with overrides by its first argument.
+    /// <exception cref="InvalidOperationException">
+    /// <typeparamref name="T"/> has no plan, or <paramref name="validity"/> is <see cref="Validity.Invalid"/> and its
+    /// plan has no declared rule that the generator can break.
+    /// </exception>
+    // RS0026 flags the two A overloads because both have optional parameters. The optional parameters are the validity
+    // and the caller information, and a call with arguments binds the overload with overrides by its first argument.
 #pragma warning disable RS0026
-    public static T A<T>([CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    public static T A<T>(Validity validity = Validity.Valid, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
 #pragma warning restore RS0026
     {
-        var call = $"Generate.A<{TypeNames.CSharp(typeof(T))}>()";
+        ThrowIfUndefined(validity);
+        var name = TypeNames.CSharp(typeof(T));
+        if (validity == Validity.Invalid)
+        {
+            var invalid = $"Generate.A<{name}>(Validity.Invalid)";
+            return Invalid(invalid, file, line, PlanFor<T>(invalid, file, line), OverrideTable.Empty());
+        }
+
+        var call = $"Generate.A<{name}>()";
         var plan = PlanFor<T>(call, file, line);
         return Current.TryShared<T>(out var shared) ? shared : plan.Create(Start(call, file, line, plan, instance: null));
     }
@@ -42,24 +57,39 @@ public static class Generate
     /// A value of <typeparamref name="T"/> from its plan, with the overrides that <paramref name="overrides"/> sets.
     /// Each <c>Where</c> names a member by its path, and the plan applies each override before it constructs the value,
     /// so a constructor parameter or an <c>init</c> member can be overridden. Every other member is generated as
-    /// usual, from the same stream that <see cref="A{T}(string, int)"/> would use.
+    /// usual, from the same stream that <see cref="A{T}(Validity, string, int)"/> would use.
     /// </summary>
     /// <param name="overrides">Sets the overrides. It runs once, before the value is made.</param>
+    /// <param name="validity">
+    /// <see cref="Validity.Invalid"/> for a value that breaks exactly one declared rule of one member, chosen by a
+    /// recorded draw among the rules that no override sets. <c>Invalid()</c> or <c>Breaks(rule)</c> on a member chooses
+    /// the rule, and makes the value invalid with no need for this argument.
+    /// </param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
     /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
     /// <example><c>var order = Generate.A&lt;Order&gt;(o =&gt; o.Where(t =&gt; t.Total).Is(30m));</c></example>
     /// <exception cref="ArgumentException">A selector is not a member path.</exception>
-    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan, or no plan made a value at the path of an override.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// <typeparamref name="T"/> has no plan, no plan made a value at the path of an override, or the value is invalid
+    /// and the plan has no rule that the generator can break where the call asks.
+    /// </exception>
 #pragma warning disable RS0026
-    public static T A<T>(Action<Overrides<T>> overrides, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    public static T A<T>(Action<Overrides<T>> overrides, Validity validity = Validity.Valid, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
 #pragma warning restore RS0026
     {
         ArgumentNullException.ThrowIfNull(overrides);
-        var call = $"Generate.A<{TypeNames.CSharp(typeof(T))}>(overrides)";
+        ThrowIfUndefined(validity);
+        var name = TypeNames.CSharp(typeof(T));
+        var call = validity == Validity.Invalid ? $"Generate.A<{name}>(overrides, Validity.Invalid)" : $"Generate.A<{name}>(overrides)";
         var plan = PlanFor<T>(call, file, line);
         var set = new Overrides<T>();
         overrides(set);
         var table = set.Table();
+        if (validity == Validity.Invalid || table?.Marks().Count > 0)
+        {
+            return Invalid(call, file, line, plan, table ?? OverrideTable.Empty());
+        }
+
         var value = plan.Create(Start(call, file, line, plan, instance: null, table));
         table?.ThrowIfUnread(call + At(file, line));
         return value;
@@ -67,7 +97,7 @@ public static class Generate
 
     /// <summary>
     /// <paramref name="count"/> values of <typeparamref name="T"/> from its plan. They are the values that as many
-    /// calls of <see cref="A{T}(string, int)"/> would give, so each is the shared value of a
+    /// calls of <see cref="A{T}(Validity, string, int)"/> would give, so each is the shared value of a
     /// <c>[Generate(Shared = true)]</c> parameter of <typeparamref name="T"/> when the scope has one.
     /// </summary>
     /// <param name="count">How many values to make.</param>
@@ -93,7 +123,7 @@ public static class Generate
     /// <summary>
     /// Fills the settable members of <paramref name="instance"/>, which the caller made, from the plan of the static
     /// type <typeparamref name="T"/>. The type that <c>GetType()</c> gives is not read. It draws from a stream of
-    /// its own, as <see cref="A{T}(string, int)"/> does.
+    /// its own, as <see cref="A{T}(Validity, string, int)"/> does.
     /// </summary>
     /// <param name="instance">The value to fill.</param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
@@ -181,18 +211,33 @@ public static class Generate
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(name);
         var scope = Current;
-        if (scope.TryShared<T>(out var shared))
+        var invalid = attribute?.Validity == Validity.Invalid;
+        if (!invalid && scope.TryShared<T>(out var shared))
         {
             return shared;
         }
 
         var entry = ParameterPlans.Find<T>(key) ?? throw new InvalidOperationException(
             $"The [Generate] parameter '{name}' of type {TypeNames.CSharp(typeof(T))} has no plan. The VerificationGlue.Data generator writes one for each [Generate] parameter of the project that declares it, and it did not run for {key}. Reference the VerificationGlue.Data package, which adds the generator, from that project.");
+        var call = "[Generate] " + name;
+        var table = invalid ? OverrideTable.Empty() : null;
+        Func<GenerateContext, T> make = entry.Plan.Create;
+        if (table is not null)
+        {
+            var candidates = Breaking.Candidates(entry.Plan.Rules, table, scope, $"[Generate(Validity = Validity.Invalid)] {name} of {key}", typeof(T));
+            make = made =>
+            {
+                Breaking.Break(made, candidates, table);
+                return entry.Plan.Create(made);
+            };
+        }
+
         var seed = GenerateSeed.ForParameter(scope.Seed, name);
         var listener = GenerateReports.Listener;
-        var context = GenerateContext.Start(new GenerateSource(seed), entry.Member, instance: null, scope, profile: attribute?.Profile, log: Log(listener, scope));
-        listener?.Generated(new GeneratedValue("[Generate] " + name, typeof(T), name, "", 0, seed, context, made => entry.Plan.Create(made), instance: null));
-        var value = entry.Plan.Create(context);
+        var context = GenerateContext.Start(new GenerateSource(seed), entry.Member, instance: null, scope, table, profile: attribute?.Profile, log: Log(listener, scope));
+        listener?.Generated(new GeneratedValue(call, typeof(T), name, "", 0, seed, context, made => make(made), instance: null));
+        var value = make(context);
+        table?.ThrowIfUnread($"[Generate(Validity = Validity.Invalid)] {name} of {key}");
         if (attribute?.Shared == true)
         {
             scope.Share(typeof(T), value);
@@ -225,14 +270,41 @@ public static class Generate
     /// The root context of the next value of <typeparamref name="T"/>. A listener of the flow receives the value with
     /// what a replay needs: the plan for a value the plan makes, or the instance that <see cref="Populate{T}"/> fills.
     /// </summary>
-    private static GenerateContext Start<T>(string call, string file, int line, GeneratePlan<T> plan, object? instance, OverrideTable? overrides = null)
+    private static GenerateContext Start<T>(string call, string file, int line, GeneratePlan<T> plan, object? instance, OverrideTable? overrides = null, Func<GenerateContext, T>? make = null)
     {
         var scope = Current;
         var (source, seed) = scope.NextSource(TypeOf<T>.Key);
         var listener = GenerateReports.Listener;
         var context = GenerateContext.Start(source, TypeOf<T>.Root, instance, scope, overrides, log: Log(listener, scope));
-        listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, instance is null ? made => plan.Create(made) : null, instance));
+        make ??= plan.Create;
+        listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, instance is null ? made => make(made) : null, instance));
         return context;
+    }
+
+    /// <summary>
+    /// A value of <paramref name="plan"/> that breaks one of its rules. The rules that the call may break are fixed
+    /// first, and the value's first draw picks one, so a replay of the value breaks the same rule.
+    /// </summary>
+    private static T Invalid<T>(string call, string file, int line, GeneratePlan<T> plan, OverrideTable table)
+    {
+        var candidates = Breaking.Candidates(plan.Rules, table, Current, call + At(file, line), typeof(T));
+        T Make(GenerateContext made)
+        {
+            Breaking.Break(made, candidates, table);
+            return plan.Create(made);
+        }
+
+        var value = Make(Start(call, file, line, plan, instance: null, table, Make));
+        table.ThrowIfUnread(call + At(file, line));
+        return value;
+    }
+
+    private static void ThrowIfUndefined(Validity validity)
+    {
+        if (validity is not (Validity.Valid or Validity.Invalid))
+        {
+            throw new ArgumentOutOfRangeException(nameof(validity), validity, "Validity is Valid or Invalid.");
+        }
     }
 
     /// <summary>A log for a value that <paramref name="listener"/> receives, or null when no listener receives it.</summary>

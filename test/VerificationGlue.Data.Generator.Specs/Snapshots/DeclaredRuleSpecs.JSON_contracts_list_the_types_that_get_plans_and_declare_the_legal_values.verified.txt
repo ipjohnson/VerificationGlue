@@ -23,6 +23,9 @@ instance.Radius = c0.HasOverride ? c0.Override<double>() : Values.Double(c0);
 // JsonStringEnumConverter  declared  Kind is a declared member of Kind, written by its name
 // [JsonDerivedType]        declared  Shape is one of Circle or Square
 file sealed class Shop_Envelope_Plan : GeneratePlan<global::Shop.Envelope>
+global::VerificationGlue.Data.GenerateRule.Value<global::Shop.Status>("Status", global::VerificationGlue.Data.Rule.JsonStringEnum, "JsonStringEnumConverter", "Status is a declared member of Status, written by its name", false, static c => (global::Shop.Status)(2)),
+global::VerificationGlue.Data.GenerateRule.Value<global::Shop.Kind>("Kind", global::VerificationGlue.Data.Rule.JsonStringEnum, "JsonStringEnumConverter", "Kind is a declared member of Kind, written by its name", false, static c => (global::Shop.Kind)(2)),
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 instance.Id = c0.HasOverride ? c0.Override<string?>() : Values.UuidText(c0);
 instance.Version = c1.HasOverride ? c1.Override<int?>() : Values.Int_Int32(c1, 1, 20);
 instance.Status = c2.HasOverride ? c2.Override<global::Shop.Status>() : Values.Enum_Shop_Status(c2);

@@ -40,6 +40,13 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), isRequired: true, pattern: "full-name", reason: "token \"name\", declaring type \"Customer\" is a person, Person shape (Name, Email)");
         private static readonly GenerateMember Member_Email = new("Email", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), isNullable: true, pattern: "email", reason: "token \"email\", Person shape (Name, Email), from the names");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Value<string?>("Email", global::VerificationGlue.Data.Rule.Inferred, "Person", "Email is built from Name", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_Email(c), Values.Email(c))),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Customer Create(GenerateContext context)
         {
@@ -82,6 +89,9 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_Shipped = new("Shipped", typeof(global::System.DateTime?), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true, pattern: "plain", reason: "no token names a pattern");
         private static readonly GenerateMember Member_Note = new("Note", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true, pattern: "note", reason: "token \"note\"");
         private static readonly GenerateMember Member_Paid = new("Paid", typeof(bool), GenerateMemberKind.Field, typeof(global::Shop.Order), pattern: "bool", reason: "type bool");
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(global::System.Array.Empty<global::VerificationGlue.Data.GenerateRule>(), ("customer", Shop_Customer_Plan.OwnRules));
 
         public override global::Shop.Order Create(GenerateContext context)
         {
@@ -120,6 +130,8 @@ namespace VerificationGlue.Data.Generated
         public static bool Boolean(GenerateContext context) => context.Source.Bool();
 
         public static global::System.DateTime DateTime(GenerateContext context) => context.Source.DateTime(global::System.DateTime.MinValue, global::System.DateTime.MaxValue);
+
+        public static string Email(GenerateContext context) => English.Email(context.Source);
 
         private static readonly EnglishData English = new();
 

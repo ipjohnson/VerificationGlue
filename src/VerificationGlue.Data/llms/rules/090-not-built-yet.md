@@ -1,1 +1,1 @@
-- `Validity`, `Invalid()`, `Breaks` and language packs do not exist yet. Do not write them until this file lists them. Their design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md).
+- `Generate.EachInvalid<T>()`, `InvalidCase<T>`, the broken rule in the failure record, the analyzer warnings on `Validity.Invalid`, and language packs do not exist yet. Do not write them until this file lists them. Their design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md).

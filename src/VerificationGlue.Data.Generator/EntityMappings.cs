@@ -165,7 +165,8 @@ internal static class EntityMappings
 
             members[pick] = members[pick] with { Member = members[pick].Member with { Unique = true } };
             var text = names.Count == 1 ? $"{names[0]} does not repeat in a test" : $"{And(names)} together do not repeat in a test, because {members[pick].Member.Name} does not";
-            rules.Add(new PlanRule(entityKey.Rule, entityKey.From, text, names.ToEquatable(), Inferred: false));
+            var rule = new PlanRule(entityKey.Rule, entityKey.From, text, names.ToEquatable(), Inferred: false);
+            rules.Add(names.Count == 1 ? rule with { Break = new RuleBreak(BreakKind.Repeat) } : rule);
         }
 
         return (members, rules, unread);

@@ -7,6 +7,9 @@
 // [Key]        declared  BlogId does not repeat in a test
 // [Index]      declared  Url does not repeat in a test
 file sealed class Blogging_Blog_Plan : GeneratePlan<global::Blogging.Blog>
+global::VerificationGlue.Data.GenerateRule.Value<string>("Url", global::VerificationGlue.Data.Rule.MaxLength, "[MaxLength]", "Url has at most 200 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 201, null, null)),
+global::VerificationGlue.Data.GenerateRule.Repeat<int>("BlogId", global::VerificationGlue.Data.Rule.Key, "[Key]", "BlogId does not repeat in a test", Member_BlogId),
+global::VerificationGlue.Data.GenerateRule.Repeat<string>("Url", global::VerificationGlue.Data.Rule.Unique, "[Index]", "Url does not repeat in a test", Member_Url),
 var value = new global::Blogging.Blog();
 Populate(value, context);
 return value;
@@ -47,6 +50,8 @@ instance.Name = c1.HasOverride ? c1.Override<string>() : Values.FullName(c1);
 // [ForeignKey]  declared  AuthorId is the PersonId of Author
 // [Index]       declared  BlogId and Slug together do not repeat in a test, because Slug does not
 file sealed class Blogging_Post_Plan : GeneratePlan<global::Blogging.Post>
+global::VerificationGlue.Data.GenerateRule.Value<string>("Slug", global::VerificationGlue.Data.Rule.Required, "[Required]", "Slug is not null, empty or white space", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Slug", global::VerificationGlue.Data.Rule.MaxLength, "[MaxLength]", "Slug has at most 80 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 81, null, null)),
 var value = new global::Blogging.Post();
 Populate(value, context);
 return value;
@@ -97,6 +102,7 @@ instance.TagLabel = c3.HasOverride ? c3.Override<string>() : instance.Tag is { }
 // From   Kind      Rule
 // [Key]  declared  Label does not repeat in a test
 file sealed class Blogging_Tag_Plan : GeneratePlan<global::Blogging.Tag>
+global::VerificationGlue.Data.GenerateRule.Repeat<string>("Label", global::VerificationGlue.Data.Rule.Key, "[Key]", "Label does not repeat in a test", Member_Label),
 var value = new global::Blogging.Tag();
 Populate(value, context);
 return value;

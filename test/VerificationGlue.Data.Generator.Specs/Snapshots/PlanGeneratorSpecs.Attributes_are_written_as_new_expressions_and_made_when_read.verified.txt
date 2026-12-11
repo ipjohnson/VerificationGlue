@@ -44,6 +44,15 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_UserName = new("UserName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RequiredAttribute(), new global::System.ComponentModel.DataAnnotations.StringLengthAttribute(20) { MinimumLength = 3 }, new global::Shop.TagAttribute("user \"one\"", (global::Shop.Level)(1), typeof(global::System.Collections.Generic.List<>), new int[] { 1, 2 }) { Weight = 0.5D, Note = (string?)null } }, pattern: "username", reason: "token \"username\"");
         private static readonly GenerateMember Member_Age = new("Age", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 100) }, pattern: "age", reason: "token \"age\", inside [Range] 1 to 100");
         private static readonly GenerateMember Member_Number = new("Number", typeof(long), GenerateMemberKind.Field, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::Shop.TagAttribute("plain", (global::Shop.Level)(7), typeof(global::System.Collections.Generic.Dictionary<string, int[]>), new int[0]) }, pattern: "number", reason: "token \"number\"");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Value<string>("UserName", global::VerificationGlue.Data.Rule.Required, "[Required]", "UserName is not null, empty or white space", false, static c => default!),
+            global::VerificationGlue.Data.GenerateRule.Value<string>("UserName", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "UserName has 3 to 20 characters", false, static c => c.Source.Bool() ? global::VerificationGlue.Data.InvalidValues.Sized(c, 2, null, null) : global::VerificationGlue.Data.InvalidValues.Sized(c, 21, null, null)),
+            global::VerificationGlue.Data.GenerateRule.Value<int>("Age", global::VerificationGlue.Data.Rule.Range, "[Range]", "Age is 1 to 100", false, static c => c.Source.Bool() ? (int)(0) : (int)(101)),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Account Create(GenerateContext context)
         {
@@ -77,6 +86,15 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly GenerateMember Parameter_Email = new("Email", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Login), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.EmailAddressAttribute() }, pattern: "email", reason: "attribute [EmailAddress], Person shape (Email, Name), from the names");
         private static readonly GenerateMember Parameter_Name = new("Name", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Login), isNullable: true, pattern: "full-name", reason: "token \"name\", Person shape (Email, Name)");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.EmailAddress, "[EmailAddress]", "Email is an email address", false, static c => global::VerificationGlue.Data.InvalidValues.Email(c)),
+            global::VerificationGlue.Data.GenerateRule.Value<string?>("Name", global::VerificationGlue.Data.Rule.Required, "[Required]", "Name is not null, empty or white space", false, static c => global::VerificationGlue.Data.InvalidValues.Blank(c)),
+            global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Inferred, "Person", "Email is built from Name", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_Email(c), Values.Email(c))),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Login Create(GenerateContext context)
         {
@@ -93,6 +111,8 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
+        public static string Email(GenerateContext context) => English.Email(context.Source);
+
         private static readonly EnglishData English = new();
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)

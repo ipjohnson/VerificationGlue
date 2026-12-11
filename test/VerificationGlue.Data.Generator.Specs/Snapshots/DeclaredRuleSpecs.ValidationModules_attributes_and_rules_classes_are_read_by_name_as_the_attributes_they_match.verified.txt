@@ -22,6 +22,15 @@ Plans<global::Shop.Listing>.Instance = Shop_Listing_Plan.Instance;
 // BookingRules.Unique         declared  Nights has no item twice
 file sealed class Shop_Booking_Plan : GeneratePlan<global::Shop.Booking>
 private static readonly string[] Member_Room_Choices = { "single", "double" };
+global::VerificationGlue.Data.GenerateRule.Value<string?>("Guest", global::VerificationGlue.Data.Rule.Required, "BookingRules.Require", "Guest is not null, empty or white space", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string?>("Guest", global::VerificationGlue.Data.Rule.StringLength, "BookingRules.Length", "Guest has 2 to 12 characters", false, static c => c.Source.Bool() ? global::VerificationGlue.Data.InvalidValues.Sized(c, 1, null, null) : global::VerificationGlue.Data.InvalidValues.Sized(c, 13, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Guests", global::VerificationGlue.Data.Rule.Range, "BookingRules.Range", "Guests is 1 to 4", false, static c => c.Source.Bool() ? (int)(0) : (int)(5)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Rate", global::VerificationGlue.Data.Rule.Range, "BookingRules.RangeAtLeast", "Rate is at least 50", false, static c => (decimal)(49.99m)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Discount", global::VerificationGlue.Data.Rule.Range, "BookingRules.RangeAtMost", "Discount is at most 0.5", false, static c => (decimal)(0.51m)),
+global::VerificationGlue.Data.GenerateRule.Count("Requests", global::VerificationGlue.Data.Rule.Length, "BookingRules.Count", "Requests has 1 to 2 items", 0, 3),
+global::VerificationGlue.Data.GenerateRule.Value<string?>("Room", global::VerificationGlue.Data.Rule.AllowedValues, "BookingRules.AllowedValues", "Room is one of \"single\" or \"double\"", false, static c => "xingle"),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Code", global::VerificationGlue.Data.Rule.StringLength, "BookingRules.Length", "Code has 3 to 6 characters", false, static c => c.Source.Bool() ? global::VerificationGlue.Data.InvalidValues.Sized(c, 2, null, null) : global::VerificationGlue.Data.InvalidValues.Sized(c, 7, null, null)),
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 instance.Guest = c0.HasOverride ? c0.Override<string?>() : Values.Words(c0, 1, 3, 2, 12);
 instance.Guests = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 4);
 instance.Rate = c2.HasOverride ? c2.Override<decimal>() : Values.Real_Decimal(c2, 50m, 100m, 2);
@@ -83,6 +92,30 @@ file sealed class Shop_Listing_Plan : GeneratePlan<global::Shop.Listing>
 private static readonly global::VerificationGlue.Data.RegexAutomaton Member_Slug_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "az" }, new int[] { -1, 0 }, new int[][] { new int[] { 1 }, new int[] { 1 } }, new int[] { 1 });
 private static readonly string[] Member_Condition_Choices = { "new", "used" };
 private static readonly int[] Member_Slot_Denied = { (int)(0) };
+global::VerificationGlue.Data.GenerateRule.Value<string?>("Title", global::VerificationGlue.Data.Rule.Required, "[Required]", "Title is not null, empty or white space", false, static c => global::VerificationGlue.Data.InvalidValues.Blank(c)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Summary", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "Summary has 5 to 20 characters", false, static c => c.Source.Bool() ? global::VerificationGlue.Data.InvalidValues.Sized(c, 4, null, null) : global::VerificationGlue.Data.InvalidValues.Sized(c, 21, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Remark", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "Remark has at least 3 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 2, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Stock", global::VerificationGlue.Data.Rule.Range, "[Range]", "Stock is 10 to 20", false, static c => c.Source.Bool() ? (int)(9) : (int)(21)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Weight", global::VerificationGlue.Data.Rule.Range, "[Range]", "Weight is 0.5 to 1.5", false, static c => c.Source.Bool() ? (decimal)(0.49m) : (decimal)(1.51m)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Views", global::VerificationGlue.Data.Rule.Range, "[Range]", "Views is at least 100", false, static c => (int)(99)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Below", global::VerificationGlue.Data.Rule.Range, "[Range]", "Below is at least 0 and less than 10", false, static c => c.Source.Bool() ? (int)(-1) : (int)(10)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Pack", global::VerificationGlue.Data.Rule.MultipleOf, "[MultipleOf]", "Pack is a multiple of 5", false, static c => (int)(-999999)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Step", global::VerificationGlue.Data.Rule.Range, "[Range]", "Step is 1 to 2", false, static c => c.Source.Bool() ? (decimal)(0.75m) : (decimal)(2.25m)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Step", global::VerificationGlue.Data.Rule.MultipleOf, "[MultipleOf]", "Step is a multiple of 0.25", false, static c => (decimal)(1.001m)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Slug", global::VerificationGlue.Data.Rule.RegularExpression, "[Pattern]", "Slug matches ^[a-z]+$", false, static c => global::VerificationGlue.Data.InvalidValues.Pattern(c, Member_Slug_Regex, 0, 2147483647, "^[a-z]+$", 0, false)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Contact", global::VerificationGlue.Data.Rule.EmailAddress, "[EmailAddress]", "Contact is an email address", false, static c => global::VerificationGlue.Data.InvalidValues.Email(c)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Reach", global::VerificationGlue.Data.Rule.Phone, "[Phone]", "Reach is a phone number", false, static c => global::VerificationGlue.Data.InvalidValues.Phone(c)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Site", global::VerificationGlue.Data.Rule.Url, "[Url]", "Site is an http, https or ftp URL", false, static c => global::VerificationGlue.Data.InvalidValues.Url(c)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Pan", global::VerificationGlue.Data.Rule.CreditCard, "[CreditCard]", "Pan is a card number that passes the Luhn check", false, static c => global::VerificationGlue.Data.InvalidValues.Card(c)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Blob", global::VerificationGlue.Data.Rule.Base64String, "[Base64String]", "Blob is Base64", false, static c => global::VerificationGlue.Data.InvalidValues.Base64(c)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Export", global::VerificationGlue.Data.Rule.FileExtensions, "[FileExtensions]", "Export ends in .csv", false, static c => global::VerificationGlue.Data.InvalidValues.Extension(c, new[] { "csv" })),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Image", global::VerificationGlue.Data.Rule.FileExtensions, "[FileExtensions]", "Image ends in .png, .jpg, .jpeg or .gif", false, static c => global::VerificationGlue.Data.InvalidValues.Extension(c, new[] { "png", "jpg", "jpeg", "gif" })),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Condition", global::VerificationGlue.Data.Rule.AllowedValues, "[AllowedValues]", "Condition is one of \"new\" or \"used\"", false, static c => "xew"),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Slot", global::VerificationGlue.Data.Rule.DeniedValues, "[DeniedValues]", "Slot is none of 0", false, static c => (int)(0)),
+global::VerificationGlue.Data.GenerateRule.Value<global::Shop.Grade>("Grade", global::VerificationGlue.Data.Rule.EnumDefined, "[EnumDefined]", "Grade is a declared member of Grade", false, static c => (global::Shop.Grade)(3)),
+global::VerificationGlue.Data.GenerateRule.Count("Grades", global::VerificationGlue.Data.Rule.Length, "[ItemCount]", "Grades has 2 to 4 items", 1, 5),
+global::VerificationGlue.Data.GenerateRule.Count("Few", global::VerificationGlue.Data.Rule.Length, "[ItemCount]", "Few has at most 2 items", 3),
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 instance.Title = c0.HasOverride ? c0.Override<string?>() : Values.Title(c0, 2, 5);
 instance.Summary = c1.HasOverride ? c1.Override<string>() : Values.Sentences(c1, 1, 2, 5, 20);
 instance.Remark = c2.HasOverride ? c2.Override<string>() : Values.Words(c2, 1, 3, 3, 2147483647);

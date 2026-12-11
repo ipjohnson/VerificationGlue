@@ -1,0 +1,22 @@
+file sealed class Shop_Item_Plan : GeneratePlan<global::Shop.Item>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<string>("Sku", global::VerificationGlue.Data.Rule.Required, "[Required]", "Sku is not null, empty or white space", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Sku", global::VerificationGlue.Data.Rule.StringLength, "[StringLength]", "Sku has at most 8 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 9, null, null)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+
+file sealed class Shop_Tests_Take_items_Parameter : GeneratePlan<global::System.Collections.Generic.List<global::Shop.Item>>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Count("", global::VerificationGlue.Data.Rule.MinLength, "[MinLength]", "items has at least 2 items", 1),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules, ("[0]", Shop_Item_Plan.OwnRules));
+public override global::System.Collections.Generic.List<global::Shop.Item> Create(GenerateContext context) => context.HasOverride ? context.Override<global::System.Collections.Generic.List<global::Shop.Item>>() : Values.List<global::Shop.Item>(context, Root_Item, 2, 5, static e1 => e1.Create(Shop_Item_Plan.Instance));
+
+file sealed class Shop_Tests_Take_name_Parameter : GeneratePlan<string>
+
+file sealed class Shop_Tests_Take_quantity_Parameter : GeneratePlan<int>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<int>("", global::VerificationGlue.Data.Rule.Range, "[Range]", "quantity is 1 to 10", false, static c => c.Source.Bool() ? (int)(0) : (int)(11)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+public override int Create(GenerateContext context) => context.HasOverride ? context.Override<int>() : Values.Int_Int32(context, 1, 10);

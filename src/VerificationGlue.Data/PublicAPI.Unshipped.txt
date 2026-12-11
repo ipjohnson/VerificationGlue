@@ -20,7 +20,6 @@ static VerificationGlue.Data.Dates.BirthDate(VerificationGlue.Data.GenerateSourc
 static VerificationGlue.Data.Dates.Future(VerificationGlue.Data.GenerateSource! source, int maxDays = 1825, System.DateTime? reference = null) -> System.DateTime
 static VerificationGlue.Data.Dates.Past(VerificationGlue.Data.GenerateSource! source, int maxDays = 1825, System.DateTime? reference = null) -> System.DateTime
 static VerificationGlue.Data.Dates.Reference.get -> System.DateTime
-static VerificationGlue.Data.Generate.A<T>(string! file = "", int line = 0) -> T
 static VerificationGlue.Data.Generate.CurrentSeed.get -> long
 static VerificationGlue.Data.Generate.Many<T>(int count, string! file = "", int line = 0) -> System.Collections.Generic.List<T>!
 static VerificationGlue.Data.Generate.Parameter<T>(string! key, string! name, VerificationGlue.Data.GenerateAttribute? attribute = null) -> T
@@ -215,7 +214,6 @@ VerificationGlue.Data.RegexAutomaton
 VerificationGlue.Data.RegexAutomaton.Draw(VerificationGlue.Data.GenerateSource! source, int minLength = 0, int maxLength = 2147483647) -> string!
 VerificationGlue.Data.RegexAutomaton.MinLength.get -> int
 VerificationGlue.Data.RegexAutomaton.RegexAutomaton(string![]! charSets, int[]! states, int[]![]! next, int[]! accepting, System.Func<string!, bool>? accepts = null) -> void
-static VerificationGlue.Data.Generate.A<T>(System.Action<VerificationGlue.Data.Overrides<T>!>! overrides, string! file = "", int line = 0) -> T
 VerificationGlue.Data.GenerateContext.Count(int min, int max) -> int
 VerificationGlue.Data.GenerateContext.HasOverride.get -> bool
 VerificationGlue.Data.GenerateContext.HasOverrideBelow.get -> bool
@@ -290,3 +288,69 @@ VerificationGlue.Data.ReplayedValue.Members.get -> System.Collections.Generic.IR
 VerificationGlue.Data.ReplayedValue.Overran.get -> bool
 VerificationGlue.Data.ReplayedValue.Overridden.get -> System.Collections.Generic.IReadOnlyList<string!>!
 VerificationGlue.Data.ReplayedValue.Value.get -> object?
+VerificationGlue.Data.GenerateAttribute.Validity.get -> VerificationGlue.Data.Validity
+VerificationGlue.Data.GenerateAttribute.Validity.init -> void
+VerificationGlue.Data.GenerateContext.BreaksRule.get -> bool
+VerificationGlue.Data.GenerateRule
+VerificationGlue.Data.GenerateRule.From.get -> string!
+VerificationGlue.Data.GenerateRule.IsInferred.get -> bool
+VerificationGlue.Data.GenerateRule.Path.get -> string!
+VerificationGlue.Data.GenerateRule.Rule.get -> VerificationGlue.Data.Rule
+VerificationGlue.Data.GenerateRule.Text.get -> string!
+VerificationGlue.Data.InvalidValues
+VerificationGlue.Data.Member<T, TValue>.Breaks(VerificationGlue.Data.Rule rule) -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Member<T, TValue>.Invalid() -> VerificationGlue.Data.Overrides<T>!
+VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.AllowedValues = 16 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Base64String = 13 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.CreditCard = 12 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.DeniedValues = 17 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.EmailAddress = 9 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.EnumDefined = 18 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.FileExtensions = 14 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Inferred = 22 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.JsonStringEnum = 19 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Key = 20 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Length = 6 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.MaxLength = 5 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.MinLength = 4 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.MultipleOf = 8 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.NotEmpty = 2 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.NotNull = 1 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Phone = 10 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Range = 7 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.RegularExpression = 15 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Required = 0 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.StringLength = 3 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Unique = 21 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Rule.Url = 11 -> VerificationGlue.Data.Rule
+VerificationGlue.Data.Validity
+VerificationGlue.Data.Validity.Invalid = 1 -> VerificationGlue.Data.Validity
+VerificationGlue.Data.Validity.Valid = 0 -> VerificationGlue.Data.Validity
+static VerificationGlue.Data.Generate.A<T>(System.Action<VerificationGlue.Data.Overrides<T>!>! overrides, VerificationGlue.Data.Validity validity = VerificationGlue.Data.Validity.Valid, string! file = "", int line = 0) -> T
+static VerificationGlue.Data.Generate.A<T>(VerificationGlue.Data.Validity validity = VerificationGlue.Data.Validity.Valid, string! file = "", int line = 0) -> T
+static VerificationGlue.Data.GenerateRule.Count(string! path, VerificationGlue.Data.Rule rule, string! from, string! text, params int[]! counts) -> VerificationGlue.Data.GenerateRule!
+static VerificationGlue.Data.GenerateRule.Join(System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.GenerateRule!>! own, params (string! Path, System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.GenerateRule!>! Rules)[]! below) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.GenerateRule!>!
+static VerificationGlue.Data.GenerateRule.Planned(string! path, VerificationGlue.Data.Rule rule, string! from, string! text, bool isInferred, params string![]! keeps) -> VerificationGlue.Data.GenerateRule!
+static VerificationGlue.Data.GenerateRule.Repeat<TValue>(string! path, VerificationGlue.Data.Rule rule, string! from, string! text, VerificationGlue.Data.GenerateMember! member) -> VerificationGlue.Data.GenerateRule!
+static VerificationGlue.Data.GenerateRule.Value<TValue>(string! path, VerificationGlue.Data.Rule rule, string! from, string! text, bool isInferred, System.Func<VerificationGlue.Data.GenerateContext!, TValue>! invalid) -> VerificationGlue.Data.GenerateRule!
+static VerificationGlue.Data.InvalidValues.Base64(VerificationGlue.Data.GenerateContext! context, int min = 0, int max = 2147483647) -> string!
+static VerificationGlue.Data.InvalidValues.Before<T>(T start) -> T
+static VerificationGlue.Data.InvalidValues.Blank(VerificationGlue.Data.GenerateContext! context) -> string?
+static VerificationGlue.Data.InvalidValues.Card(VerificationGlue.Data.GenerateContext! context) -> string!
+static VerificationGlue.Data.InvalidValues.Email(VerificationGlue.Data.GenerateContext! context, int min = 0, int max = 2147483647) -> string!
+static VerificationGlue.Data.InvalidValues.Extension(VerificationGlue.Data.GenerateContext! context, string![]! extensions, int min = 0, int max = 2147483647) -> string!
+static VerificationGlue.Data.InvalidValues.Letters(VerificationGlue.Data.GenerateContext! context, int length) -> string!
+static VerificationGlue.Data.InvalidValues.OldBirthDate(VerificationGlue.Data.GenerateContext! context) -> System.DateTime
+static VerificationGlue.Data.InvalidValues.Other<T>(T valid, T drawn) -> T
+static VerificationGlue.Data.InvalidValues.OtherRegion(int postalCode) -> int
+static VerificationGlue.Data.InvalidValues.OtherRegion(long postalCode) -> long
+static VerificationGlue.Data.InvalidValues.OtherRegion(string! postalCode) -> string!
+static VerificationGlue.Data.InvalidValues.OtherRegion(uint postalCode) -> uint
+static VerificationGlue.Data.InvalidValues.OtherRegion(ulong postalCode) -> ulong
+static VerificationGlue.Data.InvalidValues.OtherState(string! state) -> string!
+static VerificationGlue.Data.InvalidValues.Pattern(VerificationGlue.Data.GenerateContext! context, VerificationGlue.Data.RegexAutomaton? automaton, int min, int max, string! pattern, int options = 0, bool firstMatch = false, params (string! Pattern, int Options, bool FirstMatch)[]! others) -> string!
+static VerificationGlue.Data.InvalidValues.Phone(VerificationGlue.Data.GenerateContext! context, int min = 0, int max = 2147483647) -> string!
+static VerificationGlue.Data.InvalidValues.Sized(VerificationGlue.Data.GenerateContext! context, int length, string? pattern = null, VerificationGlue.Data.RegexAutomaton? automaton = null) -> string!
+static VerificationGlue.Data.InvalidValues.Url(VerificationGlue.Data.GenerateContext! context, int min = 0, int max = 2147483647) -> string!
+virtual VerificationGlue.Data.GeneratePlan<T>.Rules.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.GenerateRule!>!

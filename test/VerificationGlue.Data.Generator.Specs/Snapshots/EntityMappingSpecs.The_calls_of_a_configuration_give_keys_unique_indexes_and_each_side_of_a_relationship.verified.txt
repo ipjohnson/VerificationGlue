@@ -12,6 +12,13 @@
 // CustomerConfiguration.HasIndex      declared  Email does not repeat in a test
 // Person                              inferred  Email is built from Name
 file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.MaxLength, "CustomerConfiguration.HasMaxLength", "Email has at most 120 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 121, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Required, "CustomerConfiguration.IsRequired", "Email is not null", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string?>("Name", global::VerificationGlue.Data.Rule.Required, "CustomerConfiguration.IsRequired", "Name is not null", false, static c => default!),
+global::VerificationGlue.Data.GenerateRule.Value<string?>("Name", global::VerificationGlue.Data.Rule.MaxLength, "CustomerConfiguration.HasMaxLength", "Name has at most 40 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 41, null, null)),
+global::VerificationGlue.Data.GenerateRule.Repeat<int>("Id", global::VerificationGlue.Data.Rule.Key, "CustomerConfiguration.HasKey", "Id does not repeat in a test", Member_Id),
+global::VerificationGlue.Data.GenerateRule.Repeat<string>("Email", global::VerificationGlue.Data.Rule.Unique, "CustomerConfiguration.HasIndex", "Email does not repeat in a test", Member_Email),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Inferred, "Person", "Email is built from Name", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Fitted(c, static f2 => Values.Person_Email(f2), 1, 120), Values.Email(c))),
 var value = new global::Shop.Customer();
 Populate(value, context);
 return value;
@@ -36,6 +43,7 @@ instance.Orders = Values.List<global::Shop.Order>(c3, Member_Orders_Item, 1, 5, 
 // CustomerConfiguration.HasForeignKey  declared  CustomerId is the Id of Customer, and Customer is never null
 // OrderConfiguration.HasKey            declared  Number does not repeat in a test
 file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
+global::VerificationGlue.Data.GenerateRule.Repeat<global::System.Guid>("Number", global::VerificationGlue.Data.Rule.Key, "OrderConfiguration.HasKey", "Number does not repeat in a test", Member_Number),
 var value = new global::Shop.Order();
 Populate(value, context);
 return value;
@@ -63,6 +71,7 @@ instance.CustomerId = c3.HasOverride ? c3.Override<int>() : instance.Customer is
 // OrderLineConfiguration.HasIndex         declared  OrderNumber and LineNumber together do not repeat in a test, because LineNumber does not
 // OrderLineConfiguration.HasAlternateKey  declared  Sku does not repeat in a test
 file sealed class Shop_OrderLine_Plan : GeneratePlan<global::Shop.OrderLine>
+global::VerificationGlue.Data.GenerateRule.Repeat<string>("Sku", global::VerificationGlue.Data.Rule.Unique, "OrderLineConfiguration.HasAlternateKey", "Sku does not repeat in a test", Member_Sku),
 var value = new global::Shop.OrderLine();
 Populate(value, context);
 return value;

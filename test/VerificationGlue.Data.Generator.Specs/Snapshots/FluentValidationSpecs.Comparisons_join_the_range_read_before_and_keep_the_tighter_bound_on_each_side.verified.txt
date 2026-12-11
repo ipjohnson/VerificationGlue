@@ -25,6 +25,23 @@ Plans<global::Shop.Booking>.Instance = Shop_Booking_Plan.Instance;
 // BookingValidator.GreaterThanOrEqualTo  declared  Wing is at least 1
 // BookingValidator.GreaterThan           declared  Wing is greater than 1
 file sealed class Shop_Booking_Plan : GeneratePlan<global::Shop.Booking>
+global::VerificationGlue.Data.GenerateRule.Value<int>("Guests", global::VerificationGlue.Data.Rule.Range, "[Range]", "Guests is 5 to 10", false, static c => c.Source.Bool() ? (int)(4) : (int)(11)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Guests", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThan", "Guests is greater than 0", false, static c => (int)(0)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Guests", global::VerificationGlue.Data.Rule.Range, "BookingValidator.LessThanOrEqualTo", "Guests is at most 100", false, static c => (int)(101)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Nights", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThan", "Nights is greater than 10", false, static c => (int)(10)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Nights", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThanOrEqualTo", "Nights is at least 0", false, static c => (int)(-1)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Rooms", global::VerificationGlue.Data.Rule.Range, "BookingValidator.InclusiveBetween", "Rooms is 10 to 20", false, static c => c.Source.Bool() ? (int)(9) : (int)(21)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Rooms", global::VerificationGlue.Data.Rule.Range, "BookingValidator.InclusiveBetween", "Rooms is 1 to 100", false, static c => c.Source.Bool() ? (int)(0) : (int)(101)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Deposit", global::VerificationGlue.Data.Rule.Range, "BookingValidator.LessThan", "Deposit is less than 50", false, static c => (decimal)(50)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Deposit", global::VerificationGlue.Data.Rule.Range, "BookingValidator.LessThanOrEqualTo", "Deposit is at most 500", false, static c => (decimal)(500.01m)),
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Deposit", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThanOrEqualTo", "Deposit is at least 0", false, static c => (decimal)(-0.01m)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Floor", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThan", "Floor is greater than 3", false, static c => (int)(3)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Floor", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThanOrEqualTo", "Floor is at least 3", false, static c => (int)(2)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Floor", global::VerificationGlue.Data.Rule.Range, "BookingValidator.LessThanOrEqualTo", "Floor is at most 9", false, static c => (int)(10)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Floor", global::VerificationGlue.Data.Rule.Range, "BookingValidator.LessThan", "Floor is less than 9", false, static c => (int)(9)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Wing", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThanOrEqualTo", "Wing is at least 1", false, static c => (int)(0)),
+global::VerificationGlue.Data.GenerateRule.Value<int>("Wing", global::VerificationGlue.Data.Rule.Range, "BookingValidator.GreaterThan", "Wing is greater than 1", false, static c => (int)(1)),
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 instance.Guests = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 5, 10);
 instance.Nights = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 11, 1000010);
 instance.Rooms = c2.HasOverride ? c2.Override<int>() : Values.Int_Int32(c2, 10, 20);

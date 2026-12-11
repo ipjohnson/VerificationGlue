@@ -133,7 +133,7 @@ internal sealed class PlanReader
         }
 
         var missed = pattern is not null && shape.Pattern != pattern ? @as : null;
-        var plan = new PlanParameter(key, parameter.Name, shape, AttributeWriter.Write(attributes, compilation), missed);
+        var plan = new PlanParameter(key, parameter.Name, shape, AttributeWriter.Write(attributes, compilation), missed, Rules: facts.RulesWithBreaks().ToEquatable());
         return new PlanSet(
             "",
             reader._types.Values.OrderBy(each => each.Key, StringComparer.Ordinal).ToEquatable(),
@@ -673,7 +673,7 @@ internal sealed class PlanReader
 
         if (shape.Fill != Fill.Default)
         {
-            rules.AddRange(facts.Rules);
+            rules.AddRange(facts.RulesWithBreaks());
             rules.AddRange(JsonRules(name, type, naming.Symbol));
             unread.AddRange(facts.Unread);
             if (TypeNames.Underlying(type).SpecialType == SpecialType.System_String && shape.Fill != Fill.Provider)
@@ -712,7 +712,8 @@ internal sealed class PlanReader
                 .Select(attribute => attribute.ConstructorArguments.FirstOrDefault().Value as INamedTypeSymbol);
             if (converters.Any(JsonContracts.IsStringEnumConverter) || JsonContracts.UsesStringEnums(_compilation))
             {
-                yield return PlanRule.Declared("JsonStringEnum", "JsonStringEnumConverter", $"{name} is a declared member of {underlying.Name}, written by its name", name);
+                var rule = PlanRule.Declared("JsonStringEnum", "JsonStringEnumConverter", $"{name} is a declared member of {underlying.Name}, written by its name", name);
+                yield return MemberFacts.Undefined(underlying) is { } undefined ? rule with { Break = RuleBreak.Value(undefined) } : rule;
             }
 
             yield break;

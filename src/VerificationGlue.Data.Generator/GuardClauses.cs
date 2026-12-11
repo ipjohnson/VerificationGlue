@@ -286,7 +286,7 @@ internal static class GuardClauses
                 case InvocationExpressionSyntax { ArgumentList.Arguments: { Count: >= 1 } arguments } match
                     when negated && Parameter(arguments[0].Expression) is { } matchName &&
                          RegexSources.IsMatch(match, ((IdentifierNameSyntax)Strip(arguments[0].Expression)).Identifier.ValueText, model) is { } pattern:
-                    found.Add((matchName, new RuleCall("Matches", $"{typeName} guard", [], [pattern.Pattern], Fluent: true, display, Regex: pattern)));
+                    found.Add((matchName, new RuleCall("Matches", $"{typeName} guard", [], [pattern.Pattern], Fluent: true, display, Regex: pattern, Guard: true)));
                     return true;
             }
 
@@ -395,7 +395,7 @@ internal static class GuardClauses
             condition.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Select(Parameter).FirstOrDefault(name => name is not null);
 
         private void Add(string member, string method, string source, RuleConstant?[] arguments, string[] texts, string display, string? unread = null) =>
-            found.Add((member, new RuleCall(method, $"{typeName}{(source == "guard" ? " guard" : "." + source)}", arguments, texts, Fluent: true, display, unread)));
+            found.Add((member, new RuleCall(method, $"{typeName}{(source == "guard" ? " guard" : "." + source)}", arguments, texts, Fluent: true, display, unread, Guard: true)));
     }
 
     private static bool OnlyThrows(StatementSyntax statement) => statement switch

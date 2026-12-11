@@ -242,7 +242,7 @@ public class GenerateSpecs
     private static string NoPlan(Action call) => Assert.Throws<InvalidOperationException>(call).Message;
 
     // A call in a generic method names no type, so the generator writes no plan for the types these pass.
-    private static T GenerateA<T>([CallerFilePath] string file = "", [CallerLineNumber] int line = 0) => Generate.A<T>(file, line);
+    private static T GenerateA<T>([CallerFilePath] string file = "", [CallerLineNumber] int line = 0) => Generate.A<T>(file: file, line: line);
 
     private static List<T> GenerateMany<T>(int count, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) => Generate.Many<T>(count, file, line);
 

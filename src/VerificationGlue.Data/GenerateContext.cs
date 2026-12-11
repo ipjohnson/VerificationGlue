@@ -19,7 +19,7 @@ public sealed class GenerateContext
 
     private readonly OverrideTable? _overrides;
 
-    private readonly Override? _override;
+    private Override? _override;
 
     private readonly bool _inGenerator;
 
@@ -229,6 +229,25 @@ public sealed class GenerateContext
     }
 
     /// <summary>
+    /// Whether a <see cref="Validity.Invalid"/> value breaks, at <see cref="Path"/>, an inferred rule that the plan keeps
+    /// by making the value from another member's value, such as an end at or after its start. A plan checks it after
+    /// <see cref="HasOverride"/>, and then makes a value that breaks the rule.
+    /// </summary>
+    public bool BreaksRule
+    {
+        get
+        {
+            if (_override is not PlannedBreak entry)
+            {
+                return false;
+            }
+
+            entry.Read = true;
+            return true;
+        }
+    }
+
+    /// <summary>
     /// The number of items of the collection at <see cref="Path"/>. A <c>Count</c> override gives it. Otherwise it is
     /// drawn from <see cref="Source"/> from <paramref name="min"/> to <paramref name="max"/>, both raised to hold the
     /// highest index that an override below this path names.
@@ -371,6 +390,9 @@ public sealed class GenerateContext
 
     /// <summary>The overrides of the <see cref="Generate"/> call, or null.</summary>
     internal OverrideTable? Overrides => _overrides;
+
+    /// <summary>Finds the entry of this context's path again, after the table took the entry of a broken rule.</summary>
+    internal void Refind() => _override = _overrides?.Find(Path);
 
     /// <summary>The log of a value that a listener receives, or null.</summary>
     internal ValueLog? Log => _log;
