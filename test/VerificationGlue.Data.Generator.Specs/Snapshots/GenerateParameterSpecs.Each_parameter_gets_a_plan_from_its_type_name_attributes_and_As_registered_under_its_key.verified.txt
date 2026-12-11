@@ -207,21 +207,21 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DateTime DateTime(GenerateContext context) => context.Source.DateTime(global::System.DateTime.MinValue, global::System.DateTime.MaxValue);
 
-        public static string Email(GenerateContext context) => English.Email(context.Source);
+        public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
         private static string[] Person(GenerateContext context) =>
-            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+            People.GetValue(context.Parent ?? context, static at => new[] { English(at).FirstNames.Pick(at.Source), English(at).LastNames.Pick(at.Source) });
 
         public static string Person_Email(GenerateContext context)
         {
             var names = Person(context);
-            return English.Email(context.Source, names[0], names[1]);
+            return English(context).Email(context.Source, names[0], names[1]);
         }
 
         public static string Person_FullName(GenerateContext context)
@@ -230,6 +230,6 @@ namespace VerificationGlue.Data.Generated
             return names[0] + " " + names[1];
         }
 
-        public static string PostalCode(GenerateContext context) => English.PostalCode(context.Source);
+        public static string PostalCode(GenerateContext context) => English(context).PostalCode(context.Source);
     }
 }

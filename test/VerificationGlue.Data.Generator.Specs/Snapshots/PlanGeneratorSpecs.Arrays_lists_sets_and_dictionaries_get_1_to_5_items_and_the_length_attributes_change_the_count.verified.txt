@@ -272,13 +272,13 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly CharSet CodeCharacters = new("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
             while (text.Length < minLength)
             {
-                text += " " + English.LoremWords.Pick(context.Source);
+                text += " " + English(context).LoremWords.Pick(context.Source);
             }
 
             if (text.Length > maxLength)
@@ -313,7 +313,7 @@ namespace VerificationGlue.Data.Generated
                 var words = context.Source.Int(4, 10);
                 for (var j = 0; j < words; j++)
                 {
-                    var word = English.LoremWords.Pick(context.Source);
+                    var word = English(context).LoremWords.Pick(context.Source);
                     text.Append(j == 0 ? char.ToUpperInvariant(word[0]) + word.Substring(1) : " " + word);
                 }
 
@@ -323,7 +323,7 @@ namespace VerificationGlue.Data.Generated
             return Fit(context, text.ToString(), minLength, maxLength);
         }
 
-        public static string Sku(GenerateContext context) => English.Sku(context.Source);
+        public static string Sku(GenerateContext context) => English(context).Sku(context.Source);
 
         public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source, context.Reference);
 
@@ -333,7 +333,7 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                words[i] = English.LoremWords.Pick(context.Source);
+                words[i] = English(context).LoremWords.Pick(context.Source);
             }
 
             return Fit(context, string.Join(" ", words), minLength, maxLength);

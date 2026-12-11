@@ -134,20 +134,20 @@ namespace VerificationGlue.Data.Generated
                 }
             }
 
-            return Domains.GetValue(top, static at => English.CompanyDomain(at.Source));
+            return Domains.GetValue(top, static at => English(at).CompanyDomain(at.Source));
         }
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string> Domains = new();
 
-        public static string Email(GenerateContext context) => English.Email(context.Source);
+        public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
             while (text.Length < minLength)
             {
-                text += " " + English.LoremWords.Pick(context.Source);
+                text += " " + English(context).LoremWords.Pick(context.Source);
             }
 
             if (text.Length > maxLength)
@@ -163,12 +163,12 @@ namespace VerificationGlue.Data.Generated
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
         private static string[] Person(GenerateContext context) =>
-            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+            People.GetValue(context.Parent ?? context, static at => new[] { English(at).FirstNames.Pick(at.Source), English(at).LastNames.Pick(at.Source) });
 
         public static string Person_CompanyEmail(GenerateContext context)
         {
             var names = Person(context);
-            return English.Email(context.Source, names[0], names[1], CompanyDomain(context));
+            return English(context).Email(context.Source, names[0], names[1], CompanyDomain(context));
         }
 
         public static string Person_FullName(GenerateContext context)
@@ -185,7 +185,7 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                words[i] = English.LoremWords.Pick(context.Source);
+                words[i] = English(context).LoremWords.Pick(context.Source);
             }
 
             return Fit(context, string.Join(" ", words), minLength, maxLength);

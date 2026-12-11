@@ -14,4 +14,13 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>
+  <!-- The lists of the test language pack in eo/, compiled into TestPackData as one blob, as a language pack's are. -->
+  <PropertyGroup>
+    <DataBlobNamespace>VerificationGlue.Data.Specs</DataBlobNamespace>
+    <DataBlobClass>TestPackData</DataBlobClass>
+  </PropertyGroup>
+  <ItemGroup>
+    <DataList Include="eo/*.txt" />
+  </ItemGroup>
+  <Import Project="../../eng/DataBlob/DataBlob.targets" />
 </Project>

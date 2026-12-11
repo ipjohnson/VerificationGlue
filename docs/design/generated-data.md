@@ -583,6 +583,10 @@ The analyzer part of step 6 added four diagnostics that `ValidityAnalyzer` repor
 - [VGD0015](../diagnostics/VGD0015.md), a warning, at the constant of `Is` when it breaks a declared rule of the member, on a `Generate.A<T>` call whose validity is `Valid` and that marks no member. It checks a rule as its validator does: null for `[Required]`, the length of a string, a number outside a range or not a multiple, an email or a URL, a pattern with no match ignoring case, the allowed and denied values, and an enum member. A range of dates and a value that is not a constant are not checked.
 - [VGD0016](../diagnostics/VGD0016.md), an info, at `Generate.EachInvalid<T>()`, `Validity.Invalid` and `[Generate(Validity = Validity.Invalid)]` for each rule of a member that a guard clause reads. `PlanRule.Guarded` marks such a rule.
 
+The mechanism part of step 9 added one diagnostic:
+
+- [VGD0017](../diagnostics/VGD0017.md), an error, at a `[LanguagePack]` on a class that the registration cannot make, with the reason, such as `it is abstract`. `LanguagePackAnalyzer` reports it at the attribute, and the generator does not register the class.
+
 ## Guessing a member's pattern
 
 The generator reads a member's name with the names around it, all at build time, and scores the patterns that could fit. The highest score wins, and the plan keeps the reason.
@@ -1047,11 +1051,23 @@ Inheritance gives the fallback. What `de-AT` does not override comes from `de`, 
 
 The data language is the culture that `[Culture]` sets (see [Run a test under a culture](../guide/run-a-test-under-a-culture.md)) or that `Generate.Scope` sets, and `en` otherwise. It never follows the machine's culture, because a seed must give the same data everywhere.
 
+The mechanism of step 9 works as follows:
+
+- **Each list reads three places in order.** A list property of `EnglishData`, such as `LastNames`, gives the list that a `WithLists` copy replaces, then the list that `FindList(Dataset.LastName)` returns, then the English list. `FindList` is protected and virtual and returns null in `EnglishData`. A pack overrides it to return the lists of its blob through `LanguageLists.Find`, and calls the base method for the rest, so `AustrianData` falls back to `GermanData` and then to English one list at a time. A pack may still override a list property directly, and a `[GenerateFor]` replacement then does not reach that list.
+- **A pack has its own blob.** `eng/DataBlob/DataBlob.targets` writes the blob of any language. A pack project sets `DataBlobNamespace` and `DataBlobClass`, adds its list files as `DataList` items and imports the file, as `VerificationGlue.Data` does for `EnglishData`. `new LanguageLists(Blob, BlobLength)` expands the blob and reads each list from the file of the English name, such as `last-names.txt`. `LanguageLists.File(name)` reads a list that no `Dataset` constant names.
+- **The rules a pack overrides.** `JoinPlace` joins a city's root and suffix. `FormatAddress(street, city, state, postalCode)` gives the order of an address on one line, which `AddressText` draws, so a pack writes `Lindenstraße 12, 10115 Müllersdorf`. `Ordinal` writes the `{ordinal}` part of a street format. `County`, `Street`, `City`, `Address` and the other combinations are virtual too. The templates are lists: `PhoneFormats`, `PostalCodeFormats`, `StreetAddressFormats`, `SecondaryAddressFormats` and `EmailFormats`, and `Phone` is the first of `PhoneFormats` of the pack. `FillFormat` is protected, so a pack that overrides a combination fills its formats as `Street` does.
+- **`Locales` holds the packs.** `[LanguagePack("de")]` on a class makes it the pack of `de`. The generator writes `Locales.Add("de", new GermanData())` into the registration of the pack's assembly, after its references and its plans, as [Loading across assemblies](#loading-across-assemblies) shows. A pack registered later for the same culture replaces the earlier one, so the pack of the assembly nearest the test wins. `Locales.For("de-AT")` gives the pack of `de-AT`, or else of `de`, or else of `en`, or else `Locales.English`. Cultures compare ignoring case.
+- **Plans read the culture of the value.** The `Values` class of the generated file reads its data from `English(context)`, which is `Locales.For(context.Culture)`. `context.Culture` is the culture of the scope that was current when the value began, so a replay after the scope ends reads the same pack. When `[GenerateFor]` providers replace lists, `English(context)` returns `Locales.For(culture).WithLists(lists)`, with the lists of the most specific culture they name. The replacements apply on top of the pack, and a second call with the same dictionary returns the same copy.
+- **The runner sets the culture.** `GeneratedData.Begin` in `VerificationGlue.Tests` opens the scope of each attempt with the culture of the narrowest `[Culture]`. `[Culture("")]`, the invariant culture, leaves the data in `en`.
+- **VGD0017** reports a `[LanguagePack]` class that the registration cannot make: an empty culture, a class that does not derive from `EnglishData`, an abstract or generic class, a class the registration cannot name, or one with no constructor without parameters. The generator does not register it.
+
+The German pack, `VerificationGlue.Data.Locale.De`, is the other part of step 9.
+
 ### Storage
 
 Each language is one Brotli blob, compiled into its assembly as a `ReadOnlySpan<byte>` property. The first draw from the language expands the whole blob into a static field. Measured on 29 KB of sample lists: one blob compressed to 13.8 KB, 15 separate datasets to 14.8 KB in total, and expanding the blob took about 420 microseconds. Splitting costs 7% and gains nothing at this size, so there is one blob for each language. The text of each list stays in the repository, one file per dataset, so a reviewer reads a change as text. A build step writes the blob.
 
-The English lists are in `src/VerificationGlue.Data/en/`, one file for each dataset. Each file has one entry per line, plainest entry first. An entry is a value and its other fields, separated by tabs, such as `New York` and `NY`. In a weighted list the last field is the weight. Before each framework's compile, `eng/DataBlob` reads the files and writes `EnglishData.Blob.g.cs` into `obj`. That file holds the blob as `Blob`, a `ReadOnlySpan<byte>` property, and its length as `BlobLength`. The build fails on an empty line, an empty field, a field that starts or ends with a space, a line with a different number of fields from the first line, or a value that an earlier line already holds. The first read of any list of `EnglishData` expands the blob into a static field, and every list and every `EnglishData` share it.
+The English lists are in `src/VerificationGlue.Data/en/`, one file for each dataset. `eng/DataBlob/DataBlob.targets` holds the build step, and a language pack imports the same file for its own lists, as [Languages](#languages) says. Each file has one entry per line, plainest entry first. An entry is a value and its other fields, separated by tabs, such as `New York` and `NY`. In a weighted list the last field is the weight. Before each framework's compile, `eng/DataBlob` reads the files and writes `EnglishData.Blob.g.cs` into `obj`. That file holds the blob as `Blob`, a `ReadOnlySpan<byte>` property, and its length as `BlobLength`. The build fails on an empty line, an empty field, a field that starts or ends with a space, a line with a different number of fields from the first line, or a value that an earlier line already holds. The first read of any list of `EnglishData` expands the blob into a static field, and every list and every `EnglishData` share it.
 
 Measured on 2026-12-10, the 28 lists that ship are 28,421 bytes in 1,834 lines. The blob's text, with the names of the lists and the separators, is 28,835 bytes, and Brotli at quality 11 compresses it to 11,959 bytes, 41% of the text. Each build prints the two sizes, and the comment at the top of `EnglishData.Blob.g.cs` repeats them.
 
@@ -1111,7 +1127,7 @@ public static class GeneratedDataRegistration_Shop_Tests
     {
         GeneratedDataRegistration_Shop_TestData.Register();   // each reference that has [GeneratedData]
         Plans<Order>.Instance = Shop_Order_Plan.Instance;      // then this assembly's own plans
-        Locales.Add("de", new GermanData());                   // or its language pack, with step 9
+        Locales.Add("de", new GermanData());                   // then each [LanguagePack] class of this assembly
     }
 
     public static void Register()
@@ -1134,7 +1150,7 @@ The providers part of step 7 built the registration. These rules hold:
 - The registration class is public, named `GeneratedDataRegistration_` and the assembly's name with each character an identifier cannot hold as `_`, in the namespace `VerificationGlue.Data.Generated`, so two assemblies never declare the same name. `[EditorBrowsable(Never)]` keeps it out of completion lists.
 - `[assembly: GeneratedData(registration, plans)]` names the class and each type the assembly has a plan for. The parent reads the plans from it to find a conflict.
 - The static constructor does the work and `Register()` is empty. The runtime runs a static constructor once, and a second thread that calls `Register()` while the first is registering waits for it. A flag set with `Interlocked.Exchange`, as the sketch first had it, would let that thread go on before the plans are in place.
-- An assembly with plans, or with a reference that has `[GeneratedData]`, gets the file. One with neither gets none. The references are called in the order of their names, and each of them registers its own references first, so an assembly that references another registers after it whatever the parent's order is.
+- An assembly with plans, a `[LanguagePack]` class, or a reference that has `[GeneratedData]` gets the file. One with none of them gets none. A pack's assembly with no plans still writes `[assembly: GeneratedData(registration)]`, so a project that references it calls its `Register()`. The references are called in the order of their names, and each of them registers its own references first, so an assembly that references another registers after it whatever the parent's order is.
 - A type is a conflict when two references plan it and neither of them references the other, directly or through another assembly. The parent then writes its own plan for the type and registers it last. When one of them references the other, the nearer one registers last, so the parent writes no plan. The parent's own `Generate` calls give it a plan of each type they name, which also registers last.
 
 ## Seeds and replay

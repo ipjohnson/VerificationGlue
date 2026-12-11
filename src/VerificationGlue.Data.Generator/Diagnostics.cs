@@ -145,4 +145,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Info,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0016.md");
+
+    public static readonly DiagnosticDescriptor PackNotRegistered = new(
+        id: "VGD0017",
+        title: "A [LanguagePack] class that the registration cannot make",
+        messageFormat: "[LanguagePack] on '{0}' is not a pack the registration can make: {1}. The generator does not register it, so its culture gets English data.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0017.md");
 }

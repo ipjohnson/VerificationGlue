@@ -111,15 +111,15 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static string Email(GenerateContext context) => English.Email(context.Source);
+        public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
             while (text.Length < minLength)
             {
-                text += " " + English.LoremWords.Pick(context.Source);
+                text += " " + English(context).LoremWords.Pick(context.Source);
             }
 
             if (text.Length > maxLength)
@@ -148,12 +148,12 @@ namespace VerificationGlue.Data.Generated
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
         private static string[] Person(GenerateContext context) =>
-            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+            People.GetValue(context.Parent ?? context, static at => new[] { English(at).FirstNames.Pick(at.Source), English(at).LastNames.Pick(at.Source) });
 
         public static string Person_Email(GenerateContext context)
         {
             var names = Person(context);
-            return English.Email(context.Source, names[0], names[1]);
+            return English(context).Email(context.Source, names[0], names[1]);
         }
 
         public static string Person_FullName(GenerateContext context)
@@ -162,6 +162,6 @@ namespace VerificationGlue.Data.Generated
             return names[0] + " " + names[1];
         }
 
-        public static string Username(GenerateContext context) => English.Username(context.Source);
+        public static string Username(GenerateContext context) => English(context).Username(context.Source);
     }
 }

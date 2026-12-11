@@ -9,10 +9,10 @@ namespace VerificationGlue.Data.Generator;
 
 /// <summary>
 /// Writes the plans of a compilation into one file: a plan class for each type, a <c>Values</c> class with the
-/// draws and helpers they use, the lists that providers replace, and the registration of "Loading across assemblies"
+/// draws and helpers they use with the lists that providers replace, and the registration of "Loading across assemblies"
 /// in docs/design/generated-data.md. The registration class is public and named after the assembly, and its static
-/// constructor calls the registration of each reference first and then puts each plan of this assembly in
-/// <c>Plans&lt;T&gt;.Instance</c>. <c>[assembly: GeneratedData]</c> names it and the planned types. Every other class
+/// constructor calls the registration of each reference first, then puts each plan of this assembly in
+/// <c>Plans&lt;T&gt;.Instance</c>, and then each language pack of this assembly in <c>Locales</c>. <c>[assembly: GeneratedData]</c> names it and the planned types. Every other class
 /// is file-local, so two assemblies with plans never declare the same name. A comment table above each object plan
 /// gives each member's pattern and the reason for it. The plan of each <c>[Generate]</c> parameter is put in
 /// <c>ParameterPlans</c> under its key.
@@ -33,21 +33,23 @@ internal sealed class PlanEmitter
     private HashSet<string> _planned = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlanEnum> _enums;
     private readonly AssemblyData _assembly;
+    private readonly EquatableArray<LanguagePack> _packs;
     private readonly SortedSet<string> _plain = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _helpers = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _enumsUsed = new(StringComparer.Ordinal);
     private readonly StringBuilder _text = new();
     private string _holder = "";
 
-    private PlanEmitter(PlanFile file, AssemblyData assembly)
+    private PlanEmitter(PlanFile file, AssemblyData assembly, EquatableArray<LanguagePack> packs)
     {
+        _packs = packs;
         _classes = file.Types.ToDictionary(type => type.Key, type => type.ClassName, StringComparer.Ordinal);
         _types = file.Types.ToDictionary(type => type.Key, StringComparer.Ordinal);
         _enums = file.Enums.ToDictionary(type => type.Key, StringComparer.Ordinal);
         _assembly = assembly;
     }
 
-    public static string Emit(PlanFile file, AssemblyData assembly) => new PlanEmitter(file, assembly).Write(file);
+    public static string Emit(PlanFile file, AssemblyData assembly, EquatableArray<LanguagePack> packs) => new PlanEmitter(file, assembly, packs).Write(file);
 
     private string Write(PlanFile file)
     {
@@ -79,6 +81,11 @@ internal sealed class PlanEmitter
         {
             _text.Append("            ParameterPlans.Add<").Append(parameter.Value.DeclaredTypeName).Append(">(").Append(SymbolDisplay.FormatLiteral(parameter.Key, quote: true))
                 .Append(", ").Append(parameter.ClassName).Append(".Member, ").Append(parameter.ClassName).Append(".Instance);\n");
+        }
+
+        foreach (var pack in _packs)
+        {
+            _text.Append("            global::VerificationGlue.Data.Locales.Add(").Append(SymbolDisplay.FormatLiteral(pack.Culture, quote: true)).Append(", new ").Append(pack.TypeName).Append("());\n");
         }
 
         _text.Append("        }\n\n")
@@ -130,35 +137,17 @@ internal sealed class PlanEmitter
         _text.Append(string.Join("\n\n", declarations.Select(declaration =>
             string.Join("\n", declaration.Split('\n').Select(line => line.Length == 0 ? line : "        " + line)))));
         _text.Append("\n    }\n");
-        if (replaced is not null)
-        {
-            foreach (var (className, culture, lists) in replaced.Where(each => each.Lists.Count > 0))
-            {
-                _text.Append('\n')
-                    .Append(culture is null
-                        ? "    // The lists that [GenerateFor] providers replace for every culture.\n"
-                        : $"    // The lists that [GenerateFor] providers replace for {culture} and the cultures under it.\n")
-                    .Append("    file sealed class ").Append(className).Append(" : EnglishData\n    {\n");
-                foreach (var use in lists)
-                {
-                    _text.Append("        public override Dataset ").Append(use.Property).Append(" { get; } = ").Append(use.Expression).Append(";\n");
-                }
-
-                _text.Append("    }\n");
-            }
-        }
-
         _text.Append("}\n");
         return _text.ToString();
     }
 
     /// <summary>
-    /// The data class of every culture and of each culture that a provider replaces a list for, the most specific
-    /// culture first and every culture last. The lists of a culture are those replaced for every culture, then for each
-    /// culture above it, then for it, and a later one replaces an earlier one. Two replacements of a list for one
-    /// culture are VGD0011, and the first in the order of <see cref="ProviderSet"/> is used.
+    /// The replaced lists of every culture and of each culture that a provider replaces a list for, the most specific
+    /// culture first and every culture last, each with the name of its field. The lists of a culture are those replaced
+    /// for every culture, then for each culture above it, then for it, and a later one replaces an earlier one. Two
+    /// replacements of a list for one culture are VGD0011, and the first in the order of <see cref="ProviderSet"/> is used.
     /// </summary>
-    private List<(string ClassName, string? Culture, List<DatasetUse> Lists)> Replacements()
+    private List<(string Field, string? Culture, List<DatasetUse> Lists)> Replacements()
     {
         var cultures = _assembly.Datasets.Where(use => use.Culture is not null)
             .GroupBy(use => use.Culture!, StringComparer.OrdinalIgnoreCase)
@@ -170,12 +159,12 @@ internal sealed class PlanEmitter
         foreach (var culture in cultures)
         {
             var above = cultures.Where(each => Under(culture, each)).OrderBy(each => each.Length).ToList();
-            replaced.Add(("ProvidedData_" + Registrations.Identifier(culture), culture, Lists(use => use.Culture is null ? 0
+            replaced.Add(("Lists_" + Registrations.Identifier(culture), culture, Lists(use => use.Culture is null ? 0
                 : above.FindIndex(each => string.Equals(each, use.Culture, StringComparison.OrdinalIgnoreCase)) is var index and >= 0 ? index + 1
                 : -1)));
         }
 
-        replaced.Add(("ProvidedData", null, Lists(use => use.Culture is null ? 0 : -1)));
+        replaced.Add(("Lists_Every", null, Lists(use => use.Culture is null ? 0 : -1)));
         return replaced;
     }
 
@@ -201,34 +190,43 @@ internal sealed class PlanEmitter
         culture.Length > name.Length && culture[name.Length] == '-' && culture.StartsWith(name, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The <c>English</c> member of <c>Values</c> with the lists that providers replace: a field of the data of every
-    /// culture, or, when a list is replaced for a culture, a property that picks the data of the culture of the current
-    /// scope.
+    /// The <c>English</c> member of <c>Values</c> with the lists that providers replace: a field of the lists of each
+    /// culture, and a method that gives the data of the culture of the value's scope from <c>Locales</c> with the lists
+    /// of the most specific culture that the scope's culture is or is under. The replacements apply on top of a
+    /// language pack, so the lists they do not replace stay the pack's.
     /// </summary>
-    private static string EnglishDeclaration(List<(string ClassName, string? Culture, List<DatasetUse> Lists)> replaced)
+    private static string EnglishDeclaration(List<(string Field, string? Culture, List<DatasetUse> Lists)> replaced)
     {
-        var every = replaced[replaced.Count - 1];
-        var data = every.Lists.Count > 0 ? $"new {every.ClassName}()" : "new()";
+        var text = new StringBuilder();
+        foreach (var (field, culture, lists) in replaced)
+        {
+            text.Append(culture is null
+                    ? "// The lists that [GenerateFor] providers replace for every culture.\n"
+                    : $"// The lists that [GenerateFor] providers replace for {culture} and the cultures under it.\n")
+                .Append("private static readonly global::System.Collections.Generic.Dictionary<string, Dataset> ").Append(field).Append(" = new()\n{\n");
+            foreach (var use in lists)
+            {
+                text.Append("    [Dataset.").Append(ProviderReader.ConstantOf(use.Property)).Append("] = ").Append(use.Expression).Append(",\n");
+            }
+
+            text.Append("};\n\n");
+        }
+
         if (replaced.Count == 1)
         {
-            return $"private static readonly EnglishData English = {data};";
+            return text.Append("private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture).WithLists(Lists_Every);").ToString();
         }
 
-        var text = new StringBuilder($"private static readonly EnglishData English_Every = {data};\n");
-        foreach (var (className, culture, _) in replaced.Take(replaced.Count - 1))
-        {
-            text.Append("private static readonly EnglishData English_").Append(className.Substring("ProvidedData_".Length)).Append(" = new ").Append(className).Append("();\n");
-        }
-
-        text.Append("\nprivate static EnglishData English => DataFor(global::VerificationGlue.Data.Generate.CurrentCulture);\n\n")
-            .Append("private static EnglishData DataFor(string culture)\n{\n");
-        foreach (var (className, culture, _) in replaced.Take(replaced.Count - 1))
+        text.Append("private static EnglishData English(GenerateContext context)\n{\n")
+            .Append("    var culture = context.Culture;\n")
+            .Append("    var data = global::VerificationGlue.Data.Locales.For(culture);\n");
+        foreach (var (field, culture, _) in replaced.Take(replaced.Count - 1))
         {
             text.Append("    if (InCulture(culture, ").Append(SymbolDisplay.FormatLiteral(culture!, quote: true)).Append("))\n    {\n")
-                .Append("        return English_").Append(className.Substring("ProvidedData_".Length)).Append(";\n    }\n\n");
+                .Append("        return data.WithLists(").Append(field).Append(");\n    }\n\n");
         }
 
-        return text.Append("    return English_Every;\n}\n\n")
+        return text.Append("    return data.WithLists(Lists_Every);\n}\n\n")
             .Append("private static bool InCulture(string culture, string name) =>\n")
             .Append("    string.Equals(culture, name, global::System.StringComparison.OrdinalIgnoreCase) ||\n")
             .Append("    culture.Length > name.Length && culture[name.Length] == '-' && culture.StartsWith(name, global::System.StringComparison.OrdinalIgnoreCase);")

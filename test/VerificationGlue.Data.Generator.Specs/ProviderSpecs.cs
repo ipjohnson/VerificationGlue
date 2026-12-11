@@ -164,7 +164,7 @@ public class ProviderSpecs
         var plans = Plans(harness.Run());
 
         Assert.Contains("instance.Sku = c0.HasOverride ? c0.Override<string>() : global::SharedData.Listed.Sku(c0);", plans, StringComparison.Ordinal);
-        Assert.Contains("public override Dataset LastNames { get; } = new global::VerificationGlue.Data.Dataset(global::SharedData.Listed.Names);", plans, StringComparison.Ordinal);
+        Assert.Contains("    [Dataset.LastName] = new global::VerificationGlue.Data.Dataset(global::SharedData.Listed.Names),", plans, StringComparison.Ordinal);
         Assert.DoesNotContain("NotListed", plans, StringComparison.Ordinal);
         Assert.DoesNotContain("Listed.Note", plans, StringComparison.Ordinal);
         Assert.Empty(harness.OutputCompilationDiagnostics());

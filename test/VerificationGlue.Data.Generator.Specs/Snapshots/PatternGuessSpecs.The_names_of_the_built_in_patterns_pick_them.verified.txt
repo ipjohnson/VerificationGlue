@@ -448,13 +448,13 @@ namespace VerificationGlue.Data.Generated
 
         public static string CardNumber(GenerateContext context) => Computed.CardNumber(context.Source);
 
-        public static string Category(GenerateContext context) => English.ProductNouns.Pick(context.Source);
+        public static string Category(GenerateContext context) => English(context).ProductNouns.Pick(context.Source);
 
-        public static string City(GenerateContext context) => English.City(context.Source);
+        public static string City(GenerateContext context) => English(context).City(context.Source);
 
         public static string Color(GenerateContext context) => "#" + context.Source.Int(0, 0xFFFFFF).ToString("x6", global::System.Globalization.CultureInfo.InvariantCulture);
 
-        public static string Company(GenerateContext context) => English.Company(context.Source);
+        public static string Company(GenerateContext context) => English(context).Company(context.Source);
 
         private static string CompanyDomain(GenerateContext context)
         {
@@ -468,30 +468,34 @@ namespace VerificationGlue.Data.Generated
                 }
             }
 
-            return Domains.GetValue(top, static at => English.CompanyDomain(at.Source));
+            return Domains.GetValue(top, static at => English(at).CompanyDomain(at.Source));
         }
 
-        public static string Country(GenerateContext context) => English.Countries.Pick(context.Source);
+        public static string Country(GenerateContext context) => English(context).Countries.Pick(context.Source);
 
-        public static string CountryCode(GenerateContext context) => English.Countries.Field(English.Countries.PickIndex(context.Source), 1);
+        public static string CountryCode(GenerateContext context)
+        {
+            var countries = English(context).Countries;
+            return countries.Field(countries.PickIndex(context.Source), 1);
+        }
 
         private static readonly string[] Cultures = { "en-US", "en-GB", "de-DE", "fr-FR", "es-ES", "it-IT", "nl-NL", "pt-BR", "ja-JP", "sv-SE" };
 
         public static string Culture(GenerateContext context) => context.Source.Pick(Cultures);
 
-        public static string Currency(GenerateContext context) => English.Currencies.Pick(context.Source);
+        public static string Currency(GenerateContext context) => English(context).Currencies.Pick(context.Source);
 
-        public static string Department(GenerateContext context) => English.Departments.Pick(context.Source);
+        public static string Department(GenerateContext context) => English(context).Departments.Pick(context.Source);
 
-        public static string Domain(GenerateContext context) => English.EmailDomains.Pick(context.Source);
+        public static string Domain(GenerateContext context) => English(context).EmailDomains.Pick(context.Source);
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string> Domains = new();
 
         public static string Ean(GenerateContext context) => Computed.Ean13(context.Source);
 
-        public static string Email(GenerateContext context) => English.Email(context.Source);
+        public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         private static readonly string[] FileExtensions = { "pdf", "png", "jpg", "txt", "csv", "json" };
 
@@ -499,7 +503,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string FileName(GenerateContext context)
         {
-            var name = English.LoremWords.Pick(context.Source);
+            var name = English(context).LoremWords.Pick(context.Source);
             return name + "." + context.Source.Pick(FileExtensions);
         }
 
@@ -507,7 +511,7 @@ namespace VerificationGlue.Data.Generated
         {
             while (text.Length < minLength)
             {
-                text += " " + English.LoremWords.Pick(context.Source);
+                text += " " + English(context).LoremWords.Pick(context.Source);
             }
 
             if (text.Length > maxLength)
@@ -518,7 +522,7 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static string FullName(GenerateContext context) => English.FullName(context.Source);
+        public static string FullName(GenerateContext context) => English(context).FullName(context.Source);
 
         public static global::System.DateTime Future_DateTime(GenerateContext context) => Dates.Future(context.Source, reference: context.Reference);
 
@@ -559,12 +563,12 @@ namespace VerificationGlue.Data.Generated
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
         private static string[] Person(GenerateContext context) =>
-            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+            People.GetValue(context.Parent ?? context, static at => new[] { English(at).FirstNames.Pick(at.Source), English(at).LastNames.Pick(at.Source) });
 
         public static string Person_CompanyEmail(GenerateContext context)
         {
             var names = Person(context);
-            return English.Email(context.Source, names[0], names[1], CompanyDomain(context));
+            return English(context).Email(context.Source, names[0], names[1], CompanyDomain(context));
         }
 
         public static string Person_FirstName(GenerateContext context) => Person(context)[0];
@@ -580,14 +584,14 @@ namespace VerificationGlue.Data.Generated
         public static string Person_Username(GenerateContext context)
         {
             var names = Person(context);
-            return English.Username(context.Source, names[0], names[1]);
+            return English(context).Username(context.Source, names[0], names[1]);
         }
 
-        public static string Phone(GenerateContext context) => English.PhoneNumber(context.Source);
+        public static string Phone(GenerateContext context) => English(context).PhoneNumber(context.Source);
 
-        public static string PostalCode(GenerateContext context) => English.PostalCode(context.Source);
+        public static string PostalCode(GenerateContext context) => English(context).PostalCode(context.Source);
 
-        public static string ProductName(GenerateContext context) => English.ProductName(context.Source);
+        public static string ProductName(GenerateContext context) => English(context).ProductName(context.Source);
 
         public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
 
@@ -605,7 +609,7 @@ namespace VerificationGlue.Data.Generated
                 var words = context.Source.Int(4, 10);
                 for (var j = 0; j < words; j++)
                 {
-                    var word = English.LoremWords.Pick(context.Source);
+                    var word = English(context).LoremWords.Pick(context.Source);
                     text.Append(j == 0 ? char.ToUpperInvariant(word[0]) + word.Substring(1) : " " + word);
                 }
 
@@ -615,7 +619,7 @@ namespace VerificationGlue.Data.Generated
             return Fit(context, text.ToString(), minLength, maxLength);
         }
 
-        public static string Sku(GenerateContext context) => English.Sku(context.Source);
+        public static string Sku(GenerateContext context) => English(context).Sku(context.Source);
 
         public static string Slug(GenerateContext context)
         {
@@ -623,15 +627,19 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                words[i] = English.LoremWords.Pick(context.Source);
+                words[i] = English(context).LoremWords.Pick(context.Source);
             }
 
             return string.Join("-", words);
         }
 
-        public static string State(GenerateContext context) => English.UsStates.Field(English.UsStates.PickIndex(context.Source), 1);
+        public static string State(GenerateContext context)
+        {
+            var states = English(context).UsStates;
+            return states.Field(states.PickIndex(context.Source), 1);
+        }
 
-        public static string Street(GenerateContext context) => English.Street(context.Source);
+        public static string Street(GenerateContext context) => English(context).Street(context.Source);
 
         private static readonly string[] TimeZones = { "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Europe/Paris", "Asia/Tokyo", "Australia/Sydney", "UTC" };
 
@@ -643,7 +651,7 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                var word = English.LoremWords.Pick(context.Source);
+                var word = English(context).LoremWords.Pick(context.Source);
                 words[i] = char.ToUpperInvariant(word[0]) + word.Substring(1);
             }
 
@@ -652,7 +660,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string Url(GenerateContext context)
         {
-            var domain = English.EmailDomains.Pick(context.Source);
+            var domain = English(context).EmailDomains.Pick(context.Source);
             return "https://" + domain + "/" + Slug(context);
         }
 
@@ -660,7 +668,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string UserAgent(GenerateContext context) => context.Source.Pick(UserAgents);
 
-        public static string Username(GenerateContext context) => English.Username(context.Source);
+        public static string Username(GenerateContext context) => English(context).Username(context.Source);
 
         public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source, context.Reference);
 
@@ -677,7 +685,7 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                words[i] = English.LoremWords.Pick(context.Source);
+                words[i] = English(context).LoremWords.Pick(context.Source);
             }
 
             return Fit(context, string.Join(" ", words), minLength, maxLength);
