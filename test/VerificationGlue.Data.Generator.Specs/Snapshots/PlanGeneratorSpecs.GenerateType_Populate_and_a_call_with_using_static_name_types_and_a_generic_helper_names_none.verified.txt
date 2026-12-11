@@ -35,7 +35,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Basket_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Items = new("Items", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Basket));
+        private static readonly GenerateMember Member_Items = new("Items", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Basket), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Basket Create(GenerateContext context)
         {
@@ -57,7 +57,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Invoice_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Number = new("Number", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Invoice));
+        private static readonly GenerateMember Member_Number = new("Number", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Invoice), pattern: "number", reason: "token \"number\"");
 
         public override global::Shop.Invoice Create(GenerateContext context)
         {
@@ -79,7 +79,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Wallet_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Balance = new("Balance", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Wallet));
+        private static readonly GenerateMember Member_Balance = new("Balance", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Wallet), pattern: "money", reason: "token \"balance\"");
 
         public override global::Shop.Wallet Create(GenerateContext context)
         {

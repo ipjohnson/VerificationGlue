@@ -37,9 +37,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Line_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_Sku = new("Sku", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line));
-        private static readonly GenerateMember Parameter_Quantity = new("Quantity", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line));
-        private static readonly GenerateMember Member_Price = new("Price", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Line));
+        private static readonly GenerateMember Parameter_Sku = new("Sku", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), pattern: "sku", reason: "token \"sku\"");
+        private static readonly GenerateMember Parameter_Quantity = new("Quantity", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), pattern: "quantity", reason: "token \"quantity\"");
+        private static readonly GenerateMember Member_Price = new("Price", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Line), pattern: "money", reason: "token \"price\"");
 
         public override global::Shop.Line Create(GenerateContext context)
         {
@@ -65,8 +65,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Point_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_x = new("x", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Point));
-        private static readonly GenerateMember Member_Y = new("Y", typeof(int), GenerateMemberKind.Field, typeof(global::Shop.Point));
+        private static readonly GenerateMember Parameter_x = new("x", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Point), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Y = new("Y", typeof(int), GenerateMemberKind.Field, typeof(global::Shop.Point), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Point Create(GenerateContext context)
         {
@@ -106,24 +106,24 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Product_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Id = new("Id", typeof(long), GenerateMemberKind.Property, typeof(global::Shop.Entity));
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Label = new("Label", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Spot = new("Spot", typeof(global::Shop.Point?), GenerateMemberKind.Property, typeof(global::Shop.Product), isNullable: true);
-        private static readonly GenerateMember Member_Origin = new("Origin", typeof(global::Shop.Point), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Grade = new("Grade", typeof(char), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Small = new("Small", typeof(byte), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Signed = new("Signed", typeof(sbyte), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Short = new("Short", typeof(short), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_UShort = new("UShort", typeof(ushort), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_UInt = new("UInt", typeof(uint), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_ULong = new("ULong", typeof(ulong), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Single = new("Single", typeof(float), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Double = new("Double", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_At = new("At", typeof(global::System.DateTimeOffset), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Took = new("Took", typeof(global::System.TimeSpan), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Day = new("Day", typeof(global::System.DateOnly), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Time = new("Time", typeof(global::System.TimeOnly), GenerateMemberKind.Property, typeof(global::Shop.Product));
+        private static readonly GenerateMember Member_Id = new("Id", typeof(long), GenerateMemberKind.Property, typeof(global::Shop.Entity), pattern: "id", reason: "token \"id\"");
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "product-name", reason: "token \"name\", declaring type \"Product\" is a product");
+        private static readonly GenerateMember Member_Label = new("Label", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "word", reason: "token \"label\"");
+        private static readonly GenerateMember Member_Spot = new("Spot", typeof(global::Shop.Point?), GenerateMemberKind.Property, typeof(global::Shop.Product), isNullable: true, pattern: "plan", reason: "type Shop.Point");
+        private static readonly GenerateMember Member_Origin = new("Origin", typeof(global::Shop.Point), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plan", reason: "type Shop.Point");
+        private static readonly GenerateMember Member_Grade = new("Grade", typeof(char), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Small = new("Small", typeof(byte), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Signed = new("Signed", typeof(sbyte), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Short = new("Short", typeof(short), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_UShort = new("UShort", typeof(ushort), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_UInt = new("UInt", typeof(uint), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_ULong = new("ULong", typeof(ulong), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Single = new("Single", typeof(float), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Double = new("Double", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_At = new("At", typeof(global::System.DateTimeOffset), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Took = new("Took", typeof(global::System.TimeSpan), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Day = new("Day", typeof(global::System.DateOnly), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plain", reason: "token \"day\" does not fit DateOnly");
+        private static readonly GenerateMember Member_Time = new("Time", typeof(global::System.TimeOnly), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "time", reason: "token \"time\"");
 
         public override global::Shop.Product Create(GenerateContext context)
         {

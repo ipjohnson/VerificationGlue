@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 
 namespace VerificationGlue.Data;
@@ -19,7 +20,6 @@ public static class GenerateReports
         set => s_listener.Value = value;
     }
 
-    internal static void Report(GeneratedValue value) => s_listener.Value?.Generated(value);
 }
 
 /// <summary>Receives each generated value of a flow, from <see cref="GenerateReports.Listener"/>.</summary>
@@ -31,13 +31,19 @@ public interface IGenerateListener
 
 /// <summary>
 /// One value of a <see cref="Generate"/> call or a <c>[Generate]</c> parameter: what made it, the seed of its stream
-/// and the source it draws from. Replaying <see cref="GenerateSource.Choices"/> of <see cref="Source"/> through the plan
-/// of <see cref="Type"/>, with the same <see cref="Reference"/>, culture and profile, makes the value again.
+/// and the source it draws from. <see cref="Replay"/> makes the value again from <see cref="GenerateSource.Choices"/> of
+/// <see cref="Source"/>, through the same plan, with the same <see cref="Reference"/>, culture, profile and overrides.
 /// </summary>
 public sealed class GeneratedValue
 {
-    internal GeneratedValue(string call, Type type, string? parameter, string file, int line, long seed, GenerateContext context)
+    private readonly GenerateContext _context;
+    private readonly Func<GenerateContext, object?>? _make;
+
+    internal GeneratedValue(string call, Type type, string? parameter, string file, int line, long seed, GenerateContext context, Func<GenerateContext, object?>? make, object? instance)
     {
+        _context = context;
+        _make = make;
+        Instance = instance;
         Call = call;
         Type = type;
         Parameter = parameter;
@@ -79,4 +85,90 @@ public sealed class GeneratedValue
 
     /// <summary>The profile of the value.</summary>
     public string Profile { get; }
+
+    /// <summary>
+    /// The instance that <see cref="Generate.Populate{T}"/> filled, which the caller made, or null for a value that a
+    /// plan made. <see cref="Replay"/> cannot make such a value again.
+    /// </summary>
+    public object? Instance { get; }
+
+    /// <summary>
+    /// Makes the value again as it was generated, by reading the choice sequence of <see cref="Source"/> through the
+    /// same plan. The values that a test changed afterwards are not changed. Call it after the value is made, on any
+    /// flow. It draws nothing from the scope and reports nothing to a listener.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The value is an <see cref="Instance"/> that <see cref="Generate.Populate{T}"/> filled.</exception>
+    public ReplayedValue Replay()
+    {
+        if (_make is null)
+        {
+            throw new InvalidOperationException($"{Call} filled a value that the caller made, so a replay cannot make it again. {nameof(Instance)} holds the value.");
+        }
+
+        var context = _context.ForReplay();
+        var open = Generate.Open;
+        var listener = GenerateReports.Listener;
+
+        // A generated plan reads the culture of the scope open in the flow.
+        if (_context.Scope is { } scope)
+        {
+            Generate.Restore(scope);
+        }
+
+        GenerateReports.Listener = null;
+        try
+        {
+            var value = _make(context);
+            return new ReplayedValue(value, [.. _context.Overrides?.Paths ?? []], context.Log!.Members!, context.Source.Overran);
+        }
+        finally
+        {
+            GenerateReports.Listener = listener;
+            Generate.Restore(open);
+        }
+    }
+}
+
+/// <summary>A value that <see cref="GeneratedValue.Replay"/> made again, and how its plan made it.</summary>
+public sealed class ReplayedValue
+{
+    internal ReplayedValue(object? value, IReadOnlyList<string> overridden, IReadOnlyList<ReplayedMember> members, bool overran)
+    {
+        Value = value;
+        Overridden = overridden;
+        Members = members;
+        Overran = overran;
+    }
+
+    /// <summary>The value as it was generated.</summary>
+    public object? Value { get; }
+
+    /// <summary>The path of each override of the <see cref="Generate"/> call, such as <c>Customer.Email</c>, in the order the call set them.</summary>
+    public IReadOnlyList<string> Overridden { get; }
+
+    /// <summary>Each member that a rule of its plan filled, in the order the plan filled them. A member that an override set is not listed.</summary>
+    public IReadOnlyList<ReplayedMember> Members { get; }
+
+    /// <summary>True when the replay drew past the end of the choice sequence, so the value differs from the one generated.</summary>
+    public bool Overran { get; }
+}
+
+/// <summary>One member of a <see cref="ReplayedValue"/> and the rule that filled it.</summary>
+public sealed class ReplayedMember
+{
+    internal ReplayedMember(string path, string pattern, string? reason)
+    {
+        Path = path;
+        Pattern = pattern;
+        Reason = reason;
+    }
+
+    /// <summary>The path of the member from the value, such as <c>Customer.Email</c>. It is empty for the value itself.</summary>
+    public string Path { get; }
+
+    /// <summary>The rule that filled the member, as <see cref="GenerateMember.Pattern"/> names it.</summary>
+    public string Pattern { get; }
+
+    /// <summary>Why that rule filled it, as <see cref="GenerateMember.Reason"/> gives it, or null.</summary>
+    public string? Reason { get; }
 }

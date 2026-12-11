@@ -44,13 +44,13 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Employee_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Employee));
-        private static readonly GenerateMember Member_Email = new("Email", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Employee));
-        private static readonly GenerateMember Member_Manager = new("Manager", typeof(global::Shop.Employee), GenerateMemberKind.Property, typeof(global::Shop.Employee), isNullable: true);
-        private static readonly GenerateMember Member_HiredOn = new("HiredOn", typeof(global::System.DateOnly), GenerateMemberKind.Property, typeof(global::Shop.Employee));
-        private static readonly GenerateMember Member_TerminatedOn = new("TerminatedOn", typeof(global::System.DateOnly?), GenerateMemberKind.Property, typeof(global::Shop.Employee), isNullable: true);
-        private static readonly GenerateMember Member_Salary = new("Salary", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Employee), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(30000, 400000) });
-        private static readonly GenerateMember Member_Status = new("Status", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Employee));
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Employee), pattern: "full-name", reason: "token \"name\", declaring type \"Employee\" is a person, Person shape (Name, Email)");
+        private static readonly GenerateMember Member_Email = new("Email", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Employee), pattern: "email", reason: "token \"email\", Person shape (Name, Email), from the names at a company domain");
+        private static readonly GenerateMember Member_Manager = new("Manager", typeof(global::Shop.Employee), GenerateMemberKind.Property, typeof(global::Shop.Employee), isNullable: true, pattern: "plan", reason: "type Shop.Employee");
+        private static readonly GenerateMember Member_HiredOn = new("HiredOn", typeof(global::System.DateOnly), GenerateMemberKind.Property, typeof(global::Shop.Employee), pattern: "date", reason: "token \"on\"");
+        private static readonly GenerateMember Member_TerminatedOn = new("TerminatedOn", typeof(global::System.DateOnly?), GenerateMemberKind.Property, typeof(global::Shop.Employee), isNullable: true, pattern: "date", reason: "token \"on\", Range shape (HiredOn, TerminatedOn), at or after HiredOn, mostly null");
+        private static readonly GenerateMember Member_Salary = new("Salary", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Employee), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(30000, 400000) }, pattern: "money", reason: "token \"salary\", inside [Range] 30000 to 400000");
+        private static readonly GenerateMember Member_Status = new("Status", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Employee), pattern: "lorem", reason: "no token names a pattern");
 
         public override global::Shop.Employee Create(GenerateContext context)
         {

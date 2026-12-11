@@ -14,13 +14,14 @@ internal sealed record RecordLimits(
     int Frames,
     int History,
     int Exchanges,
-    int BodyCharacters)
+    int BodyCharacters,
+    int Generated)
 {
     /// <summary>The limits of the record the console shows.</summary>
-    public static RecordLimits Console { get; } = new(ValueWriteLimits.Console, 5, 5, 20, 5, 3, 4, 8, 10, 3, 200);
+    public static RecordLimits Console { get; } = new(ValueWriteLimits.Console, 5, 5, 20, 5, 3, 4, 8, 10, 3, 200, 5);
 
     /// <summary>The limits of the record in the JSON file.</summary>
-    public static RecordLimits File { get; } = new(ValueWriteLimits.File, int.MaxValue, 50, 200, int.MaxValue, 100, 100, 50, 100, 20, 4_000);
+    public static RecordLimits File { get; } = new(ValueWriteLimits.File, int.MaxValue, 50, 200, int.MaxValue, 100, 100, 50, 100, 20, 4_000, 50);
 
     /// <summary>The lines of the whole console record.</summary>
     public const int ConsoleLines = 120;

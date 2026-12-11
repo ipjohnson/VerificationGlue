@@ -27,12 +27,15 @@ public sealed class GenerateContext
 
     private readonly string? _profile;
 
-    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides, string? profile, DateTime reference)
+    private readonly ValueLog? _log;
+
+    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides, string? profile, DateTime reference, ValueLog? log)
     {
         _scope = scope;
         _overrides = overrides;
         _override = overrides?.Find(path);
         _profile = profile;
+        _log = log;
         Reference = reference;
         Source = source;
         Member = member;
@@ -50,6 +53,7 @@ public sealed class GenerateContext
         _inGenerator = true;
         _default = plan;
         _profile = context._profile;
+        _log = context._log;
         Reference = context.Reference;
         Source = context.Source;
         Member = context.Member;
@@ -142,7 +146,18 @@ public sealed class GenerateContext
                 $"Generating {TypeNames.CSharp(Root.Member.Type)} went more than {MaxDepth} members deep, at '{path}'. A plan that makes a new value of a type that holds it never stops. Point the member back at the value that holds it, or leave it null.");
         }
 
-        return new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope, _overrides, _profile, Reference);
+        var child = new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope, _overrides, _profile, Reference, _log);
+        child.Logged();
+        return child;
+    }
+
+    /// <summary>In a replay, lists this context's member when a rule of the plan fills it and no override sets it.</summary>
+    private void Logged()
+    {
+        if (_log?.Members is { } members && Member.Pattern is { } pattern && _override is not ValueOverride)
+        {
+            members.Add(new ReplayedMember(Path, pattern, Member.Reason));
+        }
     }
 
     /// <summary>
@@ -165,7 +180,7 @@ public sealed class GenerateContext
     public T Create<T>(GeneratePlan<T> plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return (_scope ?? Generate.Current).TryShared<T>(out var shared) ? shared : plan.Create(this);
+        return (_scope ?? Generate.Current).TryShared<T>(out var shared, _log?.SharedLimit ?? int.MaxValue) ? shared : plan.Create(this);
     }
 
     /// <summary>
@@ -303,7 +318,7 @@ public sealed class GenerateContext
         for (var draw = 0; draw < MaxUniqueDraws; draw++)
         {
             var value = make(this);
-            if (value is null || scope.Keep(Member, value))
+            if (value is null || (_log is { } log ? log.Keep(scope, Member, value) : scope.Keep(Member, value)))
             {
                 return value;
             }
@@ -340,13 +355,37 @@ public sealed class GenerateContext
                         exception);
                 }
 
-                scope.Retried(typeof(T));
+                if (_log is not { Replaying: true })
+                {
+                    scope.Retried(typeof(T));
+                }
             }
         }
     }
 
-    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null, OverrideTable? overrides = null, string? profile = null) =>
-        new(source, member, parent: null, instance, path: "", depth: 0, scope, overrides, profile, (scope ?? Generate.Current).Reference());
+    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null, OverrideTable? overrides = null, string? profile = null, ValueLog? log = null) =>
+        new(source, member, parent: null, instance, path: "", depth: 0, scope, overrides, profile, (scope ?? Generate.Current).Reference(), log);
+
+    /// <summary>The scope that was current when the value of this context began, or null.</summary>
+    internal GenerateScope? Scope => _scope;
+
+    /// <summary>The overrides of the <see cref="Generate"/> call, or null.</summary>
+    internal OverrideTable? Overrides => _overrides;
+
+    /// <summary>The log of a value that a listener receives, or null.</summary>
+    internal ValueLog? Log => _log;
+
+    /// <summary>
+    /// The root context of a replay of this root context's value: a source that reads its choice sequence, and the same
+    /// member, scope, overrides, profile and reference date, with a log that replays this one's.
+    /// </summary>
+    internal GenerateContext ForReplay()
+    {
+        var log = _log?.ForReplay() ?? new ValueLog(int.MaxValue).ForReplay();
+        var context = new GenerateContext(GenerateSource.Replay(Source.Choices), Member, parent: null, instance: null, path: "", depth: 0, _scope, _overrides, _profile, Reference, log);
+        context.Logged();
+        return context;
+    }
 
     private GenerateContext Root
     {

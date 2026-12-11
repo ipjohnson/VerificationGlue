@@ -209,6 +209,12 @@ public sealed class TestContext
     /// </summary>
     internal long GenerateSeed { get; set; }
 
+    /// <summary>True when a <see cref="SeedAttribute"/> fixed <see cref="GenerateSeed"/>, so <c>--vg-seed</c> does not change it.</summary>
+    internal bool GenerateSeedFixed { get; set; }
+
+    /// <summary>The language of the data of this attempt's scope, such as <c>en</c>.</summary>
+    internal string GenerateCulture { get; set; } = "en";
+
     /// <summary>Each value that a <c>Generate</c> call or a <c>[Generate]</c> parameter of this attempt made, in order.</summary>
     internal GeneratedValues Generated { get; } = new();
 

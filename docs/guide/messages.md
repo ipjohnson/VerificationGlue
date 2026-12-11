@@ -534,21 +534,25 @@ A record has fixed sections in a fixed order, so a coding agent can read it as d
 | `history` | For each `CaptureValue` that a `DiffValue` compared with, each path whose value changed, with the value and the line of the capture and of each `DiffValue` |
 | `tracked` | Each value of a `Track` call, as it is when the test fails, after the line that tracked it |
 | `class` | The fields and auto-properties of the test class, then its static ones marked `(shared)`. A `null` line names those that are null or default. |
-| `params` | The test method's parameters, then the class constructor's. A service from a project the test project references is marked `(under test)` with the folder of that project. |
+| `params` | The test method's parameters, then the class constructor's. A service from a project the test project references is marked `(under test)` with the folder of that project. A `[Generate]` parameter is marked `(generated)` and shows its value as it was generated. |
+| `generated` | Each value that a `Generate.A<T>()`, `Many<T>` or `Populate<T>` call made in the test, after the call and the name and line of its file, as it was generated |
 | `mocks` | Each `[Mock]` parameter, then each mock a field of the test class holds: each member it received calls on, and each call with its arguments and what it returned or threw |
 | `fakes` | Each service that a `[Fake<TService>]` parameter replaced. A `TimeProvider` shows its current time. |
 | `http` | In an app test of `VerificationGlue.Tests.AspNetCore`, each request the test's `HttpClient` sent: its method, path and query, and status, then the content type and the start of the request body and the response body |
 | `cut` | The sections left out when the record reached 120 lines |
-| `rerun` | The command that runs this test again |
+| `data` | When the test generated data: the test's seed and where it came from, the language of the data and the version of `VerificationGlue.Data` |
+| `rerun` | The command that runs this test again. When the test generated data with the run's seed, it ends with `--vg-seed` and that seed, so it gives the same values. |
 | `hint` | One line of advice, when something was cut or the record has no `tracked` and no `class` section |
 
 Paths are relative to the record root, the MSBuild property `VerificationGlueRecordRoot`. It defaults to the nearest folder above the test project that holds a `.git` entry.
 
-The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. The `check` section shows 5 checks and an exception 8 frames. The `http` section shows the latest 3 requests and 200 characters of each body. The `tracked` section shows 5 values, the `class` section 20 fields and the `history` section 10 paths. Each cut says how much it left out, as in `... 4 more calls`. When anything was cut, the hint names the command that prints the whole record.
+The console keeps a record short. A string shows 200 characters, a collection 10 items, and a member of a mock its first call, a count and its last call after 4 calls. The `check` section shows 5 checks and an exception 8 frames. The `http` section shows the latest 3 requests and 200 characters of each body. The `tracked` section shows 5 values, the `generated` section 5 values, the `class` section 20 fields and the `history` section 10 paths. Each cut says how much it left out, as in `... 4 more calls`. When anything was cut, the hint names the command that prints the whole record.
 
 ### The JSON file and the whole record
 
-The runner also writes the whole record to `failures/<test ID>.json` under the results directory, and attaches the file to the test's result. The file holds an array with one record for each failed attempt, in order, with the sections of the console as JSON properties. Its limits are larger: 4,000 characters of a string, 100 items of a collection, 50 tracked values, 200 fields, 100 calls of a member of a mock, 50 frames of an exception, 20 requests and 4,000 characters of a body. A list that left out entries ends with `{ "$cut": 7 }`, and the record's `cut` object counts the entries each section left out. A record of more than 1 MiB drops sections from the end, and `cut` names each one with `"dropped"`. A test that passes deletes the file an earlier run wrote.
+The runner also writes the whole record to `failures/<test ID>.json` under the results directory, and attaches the file to the test's result. The file holds an array with one record for each failed attempt, in order, with the sections of the console as JSON properties. Its limits are larger: 4,000 characters of a string, 100 items of a collection, 50 tracked values, 50 generated values, 200 fields, 100 calls of a member of a mock, 50 frames of an exception, 20 requests and 4,000 characters of a body. A list that left out entries ends with `{ "$cut": 7 }`, and the record's `cut` object counts the entries each section left out. A record of more than 1 MiB drops sections from the end, and `cut` names each one with `"dropped"`. A test that passes deletes the file an earlier run wrote.
+
+For each generated value, and each `[Generate]` parameter, the file also holds the seed of its stream, the paths that its `Where` overrides set as `overridden`, each member that a rule of its plan filled as `members`, with its `path`, its `pattern` and the `reason` the generator gave, and the numbers it drew as `choices`. The `data` object holds `seed`, `runSeed` or `"fixed": true`, `culture` and `version`.
 
 `--show-failure` prints the records of one test from that file as text, with the larger limits, and runs no test. The hint gives the command:
 
@@ -772,6 +776,58 @@ FAILED  A_refund_restores_the_discounted_total
 
 A failure shows the state of the test class with no annotation. A `partial` class gets a generated implementation that reads its fields directly, including a primary constructor parameter that a member uses. A class that is not `partial` is read through `[UnsafeAccessor]` methods. Such a class cannot show a primary constructor parameter, a field of a type that only the class can name, or, on .NET 8, a field of a generic base class. The `class` section names those as `not readable`. A field that holds a mock shows as `mock of IClock`, and the `mocks` section lists its calls.
 
+### Generated data
+
+A `[Generate]` parameter and each `Generate.A<T>()` call draw their values from the test's seed. The record shows each value as it was generated, so a test that changed it afterwards still shows what it was given. The runner makes each value again from the numbers it drew, and only when the test fails, so a test that passes pays one list entry for each value. A value that `Generate.Populate` filled was made by the test, so the record shows it as it is when the test fails, and says `as it is now`.
+
+<!-- snippet: record-generated -->
+<a id='snippet-record-generated'></a>
+```cs
+[VerifyTest]
+public void A_refund_restores_the_total_of_any_items(OrderService orders, [Mock] IClock clock, [Generate] Item item)
+{
+    var other = Generate.A<Item>();
+    var cart = new Cart();
+    cart.Prices.AddRange([item.Price, other.Price]);
+
+    var order = orders.Create(cart);
+    orders.ApplyDiscount(order, 0.1m);
+    orders.RefundDiscount(order);
+
+    order.Total.Should().Be(item.Price + other.Price, "a refund restores the total");
+}
+```
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderDataTests.cs#L20-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-generated' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- record: A_refund_restores_the_total_of_any_items -->
+```text
+FAILED  A_refund_restores_the_total_of_any_items
+  check     order.Total.Should().Be(142)
+  at        samples/FailureRecords/Orders.Tests/OrderDataTests.cs:32
+  actual    order.Total = 127.8
+  expected  142
+  because   a refund restores the total
+  detail    14.2 less than expected
+  params    orders = OrderService (under test)    project samples/FailureRecords/Orders
+            clock = mock of IClock
+            item (generated) = { "Sku": "DE-60365", "Price": 84 }
+  generated Generate.A<Orders.Tests.Item>() at OrderDataTests.cs:24 =
+              {
+                "Sku": "PL-12954",
+                "Price": 58
+              }
+  mocks     clock  IClock.Now  2 calls
+              1  returned "0001-01-01T00:00:00.0000000+00:00"
+              2  returned "0001-01-01T00:00:00.0000000+00:00"
+  data      seed -69719229879989092 from run seed 81723, en, VerificationGlue.Data 1.0.0-dev
+  rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderDataTests.A_refund_restores_the_total_of_any_items(Orders.OrderService,Orders.IClock,Orders.Tests.Item)" --vg-seed 81723
+  hint      add Track(...) for a local you want to see here
+```
+<!-- endRecord -->
+
+The `data` line says the test's seed came from the run seed 81723. Without `--vg-seed`, a run picks a random seed and prints it at the end. With `[Seed(81723)]` on the test, its class or the assembly, the line says `from [Seed]` and the rerun line has no `--vg-seed`, because that seed does not depend on the run.
+
 ### The requests of an app test
 
 An app test's `HttpClient` records each request it sends. The `http` section lists them. Here the app returned a `Location` that names `/order/1` and not `/orders/1`:
@@ -814,4 +870,4 @@ FAILED  A_new_order_can_be_read_at_its_location
 
 The record reads the bodies only when the test failed, so a test that passes pays one list entry for each request. A body that the test disposed, or read as a stream, can then no longer be read, and the line says `(not read: the content was disposed)` or gives the reason. `GetFromJsonAsync` and `GetStringAsync` dispose their response. To see a response body in the record, send the request with `GetAsync` or `PostAsJsonAsync` and read the body from the response. A request that threw shows `threw` and the exception in place of the status.
 
-The records are the real output of [`samples/FailureRecords`](../../samples/FailureRecords), whose tests fail on purpose. `test/Docs.Specs/FailureRecordPageSpecs.cs` runs them and fails when this page differs from a fresh run.
+The records are the real output of [`samples/FailureRecords`](../../samples/FailureRecords), whose tests fail on purpose. `test/Docs.Specs/FailureRecordPageSpecs.cs` runs them with `--vg-seed 81723` and fails when this page differs from a fresh run.

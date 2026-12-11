@@ -35,7 +35,7 @@ public static class Generate
     {
         var call = $"Generate.A<{TypeNames.CSharp(typeof(T))}>()";
         var plan = PlanFor<T>(call, file, line);
-        return Current.TryShared<T>(out var shared) ? shared : plan.Create(Start<T>(call, file, line, instance: null));
+        return Current.TryShared<T>(out var shared) ? shared : plan.Create(Start(call, file, line, plan, instance: null));
     }
 
     /// <summary>
@@ -60,7 +60,7 @@ public static class Generate
         var set = new Overrides<T>();
         overrides(set);
         var table = set.Table();
-        var value = plan.Create(Start<T>(call, file, line, instance: null, table));
+        var value = plan.Create(Start(call, file, line, plan, instance: null, table));
         table?.ThrowIfUnread(call + At(file, line));
         return value;
     }
@@ -84,7 +84,7 @@ public static class Generate
         var values = new List<T>(count);
         for (var i = 0; i < count; i++)
         {
-            values.Add(Current.TryShared<T>(out var shared) ? shared : plan.Create(Start<T>(call, file, line, instance: null)));
+            values.Add(Current.TryShared<T>(out var shared) ? shared : plan.Create(Start(call, file, line, plan, instance: null)));
         }
 
         return values;
@@ -106,7 +106,7 @@ public static class Generate
         ArgumentNullException.ThrowIfNull(instance);
         var call = $"Generate.Populate<{TypeNames.CSharp(typeof(T))}>()";
         var plan = PlanFor<T>(call, file, line);
-        plan.Populate(instance, Start<T>(call, file, line, instance));
+        plan.Populate(instance, Start(call, file, line, plan, instance));
     }
 
     /// <summary>
@@ -189,8 +189,9 @@ public static class Generate
         var entry = ParameterPlans.Find<T>(key) ?? throw new InvalidOperationException(
             $"The [Generate] parameter '{name}' of type {TypeNames.CSharp(typeof(T))} has no plan. The VerificationGlue.Data generator writes one for each [Generate] parameter of the project that declares it, and it did not run for {key}. Reference the VerificationGlue.Data package, which adds the generator, from that project.");
         var seed = GenerateSeed.ForParameter(scope.Seed, name);
-        var context = GenerateContext.Start(new GenerateSource(seed), entry.Member, instance: null, scope, profile: attribute?.Profile);
-        GenerateReports.Report(new GeneratedValue("[Generate] " + name, typeof(T), name, "", 0, seed, context));
+        var listener = GenerateReports.Listener;
+        var context = GenerateContext.Start(new GenerateSource(seed), entry.Member, instance: null, scope, profile: attribute?.Profile, log: Log(listener, scope));
+        listener?.Generated(new GeneratedValue("[Generate] " + name, typeof(T), name, "", 0, seed, context, made => entry.Plan.Create(made), instance: null));
         var value = entry.Plan.Create(context);
         if (attribute?.Shared == true)
         {
@@ -201,6 +202,9 @@ public static class Generate
     }
 
     internal static GenerateScope Current => s_current.Value ?? s_process.Value;
+
+    /// <summary>The scope open in this flow, or null when none is.</summary>
+    internal static GenerateScope? Open => s_current.Value;
 
     internal static void Restore(GenerateScope? previous) => s_current.Value = previous;
 
@@ -217,14 +221,22 @@ public static class Generate
     private static string At(string file, int line) =>
         file.Length == 0 ? "" : $" at {Path.GetFileName(file)}:{line.ToString(CultureInfo.InvariantCulture)}";
 
-    private static GenerateContext Start<T>(string call, string file, int line, object? instance, OverrideTable? overrides = null)
+    /// <summary>
+    /// The root context of the next value of <typeparamref name="T"/>. A listener of the flow receives the value with
+    /// what a replay needs: the plan for a value the plan makes, or the instance that <see cref="Populate{T}"/> fills.
+    /// </summary>
+    private static GenerateContext Start<T>(string call, string file, int line, GeneratePlan<T> plan, object? instance, OverrideTable? overrides = null)
     {
         var scope = Current;
         var (source, seed) = scope.NextSource(TypeOf<T>.Key);
-        var context = GenerateContext.Start(source, TypeOf<T>.Root, instance, scope, overrides);
-        GenerateReports.Report(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context));
+        var listener = GenerateReports.Listener;
+        var context = GenerateContext.Start(source, TypeOf<T>.Root, instance, scope, overrides, log: Log(listener, scope));
+        listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, instance is null ? made => plan.Create(made) : null, instance));
         return context;
     }
+
+    /// <summary>A log for a value that <paramref name="listener"/> receives, or null when no listener receives it.</summary>
+    private static ValueLog? Log(IGenerateListener? listener, GenerateScope scope) => listener is null ? null : new ValueLog(scope.SharedCount);
 
     /// <summary>The seed of the process: <paramref name="variable"/> when it is set, or a random number.</summary>
     internal static long ProcessSeed(string? variable)

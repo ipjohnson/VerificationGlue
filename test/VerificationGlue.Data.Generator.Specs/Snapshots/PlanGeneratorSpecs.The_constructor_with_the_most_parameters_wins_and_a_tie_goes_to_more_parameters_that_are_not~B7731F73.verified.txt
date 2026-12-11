@@ -35,7 +35,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Address_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Street = new("Street", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Address));
+        private static readonly GenerateMember Member_Street = new("Street", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Address), pattern: "street", reason: "token \"street\"");
 
         public override global::Shop.Address Create(GenerateContext context)
         {
@@ -57,7 +57,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Copyable_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Copyable));
+        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Copyable), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Copyable Create(GenerateContext context)
         {
@@ -80,8 +80,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Shipment_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_from = new("from", typeof(global::Shop.Address), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Shipment));
-        private static readonly GenerateMember Parameter_to = new("to", typeof(global::Shop.Address), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Shipment));
+        private static readonly GenerateMember Parameter_from = new("from", typeof(global::Shop.Address), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Shipment), pattern: "plan", reason: "type Shop.Address");
+        private static readonly GenerateMember Parameter_to = new("to", typeof(global::Shop.Address), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Shipment), pattern: "plan", reason: "type Shop.Address");
 
         public override global::Shop.Shipment Create(GenerateContext context)
         {

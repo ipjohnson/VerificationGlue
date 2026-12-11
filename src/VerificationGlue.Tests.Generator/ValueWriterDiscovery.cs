@@ -48,6 +48,7 @@ internal static class ValueWriterDiscovery
     private const string RedactAttribute = "VerificationGlue.RedactAttribute";
     private const string IValueWriter = "VerificationGlue.IValueWriter<T>";
     private const string TrackSyntax = "VerificationGlue.Tests.TrackSyntax";
+    private const string Generate = "VerificationGlue.Data.Generate";
 
     /// <summary>The writers for the parameters of <paramref name="method"/> and the fields of <paramref name="testClass"/>.</summary>
     public static EquatableArray<WriterModel> ForTest(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
@@ -67,23 +68,29 @@ internal static class ValueWriterDiscovery
         return Walked(roots, compilation);
     }
 
-    /// <summary>True for a call named <c>Track</c>, <c>CaptureValue</c> or <c>DiffValue</c>, before binding says whose it is.</summary>
-    public static bool IsTrackCall(InvocationExpressionSyntax invocation) =>
+    /// <summary>
+    /// True for a call named <c>Track</c>, <c>CaptureValue</c>, <c>DiffValue</c>, <c>A</c>, <c>Many</c> or <c>Populate</c>,
+    /// before binding says whose it is.
+    /// </summary>
+    public static bool IsWrittenCall(InvocationExpressionSyntax invocation) =>
         (invocation.Expression switch
         {
             SimpleNameSyntax name => name.Identifier.ValueText,
             MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
             _ => null,
-        }) is "Track" or "CaptureValue" or "DiffValue";
+        }) is "Track" or "CaptureValue" or "DiffValue" or "A" or "Many" or "Populate";
 
     /// <summary>
     /// The writers for the first type argument of a call to <c>TrackSyntax.Track</c>, <c>TrackSyntax.CaptureValue</c> or
-    /// <c>TrackSyntax.DiffValue</c>. The second type argument of a keyed call is the type of the key, which is not written.
+    /// <c>TrackSyntax.DiffValue</c>, whose value the record writes, or of a call to <c>Generate.A</c>, <c>Generate.Many</c>
+    /// or <c>Generate.Populate</c>, whose value the <c>generated</c> section of the record writes. The second type
+    /// argument of a keyed call is the type of the key, which is not written.
     /// </summary>
-    public static EquatableArray<WriterModel> ForTrack(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken)
+    public static EquatableArray<WriterModel> ForCall(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken)
     {
         if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol { TypeArguments.Length: 1 or 2 } method ||
-            method.ContainingType?.ToDisplayString() != TrackSyntax)
+            method.ContainingType?.ToDisplayString() is not (TrackSyntax or Generate) ||
+            (method.ContainingType.ToDisplayString() == Generate && (method.TypeArguments.Length != 1 || method.TypeArguments[0] is ITypeParameterSymbol)))
         {
             return System.Array.Empty<WriterModel>();
         }

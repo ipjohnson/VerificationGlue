@@ -41,16 +41,16 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Ticket_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_status = new("status", typeof(global::Shop.Status), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Ticket));
-        private static readonly GenerateMember Member_Previous = new("Previous", typeof(global::Shop.Status?), GenerateMemberKind.Property, typeof(global::Shop.Ticket), isNullable: true);
-        private static readonly GenerateMember Member_Big = new("Big", typeof(global::Shop.Big), GenerateMemberKind.Property, typeof(global::Shop.Ticket));
-        private static readonly GenerateMember Member_Huge = new("Huge", typeof(global::Shop.Huge), GenerateMemberKind.Property, typeof(global::Shop.Ticket));
-        private static readonly GenerateMember Member_Empty = new("Empty", typeof(global::Shop.Empty), GenerateMemberKind.Property, typeof(global::Shop.Ticket));
-        private static readonly GenerateMember Member_Access = new("Access", typeof(global::Shop.Access), GenerateMemberKind.Property, typeof(global::Shop.Ticket));
-        private static readonly GenerateMember Member_Day = new("Day", typeof(global::System.DayOfWeek), GenerateMemberKind.Property, typeof(global::Shop.Ticket));
-        private static readonly GenerateMember Member_History = new("History", typeof(global::System.Collections.Generic.List<global::Shop.Status>), GenerateMemberKind.Property, typeof(global::Shop.Ticket));
+        private static readonly GenerateMember Parameter_status = new("status", typeof(global::Shop.Status), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Ticket), pattern: "enum", reason: "type Shop.Status");
+        private static readonly GenerateMember Member_Previous = new("Previous", typeof(global::Shop.Status?), GenerateMemberKind.Property, typeof(global::Shop.Ticket), isNullable: true, pattern: "enum", reason: "type Shop.Status");
+        private static readonly GenerateMember Member_Big = new("Big", typeof(global::Shop.Big), GenerateMemberKind.Property, typeof(global::Shop.Ticket), pattern: "enum", reason: "type Shop.Big");
+        private static readonly GenerateMember Member_Huge = new("Huge", typeof(global::Shop.Huge), GenerateMemberKind.Property, typeof(global::Shop.Ticket), pattern: "enum", reason: "type Shop.Huge");
+        private static readonly GenerateMember Member_Empty = new("Empty", typeof(global::Shop.Empty), GenerateMemberKind.Property, typeof(global::Shop.Ticket), pattern: "enum", reason: "type Shop.Empty");
+        private static readonly GenerateMember Member_Access = new("Access", typeof(global::Shop.Access), GenerateMemberKind.Property, typeof(global::Shop.Ticket), pattern: "enum", reason: "type Shop.Access");
+        private static readonly GenerateMember Member_Day = new("Day", typeof(global::System.DayOfWeek), GenerateMemberKind.Property, typeof(global::Shop.Ticket), pattern: "enum", reason: "type System.DayOfWeek");
+        private static readonly GenerateMember Member_History = new("History", typeof(global::System.Collections.Generic.List<global::Shop.Status>), GenerateMemberKind.Property, typeof(global::Shop.Ticket), pattern: "enum", reason: "each item, type Shop.Status");
         private static readonly GenerateMember Member_History_Item = new("History", typeof(global::Shop.Status), GenerateMemberKind.Element, typeof(global::Shop.Ticket));
-        private static readonly GenerateMember Member_Counts = new("Counts", typeof(global::System.Collections.Generic.Dictionary<global::Shop.Status, int>), GenerateMemberKind.Property, typeof(global::Shop.Ticket));
+        private static readonly GenerateMember Member_Counts = new("Counts", typeof(global::System.Collections.Generic.Dictionary<global::Shop.Status, int>), GenerateMemberKind.Property, typeof(global::Shop.Ticket), pattern: "count", reason: "each item, token \"counts\" for \"count\"");
         private static readonly GenerateMember Member_Counts_Pair = new("Counts", typeof(global::System.Collections.Generic.KeyValuePair<global::Shop.Status, int>), GenerateMemberKind.Element, typeof(global::Shop.Ticket));
         private static readonly GenerateMember Member_Counts_Key = new("Key", typeof(global::Shop.Status), GenerateMemberKind.Property, typeof(global::System.Collections.Generic.KeyValuePair<global::Shop.Status, int>));
         private static readonly GenerateMember Member_Counts_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::System.Collections.Generic.KeyValuePair<global::Shop.Status, int>));

@@ -13,7 +13,7 @@ public sealed class GenerateScope : IDisposable
     private readonly Dictionary<string, int> _drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<(Type? DeclaringType, string Name), HashSet<object>> _kept = new(MemberComparer.Instance);
     private readonly Dictionary<Type, int> _retries = [];
-    private readonly Dictionary<Type, object?> _shared = [];
+    private readonly Dictionary<Type, (int Order, object? Value)> _shared = [];
     private bool _disposed;
 
     internal GenerateScope(long seed, GenerateScope? previous, string? culture, string? profile = null, TimeProvider? time = null)
@@ -133,18 +133,33 @@ public sealed class GenerateScope : IDisposable
     {
         lock (_shared)
         {
-            _shared.TryAdd(type, value);
+            _shared.TryAdd(type, (_shared.Count, value));
         }
     }
 
-    /// <summary>The value of <typeparamref name="T"/> that <see cref="Share"/> kept, if any.</summary>
-    internal bool TryShared<T>(out T value)
+    /// <summary>How many values <see cref="Share"/> kept.</summary>
+    internal int SharedCount
+    {
+        get
+        {
+            lock (_shared)
+            {
+                return _shared.Count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The value of <typeparamref name="T"/> that <see cref="Share"/> kept, if any. With a <paramref name="limit"/>,
+    /// only the first values it kept count, so a replay sees the shared values that the value saw when it began.
+    /// </summary>
+    internal bool TryShared<T>(out T value, int limit = int.MaxValue)
     {
         lock (_shared)
         {
-            if (_shared.Count > 0 && _shared.TryGetValue(typeof(T), out var shared))
+            if (_shared.Count > 0 && _shared.TryGetValue(typeof(T), out var shared) && shared.Order < limit)
             {
-                value = (T)shared!;
+                value = (T)shared.Value!;
                 return true;
             }
         }

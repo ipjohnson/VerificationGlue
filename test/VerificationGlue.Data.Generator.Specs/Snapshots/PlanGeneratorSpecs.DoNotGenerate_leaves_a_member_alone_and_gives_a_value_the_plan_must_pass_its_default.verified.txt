@@ -37,10 +37,10 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Account_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_Log = new("Log", typeof(global::Shop.Log), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.DoNotGenerateAttribute() });
-        private static readonly GenerateMember Parameter_Order = new("Order", typeof(global::Shop.Order), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account));
-        private static readonly GenerateMember Parameter_Owner = new("Owner", typeof(global::Shop.User), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account));
-        private static readonly GenerateMember Parameter_Number = new("Number", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account));
+        private static readonly GenerateMember Parameter_Log = new("Log", typeof(global::Shop.Log), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.DoNotGenerateAttribute() }, pattern: "default", reason: "the plan passes default");
+        private static readonly GenerateMember Parameter_Order = new("Order", typeof(global::Shop.Order), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account), pattern: "default", reason: "the plan passes default");
+        private static readonly GenerateMember Parameter_Owner = new("Owner", typeof(global::Shop.User), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account), pattern: "default", reason: "the plan passes default");
+        private static readonly GenerateMember Parameter_Number = new("Number", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Account), pattern: "number", reason: "token \"number\"");
 
         public override global::Shop.Account Create(GenerateContext context)
         {
@@ -65,9 +65,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_User_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Id = new("Id", typeof(long), GenerateMemberKind.Property, typeof(global::Shop.Entity));
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.User));
-        private static readonly GenerateMember Member_Token = new("Token", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.User), isRequired: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.DoNotGenerateAttribute() });
+        private static readonly GenerateMember Member_Id = new("Id", typeof(long), GenerateMemberKind.Property, typeof(global::Shop.Entity), pattern: "id", reason: "token \"id\"");
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.User), pattern: "full-name", reason: "token \"name\", declaring type \"User\" is a person");
+        private static readonly GenerateMember Member_Token = new("Token", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.User), isRequired: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.DoNotGenerateAttribute() }, pattern: "default", reason: "the plan passes default");
 
         public override global::Shop.User Create(GenerateContext context)
         {

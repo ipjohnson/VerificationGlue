@@ -53,7 +53,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Cat_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Animal));
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Animal), pattern: "lorem", reason: "token \"name\" scores 30, below 40");
 
         public override global::Shop.Cat Create(GenerateContext context)
         {
@@ -75,7 +75,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Circle_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Radius = new("Radius", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Circle));
+        private static readonly GenerateMember Member_Radius = new("Radius", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Circle), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Circle Create(GenerateContext context)
         {
@@ -97,7 +97,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Dog_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Animal));
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Animal), pattern: "lorem", reason: "token \"name\" scores 30, below 40");
 
         public override global::Shop.Dog Create(GenerateContext context)
         {
@@ -126,12 +126,12 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Drawing_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_main = new("main", typeof(global::Shop.IShape), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing));
-        private static readonly GenerateMember Member_Shapes = new("Shapes", typeof(global::System.Collections.Generic.List<global::Shop.IShape>), GenerateMemberKind.Property, typeof(global::Shop.Drawing));
+        private static readonly GenerateMember Parameter_main = new("main", typeof(global::Shop.IShape), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing), pattern: "plan", reason: "type Shop.IShape");
+        private static readonly GenerateMember Member_Shapes = new("Shapes", typeof(global::System.Collections.Generic.List<global::Shop.IShape>), GenerateMemberKind.Property, typeof(global::Shop.Drawing), pattern: "plan", reason: "each item, type Shop.IShape");
         private static readonly GenerateMember Member_Shapes_Item = new("Shapes", typeof(global::Shop.IShape), GenerateMemberKind.Element, typeof(global::Shop.Drawing));
-        private static readonly GenerateMember Member_Pet = new("Pet", typeof(global::Shop.Animal), GenerateMemberKind.Property, typeof(global::Shop.Drawing), isNullable: true);
-        private static readonly GenerateMember Member_Base = new("Base", typeof(global::Shop.ShapeBase), GenerateMemberKind.Property, typeof(global::Shop.Drawing), isNullable: true);
-        private static readonly GenerateMember Member_Money = new("Money", typeof(global::Shop.IMoney), GenerateMemberKind.Property, typeof(global::Shop.Drawing), isNullable: true);
+        private static readonly GenerateMember Member_Pet = new("Pet", typeof(global::Shop.Animal), GenerateMemberKind.Property, typeof(global::Shop.Drawing), isNullable: true, pattern: "plan", reason: "type Shop.Animal");
+        private static readonly GenerateMember Member_Base = new("Base", typeof(global::Shop.ShapeBase), GenerateMemberKind.Property, typeof(global::Shop.Drawing), isNullable: true, pattern: "plan", reason: "type Shop.ShapeBase");
+        private static readonly GenerateMember Member_Money = new("Money", typeof(global::Shop.IMoney), GenerateMemberKind.Property, typeof(global::Shop.Drawing), isNullable: true, pattern: "plan", reason: "type Shop.IMoney");
 
         public override global::Shop.Drawing Create(GenerateContext context)
         {
@@ -186,7 +186,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Square_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_Side = new("Side", typeof(double), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Square));
+        private static readonly GenerateMember Parameter_Side = new("Side", typeof(double), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Square), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Square Create(GenerateContext context)
         {
@@ -206,7 +206,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Triangle_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Base = new("Base", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Triangle));
+        private static readonly GenerateMember Member_Base = new("Base", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Triangle), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Triangle Create(GenerateContext context)
         {

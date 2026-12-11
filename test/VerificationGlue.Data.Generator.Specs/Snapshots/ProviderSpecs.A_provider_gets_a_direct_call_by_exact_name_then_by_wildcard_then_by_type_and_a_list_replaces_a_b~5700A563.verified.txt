@@ -40,8 +40,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Line_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_Sku = new("Sku", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line));
-        private static readonly GenerateMember Parameter_Quantity = new("Quantity", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 9) });
+        private static readonly GenerateMember Parameter_Sku = new("Sku", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), pattern: "provider", reason: "ShopData.Sku, [GenerateFor(\"*Sku\")]");
+        private static readonly GenerateMember Parameter_Quantity = new("Quantity", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 9) }, pattern: "quantity", reason: "token \"quantity\", inside [Range] 1 to 9");
 
         public override global::Shop.Line Create(GenerateContext context)
         {
@@ -81,21 +81,21 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Product_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Sku = new("Sku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_BackupSku = new("BackupSku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), isNullable: true);
-        private static readonly GenerateMember Member_VendorSku = new("VendorSku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_ShelfSku = new("ShelfSku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SuffixGenerator>() });
+        private static readonly GenerateMember Member_Sku = new("Sku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "provider", reason: "ShopData.Sku, [GenerateFor(\"*Sku\")]");
+        private static readonly GenerateMember Member_BackupSku = new("BackupSku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), isNullable: true, pattern: "provider", reason: "ShopData.Sku, [GenerateFor(\"*Sku\")]");
+        private static readonly GenerateMember Member_VendorSku = new("VendorSku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "provider", reason: "ShopData.Vendor, [GenerateFor(\"VendorSku\")]");
+        private static readonly GenerateMember Member_ShelfSku = new("ShelfSku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SuffixGenerator>() }, pattern: "generator", reason: "attribute [GenerateWith<SuffixGenerator>]");
         private static readonly global::Shop.SuffixGenerator Member_ShelfSku_Generator = new global::Shop.SuffixGenerator();
-        private static readonly GenerateMember Member_ProductName = new("ProductName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Price = new("Price", typeof(global::Shop.Money), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Tags = new("Tags", typeof(global::System.Collections.Generic.List<string>), GenerateMemberKind.Property, typeof(global::Shop.Product));
+        private static readonly GenerateMember Member_ProductName = new("ProductName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "provider", reason: "ShopData.ProductNames, [GenerateFor(\"ProductName\")]");
+        private static readonly GenerateMember Member_Price = new("Price", typeof(global::Shop.Money), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "provider", reason: "ShopData.Money, [GenerateFor]");
+        private static readonly GenerateMember Member_Tags = new("Tags", typeof(global::System.Collections.Generic.List<string>), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "provider", reason: "each item, ShopData.Tags, [GenerateFor(\"Tags\")]");
         private static readonly GenerateMember Member_Tags_Item = new("Tags", typeof(string), GenerateMemberKind.Element, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Code = new("Code", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Stamp = new("Stamp", typeof(global::Shop.Stamp), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_FirstName = new("FirstName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_LastName = new("LastName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_City = new("City", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product));
-        private static readonly GenerateMember Member_Lines = new("Lines", typeof(global::System.Collections.Generic.List<global::Shop.Line>), GenerateMemberKind.Property, typeof(global::Shop.Product));
+        private static readonly GenerateMember Member_Code = new("Code", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "provider", reason: "ShopData.Codes, [GenerateFor(\"code\")]");
+        private static readonly GenerateMember Member_Stamp = new("Stamp", typeof(global::Shop.Stamp), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plan", reason: "type Shop.Stamp");
+        private static readonly GenerateMember Member_FirstName = new("FirstName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "first-name", reason: "token \"firstname\", Person shape (FirstName, LastName)");
+        private static readonly GenerateMember Member_LastName = new("LastName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "last-name", reason: "token \"lastname\", Person shape (FirstName, LastName)");
+        private static readonly GenerateMember Member_City = new("City", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "city", reason: "token \"city\"");
+        private static readonly GenerateMember Member_Lines = new("Lines", typeof(global::System.Collections.Generic.List<global::Shop.Line>), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plan", reason: "each item, type Shop.Line");
         private static readonly GenerateMember Member_Lines_Item = new("Lines", typeof(global::Shop.Line), GenerateMemberKind.Element, typeof(global::Shop.Product));
 
         public override global::Shop.Product Create(GenerateContext context)
@@ -146,7 +146,7 @@ namespace VerificationGlue.Data.Generated
         public static readonly Shop_Stamp_Plan Instance = new();
         private static readonly global::Shop.StampGenerator Generator = new global::Shop.StampGenerator();
 
-        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Stamp));
+        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Stamp), pattern: "plain", reason: "no token names a pattern, mixed with 1 example from assignments");
         private static readonly int[] Member_Value_Examples = { (int)(-1) };
 
         public override global::Shop.Stamp Create(GenerateContext context) => context.Use<global::Shop.Stamp>(Generator, Make);

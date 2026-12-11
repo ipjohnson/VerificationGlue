@@ -46,7 +46,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Order_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Id = new("Id", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Order));
+        private static readonly GenerateMember Member_Id = new("Id", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "id", reason: "token \"id\"");
 
         public override global::Shop.Order Create(GenerateContext context)
         {

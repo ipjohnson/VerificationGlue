@@ -66,7 +66,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Circle_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Radius = new("Radius", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Circle));
+        private static readonly GenerateMember Member_Radius = new("Radius", typeof(double), GenerateMemberKind.Property, typeof(global::Shop.Circle), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Circle Create(GenerateContext context)
         {
@@ -106,10 +106,10 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Home_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Shape = new("Shape", typeof(global::Shop.IShape), GenerateMemberKind.Property, typeof(global::Shop.Home));
-        private static readonly GenerateMember Member_Animal = new("Animal", typeof(global::Shop.Animal), GenerateMemberKind.Property, typeof(global::Shop.Home));
-        private static readonly GenerateMember Member_Pet = new("Pet", typeof(global::Shop.Pet), GenerateMemberKind.Property, typeof(global::Shop.Home));
-        private static readonly GenerateMember Member_Square = new("Square", typeof(global::Shop.Square), GenerateMemberKind.Property, typeof(global::Shop.Home));
+        private static readonly GenerateMember Member_Shape = new("Shape", typeof(global::Shop.IShape), GenerateMemberKind.Property, typeof(global::Shop.Home), pattern: "plan", reason: "type Shop.IShape");
+        private static readonly GenerateMember Member_Animal = new("Animal", typeof(global::Shop.Animal), GenerateMemberKind.Property, typeof(global::Shop.Home), pattern: "plan", reason: "type Shop.Animal");
+        private static readonly GenerateMember Member_Pet = new("Pet", typeof(global::Shop.Pet), GenerateMemberKind.Property, typeof(global::Shop.Home), pattern: "plan", reason: "type Shop.Pet");
+        private static readonly GenerateMember Member_Square = new("Square", typeof(global::Shop.Square), GenerateMemberKind.Property, typeof(global::Shop.Home), pattern: "plan", reason: "type Shop.Square");
 
         public override global::Shop.Home Create(GenerateContext context)
         {

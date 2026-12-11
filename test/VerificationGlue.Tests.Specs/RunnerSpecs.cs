@@ -183,6 +183,7 @@ public class RunnerSpecs
         .. OwnProcessSpecs.Explicit,
         .. RunParameterSpecs.Explicit,
         .. SeedSpecs.Explicit,
+        .. GeneratedRecordSpecs.Explicit,
         .. CaptureValueSpecs.Explicit,
         .. NoCheckSpecs.Explicit,
         .. SoftChecksSpecs.Explicit,
