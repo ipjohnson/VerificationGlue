@@ -1,0 +1,1 @@
+- In a VerificationGlue.Tests project, do not open `Generate.Scope` in a test. The runner opens a scope with the test's seed for each attempt, and the failure record names that seed. Take a value as a `[Generate] Order order` parameter, or call `Generate.A<Order>()` in the body.
