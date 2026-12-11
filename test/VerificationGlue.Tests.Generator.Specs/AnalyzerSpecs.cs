@@ -854,6 +854,93 @@ public class AnalyzerSpecs
     }
 
     [VerifyTest]
+    [Row("public void Rejects(int qty)", "has the first parameter 'qty' of type int, which is neither InvalidCase<T> nor T, because int is not a class or struct whose members have rules")]
+    [Row("public void Rejects(InvalidCase<string> invalid)", "has the first parameter 'invalid' of type VerificationGlue.Data.InvalidCase<string>, which is neither InvalidCase<T> nor T, because string is not a class or struct whose members have rules")]
+    [Row("public void Rejects(IOrder order)", "has the first parameter 'order' of type IOrder, which is neither InvalidCase<T> nor T, because IOrder is not a class or struct whose members have rules")]
+    [Row("public void Rejects(BaseOrder order)", "has the first parameter 'order' of type BaseOrder, which is neither InvalidCase<T> nor T, because BaseOrder is abstract")]
+    [Row("public void Rejects(TestContext context)", "has the first parameter 'context' of type VerificationGlue.Tests.TestContext, which is neither InvalidCase<T> nor T, because VerificationGlue.Tests.TestContext is a type of .NET or of VerificationGlue, not of the project")]
+    [Row("public void Rejects(CancellationToken token)", "has the first parameter 'token' of type System.Threading.CancellationToken, which is neither InvalidCase<T> nor T, because System.Threading.CancellationToken is a type of .NET or of VerificationGlue, not of the project")]
+    [Row("public void Rejects(InvalidCase<Secret> invalid)", "has the first parameter 'invalid' of type VerificationGlue.Data.InvalidCase<OrderTests.Secret>, which is neither InvalidCase<T> nor T, because OrderTests.Secret is a type that the generated registration cannot reach")]
+    [Row("public void Rejects([Generate] Order order)", "gives its first parameter 'order' a value of its own with [Mock], [Fake<TService>] or [Generate], so it cannot take a case")]
+    [Row("public void Rejects()", "has no parameter, and its first parameter must be InvalidCase<T> or T")]
+    public async Task An_InvalidData_test_whose_first_parameter_is_neither_InvalidCase_of_T_nor_T_reports_VGT0022(string method, string reason, CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze($$"""
+            using VerificationGlue.Data;
+            using VerificationGlue.Tests;
+
+            public interface IOrder { }
+
+            public abstract class BaseOrder { public int Total { get; set; } }
+
+            public sealed class Order { public int Total { get; set; } }
+
+            public partial class OrderTests
+            {
+                private sealed class Secret { public int Total { get; set; } }
+
+                [VerifyTest]
+                [InvalidData]
+                {{method}} { }
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "VGT0022");
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal($"The [InvalidData] on 'Rejects' {reason}, so its rows are not registered", diagnostic.GetMessage());
+        Assert.Equal("InvalidData", diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan));
+        Assert.Equal("https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/VGT0022.md", diagnostic.Descriptor.HelpLinkUri);
+    }
+
+    [VerifyTest]
+    [Row("", "[InvalidData(MaxRows = -1)]", "sets MaxRows to -1, which is less than 0")]
+    [Row("[assembly: InvalidDataDefaults(MaxRows = -2)]", "[InvalidData]", "takes MaxRows from [assembly: InvalidDataDefaults(MaxRows = -2)], which is less than 0")]
+    public async Task A_MaxRows_below_0_reports_VGT0022(string assembly, string attribute, string reason)
+    {
+        var diagnostics = await Analyze($$"""
+            using VerificationGlue.Data;
+            using VerificationGlue.Tests;
+
+            {{assembly}}
+
+            public sealed class Order { [System.ComponentModel.DataAnnotations.Range(1, 9)] public int Total { get; set; } }
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                {{attribute}}
+                public void Rejects(InvalidCase<Order> invalid) { }
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics, diagnostic => diagnostic.Id == "VGT0022");
+        Assert.Equal($"The [InvalidData] on 'Rejects' {reason}, so its rows are not registered", diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    [Row("InvalidCase<Order> invalid")]
+    [Row("Order order")]
+    [Row("Order? order")]
+    public async Task An_InvalidData_test_whose_first_parameter_is_InvalidCase_of_T_or_T_reports_nothing(string parameter)
+    {
+        var diagnostics = await Analyze($$"""
+            using VerificationGlue.Data;
+            using VerificationGlue.Tests;
+
+            public sealed class Order { [System.ComponentModel.DataAnnotations.Range(1, 9)] public int Total { get; set; } }
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                [InvalidData(MaxRows = 3, Inferred = true)]
+                public void Rejects({{parameter}}, TestContext context) { }
+            }
+            """);
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
     public async Task A_row_source_that_is_internal_to_another_assembly_reports_VGT0005()
     {
         var library = Library("""

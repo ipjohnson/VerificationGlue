@@ -271,9 +271,12 @@ internal static class RowExpansion
         {
             var value = row.Values[i];
             var type = parameters[i].Type;
-            var accepts = value is null
-                ? !type.IsValueType || Nullable.GetUnderlyingType(type) is not null
-                : (Nullable.GetUnderlyingType(type) ?? type).IsInstanceOfType(value);
+            var accepts = value switch
+            {
+                null => !type.IsValueType || Nullable.GetUnderlyingType(type) is not null,
+                IDeferredRowValue deferred => (Nullable.GetUnderlyingType(type) ?? type).IsAssignableFrom(deferred.ValueType),
+                _ => (Nullable.GetUnderlyingType(type) ?? type).IsInstanceOfType(value),
+            };
             if (!accepts)
             {
                 throw new TestDataSourceException(
@@ -409,6 +412,95 @@ internal sealed class MemberRowSource<T>(string name, Func<IAsyncEnumerable<T>> 
     }
 }
 
+/// <summary>
+/// A row value that the runner reads when the test runs rather than at discovery, such as the value of an
+/// <c>InvalidCase&lt;T&gt;</c> for a parameter of type <c>T</c>, which a scope of the attempt makes.
+/// </summary>
+internal interface IDeferredRowValue
+{
+    /// <summary>The type of the value that <see cref="Read"/> gives.</summary>
+    Type ValueType { get; }
+
+    /// <summary>The value, read in the scope of the running attempt.</summary>
+    object? Read();
+}
+
+/// <summary>The value of an <see cref="InvalidCase{T}"/> for a parameter of type <typeparamref name="T"/>. A display name shows its key.</summary>
+internal sealed class InvalidCaseValue<T>(InvalidCase<T> invalid) : IDeferredRowValue
+{
+    public Type ValueType => typeof(T);
+
+    public object? Read() => invalid.Value;
+
+    public override string ToString() => invalid.Key;
+}
+
+/// <summary>
+/// The rows of <c>[InvalidData]</c>: one for each case of <c>Generate.EachInvalid&lt;T&gt;</c>, keyed by the case's
+/// key, in breadth-first order. The first <c>maxRows</c> run, and each row past them is skipped.
+/// </summary>
+internal sealed class InvalidRowSource<T>(string name, Func<IReadOnlyList<InvalidCase<T>>> cases, int maxRows, bool asValue)
+    : ITestDataSource, IRowSourceName
+{
+    public string Name { get; } = name;
+
+    public async IAsyncEnumerable<TestRow> GetRowsAsync(TestDataContext context)
+    {
+        var ordered = BreadthFirst(cases());
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            context.CancellationToken.ThrowIfCancellationRequested();
+            var invalid = ordered[i];
+            yield return new TestRow(asValue ? new InvalidCaseValue<T>(invalid) : invalid)
+            {
+                Key = invalid.Key,
+                Skip = i < maxRows ? null : Skipped(i, ordered.Count),
+            };
+        }
+
+        await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// <paramref name="cases"/> with the first case of each path in the order of the paths' first cases, then the
+    /// second case of each path, and so on. The order depends only on the plan, so every process keeps the same rows.
+    /// </summary>
+    internal static List<InvalidCase<T>> BreadthFirst(IReadOnlyList<InvalidCase<T>> cases)
+    {
+        var paths = new List<List<InvalidCase<T>>>();
+        var byPath = new Dictionary<string, List<InvalidCase<T>>>(StringComparer.Ordinal);
+        foreach (var invalid in cases)
+        {
+            if (!byPath.TryGetValue(invalid.Path, out var path))
+            {
+                path = [];
+                byPath.Add(invalid.Path, path);
+                paths.Add(path);
+            }
+
+            path.Add(invalid);
+        }
+
+        var ordered = new List<InvalidCase<T>>(cases.Count);
+        for (var round = 0; ordered.Count < cases.Count; round++)
+        {
+            foreach (var path in paths)
+            {
+                if (round < path.Count)
+                {
+                    ordered.Add(path[round]);
+                }
+            }
+        }
+
+        return ordered;
+    }
+
+    private string Skipped(int index, int count) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{Name} runs the first {maxRows} of the {count} rules, breadth first by path, because MaxRows is {maxRows}. This rule is number {index + 1}. Raise MaxRows to run it.");
+}
+
 /// <summary>The data sources that generated registrations create.</summary>
 [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 public static class TestDataSources
@@ -428,6 +520,14 @@ public static class TestDataSources
     /// <param name="deterministicReplay">The <c>DeterministicReplay</c> of the attribute.</param>
     public static ITestDataSource AsyncMember<T>(string name, Func<IAsyncEnumerable<T>> rows, Func<T, object?[]> values, bool deterministicReplay) =>
         new MemberRowSource<T>(name, rows, values, deterministicReplay);
+
+    /// <summary>The rows of <c>[InvalidData]</c>, one for each case of <c>Generate.EachInvalid&lt;T&gt;</c>.</summary>
+    /// <param name="name">The attribute as messages show it, such as <c>[InvalidData(MaxRows = 20)]</c>.</param>
+    /// <param name="cases">Lists the cases.</param>
+    /// <param name="maxRows">The most rows that run. Each row past them is skipped.</param>
+    /// <param name="asValue">True when the first parameter is <typeparamref name="T"/>, which then gets the case's value when the test runs.</param>
+    public static ITestDataSource Invalid<T>(string name, Func<IReadOnlyList<InvalidCase<T>>> cases, int maxRows, bool asValue) =>
+        new InvalidRowSource<T>(name, cases, maxRows, asValue);
 
     /// <summary>
     /// <paramref name="members"/>, then the attributes of <paramref name="test"/>'s method that implement

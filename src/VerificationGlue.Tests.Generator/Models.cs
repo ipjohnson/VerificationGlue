@@ -82,7 +82,9 @@ internal sealed record RowModel(string Segment, EquatableArray<string> Arguments
 /// registers one test for each row in <see cref="Rows"/>, and none when every row is invalid.
 /// <see cref="NameFormatter"/> is the global type name of its <c>ITestNameFormatter</c>. A method with
 /// <c>[RowSource]</c> or <c>ITestDataSource</c> attributes also registers one test that discovery expands
-/// into its rows; <see cref="Sources"/> holds the <c>[RowSource]</c> members that match it.
+/// into its rows; <see cref="Sources"/> holds the <c>[RowSource]</c> members that match it. A method with
+/// <c>[InvalidData]</c> registers one such test too, and <see cref="InvalidData"/> is its source, or null when the
+/// method cannot take its cases (VGT0022).
 /// <see cref="ExternAliases"/> are the extern aliases its type names use, including those of the
 /// constructor parameters. <see cref="Container"/> builds its container, or is null when the test has
 /// none or it cannot be wired (VGT0009, VGT0010). <see cref="MethodLookup"/> is the C# expression that
@@ -133,13 +135,15 @@ internal sealed record TestMethodModel(
     EquatableArray<string> TypeArgumentNames,
     ITypeDefinition? DeclaringType = null,
     bool OwnProcess = false,
-    bool AllowNoChecks = false)
+    bool AllowNoChecks = false,
+    bool HasInvalidData = false,
+    InvalidDataModel? InvalidData = null)
 {
     /// <summary>True when the method registers a test that discovery expands into rows.</summary>
-    public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes;
+    public bool ExpandsAtDiscovery => Sources.Count > 0 || HasDataSourceAttributes || InvalidData is not null;
 
     /// <summary>True when the method registers one test with no rows.</summary>
-    public bool IsPlain => !HasRows && !HasRowSources && !HasDataSourceAttributes;
+    public bool IsPlain => !HasRows && !HasRowSources && !HasDataSourceAttributes && !HasInvalidData;
 }
 
 /// <summary>

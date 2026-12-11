@@ -8,7 +8,8 @@ namespace VerificationGlue.Data.Generator;
 
 /// <summary>
 /// The generator of <c>VerificationGlue.Data</c>. It writes a plan for each type that a <c>Generate.A&lt;T&gt;()</c>,
-/// <c>Many&lt;T&gt;</c> or <c>Populate&lt;T&gt;</c> call or <c>[assembly: GenerateType(typeof(T))]</c> names, and
+/// <c>Many&lt;T&gt;</c>, <c>Populate&lt;T&gt;</c> or <c>EachInvalid&lt;T&gt;</c> call, the first parameter of an
+/// <c>[InvalidData]</c> test of VerificationGlue.Tests or <c>[assembly: GenerateType(typeof(T))]</c> names, and
 /// for each type those plans reach, and registers each in <c>Plans&lt;T&gt;</c> from a module initializer. A call in
 /// a generic method, whose type is a type parameter, names no type. A class or struct that a
 /// <c>[JsonSerializable(typeof(T))]</c> of a <c>JsonSerializerContext</c> in the compilation lists also gets a plan.
@@ -22,6 +23,7 @@ namespace VerificationGlue.Data.Generator;
 public sealed class PlanGenerator : IIncrementalGenerator
 {
     public const string CallsStep = "Calls";
+    public const string InvalidDataStep = "InvalidData";
     public const string TypesStep = "Types";
     public const string HandPlansStep = "HandPlans";
     public const string ParametersStep = "Parameters";
@@ -33,6 +35,8 @@ public sealed class PlanGenerator : IIncrementalGenerator
     private const string GenerateTypeAttribute = "VerificationGlue.Data.GenerateTypeAttribute";
     internal const string GenerateAttribute = "VerificationGlue.Data.GenerateAttribute";
     private const string GeneratePlanClass = "VerificationGlue.Data.GeneratePlan<T>";
+    internal const string InvalidDataAttribute = "VerificationGlue.Tests.InvalidDataAttribute";
+    private const string InvalidCaseClass = "VerificationGlue.Data.InvalidCase<T>";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -51,6 +55,12 @@ public sealed class PlanGenerator : IIncrementalGenerator
             .ForAttributeWithMetadataName(JsonContracts.SerializableAttribute, static (node, _) => node is ClassDeclarationSyntax, static (syntax, _) => ReadAttributes(syntax, objectsOnly: true))
             .SelectMany(static (sets, _) => sets)
             .WithTrackingName(SerializableStep);
+
+        var invalidData = context.SyntaxProvider
+            .ForAttributeWithMetadataName(InvalidDataAttribute, static (node, _) => node is MethodDeclarationSyntax, static (syntax, _) => ReadInvalidData(syntax))
+            .Where(static set => set is not null)
+            .Select(static (set, _) => set!)
+            .WithTrackingName(InvalidDataStep);
 
         var parameters = context.SyntaxProvider
             .ForAttributeWithMetadataName(GenerateAttribute, static (node, _) => node is ParameterSyntax, static (syntax, _) => ReadParameter(syntax))
@@ -74,9 +84,15 @@ public sealed class PlanGenerator : IIncrementalGenerator
             .Combine(handPlans.Collect())
             .Combine(assembly)
             .Combine(parameters.Collect())
+            .Combine(invalidData.Collect())
             .Select(static (all, _) => PlanMerger.Merge(
-                all.Left.Left.Left.Left.Left.Concat(all.Left.Left.Left.Left.Right).Concat(all.Left.Left.Left.Right).Concat(all.Left.Right.Conflicts).Concat(all.Right),
-                all.Left.Left.Right))
+                all.Left.Left.Left.Left.Left.Left
+                    .Concat(all.Left.Left.Left.Left.Left.Right)
+                    .Concat(all.Left.Left.Left.Left.Right)
+                    .Concat(all.Left.Left.Right.Conflicts)
+                    .Concat(all.Left.Right)
+                    .Concat(all.Right),
+                all.Left.Left.Left.Right))
             .WithTrackingName(PlansStep);
 
         context.RegisterSourceOutput(plans.Combine(assembly), static (output, all) =>
@@ -107,6 +123,32 @@ public sealed class PlanGenerator : IIncrementalGenerator
         }
 
         return PlanReader.Read(method.TypeArguments[0], syntax.SemanticModel.Compilation);
+    }
+
+    /// <summary>The plan of the cases of an <c>[InvalidData]</c> test, or null when its first parameter names no type.</summary>
+    private static PlanSet? ReadInvalidData(GeneratorAttributeSyntaxContext syntax) =>
+        syntax.TargetSymbol is IMethodSymbol method && InvalidDataType(method) is { } type
+            ? PlanReader.Read(type, syntax.SemanticModel.Compilation)
+            : null;
+
+    /// <summary>
+    /// The <c>T</c> of the cases of an <c>[InvalidData]</c> test: the <c>T</c> of a first parameter of type
+    /// <c>InvalidCase&lt;T&gt;</c>, or else the type of the first parameter. Null when it has none or the type is a type parameter.
+    /// </summary>
+    internal static ITypeSymbol? InvalidDataType(IMethodSymbol method)
+    {
+        if (method.Parameters.Length == 0)
+        {
+            return null;
+        }
+
+        var type = method.Parameters[0].Type;
+        if (type is INamedTypeSymbol { IsGenericType: true } generic && generic.ConstructedFrom.ToDisplayString() == InvalidCaseClass)
+        {
+            type = generic.TypeArguments[0];
+        }
+
+        return type is ITypeParameterSymbol ? null : type.WithNullableAnnotation(NullableAnnotation.NotAnnotated);
     }
 
     /// <summary>The plan of a <c>[Generate]</c> parameter of a method or constructor, or null when it has none.</summary>

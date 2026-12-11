@@ -85,6 +85,11 @@ internal static class TestDiscovery
             return "is generic, and the generator takes its type arguments only from [Row] values, not from a [RowSource]";
         }
 
+        if (attributes.Any(InvalidDataReader.IsInvalidData))
+        {
+            return "is generic, and the generator takes its type arguments only from [Row] values, not from [InvalidData]";
+        }
+
         if (method.Parameters.Any(parameter => parameter.GetAttributes().Any(RowReader.IsValues)))
         {
             return "is generic, and the generator takes its type arguments only from [Row] values, not from [Values]";
@@ -545,7 +550,7 @@ internal static class TestDiscovery
     /// the runner calls take only row values and built-in values, and the method itself has no
     /// <c>[Container&lt;T&gt;]</c>, module attribute, <c>[ServiceCollection]</c> or DependencyModules.Testing
     /// attribute. A parameter the generator cannot classify, such as one with an unresolved type, an
-    /// attribute, or a value from a <c>[RowSource]</c> or <c>ITestDataSource</c>, keeps the container. A skip
+    /// attribute, or a value from a <c>[RowSource]</c>, <c>[InvalidData]</c> or <c>ITestDataSource</c>, keeps the container. A skip
     /// condition of the method or the class that takes a service keeps it too.
     /// </summary>
     public static bool TakesNothingFromContainer(IMethodSymbol method, INamedTypeSymbol testClass, Compilation compilation)
@@ -585,7 +590,7 @@ internal static class TestDiscovery
     private static int RowWidth(IMethodSymbol method)
     {
         var attributes = method.GetAttributes();
-        if (attributes.Any(attribute => RowSourceReader.IsRowSource(attribute) || RowSourceReader.IsDataSource(attribute)))
+        if (attributes.Any(attribute => RowSourceReader.IsRowSource(attribute) || RowSourceReader.IsDataSource(attribute) || InvalidDataReader.IsInvalidData(attribute)))
         {
             return 0;
         }
@@ -969,6 +974,7 @@ internal static class TestDiscovery
         var span = location?.GetLineSpan();
         var classRows = RowReader.ReadClass(type, compilation);
         var sources = RowSourceReader.Read(method, compilation, names);
+        var invalidData = InvalidDataReader.Read(method, compilation, names);
         var nameFormatter = NameFormatter(method, type, compilation, names);
 
         // The class model is shared by every test of the class, so a static test gives it the constructor too.
@@ -1024,7 +1030,9 @@ internal static class TestDiscovery
             method.TypeArguments.Select(DisplayTypeName).ToArray(),
             SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition(),
             OwnProcess(method, type),
-            AllowNoChecks(method, type, compilation) ?? CheckLibraries.Referenced(compilation));
+            AllowNoChecks(method, type, compilation) ?? CheckLibraries.Referenced(compilation),
+            invalidData is not null,
+            invalidData?.Source);
 
         return new TestEntry(testClass, testMethod, fromSyntax);
     }

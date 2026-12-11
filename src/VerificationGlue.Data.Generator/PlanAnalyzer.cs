@@ -13,9 +13,9 @@ using Microsoft.CodeAnalysis.Operations;
 namespace VerificationGlue.Data.Generator;
 
 /// <summary>
-/// Reports the diagnostics of <see cref="PlanChecks"/> at each <c>Generate.A&lt;T&gt;()</c>, <c>Many&lt;T&gt;</c> or
-/// <c>Populate&lt;T&gt;</c> call, each <c>[assembly: GenerateType(typeof(T))]</c> and each <c>[Generate]</c> parameter
-/// of a method or constructor. A call whose type is or holds a type parameter names no type, so it gets none. A
+/// Reports the diagnostics of <see cref="PlanChecks"/> at each <c>Generate.A&lt;T&gt;()</c>, <c>Many&lt;T&gt;</c>,
+/// <c>Populate&lt;T&gt;</c> or <c>EachInvalid&lt;T&gt;</c> call, each <c>[assembly: GenerateType(typeof(T))]</c>, each
+/// <c>[InvalidData]</c> of a test and each <c>[Generate]</c> parameter of a method or constructor. A call whose type is or holds a type parameter names no type, so it gets none. A
 /// <c>[Generate(As = "...")]</c> whose pattern does not fill its parameter is VGD0012.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -66,6 +66,20 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
                     Report(method.TypeArguments[0], invocation.Syntax.GetLocation(), operation.ReportDiagnostic);
                 }
             }, OperationKind.Invocation);
+
+            if (compilation.GetTypeByMetadataName(PlanGenerator.InvalidDataAttribute) is { } invalidData)
+            {
+                start.RegisterSymbolAction(symbol =>
+                {
+                    var method = (IMethodSymbol)symbol.Symbol;
+                    if (method.GetAttributes().FirstOrDefault(each => SymbolEqualityComparer.Default.Equals(each.AttributeClass, invalidData)) is { } used &&
+                        PlanGenerator.InvalidDataType(method) is { } type &&
+                        (used.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? method.Locations.FirstOrDefault()) is { } location)
+                    {
+                        Report(type, location, symbol.ReportDiagnostic);
+                    }
+                }, SymbolKind.Method);
+            }
 
             if (compilation.GetTypeByMetadataName(PlanGenerator.GenerateAttribute) is { } generateAttribute)
             {

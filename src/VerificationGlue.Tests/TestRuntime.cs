@@ -176,7 +176,19 @@ public static class TestRuntime
         var row = parameter.IsConstructorParameter ? context.Test.ClassArguments : context.Test.Arguments;
         if (parameter.Position < row.Count)
         {
-            return row[parameter.Position];
+            if (row[parameter.Position] is not IDeferredRowValue deferred)
+            {
+                return row[parameter.Position];
+            }
+
+            try
+            {
+                return deferred.Read();
+            }
+            catch (Exception failure) when (failure is not SkipException)
+            {
+                throw SourceThrew(parameter, "the row's case " + deferred, failure);
+            }
         }
 
         var tried = new List<string>();

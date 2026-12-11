@@ -430,6 +430,29 @@ var order = Generate.A<Order>(o => o.Where(t => t.Lines).Breaks(Rule.MinLength))
 
 A rule that construction cannot reach, such as a constructor that throws on a bad value, is left out of `EachInvalid`, and an info diagnostic names it. The diagnostic comes with the analyzer part of step 6.
 
+A validation test should not need a static member to list its cases. `[InvalidData]` on a `[VerifyTest]` gives the same rows from the first parameter's type:
+
+```csharp
+[VerifyTest, InvalidData(MaxRows = 20)]
+public async Task Rejects_each_broken_rule(InvalidCase<CreateOrder> invalid, HttpClient client)
+{
+    var response = await client.PostAsJsonAsync("/orders", invalid.Value);
+
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+}
+```
+
+These rules hold:
+
+- The test generator reads `T` from the first parameter, which is `InvalidCase<T>` or `T`, and writes a typed `Generate.EachInvalid<T>(inferred)` call with the file and line of the attribute, as it writes a typed call for `[RowSource]`. Nothing is read by reflection, so it runs under Native AOT. The VerificationGlue.Data generator writes a plan for that `T`, as it does for the `T` of an `EachInvalid` call.
+- A parameter of type `T` gets the case's `Value` when the runner resolves it in the attempt's scope. Its row holds the case until then, so the row keeps the case's key and the display name shows it, as in `Rejects(order: Customer.Email:EmailAddress)`.
+- `T` is a class or struct of the project that the generated code can name. A first parameter that is missing, `ref`, `out` or `in`, has `[Mock]`, `[Fake<TService>]` or `[Generate]`, or has any other type fails the build with [VGT0022](../diagnostics/VGT0022.md). A generic method with `[InvalidData]` is VGT0004.
+- `MaxRows` is a named `int`, because an attribute argument cannot be `int?`. 0 takes the `MaxRows` of `[assembly: InvalidDataDefaults(MaxRows = N)]`, and without it the cap is 50. A value below 0 is VGT0022. The defaults are a separate attribute, because `[InvalidData]` on a method makes the method a data test, and on the assembly it would only set a number. `Inferred` passes through to `EachInvalid<T>(inferred)`.
+- The rows are in breadth-first order: the first rule of each path in plan order, then the second rule of each path, and so on. The first `MaxRows` rows run. So a cap below the number of rules covers as many members as it can before it covers a second rule of any member.
+- Each rule past the cap is a row that is skipped, with its `Path:Rule` key and a reason that names `MaxRows`. A rule that the app does not enforce is never dropped silently.
+- The order and the cap depend only on the plan, never on the seed, so discovery, the run and a retry in a fresh process see the same tests.
+- One row is made for each rule. One row for each invalid variant, such as both sides of a `[Range]`, is out of scope.
+
 ### Validity and profiles
 
 Validity decides whether the value passes its rules. A [profile](#profiles) decides how values spread inside or outside them. `boundary` with `Valid` gives values on each edge, such as the maximum length. `boundary` with `Invalid` gives values just past it, such as the maximum length plus one.
