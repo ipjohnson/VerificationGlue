@@ -231,9 +231,11 @@ namespace VerificationGlue.Data.Specs.Invalid
         {
             using var scope = Generate.Scope(72);
 
+#pragma warning disable VGD0013, VGD0014
             var failure = Assert.Throws<InvalidOperationException>(() => Generate.A<Inferred.Booking>(Validity.Invalid));
             Assert.Contains("have no declared rule that the generator can break. Its rules are inferred, and Where(...).Breaks(Rule.Inferred) breaks one of them.", failure.Message, StringComparison.Ordinal);
             var only = Assert.Throws<InvalidOperationException>(() => Generate.A<Inferred.Booking>(o => o.Where(t => t.CheckOut).Invalid()));
+#pragma warning restore VGD0013, VGD0014
             Assert.Contains("'CheckOut' has only inferred rules, which Breaks(Rule.Inferred) breaks.", only.Message, StringComparison.Ordinal);
 
             for (var run = 0; run < 50; run++)
@@ -291,9 +293,11 @@ namespace VerificationGlue.Data.Specs.Invalid
         {
             using var scope = Generate.Scope(74);
 
+#pragma warning disable VGD0013, VGD0014
             var call = Assert.Throws<InvalidOperationException>(() => Generate.A<Note>(Validity.Invalid));
             var member = Assert.Throws<InvalidOperationException>(() => Generate.A<Note>(o => o.Where(t => t.Body).Invalid()));
             var rule = Assert.Throws<InvalidOperationException>(() => Generate.A<Buyer>(o => o.Where(t => t.Name).Breaks(Rule.Range)));
+#pragma warning restore VGD0013, VGD0014
 
             Assert.StartsWith("Generate.A<VerificationGlue.Data.Specs.Invalid.Note>(Validity.Invalid) at ValiditySpecs.cs:", call.Message, StringComparison.Ordinal);
             Assert.EndsWith("asks for an invalid VerificationGlue.Data.Specs.Invalid.Note, and VerificationGlue.Data.Specs.Invalid.Note and the types its plan reaches have no declared rule that the generator can break. A nullable annotation alone is not a rule. Add a validation attribute or a validator to a member, or remove Validity.Invalid.", call.Message, StringComparison.Ordinal);
@@ -312,7 +316,9 @@ namespace VerificationGlue.Data.Specs.Invalid
                 Assert.True(crate.Weight >= 0);
                 Assert.True(crate.Boxes is < 1 or > 5, crate.Boxes.ToString(CultureInfo.InvariantCulture));
             });
+#pragma warning disable VGD0014
             Assert.Throws<InvalidOperationException>(() => Generate.A<Crate>(o => o.Where(t => t.Weight).Invalid()));
+#pragma warning restore VGD0014
         }
 
         [VerifyTest]

@@ -282,6 +282,7 @@ internal sealed record RuleBreak(BreakKind Kind, string Expression = "", Equatab
 /// <param name="Inferred">True for a rule that guessing inferred, false for a declared rule.</param>
 /// <param name="Arguments">The values of a declared rule as the invariant culture writes them, such as the bounds of a range.</param>
 /// <param name="Break">How a plan breaks the rule at its first member, or null when the generator cannot break it with a value.</param>
+/// <param name="Guarded">True when a guard clause of the type reads the rule's member, so construction throws on a value that breaks it and <see cref="Break"/> is null.</param>
 internal sealed record PlanRule(
     string Rule,
     string From,
@@ -289,7 +290,8 @@ internal sealed record PlanRule(
     EquatableArray<string> Members,
     bool Inferred,
     EquatableArray<string> Arguments = default,
-    RuleBreak? Break = null)
+    RuleBreak? Break = null,
+    bool Guarded = false)
 {
     public const string InferredRule = "Inferred";
 

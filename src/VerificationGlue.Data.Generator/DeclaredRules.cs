@@ -905,7 +905,7 @@ internal sealed class MemberFacts
         {
             var rule = Rules[i];
             var made = Guarded ? null : _breakers[i] is { } breaker ? breaker() : Break(rule);
-            rules.Add(made is null ? rule : rule with { Break = made });
+            rules.Add(Guarded ? rule with { Guarded = true } : made is null ? rule : rule with { Break = made });
         }
 
         return rules;

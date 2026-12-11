@@ -25,14 +25,6 @@ internal sealed class PlanEmitter
 
     private const string Data = "global::VerificationGlue.Data.";
 
-    /// <summary>The rules of <c>VerificationGlue.Data.Rule</c>, which a plan can break.</summary>
-    private static readonly HashSet<string> s_rules = new(StringComparer.Ordinal)
-    {
-        "Required", "NotNull", "NotEmpty", "StringLength", "MinLength", "MaxLength", "Length", "Range", "MultipleOf", "EmailAddress",
-        "Phone", "Url", "CreditCard", "Base64String", "FileExtensions", "RegularExpression", "AllowedValues", "DeniedValues",
-        "EnumDefined", "JsonStringEnum", "Key", "Unique", "Inferred",
-    };
-
     private readonly Dictionary<string, string> _classes;
     private readonly Dictionary<string, PlanType> _types;
     private readonly Dictionary<string, bool> _hasRules = new(StringComparer.Ordinal);
@@ -429,12 +421,13 @@ internal sealed class PlanEmitter
     /// </summary>
     private string? Entry(PlanRule rule, string path, ValueShape shape, string field, string memberField)
     {
-        var name = rule.Inferred ? PlanRule.InferredRule : rule.Rule;
-        if (rule.Break is not { } breaks || !s_rules.Contains(name))
+        var name = PlanRules.Name(rule);
+        if (!PlanRules.Breakable(rule))
         {
             return null;
         }
 
+        var breaks = rule.Break!;
         var head = $"{SymbolDisplay.FormatLiteral(path, quote: true)}, {Data}Rule.{name}, {SymbolDisplay.FormatLiteral(rule.From, quote: true)}, {SymbolDisplay.FormatLiteral(rule.Text, quote: true)}";
         var inferred = rule.Inferred ? "true" : "false";
         switch (breaks.Kind)
@@ -471,74 +464,19 @@ internal sealed class PlanEmitter
     {
         if (!_hasRules.TryGetValue(key, out var has))
         {
-            has = _types.TryGetValue(key, out var type) && OwnRules(type).Any();
+            has = _types.TryGetValue(key, out var type) && PlanRules.Own(type).Any();
             _hasRules[key] = has;
         }
 
         return has;
     }
 
-    /// <summary>
-    /// The rules of the members of an object plan that a plan can break, each with the member it breaks: those whose
-    /// members the plan fills. A type whose generator makes each value has none.
-    /// </summary>
-    private static IEnumerable<(PlanRule Rule, PlanMember Member)> OwnRules(PlanType type)
-    {
-        if (type.Kind != PlanKind.Object || type.Generator is not null)
-        {
-            yield break;
-        }
+    /// <summary>The plans below a value of <paramref name="shape"/> at <paramref name="path"/> with rules of their own, each at its path with its class.</summary>
+    private List<(string Path, string ClassName)> Reached(ValueShape shape, string path, HashSet<string> above) =>
+        WithRules(PlanRules.Reached(shape, path, above, _types));
 
-        var members = type.Members.ToDictionary(member => member.Name, StringComparer.Ordinal);
-        foreach (var rule in type.Rules)
-        {
-            if (rule.Break is not null && rule.Members.Count > 0 && rule.Members.All(members.ContainsKey) &&
-                (rule.Break.Kind != BreakKind.Planned || members[rule.Members[0]].Relation is not null))
-            {
-                yield return (rule, members[rule.Members[0]]);
-            }
-        }
-    }
-
-    /// <summary>
-    /// The paths below a value of <paramref name="shape"/> at <paramref name="path"/> that a plan with rules of its own
-    /// makes, with that plan's class: a member or the first item of a collection whose value an object plan makes. A
-    /// back reference, a member that a generator or another member's value makes, a member that stops a cycle and a
-    /// type already on the path are not followed, because the plan may make no value there.
-    /// </summary>
-    private List<(string Path, string ClassName)> Reached(ValueShape shape, string path, HashSet<string> above)
-    {
-        var reached = new List<(string, string)>();
-        var target = shape.Fill switch
-        {
-            Fill.Plan => shape.Target,
-            Fill.Collection when shape.Collection != CollectionKind.Dictionary && shape.Item is { Fill: Fill.Plan } item => item.Target,
-            _ => null,
-        };
-
-        if (target is null || above.Contains(target) || above.Count >= 8 ||
-            !_types.TryGetValue(target, out var type) || type.Kind != PlanKind.Object || type.Generator is not null)
-        {
-            return reached;
-        }
-
-        var at = shape.Fill == Fill.Collection ? path + "[0]" : path;
-        if (HasRules(target))
-        {
-            reached.Add((at, type.ClassName));
-        }
-
-        var inner = new HashSet<string>(above, StringComparer.Ordinal) { target };
-        foreach (var member in type.Members)
-        {
-            if (!member.BackReference && member.Generator is null && member.Relation is null && !member.Stops.Any(inner.Contains))
-            {
-                reached.AddRange(Reached(member.Value, at.Length == 0 ? member.PathName : at + "." + member.PathName, inner));
-            }
-        }
-
-        return reached;
-    }
+    private List<(string Path, string ClassName)> WithRules(List<(string Path, PlanType Type)> reached) =>
+        reached.Where(each => HasRules(each.Type.Key)).Select(each => (each.Path, each.Type.ClassName)).ToList();
 
     private void Plan(PlanType type)
     {
@@ -597,26 +535,13 @@ internal sealed class PlanEmitter
             }
         }
 
-        var own = OwnRules(type)
+        var own = PlanRules.Own(type)
             .Select(each => Entry(each.Rule, each.Member.PathName, each.Member.Value, Field(each.Member), Field(each.Member)))
             .OfType<string>()
             .ToList();
-        var reached = new List<(string Path, string ClassName)>();
-        if (type.Generator is null)
-        {
-            var above = new HashSet<string>(StringComparer.Ordinal) { type.Key };
-            foreach (var member in type.Members)
-            {
-                if (!member.BackReference && member.Generator is null && member.Relation is null && !member.Stops.Any(above.Contains))
-                {
-                    reached.AddRange(Reached(member.Value, member.PathName, above));
-                }
-            }
-        }
-
-        RuleFields(own, reached);
+        RuleFields(own, WithRules(PlanRules.Below(type, _types)));
         _planned = new HashSet<string>(
-            OwnRules(type).Where(each => each.Rule.Break!.Kind == BreakKind.Planned).Select(each => each.Member.Name),
+            PlanRules.Own(type).Where(each => each.Rule.Break!.Kind == BreakKind.Planned).Select(each => each.Member.Name),
             StringComparer.Ordinal);
 
         if (type.Generator is not null)

@@ -109,4 +109,40 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0012.md");
+
+    public static readonly DiagnosticDescriptor NothingToBreak = new(
+        id: "VGD0013",
+        title: "Validity.Invalid on a type with no rule the generator can read",
+        messageFormat: "{0} asks for an invalid '{1}', and '{1}' and the types its plan reaches have no validation rule the generator can read and break: {2}. It cannot make an invalid value, so the call throws InvalidOperationException. Add a validation attribute or a validator rule to a member, or remove Validity.Invalid.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0013.md");
+
+    public static readonly DiagnosticDescriptor MarkMissed = new(
+        id: "VGD0014",
+        title: "Invalid() or Breaks(rule) on a member that has no such rule",
+        messageFormat: "{0} on '{1}' of '{2}' asks for a {3} that the generator can break, and '{1}' has none: {4}. The call throws InvalidOperationException.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0014.md");
+
+    public static readonly DiagnosticDescriptor ConstantBreaksRule = new(
+        id: "VGD0015",
+        title: "An override on a valid call whose constant breaks a declared rule",
+        messageFormat: "Is({0}) on '{1}' of '{2}' breaks the rule {3}: {4}. The call asks for a valid value, so the value is not valid and the test does not test the valid path. Set a value that passes the rule, or use Breaks(Rule.{5}) to test the invalid path.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0015.md");
+
+    public static readonly DiagnosticDescriptor RuleNotReached = new(
+        id: "VGD0016",
+        title: "A rule that construction cannot reach",
+        messageFormat: "The rule {0} of '{1}' of '{2}', {3}, is left out: a guard clause of '{4}' reads the member, so construction throws on a value that breaks it. Validity.Invalid and EachInvalid break the other rules.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0016.md");
 }
