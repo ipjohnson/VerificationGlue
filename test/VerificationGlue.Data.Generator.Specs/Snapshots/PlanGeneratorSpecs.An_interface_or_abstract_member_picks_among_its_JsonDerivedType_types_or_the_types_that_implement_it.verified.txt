@@ -42,8 +42,8 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Animal Create(GenerateContext context) => context.Source.Int(0, 1) switch
         {
-            0 => Shop_Dog_Plan.Instance.Create(context),
-            _ => Shop_Cat_Plan.Instance.Create(context),
+            0 => context.Create(Shop_Dog_Plan.Instance),
+            _ => context.Create(Shop_Cat_Plan.Instance),
         };
     }
 
@@ -136,7 +136,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Drawing Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_main);
-            var value = new global::Shop.Drawing(c0.HasOverride ? c0.Override<global::Shop.IShape>() : Shop_IShape_Plan.Instance.Create(c0));
+            var value = new global::Shop.Drawing(c0.HasOverride ? c0.Override<global::Shop.IShape>() : c0.Create(Shop_IShape_Plan.Instance));
             Populate(value, context);
             return value;
         }
@@ -144,13 +144,13 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Drawing instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Shapes, instance);
-            instance.Shapes = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.IShape>>() : Values.List<global::Shop.IShape>(c0, Member_Shapes_Item, 1, 5, static e1 => Shop_IShape_Plan.Instance.Create(e1));
+            instance.Shapes = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.IShape>>() : Values.List<global::Shop.IShape>(c0, Member_Shapes_Item, 1, 5, static e1 => e1.Create(Shop_IShape_Plan.Instance));
             var c1 = context.ForMember(Member_Pet, instance);
-            instance.Pet = c1.HasOverride ? c1.Override<global::Shop.Animal?>() : Values.IsNull(c1) ? default(global::Shop.Animal?) : Shop_Animal_Plan.Instance.Create(c1);
+            instance.Pet = c1.HasOverride ? c1.Override<global::Shop.Animal?>() : Values.IsNull(c1) ? default(global::Shop.Animal?) : c1.Create(Shop_Animal_Plan.Instance);
             var c2 = context.ForMember(Member_Base, instance);
-            instance.Base = c2.HasOverride ? c2.Override<global::Shop.ShapeBase?>() : Values.IsNull(c2) ? default(global::Shop.ShapeBase?) : Shop_ShapeBase_Plan.Instance.Create(c2);
+            instance.Base = c2.HasOverride ? c2.Override<global::Shop.ShapeBase?>() : Values.IsNull(c2) ? default(global::Shop.ShapeBase?) : c2.Create(Shop_ShapeBase_Plan.Instance);
             var c3 = context.ForMember(Member_Money, instance);
-            instance.Money = c3.HasOverride ? c3.Override<global::Shop.IMoney?>() : Values.IsNull(c3) ? default(global::Shop.IMoney?) : Shop_IMoney_Plan.Instance.Create(c3);
+            instance.Money = c3.HasOverride ? c3.Override<global::Shop.IMoney?>() : Values.IsNull(c3) ? default(global::Shop.IMoney?) : c3.Create(Shop_IMoney_Plan.Instance);
         }
     }
 
@@ -167,9 +167,9 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.IShape Create(GenerateContext context) => context.Source.Int(0, 2) switch
         {
-            0 => Shop_Circle_Plan.Instance.Create(context),
-            1 => Shop_Square_Plan.Instance.Create(context),
-            _ => Shop_Triangle_Plan.Instance.Create(context),
+            0 => context.Create(Shop_Circle_Plan.Instance),
+            1 => context.Create(Shop_Square_Plan.Instance),
+            _ => context.Create(Shop_Triangle_Plan.Instance),
         };
     }
 
@@ -177,7 +177,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_ShapeBase_Plan Instance = new();
 
-        public override global::Shop.ShapeBase Create(GenerateContext context) => Shop_Triangle_Plan.Instance.Create(context);
+        public override global::Shop.ShapeBase Create(GenerateContext context) => context.Create(Shop_Triangle_Plan.Instance);
     }
 
     // Member  Pattern  Reason
@@ -241,8 +241,8 @@ namespace VerificationGlue.Data.Generated
         }
 
         public static T Planned<T>(GenerateContext context) =>
-            (Plans<T>.Instance ?? throw new global::System.InvalidOperationException(
-                $"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered.")).Create(context);
+            context.Create(Plans<T>.Instance ?? throw new global::System.InvalidOperationException(
+                $"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered."));
 
         public static double Double(GenerateContext context) => context.Source.Double(double.MinValue, double.MaxValue);
 

@@ -100,4 +100,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0011.md");
+
+    public static readonly DiagnosticDescriptor GenerateAsNotUsed = new(
+        id: "VGD0012",
+        title: "A [Generate(As)] whose pattern does not fill the parameter",
+        messageFormat: "[Generate(As = \"{0}\")] on the parameter '{1}' does not fill it: no pattern named '{2}' fits {3}, or another rule of the parameter fills it first. The plan fills the parameter as if As were not set.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0012.md");
 }

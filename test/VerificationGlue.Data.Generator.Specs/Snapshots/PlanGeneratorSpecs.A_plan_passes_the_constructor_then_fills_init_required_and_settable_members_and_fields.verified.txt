@@ -90,7 +90,7 @@ namespace VerificationGlue.Data.Generated
             var c2 = context.ForMember(Member_Id);
             var c3 = context.ForMember(Member_Reference);
             var c4 = context.ForMember(Member_Coupon);
-            var value = new global::Shop.Order(c0.HasOverride ? c0.Override<global::Shop.Customer>() : Shop_Customer_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 99999))
+            var value = new global::Shop.Order(c0.HasOverride ? c0.Override<global::Shop.Customer>() : c0.Create(Shop_Customer_Plan.Instance), c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 99999))
             {
                 Id = c2.HasOverride ? c2.Override<global::System.Guid>() : Values.UuidV7(c2),
                 Reference = c3.HasOverride ? c3.Override<string>() : Values.Reference(c3),
@@ -185,7 +185,7 @@ namespace VerificationGlue.Data.Generated
             return Fit(context, text.ToString(), minLength, maxLength);
         }
 
-        public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source);
+        public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source, context.Reference);
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {

@@ -237,6 +237,10 @@ internal static partial class TestEmitter
             ? Ex.RawAt(ExPrecedence.Primary, "new ", parameter.Type, "()")
             : Ex.Throw(Ex.Call(KnownTypes.TestRuntime, "FakeNotCreated", Ex.Str(fake.Error)));
 
+    /// <summary><c>TestRuntime.Generate&lt;T&gt;(context, parameter, key)</c> for a <c>[Generate]</c> parameter.</summary>
+    private static Ex NewGenerated(ParameterModel parameter, Ex testParameter) =>
+        Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestRuntime, ".Generate<", parameter.Type, ">").Invoke(Context, testParameter, Ex.Str(parameter.GenerateKey!));
+
     /// <summary><c>new T(...)</c>, with each constructor argument from <c>TestRuntime.Dependency</c> for the test parameter <paramref name="parameter"/>.</summary>
     private static Ex NewConstructed(ConstructModel construct, Ex parameter)
     {

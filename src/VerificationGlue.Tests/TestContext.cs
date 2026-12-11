@@ -200,6 +200,18 @@ public sealed class TestContext
         return found;
     }
 
+    /// <summary>The value made for each <c>[Generate]</c> parameter, so a parameter made before the body keeps its value.</summary>
+    internal Dictionary<TestParameter, object?> GeneratedParameters { get; } = [];
+
+    /// <summary>
+    /// The seed of this attempt's generated values: the narrowest <see cref="SeedAttribute"/>, or the hash of
+    /// <see cref="TestRun.Seed"/> and the test's ID. Each attempt of a test gets the same seed.
+    /// </summary>
+    internal long GenerateSeed { get; set; }
+
+    /// <summary>Each value that a <c>Generate</c> call or a <c>[Generate]</c> parameter of this attempt made, in order.</summary>
+    internal GeneratedValues Generated { get; } = new();
+
     /// <summary>The instances the runner constructed for parameters, in the order it constructed them.</summary>
     internal List<object> Constructed { get; } = [];
 

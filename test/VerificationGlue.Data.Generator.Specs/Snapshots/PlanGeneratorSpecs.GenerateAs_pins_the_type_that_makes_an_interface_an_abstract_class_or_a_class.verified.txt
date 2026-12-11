@@ -40,8 +40,8 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Animal Create(GenerateContext context) => context.Source.Int(0, 1) switch
         {
-            0 => Shop_Dog_Plan.Instance.Create(context),
-            _ => Shop_Cat_Plan.Instance.Create(context),
+            0 => context.Create(Shop_Dog_Plan.Instance),
+            _ => context.Create(Shop_Cat_Plan.Instance),
         };
     }
 
@@ -121,13 +121,13 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Home instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Shape, instance);
-            instance.Shape = c0.HasOverride ? c0.Override<global::Shop.IShape>() : Shop_IShape_Plan.Instance.Create(c0);
+            instance.Shape = c0.HasOverride ? c0.Override<global::Shop.IShape>() : c0.Create(Shop_IShape_Plan.Instance);
             var c1 = context.ForMember(Member_Animal, instance);
-            instance.Animal = c1.HasOverride ? c1.Override<global::Shop.Animal>() : Shop_Animal_Plan.Instance.Create(c1);
+            instance.Animal = c1.HasOverride ? c1.Override<global::Shop.Animal>() : c1.Create(Shop_Animal_Plan.Instance);
             var c2 = context.ForMember(Member_Pet, instance);
-            instance.Pet = c2.HasOverride ? c2.Override<global::Shop.Pet>() : Shop_Pet_Plan.Instance.Create(c2);
+            instance.Pet = c2.HasOverride ? c2.Override<global::Shop.Pet>() : c2.Create(Shop_Pet_Plan.Instance);
             var c3 = context.ForMember(Member_Square, instance);
-            instance.Square = c3.HasOverride ? c3.Override<global::Shop.Square>() : Shop_Square_Plan.Instance.Create(c3);
+            instance.Square = c3.HasOverride ? c3.Override<global::Shop.Square>() : c3.Create(Shop_Square_Plan.Instance);
         }
     }
 
@@ -135,14 +135,14 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_IShape_Plan Instance = new();
 
-        public override global::Shop.IShape Create(GenerateContext context) => Shop_Circle_Plan.Instance.Create(context);
+        public override global::Shop.IShape Create(GenerateContext context) => context.Create(Shop_Circle_Plan.Instance);
     }
 
     file sealed class Shop_Pet_Plan : GeneratePlan<global::Shop.Pet>
     {
         public static readonly Shop_Pet_Plan Instance = new();
 
-        public override global::Shop.Pet Create(GenerateContext context) => Shop_Cat_Plan.Instance.Create(context);
+        public override global::Shop.Pet Create(GenerateContext context) => context.Create(Shop_Cat_Plan.Instance);
     }
 
     file sealed class Shop_Square_Plan : GeneratePlan<global::Shop.Square>

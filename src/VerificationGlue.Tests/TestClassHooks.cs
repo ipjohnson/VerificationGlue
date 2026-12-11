@@ -71,6 +71,15 @@ public abstract class TestClassHooks
     /// <param name="context">The running test.</param>
     public virtual object Construct(int method, int position, TestContext context) => throw new ArgumentOutOfRangeException(nameof(method));
 
+    /// <summary>
+    /// Makes the value of a <see cref="TestParameterFlags.Generate"/> parameter with <see cref="TestRuntime.Generate{T}"/>,
+    /// from the plan that the VerificationGlue.Data generator wrote for it.
+    /// </summary>
+    /// <param name="method">The index of the method, or <see cref="Constructor"/>.</param>
+    /// <param name="position">The zero-based position of the parameter.</param>
+    /// <param name="context">The running test.</param>
+    public virtual object? Generate(int method, int position, TestContext context) => throw new ArgumentOutOfRangeException(nameof(method));
+
     /// <summary>Creates the data sources of a method whose <see cref="TestMethodInfo.HasDataSources"/> is true. Discovery calls it.</summary>
     /// <param name="method">The index of the method.</param>
     /// <param name="test">The test that discovery replaces with one test per row.</param>

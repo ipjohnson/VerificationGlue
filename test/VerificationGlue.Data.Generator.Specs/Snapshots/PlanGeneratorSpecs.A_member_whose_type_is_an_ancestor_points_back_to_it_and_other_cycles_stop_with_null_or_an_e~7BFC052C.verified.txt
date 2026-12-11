@@ -57,7 +57,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_ByName);
             var value = new global::Shop.Category()
             {
-                ByName = c0.HasOverride ? c0.Override<global::System.Collections.Generic.Dictionary<string, global::Shop.Category>>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Shop_Category_Plan.Instance.Create(e1)),
+                ByName = c0.HasOverride ? c0.Override<global::System.Collections.Generic.Dictionary<string, global::Shop.Category>>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => e1.Create(Shop_Category_Plan.Instance)),
             };
             Populate(value, context);
             return value;
@@ -72,7 +72,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.SeenAbove(c0, typeof(global::Shop.Category)))
             {
-                instance.Parent = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0);
+                instance.Parent = Values.IsNull(c0) ? default(global::Shop.Category?) : c0.Create(Shop_Category_Plan.Instance);
             }
             var c1 = context.ForMember(Member_Children, instance);
             if (c1.HasOverride)
@@ -81,7 +81,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
             {
-                instance.Children = Values.List<global::Shop.Category>(c1, Member_Children_Item, 1, 5, static e1 => Shop_Category_Plan.Instance.Create(e1));
+                instance.Children = Values.List<global::Shop.Category>(c1, Member_Children_Item, 1, 5, static e1 => e1.Create(Shop_Category_Plan.Instance));
             }
         }
     }
@@ -114,7 +114,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c0, typeof(global::Shop.Grid)))
             {
-                instance.Grid = Values.IsNull(c0) ? default(global::Shop.Grid?) : Shop_Grid_Plan.Instance.Create(c0);
+                instance.Grid = Values.IsNull(c0) ? default(global::Shop.Grid?) : c0.Create(Shop_Grid_Plan.Instance);
             }
         }
     }
@@ -137,10 +137,10 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Parameter_first);
             var c1 = context.ForMember(Member_Latest);
             var c2 = context.ForMember(Member_Orders);
-            var value = new global::Shop.Customer(c0.HasOverride ? c0.Override<global::Shop.Order?>() : Values.Holder<global::Shop.Order>(c0) ?? (Values.Seen(c0, typeof(global::Shop.Order)) || Values.IsNull(c0) ? default(global::Shop.Order?) : Shop_Order_Plan.Instance.Create(c0)))
+            var value = new global::Shop.Customer(c0.HasOverride ? c0.Override<global::Shop.Order?>() : Values.Holder<global::Shop.Order>(c0) ?? (Values.Seen(c0, typeof(global::Shop.Order)) || Values.IsNull(c0) ? default(global::Shop.Order?) : c0.Create(Shop_Order_Plan.Instance)))
             {
-                Latest = c1.HasOverride ? c1.Override<global::Shop.Order>() : Values.Holder<global::Shop.Order>(c1) ?? (Shop_Order_Plan.Instance.Create(c1)),
-                Orders = c2.HasOverride ? c2.Override<global::Shop.Order[]>() : Values.Seen(c2, typeof(global::Shop.Order)) ? global::System.Array.Empty<global::Shop.Order>() : Values.Array<global::Shop.Order>(c2, Member_Orders_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1)),
+                Latest = c1.HasOverride ? c1.Override<global::Shop.Order>() : Values.Holder<global::Shop.Order>(c1) ?? (c1.Create(Shop_Order_Plan.Instance)),
+                Orders = c2.HasOverride ? c2.Override<global::Shop.Order[]>() : Values.Seen(c2, typeof(global::Shop.Order)) ? global::System.Array.Empty<global::Shop.Order>() : Values.Array<global::Shop.Order>(c2, Member_Orders_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance)),
             };
             return value;
         }
@@ -174,7 +174,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c0, typeof(global::Shop.Cell)))
             {
-                instance.Cell = Shop_Cell_Plan.Instance.Create(c0);
+                instance.Cell = c0.Create(Shop_Cell_Plan.Instance);
             }
         }
     }
@@ -183,7 +183,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_IOrder_Plan Instance = new();
 
-        public override global::Shop.IOrder Create(GenerateContext context) => Shop_Order_Plan.Instance.Create(context);
+        public override global::Shop.IOrder Create(GenerateContext context) => context.Create(Shop_Order_Plan.Instance);
     }
 
     // Member    Pattern         Reason
@@ -217,7 +217,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c1, typeof(global::Shop.OrderLine)))
             {
-                instance.Lines = Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => Shop_OrderLine_Plan.Instance.Create(e1));
+                instance.Lines = Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
             }
             var c2 = context.ForMember(Member_Customer, instance);
             if (c2.HasOverride)
@@ -230,7 +230,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c2, typeof(global::Shop.Customer)))
             {
-                instance.Customer = Shop_Customer_Plan.Instance.Create(c2);
+                instance.Customer = c2.Create(Shop_Customer_Plan.Instance);
             }
         }
     }
@@ -269,7 +269,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c1, typeof(global::Shop.Order)))
             {
-                instance.Order = Values.IsNull(c1) ? default(global::Shop.Order?) : Shop_Order_Plan.Instance.Create(c1);
+                instance.Order = Values.IsNull(c1) ? default(global::Shop.Order?) : c1.Create(Shop_Order_Plan.Instance);
             }
             var c2 = context.ForMember(Member_Placed, instance);
             if (c2.HasOverride)
@@ -282,7 +282,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c2, typeof(global::Shop.IOrder)))
             {
-                instance.Placed = Values.IsNull(c2) ? default(global::Shop.IOrder?) : Shop_IOrder_Plan.Instance.Create(c2);
+                instance.Placed = Values.IsNull(c2) ? default(global::Shop.IOrder?) : c2.Create(Shop_IOrder_Plan.Instance);
             }
         }
     }

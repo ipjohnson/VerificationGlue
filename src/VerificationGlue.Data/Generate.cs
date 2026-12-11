@@ -20,7 +20,8 @@ public static class Generate
 
     /// <summary>
     /// A value of <typeparamref name="T"/> from its plan. Each value has its own stream of the current scope, keyed by
-    /// the type and by how many values of the type the scope gave before.
+    /// the type and by how many values of the type the scope gave before. When a <c>[Generate(Shared = true)]</c>
+    /// parameter made a value of <typeparamref name="T"/> in the scope, it is that value.
     /// </summary>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
     /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
@@ -32,8 +33,9 @@ public static class Generate
     public static T A<T>([CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
 #pragma warning restore RS0026
     {
-        var plan = PlanFor<T>($"Generate.A<{TypeNames.CSharp(typeof(T))}>()", file, line);
-        return plan.Create(Start<T>(instance: null));
+        var call = $"Generate.A<{TypeNames.CSharp(typeof(T))}>()";
+        var plan = PlanFor<T>(call, file, line);
+        return Current.TryShared<T>(out var shared) ? shared : plan.Create(Start<T>(call, file, line, instance: null));
     }
 
     /// <summary>
@@ -58,14 +60,15 @@ public static class Generate
         var set = new Overrides<T>();
         overrides(set);
         var table = set.Table();
-        var value = plan.Create(Start<T>(instance: null, table));
+        var value = plan.Create(Start<T>(call, file, line, instance: null, table));
         table?.ThrowIfUnread(call + At(file, line));
         return value;
     }
 
     /// <summary>
     /// <paramref name="count"/> values of <typeparamref name="T"/> from its plan. They are the values that as many
-    /// calls of <see cref="A{T}(string, int)"/> would give.
+    /// calls of <see cref="A{T}(string, int)"/> would give, so each is the shared value of a
+    /// <c>[Generate(Shared = true)]</c> parameter of <typeparamref name="T"/> when the scope has one.
     /// </summary>
     /// <param name="count">How many values to make.</param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
@@ -76,11 +79,12 @@ public static class Generate
     public static List<T> Many<T>(int count, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        var plan = PlanFor<T>($"Generate.Many<{TypeNames.CSharp(typeof(T))}>({count})", file, line);
+        var call = $"Generate.Many<{TypeNames.CSharp(typeof(T))}>({count.ToString(CultureInfo.InvariantCulture)})";
+        var plan = PlanFor<T>(call, file, line);
         var values = new List<T>(count);
         for (var i = 0; i < count; i++)
         {
-            values.Add(plan.Create(Start<T>(instance: null)));
+            values.Add(Current.TryShared<T>(out var shared) ? shared : plan.Create(Start<T>(call, file, line, instance: null)));
         }
 
         return values;
@@ -100,8 +104,9 @@ public static class Generate
         where T : class
     {
         ArgumentNullException.ThrowIfNull(instance);
-        var plan = PlanFor<T>($"Generate.Populate<{TypeNames.CSharp(typeof(T))}>()", file, line);
-        plan.Populate(instance, Start<T>(instance));
+        var call = $"Generate.Populate<{TypeNames.CSharp(typeof(T))}>()";
+        var plan = PlanFor<T>(call, file, line);
+        plan.Populate(instance, Start<T>(call, file, line, instance));
     }
 
     /// <summary>
@@ -110,20 +115,34 @@ public static class Generate
     /// VerificationGlue.Tests the runner opens one for each attempt of a test.
     /// </summary>
     /// <param name="seed">The seed of the values.</param>
+    /// <param name="profile">
+    /// The profile of the values, such as <c>typical</c>, which <see cref="GenerateContext.Profile"/> gives. Null keeps
+    /// the profile of the scope open before this one, or <c>typical</c>.
+    /// </param>
     /// <param name="culture">
     /// The language of the data, such as <c>fr</c> or <c>fr-CA</c>, which <see cref="GenerateContext.Culture"/> gives.
     /// Null keeps the language of the scope open before this one, or <c>en</c>. The machine's culture never sets it.
     /// </param>
+    /// <param name="time">
+    /// The clock that generated dates are relative to, such as a test's <c>FakeTimeProvider</c>. Each value reads it
+    /// once, when it begins, into <see cref="GenerateContext.Reference"/>. Null keeps the clock of the scope open
+    /// before this one, or <see cref="Dates.Reference"/>. The machine's clock is never read.
+    /// </param>
     /// <example><c>using var scope = Generate.Scope(81723, culture: "fr");</c></example>
-    /// <exception cref="ArgumentException"><paramref name="culture"/> is empty or white space.</exception>
-    public static GenerateScope Scope(long seed, string? culture = null)
+    /// <exception cref="ArgumentException"><paramref name="profile"/> or <paramref name="culture"/> is empty or white space.</exception>
+    public static GenerateScope Scope(long seed, string? profile = null, string? culture = null, TimeProvider? time = null)
     {
+        if (profile is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(profile);
+        }
+
         if (culture is not null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(culture);
         }
 
-        var scope = new GenerateScope(seed, s_current.Value, culture);
+        var scope = new GenerateScope(seed, s_current.Value, culture, profile, time);
         s_current.Value = scope;
         return scope;
     }
@@ -142,6 +161,45 @@ public static class Generate
     /// </summary>
     public static string CurrentCulture => Current.Culture;
 
+    /// <summary>
+    /// The value of a <c>[Generate]</c> parameter, from the plan that the generator wrote for it. A test framework
+    /// calls it for each such parameter. The value draws from a stream of the current scope keyed by
+    /// <paramref name="name"/>, so it does not depend on the other values of the test or on their order. When a
+    /// <c>[Generate(Shared = true)]</c> parameter made a value of <typeparamref name="T"/> in the scope, it is that
+    /// value, and when <paramref name="attribute"/> sets <see cref="GenerateAttribute.Shared"/>, the value becomes the
+    /// shared value of <typeparamref name="T"/>.
+    /// </summary>
+    /// <param name="key">
+    /// The parameter's key: the documentation ID of the method or constructor that declares it, <c>#</c> and its name,
+    /// such as <c>M:Shop.Tests.OrderTests.Ships(Shop.Order)#order</c>.
+    /// </param>
+    /// <param name="name">The parameter's name, which keys its stream.</param>
+    /// <param name="attribute">The parameter's <see cref="GenerateAttribute"/>, or null for its defaults.</param>
+    /// <exception cref="InvalidOperationException">The generator wrote no plan for the parameter.</exception>
+    public static T Parameter<T>(string key, string name, GenerateAttribute? attribute = null)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(name);
+        var scope = Current;
+        if (scope.TryShared<T>(out var shared))
+        {
+            return shared;
+        }
+
+        var entry = ParameterPlans.Find<T>(key) ?? throw new InvalidOperationException(
+            $"The [Generate] parameter '{name}' of type {TypeNames.CSharp(typeof(T))} has no plan. The VerificationGlue.Data generator writes one for each [Generate] parameter of the project that declares it, and it did not run for {key}. Reference the VerificationGlue.Data package, which adds the generator, from that project.");
+        var seed = GenerateSeed.ForParameter(scope.Seed, name);
+        var context = GenerateContext.Start(new GenerateSource(seed), entry.Member, instance: null, scope, profile: attribute?.Profile);
+        GenerateReports.Report(new GeneratedValue("[Generate] " + name, typeof(T), name, "", 0, seed, context));
+        var value = entry.Plan.Create(context);
+        if (attribute?.Shared == true)
+        {
+            scope.Share(typeof(T), value);
+        }
+
+        return value;
+    }
+
     internal static GenerateScope Current => s_current.Value ?? s_process.Value;
 
     internal static void Restore(GenerateScope? previous) => s_current.Value = previous;
@@ -159,10 +217,13 @@ public static class Generate
     private static string At(string file, int line) =>
         file.Length == 0 ? "" : $" at {Path.GetFileName(file)}:{line.ToString(CultureInfo.InvariantCulture)}";
 
-    private static GenerateContext Start<T>(object? instance, OverrideTable? overrides = null)
+    private static GenerateContext Start<T>(string call, string file, int line, object? instance, OverrideTable? overrides = null)
     {
         var scope = Current;
-        return GenerateContext.Start(scope.NextSource(TypeOf<T>.Key), TypeOf<T>.Root, instance, scope, overrides);
+        var (source, seed) = scope.NextSource(TypeOf<T>.Key);
+        var context = GenerateContext.Start(source, TypeOf<T>.Root, instance, scope, overrides);
+        GenerateReports.Report(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context));
+        return context;
     }
 
     /// <summary>The seed of the process: <paramref name="variable"/> when it is set, or a random number.</summary>

@@ -133,6 +133,12 @@ internal static partial class TestEmitter
             parameters.Where(entry => entry.Parameter.Fake is null && entry.Parameter.Construct is not null),
             entry => NewConstructed(entry.Parameter.Construct!, Context.Dot(entry.IsConstructor ? "ConstructorParameters" : "Parameters").Index(Ex.Int(entry.Position))),
             takesContext: true);
+        AddParameterHook(
+            hooks,
+            "Generate",
+            parameters.Where(entry => entry.Parameter.GenerateKey is not null),
+            entry => NewGenerated(entry.Parameter, Context.Dot(entry.IsConstructor ? "ConstructorParameters" : "Parameters").Index(Ex.Int(entry.Position))),
+            takesContext: true);
 
         if (parameters.Any(entry => entry.Parameter.Attributes.Count > 0))
         {
@@ -444,6 +450,11 @@ internal static partial class TestEmitter
             if (parameter.DefaultValue is not null)
             {
                 flags.Add("HasDefaultValue");
+            }
+
+            if (parameter.GenerateKey is not null)
+            {
+                flags.Add("Generate");
             }
 
             if (flags.Count > 0)

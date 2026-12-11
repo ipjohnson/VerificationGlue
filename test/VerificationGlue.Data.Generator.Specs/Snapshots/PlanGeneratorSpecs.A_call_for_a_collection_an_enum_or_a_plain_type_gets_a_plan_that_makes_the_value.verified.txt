@@ -80,7 +80,7 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly GenerateMember Root_Item = new("Item", typeof(global::Shop.Order), GenerateMemberKind.Element, typeof(global::System.Collections.Generic.List<global::Shop.Order>));
 
-        public override global::System.Collections.Generic.List<global::Shop.Order> Create(GenerateContext context) => Values.List<global::Shop.Order>(context, Root_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1));
+        public override global::System.Collections.Generic.List<global::Shop.Order> Create(GenerateContext context) => Values.List<global::Shop.Order>(context, Root_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
     }
 
     file sealed class int_Plan : GeneratePlan<int>

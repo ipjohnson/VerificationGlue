@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
+using VerificationGlue.Data;
 
 namespace VerificationGlue.Tests;
 
@@ -182,6 +183,18 @@ public static class TestRuntime
         if (context.TryGetOverride(parameter, out var instance))
         {
             return instance;
+        }
+
+        if (parameter.Generate is { } generate)
+        {
+            try
+            {
+                return generate(context, parameter);
+            }
+            catch (Exception failure) when (failure is not SkipException)
+            {
+                throw SourceThrew(parameter, "[Generate] on the parameter", failure);
+            }
         }
 
         foreach (var attribute in parameter.Attributes)
@@ -381,6 +394,45 @@ public static class TestRuntime
 
         context.Constructed.Add(instance);
         return instance;
+    }
+
+    /// <summary>
+    /// The value of a <c>[Generate]</c> parameter, from the plan that the VerificationGlue.Data generator registered
+    /// under <paramref name="key"/>, in the scope of the test's attempt. Each parameter is made once in an attempt, so
+    /// a <c>Shared</c> parameter that the runner made before the body keeps its value. Generated code calls it.
+    /// </summary>
+    /// <param name="context">The running test.</param>
+    /// <param name="parameter">The parameter.</param>
+    /// <param name="key">The documentation ID of the parameter's method, <c>#</c> and its name.</param>
+    public static object? Generate<T>(TestContext context, TestParameter parameter, string key)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(parameter);
+        lock (context.GeneratedParameters)
+        {
+            if (context.GeneratedParameters.TryGetValue(parameter, out var made))
+            {
+                return made;
+            }
+        }
+
+        GenerateAttribute? attribute = null;
+        foreach (var each in parameter.Attributes)
+        {
+            if (each is GenerateAttribute generate)
+            {
+                attribute = generate;
+                break;
+            }
+        }
+
+        var value = VerificationGlue.Data.Generate.Parameter<T>(key, parameter.Name, attribute);
+        lock (context.GeneratedParameters)
+        {
+            context.GeneratedParameters[parameter] = value;
+        }
+
+        return value;
     }
 
     /// <summary>Creates the fake of a <c>[Fake&lt;TService&gt;]</c> parameter. A constructor that throws fails the test with a message that names the parameter.</summary>

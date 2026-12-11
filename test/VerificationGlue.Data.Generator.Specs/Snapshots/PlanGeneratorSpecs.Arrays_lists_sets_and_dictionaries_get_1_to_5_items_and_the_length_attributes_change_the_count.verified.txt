@@ -120,7 +120,7 @@ namespace VerificationGlue.Data.Generated
         {
             var c0 = context.ForMember(Parameter_lines);
             var c1 = context.ForMember(Member_Codes);
-            var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::System.Collections.Generic.IReadOnlyList<global::Shop.Line>>() : Values.List<global::Shop.Line>(c0, Parameter_lines_Item, 1, 5, static e1 => Shop_Line_Plan.Instance.Create(e1)))
+            var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::System.Collections.Generic.IReadOnlyList<global::Shop.Line>>() : Values.List<global::Shop.Line>(c0, Parameter_lines_Item, 1, 5, static e1 => e1.Create(Shop_Line_Plan.Instance)))
             {
                 Codes = c1.HasOverride ? c1.Override<string[]>() : Values.Array<string>(c1, Member_Codes_Item, 1, 5, static e1 => Values.Code(e1)),
             };
@@ -151,9 +151,9 @@ namespace VerificationGlue.Data.Generated
             var c9 = context.ForMember(Member_Prices, instance);
             instance.Prices = c9.HasOverride ? c9.Override<global::System.Collections.Generic.Dictionary<string, decimal>>() : Values.Dictionary<string, decimal>(c9, Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Real_Decimal(e1, 1m, 1000m, 2));
             var c10 = context.ForMember(Member_ByNumber, instance);
-            instance.ByNumber = c10.HasOverride ? c10.Override<global::System.Collections.Generic.IDictionary<int, global::Shop.Line>>() : Values.Dictionary<int, global::Shop.Line>(c10, Member_ByNumber_Pair, Member_ByNumber_Key, Member_ByNumber_Value, 1, 5, static e1 => Values.Int32(e1), static e1 => Shop_Line_Plan.Instance.Create(e1));
+            instance.ByNumber = c10.HasOverride ? c10.Override<global::System.Collections.Generic.IDictionary<int, global::Shop.Line>>() : Values.Dictionary<int, global::Shop.Line>(c10, Member_ByNumber_Pair, Member_ByNumber_Key, Member_ByNumber_Value, 1, 5, static e1 => Values.Int32(e1), static e1 => e1.Create(Shop_Line_Plan.Instance));
             var c11 = context.ForMember(Member_Groups, instance);
-            instance.Groups = c11.HasOverride ? c11.Override<global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Collections.Generic.List<global::Shop.Line>>>() : Values.Dictionary<string, global::System.Collections.Generic.List<global::Shop.Line>?>(c11, Member_Groups_Pair, Member_Groups_Key, Member_Groups_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.IsNull(e1) ? default(global::System.Collections.Generic.List<global::Shop.Line>?) : Values.List<global::Shop.Line>(e1, Member_Groups_Value_Item, 1, 5, static e2 => Shop_Line_Plan.Instance.Create(e2)));
+            instance.Groups = c11.HasOverride ? c11.Override<global::System.Collections.Generic.IReadOnlyDictionary<string, global::System.Collections.Generic.List<global::Shop.Line>>>() : Values.Dictionary<string, global::System.Collections.Generic.List<global::Shop.Line>?>(c11, Member_Groups_Pair, Member_Groups_Key, Member_Groups_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.IsNull(e1) ? default(global::System.Collections.Generic.List<global::Shop.Line>?) : Values.List<global::Shop.Line>(e1, Member_Groups_Value_Item, 1, 5, static e2 => e2.Create(Shop_Line_Plan.Instance)));
             var c12 = context.ForMember(Member_Grid, instance);
             instance.Grid = c12.HasOverride ? c12.Override<global::System.Collections.Generic.List<global::System.Collections.Generic.List<int>>>() : Values.List<global::System.Collections.Generic.List<int>>(c12, Member_Grid_Item, 1, 5, static e1 => Values.List<int>(e1, Member_Grid_Item_Item, 1, 5, static e2 => Values.Int32(e2)));
             var c13 = context.ForMember(Member_Maybe, instance);
@@ -313,7 +313,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string Sku(GenerateContext context) => English.Sku(context.Source);
 
-        public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source);
+        public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source, context.Reference);
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {

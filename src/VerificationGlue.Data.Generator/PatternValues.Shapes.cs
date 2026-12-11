@@ -25,15 +25,15 @@ internal static partial class PatternValues
             "        {\n" +
             "            if (name is not null && name.Contains(\"Patient\", global::System.StringComparison.OrdinalIgnoreCase))\n" +
             "            {\n" +
-            $"                return Dates.BirthDate({Source}, 0, 100);\n" +
+            $"                return Dates.BirthDate({Source}, 0, 100, context.Reference);\n" +
             "            }\n\n" +
             "            if (name is not null && name.Contains(\"Child\", global::System.StringComparison.OrdinalIgnoreCase))\n" +
             "            {\n" +
-            $"                return Dates.BirthDate({Source}, 0, 17);\n" +
+            $"                return Dates.BirthDate({Source}, 0, 17, context.Reference);\n" +
             "            }\n" +
             "        }\n" +
             "    }\n\n" +
-            $"    return Dates.BirthDate({Source});\n" +
+            $"    return Dates.BirthDate({Source}, reference: context.Reference);\n" +
             "}");
 
         Add(
@@ -203,7 +203,7 @@ internal static partial class PatternValues
             "Later",
             "private static global::System.DateTime Later(GenerateContext context, global::System.DateTime start)\n" +
             "{\n" +
-            "    var end = start < Dates.Reference ? Dates.Reference\n" +
+            "    var end = start < context.Reference ? context.Reference\n" +
             "        : global::System.DateTime.MaxValue - start < global::System.TimeSpan.FromDays(365) ? global::System.DateTime.MaxValue\n" +
             "        : start.AddDays(365);\n" +
             $"    return start.AddTicks({Source}.Long(0, (end - start).Ticks / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);\n" +
@@ -218,7 +218,7 @@ internal static partial class PatternValues
             "After_DateOnly",
             "public static global::System.DateOnly After_DateOnly(GenerateContext context, global::System.DateOnly start)\n" +
             "{\n" +
-            "    var reference = global::System.DateOnly.FromDateTime(Dates.Reference);\n" +
+            "    var reference = global::System.DateOnly.FromDateTime(context.Reference);\n" +
             "    var end = start < reference ? reference\n" +
             "        : global::System.DateOnly.MaxValue.DayNumber - start.DayNumber < 365 ? global::System.DateOnly.MaxValue\n" +
             "        : start.AddDays(365);\n" +

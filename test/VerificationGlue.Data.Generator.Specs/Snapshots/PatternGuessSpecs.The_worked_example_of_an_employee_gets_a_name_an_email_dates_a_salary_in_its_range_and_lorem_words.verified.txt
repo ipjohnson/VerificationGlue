@@ -72,7 +72,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.SeenAbove(c2, typeof(global::Shop.Employee)))
             {
-                instance.Manager = Values.IsNull(c2) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c2);
+                instance.Manager = Values.IsNull(c2) ? default(global::Shop.Employee?) : c2.Create(Shop_Employee_Plan.Instance);
             }
             var c3 = context.ForMember(Member_HiredOn, instance);
             instance.HiredOn = c3.HasOverride ? c3.Override<global::System.DateOnly>() : Values.Past_DateOnly(c3);
@@ -106,7 +106,7 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DateOnly After_DateOnly(GenerateContext context, global::System.DateOnly start)
         {
-            var reference = global::System.DateOnly.FromDateTime(Dates.Reference);
+            var reference = global::System.DateOnly.FromDateTime(context.Reference);
             var end = start < reference ? reference
                 : global::System.DateOnly.MaxValue.DayNumber - start.DayNumber < 365 ? global::System.DateOnly.MaxValue
                 : start.AddDays(365);
@@ -147,7 +147,7 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static global::System.DateOnly Past_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime(Dates.Past(context.Source));
+        public static global::System.DateOnly Past_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime(Dates.Past(context.Source, reference: context.Reference));
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 

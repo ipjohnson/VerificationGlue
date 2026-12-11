@@ -14,7 +14,8 @@ namespace VerificationGlue.Data.Generator;
 /// constructor calls the registration of each reference first and then puts each plan of this assembly in
 /// <c>Plans&lt;T&gt;.Instance</c>. <c>[assembly: GeneratedData]</c> names it and the planned types. Every other class
 /// is file-local, so two assemblies with plans never declare the same name. A comment table above each object plan
-/// gives each member's pattern and the reason for it.
+/// gives each member's pattern and the reason for it. The plan of each <c>[Generate]</c> parameter is put in
+/// <c>ParameterPlans</c> under its key.
 /// </summary>
 internal sealed class PlanEmitter
 {
@@ -66,6 +67,12 @@ internal sealed class PlanEmitter
             _text.Append("            Plans<").Append(type.Key).Append(">.Instance = ").Append(type.ClassName).Append(".Instance;\n");
         }
 
+        foreach (var parameter in file.Parameters)
+        {
+            _text.Append("            ParameterPlans.Add<").Append(parameter.Value.DeclaredTypeName).Append(">(").Append(SymbolDisplay.FormatLiteral(parameter.Key, quote: true))
+                .Append(", ").Append(parameter.ClassName).Append(".Member, ").Append(parameter.ClassName).Append(".Instance);\n");
+        }
+
         _text.Append("        }\n\n")
             .Append("        public static void Register()\n        {\n        }\n\n")
             .Append("        [global::System.Runtime.CompilerServices.ModuleInitializer]\n")
@@ -86,6 +93,12 @@ internal sealed class PlanEmitter
                     Plan(type);
                     break;
             }
+        }
+
+        foreach (var parameter in file.Parameters)
+        {
+            _text.Append('\n');
+            Parameter(parameter);
         }
 
         _text.Append("\n    file static class Values\n    {\n");
@@ -302,6 +315,53 @@ internal sealed class PlanEmitter
         }
 
         _text.Append("\n        public override ").Append(type.Key).Append(" Create(GenerateContext context) => ")
+            .Append(OrNull(shape, "context", Make(shape, "context", "Root", 1))).Append(";\n    }\n");
+    }
+
+    /// <summary>The plan of a <c>[Generate]</c> parameter, with the parameter's <c>GenerateMember</c> as <c>Member</c>.</summary>
+    private void Parameter(PlanParameter parameter)
+    {
+        var shape = parameter.Value;
+        _text.Append("    // [Generate] ").Append(parameter.Key).Append('\n')
+            .Append("    file sealed class ").Append(parameter.ClassName).Append(" : GeneratePlan<").Append(shape.DeclaredTypeName).Append(">\n    {\n")
+            .Append("        public static readonly ").Append(parameter.ClassName).Append(" Instance = new();\n")
+            .Append("        public static readonly GenerateMember Member = new(").Append(SymbolDisplay.FormatLiteral(parameter.Name, quote: true))
+            .Append(", typeof(").Append(shape.TypeName).Append("), GenerateMemberKind.Parameter");
+        if (shape.IsNullable)
+        {
+            _text.Append(", isNullable: true");
+        }
+
+        if (parameter.Attributes.Count > 0)
+        {
+            _text.Append(", attributes: static () => new global::System.Attribute[] { ").Append(string.Join(", ", parameter.Attributes)).Append(" }");
+        }
+
+        _text.Append(");\n");
+        foreach (var (field, descriptor) in Descriptors(shape, "Root", parameter.Name, shape.TypeName))
+        {
+            _text.Append("        private static readonly GenerateMember ").Append(field).Append(" = ").Append(descriptor).Append(";\n");
+        }
+
+        if (shape.Fill == Fill.Regex)
+        {
+            if (shape.Automaton.Contains("Values.FirstMatchSpans("))
+            {
+                _helpers.Add("FirstMatchSpans");
+            }
+
+            _text.Append("        private static readonly global::VerificationGlue.Data.RegexAutomaton Root_Regex = ").Append(shape.Automaton).Append(";\n");
+        }
+
+        foreach (var (suffix, listed) in new[] { ("_Choices", shape.Choices), ("_Denied", shape.Denied), ("_Examples", shape.Examples) })
+        {
+            if (listed.Count > 0)
+            {
+                _text.Append("        private static readonly ").Append(Element(shape)).Append("[] Root").Append(suffix).Append(" = { ").Append(string.Join(", ", listed)).Append(" };\n");
+            }
+        }
+
+        _text.Append("\n        public override ").Append(shape.DeclaredTypeName).Append(" Create(GenerateContext context) => ")
             .Append(OrNull(shape, "context", Make(shape, "context", "Root", 1))).Append(";\n    }\n");
     }
 
@@ -629,7 +689,7 @@ internal sealed class PlanEmitter
             case RelationKind.AtOrAfter:
                 var own = Make(shape, context, Field(member), 1);
                 _plain.Add(relation.Method);
-                return $"{source} is {{ }} start{number} ? Values.{relation.Method}({context}, start{number}{relation.Arguments}) : {own}";
+                return $"{source} is {{ }} start{number} ? Values.{relation.Method}({context}, start{number}{relation.Arguments.Replace("{context}", context)}) : {own}";
             case RelationKind.Equal:
                 return source;
             case RelationKind.CountOf:
@@ -691,7 +751,7 @@ internal sealed class PlanEmitter
                 return shape.Target.Replace("{context}", context);
             case Fill.Plain:
                 _plain.Add(shape.Target);
-                return $"Values.{shape.Target}({context}{shape.Arguments})";
+                return $"Values.{shape.Target}({context}{shape.Arguments.Replace("{context}", context)})";
             case Fill.Plan:
             case Fill.HandPlan:
                 return Planned(shape.Target, context);
@@ -825,7 +885,7 @@ internal sealed class PlanEmitter
     {
         if (_classes.TryGetValue(key, out var className))
         {
-            return $"{className}.Instance.Create({context})";
+            return $"{context}.Create({className}.Instance)";
         }
 
         _helpers.Add("Planned");
@@ -1033,8 +1093,8 @@ internal sealed class PlanEmitter
             "}",
         "Planned" =>
             "public static T Planned<T>(GenerateContext context) =>\n" +
-            "    (Plans<T>.Instance ?? throw new global::System.InvalidOperationException(\n" +
-            "        $\"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered.\")).Create(context);",
+            "    context.Create(Plans<T>.Instance ?? throw new global::System.InvalidOperationException(\n" +
+            "        $\"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered.\"));",
         "FirstMatchSpans" =>
             "public static bool FirstMatchSpans(string value, string pattern)\n" +
             "{\n" +

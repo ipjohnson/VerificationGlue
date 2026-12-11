@@ -379,8 +379,17 @@ internal sealed record PlanType(
 /// <param name="MethodName">The name of the method of <c>Values</c>, given when the plans of a compilation are merged.</param>
 internal sealed record PlanEnum(string Key, bool IsFlags, EquatableArray<string> Values, string MethodName = "");
 
-/// <summary>The types that one <c>Generate</c> call or <c>[GenerateType]</c> reaches, starting with the type it names.</summary>
-internal sealed record PlanSet(string Root, EquatableArray<PlanType> Types, EquatableArray<PlanEnum> Enums);
+/// <summary>The types that one <c>Generate</c> call, <c>[GenerateType]</c> or <c>[Generate]</c> parameter reaches, starting with the type it names, and the plan of the parameter.</summary>
+internal sealed record PlanSet(string Root, EquatableArray<PlanType> Types, EquatableArray<PlanEnum> Enums, EquatableArray<PlanParameter> Parameters = default);
+
+/// <summary>The plan of a <c>[Generate]</c> parameter, which makes its value as a plan makes a member of its type and name.</summary>
+/// <param name="Key">The key that <c>ParameterPlans</c> holds it under: the documentation ID of the method, <c>#</c> and the name.</param>
+/// <param name="Name">The parameter's name.</param>
+/// <param name="Value">How the plan makes the value.</param>
+/// <param name="Attributes">The parameter's attributes as C# expressions, for its <c>GenerateMember</c>.</param>
+/// <param name="AsMissed">The <c>As</c> of the parameter's <c>[Generate]</c> when no pattern of that name fits its type, or null.</param>
+/// <param name="ClassName">The name of the plan class, given when the plans of a compilation are merged.</param>
+internal sealed record PlanParameter(string Key, string Name, ValueShape Value, EquatableArray<string> Attributes, string? AsMissed = null, string ClassName = "");
 
 /// <summary>Every plan of a compilation, in the order of their keys.</summary>
-internal sealed record PlanFile(EquatableArray<PlanType> Types, EquatableArray<PlanEnum> Enums);
+internal sealed record PlanFile(EquatableArray<PlanType> Types, EquatableArray<PlanEnum> Enums, EquatableArray<PlanParameter> Parameters = default);

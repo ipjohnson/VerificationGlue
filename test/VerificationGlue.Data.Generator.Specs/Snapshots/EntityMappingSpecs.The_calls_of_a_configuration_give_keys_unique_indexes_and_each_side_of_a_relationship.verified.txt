@@ -25,7 +25,7 @@ var c3 = context.ForMember(Member_Orders, instance);
 if (c3.HasOverride)
 instance.Orders = c3.Override<global::System.Collections.Generic.List<global::Shop.Order>>();
 else if (!Values.Seen(c3, typeof(global::Shop.Order)))
-instance.Orders = Values.List<global::Shop.Order>(c3, Member_Orders_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1));
+instance.Orders = Values.List<global::Shop.Order>(c3, Member_Orders_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
 
 // Member      Pattern         Reason
 // Lines       plan            each item, type Shop.OrderLine
@@ -42,14 +42,14 @@ return value;
 var c0 = context.ForMember(Member_Number, instance);
 instance.Number = c0.HasOverride ? c0.Override<global::System.Guid>() : c0.Unique(static u1 => Values.UuidV7(u1));
 var c1 = context.ForMember(Member_Lines, instance);
-instance.Lines = c1.HasOverride ? c1.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => Shop_OrderLine_Plan.Instance.Create(e1));
+instance.Lines = c1.HasOverride ? c1.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
 var c2 = context.ForMember(Member_Customer, instance);
 if (c2.HasOverride)
 instance.Customer = c2.Override<global::Shop.Customer>();
 else if (Values.Holder<global::Shop.Customer>(c2) is { } holder2)
 instance.Customer = holder2;
 else if (!Values.Seen(c2, typeof(global::Shop.Customer)))
-instance.Customer = Shop_Customer_Plan.Instance.Create(c2);
+instance.Customer = c2.Create(Shop_Customer_Plan.Instance);
 var c3 = context.ForMember(Member_CustomerId, instance);
 instance.CustomerId = c3.HasOverride ? c3.Override<int>() : instance.Customer is { } parent3 ? parent3.Id : default(int);
 
@@ -95,7 +95,7 @@ instance.User = c2.Override<global::Shop.User>();
 else if (Values.Holder<global::Shop.User>(c2) is { } holder2)
 instance.User = holder2;
 else if (!Values.Seen(c2, typeof(global::Shop.User)))
-instance.User = Shop_User_Plan.Instance.Create(c2);
+instance.User = c2.Create(Shop_User_Plan.Instance);
 
 // Member         Pattern  Reason
 // Id             id       token "id"
@@ -110,7 +110,7 @@ return value;
 var c0 = context.ForMember(Member_Id, instance);
 instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 var c1 = context.ForMember(Member_Customer, instance);
-instance.Customer = c1.HasOverride ? c1.Override<global::Shop.Customer?>() : Shop_Customer_Plan.Instance.Create(c1);
+instance.Customer = c1.HasOverride ? c1.Override<global::Shop.Customer?>() : c1.Create(Shop_Customer_Plan.Instance);
 var c2 = context.ForMember(Member_CustomerEmail, instance);
 instance.CustomerEmail = c2.HasOverride ? c2.Override<string>() : instance.Customer is { } parent2 ? parent2.Email : default(string);
 
@@ -149,4 +149,4 @@ instance.Profile = c2.Override<global::Shop.Profile?>();
 else if (Values.Holder<global::Shop.Profile>(c2) is { } holder2)
 instance.Profile = holder2;
 else if (!Values.Seen(c2, typeof(global::Shop.Profile)))
-instance.Profile = Values.IsNull(c2) ? default(global::Shop.Profile?) : Shop_Profile_Plan.Instance.Create(c2);
+instance.Profile = Values.IsNull(c2) ? default(global::Shop.Profile?) : c2.Create(Shop_Profile_Plan.Instance);

@@ -71,7 +71,7 @@ public partial class OrderTests
 | `VerificationGlue.Tests.Playwright` | A Playwright page that opens the test's app, with a trace and a screenshot kept when the test fails | [Test an app in a browser](docs/guide/test-an-app-in-a-browser.md) |
 | `VerificationGlue.Generators.Testing` | An incremental source generator run over in-memory sources, the reason each tracked step ran again, and snapshots of its output | [Test a source generator](docs/guide/test-a-source-generator.md) |
 
-Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package includes both and runs on Microsoft.Testing.Platform.
+Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package includes both and VerificationGlue.Data, and runs on Microsoft.Testing.Platform.
 
 > **Test runner:** VerificationGlue.Tests builds against MTP 2.5.3 from nuget.org and needs the runner setting in its [setup guide](docs/guide/getting-started-tests.md).
 

@@ -98,6 +98,77 @@ internal sealed class PlanReader
             reader._enums.Values.OrderBy(type => type.Key, StringComparer.Ordinal).ToEquatable());
     }
 
+    /// <summary>
+    /// The plan of a <c>[Generate]</c> parameter and the plans it reaches, or null when no plan can make its value. The
+    /// value is made as a member of the parameter's type and name would be, with the rules of its attributes. A
+    /// non-empty <paramref name="as"/> picks the pattern of that name, such as <c>Email</c> or <c>PostalCode</c>, as an
+    /// attribute that names a pattern does.
+    /// </summary>
+    public static PlanSet? ReadParameter(IParameterSymbol parameter, string key, string? @as, Compilation compilation)
+    {
+        var reader = new PlanReader(compilation);
+        var type = parameter.Type;
+        if (type.TypeKind == TypeKind.Dynamic || !TypeNames.CanName(type, compilation))
+        {
+            return null;
+        }
+
+        var attributes = parameter.GetAttributes();
+        var facts = MemberFacts.Read(parameter.Name, type, attributes, []);
+        var pattern = string.IsNullOrWhiteSpace(@as) ? null : PatternName(@as!);
+        if (pattern is not null)
+        {
+            facts.Picks.Insert(0, (pattern, $"[Generate(As = \"{@as}\")]"));
+        }
+
+        if (reader.Shape(type, facts, new Naming(parameter.Name, null, "", null, parameter)) is not { } shape)
+        {
+            return null;
+        }
+
+        while (reader._queue.Count > 0)
+        {
+            var reached = reader._queue.Dequeue();
+            reader._types[TypeNames.Name(reached)] = reader.ReadType(reached);
+        }
+
+        var missed = pattern is not null && shape.Pattern != pattern ? @as : null;
+        var plan = new PlanParameter(key, parameter.Name, shape, AttributeWriter.Write(attributes, compilation), missed);
+        return new PlanSet(
+            "",
+            reader._types.Values.OrderBy(each => each.Key, StringComparer.Ordinal).ToEquatable(),
+            reader._enums.Values.OrderBy(each => each.Key, StringComparer.Ordinal).ToEquatable(),
+            new[] { plan }.ToEquatable());
+    }
+
+    /// <summary>The key of a <c>[Generate]</c> parameter: the documentation ID of its method, <c>#</c> and its name.</summary>
+    public static string ParameterKey(IParameterSymbol parameter) =>
+        (parameter.ContainingSymbol.GetDocumentationCommentId() ?? parameter.ContainingSymbol.ToDisplayString()) + "#" + parameter.Name;
+
+    /// <summary>The name of a pattern as <see cref="PatternGuesser"/> knows it, such as <c>postal-code</c> for <c>PostalCode</c>.</summary>
+    internal static string PatternName(string name)
+    {
+        var text = new System.Text.StringBuilder();
+        var trimmed = name.Trim();
+        for (var i = 0; i < trimmed.Length; i++)
+        {
+            var character = trimmed[i];
+            if (character is '_' or ' ')
+            {
+                character = '-';
+            }
+
+            if (char.IsUpper(character) && i > 0 && (char.IsLower(trimmed[i - 1]) || char.IsDigit(trimmed[i - 1])) && text[text.Length - 1] != '-')
+            {
+                text.Append('-');
+            }
+
+            text.Append(char.ToLowerInvariant(character));
+        }
+
+        return text.ToString();
+    }
+
     private void ValuePlan(string key, ITypeSymbol root, ValueShape value)
     {
         // Plans<T> of a reference type is the same for T and T?, so the value is never null.

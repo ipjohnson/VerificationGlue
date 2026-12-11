@@ -93,8 +93,8 @@ public class GenerateScopeSpecs
     {
         using var scope = Generate.Scope(81723);
 
-        var first = scope.NextSource("Shop.Order").Long(long.MinValue, long.MaxValue);
-        var second = scope.NextSource("Shop.Order").Long(long.MinValue, long.MaxValue);
+        var first = scope.NextSource("Shop.Order").Source.Long(long.MinValue, long.MaxValue);
+        var second = scope.NextSource("Shop.Order").Source.Long(long.MinValue, long.MaxValue);
 
         Assert.Equal(new GenerateSource(GenerateSeed.ForValue(81723, "Shop.Order", 0)).Long(long.MinValue, long.MaxValue), first);
         Assert.Equal(new GenerateSource(GenerateSeed.ForValue(81723, "Shop.Order", 1)).Long(long.MinValue, long.MaxValue), second);
@@ -109,10 +109,10 @@ public class GenerateScopeSpecs
             using var scope = Generate.Scope(81723);
             if (customerFirst)
             {
-                scope.NextSource("Shop.Customer").Long(0, 100);
+                scope.NextSource("Shop.Customer").Source.Long(0, 100);
             }
 
-            return scope.NextSource("Shop.Order").Long(long.MinValue, long.MaxValue);
+            return scope.NextSource("Shop.Order").Source.Long(long.MinValue, long.MaxValue);
         }
 
         Assert.Equal(OrderAfter(customerFirst: false), OrderAfter(customerFirst: true));
@@ -124,7 +124,7 @@ public class GenerateScopeSpecs
         long[] Draw()
         {
             using var scope = Generate.Scope(7);
-            return [scope.NextSource("Shop.Order").Long(0, long.MaxValue), scope.NextSource("Shop.Order").Long(0, long.MaxValue)];
+            return [scope.NextSource("Shop.Order").Source.Long(0, long.MaxValue), scope.NextSource("Shop.Order").Source.Long(0, long.MaxValue)];
         }
 
         Assert.Equal(Draw(), Draw());
@@ -163,14 +163,18 @@ public class GenerateScopeSpecs
     [VerifyTest]
     public void With_no_scope_the_current_seed_is_the_same_on_each_call_and_thread()
     {
-        var seed = Generate.CurrentSeed;
-        var onThread = 0L;
-        var thread = new Thread(() => onThread = Generate.CurrentSeed);
+        // VerificationGlue.Tests opens a scope for each test, and a thread started with UnsafeStart does not see it.
+        var (first, second) = (0L, 0L);
+        var thread = new Thread(() => (first, second) = (Generate.CurrentSeed, Generate.CurrentSeed));
         thread.UnsafeStart();
         thread.Join();
+        var onThread = 0L;
+        var other = new Thread(() => onThread = Generate.CurrentSeed);
+        other.UnsafeStart();
+        other.Join();
 
-        Assert.Equal(seed, Generate.CurrentSeed);
-        Assert.Equal(seed, onThread);
+        Assert.Equal(first, second);
+        Assert.Equal(first, onThread);
     }
 
     private static async Task OpenScopeAsync(long seed)

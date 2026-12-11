@@ -13,16 +13,21 @@ public sealed class GenerateScope : IDisposable
     private readonly Dictionary<string, int> _drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<(Type? DeclaringType, string Name), HashSet<object>> _kept = new(MemberComparer.Instance);
     private readonly Dictionary<Type, int> _retries = [];
+    private readonly Dictionary<Type, object?> _shared = [];
     private bool _disposed;
 
-    internal GenerateScope(long seed, GenerateScope? previous, string? culture)
+    internal GenerateScope(long seed, GenerateScope? previous, string? culture, string? profile = null, TimeProvider? time = null)
     {
         Seed = seed;
         _previous = previous;
         Culture = culture ?? previous?.Culture ?? DefaultCulture;
+        Profile = profile ?? previous?.Profile ?? DefaultProfile;
+        Time = time ?? previous?.Time;
     }
 
     internal const string DefaultCulture = "en";
+
+    internal const string DefaultProfile = "typical";
 
     /// <summary>The seed that this scope gives <see cref="Generate.CurrentSeed"/>.</summary>
     public long Seed { get; }
@@ -32,6 +37,18 @@ public sealed class GenerateScope : IDisposable
     /// <see cref="Generate.Scope"/>, or else the culture of the scope open before it, or else <c>en</c>.
     /// </summary>
     public string Culture { get; }
+
+    /// <summary>
+    /// The profile of the values made in this scope, such as <c>typical</c>: the profile given to
+    /// <see cref="Generate.Scope"/>, or else the profile of the scope open before it, or else <c>typical</c>.
+    /// </summary>
+    public string Profile { get; }
+
+    /// <summary>
+    /// The clock that generated dates are relative to: the clock given to <see cref="Generate.Scope"/>, or else the
+    /// clock of the scope open before it, or null for <see cref="Dates.Reference"/>.
+    /// </summary>
+    public TimeProvider? Time { get; }
 
     /// <summary>
     /// For each type, how many times a plan made a value of it again in this scope because its constructor or a setter
@@ -75,7 +92,7 @@ public sealed class GenerateScope : IDisposable
     /// type and by the number of values of that type this scope gave before, so a value of another type drawn
     /// before it leaves it as it was.
     /// </summary>
-    internal GenerateSource NextSource(string typeKey)
+    internal (GenerateSource Source, long Seed) NextSource(string typeKey)
     {
         int index;
         lock (_drawn)
@@ -84,7 +101,8 @@ public sealed class GenerateScope : IDisposable
             _drawn[typeKey] = index + 1;
         }
 
-        return new GenerateSource(GenerateSeed.ForValue(Seed, typeKey, index));
+        var seed = GenerateSeed.ForValue(Seed, typeKey, index);
+        return (new GenerateSource(seed), seed);
     }
 
     /// <summary>
@@ -105,6 +123,34 @@ public sealed class GenerateScope : IDisposable
 
             return values.Add(value);
         }
+    }
+
+    /// <summary>The date that a value begun now is relative to: the time of <see cref="Time"/>, or <see cref="Dates.Reference"/>.</summary>
+    internal DateTime Reference() => Time is { } time ? time.GetUtcNow().UtcDateTime : Dates.Reference;
+
+    /// <summary>Keeps <paramref name="value"/> as the one value of <paramref name="type"/> for this scope, unless it keeps one already.</summary>
+    internal void Share(Type type, object? value)
+    {
+        lock (_shared)
+        {
+            _shared.TryAdd(type, value);
+        }
+    }
+
+    /// <summary>The value of <typeparamref name="T"/> that <see cref="Share"/> kept, if any.</summary>
+    internal bool TryShared<T>(out T value)
+    {
+        lock (_shared)
+        {
+            if (_shared.Count > 0 && _shared.TryGetValue(typeof(T), out var shared))
+            {
+                value = (T)shared!;
+                return true;
+            }
+        }
+
+        value = default!;
+        return false;
     }
 
     internal void Retried(Type type)

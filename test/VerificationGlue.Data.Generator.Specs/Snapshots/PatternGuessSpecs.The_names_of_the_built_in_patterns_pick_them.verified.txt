@@ -105,13 +105,13 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Everything instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Person, instance);
-            instance.Person = c0.HasOverride ? c0.Override<global::Shop.Person>() : Shop_Person_Plan.Instance.Create(c0);
+            instance.Person = c0.HasOverride ? c0.Override<global::Shop.Person>() : c0.Create(Shop_Person_Plan.Instance);
             var c1 = context.ForMember(Member_Address, instance);
-            instance.Address = c1.HasOverride ? c1.Override<global::Shop.Address>() : Shop_Address_Plan.Instance.Create(c1);
+            instance.Address = c1.HasOverride ? c1.Override<global::Shop.Address>() : c1.Create(Shop_Address_Plan.Instance);
             var c2 = context.ForMember(Member_Product, instance);
-            instance.Product = c2.HasOverride ? c2.Override<global::Shop.Product>() : Shop_Product_Plan.Instance.Create(c2);
+            instance.Product = c2.HasOverride ? c2.Override<global::Shop.Product>() : c2.Create(Shop_Product_Plan.Instance);
             var c3 = context.ForMember(Member_Page, instance);
-            instance.Page = c3.HasOverride ? c3.Override<global::Shop.Page>() : Shop_Page_Plan.Instance.Create(c3);
+            instance.Page = c3.HasOverride ? c3.Override<global::Shop.Page>() : c3.Create(Shop_Page_Plan.Instance);
         }
     }
 
@@ -410,17 +410,17 @@ namespace VerificationGlue.Data.Generated
                 {
                     if (name is not null && name.Contains("Patient", global::System.StringComparison.OrdinalIgnoreCase))
                     {
-                        return Dates.BirthDate(context.Source, 0, 100);
+                        return Dates.BirthDate(context.Source, 0, 100, context.Reference);
                     }
 
                     if (name is not null && name.Contains("Child", global::System.StringComparison.OrdinalIgnoreCase))
                     {
-                        return Dates.BirthDate(context.Source, 0, 17);
+                        return Dates.BirthDate(context.Source, 0, 17, context.Reference);
                     }
                 }
             }
 
-            return Dates.BirthDate(context.Source);
+            return Dates.BirthDate(context.Source, reference: context.Reference);
         }
 
         public static global::System.DateOnly BirthDate_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime(BirthDate(context));
@@ -495,7 +495,7 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static global::System.DateTime Future_DateTime(GenerateContext context) => Dates.Future(context.Source);
+        public static global::System.DateTime Future_DateTime(GenerateContext context) => Dates.Future(context.Source, reference: context.Reference);
 
         public static string Hex(GenerateContext context, int length) => context.Source.String(length, length, HexDigits);
 
@@ -515,7 +515,7 @@ namespace VerificationGlue.Data.Generated
 
         private static global::System.DateTime Later(GenerateContext context, global::System.DateTime start)
         {
-            var end = start < Dates.Reference ? Dates.Reference
+            var end = start < context.Reference ? context.Reference
                 : global::System.DateTime.MaxValue - start < global::System.TimeSpan.FromDays(365) ? global::System.DateTime.MaxValue
                 : start.AddDays(365);
             return start.AddTicks(context.Source.Long(0, (end - start).Ticks / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);
@@ -529,7 +529,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string Password(GenerateContext context) => Computed.Password(context.Source);
 
-        public static global::System.DateTime Past_DateTime(GenerateContext context) => Dates.Past(context.Source);
+        public static global::System.DateTime Past_DateTime(GenerateContext context) => Dates.Past(context.Source, reference: context.Reference);
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
@@ -635,7 +635,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string UserAgent(GenerateContext context) => context.Source.Pick(UserAgents);
 
-        public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source);
+        public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source, context.Reference);
 
         public static string Version(GenerateContext context)
         {

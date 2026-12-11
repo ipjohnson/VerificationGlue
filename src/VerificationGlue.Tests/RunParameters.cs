@@ -21,6 +21,19 @@ public static class TestRun
         internal set => s_parameters = value;
     }
 
+    /// <summary>
+    /// The seed of the run's generated data: the value of <c>--vg-seed</c>, or a random number chosen when the run
+    /// starts. Each test's seed is the hash of this seed and the test's ID, unless <see cref="SeedAttribute"/> fixes it.
+    /// A test in its own process sees the same seed.
+    /// </summary>
+    public static long Seed { get; internal set; } = System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue);
+
+    /// <summary>True once a test of this process generated a value, so the run prints its seed.</summary>
+    internal static bool DataGenerated { get; set; }
+
+    /// <summary>The name of the option that sets <see cref="Seed"/>, without its leading dashes.</summary>
+    internal const string SeedOptionName = "vg-seed";
+
     /// <summary>The name of the option that sets <see cref="Parameters"/>, without its leading dashes.</summary>
     internal const string ParameterOptionName = "test-parameter";
 }

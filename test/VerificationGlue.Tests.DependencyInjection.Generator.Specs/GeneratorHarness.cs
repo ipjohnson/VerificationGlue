@@ -16,7 +16,7 @@ internal static class GeneratorHarness
     private static readonly string[] TestsFiles =
     [
         "Scheduling.cs", "VerifyTestAttribute.cs", "TestDescriptor.cs", "TestRegistry.cs", "TestClassInfo.cs", "TestMethodInfo.cs", "TestParameterInfo.cs", "TestSettings.cs", "TestClassHooks.cs", "TestContext.cs", "SnapshotNames.cs", "TestRuntime.cs", "TestParameter.cs",
-        "TestScope.cs", "TestContainer.cs", "ContainerAttribute.cs", "ExtensionPoints.cs", "TestRunner.cs", "TestOutput.cs",
+        "TestScope.cs", "TestContainer.cs", "ContainerAttribute.cs", "ExtensionPoints.cs", "TestRunner.cs", "GeneratedData.cs", "TestOutput.cs",
         "RowAttribute.cs", "ValuesAttribute.cs", "NameFormatter.cs", "DataSource.cs", "TraitAttribute.cs", "CultureAttribute.cs", "Skip.cs", "SkipWhenAttribute.cs", "SkipConditions.cs",
         "TimeLimitAttribute.cs", "TimeLimit.cs", "RetryAttribute.cs", "RepeatAttribute.cs", "AttemptResults.cs", "Fixtures.cs", "Pools.cs",
         "FailureRecord.cs", "FailureRecord.State.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "RecordForm.cs", "RecordNode.cs", "RecordText.cs", "HttpExchange.cs",
@@ -64,6 +64,7 @@ internal static class GeneratorHarness
                 .. PlatformReferences.All,
                 MetadataReference.CreateFromFile(typeof(VerifySyntax).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(VerificationGlue.Mocks.Mock).Assembly.Location),
+                MetadataReference.CreateFromFile(typeof(VerificationGlue.Data.Generate).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(IServiceCollection).Assembly.Location),
                 MetadataReference.CreateFromFile(typeof(ServiceProvider).Assembly.Location),
                 .. references,

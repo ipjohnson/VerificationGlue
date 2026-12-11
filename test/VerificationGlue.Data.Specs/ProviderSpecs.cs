@@ -76,7 +76,7 @@ public class ProviderSpecs
     {
         static HashSet<string> LastNames(string? culture)
         {
-            using var scope = Generate.Scope(11, culture);
+            using var scope = Generate.Scope(11, culture: culture);
             return [.. Generate.Many<Shipper>(40).Select(shipper => shipper.LastName)];
         }
 

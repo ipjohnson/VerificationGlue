@@ -130,7 +130,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Origin);
             var value = new global::Shop.Product()
             {
-                Origin = c0.HasOverride ? c0.Override<global::Shop.Point>() : Shop_Point_Plan.Instance.Create(c0),
+                Origin = c0.HasOverride ? c0.Override<global::Shop.Point>() : c0.Create(Shop_Point_Plan.Instance),
             };
             Populate(value, context);
             return value;
@@ -145,7 +145,7 @@ namespace VerificationGlue.Data.Generated
             var c2 = context.ForMember(Member_Label, instance);
             instance.Label = c2.HasOverride ? c2.Override<string>() : Values.Words(c2, 1, 1);
             var c3 = context.ForMember(Member_Spot, instance);
-            instance.Spot = c3.HasOverride ? c3.Override<global::Shop.Point?>() : Values.IsNull(c3) ? default(global::Shop.Point?) : Shop_Point_Plan.Instance.Create(c3);
+            instance.Spot = c3.HasOverride ? c3.Override<global::Shop.Point?>() : Values.IsNull(c3) ? default(global::Shop.Point?) : c3.Create(Shop_Point_Plan.Instance);
             var c4 = context.ForMember(Member_Grade, instance);
             instance.Grade = c4.HasOverride ? c4.Override<char>() : Values.Char(c4);
             var c5 = context.ForMember(Member_Small, instance);

@@ -18,7 +18,7 @@ var c2 = context.ForMember(Member_Posts, instance);
 if (c2.HasOverride)
 instance.Posts = c2.Override<global::System.Collections.Generic.List<global::Blogging.Post>>();
 else if (!Values.Seen(c2, typeof(global::Blogging.Post)))
-instance.Posts = Values.List<global::Blogging.Post>(c2, Member_Posts_Item, 1, 5, static e1 => Blogging_Post_Plan.Instance.Create(e1));
+instance.Posts = Values.List<global::Blogging.Post>(c2, Member_Posts_Item, 1, 5, static e1 => e1.Create(Blogging_Post_Plan.Instance));
 
 // Member    Pattern    Reason
 // PersonId  id         token "id"
@@ -62,9 +62,9 @@ instance.Blog = c3.Override<global::Blogging.Blog>();
 else if (Values.Holder<global::Blogging.Blog>(c3) is { } holder3)
 instance.Blog = holder3;
 else if (!Values.Seen(c3, typeof(global::Blogging.Blog)))
-instance.Blog = Blogging_Blog_Plan.Instance.Create(c3);
+instance.Blog = c3.Create(Blogging_Blog_Plan.Instance);
 var c4 = context.ForMember(Member_Author, instance);
-instance.Author = c4.HasOverride ? c4.Override<global::Blogging.Person?>() : Values.IsNull(c4) ? default(global::Blogging.Person?) : Blogging_Person_Plan.Instance.Create(c4);
+instance.Author = c4.HasOverride ? c4.Override<global::Blogging.Person?>() : Values.IsNull(c4) ? default(global::Blogging.Person?) : c4.Create(Blogging_Person_Plan.Instance);
 var c5 = context.ForMember(Member_BlogId, instance);
 instance.BlogId = c5.HasOverride ? c5.Override<int>() : instance.Blog is { } parent5 ? parent5.BlogId : default(int);
 var c6 = context.ForMember(Member_AuthorId, instance);
@@ -84,9 +84,9 @@ var value = new global::Blogging.PostTag();
 Populate(value, context);
 return value;
 var c0 = context.ForMember(Member_Post, instance);
-instance.Post = c0.HasOverride ? c0.Override<global::Blogging.Post>() : Blogging_Post_Plan.Instance.Create(c0);
+instance.Post = c0.HasOverride ? c0.Override<global::Blogging.Post>() : c0.Create(Blogging_Post_Plan.Instance);
 var c1 = context.ForMember(Member_Tag, instance);
-instance.Tag = c1.HasOverride ? c1.Override<global::Blogging.Tag>() : Blogging_Tag_Plan.Instance.Create(c1);
+instance.Tag = c1.HasOverride ? c1.Override<global::Blogging.Tag>() : c1.Create(Blogging_Tag_Plan.Instance);
 var c2 = context.ForMember(Member_PostId, instance);
 instance.PostId = c2.HasOverride ? c2.Override<int>() : instance.Post is { } parent2 ? parent2.PostId : default(int);
 var c3 = context.ForMember(Member_TagLabel, instance);
