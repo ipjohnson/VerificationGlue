@@ -278,7 +278,9 @@ public static class Generate
     public static void Populate<T>(T instance,
         [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) where T : class;
 
-    public static GenerateScope Scope(long seed, string? profile = null, string? culture = null);
+    public static GenerateScope Scope(long seed, string? profile = null, string? culture = null, TimeProvider? time = null);
+
+    public static T Parameter<T>(string key, string name, GenerateAttribute? attribute = null);
 
     public static long CurrentSeed { get; }
 
@@ -292,7 +294,8 @@ public static class Generate
 - A call for a type with no plan throws `InvalidOperationException`. The message names the call, its file and line, the type, and `[assembly: GenerateType(typeof(T))]`, which asks for a plan for a type that reaches the call only as a generic parameter.
 - Step 3 of [Delivery](#delivery) built `A<T>()`, `Many<T>` and `Populate<T>` with their file and line. Step 7 built `A<T>(overrides)` with its file and line. `Validity` and the `validity` argument of both forms come with step 6.
 - `Generate.A<T>()` returns a `T`. It does not return a builder, so `var order = Generate.A<Order>()` is an `Order`.
-- The seed of `Scope` is a `long`, so the value of `CurrentSeed` or of a test's seed can be passed back. Step 2 of [Delivery](#delivery) built `Scope(long seed)` and `CurrentSeed`. The providers part of step 7 added the `culture` argument, as `Scope(long seed, string? culture = null)`, and `CurrentCulture`, because a list that a provider replaces for one culture needs a culture to pick it. A scope with no culture keeps the culture of the scope open before it, or `en`. An empty or blank culture throws `ArgumentException`. The profile comes with the step that adds profiles, before the culture. The runner's `[Culture]` does not set the culture of a scope yet.
+- The seed of `Scope` is a `long`, so the value of `CurrentSeed` or of a test's seed can be passed back. Step 2 of [Delivery](#delivery) built `Scope(long seed)` and `CurrentSeed`. The providers part of step 7 added the `culture` argument, as `Scope(long seed, string? culture = null)`, and `CurrentCulture`, because a list that a provider replaces for one culture needs a culture to pick it. A scope with no culture keeps the culture of the scope open before it, or `en`. An empty or blank culture throws `ArgumentException`. The parameter part of step 8 added the `profile` before the culture and the `time` after it, as `Scope(long seed, string? profile = null, string? culture = null, TimeProvider? time = null)`. A scope with no profile keeps the profile of the scope before it, or `typical`, and a scope with no clock keeps the clock of the scope before it. The runner opens a scope for each attempt with the culture of the narrowest `[Culture]`.
+- `Parameter<T>` makes the value of a `[Generate]` parameter from the plan that `ParameterPlans` holds under its key, the documentation ID of its method, `#` and its name. A test framework calls it. VerificationGlue.Tests calls it for each `[Generate]` parameter.
 
 ### The fluent overrides
 
@@ -354,13 +357,12 @@ The root `GenerateContext` of the call holds a table from each path to its overr
 ## `[Generate]`
 
 ```csharp
-[AttributeUsage(AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.Field)]
+[AttributeUsage(AttributeTargets.Parameter)]
 public sealed class GenerateAttribute : Attribute
 {
     public string? As { get; init; }        // a pattern by name, such as "Email"
     public bool Shared { get; init; }       // one value of this type for the whole test
     public string? Profile { get; init; }
-    public Validity Validity { get; init; }  // Valid unless set
 }
 ```
 
@@ -368,6 +370,14 @@ public sealed class GenerateAttribute : Attribute
 - Validation attributes on the parameter apply: `[Generate, Range(1, 10)] int quantity`. This replaces SimpleFixture's `[Generate(Min, Max)]`.
 - `Shared = true` makes one value of the type for the test. Every other generated value of the test that needs that type uses it. It is SimpleFixture's `Freeze`.
 - `[Generate]` takes no overrides. A test that needs a specific value calls `Generate.A<T>(o => ...)` in its body.
+
+The parameter part of step 8 built `[Generate]` with `As`, `Shared` and `Profile`. `Validity` comes with step 6. These rules hold:
+
+- The generator reads each `[Generate]` parameter of a method or constructor with `ForAttributeWithMetadataName` and writes a plan for it: the value that a member of the parameter's type and name would get, with the rules of the parameter's attributes. The registration adds it to `ParameterPlans` under the documentation ID of its method, `#` and its name. The test generator writes the same key into the test's registration, so neither generator reads the other's output.
+- `As` is a pick of the pattern of that name, as `[EmailAddress]` picks `email`. `PostalCode`, `postal-code` and `Postal_Code` name the same pattern. When the plan does not use it, because no pattern of that name fits the type or another rule fills the value first, the analyzer reports VGD0012 at the attribute. The plan checks of a `Generate` call, VGD0003 to VGD0006 and VGD0011, run at each `[Generate]` parameter too.
+- `Shared` keeps the value in the scope as the one value of its type. `Generate.A<T>()`, `Many<T>`, `Parameter<T>`, `GenerateContext.A<T>()` and `Value` give it, and a generated plan makes each value of a planned type through `GenerateContext.Create(plan)`, which gives it too. `A<T>(overrides)` and `Populate` do not, because the caller asked for a value of its own. The runner makes each shared parameter before the test's other parameters, so the order of the parameters does not matter.
+- `Profile` reaches `GenerateContext.Profile`. The plans draw the same values for every profile until step 10.
+- A nullable parameter, such as `Customer? customer`, is null one time in ten, as a nullable member is.
 
 ## Valid and invalid
 
@@ -752,6 +762,7 @@ public sealed class GenerateContext
     public string Path { get; }                 // "Lines[2].Price", from the value of the Generate call
     public string Profile { get; }
     public string Culture { get; }
+    public DateTime Reference { get; }          // the date this value's dates are relative to
     public int Depth { get; }
     public GenerateContext ForMember(GenerateMember member, object? instance = null);
     public GenerateContext ForItem(GenerateMember item, int index);
@@ -763,6 +774,7 @@ public sealed class GenerateContext
     public T Default<T>();                      // what the plan gives this member without this generator
     public T Use<T>(IGenerator<T> generator, Func<GenerateContext, T>? plan = null);   // a plan calls a generator
     public T A<T>();                            // a value of another type from its plan
+    public T Create<T>(GeneratePlan<T> plan);   // the shared value of T, or the plan's value
     public T? Get<T>() where T : class;         // VerificationGlue.Tests puts TestContext here
 }
 
@@ -788,7 +800,7 @@ These map SimpleFixture's `DataRequest`: `RequestName` to `Member.Name`, `Reques
 - `A<T>()` makes its value in a context with a `Root` member of `T`, at the same path.
 - A value more than 64 members deep throws `InvalidOperationException` with its path, in place of a stack overflow. A generated plan closes its cycles, so only a plan written by hand reaches it.
 - `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count` read the overrides of the `Generate` call, as [How an override reaches a plan](#how-an-override-reaches-a-plan) says. A context with no overrides draws `Count` from `Source`.
-- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. Step 7 built `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count`, and its generators part built `Default<T>()`. Its providers part built `Culture`, the culture of the scope that was current when the value of the `Generate` call began. `Get<T>()` comes with the runner of step 8 and `Profile` with step 10.
+- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. Step 7 built `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count`, and its generators part built `Default<T>()`. Its providers part built `Culture`, the culture of the scope that was current when the value of the `Generate` call began. The parameter part of step 8 built `Profile`, `Reference` and `Create(plan)`, which gives the shared value of a `[Generate(Shared = true)]` parameter or else the plan's value. `Get<T>()` comes with a later part of step 8, and the profiles themselves with step 10.
 - A plan calls a generator through `Use<T>(IGenerator<T> generator, Func<GenerateContext, T>? plan = null)`, which the generators part of step 7 added. It passes the generator a copy of the context that holds `plan`, and `Default<T>()` calls `plan` in it. `Default<T>()` throws `InvalidOperationException` on a context that no plan passed to a generator, when `plan` is null, and when `T` is not the type of the value.
 
 A generator must draw from `context.Source`. A generator that calls `Random` itself gives values that a seed does not replay and that Goal 2 cannot reduce. An analyzer warns on `new Random` and `Random.Shared` inside a type that implements `IGenerator<T>`, [VGD0009](../diagnostics/VGD0009.md).
@@ -1104,10 +1116,17 @@ The random number generator is a small fixed algorithm, such as SplitMix64 or PC
 
 `[Seed(81723)]` on a test, a class or the assembly fixes the seed, as Instancio's `@Seed` does.
 
+The parameter part of step 8 built the runner's seeds. These rules hold:
+
+- `--vg-seed` sets `TestRun.Seed`. Without it, the seed is a random number chosen when the process starts. A value that is not a whole number fails the run before any test runs. A run in which a test generated data ends with `Generated data used the run seed 81723. Run with --vg-seed 81723 to get the same values.` A child process of `[OwnProcess]` gets the seed as `--vg-seed`.
+- The narrowest `[Seed]` gives the test's seed, and `--vg-seed` does not change it. Otherwise the seed is `GenerateSeed.ForTest(TestRun.Seed, uid)`, where `uid` is the test's ID with its row segment.
+- At the start of each attempt, after the `[Mock]` and `[Fake<TService>]` parameters are made, the runner opens `Generate.Scope` with the seed, sets `GenerateReports.Listener`, and makes each `[Generate(Shared = true)]` parameter. It closes both when the attempt's body and middleware end.
+- A process of `--retry-failed-tests` is a new run, so it gets a new random seed unless the command passes `--vg-seed`.
+
 ### What else must hold still
 
-- **Time.** A generated date is relative to the test's `FakeTimeProvider` when [Control time in a test](../guide/control-time-in-a-test.md) gives it one, and relative to a fixed reference date otherwise, never to `DateTime.UtcNow`. A seed from last week gives the same `DateOfBirth` today, and a date before a fixed date stays in the past.
-- **Language.** `en` unless `[Culture]` or `Generate.Scope` sets it.
+- **Time.** A generated date is relative to the test's `FakeTimeProvider` when [Control time in a test](../guide/control-time-in-a-test.md) gives it one, and relative to a fixed reference date otherwise, never to `DateTime.UtcNow`. A seed from last week gives the same `DateOfBirth` today, and a date before a fixed date stays in the past. The runner gives the scope the `TimeProvider` that the test registers as an override with no key, such as a `[Fake<TimeProvider>]` parameter. Each value reads the clock once, when it begins, into `GenerateContext.Reference`, and the generated plans pass it to `Dates` and `Computed.UuidV7`. `GeneratedValue.Reference` reports it, so a replay can use the same date.
+- **Language.** `en` unless `[Culture]` or `Generate.Scope` sets it. `[Culture("")]`, the invariant culture, keeps `en`.
 - **Package version.** A new version of `VerificationGlue.Data` can change a list, and the same seed then gives other values, which are still valid. The `data` line of the record names the version.
 - **Concurrency.** Two `Generate.A<Order>()` calls racing on parallel tasks of one test can swap their stream numbers. A test generates its data before it goes parallel. The runner warns when two flows of one test draw a value of the same type at once.
 
@@ -1136,7 +1155,7 @@ The `params` section writes every test parameter with the JSON writers (see [Wha
 ### How the values get there
 
 1. At the start of each attempt, the runner sets the ambient source to the attempt's seed and sets `GenerateReports.Listener`.
-2. Each `Generate` call reports its stream, its type, its file and its line to the listener. That costs one list entry.
+2. Each `Generate` call reports its stream, its type, its file and its line to the listener. That costs one list entry. The parameter part of step 8 built this: `IGenerateListener.Generated` receives a `GeneratedValue` with the call, the type, the parameter's name, the file, the line, the seed of the stream, its `GenerateSource`, the reference date, the culture and the profile, before the plan makes the value. The runner keeps them for the attempt. Steps 3 and 4 below come with the record part of step 8.
 3. When the test fails, the record builder replays each stream and rebuilds each value as it was generated, then writes it. A test that changed the order afterwards still shows what it was given. `Track(order)` still shows its state at the failure.
 4. A passing test writes nothing. Its cost is the list of draws and the list of calls.
 

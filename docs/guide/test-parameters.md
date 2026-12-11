@@ -7,7 +7,7 @@ At the end of this page you can write tests and test classes that take services,
 The runner supplies each parameter of a test method, and each parameter of its class's constructor, from the first source in this list that has a value:
 
 1. The value from the test's [data row](data-rows.md), for a method parameter that a `[Row]`, a `[RowSource]` member or an `ITestDataSource` gives a value.
-2. A parameter-level provider: `[Mock]`, which creates `Mock.Of<T>()`, [`[Fake<TService>]`](control-time-in-a-test.md), which creates the parameter's class with its parameterless constructor, [`[RunParameter("name")]`](pass-values-to-a-run.md#take-a-value-as-a-parameter), which takes the value of `--test-parameter name=value` for a `string` parameter, or an attribute on the parameter that implements `ITestParameterProvider`. `[RunParameter]` passes the parameter to the next source when the run does not set the name.
+2. A parameter-level provider: `[Mock]`, which creates `Mock.Of<T>()`, [`[Fake<TService>]`](control-time-in-a-test.md), which creates the parameter's class with its parameterless constructor, [`[Generate]`](#generated-values), which makes a value from the parameter's generated plan, [`[RunParameter("name")]`](pass-values-to-a-run.md#take-a-value-as-a-parameter), which takes the value of `--test-parameter name=value` for a `string` parameter, or an attribute on the parameter that implements `ITestParameterProvider`. `[RunParameter]` passes the parameter to the next source when the run does not set the name.
 3. Attributes that implement `ITestParameterProvider` on the method, then the class, then the assembly.
 4. The test's [container](containers-and-scopes.md).
 5. The built-in values: `CancellationToken`, `TestContext` and `ITestOutput`.
@@ -156,6 +156,20 @@ The generator cannot see the other generator's type, so it writes the name as th
 The test ID names the type fully qualified, as it does for any other type, such as `Shop.Tests.OrderTests.Direct(Shop.Configuration.IOrdersOptions)`. Renaming a using alias does not change it, so `--filter-uid` and retries keep finding the test.
 
 `test/VerificationGlue.Tests.Generator.Specs/GeneratedTypeParameterSpecs.cs` runs a second generator beside VerificationGlue's and checks each case.
+
+## Generated values
+
+`[Generate]` from VerificationGlue.Data on a method or constructor parameter gives it a generated value, such as `[Generate] Order order`. The VerificationGlue.Data generator writes a plan for each such parameter from its type, its name and its validation attributes, so `[Generate] string email` gets an email and `[Generate, Range(1, 10)] int quantity` gets a number from 1 to 10. VerificationGlue.Tests references VerificationGlue.Data, so a project on the runner needs no other package.
+
+- `As` names the pattern in place of the parameter's name, such as `[Generate(As = "PostalCode")] string destination`. The build reports [VGD0012](../diagnostics/VGD0012.md) when no pattern of that name fits the type.
+- `Shared = true` makes one value of the type for the test. Every other value of that type that the test generates is this one: another `[Generate]` parameter, `Generate.A<T>()` and `Generate.Many<T>()` in the body, and a member of another generated value, such as the `Customer` of a generated `Order`. The runner makes a shared parameter before the other parameters.
+- `Profile` gives the value's plan and generators a profile, which `GenerateContext.Profile` reads. The generated plans draw the same values for every profile so far.
+
+Each attempt of a test draws from a seed of its own. The run's seed is random, or the value of `--vg-seed 81723`. A test's seed is the hash of the run's seed and the test's ID, so a test gets the same values alone, filtered, in parallel or in another order, and every `[Retry]` attempt gets the same values. `[Seed(81723)]` on a test, a class or the assembly fixes the seed of its tests, and `--vg-seed` does not change it. Each `[Generate]` parameter draws from a stream keyed by its name, and `Generate.CurrentSeed` gives the test's seed in its body. A test in its own process gets the run's seed. When a test generated data, the run ends with the line `Generated data used the run seed 81723. Run with --vg-seed 81723 to get the same values.`
+
+Generated dates are relative to the test's `TimeProvider` when the test has one, such as a `[Fake<TimeProvider>] FakeTimeProvider time` parameter, and to 2026-01-01 otherwise. Each value reads the clock once, when it begins. The language of the data is the narrowest [`[Culture]`](run-a-test-under-a-culture.md), or `en`.
+
+A `[Generate]` parameter whose plan the generator did not write fails the test with a message that names the parameter, as when the project does not run the VerificationGlue.Data generator. `test/VerificationGlue.Tests.Generator.Specs/GenerateParameterSpecs.cs` and `test/VerificationGlue.Tests.Specs/SeedSpecs.cs` check each case.
 
 ## Built-in values
 

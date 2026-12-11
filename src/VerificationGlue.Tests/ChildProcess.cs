@@ -728,6 +728,9 @@ internal sealed class ChildProcesses
             yield return key + "=" + value;
         }
 
+        yield return "--" + TestRun.SeedOptionName;
+        yield return TestRun.Seed.ToString(CultureInfo.InvariantCulture);
+
         yield return "--results-directory";
         yield return _resultsDirectory;
         yield return "--no-banner";

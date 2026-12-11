@@ -1283,6 +1283,9 @@ internal static class TestDiscovery
                 ? $"VGT0016: The runner cannot create the [Fake<{service.Name}>] parameter '{parameter.Name}', because {why}."
                 : null)
             : null;
+        var generateKey = parameter.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.GenerateAttribute)
+            ? (parameter.ContainingSymbol.GetDocumentationCommentId() ?? parameter.ContainingSymbol.ToDisplayString()) + "#" + parameter.Name
+            : null;
         return new ParameterModel(
             parameter.Name,
             names.Write(parameter.Type),
@@ -1292,8 +1295,9 @@ internal static class TestDiscovery
             defaultValue,
             AttributeMaterializer.Materialize(parameter.GetAttributes().Where(attribute => !RowReader.IsValues(attribute)).ToImmutableArray(), compilation),
             IsUnresolved(parameter.Type) ? Scope(parameter) : null,
-            serviceKey is null && defaultValue is null && !IsMock(parameter) && fake is null && !IsBuiltIn(parameter) ? Construct(parameter.Type, compilation, names) : null,
-            fake);
+            serviceKey is null && defaultValue is null && !IsMock(parameter) && fake is null && generateKey is null && !IsBuiltIn(parameter) ? Construct(parameter.Type, compilation, names) : null,
+            fake,
+            generateKey);
     }
 
     /// <summary>

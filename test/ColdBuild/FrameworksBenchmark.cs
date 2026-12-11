@@ -19,9 +19,9 @@ namespace ColdBuild;
 /// </summary>
 public static class FrameworksBenchmark
 {
-    private static readonly string[] Libraries = ["VerificationGlue.Tests.dll", "VerificationGlue.Mocks.dll"];
+    private static readonly string[] Libraries = ["VerificationGlue.Tests.dll", "VerificationGlue.Mocks.dll", "VerificationGlue.Data.dll"];
 
-    private static readonly string[] Generators = ["VerificationGlue.Tests.Generator.dll", "VerificationGlue.Mocks.Generator.dll"];
+    private static readonly string[] Generators = ["VerificationGlue.Tests.Generator.dll", "VerificationGlue.Mocks.Generator.dll", "VerificationGlue.Data.Generator.dll"];
 
     /// <summary>The packages the projects reference, with versions from the repository's Directory.Packages.props.</summary>
     private static readonly string[] Packages =
@@ -129,8 +129,8 @@ public static class FrameworksBenchmark
     }
 
     /// <summary>
-    /// Copies the assemblies, generators, props and targets of VerificationGlue.Tests and VerificationGlue.Mocks
-    /// into <paramref name="lib"/>, which already holds VerificationGlue and its generator.
+    /// Copies the assemblies, generators, props and targets of VerificationGlue.Tests, VerificationGlue.Mocks and
+    /// VerificationGlue.Data into <paramref name="lib"/>, which already holds VerificationGlue and its generator.
     /// </summary>
     internal static void CopyPackage(string lib)
     {
@@ -152,8 +152,8 @@ public static class FrameworksBenchmark
 
     /// <summary>
     /// The project of one build. The test frameworks get the package set their own templates use. The
-    /// VerificationGlue build references the assemblies of VerificationGlue.Tests, VerificationGlue and
-    /// VerificationGlue.Mocks, imports their props and targets, and runs their three generators, as the
+    /// VerificationGlue build references the assemblies of VerificationGlue.Tests, VerificationGlue,
+    /// VerificationGlue.Mocks and VerificationGlue.Data, imports their props and targets, and runs their four generators, as the
     /// VerificationGlue.Tests package does. With the generators off it runs none of them.
     /// </summary>
     private static string ProjectFile(Framework framework, IReadOnlyDictionary<string, string> versions)
@@ -183,6 +183,7 @@ public static class FrameworksBenchmark
                     """    <Reference Include="VerificationGlue" HintPath="../lib/VerificationGlue.dll" />""",
                     """    <Reference Include="VerificationGlue.Mocks" HintPath="../lib/VerificationGlue.Mocks.dll" />""",
                     """    <Reference Include="VerificationGlue.Tests" HintPath="../lib/VerificationGlue.Tests.dll" />""",
+                    """    <Reference Include="VerificationGlue.Data" HintPath="../lib/VerificationGlue.Data.dll" />""",
                     Package("Microsoft.Testing.Platform"),
                     Package("Microsoft.Testing.Platform.MSBuild"),
                     Package("Microsoft.Testing.Extensions.TrxReport.Abstractions"),
@@ -192,6 +193,7 @@ public static class FrameworksBenchmark
                             """    <Analyzer Include="../lib/VerificationGlue.Generator.dll" />""",
                             """    <Analyzer Include="../lib/VerificationGlue.Mocks.Generator.dll" />""",
                             """    <Analyzer Include="../lib/VerificationGlue.Tests.Generator.dll" />""",
+                            """    <Analyzer Include="../lib/VerificationGlue.Data.Generator.dll" />""",
                         }
                         : [],
                 ]),
@@ -318,7 +320,7 @@ public sealed class FrameworksReport
         text.Append("## Cold-build comparison of test frameworks\n\n");
         text.Append(CultureInfo.InvariantCulture, $"{Tests:N0} tests in {Classes:N0} classes and {Assemblies} assemblies, built as a plain class library, as xunit v3, NUnit and MSTest test projects, and as a VerificationGlue.Tests project. ");
         text.Append("The plain library has no test framework, and its test methods have no attribute. ");
-        text.Append("The VerificationGlue build uses `[VerifyTest]` and runs the VerificationGlue, VerificationGlue.Mocks and VerificationGlue.Tests generators, as the VerificationGlue.Tests package does. ");
+        text.Append("The VerificationGlue build uses `[VerifyTest]` and runs the VerificationGlue, VerificationGlue.Mocks, VerificationGlue.Tests and VerificationGlue.Data generators, as the VerificationGlue.Tests package does. ");
         text.Append("The build with the generators off runs none of them. ");
         text.Append(CultureInfo.InvariantCulture, $"Empty bodies hold nothing. Checks bodies hold {ChecksPerTest} checks of the same conditions, written as `if (...) throw` in the plain library, `Assert.*` in xunit v3 and MSTest, `Assert.That` in NUnit, and fluent checks in VerificationGlue. ");
         text.Append(CultureInfo.InvariantCulture, $"Each build is a cold rebuild with build servers off, run {Runs.Count(run => run.Shape == BodyShape.Empty && run.Framework == Framework.Plain)} times per build in rotating order. ");

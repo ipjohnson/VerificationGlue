@@ -163,14 +163,18 @@ public class GenerateScopeSpecs
     [VerifyTest]
     public void With_no_scope_the_current_seed_is_the_same_on_each_call_and_thread()
     {
-        var seed = Generate.CurrentSeed;
-        var onThread = 0L;
-        var thread = new Thread(() => onThread = Generate.CurrentSeed);
+        // VerificationGlue.Tests opens a scope for each test, and a thread started with UnsafeStart does not see it.
+        var (first, second) = (0L, 0L);
+        var thread = new Thread(() => (first, second) = (Generate.CurrentSeed, Generate.CurrentSeed));
         thread.UnsafeStart();
         thread.Join();
+        var onThread = 0L;
+        var other = new Thread(() => onThread = Generate.CurrentSeed);
+        other.UnsafeStart();
+        other.Join();
 
-        Assert.Equal(seed, Generate.CurrentSeed);
-        Assert.Equal(seed, onThread);
+        Assert.Equal(first, second);
+        Assert.Equal(first, onThread);
     }
 
     private static async Task OpenScopeAsync(long seed)

@@ -179,8 +179,9 @@ public static class RegistrationBenchmark
     }
 
     /// <summary>
-    /// The project of one build. It references VerificationGlue.Tests, VerificationGlue and VerificationGlue.Mocks,
-    /// imports their props and targets, and runs the VerificationGlue and VerificationGlue.Mocks generators, as a
+    /// The project of one build. It references VerificationGlue.Tests, VerificationGlue, VerificationGlue.Mocks and
+    /// VerificationGlue.Data, imports their props and targets, and runs the VerificationGlue, VerificationGlue.Mocks
+    /// and VerificationGlue.Data generators, as a
     /// project that references the VerificationGlue.Tests package does. Only <see cref="Registration.Off"/> leaves
     /// out the registration generator.
     /// </summary>
@@ -203,11 +204,13 @@ public static class RegistrationBenchmark
                 <Reference Include="VerificationGlue" HintPath="../../lib/VerificationGlue.dll" />
                 <Reference Include="VerificationGlue.Mocks" HintPath="../../lib/VerificationGlue.Mocks.dll" />
                 <Reference Include="VerificationGlue.Tests" HintPath="../../lib/VerificationGlue.Tests.dll" />
+                <Reference Include="VerificationGlue.Data" HintPath="../../lib/VerificationGlue.Data.dll" />
             {Package("Microsoft.Testing.Platform")}
             {Package("Microsoft.Testing.Platform.MSBuild")}
             {Package("Microsoft.Testing.Extensions.TrxReport.Abstractions")}
                 <Analyzer Include="../../lib/VerificationGlue.Generator.dll" />
                 <Analyzer Include="../../lib/VerificationGlue.Mocks.Generator.dll" />
+                <Analyzer Include="../../lib/VerificationGlue.Data.Generator.dll" />
             {generator}  </ItemGroup>
               <Import Project="../../lib/VerificationGlue.targets" />
               <Import Project="../../lib/VerificationGlue.Mocks.targets" />
@@ -464,7 +467,7 @@ public sealed class RegistrationReport
         var text = new StringBuilder();
         text.Append("## Cold-build benchmark of test registration\n\n");
         text.Append(CultureInfo.InvariantCulture, $"{Tests:N0} tests and {Calls:N0} calls in {Classes:N0} classes and {Assemblies} assemblies, the tests of the default run with `[VerifyTest]` from VerificationGlue.Tests in place of the stand-in. ");
-        text.Append("Each project references VerificationGlue.Tests, VerificationGlue and VerificationGlue.Mocks, imports their props and targets, and runs the VerificationGlue and VerificationGlue.Mocks generators. ");
+        text.Append("Each project references VerificationGlue.Tests, VerificationGlue, VerificationGlue.Mocks and VerificationGlue.Data, imports their props and targets, and runs the VerificationGlue, VerificationGlue.Mocks and VerificationGlue.Data generators. ");
         text.Append("Registration off runs no registration generator. Compact runs it. ");
         text.Append(CultureInfo.InvariantCulture, $"Each build is a cold rebuild with build servers off, run {Builds.Count(build => build.Registration == Registration.Off)} times per build in rotating order. ");
         text.Append("CPU seconds are the user CPU time of the build and every process it waited for. ");

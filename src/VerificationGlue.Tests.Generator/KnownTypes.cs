@@ -77,6 +77,9 @@ internal static class KnownTypes
     public static readonly ITypeDefinition TestLease = TypeDefinition.Get("VerificationGlue.Tests", "TestLease");
     public static readonly ITypeDefinition TestContainerBinding = TypeDefinition.Get("VerificationGlue.Tests", "TestContainerBinding");
     public static readonly ITypeDefinition TestRuntime = TypeDefinition.Get("VerificationGlue.Tests", "TestRuntime");
+
+    /// <summary>The metadata name of <c>[Generate]</c>, whose parameters the runner supplies from their generated plans.</summary>
+    public const string GenerateAttribute = "VerificationGlue.Data.GenerateAttribute";
     public static readonly ITypeDefinition TestDataSources = TypeDefinition.Get("VerificationGlue.Tests", "TestDataSources");
     public static readonly ITypeDefinition Attribute = TypeDefinition.Get("System", "Attribute");
     public static readonly ITypeDefinition ModuleInitializerAttribute = TypeDefinition.Get("System.Runtime.CompilerServices", "ModuleInitializerAttribute");

@@ -455,6 +455,7 @@ internal sealed class TestRunner
             await NotifyCreatedAsync(scope);
             AddOverrides(context);
             scope.CloseOverrides();
+            using var data = GeneratedData.Begin(context);
             token.ThrowIfCancellationRequested();
             var container = await BuildContainerAsync(context, classScope, run.Limit);
             if (container is not null && !run.Accept(container))

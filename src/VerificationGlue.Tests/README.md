@@ -6,7 +6,7 @@ A test framework on Microsoft.Testing.Platform (MTP). A method marked `[VerifyTe
 
 ## Install
 
-Reference the package. It brings `VerificationGlue` and `VerificationGlue.Mocks` at the same version, and makes the project a test application.
+Reference the package. It brings `VerificationGlue`, `VerificationGlue.Mocks` and `VerificationGlue.Data` at the same version, and makes the project a test application.
 
 <!-- snippet: reference-verificationglue-tests -->
 <a id='snippet-reference-verificationglue-tests'></a>

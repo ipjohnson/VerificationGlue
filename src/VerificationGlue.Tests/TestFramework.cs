@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -259,6 +260,12 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         if (_history is not null && _ran && await _history.Save(_start, _filtered, _flaky.Process) is { } historyWarning)
         {
             await DisplayAsync(historyWarning);
+        }
+
+        if (_child is null && TestRun.DataGenerated && _outputDevice is not null)
+        {
+            var seed = TestRun.Seed.ToString(CultureInfo.InvariantCulture);
+            await _outputDevice.DisplayAsync(this, new TextOutputDeviceData($"Generated data used the run seed {seed}. Run with --vg-seed {seed} to get the same values."), CancellationToken.None);
         }
 
         if (_agent is not null && _ran && _outputDevice is not null)

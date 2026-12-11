@@ -4,9 +4,14 @@
 *REMOVED*VerificationGlue.Tests.TestParameter.TestParameter(string! name, System.Type! type, string! typeName, int position, bool isConstructorParameter, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createAttributes, System.Func<object!>? createMock, object? serviceKey, bool hasDefaultValue, object? defaultValue, System.Func<VerificationGlue.Tests.TestContext!, VerificationGlue.Tests.TestParameter!, object!>? construct, System.Type? fakeService, System.Func<object!>? createFake) -> void
 *REMOVED*static VerificationGlue.Tests.TestRegistry.Add(VerificationGlue.Tests.TestDescriptor! test) -> void
 *REMOVED*VerificationGlue.Tests.TestDescriptor.TestDescriptor(string! uid, System.Func<VerificationGlue.Tests.TestNameContext, string!>! formatName, object?[]! arguments, System.Type! testClass, string! namespace, string! typeName, string! methodName, string! returnTypeName, string! filePath, int line, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createClassAttributes, System.Func<System.Collections.Generic.IReadOnlyList<System.Attribute!>!>! createMethodAttributes, VerificationGlue.Tests.TestParameter![]! constructorParameters, VerificationGlue.Tests.TestParameter![]! parameters, System.Func<VerificationGlue.Tests.TestContext!, object!>? createInstance, System.Func<VerificationGlue.Tests.TestContext!, object?, System.Threading.Tasks.ValueTask>! invoke, string! scheduleGroup = "default", int maxParallel = 0, string![]? runAfter = null, string![]? resources = null, System.Func<VerificationGlue.Tests.TestDescriptor!, System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ITestDataSource!>!>? createDataSources = null, System.Collections.Generic.KeyValuePair<string!, string!>[]? traits = null, System.Func<System.Reflection.MethodInfo!>? method = null, VerificationGlue.Tests.TestContainerBinding? container = null, bool takesNoContainer = false, bool exclusive = false, VerificationGlue.Tests.TestSkipCondition![]? skipConditions = null, bool isExplicit = false, int timeLimit = 0, string? timeLimitSource = null, int retry = 0, int retryDelay = 0, int repeat = 0, VerificationGlue.Tests.TestLease![]? leases = null, string? displayName = null, object?[]? classArguments = null, string? classData = null, string? classDisplayName = null, string![]? methodTypeArguments = null, System.Action<object?, VerificationGlue.Tests.TestClassState!>? writeState = null, bool ownProcess = false) -> void
+static VerificationGlue.Tests.TestRun.Seed.get -> long
+static VerificationGlue.Tests.TestRuntime.Generate<T>(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, string! key) -> object?
 VerificationGlue.Tests.AllowNoChecksAttribute
 VerificationGlue.Tests.AllowNoChecksAttribute.Allow.get -> bool
 VerificationGlue.Tests.AllowNoChecksAttribute.AllowNoChecksAttribute(bool allow = true) -> void
+VerificationGlue.Tests.SeedAttribute
+VerificationGlue.Tests.SeedAttribute.Seed.get -> long
+VerificationGlue.Tests.SeedAttribute.SeedAttribute(long seed) -> void
 VerificationGlue.Tests.SoftChecksAttribute
 VerificationGlue.Tests.SoftChecksAttribute.Enabled.get -> bool
 VerificationGlue.Tests.SoftChecksAttribute.SoftChecksAttribute(bool enabled = true) -> void
@@ -51,9 +56,11 @@ VerificationGlue.Tests.TestMethodInfo.Rows.get -> System.Collections.Generic.IRe
 VerificationGlue.Tests.TestMethodInfo.Settings.get -> VerificationGlue.Tests.TestSettings!
 VerificationGlue.Tests.TestMethodInfo.TestMethodInfo(string! name, string! id, VerificationGlue.Tests.TestReturn returns, int line, VerificationGlue.Tests.TestParameterInfo![]! parameters, VerificationGlue.Tests.TestSettings! settings, VerificationGlue.Tests.TestRowInfo![]? rows = null, string![]? typeArguments = null, bool hasAttributes = false, bool hasDataSources = false, bool isStatic = false, string? returnTypeName = null, string? filePath = null) -> void
 VerificationGlue.Tests.TestMethodInfo.TypeArguments.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.TestParameter.IsGenerated.get -> bool
 VerificationGlue.Tests.TestParameterFlags
 VerificationGlue.Tests.TestParameterFlags.Construct = 4 -> VerificationGlue.Tests.TestParameterFlags
 VerificationGlue.Tests.TestParameterFlags.Fake = 2 -> VerificationGlue.Tests.TestParameterFlags
+VerificationGlue.Tests.TestParameterFlags.Generate = 16 -> VerificationGlue.Tests.TestParameterFlags
 VerificationGlue.Tests.TestParameterFlags.HasDefaultValue = 8 -> VerificationGlue.Tests.TestParameterFlags
 VerificationGlue.Tests.TestParameterFlags.Mock = 1 -> VerificationGlue.Tests.TestParameterFlags
 VerificationGlue.Tests.TestParameterFlags.None = 0 -> VerificationGlue.Tests.TestParameterFlags
@@ -107,6 +114,7 @@ virtual VerificationGlue.Tests.TestClassHooks.CreateFake(int method, int positio
 virtual VerificationGlue.Tests.TestClassHooks.CreateMock(int method, int position) -> object!
 virtual VerificationGlue.Tests.TestClassHooks.DataSources(int method, VerificationGlue.Tests.TestDescriptor! test) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.ITestDataSource!>!
 virtual VerificationGlue.Tests.TestClassHooks.FormatName(int method, VerificationGlue.Tests.TestNameContext context) -> string!
+virtual VerificationGlue.Tests.TestClassHooks.Generate(int method, int position, VerificationGlue.Tests.TestContext! context) -> object?
 virtual VerificationGlue.Tests.TestClassHooks.Method(int method) -> System.Reflection.MethodInfo?
 virtual VerificationGlue.Tests.TestClassHooks.MethodAttributes(int method) -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
 virtual VerificationGlue.Tests.TestClassHooks.ParameterAttributes(int method, int position) -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!

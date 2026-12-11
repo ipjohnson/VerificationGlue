@@ -20,6 +20,8 @@ internal sealed record NamedArgumentModel(string Name, string Value);
 /// <see cref="Scope"/> is set when the type names a type the compilation cannot resolve, which
 /// <see cref="Type"/> then holds as written in source. <see cref="Construct"/> is set when the runner
 /// can construct the parameter's class. <see cref="Fake"/> is set for a <c>[Fake&lt;TService&gt;]</c> parameter.
+/// <see cref="GenerateKey"/> is set for a <c>[Generate]</c> parameter: the key that the VerificationGlue.Data generator
+/// registers its plan under, the documentation ID of its method, <c>#</c> and its name.
 /// </summary>
 internal sealed record ParameterModel(
     string Name,
@@ -31,7 +33,8 @@ internal sealed record ParameterModel(
     EquatableArray<AttributeModel> Attributes,
     ScopeModel? Scope = null,
     ConstructModel? Construct = null,
-    FakeModel? Fake = null);
+    FakeModel? Fake = null,
+    string? GenerateKey = null);
 
 /// <summary>
 /// The <c>TService</c> of a <c>[Fake&lt;TService&gt;]</c> parameter, written for <c>typeof</c>, and the VGT0016

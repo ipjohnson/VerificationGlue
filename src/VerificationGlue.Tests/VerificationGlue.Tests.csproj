@@ -14,6 +14,7 @@
     <ProjectReference Include="../VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" PackAsAnalyzer="true" />
     <ProjectReference Include="../VerificationGlue/VerificationGlue.csproj" PrivateAssets="none" />
     <ProjectReference Include="../VerificationGlue.Mocks/VerificationGlue.Mocks.csproj" PrivateAssets="none" />
+    <ProjectReference Include="../VerificationGlue.Data/VerificationGlue.Data.csproj" PrivateAssets="none" />
     <PackageReference Include="Microsoft.Testing.Platform" />
     <PackageReference Include="Microsoft.Testing.Platform.MSBuild" />
     <PackageReference Include="Microsoft.Testing.Extensions.TrxReport.Abstractions" />

@@ -22,6 +22,9 @@ public enum TestParameterFlags
 
     /// <summary>The parameter has a default value.</summary>
     HasDefaultValue = 8,
+
+    /// <summary>A <c>[Generate]</c> parameter. <see cref="TestClassHooks.Generate"/> makes its value from its generated plan.</summary>
+    Generate = 16,
 }
 
 /// <summary>A parameter of a test method or of its class's constructor, as compact registration writes it.</summary>
@@ -95,6 +98,7 @@ public sealed class TestParameterInfo
             DefaultValue,
             (Flags & TestParameterFlags.Construct) != 0 ? (context, _) => hooks.Construct(method, position, context) : null,
             fake ? FakeService : null,
-            fake ? () => hooks.CreateFake(method, position) : null);
+            fake ? () => hooks.CreateFake(method, position) : null,
+            (Flags & TestParameterFlags.Generate) != 0 ? (context, _) => hooks.Generate(method, position, context) : null);
     }
 }

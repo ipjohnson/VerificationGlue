@@ -36,6 +36,7 @@ public static class TestApplicationBuilderExtensions
         builder.CommandLine.AddProvider(() => new ChildProcessOption());
         builder.CommandLine.AddProvider(() => new ShowFailureOption());
         builder.CommandLine.AddProvider(() => new RunParameterOption());
+        builder.CommandLine.AddProvider(() => new SeedOption());
         builder.CommandLine.AddProvider(() => new FailOnFlakyOption());
         builder.CommandLine.AddProvider(() => new HistoryOption());
         builder.CommandLine.AddProvider(() => new QuarantineOption());
@@ -44,6 +45,7 @@ public static class TestApplicationBuilderExtensions
             (_, services) =>
             {
                 TestRun.Parameters = RunParameterOption.Read(services.GetCommandLineOptions());
+                TestRun.Seed = SeedOption.Read(services.GetCommandLineOptions());
                 return new TestFramework(
                     trx,
                     services.GetConfiguration().GetTestResultDirectory(),

@@ -182,6 +182,7 @@ public class RunnerSpecs
         .. FailureFileSpecs.Explicit,
         .. OwnProcessSpecs.Explicit,
         .. RunParameterSpecs.Explicit,
+        .. SeedSpecs.Explicit,
         .. CaptureValueSpecs.Explicit,
         .. NoCheckSpecs.Explicit,
         .. SoftChecksSpecs.Explicit,

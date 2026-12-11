@@ -182,6 +182,7 @@ expect_dependency() {
 }
 expect_dependency VerificationGlue.Tests VerificationGlue "\[$version\]"
 expect_dependency VerificationGlue.Tests VerificationGlue.Mocks "\[$version\]"
+expect_dependency VerificationGlue.Tests VerificationGlue.Data "\[$version\]"
 expect_dependency VerificationGlue.Tests.AspNetCore VerificationGlue.Tests "\[$version\]"
 unzip -p "$feed/VerificationGlue.Tests.AspNetCore.$version.nupkg" VerificationGlue.Tests.AspNetCore.nuspec \
   | grep '<frameworkReference name="Microsoft.AspNetCore.App"' > /dev/null \

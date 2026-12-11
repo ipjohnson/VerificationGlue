@@ -28,6 +28,7 @@ public sealed class TestParameter
     /// </param>
     /// <param name="fakeService">The <c>TService</c> of <c>[Fake&lt;TService&gt;]</c>, or null.</param>
     /// <param name="createFake">Calls the parameterless constructor of the parameter's class for a <c>[Fake&lt;TService&gt;]</c> parameter, or is null.</param>
+    /// <param name="generate">Makes the value of a <c>[Generate]</c> parameter from its generated plan, or is null.</param>
     internal TestParameter(
         string name,
         Type type,
@@ -41,7 +42,8 @@ public sealed class TestParameter
         object? defaultValue,
         Func<TestContext, TestParameter, object>? construct = null,
         Type? fakeService = null,
-        Func<object>? createFake = null)
+        Func<object>? createFake = null,
+        Func<TestContext, TestParameter, object?>? generate = null)
     {
         Name = name;
         Type = type;
@@ -56,6 +58,7 @@ public sealed class TestParameter
         Construct = construct;
         FakeService = createFake is null ? null : fakeService;
         CreateFake = fakeService is null ? null : createFake;
+        Generate = generate;
     }
 
     /// <summary>The parameter name.</summary>
@@ -78,6 +81,12 @@ public sealed class TestParameter
 
     /// <summary>True for a <c>[Fake&lt;TService&gt;]</c> parameter.</summary>
     public bool IsFake => CreateFake is not null;
+
+    /// <summary>
+    /// True for a <c>[Generate]</c> parameter, whose value the runner makes from the plan that the VerificationGlue.Data
+    /// generator wrote for it.
+    /// </summary>
+    public bool IsGenerated => Generate is not null;
 
     /// <summary>The service type that a <c>[Fake&lt;TService&gt;]</c> parameter stands for, or null.</summary>
     public Type? FakeService { get; }
@@ -108,4 +117,6 @@ public sealed class TestParameter
     internal Func<object>? CreateFake { get; }
 
     internal Func<TestContext, TestParameter, object>? Construct { get; }
+
+    internal Func<TestContext, TestParameter, object?>? Generate { get; }
 }
