@@ -315,6 +315,34 @@ The test runs once for each of the 11 rules, such as `Rejects_each_broken_rule(i
 
 `EachInvalid` leaves out a rule that construction cannot reach: a rule that a guard clause of the type checks, because the constructor would throw, and a key or a unique index, which needs a value made before. `EachInvalid<T>(inferred: true)` adds a row for each rule the generator inferred.
 
+### Take the rows from the parameter
+
+`[InvalidData]` gives the same rows without a static member. The first parameter is `InvalidCase<T>` or `T`, and the rows are the rules of `T`. A `T` parameter gets the case's value:
+
+<!-- snippet: invalid-data -->
+<a id='snippet-invalid-data'></a>
+```cs
+[VerifyTest, InvalidData(MaxRows = 20)]
+public async Task Rejects_each_broken_rule_of_the_request(CreateOrder order, HttpClient client)
+{
+    var response = await client.PostAsJsonAsync("/orders", order);
+
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+}
+```
+<sup><a href='/samples/TestsRequestRules/CreateOrderTests.cs#L27-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-invalid-data' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Each row's test ID ends with `#key("Path:Rule")`, as with `[RowSource]`, and its name shows the key, such as `Rejects_each_broken_rule_of_the_request(order: Lines[0].Quantity:Range)`. Take `InvalidCase<CreateOrder>` in place of `CreateOrder` to read the case's `Path`, `Rule` and `Key` in the test. Any other first parameter fails the build with [VGT0022](../diagnostics/VGT0022.md). `Inferred = true` adds the inferred rules.
+
+`MaxRows` caps the rows that run. The rows run breadth first: the first rule of each member in plan order, then the second rule of each member, and so on. So `MaxRows = 3` on `CreateOrder` runs `Customer:Required`, `Lines:MinLength` and `Note:StringLength`. Each rule past the cap is reported as a skipped row, with its key and a reason that names `MaxRows`. The rows that run never depend on `--vg-seed`, so a rerun and a retry run the same rows.
+
+A test with no `MaxRows` runs 50 rows. Set another default for the assembly with `InvalidDataDefaults`:
+
+```csharp
+[assembly: InvalidDataDefaults(MaxRows = 100)]
+```
+
 ## Rerun with the same values
 
 Run the `rerun` line from the record. It gives the same values on any machine, because the test's seed is the hash of the run seed and the test's ID. A test gets the same values alone, filtered, in parallel or in another order, and every `[Retry]` attempt of it gets the same values.

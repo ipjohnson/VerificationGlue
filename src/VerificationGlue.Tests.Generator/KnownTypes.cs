@@ -28,6 +28,8 @@ internal static class KnownTypes
     public const string ValuesAttribute = "VerificationGlue.Tests.ValuesAttribute";
     public const string RowSourceAttribute = "VerificationGlue.Tests.RowSourceAttribute";
     public const string ITestDataSource = "VerificationGlue.Tests.ITestDataSource";
+    public const string InvalidDataAttribute = "VerificationGlue.Tests.InvalidDataAttribute";
+    public const string InvalidDataDefaultsAttribute = "VerificationGlue.Tests.InvalidDataDefaultsAttribute";
     public const string NameFormatterAttribute = "VerificationGlue.Tests.NameFormatterAttribute";
     public const string DefaultNameFormatter = "global::VerificationGlue.Tests.DefaultNameFormatter";
     public const string SkipAttribute = "VerificationGlue.Tests.SkipAttribute";

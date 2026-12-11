@@ -24,6 +24,16 @@ public partial class CreateOrderTests
     }
     #endregion
 
+    #region invalid-data
+    [VerifyTest, InvalidData(MaxRows = 20)]
+    public async Task Rejects_each_broken_rule_of_the_request(CreateOrder order, HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/orders", order);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+    #endregion
+
     [VerifyTest]
     public async Task Accepts_a_valid_order([Generate] CreateOrder order, HttpClient client)
     {

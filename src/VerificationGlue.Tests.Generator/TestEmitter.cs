@@ -169,7 +169,8 @@ internal static partial class TestEmitter
 
     /// <summary>
     /// <c>TestDataSources.With(test, ...)</c>, which creates the method's data sources: a typed reader for each
-    /// <c>[RowSource]</c> member, then the method's attributes that implement <c>ITestDataSource</c>.
+    /// <c>[RowSource]</c> member, the cases of <c>[InvalidData]</c> from a typed <c>Generate.EachInvalid&lt;T&gt;</c>
+    /// call, then the method's attributes that implement <c>ITestDataSource</c>.
     /// </summary>
     private static Ex DataSourcesCall(TestMethodModel method)
     {
@@ -178,7 +179,19 @@ internal static partial class TestEmitter
                 Ex.Str(source.Name),
                 Lambda(Code(source.Read)),
                 Code(source.Values),
-                Ex.Bool(source.DeterministicReplay)));
+                Ex.Bool(source.DeterministicReplay))).ToList();
+        if (method.InvalidData is { } invalid)
+        {
+            members.Add(Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".Invalid<", invalid.Type, ">").Invoke(
+                Ex.Str(invalid.Name),
+                Lambda(Ex.RawAt(ExPrecedence.Primary, "global::VerificationGlue.Data.Generate.EachInvalid<", invalid.Type, ">").Invoke(
+                    Ex.Bool(invalid.Inferred),
+                    Ex.Str(invalid.FilePath),
+                    Ex.Int(invalid.Line))),
+                Ex.Int(invalid.MaxRows),
+                Ex.Bool(invalid.AsValue)));
+        }
+
         return Ex.RawAt(ExPrecedence.Primary, KnownTypes.TestDataSources, ".With", new ArgumentLines([Ex.Id("test")], members.ToArray()));
     }
 

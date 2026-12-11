@@ -55,6 +55,15 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0005.md");
 
+    public static readonly DiagnosticDescriptor InvalidDataMismatch = new(
+        id: "VGT0022",
+        title: "An [InvalidData] test cannot take the cases of its first parameter",
+        messageFormat: "The [InvalidData] on '{0}' {1}, so its rows are not registered",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0022.md");
+
     public static readonly DiagnosticDescriptor AttributeNotMaterialized = new(
         id: "VGT0006",
         title: "An attribute is not passed to extension points",

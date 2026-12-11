@@ -987,6 +987,44 @@ public class PlanGeneratorSpecs
         Assert.Empty(harness.OutputCompilationDiagnostics());
     }
 
+    [VerifyTest]
+    public void The_first_parameter_of_an_InvalidData_test_gets_a_plan()
+    {
+        var (harness, run) = Run("""
+            namespace VerificationGlue.Tests
+            {
+                [AttributeUsage(AttributeTargets.Method)]
+                public sealed class InvalidDataAttribute : Attribute { }
+            }
+
+            namespace Shop
+            {
+                public sealed class Ticket { [Range(1, 9)] public int Seats { get; set; } }
+
+                public sealed class Pass { [Required] public string? Holder { get; set; } }
+
+                public sealed class Unused { [Range(1, 9)] public int Seats { get; set; } }
+
+                public class TicketTests
+                {
+                    [VerificationGlue.Tests.InvalidData]
+                    public void Rejects(InvalidCase<Ticket> invalid) { }
+
+                    [VerificationGlue.Tests.InvalidData]
+                    public void Refuses(Pass pass) { }
+
+                    public void Ignores(Unused unused) { }
+                }
+            }
+            """);
+
+        var plans = Plans(run);
+        Assert.Contains("GeneratePlan<global::Shop.Ticket>", plans, StringComparison.Ordinal);
+        Assert.Contains("GeneratePlan<global::Shop.Pass>", plans, StringComparison.Ordinal);
+        Assert.DoesNotContain("Shop.Unused", plans, StringComparison.Ordinal);
+        Assert.Empty(harness.OutputCompilationDiagnostics());
+    }
+
     private static string Plans(GeneratorDriverRunResult run) =>
         run.Results.Single().GeneratedSources.Single().SourceText.ToString();
 

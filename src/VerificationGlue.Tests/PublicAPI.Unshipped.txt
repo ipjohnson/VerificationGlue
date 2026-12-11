@@ -120,3 +120,14 @@ virtual VerificationGlue.Tests.TestClassHooks.MethodAttributes(int method) -> Sy
 virtual VerificationGlue.Tests.TestClassHooks.ParameterAttributes(int method, int position) -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
 virtual VerificationGlue.Tests.TestClassHooks.RowValues(int method, int row) -> object?[]!
 virtual VerificationGlue.Tests.TestClassHooks.WriteState(object? instance, VerificationGlue.Tests.TestClassState! state) -> void
+static VerificationGlue.Tests.TestDataSources.Invalid<T>(string! name, System.Func<System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.InvalidCase<T>!>!>! cases, int maxRows, bool asValue) -> VerificationGlue.Tests.ITestDataSource!
+VerificationGlue.Tests.InvalidDataAttribute
+VerificationGlue.Tests.InvalidDataAttribute.Inferred.get -> bool
+VerificationGlue.Tests.InvalidDataAttribute.Inferred.set -> void
+VerificationGlue.Tests.InvalidDataAttribute.InvalidDataAttribute() -> void
+VerificationGlue.Tests.InvalidDataAttribute.MaxRows.get -> int
+VerificationGlue.Tests.InvalidDataAttribute.MaxRows.set -> void
+VerificationGlue.Tests.InvalidDataDefaultsAttribute
+VerificationGlue.Tests.InvalidDataDefaultsAttribute.InvalidDataDefaultsAttribute() -> void
+VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.get -> int
+VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.set -> void
