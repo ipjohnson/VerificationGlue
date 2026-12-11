@@ -19,7 +19,7 @@ internal static class GeneratorHarness
         "TestScope.cs", "TestContainer.cs", "ContainerAttribute.cs", "ExtensionPoints.cs", "TestRunner.cs", "GeneratedData.cs", "TestOutput.cs",
         "RowAttribute.cs", "ValuesAttribute.cs", "NameFormatter.cs", "DataSource.cs", "TraitAttribute.cs", "ExplicitAttribute.cs", "CultureAttribute.cs", "Skip.cs", "SkipWhenAttribute.cs", "SkipConditions.cs",
         "TimeLimitAttribute.cs", "TimeLimit.cs", "RetryAttribute.cs", "RepeatAttribute.cs", "AttemptResults.cs", "FakeAttribute.cs",
-        "Fixtures.cs", "Pools.cs", "FailureRecord.cs", "FailureRecord.State.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "RecordForm.cs", "RecordNode.cs", "RecordText.cs", "HttpExchange.cs",
+        "Fixtures.cs", "Pools.cs", "FailureRecord.cs", "FailureRecord.State.cs", "FailureRecord.Data.cs", "FailureFrames.cs", "RecordPaths.cs", "RecordValues.cs", "RecordForm.cs", "RecordNode.cs", "RecordText.cs", "HttpExchange.cs",
         "Tracker.cs", "TrackSyntax.cs", "ValueChange.cs", "TestClassState.cs", "OwnProcessAttribute.cs", "OwnProcessMiddleware.cs", "EnvVarAttribute.cs", "RunParameters.cs", "ChildProcess.cs",
         "AllowNoChecksAttribute.cs", "NoChecks.cs", "FlakyTests.cs", "SoftChecksAttribute.cs",
     ];

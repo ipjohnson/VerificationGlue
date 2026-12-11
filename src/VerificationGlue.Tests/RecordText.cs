@@ -9,8 +9,8 @@ namespace VerificationGlue.Tests;
 
 /// <summary>
 /// Writes a failure record's model as the text the console shows: the labels <c>FAILED</c>, <c>check</c>,
-/// <c>message</c> or <c>error</c>, <c>history</c>, <c>tracked</c>, <c>class</c>, <c>params</c>, <c>mocks</c>,
-/// <c>fakes</c>, <c>http</c>, <c>cut</c>, <c>rerun</c> and <c>hint</c>, in that order. A long value moves to
+/// <c>message</c> or <c>error</c>, <c>history</c>, <c>tracked</c>, <c>class</c>, <c>params</c>, <c>generated</c>,
+/// <c>mocks</c>, <c>fakes</c>, <c>http</c>, <c>cut</c>, <c>data</c>, <c>rerun</c> and <c>hint</c>, in that order. A long value moves to
 /// indented lines below its label.
 /// </summary>
 internal static class RecordText
@@ -21,7 +21,7 @@ internal static class RecordText
     private const string Indent = "            ";
     private const string CallIndent = "              ";
 
-    private static readonly List<string> SectionOrder = ["check", "error", "state", "history", "tracked", "class", "params", "mocks", "fakes", "http"];
+    private static readonly List<string> SectionOrder = ["check", "error", "state", "history", "tracked", "class", "params", "generated", "mocks", "fakes", "http"];
 
     /// <summary>
     /// The text of <paramref name="record"/>. With a <paramref name="lineLimit"/>, a record that reaches it names
@@ -56,6 +56,7 @@ internal static class RecordText
             Tracked(record["tracked"]),
             Class(record["class"]),
             Parameters(record["params"]),
+            Generated(record["generated"]),
             Mocks(record["mocks"]),
             Fakes(record["fakes"]),
             Http(record["http"]),
@@ -70,9 +71,9 @@ internal static class RecordText
                 continue;
             }
 
-            // The cut line, rerun and hint always follow. A section that reaches the limit keeps the
+            // The cut line, data, rerun and hint always follow. A section that reaches the limit keeps the
             // lines that fit and is named in the cut line with the sections after it.
-            var room = (lineLimit ?? int.MaxValue) - 3 - lines.Count;
+            var room = (lineLimit ?? int.MaxValue) - (record["data"] is null ? 3 : 4) - lines.Count;
             if (dropped.Count == 0 && section.Lines.Count <= room)
             {
                 lines.AddRange(section.Lines);
@@ -103,6 +104,12 @@ internal static class RecordText
         if (dropped.Count > 0)
         {
             lines.Add(Label("cut") + string.Join(", ", dropped));
+        }
+
+        if (record["data"] is { } data)
+        {
+            var source = data.IsTrue("fixed") ? "[Seed]" : "run seed " + Number(data.NumberOf("runSeed") ?? 0);
+            lines.Add(Label("data") + "seed " + Number(data.NumberOf("seed") ?? 0) + " from " + source + ", " + data.StringOf("culture") + ", VerificationGlue.Data " + data.StringOf("version"));
         }
 
         var rerun = record.StringOf("rerun") ?? "";
@@ -313,6 +320,12 @@ internal static class RecordText
         {
             var label = section.Lines.Count == 0 ? "params" : "";
             var name = parameter.StringOf("name");
+            if (parameter.IsTrue("generated"))
+            {
+                AddGenerated(section.Lines, label, name + " (generated) = ", parameter);
+                continue;
+            }
+
             var text =
                 parameter.StringOf("mock") is { } mock ? "mock of " + mock
                 : parameter.StringOf("fake") is { } fake ? "fake of " + fake
@@ -330,6 +343,35 @@ internal static class RecordText
         }
 
         return section;
+    }
+
+    /// <summary>The <c>generated</c> section: each value of a <c>Generate</c> call, after its call and the name and line of its file.</summary>
+    private static Section Generated(RecordNode? generated)
+    {
+        var section = new Section("generated");
+        var (items, cut) = Split(generated);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var entry = items[i];
+            var at = entry.StringOf("file") is { } file ? " at " + System.IO.Path.GetFileName(file) + ":" + Number(entry.NumberOf("line") ?? 0) : "";
+            var now = entry.IsTrue("filled") ? ", as it is now" : "";
+            AddGenerated(section.Lines, i == 0 ? "generated" : "", entry.StringOf("call") + at + now + " = ", entry);
+        }
+
+        AddCut(section, cut, "generated value", "generated values");
+        return section;
+    }
+
+    /// <summary>Adds a generated value, or why its replay failed.</summary>
+    private static void AddGenerated(List<string> lines, string label, string prefix, RecordNode entry)
+    {
+        if (entry.StringOf("notReplayed") is { } reason)
+        {
+            lines.Add(Label(label) + prefix + "not replayed: " + reason);
+            return;
+        }
+
+        AddValue(lines, label, prefix, entry["value"]);
     }
 
     /// <summary>The <c>mocks</c> section: each member each mock received calls on, and each call.</summary>

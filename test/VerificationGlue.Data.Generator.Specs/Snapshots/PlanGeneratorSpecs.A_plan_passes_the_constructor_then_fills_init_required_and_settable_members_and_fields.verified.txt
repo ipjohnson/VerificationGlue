@@ -38,8 +38,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Customer_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), isRequired: true);
-        private static readonly GenerateMember Member_Email = new("Email", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), isNullable: true);
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), isRequired: true, pattern: "full-name", reason: "token \"name\", declaring type \"Customer\" is a person, Person shape (Name, Email)");
+        private static readonly GenerateMember Member_Email = new("Email", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), isNullable: true, pattern: "email", reason: "token \"email\", Person shape (Name, Email), from the names");
 
         public override global::Shop.Customer Create(GenerateContext context)
         {
@@ -73,15 +73,15 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Order_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_customer = new("customer", typeof(global::Shop.Customer), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Order));
-        private static readonly GenerateMember Parameter_number = new("number", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Order));
-        private static readonly GenerateMember Member_Id = new("Id", typeof(global::System.Guid), GenerateMemberKind.Property, typeof(global::Shop.Order), isRequired: true);
-        private static readonly GenerateMember Member_Reference = new("Reference", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Order));
-        private static readonly GenerateMember Member_Coupon = new("Coupon", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true, isRequired: true);
-        private static readonly GenerateMember Member_Total = new("Total", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Order));
-        private static readonly GenerateMember Member_Shipped = new("Shipped", typeof(global::System.DateTime?), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true);
-        private static readonly GenerateMember Member_Note = new("Note", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true);
-        private static readonly GenerateMember Member_Paid = new("Paid", typeof(bool), GenerateMemberKind.Field, typeof(global::Shop.Order));
+        private static readonly GenerateMember Parameter_customer = new("customer", typeof(global::Shop.Customer), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Order), pattern: "plan", reason: "type Shop.Customer");
+        private static readonly GenerateMember Parameter_number = new("number", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Order), pattern: "number", reason: "token \"number\"");
+        private static readonly GenerateMember Member_Id = new("Id", typeof(global::System.Guid), GenerateMemberKind.Property, typeof(global::Shop.Order), isRequired: true, pattern: "id", reason: "token \"id\"");
+        private static readonly GenerateMember Member_Reference = new("Reference", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "reference", reason: "token \"reference\"");
+        private static readonly GenerateMember Member_Coupon = new("Coupon", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true, isRequired: true, pattern: "lorem", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Total = new("Total", typeof(decimal), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "money", reason: "token \"total\"");
+        private static readonly GenerateMember Member_Shipped = new("Shipped", typeof(global::System.DateTime?), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true, pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Note = new("Note", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Order), isNullable: true, pattern: "note", reason: "token \"note\"");
+        private static readonly GenerateMember Member_Paid = new("Paid", typeof(bool), GenerateMemberKind.Field, typeof(global::Shop.Order), pattern: "bool", reason: "type bool");
 
         public override global::Shop.Order Create(GenerateContext context)
         {

@@ -45,8 +45,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Customer_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer));
-        private static readonly GenerateMember Member_Email = new("Email", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer));
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), pattern: "full-name", reason: "token \"name\", declaring type \"Customer\" is a person, Person shape (Name, Email)");
+        private static readonly GenerateMember Member_Email = new("Email", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Customer), pattern: "email", reason: "token \"email\", Person shape (Name, Email), from the names");
 
         public override global::Shop.Customer Create(GenerateContext context)
         {
@@ -72,9 +72,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Order_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Customer = new("Customer", typeof(global::Shop.Customer), GenerateMemberKind.Property, typeof(global::Shop.Order));
-        private static readonly GenerateMember Member_Placed = new("Placed", typeof(global::System.DateTime), GenerateMemberKind.Property, typeof(global::Shop.Order));
-        private static readonly GenerateMember Member_ShipBy = new("ShipBy", typeof(global::System.DateTime), GenerateMemberKind.Property, typeof(global::Shop.Order));
+        private static readonly GenerateMember Member_Customer = new("Customer", typeof(global::Shop.Customer), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "plan", reason: "type Shop.Customer");
+        private static readonly GenerateMember Member_Placed = new("Placed", typeof(global::System.DateTime), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_ShipBy = new("ShipBy", typeof(global::System.DateTime), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Order Create(GenerateContext context)
         {
@@ -98,7 +98,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_Checkout_ctor_buyer_Parameter : GeneratePlan<global::Shop.Customer>
     {
         public static readonly Shop_Checkout_ctor_buyer_Parameter Instance = new();
-        public static readonly GenerateMember Member = new("buyer", typeof(global::Shop.Customer), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() });
+        public static readonly GenerateMember Member = new("buyer", typeof(global::Shop.Customer), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() }, pattern: "plan", reason: "type Shop.Customer");
 
         public override global::Shop.Customer Create(GenerateContext context) => context.Create(Shop_Customer_Plan.Instance);
     }
@@ -107,7 +107,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_OrderTests_Ships_customer_Parameter : GeneratePlan<global::Shop.Customer?>
     {
         public static readonly Shop_OrderTests_Ships_customer_Parameter Instance = new();
-        public static readonly GenerateMember Member = new("customer", typeof(global::Shop.Customer), GenerateMemberKind.Parameter, isNullable: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() { Shared = true, Profile = "boundary" } });
+        public static readonly GenerateMember Member = new("customer", typeof(global::Shop.Customer), GenerateMemberKind.Parameter, isNullable: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() { Shared = true, Profile = "boundary" } }, pattern: "plan", reason: "type Shop.Customer");
 
         public override global::Shop.Customer? Create(GenerateContext context) => Values.IsNull(context) ? default(global::Shop.Customer?) : context.Create(Shop_Customer_Plan.Instance);
     }
@@ -116,7 +116,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_OrderTests_Ships_destination_Parameter : GeneratePlan<string>
     {
         public static readonly Shop_OrderTests_Ships_destination_Parameter Instance = new();
-        public static readonly GenerateMember Member = new("destination", typeof(string), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() { As = "PostalCode" } });
+        public static readonly GenerateMember Member = new("destination", typeof(string), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() { As = "PostalCode" } }, pattern: "postal-code", reason: "attribute [Generate(As = \"PostalCode\")]");
 
         public override string Create(GenerateContext context) => Values.PostalCode(context);
     }
@@ -125,7 +125,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_OrderTests_Ships_email_Parameter : GeneratePlan<string>
     {
         public static readonly Shop_OrderTests_Ships_email_Parameter Instance = new();
-        public static readonly GenerateMember Member = new("email", typeof(string), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() });
+        public static readonly GenerateMember Member = new("email", typeof(string), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() }, pattern: "email", reason: "token \"email\"");
 
         public override string Create(GenerateContext context) => Values.Email(context);
     }
@@ -134,7 +134,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_OrderTests_Ships_history_Parameter : GeneratePlan<global::System.Collections.Generic.List<global::Shop.Order>>
     {
         public static readonly Shop_OrderTests_Ships_history_Parameter Instance = new();
-        public static readonly GenerateMember Member = new("history", typeof(global::System.Collections.Generic.List<global::Shop.Order>), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() });
+        public static readonly GenerateMember Member = new("history", typeof(global::System.Collections.Generic.List<global::Shop.Order>), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() }, pattern: "plan", reason: "each item, type Shop.Order");
         private static readonly GenerateMember Root_Item = new("history", typeof(global::Shop.Order), GenerateMemberKind.Element, typeof(global::System.Collections.Generic.List<global::Shop.Order>));
 
         public override global::System.Collections.Generic.List<global::Shop.Order> Create(GenerateContext context) => Values.List<global::Shop.Order>(context, Root_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
@@ -144,7 +144,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_OrderTests_Ships_order_Parameter : GeneratePlan<global::Shop.Order>
     {
         public static readonly Shop_OrderTests_Ships_order_Parameter Instance = new();
-        public static readonly GenerateMember Member = new("order", typeof(global::Shop.Order), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() });
+        public static readonly GenerateMember Member = new("order", typeof(global::Shop.Order), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute() }, pattern: "plan", reason: "type Shop.Order");
 
         public override global::Shop.Order Create(GenerateContext context) => context.Create(Shop_Order_Plan.Instance);
     }
@@ -153,7 +153,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_OrderTests_Ships_quantity_Parameter : GeneratePlan<int>
     {
         public static readonly Shop_OrderTests_Ships_quantity_Parameter Instance = new();
-        public static readonly GenerateMember Member = new("quantity", typeof(int), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute(), new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 10) });
+        public static readonly GenerateMember Member = new("quantity", typeof(int), GenerateMemberKind.Parameter, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateAttribute(), new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 10) }, pattern: "quantity", reason: "token \"quantity\", inside [Range] 1 to 10");
 
         public override int Create(GenerateContext context) => Values.Int_Int32(context, 1, 10);
     }

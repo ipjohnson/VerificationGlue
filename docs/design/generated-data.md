@@ -195,10 +195,10 @@ FAILED  Shop.OrderTests.A_refund_restores_the_total
   at        tests/Shop.Tests/OrderTests.cs:16
   actual    order.Total = 27
   expected  30
-  params    order = { "Id": 1, "Customer": { "Email": "ava.harrison@example.com" }, "Total": 30.00 }   generated
-  generated customer = Generate.A<Customer>() at OrderTests.cs:14
+  params    order (generated) = { "Id": 1, "Customer": { "Email": "ava.harrison@example.com" }, "Total": 30.00 }
+  generated Generate.A<Shop.Customer>() at OrderTests.cs:14 =
               { "FirstName": "Liam", "LastName": "Okafor", "Email": "liam.okafor@example.org" }
-  data      seed 81723, en, VerificationGlue.Data 1.0.0
+  data      seed 1840023391 from run seed 81723, en, VerificationGlue.Data 1.0.0
   rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "Shop.OrderTests.A_refund_restores_the_total(Shop.Order)" --vg-seed 81723
 ```
 
@@ -495,7 +495,7 @@ The generator decides at build time, from the most specific rule to the least:
 3. A code provider of [Providers in code](#providers-in-code), first by name, then by type.
 4. The built-in pattern. The member's name picks it, validation attributes narrow it, and the member's type is the fallback.
 
-The plan records which rule won for each member. The JSON file of a failure shows it, so a reader sees why `City` is `Northbrook`.
+The plan records which rule won for each member. The JSON file of a failure shows it, so a reader sees why `City` is `Northbrook`. The record part of step 8 built this: each `GenerateMember` that the generator writes has the `Pattern` and `Reason` of its row of the table above the plan.
 
 The generators part of step 7 built rules 1 and 2, as [Generators](#generators) says. The table above each plan names the generator of a member as the `generator` pattern, with the attribute that attaches it. A plan whose type has a generator says so above the table. The providers part of step 7 built rule 3, as [Providers in code](#providers-in-code) says. The table names the provider of a member as the `provider` pattern, with the member and the attribute, such as `ShopData.Sku, [GenerateFor("*Sku")]`.
 
@@ -781,7 +781,8 @@ public sealed class GenerateContext
 public sealed class GenerateMember
 {
     public GenerateMember(string name, Type type, GenerateMemberKind kind, Type? declaringType = null,
-        bool isNullable = false, bool isRequired = false, Func<Attribute[]>? attributes = null);
+        bool isNullable = false, bool isRequired = false, Func<Attribute[]>? attributes = null,
+        string? pattern = null, string? reason = null);
 
     public string Name { get; }                 // "Price"
     public Type Type { get; }
@@ -790,6 +791,8 @@ public sealed class GenerateMember
     public bool IsNullable { get; }
     public bool IsRequired { get; }
     public IReadOnlyList<Attribute> Attributes { get; }
+    public string? Pattern { get; }             // "email", the rule that fills it, from the table above its plan
+    public string? Reason { get; }              // "token \"email\""
 }
 ```
 
@@ -1142,24 +1145,37 @@ Under another framework the ambient source takes its seed from `Generate.Scope(s
 
 ### What the record already shows
 
-The `params` section writes every test parameter with the JSON writers (see [What the runner already holds](failure-record.md#what-the-runner-already-holds)). A `[Generate]` parameter appears there with no new work. It gains the mark `generated`.
+The `params` section writes every test parameter with the JSON writers (see [What the runner already holds](failure-record.md#what-the-runner-already-holds)). A `[Generate]` parameter appears there with no new work. It gains the mark `generated`, before its value as `order (generated) =`, because no text follows a value on its line.
 
 ### What this page adds
 
-- **A `generated` section**, after `params`. It lists each value that `Generate.A<T>()`, `Many<T>` or `Populate<T>` produced in the test, with the local it was assigned to when the generator can tell, the call's file and line, and the value.
+- **A `generated` section**, after `params`. It lists each value that `Generate.A<T>()`, `Many<T>` or `Populate<T>` produced in the test, with the call's file and line, and the value. The local that a value was assigned to is not shown: only code written for each call could name it, which [Cold-build cost](#cold-build-cost) rules out.
 - **A `data` line**, with the seed, the language and the package version.
 - **`--vg-seed`** in the `rerun` line.
-- For an invalid value, the rule it breaks, such as `invalid   Customer.Email breaks [EmailAddress]`.
-- In the JSON file, for each generated value: the paths that an override set, the rule that filled each member with its reason, the broken rule, and the choice sequence of its stream.
+- For an invalid value, the rule it breaks, such as `invalid   Customer.Email breaks [EmailAddress]`. It comes with `Validity` in step 6.
+- In the JSON file, for each generated value: the paths that an override set, the rule that filled each member with its reason, the broken rule, and the choice sequence of its stream. The broken rule comes with step 6.
+
+The record part of step 8 built the rest. [Generated values](failure-record.md#generated-values) gives the text and the JSON of each part. These rules hold:
+
+- The `data` line names the test's seed and where it came from, `from run seed 81723` or `from [Seed]`, then the culture and the informational version of `VerificationGlue.Data`. The rerun line ends with `--vg-seed` and the run's seed when the test's seed came from it. A seed that `[Seed]` fixed needs no option.
+- The generator writes the rule of each member into its `GenerateMember`, as `pattern` and `reason`, from the table above the plan. A `[Generate]` parameter's member gets the rule of its value. A member that a plan written by hand describes has none, and is not listed.
+- A Populate value is the caller's instance, so the record writes it as it is when the record is built and says `as it is now`. Its `members` are not listed, because no replay made it.
 
 ### How the values get there
 
 1. At the start of each attempt, the runner sets the ambient source to the attempt's seed and sets `GenerateReports.Listener`.
-2. Each `Generate` call reports its stream, its type, its file and its line to the listener. That costs one list entry. The parameter part of step 8 built this: `IGenerateListener.Generated` receives a `GeneratedValue` with the call, the type, the parameter's name, the file, the line, the seed of the stream, its `GenerateSource`, the reference date, the culture and the profile, before the plan makes the value. The runner keeps them for the attempt. Steps 3 and 4 below come with the record part of step 8.
+2. Each `Generate` call reports its stream, its type, its file and its line to the listener. That costs one list entry. The parameter part of step 8 built this: `IGenerateListener.Generated` receives a `GeneratedValue` with the call, the type, the parameter's name, the file, the line, the seed of the stream, its `GenerateSource`, the reference date, the culture and the profile, before the plan makes the value. The runner keeps them for the attempt.
 3. When the test fails, the record builder replays each stream and rebuilds each value as it was generated, then writes it. A test that changed the order afterwards still shows what it was given. `Track(order)` still shows its state at the failure.
 4. A passing test writes nothing. Its cost is the list of draws and the list of calls.
 
-The JSON writers for these types come from `ValueWriterDiscovery` in `VerificationGlue.Tests.Generator`, which writes them today for parameter, tracked and field types. It also finds the `T` of `Generate.A<T>()`, `Many<T>` and `Populate<T>` calls, so `VerificationGlue.Data` needs no writers of its own.
+The record part of step 8 built steps 3 and 4 with `GeneratedValue.Replay()`, which returns a `ReplayedValue` with the value, the paths of the overrides as `Overridden`, each `ReplayedMember` with its `Path`, `Pattern` and `Reason`, and `Overran`. These rules hold:
+
+- A value that a listener receives keeps a small log while it is made: the answer of each check that a unique member's value is new in the scope, and how many shared values the scope held when the value began. The replay reads the choice sequence through the same plan, with the same scope, overrides, profile and reference date, and takes those answers from the log, so it changes no state of the scope. A value made with no listener keeps no log.
+- The replay makes the value's scope current while it runs, because a generated plan reads the culture of the open scope, and sets no listener, so a value made inside it is not reported. It restores both after.
+- `Replay()` on a value that `Populate` filled throws `InvalidOperationException`. `GeneratedValue.Instance` holds that value.
+- A generator that keeps state of its own, or calls `Generate.A<T>()` in place of `context.A<T>()`, can replay differently. The record shows what the replay gives.
+
+The JSON writers for these types come from `ValueWriterDiscovery` in `VerificationGlue.Tests.Generator`, which writes them for parameter, tracked and field types. The record part of step 8 made it find the `T` of `Generate.A<T>()`, `Many<T>` and `Populate<T>` calls too, so `VerificationGlue.Data` needs no writers of its own. A call whose `T` is a type parameter names no type.
 
 ### Attempts
 

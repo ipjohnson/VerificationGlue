@@ -43,6 +43,8 @@ public sealed class GenerateMember
     /// <param name="isNullable">True when the member may hold null.</param>
     /// <param name="isRequired">True when the member is <c>required</c>.</param>
     /// <param name="attributes">Makes the member's attributes. It runs the first time <see cref="Attributes"/> is read.</param>
+    /// <param name="pattern">The rule that fills the member, as the table above its plan names it, such as <c>email</c> or <c>generator</c>.</param>
+    /// <param name="reason">Why that rule fills the member, such as <c>token "email"</c>.</param>
     public GenerateMember(
         string name,
         Type type,
@@ -50,7 +52,9 @@ public sealed class GenerateMember
         Type? declaringType = null,
         bool isNullable = false,
         bool isRequired = false,
-        Func<Attribute[]>? attributes = null)
+        Func<Attribute[]>? attributes = null,
+        string? pattern = null,
+        string? reason = null)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(type);
@@ -61,6 +65,8 @@ public sealed class GenerateMember
         IsNullable = isNullable;
         IsRequired = isRequired;
         _makeAttributes = attributes;
+        Pattern = pattern;
+        Reason = reason;
     }
 
     /// <summary>The member's name, such as <c>Price</c>.</summary>
@@ -80,6 +86,15 @@ public sealed class GenerateMember
 
     /// <summary>True when the member is <c>required</c>.</summary>
     public bool IsRequired { get; }
+
+    /// <summary>
+    /// The rule that fills the member, as the table above its plan names it in its <c>Pattern</c> column, such as
+    /// <c>email</c>, <c>plan</c>, <c>generator</c> or <c>provider</c>. Null for a member that a plan written by hand describes.
+    /// </summary>
+    public string? Pattern { get; }
+
+    /// <summary>Why <see cref="Pattern"/> fills the member, as the table above its plan gives it, or null.</summary>
+    public string? Reason { get; }
 
     /// <summary>The member's attributes. They are made the first time this is read.</summary>
     public IReadOnlyList<Attribute> Attributes => Volatile.Read(ref _attributes) ?? MakeAttributes();

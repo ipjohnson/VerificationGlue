@@ -91,21 +91,25 @@ VerificationGlue.Data.GeneratedValue
 VerificationGlue.Data.GeneratedValue.Call.get -> string!
 VerificationGlue.Data.GeneratedValue.Culture.get -> string!
 VerificationGlue.Data.GeneratedValue.File.get -> string!
+VerificationGlue.Data.GeneratedValue.Instance.get -> object?
 VerificationGlue.Data.GeneratedValue.Line.get -> int
 VerificationGlue.Data.GeneratedValue.Parameter.get -> string?
 VerificationGlue.Data.GeneratedValue.Profile.get -> string!
 VerificationGlue.Data.GeneratedValue.Reference.get -> System.DateTime
+VerificationGlue.Data.GeneratedValue.Replay() -> VerificationGlue.Data.ReplayedValue!
 VerificationGlue.Data.GeneratedValue.Seed.get -> long
 VerificationGlue.Data.GeneratedValue.Source.get -> VerificationGlue.Data.GenerateSource!
 VerificationGlue.Data.GeneratedValue.Type.get -> System.Type!
 VerificationGlue.Data.GenerateMember
 VerificationGlue.Data.GenerateMember.Attributes.get -> System.Collections.Generic.IReadOnlyList<System.Attribute!>!
 VerificationGlue.Data.GenerateMember.DeclaringType.get -> System.Type?
-VerificationGlue.Data.GenerateMember.GenerateMember(string! name, System.Type! type, VerificationGlue.Data.GenerateMemberKind kind, System.Type? declaringType = null, bool isNullable = false, bool isRequired = false, System.Func<System.Attribute![]!>? attributes = null) -> void
+VerificationGlue.Data.GenerateMember.GenerateMember(string! name, System.Type! type, VerificationGlue.Data.GenerateMemberKind kind, System.Type? declaringType = null, bool isNullable = false, bool isRequired = false, System.Func<System.Attribute![]!>? attributes = null, string? pattern = null, string? reason = null) -> void
 VerificationGlue.Data.GenerateMember.IsNullable.get -> bool
 VerificationGlue.Data.GenerateMember.IsRequired.get -> bool
 VerificationGlue.Data.GenerateMember.Kind.get -> VerificationGlue.Data.GenerateMemberKind
 VerificationGlue.Data.GenerateMember.Name.get -> string!
+VerificationGlue.Data.GenerateMember.Pattern.get -> string?
+VerificationGlue.Data.GenerateMember.Reason.get -> string?
 VerificationGlue.Data.GenerateMember.Type.get -> System.Type!
 VerificationGlue.Data.GenerateMemberKind
 VerificationGlue.Data.GenerateMemberKind.ConstructorParameter = 2 -> VerificationGlue.Data.GenerateMemberKind
@@ -277,3 +281,12 @@ VerificationGlue.Data.GenerateProvidersAttribute
 VerificationGlue.Data.GenerateProvidersAttribute.GenerateProvidersAttribute(params System.Type![]! types) -> void
 VerificationGlue.Data.GenerateProvidersAttribute.Types.get -> System.Type![]!
 static VerificationGlue.Data.Generate.CurrentCulture.get -> string!
+VerificationGlue.Data.ReplayedMember
+VerificationGlue.Data.ReplayedMember.Path.get -> string!
+VerificationGlue.Data.ReplayedMember.Pattern.get -> string!
+VerificationGlue.Data.ReplayedMember.Reason.get -> string?
+VerificationGlue.Data.ReplayedValue
+VerificationGlue.Data.ReplayedValue.Members.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.ReplayedMember!>!
+VerificationGlue.Data.ReplayedValue.Overran.get -> bool
+VerificationGlue.Data.ReplayedValue.Overridden.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Data.ReplayedValue.Value.get -> object?

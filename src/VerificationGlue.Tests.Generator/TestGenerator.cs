@@ -122,13 +122,13 @@ public sealed class TestGenerator : IIncrementalGenerator
             .Select(static (writer, _) => writer!)
             .Collect();
 
-        // Finding the Track calls is the one place the generator looks at each call. It writes nothing for the call.
+        // Finding the Track and Generate calls is the one place the generator looks at each call. It writes nothing for the call.
         var tracked = context.SyntaxProvider
             .CreateSyntaxProvider(
-                static (node, _) => node is InvocationExpressionSyntax invocation && ValueWriterDiscovery.IsTrackCall(invocation),
+                static (node, _) => node is InvocationExpressionSyntax invocation && ValueWriterDiscovery.IsWrittenCall(invocation),
                 static (syntax, cancellationToken) => syntax.Node.SyntaxTree.Options.PreprocessorSymbolNames.Contains(NoValueWritersSymbol)
                     ? (EquatableArray<WriterModel>)System.Array.Empty<WriterModel>()
-                    : ValueWriterDiscovery.ForTrack((InvocationExpressionSyntax)syntax.Node, syntax.SemanticModel, cancellationToken))
+                    : ValueWriterDiscovery.ForCall((InvocationExpressionSyntax)syntax.Node, syntax.SemanticModel, cancellationToken))
             .WithTrackingName(TrackStep);
 
         var writers = declared.SelectMany(static (found, _) => found.Writers).Collect()

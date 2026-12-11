@@ -6,7 +6,7 @@ namespace Docs.Specs;
 /// <summary>
 /// <c>docs/guide/messages.md</c> shows the failure records of the tests in <c>samples/FailureRecords</c>.
 /// Each record on the page sits in a block marked with its test's name. These specs build the sample,
-/// run its tests and compare each record in the TRX report with its block. Run with
+/// run its tests with <c>--vg-seed 81723</c> and compare each record in the TRX report with its block. Run with
 /// <c>VERIFICATIONGLUE_ACCEPT_MESSAGES=1</c> to write the fresh records into the page.
 /// </summary>
 public partial class FailureRecordPageSpecs
@@ -57,7 +57,8 @@ public partial class FailureRecordPageSpecs
         var results = Directory.CreateTempSubdirectory("vg-records-");
         try
         {
-            var run = FrameworkReportSpecs.Run("dotnet", output, "Orders.Tests.dll", "--report-trx", "--report-trx-filename", "records.trx", "--results-directory", results.FullName);
+            // The seed fixes the generated values, so the record of a test with [Generate] is the same in every run.
+            var run = FrameworkReportSpecs.Run("dotnet", output, "Orders.Tests.dll", "--vg-seed", "81723", "--report-trx", "--report-trx-filename", "records.trx", "--results-directory", results.FullName);
             Assert.True(run.ExitCode == 2, run.Output);
             return XDocument.Load(Path.Combine(results.FullName, "records.trx"))
                 .Descendants(Trx + "UnitTestResult")

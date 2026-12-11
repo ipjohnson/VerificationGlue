@@ -107,14 +107,16 @@ A record has these sections in this order. A section with nothing to show is lef
 | 4 | `history` | For each `CaptureValue` that a `DiffValue` compared with, each path whose value changed, with its value and the line of the capture and of each kept `DiffValue`. The label is the C# name of the type, with the key when there is one, as in `Order.Total` or `Order["before"].Total`. | [`CaptureValue` and `DiffValue`](#track-capturevalue-and-diffvalue) | `history` |
 | 5 | `tracked` | Each object that `Track` recorded, as it is when the record is built. The line that tracked it comes before the value, as in `order (line 9) =`. | [`Track`](#track-capturevalue-and-diffvalue) | `tracked` |
 | 6 | `class` | The fields of the test class, then its static fields marked as shared | [The state of the test class](#the-state-of-the-test-class) | `class` |
-| 7 | `params` | The test method's parameters, then the class constructor's parameters | [What the runner already holds](#what-the-runner-already-holds) | `params` |
-| 8 | `mocks` | Each mock parameter: each member it received calls on, the number of calls, and then each call on a line of its own, with its arguments and what it returned or threw | The mock's call record in `VerificationGlue.Mocks` | `mocks` |
-| 9 | `fakes` | Each service that a `[Fake<T>]` replaced, with its state, such as a `FakeTimeProvider`'s current time | The runner | `fakes` |
-| 10 | `http` | For an app test, each request the test's `HttpClient` sent and its response, then each call the app sent to the test's [`OutboundHttp`](aspnet.md#outbound-http) | `VerificationGlue.Tests.AspNetCore` | `http` |
-| 11 | `log` | The app's log entries that [monitoring.md](monitoring.md#attribution) attributes to the test | `VerificationGlue.Tests.AspNetCore` | `log` |
-| 12 | `values` | The named values an observer or the test added to the result, as in [monitoring.md](monitoring.md#values-and-files-on-a-test-result) | The runner | `values` |
-| 13 | `rerun` | The command that runs this test again | The runner | `rerun` |
-| 14 | `hint` | At most one line of advice | The runner | not written |
+| 7 | `params` | The test method's parameters, then the class constructor's parameters. A `[Generate]` parameter is marked `(generated)`. | [What the runner already holds](#what-the-runner-already-holds) | `params` |
+| 8 | `generated` | Each value that a `Generate.A<T>()`, `Many<T>` or `Populate<T>` call made in the test, as it was generated | [Generated values](#generated-values) | `generated` |
+| 9 | `mocks` | Each mock parameter: each member it received calls on, the number of calls, and then each call on a line of its own, with its arguments and what it returned or threw | The mock's call record in `VerificationGlue.Mocks` | `mocks` |
+| 10 | `fakes` | Each service that a `[Fake<T>]` replaced, with its state, such as a `FakeTimeProvider`'s current time | The runner | `fakes` |
+| 11 | `http` | For an app test, each request the test's `HttpClient` sent and its response, then each call the app sent to the test's [`OutboundHttp`](aspnet.md#outbound-http) | `VerificationGlue.Tests.AspNetCore` | `http` |
+| 12 | `log` | The app's log entries that [monitoring.md](monitoring.md#attribution) attributes to the test | `VerificationGlue.Tests.AspNetCore` | `log` |
+| 13 | `values` | The named values an observer or the test added to the result, as in [monitoring.md](monitoring.md#values-and-files-on-a-test-result) | The runner | `values` |
+| 14 | `data` | When the test generated data: its seed and where the seed came from, the language of the data and the version of `VerificationGlue.Data` | [Generated values](#generated-values) | `data` |
+| 15 | `rerun` | The command that runs this test again, with `--vg-seed` when the test generated data with the run's seed | The runner | `rerun` |
+| 16 | `hint` | At most one line of advice | The runner | not written |
 
 The order puts what failed first, then what the test controlled, then what the runner supplied, then how to run it again. An agent that reads only the first lines gets the failed check and its values.
 
@@ -159,6 +161,7 @@ Each limit applies to the console and to the JSON file separately.
 | Depth of one object, counting the tracked or written value as 1 | 3 | 8 |
 | Failed checks | 5 | all |
 | Tracked objects | 5 | 50 |
+| Values of `Generate` calls in `generated` | 5 | 50 |
 | Fields of the test class | 20 | 200 |
 | Mocks, and members of each mock | 5 and 3 | all and 100 |
 | Calls of one member of a mock | 4 | 100 |
@@ -177,7 +180,7 @@ Every cut is stated where it happened, so a reader never mistakes a cut value fo
 - A section that left out whole entries ends with a line such as `... 3 more tracked objects`. In the JSON file the list ends with `{ "$cut": 3 }`, the frames of an exception, the members of a mock and the calls of a member as well. The `cut` object counts the entries each section left out at every level, such as `"cut": { "tracked": 3, "mocks": 148 }`, and has `"values": true` when a limit cut a value or a body. The `class` section, an object, has `"$cut": 3` after its fields.
 - The `http` section keeps the latest requests. On the console it starts with a line such as `... 2 earlier requests`, and in the JSON file with `{ "$cut": 2 }`.
 - A member of a mock with more calls than the limit shows its first call, a line such as `... 7 more calls`, and its last call. In the JSON file its `received` list is the first call, `{ "$cut": 7 }` and the last call.
-- When the console record reaches 120 lines, the remaining sections are named in one line, such as `cut       mocks, http, log`, and `rerun` and `hint` still follow.
+- When the console record reaches 120 lines, the remaining sections are named in one line, such as `cut       mocks, http, log`, and `data`, `rerun` and `hint` still follow.
 - A JSON record that reaches its byte limit drops the sections from the end of the order first, and `cut` names each with `"dropped"`, such as `"cut": { "http": "dropped" }`. `--show-failure` names them in its `cut` line.
 
 The JSON stays valid at every cut.
@@ -284,11 +287,12 @@ The registration generator writes one writer for each of these types, once, howe
 - the type argument `T` of each `Track`, `CaptureValue` and `DiffValue` call,
 - the type of each field of a test class,
 - the type of each test parameter, except mocks,
+- the type argument `T` of each `Generate.A<T>()`, `Generate.Many<T>` and `Generate.Populate<T>` call of `VerificationGlue.Data`,
 - the types of the members of those types, to the JSON depth limit, stopping at the edge of the user's code.
 
 The user's code is every assembly that is not part of the .NET shared framework. A writer is a static method that writes to a `Utf8JsonWriter`. It only writes. A module initializer registers each writer in `ValueWriters`, a table in `VerificationGlue` keyed by type. No reflection runs, so it works under Native AOT.
 
-Finding the `Track`, `CaptureValue` and `DiffValue` calls is the one place where the generator looks at each call. It needs the call's first type argument and writes nothing for the call. The second type argument of a keyed call is the type of the key, which gets no writer. [Cold-build cost](#cold-build-cost) states what that look costs.
+Finding the `Track`, `CaptureValue`, `DiffValue` and `Generate` calls is the one place where the generator looks at each call. It needs the call's first type argument and writes nothing for the call. A `Generate` call whose type argument is a type parameter, as in a generic helper, names no type. The second type argument of a keyed call is the type of the key, which gets no writer. [Cold-build cost](#cold-build-cost) states what that look costs.
 
 ### Rules for the writers
 
@@ -346,7 +350,28 @@ Nothing binds to a call site, so a writer added or changed causes no work at eac
 - **Fakes.** Each service that `[Fake<T>]` replaced, written with the value writers. `FakeTimeProvider` is written as its current time.
 - **HTTP.** `VerificationGlue.Tests.AspNetCore` records each request the test's `HttpClient` sent: the method, the path and query, the status, the content type and the start of each body. While the test runs, each request costs one list entry that holds the request and its response. The bodies are read when the record is built, so a body that the test disposed or read as a stream is shown as not read.
 - **Log.** The app's log entries at `Information` or above that the attribution of [monitoring.md](monitoring.md#attribution) gives to the test.
-- **Rerun.** `dotnet run --project <project> -- --filter-uid "<uid>"`. The project's folder comes from the same metadata, written relative to the record root.
+- **Generated parameters.** A `[Generate]` parameter is written as `order (generated) = { ... }`, with its value as it was generated, which [Generated values](#generated-values) explains. The JSON file marks it `"generated": true`.
+- **Rerun.** `dotnet run --project <project> -- --filter-uid "<uid>"`. The project's folder comes from the same metadata, written relative to the record root. When the attempt generated data and its seed came from the run's seed, the command ends with `--vg-seed` and that seed.
+
+## Generated values
+
+[generated-data.md](generated-data.md#the-failure-record) defines what the record adds for generated data. The record part of its step 8 built it.
+
+```text
+  params    buyer (generated) = { "Name": "Liam Okafor", "Email": "liam.okafor@example.org" }
+  generated Generate.A<Shop.Parcel>(overrides) at ParcelTests.cs:14 = { "Email": "ava.harrison@example.com", "Weight": 7 }
+  data      seed 1840023391 from run seed 81723, en, VerificationGlue.Data 1.0.0
+  rerun     dotnet run --project tests/Shop.Tests -- --filter-uid "Shop.ParcelTests.Ships(Shop.Buyer)" --vg-seed 81723
+```
+
+- While the test runs, `GenerateReports.Listener` receives each value of a `Generate` call or a `[Generate]` parameter before its plan makes it. The runner keeps the list for the attempt. A passing test pays that list and the numbers each value drew.
+- When the attempt fails, the record makes each value again with `GeneratedValue.Replay()`, which reads the numbers the value drew through the same plan. A test that changed the value afterwards still shows what it was given. A unique member gets the answers that the scope gave when the value was made, and a shared value of `[Generate(Shared = true)]` counts only when the scope held it then. A replay that throws writes `not replayed: <type>: <message>` in place of the value.
+- A value of `Generate.Populate` is an instance the test made. The record writes it as it is when the record is built, after `, as it is now`, and the JSON file marks it `"filled": true`.
+- The console names the file of a call by its name, because a long path would move every value below its label. The JSON file holds the path from the record root.
+- The JSON file adds, for each value and each generated parameter: `seed`, the seed of its stream; `overridden`, the paths that its `Where` overrides set; `members`, each member that a rule of its plan filled, with its `path`, `pattern` and `reason` from the table above the plan; and `choices`, the numbers it drew. A replay that drew past the end of its numbers adds `"overran": true`.
+- The `data` object holds `seed`, then `runSeed` or `"fixed": true` when `[Seed]` fixed it, then `culture` and `version`. The console line says `from run seed 81723` or `from [Seed]`.
+- Each attempt replays the same seed, so a `RETRIED` record and the `FAILED` record show the same values.
+- A record past the byte limit drops `generated` after `mocks` and before `params`.
 
 ## Other assertion libraries
 
@@ -379,6 +404,7 @@ The parts land in the steps of the next star's [order of work](../next-star.md#o
 - **Step 3, the record from what the runner already holds.** The sections `FAILED`, `check`, `message`, `error`, `params`, `mocks`, `fakes`, `http`, `rerun` and `hint`, with the console limits and the rules for attempts. Checks get their file and line from caller-info attributes. `http` is work in `VerificationGlue.Tests.AspNetCore`. Until step 4, a value is written by steps 3 to 5 of [How a value appears in a failure](#how-a-value-appears-in-a-failure), and until step 6 the first `hint` names `--show-failure`, which does not exist yet.
 - **Step 4, JSON writers and `Track`.** `ValueWriters`, the generated writers, `[ValueWriter]`, `[DoNotWrite]`, `[Redact]`, `Track`, `CaptureValue`, `DiffValue` and the `tracked`, `history` and `class` sections. The class state is written with the generated writers, so it cannot come before them. From this step a record with a `tracked` or `class` section and nothing cut has no `hint` line.
 - **With [monitoring.md](monitoring.md).** The `log` and `values` sections read the attribution and the named values of that design, which is not built. They land with it.
+- **Step 8 of [generated-data.md](generated-data.md#delivery), the record part.** The `generated` section, the `(generated)` mark of a parameter, the `data` line, `--vg-seed` in the rerun line, and the writers for the types of `Generate` calls. `test/VerificationGlue.Tests.Specs/GeneratedRecordSpecs.cs` covers them on the fixture's `GeneratedRecordTests.cs`.
 - **Step 6, the record for an agent.** The JSON file, its limits, `--show-failure` and the output for a detected agent. Built: the runner reads each section into two models, one with the console's limits and one with the JSON file's, and writes the console text from the model, so `--show-failure` prints a stored record with the same code. `test/VerificationGlue.Tests.Specs/FailureFileSpecs.cs` covers the file, its limits and cuts, `--show-failure`, `[OwnProcess]` and the output for an agent, and compares three JSON records with committed files.
 
 Acceptance is the next star's list for Goal 1. For this page in particular:

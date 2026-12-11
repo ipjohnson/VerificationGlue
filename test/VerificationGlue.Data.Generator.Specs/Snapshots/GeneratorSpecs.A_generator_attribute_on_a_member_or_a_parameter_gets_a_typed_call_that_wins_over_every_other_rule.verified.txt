@@ -38,14 +38,14 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Account_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Password = new("Password", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Account));
-        private static readonly GenerateMember Member_ConfirmPassword = new("ConfirmPassword", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() });
+        private static readonly GenerateMember Member_Password = new("Password", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Account), pattern: "password", reason: "token \"password\"");
+        private static readonly GenerateMember Member_ConfirmPassword = new("ConfirmPassword", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() }, pattern: "generator", reason: "attribute [GenerateWith<SkuGenerator>]");
         private static readonly global::Shop.SkuGenerator Member_ConfirmPassword_Generator = new global::Shop.SkuGenerator();
-        private static readonly GenerateMember Member_Count = new("Count", typeof(int), GenerateMemberKind.Field, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::Shop.BetweenAttribute(10, 20) });
+        private static readonly GenerateMember Member_Count = new("Count", typeof(int), GenerateMemberKind.Field, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::Shop.BetweenAttribute(10, 20) }, pattern: "generator", reason: "attribute [Between]");
         private static readonly global::Shop.BetweenAttribute Member_Count_Generator = new global::Shop.BetweenAttribute(10, 20);
-        private static readonly GenerateMember Member_Body = new("Body", typeof(global::System.IO.Stream), GenerateMemberKind.Property, typeof(global::Shop.Account), isRequired: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.StreamGenerator>() });
+        private static readonly GenerateMember Member_Body = new("Body", typeof(global::System.IO.Stream), GenerateMemberKind.Property, typeof(global::Shop.Account), isRequired: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.StreamGenerator>() }, pattern: "generator", reason: "attribute [GenerateWith<StreamGenerator>]");
         private static readonly global::Shop.StreamGenerator Member_Body_Generator = new global::Shop.StreamGenerator();
-        private static readonly GenerateMember Member_Mismatched = new("Mismatched", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() });
+        private static readonly GenerateMember Member_Mismatched = new("Mismatched", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() }, pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Account Create(GenerateContext context)
         {
@@ -80,13 +80,13 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Line_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_Contact = new("Contact", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), attributes: static () => new global::System.Attribute[] { new global::Shop.CustomerEmailAttribute() });
+        private static readonly GenerateMember Parameter_Contact = new("Contact", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), attributes: static () => new global::System.Attribute[] { new global::Shop.CustomerEmailAttribute() }, pattern: "generator", reason: "attribute [CustomerEmail], CustomerEmailGenerator");
         private static readonly global::Shop.CustomerEmailGenerator Parameter_Contact_Generator = new global::Shop.CustomerEmailGenerator();
-        private static readonly GenerateMember Parameter_Quantity = new("Quantity", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line));
+        private static readonly GenerateMember Parameter_Quantity = new("Quantity", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), pattern: "generator", reason: "attribute [Between]");
         private static readonly global::Shop.BetweenAttribute Parameter_Quantity_Generator = new global::Shop.BetweenAttribute(1, 9);
-        private static readonly GenerateMember Member_Sku = new("Sku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Line), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() });
+        private static readonly GenerateMember Member_Sku = new("Sku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Line), attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() }, pattern: "generator", reason: "attribute [GenerateWith<SkuGenerator>]");
         private static readonly global::Shop.SkuGenerator Member_Sku_Generator = new global::Shop.SkuGenerator();
-        private static readonly GenerateMember Member_Alias = new("Alias", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Line), isNullable: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() });
+        private static readonly GenerateMember Member_Alias = new("Alias", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Line), isNullable: true, attributes: static () => new global::System.Attribute[] { new global::VerificationGlue.Data.GenerateWithAttribute<global::Shop.SkuGenerator>() }, pattern: "generator", reason: "attribute [GenerateWith<SkuGenerator>]");
         private static readonly global::Shop.SkuGenerator Member_Alias_Generator = new global::Shop.SkuGenerator();
 
         public override global::Shop.Line Create(GenerateContext context)

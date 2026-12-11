@@ -41,9 +41,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Account_Plan Instance = new();
 
-        private static readonly GenerateMember Member_UserName = new("UserName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RequiredAttribute(), new global::System.ComponentModel.DataAnnotations.StringLengthAttribute(20) { MinimumLength = 3 }, new global::Shop.TagAttribute("user \"one\"", (global::Shop.Level)(1), typeof(global::System.Collections.Generic.List<>), new int[] { 1, 2 }) { Weight = 0.5D, Note = (string?)null } });
-        private static readonly GenerateMember Member_Age = new("Age", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 100) });
-        private static readonly GenerateMember Member_Number = new("Number", typeof(long), GenerateMemberKind.Field, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::Shop.TagAttribute("plain", (global::Shop.Level)(7), typeof(global::System.Collections.Generic.Dictionary<string, int[]>), new int[0]) });
+        private static readonly GenerateMember Member_UserName = new("UserName", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RequiredAttribute(), new global::System.ComponentModel.DataAnnotations.StringLengthAttribute(20) { MinimumLength = 3 }, new global::Shop.TagAttribute("user \"one\"", (global::Shop.Level)(1), typeof(global::System.Collections.Generic.List<>), new int[] { 1, 2 }) { Weight = 0.5D, Note = (string?)null } }, pattern: "username", reason: "token \"username\"");
+        private static readonly GenerateMember Member_Age = new("Age", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 100) }, pattern: "age", reason: "token \"age\", inside [Range] 1 to 100");
+        private static readonly GenerateMember Member_Number = new("Number", typeof(long), GenerateMemberKind.Field, typeof(global::Shop.Account), attributes: static () => new global::System.Attribute[] { new global::Shop.TagAttribute("plain", (global::Shop.Level)(7), typeof(global::System.Collections.Generic.Dictionary<string, int[]>), new int[0]) }, pattern: "number", reason: "token \"number\"");
 
         public override global::Shop.Account Create(GenerateContext context)
         {
@@ -75,8 +75,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Login_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_Email = new("Email", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Login), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.EmailAddressAttribute() });
-        private static readonly GenerateMember Parameter_Name = new("Name", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Login), isNullable: true);
+        private static readonly GenerateMember Parameter_Email = new("Email", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Login), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.EmailAddressAttribute() }, pattern: "email", reason: "attribute [EmailAddress], Person shape (Email, Name), from the names");
+        private static readonly GenerateMember Parameter_Name = new("Name", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Login), isNullable: true, pattern: "full-name", reason: "token \"name\", Person shape (Email, Name)");
 
         public override global::Shop.Login Create(GenerateContext context)
         {

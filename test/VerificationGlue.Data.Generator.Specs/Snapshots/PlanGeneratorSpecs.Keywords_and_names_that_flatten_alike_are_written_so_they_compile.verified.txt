@@ -36,7 +36,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_A_B_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.A.B));
+        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.A.B), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.A.B Create(GenerateContext context)
         {
@@ -58,7 +58,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_A_B_Plan2 Instance = new();
 
-        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.A_B));
+        private static readonly GenerateMember Member_Value = new("Value", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.A_B), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.A_B Create(GenerateContext context)
         {
@@ -82,9 +82,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Keywords_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_class = new("class", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Keywords));
-        private static readonly GenerateMember Member_event = new("event", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Keywords), isNullable: true);
-        private static readonly GenerateMember Member_int = new("int", typeof(int), GenerateMemberKind.Field, typeof(global::Shop.Keywords));
+        private static readonly GenerateMember Parameter_class = new("class", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Keywords), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_event = new("event", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Keywords), isNullable: true, pattern: "lorem", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_int = new("int", typeof(int), GenerateMemberKind.Field, typeof(global::Shop.Keywords), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Keywords Create(GenerateContext context)
         {
@@ -110,8 +110,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Outer_int_Inner_string_Plan Instance = new();
 
-        private static readonly GenerateMember Member_First = new("First", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Outer<int>.Inner<string>));
-        private static readonly GenerateMember Member_Second = new("Second", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Outer<int>.Inner<string>), isNullable: true);
+        private static readonly GenerateMember Member_First = new("First", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Outer<int>.Inner<string>), pattern: "plain", reason: "no token names a pattern");
+        private static readonly GenerateMember Member_Second = new("Second", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Outer<int>.Inner<string>), isNullable: true, pattern: "lorem", reason: "no token names a pattern");
 
         public override global::Shop.Outer<int>.Inner<string> Create(GenerateContext context)
         {

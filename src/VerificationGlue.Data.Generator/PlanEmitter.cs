@@ -337,7 +337,7 @@ internal sealed class PlanEmitter
             _text.Append(", attributes: static () => new global::System.Attribute[] { ").Append(string.Join(", ", parameter.Attributes)).Append(" }");
         }
 
-        _text.Append(");\n");
+        _text.Append(PatternArguments(Row(shape))).Append(");\n");
         foreach (var (field, descriptor) in Descriptors(shape, "Root", parameter.Name, shape.TypeName))
         {
             _text.Append("        private static readonly GenerateMember ").Append(field).Append(" = ").Append(descriptor).Append(";\n");
@@ -824,9 +824,7 @@ internal sealed class PlanEmitter
         var rows = new List<(string Member, string Pattern, string Reason)> { ("Member", "Pattern", "Reason") };
         foreach (var member in type.Members)
         {
-            var (pattern, reason) = member.Generator is { } generator ? ("generator", generator.Reason)
-                : member.BackReference ? ("back reference", $"the nearest {Display(member.Value.Target)} above it")
-                : Row(member.Value);
+            var (pattern, reason) = Row(member);
             rows.Add((member.Name, pattern, reason));
         }
 
@@ -855,6 +853,17 @@ internal sealed class PlanEmitter
             _text.Append("    // ").Append(from.PadRight(fromWidth)).Append(kind.PadRight(10)).Append(text).Append('\n');
         }
     }
+
+    /// <summary>The rule that fills <paramref name="member"/> and why, as the table above its plan shows them.</summary>
+    private static (string Pattern, string Reason) Row(PlanMember member) =>
+        member.Generator is { } generator ? ("generator", generator.Reason)
+        : member.BackReference ? ("back reference", $"the nearest {Display(member.Value.Target)} above it")
+        : Row(member.Value);
+
+    /// <summary>The arguments that give a <c>GenerateMember</c> its pattern and reason.</summary>
+    private static string PatternArguments((string Pattern, string Reason) row) =>
+        row.Pattern.Length == 0 ? ""
+        : ", pattern: " + SymbolDisplay.FormatLiteral(row.Pattern, quote: true) + (row.Reason.Length == 0 ? "" : ", reason: " + SymbolDisplay.FormatLiteral(row.Reason, quote: true));
 
     private static (string Pattern, string Reason) Row(ValueShape shape)
     {
@@ -970,7 +979,7 @@ internal sealed class PlanEmitter
             text.Append(", attributes: static () => new global::System.Attribute[] { ").Append(string.Join(", ", member.Attributes)).Append(" }");
         }
 
-        return text.Append(')').ToString();
+        return text.Append(PatternArguments(Row(member))).Append(')').ToString();
     }
 
     private static string Identifier(string name) =>

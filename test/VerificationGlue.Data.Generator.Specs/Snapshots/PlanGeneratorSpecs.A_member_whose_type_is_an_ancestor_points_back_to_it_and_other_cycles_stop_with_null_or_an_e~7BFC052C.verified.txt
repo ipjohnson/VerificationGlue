@@ -44,10 +44,10 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Category_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Parent = new("Parent", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true);
-        private static readonly GenerateMember Member_Children = new("Children", typeof(global::System.Collections.Generic.List<global::Shop.Category>), GenerateMemberKind.Property, typeof(global::Shop.Category));
+        private static readonly GenerateMember Member_Parent = new("Parent", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true, pattern: "plan", reason: "type Shop.Category");
+        private static readonly GenerateMember Member_Children = new("Children", typeof(global::System.Collections.Generic.List<global::Shop.Category>), GenerateMemberKind.Property, typeof(global::Shop.Category), pattern: "plan", reason: "each item, type Shop.Category");
         private static readonly GenerateMember Member_Children_Item = new("Children", typeof(global::Shop.Category), GenerateMemberKind.Element, typeof(global::Shop.Category));
-        private static readonly GenerateMember Member_ByName = new("ByName", typeof(global::System.Collections.Generic.Dictionary<string, global::Shop.Category>), GenerateMemberKind.Property, typeof(global::Shop.Category), isRequired: true);
+        private static readonly GenerateMember Member_ByName = new("ByName", typeof(global::System.Collections.Generic.Dictionary<string, global::Shop.Category>), GenerateMemberKind.Property, typeof(global::Shop.Category), isRequired: true, pattern: "plan", reason: "each item, type Shop.Category");
         private static readonly GenerateMember Member_ByName_Pair = new("ByName", typeof(global::System.Collections.Generic.KeyValuePair<string, global::Shop.Category>), GenerateMemberKind.Element, typeof(global::Shop.Category));
         private static readonly GenerateMember Member_ByName_Key = new("Key", typeof(string), GenerateMemberKind.Property, typeof(global::System.Collections.Generic.KeyValuePair<string, global::Shop.Category>));
         private static readonly GenerateMember Member_ByName_Value = new("Value", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::System.Collections.Generic.KeyValuePair<string, global::Shop.Category>));
@@ -92,7 +92,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Cell_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Grid = new("Grid", typeof(global::Shop.Grid), GenerateMemberKind.Property, typeof(global::Shop.Cell), isNullable: true);
+        private static readonly GenerateMember Member_Grid = new("Grid", typeof(global::Shop.Grid), GenerateMemberKind.Property, typeof(global::Shop.Cell), isNullable: true, pattern: "back reference", reason: "the nearest Shop.Grid above it");
 
         public override global::Shop.Cell Create(GenerateContext context)
         {
@@ -127,9 +127,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Customer_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_first = new("first", typeof(global::Shop.Order), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Customer), isNullable: true);
-        private static readonly GenerateMember Member_Latest = new("Latest", typeof(global::Shop.Order), GenerateMemberKind.Property, typeof(global::Shop.Customer), isRequired: true);
-        private static readonly GenerateMember Member_Orders = new("Orders", typeof(global::Shop.Order[]), GenerateMemberKind.Property, typeof(global::Shop.Customer));
+        private static readonly GenerateMember Parameter_first = new("first", typeof(global::Shop.Order), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Customer), isNullable: true, pattern: "back reference", reason: "the nearest Shop.Order above it");
+        private static readonly GenerateMember Member_Latest = new("Latest", typeof(global::Shop.Order), GenerateMemberKind.Property, typeof(global::Shop.Customer), isRequired: true, pattern: "back reference", reason: "the nearest Shop.Order above it");
+        private static readonly GenerateMember Member_Orders = new("Orders", typeof(global::Shop.Order[]), GenerateMemberKind.Property, typeof(global::Shop.Customer), pattern: "plan", reason: "each item, type Shop.Order");
         private static readonly GenerateMember Member_Orders_Item = new("Orders", typeof(global::Shop.Order), GenerateMemberKind.Element, typeof(global::Shop.Customer));
 
         public override global::Shop.Customer Create(GenerateContext context)
@@ -156,7 +156,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Grid_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Cell = new("Cell", typeof(global::Shop.Cell), GenerateMemberKind.Property, typeof(global::Shop.Grid));
+        private static readonly GenerateMember Member_Cell = new("Cell", typeof(global::Shop.Cell), GenerateMemberKind.Property, typeof(global::Shop.Grid), pattern: "plan", reason: "type Shop.Cell");
 
         public override global::Shop.Grid Create(GenerateContext context)
         {
@@ -194,10 +194,10 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Order_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Id = new("Id", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Order));
-        private static readonly GenerateMember Member_Lines = new("Lines", typeof(global::System.Collections.Generic.List<global::Shop.OrderLine>), GenerateMemberKind.Property, typeof(global::Shop.Order));
+        private static readonly GenerateMember Member_Id = new("Id", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "id", reason: "token \"id\"");
+        private static readonly GenerateMember Member_Lines = new("Lines", typeof(global::System.Collections.Generic.List<global::Shop.OrderLine>), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "plan", reason: "each item, type Shop.OrderLine");
         private static readonly GenerateMember Member_Lines_Item = new("Lines", typeof(global::Shop.OrderLine), GenerateMemberKind.Element, typeof(global::Shop.Order));
-        private static readonly GenerateMember Member_Customer = new("Customer", typeof(global::Shop.Customer), GenerateMemberKind.Property, typeof(global::Shop.Order));
+        private static readonly GenerateMember Member_Customer = new("Customer", typeof(global::Shop.Customer), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "back reference", reason: "the nearest Shop.Customer above it");
 
         public override global::Shop.Order Create(GenerateContext context)
         {
@@ -243,9 +243,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_OrderLine_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Sku = new("Sku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.OrderLine));
-        private static readonly GenerateMember Member_Order = new("Order", typeof(global::Shop.Order), GenerateMemberKind.Property, typeof(global::Shop.OrderLine), isNullable: true);
-        private static readonly GenerateMember Member_Placed = new("Placed", typeof(global::Shop.IOrder), GenerateMemberKind.Property, typeof(global::Shop.OrderLine), isNullable: true);
+        private static readonly GenerateMember Member_Sku = new("Sku", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.OrderLine), pattern: "sku", reason: "token \"sku\"");
+        private static readonly GenerateMember Member_Order = new("Order", typeof(global::Shop.Order), GenerateMemberKind.Property, typeof(global::Shop.OrderLine), isNullable: true, pattern: "back reference", reason: "the nearest Shop.Order above it");
+        private static readonly GenerateMember Member_Placed = new("Placed", typeof(global::Shop.IOrder), GenerateMemberKind.Property, typeof(global::Shop.OrderLine), isNullable: true, pattern: "back reference", reason: "the nearest Shop.IOrder above it");
 
         public override global::Shop.OrderLine Create(GenerateContext context)
         {

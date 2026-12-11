@@ -34,8 +34,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Price_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Value = new("Value", typeof(global::Shop.Money), GenerateMemberKind.Property, typeof(global::Shop.Price));
-        private static readonly GenerateMember Member_Discount = new("Discount", typeof(global::Shop.Money), GenerateMemberKind.Property, typeof(global::Shop.Price), isNullable: true);
+        private static readonly GenerateMember Member_Value = new("Value", typeof(global::Shop.Money), GenerateMemberKind.Property, typeof(global::Shop.Price), pattern: "plan", reason: "type Shop.Money");
+        private static readonly GenerateMember Member_Discount = new("Discount", typeof(global::Shop.Money), GenerateMemberKind.Property, typeof(global::Shop.Price), isNullable: true, pattern: "plan", reason: "type Shop.Money");
 
         public override global::Shop.Price Create(GenerateContext context)
         {

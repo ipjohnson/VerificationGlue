@@ -18,7 +18,7 @@ namespace VerificationGlue.Tests;
 /// The failure record of docs/design/failure-record.md. The runner reads what it holds into two forms of the
 /// record, one with the console limits and one with the limits of the JSON file. Each form is a JSON model with
 /// the sections <c>checks</c>, <c>exceptions</c>, <c>history</c>, <c>tracked</c>, <c>class</c>, <c>params</c>,
-/// <c>mocks</c>, <c>fakes</c>, <c>http</c> and <c>rerun</c>, in that order. <see cref="RecordText"/> writes the
+/// <c>generated</c>, <c>mocks</c>, <c>fakes</c>, <c>http</c>, <c>data</c> and <c>rerun</c>, in that order. <see cref="RecordText"/> writes the
 /// console text from a model. A section with nothing to show is left out.
 /// </summary>
 internal static partial class FailureRecord
@@ -33,9 +33,10 @@ internal static partial class FailureRecord
     public static readonly JsonWriterOptions FileOptions = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
-    /// Reads what the runner holds for the record from <paramref name="context"/>: the parameters, the
-    /// calls of each mock, the state of each fake and the requests of the container's client. The runner
-    /// calls it before it disposes the test's scope, so the values are read as the failure left them.
+    /// Reads what the runner holds for the record from <paramref name="context"/>: the parameters, the values the
+    /// attempt generated, the calls of each mock, the state of each fake and the requests of the container's client.
+    /// The runner calls it before it disposes the test's scope, so the values are read as the failure left them. Each
+    /// generated value is made again by replaying its stream, so it shows as it was generated.
     /// </summary>
     public static async Task<RecordState> ReadAsync(TestContext context, int attempt, bool stillRunning)
     {
@@ -47,9 +48,12 @@ internal static partial class FailureRecord
 
         try
         {
+            var generated = Replay(context);
+            state.Data = Data(context, generated);
             foreach (var form in state.Forms)
             {
-                AddSection(form, "params", Parameters(context, paths, form));
+                AddSection(form, "params", Parameters(context, paths, form, generated));
+                AddSection(form, "generated", Generated(generated, paths, form));
                 AddSection(form, "mocks", Mocks(context, form));
                 AddSection(form, "fakes", Fakes(context, form));
             }
@@ -91,7 +95,7 @@ internal static partial class FailureRecord
     public static RecordNode Json(TestDescriptor test, IReadOnlyList<Exception> failures, RecordState? state, bool superseded)
     {
         var record = Build(test, failures, state, superseded, file: true);
-        var droppable = new[] { "http", "fakes", "mocks", "params", "class", "tracked", "history", "exceptions", "checks" };
+        var droppable = new[] { "http", "fakes", "mocks", "generated", "params", "class", "tracked", "history", "exceptions", "checks" };
         foreach (var name in droppable)
         {
             if (Size(record) <= RecordLimits.FileBytes)
@@ -166,10 +170,17 @@ internal static partial class FailureRecord
                 record.Add("readFailure", Describe(readFailure));
             }
 
-            var project = paths.Project;
-            return record
-                .Add("rerun", "dotnet run" + (project is null ? "" : " --project " + project) + " -- --filter-uid " + Quote(test.Uid))
-                .Add("cut", form.CutNode());
+            var rerun = "dotnet run" + (paths.Project is null ? "" : " --project " + paths.Project) + " -- --filter-uid " + Quote(test.Uid);
+            if (state?.Data is { } data)
+            {
+                record.Add("data", DataNode(data));
+                if (!data.Fixed)
+                {
+                    rerun += " --" + TestRun.SeedOptionName + " " + data.RunSeed.ToString(CultureInfo.InvariantCulture);
+                }
+            }
+
+            return record.Add("rerun", rerun).Add("cut", form.CutNode());
         }
         catch (Exception thrown)
         {
@@ -363,8 +374,11 @@ internal static partial class FailureRecord
     [System.Diagnostics.CodeAnalysis.UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "An interface the trimmer removed cannot be the one this looks for, since the type is cast to it nowhere.")]
     private static Type[] Interfaces(Exception exception) => exception.GetType().GetInterfaces();
 
-    /// <summary>The <c>params</c> section: the test method's parameters, then the class constructor's.</summary>
-    private static RecordNode Parameters(TestContext context, RecordPaths paths, RecordForm form)
+    /// <summary>
+    /// The <c>params</c> section: the test method's parameters, then the class constructor's. A <c>[Generate]</c>
+    /// parameter is marked <c>generated</c> and shows its value as it was generated.
+    /// </summary>
+    private static RecordNode Parameters(TestContext context, RecordPaths paths, RecordForm form, List<Replayed> generated)
     {
         var section = RecordNode.Array();
         var test = context.Test;
@@ -382,6 +396,19 @@ internal static partial class FailureRecord
             else if (!context.TryGetValue(parameter, out var value))
             {
                 node.AddFlag("notSupplied", true);
+            }
+            else if (parameter.IsGenerated && !IsRowValue(test, parameter))
+            {
+                node.AddFlag("generated", true);
+                var entry = generated.Find(found => found.Value.Parameter == parameter.Name);
+                if (entry is null)
+                {
+                    node.Add("value", form.Values.Write(value, parameter.Name));
+                }
+                else
+                {
+                    AddValue(node, entry, form, parameter.Name);
+                }
             }
             else if (value is not null && !IsRowValue(test, parameter) && paths.ProjectOf(value.GetType()) is { } project)
             {
@@ -756,4 +783,7 @@ internal sealed class RecordState(int attempt, bool stillRunning, TestState stat
 
     /// <summary>The exception that reading the sections threw, or null.</summary>
     public Exception? ReadFailure { get; set; }
+
+    /// <summary>The seed and language of the attempt's generated data, or null when it generated none.</summary>
+    public GeneratedRun? Data { get; set; }
 }

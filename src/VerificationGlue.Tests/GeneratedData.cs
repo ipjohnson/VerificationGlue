@@ -48,7 +48,9 @@ internal static class GeneratedData
         }
 
         context.GenerateSeed = seed?.Seed ?? GenerateSeed.ForTest(TestRun.Seed, context.Test.Uid);
+        context.GenerateSeedFixed = seed is not null;
         var scope = Generate.Scope(context.GenerateSeed, culture: culture is { Name.Length: > 0 } ? culture.Name : null, time: Clock(context));
+        context.GenerateCulture = scope.Culture;
         var listener = GenerateReports.Listener;
         GenerateReports.Listener = context.Generated;
         var end = new End(scope, listener);

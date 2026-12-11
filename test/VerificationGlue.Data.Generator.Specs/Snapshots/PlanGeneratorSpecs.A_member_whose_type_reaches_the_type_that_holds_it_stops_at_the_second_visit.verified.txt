@@ -43,11 +43,11 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Category_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Category));
-        private static readonly GenerateMember Member_Parent = new("Parent", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true);
-        private static readonly GenerateMember Member_Root = new("Root", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category));
-        private static readonly GenerateMember Member_Main = new("Main", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true);
-        private static readonly GenerateMember Member_Tag = new("Tag", typeof(global::Shop.Tag), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true);
+        private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Category), pattern: "word", reason: "token \"name\", declaring type \"Category\"");
+        private static readonly GenerateMember Member_Parent = new("Parent", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true, pattern: "plan", reason: "type Shop.Category");
+        private static readonly GenerateMember Member_Root = new("Root", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), pattern: "plan", reason: "type Shop.Category");
+        private static readonly GenerateMember Member_Main = new("Main", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true, pattern: "plan", reason: "type Shop.Category");
+        private static readonly GenerateMember Member_Tag = new("Tag", typeof(global::Shop.Tag), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true, pattern: "back reference", reason: "the nearest Shop.Tag above it");
 
         public override global::Shop.Category Create(GenerateContext context)
         {
@@ -104,7 +104,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Employee_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_manager = new("manager", typeof(global::Shop.Employee), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Employee), isNullable: true);
+        private static readonly GenerateMember Parameter_manager = new("manager", typeof(global::Shop.Employee), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Employee), isNullable: true, pattern: "plan", reason: "type Shop.Employee");
 
         public override global::Shop.Employee Create(GenerateContext context)
         {
@@ -128,8 +128,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Node_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_Parent = new("Parent", typeof(global::Shop.Node), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Node), isNullable: true);
-        private static readonly GenerateMember Parameter_Name = new("Name", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Node));
+        private static readonly GenerateMember Parameter_Parent = new("Parent", typeof(global::Shop.Node), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Node), isNullable: true, pattern: "plan", reason: "type Shop.Node");
+        private static readonly GenerateMember Parameter_Name = new("Name", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Node), pattern: "lorem", reason: "token \"name\" scores 30, below 40");
 
         public override global::Shop.Node Create(GenerateContext context)
         {
@@ -150,7 +150,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Tag_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Owner = new("Owner", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Tag), isNullable: true);
+        private static readonly GenerateMember Member_Owner = new("Owner", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Tag), isNullable: true, pattern: "back reference", reason: "the nearest Shop.Category above it");
 
         public override global::Shop.Tag Create(GenerateContext context)
         {

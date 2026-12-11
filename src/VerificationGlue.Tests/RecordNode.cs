@@ -34,6 +34,8 @@ internal sealed class RecordNode
 
     public static RecordNode Number(long number) => new(JsonValueKind.Number, number.ToString(CultureInfo.InvariantCulture));
 
+    public static RecordNode Number(ulong number) => new(JsonValueKind.Number, number.ToString(CultureInfo.InvariantCulture));
+
     public static RecordNode Bool(bool value) => value ? new(JsonValueKind.True, "true") : new(JsonValueKind.False, "false");
 
     public static RecordNode Array() => new(JsonValueKind.Array, null);

@@ -39,13 +39,13 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Drawing_Plan Instance = new();
 
-        private static readonly GenerateMember Parameter_shape = new("shape", typeof(global::Shop.IShape), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing), isNullable: true);
-        private static readonly GenerateMember Parameter_color = new("color", typeof(global::Shop.Color), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing));
-        private static readonly GenerateMember Parameter_token = new("token", typeof(global::System.Threading.CancellationToken), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing));
-        private static readonly GenerateMember Member_Points = new("Points", typeof(global::System.Collections.Generic.List<int>), GenerateMemberKind.Property, typeof(global::Shop.Drawing));
+        private static readonly GenerateMember Parameter_shape = new("shape", typeof(global::Shop.IShape), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing), isNullable: true, pattern: "default", reason: "the plan passes default");
+        private static readonly GenerateMember Parameter_color = new("color", typeof(global::Shop.Color), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing), pattern: "enum", reason: "type Shop.Color");
+        private static readonly GenerateMember Parameter_token = new("token", typeof(global::System.Threading.CancellationToken), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Drawing), pattern: "default", reason: "the plan passes default");
+        private static readonly GenerateMember Member_Points = new("Points", typeof(global::System.Collections.Generic.List<int>), GenerateMemberKind.Property, typeof(global::Shop.Drawing), pattern: "plain", reason: "each item, no token names a pattern");
         private static readonly GenerateMember Member_Points_Item = new("Points", typeof(int), GenerateMemberKind.Element, typeof(global::Shop.Drawing));
-        private static readonly GenerateMember Member_Fill = new("Fill", typeof(global::Shop.Color), GenerateMemberKind.Property, typeof(global::Shop.Drawing));
-        private static readonly GenerateMember Member_Width = new("Width", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Drawing));
+        private static readonly GenerateMember Member_Fill = new("Fill", typeof(global::Shop.Color), GenerateMemberKind.Property, typeof(global::Shop.Drawing), pattern: "enum", reason: "type Shop.Color");
+        private static readonly GenerateMember Member_Width = new("Width", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Drawing), pattern: "plain", reason: "no token names a pattern");
 
         public override global::Shop.Drawing Create(GenerateContext context)
         {
@@ -74,7 +74,7 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly Shop_Holder_Plan Instance = new();
 
-        private static readonly GenerateMember Member_Count = new("Count", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Holder));
+        private static readonly GenerateMember Member_Count = new("Count", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Holder), pattern: "count", reason: "token \"count\"");
 
         public override global::Shop.Holder Create(GenerateContext context)
         {

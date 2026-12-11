@@ -74,6 +74,9 @@ internal sealed class OverrideTable
 
     public Override? Find(string path) => _entries.GetValueOrDefault(path);
 
+    /// <summary>The path of each entry, in the order the overrides set them.</summary>
+    public IReadOnlyCollection<string> Paths => _entries.Keys;
+
     public bool IsBelow(string path) => _below.ContainsKey(path);
 
     /// <summary>The number of items that the highest index below <paramref name="path"/> needs, or 0.</summary>

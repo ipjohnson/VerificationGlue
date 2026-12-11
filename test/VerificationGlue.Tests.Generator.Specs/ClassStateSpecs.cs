@@ -13,6 +13,7 @@ namespace VerificationGlue.Tests.Generator.Specs;
 public class ClassStateSpecs
 {
     private const string Source = """
+        using VerificationGlue.Data;
         using VerificationGlue.Tests;
         using static VerificationGlue.Tests.TrackSyntax;
 
@@ -96,6 +97,32 @@ public class ClassStateSpecs
         public sealed class Coupon { public int Code { get; set; } }
 
         public sealed class Voucher { public int Code { get; set; } }
+
+        public sealed class Parcel { public int Weight { get; set; } }
+
+        public sealed class Crate { public int Slots { get; set; } }
+
+        public sealed class Label { public string Text { get; set; } = ""; }
+
+        public sealed class Missed { public int Number { get; set; } }
+
+        public static class Lookalike
+        {
+            public static T A<T>() => default!;
+        }
+
+        public static class Helpers
+        {
+            public static T Some<T>() => Generate.A<T>();
+
+            public static void Fill()
+            {
+                Generate.A<Parcel>();
+                Generate.Many<Crate>(2);
+                Generate.Populate(new Label());
+                Lookalike.A<Missed>();
+            }
+        }
 
         public class TrackTests
         {
@@ -240,6 +267,17 @@ public class ClassStateSpecs
         Assert.Contains("AddGenerated<global::Shop.Coupon>", text);
         Assert.Contains("AddGenerated<global::Shop.Voucher>", text);
         Assert.DoesNotContain("Shop.Unseen", text);
+    }
+
+    [VerifyTest]
+    public void The_type_argument_of_a_Generate_A_Many_or_Populate_call_gets_a_writer()
+    {
+        var text = Sources.Value["VerificationGlue.Tests.ValueWriters.g.cs"];
+
+        Assert.Contains("AddGenerated<global::Shop.Parcel>", text);
+        Assert.Contains("AddGenerated<global::Shop.Crate>", text);
+        Assert.Contains("AddGenerated<global::Shop.Label>", text);
+        Assert.DoesNotContain("Shop.Missed", text);
     }
 
     [VerifyTest]
