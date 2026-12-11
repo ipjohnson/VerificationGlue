@@ -169,7 +169,7 @@ Each attempt of a test draws from a seed of its own. The run's seed is random, o
 
 Generated dates are relative to the test's `TimeProvider` when the test has one, such as a `[Fake<TimeProvider>] FakeTimeProvider time` parameter, and to 2026-01-01 otherwise. Each value reads the clock once, when it begins. The language of the data is the narrowest [`[Culture]`](run-a-test-under-a-culture.md), or `en`.
 
-A `[Generate]` parameter whose plan the generator did not write fails the test with a message that names the parameter, as when the project does not run the VerificationGlue.Data generator. `test/VerificationGlue.Tests.Generator.Specs/GenerateParameterSpecs.cs` and `test/VerificationGlue.Tests.Specs/SeedSpecs.cs` check each case.
+A `[Generate]` parameter whose plan the generator did not write fails the test with a message that names the parameter, as when the project does not run the VerificationGlue.Data generator. `test/VerificationGlue.Tests.Generator.Specs/GenerateParameterSpecs.cs` and `test/VerificationGlue.Tests.Specs/SeedSpecs.cs` check each case. [Generate test data](generate-test-data.md) shows these in a test and its failure record.
 
 ## Built-in values
 
@@ -199,6 +199,7 @@ The test body does not run. Cleanup still runs: the middleware leaves, the scope
 
 ## Next
 
+- [Generate test data](generate-test-data.md)
 - [Pass values to a run with --test-parameter](pass-values-to-a-run.md)
 - [Containers and scopes](containers-and-scopes.md)
 - [Extending VerificationGlue.Tests](extending.md)

@@ -1,0 +1,1 @@
+- [Generate test data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generate-test-data.md): `[Generate]` parameters, `Generate.A<T>()`, `Where(...).Is(...)`, `Between`, `Count`, `Shared`, the failure record and rerunning with `--vg-seed` or `[Seed]` on VerificationGlue.Tests.

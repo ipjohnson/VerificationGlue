@@ -1,0 +1,251 @@
+# Generate test data
+
+At the end of this page you can give a test a generated value with `[Generate]`, make more values in its body with `Generate.A<T>()`, fix the members that the test depends on with `Where(...).Is(...)`, and rerun a failed test with the values it failed with.
+
+The passing tests on this page are in `samples/TestsGeneratedData`, which `dotnet test` runs with the solution. The failing test is in `samples/FailureRecords`, whose tests fail on purpose.
+
+## What you need
+
+VerificationGlue.Tests references VerificationGlue.Data, so a project on the runner needs no other package. The VerificationGlue.Data generator writes a plan for each type that a test generates. A plan fills each member from the member's name, its type and its validation attributes.
+
+The sample generates these types, and tests a shipping rule that is free from 100:
+
+<!-- snippet: generate-types -->
+<a id='snippet-generate-types'></a>
+```cs
+public sealed class Customer
+{
+    public string Name { get; set; } = "";
+
+    public string Email { get; set; } = "";
+}
+
+public sealed class OrderLine
+{
+    public string Sku { get; set; } = "";
+
+    [Range(1, 10)]
+    public int Quantity { get; set; }
+
+    [Range(1, 500)]
+    public decimal Price { get; set; }
+}
+
+public sealed class Order
+{
+    public Customer Customer { get; set; } = new();
+
+    public List<OrderLine> Lines { get; set; } = [];
+}
+
+public static class Shipping
+{
+    public const decimal FreeFrom = 100m;
+
+    public const decimal FlatRate = 4.95m;
+
+    public static decimal Cost(Order order) =>
+        order.Lines.Sum(line => line.Price * line.Quantity) >= FreeFrom ? 0m : FlatRate;
+}
+```
+<sup><a href='/samples/TestsGeneratedData/Shop.cs#L5-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-types' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+## Take a generated parameter
+
+`[Generate]` on a test parameter gives it a value from its plan. The test below runs with a new order in each run, with a customer name, an email and one to five lines:
+
+<!-- snippet: generate-parameter -->
+<a id='snippet-generate-parameter'></a>
+```cs
+[VerifyTest]
+public void A_receipt_names_the_customer([Generate] Order order)
+{
+    var receipt = Receipt.For(order);
+
+    receipt.Should().Contain(order.Customer.Name);
+}
+```
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L9-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-parameter' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Quantity` has `[Range(1, 10)]`, so every generated line has a quantity from 1 to 10. A test that holds for any value of the type needs nothing more than the parameter.
+
+## Make more values in the body
+
+`Generate.A<T>()` makes a value in the test's body. Use it when a test needs two values of one type, or a value it can only make after a step of the test:
+
+<!-- snippet: generate-a -->
+<a id='snippet-generate-a'></a>
+```cs
+[VerifyTest]
+public void A_merged_order_keeps_every_line([Generate] Order order)
+{
+    var other = Generate.A<Order>();
+
+    var merged = OrderBook.Merge(order, other);
+
+    merged.Lines.Should().HaveCount(order.Lines.Count + other.Lines.Count);
+}
+```
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L19-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-a' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Generate.Many<T>(count)` makes a list of values, and `Generate.Populate(instance)` fills the members of an object that the test created.
+
+## Fix the members the test depends on
+
+A check that depends on one member needs that member fixed. `Generate.A<T>` takes the overrides as a lambda. `Where` selects a member by its path, and `Is` fixes its value:
+
+<!-- snippet: generate-where-is -->
+<a id='snippet-generate-where-is'></a>
+```cs
+[VerifyTest]
+public void An_order_of_100_ships_free()
+{
+    var order = Generate.A<Order>(o => o
+        .Where(t => t.Lines).Count(1)
+        .Where(t => t.Lines[0].Quantity).Is(1)
+        .Where(t => t.Lines[0].Price).Is(100m));
+
+    Shipping.Cost(order).Should().Be(0m);
+}
+```
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L31-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-where-is' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`Count(1)` gives `Lines` one item, so `Lines[0]` is the only line. The customer and the SKU are still generated. `Where` reads the path from the selector's text and never calls the selector. A selector must be a member path from its parameter, such as `t => t.Customer.Email` or `t => t.Lines[0].Price`. Any other selector fails the build with [VGD0007](../diagnostics/VGD0007.md).
+
+`Between` keeps a member generated, inside the bounds the test needs:
+
+<!-- snippet: generate-where-between -->
+<a id='snippet-generate-where-between'></a>
+```cs
+[VerifyTest]
+public void An_order_under_100_pays_the_flat_rate()
+{
+    var order = Generate.A<Order>(o => o
+        .Where(t => t.Lines).Count(1)
+        .Where(t => t.Lines[0].Quantity).Is(1)
+        .Where(t => t.Lines[0].Price).Between(1m, 99.99m));
+
+    Shipping.Cost(order).Should().Be(Shipping.FlatRate);
+}
+```
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L44-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-where-between' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`IsOneOf(...)` picks from the values given, and `Uses(c => ...)` makes the value with your own code from the member's context. A `[Generate]` parameter takes no overrides. Use `Generate.A<T>` in the body when a test needs one.
+
+## Share one value across the test
+
+`[Generate(Shared = true)]` makes one value of its type for the test. Every other value of that type that the test generates is this one, including a member of another generated value. Here the order's `Customer` is the `customer` parameter:
+
+<!-- snippet: generate-shared -->
+<a id='snippet-generate-shared'></a>
+```cs
+[VerifyTest]
+public void A_receipt_goes_to_the_customer_who_ordered([Generate(Shared = true)] Customer customer, [Generate] Order order)
+{
+    var receipt = Receipt.For(order);
+
+    receipt.Should().Contain(customer.Email);
+}
+```
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L57-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-shared' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+[Parameters and where they come from](test-parameters.md#generated-values) lists the other options of `[Generate]`, `As` and `Profile`.
+
+## Read the failure record
+
+This test from `samples/FailureRecords` finds a defect: a refund does not add the discount back. It takes a generated item and makes another in its body:
+
+<!-- snippet: record-generated -->
+<a id='snippet-record-generated'></a>
+```cs
+[VerifyTest]
+public void A_refund_restores_the_total_of_any_items(OrderService orders, [Mock] IClock clock, [Generate] Item item)
+{
+    var other = Generate.A<Item>();
+    var cart = new Cart();
+    cart.Prices.AddRange([item.Price, other.Price]);
+
+    var order = orders.Create(cart);
+    orders.ApplyDiscount(order, 0.1m);
+    orders.RefundDiscount(order);
+
+    order.Total.Should().Be(item.Price + other.Price, "a refund restores the total");
+}
+```
+<sup><a href='/samples/FailureRecords/Orders.Tests/OrderDataTests.cs#L20-L34' title='Snippet source file'>snippet source</a> | <a href='#snippet-record-generated' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+Run with `--vg-seed 81723`, it fails with this record:
+
+<!-- record: A_refund_restores_the_total_of_any_items -->
+```text
+FAILED  A_refund_restores_the_total_of_any_items
+  check     order.Total.Should().Be(142)
+  at        samples/FailureRecords/Orders.Tests/OrderDataTests.cs:32
+  actual    order.Total = 127.8
+  expected  142
+  because   a refund restores the total
+  detail    14.2 less than expected
+  params    orders = OrderService (under test)    project samples/FailureRecords/Orders
+            clock = mock of IClock
+            item (generated) = { "Sku": "DE-60365", "Price": 84 }
+  generated Generate.A<Orders.Tests.Item>() at OrderDataTests.cs:24 =
+              {
+                "Sku": "PL-12954",
+                "Price": 58
+              }
+  mocks     clock  IClock.Now  2 calls
+              1  returned "0001-01-01T00:00:00.0000000+00:00"
+              2  returned "0001-01-01T00:00:00.0000000+00:00"
+  data      seed -69719229879989092 from run seed 81723, en, VerificationGlue.Data 1.0.0-dev
+  rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderDataTests.A_refund_restores_the_total_of_any_items(Orders.OrderService,Orders.IClock,Orders.Tests.Item)" --vg-seed 81723
+  hint      add Track(...) for a local you want to see here
+```
+<!-- endRecord -->
+
+- `params` marks the `[Generate]` parameter as `(generated)` and shows its value.
+- `generated` shows each `Generate.A<T>()`, `Many<T>` and `Populate<T>` value with the file and line of its call.
+- `data` names the test's seed, the run seed it came from, the language of the data and the version of VerificationGlue.Data.
+- `rerun` runs this test alone with the same run seed.
+
+The record shows each value as it was generated. A test that changes a value afterwards still shows what it was given. The runner makes each value again from the numbers it drew, and only when the test fails. [Failure messages](messages.md#generated-data) shows the record in full, and the JSON file adds the overridden paths, the rule of each member and the numbers each value drew.
+
+## Rerun with the same values
+
+Run the `rerun` line from the record. It gives the same values on any machine, because the test's seed is the hash of the run seed and the test's ID. A test gets the same values alone, filtered, in parallel or in another order, and every `[Retry]` attempt of it gets the same values.
+
+A run without `--vg-seed` picks a random run seed. When a test generated data, the run ends with a line that names it:
+
+```text
+Generated data used the run seed 81723. Run with --vg-seed 81723 to get the same values.
+```
+
+To keep a seed while you fix the defect it found, put `[Seed]` on the test, its class or the assembly. `--vg-seed` does not change a test with `[Seed]`, and its record says `from [Seed]`:
+
+<!-- snippet: generate-seed -->
+<a id='snippet-generate-seed'></a>
+```cs
+[VerifyTest]
+[Seed(81723)]
+public void A_merged_order_keeps_the_first_customer([Generate] Order order)
+{
+    var merged = OrderBook.Merge(order, Generate.A<Order>());
+
+    merged.Customer.Should().BeSameAs(order.Customer);
+}
+```
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L67-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-seed' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+## Next
+
+- [Parameters and where they come from](test-parameters.md#generated-values), with `As`, `Profile` and the clock that generated dates use
+- [Failure messages](messages.md#the-failure-record-in-verificationgluetests)
+- [VerificationGlue.Data](../../src/VerificationGlue.Data/README.md), with plans, patterns, generators and `Generate.Scope` outside the runner
+- [Generated data](../design/generated-data.md), the design and the steps that are not built yet

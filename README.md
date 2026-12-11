@@ -65,6 +65,7 @@ public partial class OrderTests
 | --- | --- | --- |
 | `VerificationGlue` | Fluent checks with `Should()`, and `Throws` and `ThrowsAsync` for exceptions | [Write your first check](docs/guide/getting-started-verify.md) |
 | `VerificationGlue.Mocks` | Mocks generated at build time, with typed setup and call checks | [Set up a mock](docs/guide/getting-started-mocks.md) |
+| `VerificationGlue.Data` | Generated test data from a plan the build writes for each type, with a seed that gives the same values on any machine | [Generate test data](docs/guide/generate-test-data.md) |
 | `VerificationGlue.Tests` | Tests registered at build time with `[VerifyTest]` | [Run your first test](docs/guide/getting-started-tests.md) |
 | `VerificationGlue.Tests.AspNetCore` | An ASP.NET Core app started for each test, with an `HttpClient` and the test's mocks | [Test an app](docs/guide/getting-started-aspnetcore.md) |
 | `VerificationGlue.Tests.DependencyInjection` | A Microsoft.Extensions.DependencyInjection container for each test, with the test's mocks | [Give tests a service collection](docs/guide/service-collection.md) |

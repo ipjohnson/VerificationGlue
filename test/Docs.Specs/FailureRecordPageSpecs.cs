@@ -4,10 +4,11 @@ using System.Xml.Linq;
 namespace Docs.Specs;
 
 /// <summary>
-/// <c>docs/guide/messages.md</c> shows the failure records of the tests in <c>samples/FailureRecords</c>.
-/// Each record on the page sits in a block marked with its test's name. These specs build the sample,
-/// run its tests with <c>--vg-seed 81723</c> and compare each record in the TRX report with its block. Run with
-/// <c>VERIFICATIONGLUE_ACCEPT_MESSAGES=1</c> to write the fresh records into the page.
+/// <c>docs/guide/messages.md</c> shows the failure records of the tests in <c>samples/FailureRecords</c>, and
+/// <c>docs/guide/generate-test-data.md</c> shows some of them again. Each record on a page sits in a block marked with
+/// its test's name. These specs build the sample, run its tests with <c>--vg-seed 81723</c> and compare each record in
+/// the TRX report with its blocks. Run with <c>VERIFICATIONGLUE_ACCEPT_MESSAGES=1</c> to write the fresh records into
+/// the pages.
 /// </summary>
 public partial class FailureRecordPageSpecs
 {
@@ -15,33 +16,53 @@ public partial class FailureRecordPageSpecs
 
     private static readonly XNamespace Trx = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010";
 
-    private static readonly string Page = Path.Combine(RepositoryRoot.Path, "docs", "guide", "messages.md");
+    /// <summary>The page that shows every record.</summary>
+    private const string Messages = "docs/guide/messages.md";
+
+    private static readonly string[] Pages = [Messages, "docs/guide/generate-test-data.md"];
 
     [VerifyTest]
     [Resource(FrameworkReportSpecs.SampleBuild)]
-    public void Every_record_on_the_page_matches_a_fresh_run()
+    public void Every_record_on_the_pages_matches_a_fresh_run()
     {
         var records = Run();
-        var page = File.ReadAllText(Page).Replace("\r\n", "\n");
-        var names = Block().Matches(page).Select(match => match.Groups["name"].Value).ToList();
-        Assert.Equal(records.Keys.Order(), names.Order());
-
-        var fresh = Block().Replace(page, match => $"<!-- record: {match.Groups["name"].Value} -->\n```text\n{records[match.Groups["name"].Value]}\n```\n<!-- endRecord -->");
-        if (fresh == page)
+        var stale = new List<string>();
+        foreach (var page in Pages)
         {
-            return;
+            var path = Path.Combine(RepositoryRoot.Path, page);
+            var text = File.ReadAllText(path).Replace("\r\n", "\n");
+            var names = Block().Matches(text).Select(match => match.Groups["name"].Value).ToList();
+            if (page == Messages)
+            {
+                Assert.Equal(records.Keys.Order(), names.Order());
+            }
+            else
+            {
+                Assert.NotEmpty(names);
+                Assert.All(names, name => Assert.Contains(name, (IEnumerable<string>)records.Keys));
+            }
+
+            var fresh = Block().Replace(text, match => $"<!-- record: {match.Groups["name"].Value} -->\n```text\n{records[match.Groups["name"].Value]}\n```\n<!-- endRecord -->");
+            if (fresh == text)
+            {
+                continue;
+            }
+
+            if (Environment.GetEnvironmentVariable(AcceptVariable) == "1")
+            {
+                File.WriteAllText(path, fresh);
+                continue;
+            }
+
+            stale.AddRange(Block().Matches(text)
+                .Where(match => records[match.Groups["name"].Value] != match.Groups["body"].Value)
+                .Select(match => $"{page}: '{match.Groups["name"].Value}' shows:\n{match.Groups["body"].Value}\nA fresh run gives:\n{records[match.Groups["name"].Value]}"));
         }
 
-        if (Environment.GetEnvironmentVariable(AcceptVariable) == "1")
+        if (stale.Count > 0)
         {
-            File.WriteAllText(Page, fresh);
-            return;
+            Assert.Fail($"The pages differ from a fresh run of samples/FailureRecords. Rerun with {AcceptVariable}=1 to update them.\n\n{string.Join("\n\n", stale)}");
         }
-
-        var stale = Block().Matches(page)
-            .Where(match => records[match.Groups["name"].Value] != match.Groups["body"].Value)
-            .Select(match => $"'{match.Groups["name"].Value}' shows:\n{match.Groups["body"].Value}\nA fresh run gives:\n{records[match.Groups["name"].Value]}");
-        Assert.Fail($"docs/guide/messages.md differs from a fresh run of samples/FailureRecords. Rerun with {AcceptVariable}=1 to update it.\n\n{string.Join("\n\n", stale)}");
     }
 
     /// <summary>Builds and runs the sample's tests, and returns the record of each by its test name.</summary>
