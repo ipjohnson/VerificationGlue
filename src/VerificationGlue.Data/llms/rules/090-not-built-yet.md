@@ -1,1 +1,1 @@
-- The analyzer warnings on `Validity.Invalid`, `Invalid()` and `Breaks`, and the German language pack `VerificationGlue.Data.Locale.De` do not exist yet. Do not write them until this file lists them. Their design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md).
+- The German language pack `VerificationGlue.Data.Locale.De` does not exist yet. Do not write it until this file lists it. Its design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md#languages).
