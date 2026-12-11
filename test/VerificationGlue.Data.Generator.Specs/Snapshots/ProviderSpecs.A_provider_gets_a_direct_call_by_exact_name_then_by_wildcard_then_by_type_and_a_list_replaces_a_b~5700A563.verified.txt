@@ -42,6 +42,13 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly GenerateMember Parameter_Sku = new("Sku", typeof(string), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), pattern: "provider", reason: "ShopData.Sku, [GenerateFor(\"*Sku\")]");
         private static readonly GenerateMember Parameter_Quantity = new("Quantity", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Line), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.RangeAttribute(1, 9) }, pattern: "quantity", reason: "token \"quantity\", inside [Range] 1 to 9");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Value<int>("Quantity", global::VerificationGlue.Data.Rule.Range, "[Range]", "Quantity is 1 to 9", false, static c => c.Source.Bool() ? (int)(0) : (int)(10)),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Line Create(GenerateContext context)
         {
@@ -97,6 +104,9 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_City = new("City", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "city", reason: "token \"city\"");
         private static readonly GenerateMember Member_Lines = new("Lines", typeof(global::System.Collections.Generic.List<global::Shop.Line>), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "plan", reason: "each item, type Shop.Line");
         private static readonly GenerateMember Member_Lines_Item = new("Lines", typeof(global::Shop.Line), GenerateMemberKind.Element, typeof(global::Shop.Product));
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(global::System.Array.Empty<global::VerificationGlue.Data.GenerateRule>(), ("Lines[0]", Shop_Line_Plan.OwnRules));
 
         public override global::Shop.Product Create(GenerateContext context)
         {

@@ -324,6 +324,7 @@ public class RegexSpecs
                 line.StartsWith("    file sealed class", StringComparison.Ordinal) ||
                 line.Contains("_Regex", StringComparison.Ordinal) ||
                 line.Contains("Values.", StringComparison.Ordinal))
+            .Where(line => !line.Contains("GenerateRule.", StringComparison.Ordinal))
             .Select(line => line.StartsWith("    // Member ", StringComparison.Ordinal) ? "\n" + line.Trim() : line.Trim())).TrimStart('\n') + "\n";
     }
 

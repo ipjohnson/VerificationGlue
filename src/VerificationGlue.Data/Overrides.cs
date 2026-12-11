@@ -5,7 +5,7 @@ using System.Runtime.CompilerServices;
 namespace VerificationGlue.Data;
 
 /// <summary>
-/// The overrides of one <see cref="Generate.A{T}(Action{Overrides{T}}, string, int)"/> call. Each
+/// The overrides of one <see cref="Generate.A{T}(Action{Overrides{T}}, Validity, string, int)"/> call. Each
 /// <see cref="Where{TValue}"/> names a member by its path, and the plan applies each override by path before it
 /// constructs the value, so a constructor parameter or an <c>init</c> member can be overridden. Every other member
 /// is generated as usual.

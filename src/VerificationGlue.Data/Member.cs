@@ -115,6 +115,30 @@ public sealed class Member<T, TValue>
         return _overrides.Set(Path, new CountOverride(min, max));
     }
 
+    /// <summary>
+    /// Breaks one declared rule of the member, chosen by a recorded draw, and keeps every other member valid. It makes
+    /// the value <see cref="Validity.Invalid"/>. Marking two members breaks one rule of one of them.
+    /// </summary>
+    /// <example><c>.Where(t =&gt; t.Customer.Email).Invalid()</c></example>
+    public Overrides<T> Invalid() => _overrides.Set(Path, new BreakMark(rule: null));
+
+    /// <summary>
+    /// Breaks <paramref name="rule"/> of the member, and keeps every other member valid. It makes the value
+    /// <see cref="Validity.Invalid"/>. <see cref="Data.Rule.Inferred"/> breaks a rule that the generator inferred, which
+    /// nothing else breaks.
+    /// </summary>
+    /// <example><c>.Where(t =&gt; t.Lines).Breaks(Rule.MinLength)</c></example>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="rule"/> is not a member of <see cref="Data.Rule"/>.</exception>
+    public Overrides<T> Breaks(Rule rule)
+    {
+        if (rule is < Rule.Required or > Rule.Inferred)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rule), rule, $"Breaks of '{Path}' takes a member of Rule.");
+        }
+
+        return _overrides.Set(Path, new BreakMark(rule));
+    }
+
     private Overrides<T> Set(Func<GenerateContext, TValue> make) => _overrides.Set(Path, new ValueOverride<TValue>(make));
 
     private Func<GenerateSource, object> Range(object min, object max) => (min, max) switch

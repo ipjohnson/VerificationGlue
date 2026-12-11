@@ -90,8 +90,13 @@ internal sealed class TypeShapes
     private void Note(int i, string note) =>
         _members[i] = _members[i] with { Value = _members[i].Value with { Reason = _members[i].Value.Reason + note } };
 
-    private void Rule(string shape, string text, params int[] members) =>
-        _rules.Add(new PlanRule(PlanRule.InferredRule, shape, text, members.Select(Name).ToEquatable(), Inferred: true));
+    private void Rule(string shape, string text, params int[] members) => Rule(null, shape, text, members);
+
+    /// <summary>An inferred rule that <paramref name="breaks"/> breaks at its first member.</summary>
+    private void Rule(RuleBreak? breaks, string shape, string text, params int[] members) =>
+        _rules.Add(new PlanRule(PlanRule.InferredRule, shape, text, members.Select(Name).ToEquatable(), Inferred: true, Break: breaks));
+
+    private const string Invalid = "global::VerificationGlue.Data.InvalidValues.";
 
     private string List(IEnumerable<int> members) => string.Join(", ", members.OrderBy(i => i).Select(Name));
 
@@ -184,17 +189,17 @@ internal sealed class TypeShapes
                         Draw(i, "Person_FullName", first >= 0 && last >= 0 ? note + $", {Name(first)} {Name(last)}" : note, "full-name");
                         if (first >= 0 && last >= 0)
                         {
-                            Rule("Person", $"{Name(i)} is {Name(first)} {Name(last)}", i, first, last);
+                            Rule(RuleBreak.Value(Invalid + "Other({valid}, {plain:FullName})"), "Person", $"{Name(i)} is {Name(first)} {Name(last)}", i, first, last);
                         }
 
                         break;
                     case "email":
                         Draw(i, company ? "Person_CompanyEmail" : "Person_Email", note + (company ? ", from the names at a company domain" : ", from the names"));
-                        Rule("Person", $"{Name(i)} is built from {from}" + (company ? $", at a company domain that each {_type.Name} above it shares" : ""), [i, .. nameMembers]);
+                        Rule(RuleBreak.Value(Invalid + "Other({valid}, {plain:Email})"), "Person", $"{Name(i)} is built from {from}" + (company ? $", at a company domain that each {_type.Name} above it shares" : ""), [i, .. nameMembers]);
                         break;
                     case "username":
                         Draw(i, "Person_Username", note + ", from the names");
-                        Rule("Person", $"{Name(i)} is built from {from}", [i, .. nameMembers]);
+                        Rule(RuleBreak.Value(Invalid + "Other({valid}, {plain:Username})"), "Person", $"{Name(i)} is built from {from}", [i, .. nameMembers]);
                         break;
                     default:
                         Note(i, note);
@@ -212,7 +217,13 @@ internal sealed class TypeShapes
             if (IsPlain(i) && Pattern(i) == "birth-date")
             {
                 Note(i, ", age by the path");
-                Rule("Path", $"The age of {Name(i)} is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise", i);
+                var old = Plain(i) switch
+                {
+                    "DateOnly" => $"global::System.DateOnly.FromDateTime({Invalid}OldBirthDate({{context}}))",
+                    "DateTimeOffset" => $"new global::System.DateTimeOffset({Invalid}OldBirthDate({{context}}), global::System.TimeSpan.Zero)",
+                    _ => Invalid + "OldBirthDate({context})",
+                };
+                Rule(RuleBreak.Value(old), "Path", $"The age of {Name(i)} is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise", i);
             }
         }
     }
@@ -274,10 +285,15 @@ internal sealed class TypeShapes
         }
 
         var members = parts.Values.OrderBy(i => i).ToArray();
+
+        // The rule is broken at its first member: a postal code of another region, or else the code of another state.
+        var target = parts.TryGetValue("postal-code", out var postal) ? postal : parts.TryGetValue("state", out var state) ? state : -1;
+        var breaks = target < 0 ? null : RuleBreak.Value(Invalid + (target == postal ? "OtherRegion({valid})" : "OtherState({valid})"));
         Rule(
+            breaks,
             "Address",
             $"{And(members.Select(Name).ToList())} are one address in the United States whose city, state and postal code agree, the same as a shipping, billing, mailing or delivery address beside it 4 times in 5",
-            members);
+            target < 0 ? members : [target, .. members.Where(i => i != target)]);
         return true;
     }
 
@@ -296,13 +312,20 @@ internal sealed class TypeShapes
         {
             Draw(latitude, "Address_Latitude_" + Plain(latitude), note + ", near the address");
             Draw(longitude, "Address_Longitude_" + Plain(longitude), note + ", near the address");
-            Rule("Geographic point", $"{Name(latitude)} and {Name(longitude)} are within 0.02 degrees of a real city of the address's country", latitude, longitude);
+            Rule(Outside(latitude), "Geographic point", $"{Name(latitude)} and {Name(longitude)} are within 0.02 degrees of a real city of the address's country", latitude, longitude);
             return;
         }
 
         Note(latitude, note);
         Note(longitude, note);
-        Rule("Geographic point", $"{Name(latitude)} is from -90 to 90 and {Name(longitude)} from -180 to 180", latitude, longitude);
+        Rule(Outside(latitude), "Geographic point", $"{Name(latitude)} is from -90 to 90 and {Name(longitude)} from -180 to 180", latitude, longitude);
+    }
+
+    /// <summary>A latitude of 91 to 179 degrees, which is on no city and outside -90 to 90.</summary>
+    private RuleBreak Outside(int latitude)
+    {
+        var type = Plain(latitude) switch { "Single" => "float", "Decimal" => "decimal", _ => "double" };
+        return RuleBreak.Value($"({type}){{context}}.Source.Int(91, 179)");
     }
 
     /// <summary>Money: amounts with a currency. The currency is drawn once for the value, and each amount has its decimal places.</summary>
@@ -326,7 +349,8 @@ internal sealed class TypeShapes
             {
                 Value = value with { Target = "Money_" + Plain(i), Reason = value.Reason + note + $", the decimal places of {Name(currency)}" },
             };
-            Rule("Money", $"{Name(i)} has the decimal places of {Name(currency)}, an ISO 4217 code", i, currency);
+            // No currency has five decimal places.
+            Rule(RuleBreak.Value(Plain(i) == "Decimal" ? "{valid} + 0.00001m" : "{valid} + 0.00001"), "Money", $"{Name(i)} has the decimal places of {Name(currency)}, an ISO 4217 code", i, currency);
         }
     }
 
@@ -404,7 +428,7 @@ internal sealed class TypeShapes
         var mostlyNull = _members[end].Value.IsNullable && (shape == "Range" || Has(end, "deleted"));
         Relate(end, new Relation(RelationKind.AtOrAfter, Name(start), _facts[start].Read, draw.Method, draw.Arguments), mostlyNull);
         Note(end, $", {shape} shape ({Name(start)}, {Name(end)}), at or after {Name(start)}" + (mostlyNull ? ", mostly null" : ""));
-        Rule(shape, $"{Name(end)} is at or after {Name(start)}" + (mostlyNull ? ", and null 8 times in 10" : ""), end, start);
+        Rule(RuleBreak.Planned(Name(start)), shape, $"{Name(end)} is at or after {Name(start)}" + (mostlyNull ? ", and null 8 times in 10" : ""), end, start);
     }
 
     /// <summary>A confirmation: <c>ConfirmPassword</c> with <c>Password</c>, or <c>ConfirmEmail</c> with <c>Email</c>. The two are equal.</summary>
@@ -424,7 +448,7 @@ internal sealed class TypeShapes
             {
                 Relate(i, new Relation(RelationKind.Equal, Name(source), _facts[source].Read));
                 Note(i, $", Confirmation shape ({Name(source)}, {Name(i)}), equal to {Name(source)}");
-                Rule("Confirmation", $"{Name(i)} equals {Name(source)}", i, source);
+                Rule(RuleBreak.Planned(Name(source)), "Confirmation", $"{Name(i)} equals {Name(source)}", i, source);
             }
         }
     }
@@ -445,7 +469,7 @@ internal sealed class TypeShapes
             {
                 Relate(i, new Relation(RelationKind.CountOf, Name(source), _facts[source].Read));
                 Note(i, $", Count shape ({Name(i)}, {Name(source)}), the count of {Name(source)}");
-                Rule("Count", $"{Name(i)} is the count of {Name(source)}", i, source);
+                Rule(RuleBreak.Planned(Name(source)), "Count", $"{Name(i)} is the count of {Name(source)}", i, source);
             }
         }
     }
@@ -460,7 +484,11 @@ internal sealed class TypeShapes
             SymbolEqualityComparer.Default.Equals(TypeNames.Underlying(_facts[i].Type), _type));
         if (parent >= 0)
         {
-            Rule("Tree", $"{Name(parent)} is a {_type.Name} made once above the value, so it exists and there is no loop", parent);
+            // A settable parent of a class is broken by a loop: the value is its own parent.
+            var loop = _type.IsReferenceType && _members[parent].Placement == Placement.Settable
+                ? RuleBreak.Value($"({TypeNames.Name(_type)}){{context}}.Instance!")
+                : null;
+            Rule(loop, "Tree", $"{Name(parent)} is a {_type.Name} made once above the value, so it exists and there is no loop", parent);
         }
 
         var id = Single(i => IsPlain(i) && Words(i).SequenceEqual(["id"]));
@@ -476,7 +504,7 @@ internal sealed class TypeShapes
             {
                 Relate(parentId, new Relation(RelationKind.ParentId, Name(parent), _facts[parent].Read, Selector: _facts[id].Read));
                 Note(parentId, $", Tree shape ({Name(id)}, {Name(parentId)}, {Name(parent)}), the {Name(id)} of {Name(parent)}");
-                Rule("Tree", $"{Name(parentId)} is the {Name(id)} of {Name(parent)}", parentId, id, parent);
+                Rule(RuleBreak.Planned(Name(parent)), "Tree", $"{Name(parentId)} is the {Name(id)} of {Name(parent)}", parentId, id, parent);
             }
 
             return;
@@ -486,7 +514,7 @@ internal sealed class TypeShapes
         {
             Relate(parentId, new Relation(RelationKind.ParentId, "", "", Selector: _facts[id].Read, TypeName: TypeNames.Name(_type)));
             Note(parentId, $", Tree shape ({Name(id)}, {Name(parentId)}), the {Name(id)} of the {_type.Name} above it");
-            Rule("Tree", $"{Name(parentId)} is the {Name(id)} of the {_type.Name} above it, or default at the root, so each parent exists and there is no loop", parentId, id);
+            Rule(RuleBreak.Planned(), "Tree", $"{Name(parentId)} is the {Name(id)} of the {_type.Name} above it, or default at the root, so each parent exists and there is no loop", parentId, id);
         }
     }
 
@@ -515,7 +543,7 @@ internal sealed class TypeShapes
 
             Relate(total, new Relation(RelationKind.SumOf, Name(i), _facts[i].Read, Selector: selector.Expression));
             Note(total, $", the sum of {selector.Text} over {Name(i)}");
-            Rule("Path", $"{Name(total)} is the sum of {selector.Text} over {Name(i)}", total, i);
+            Rule(RuleBreak.Planned(Name(i)), "Path", $"{Name(total)} is the sum of {selector.Text} over {Name(i)}", total, i);
             return;
         }
     }

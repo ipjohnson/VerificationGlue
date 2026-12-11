@@ -1,0 +1,60 @@
+file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Planned("ConfirmPassword", global::VerificationGlue.Data.Rule.Inferred, "Confirmation", "ConfirmPassword equals Password", true, "Password"),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+instance.ConfirmPassword = c1.HasOverride ? c1.Override<string>() : c1.BreaksRule ? global::VerificationGlue.Data.InvalidValues.Other(instance.Password, Values.Password(c1)) : instance.Password;
+
+file sealed class Shop_Booking_Plan : GeneratePlan<global::Shop.Booking>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Planned("CheckOut", global::VerificationGlue.Data.Rule.Inferred, "Range", "CheckOut is at or after CheckIn", true, "CheckIn"),
+global::VerificationGlue.Data.GenerateRule.Planned("EndsAt", global::VerificationGlue.Data.Rule.Inferred, "Range", "EndsAt is at or after StartsAt, and null 8 times in 10", true, "StartsAt"),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+instance.CheckOut = c2.HasOverride ? c2.Override<global::System.DateOnly>() : c2.BreaksRule ? (instance.CheckIn is { } early2 ? global::VerificationGlue.Data.InvalidValues.Before(early2) : Values.Past_DateOnly(c2)) : instance.CheckIn is { } start2 ? Values.After_DateOnly(c2, start2) : Values.Past_DateOnly(c2);
+instance.EndsAt = c3.HasOverride ? c3.Override<global::System.DateTime?>() : Values.MostlyNull(c3) ? default(global::System.DateTime?) : c3.BreaksRule ? (instance.StartsAt is { } early3 ? global::VerificationGlue.Data.InvalidValues.Before(early3) : Values.Past_DateTime(c3)) : instance.StartsAt is { } start3 ? Values.After_DateTime(c3, start3) : Values.Past_DateTime(c3);
+
+file sealed class Shop_Cart_Plan : GeneratePlan<global::Shop.Cart>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Planned("ItemCount", global::VerificationGlue.Data.Rule.Inferred, "Count", "ItemCount is the count of Items", true, "Items"),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+instance.ItemCount = c1.HasOverride ? c1.Override<int>() : c1.BreaksRule ? (int)(Values.CountOf(instance.Items) + 1) : (int)Values.CountOf(instance.Items);
+
+file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<global::Shop.Category?>("Parent", global::VerificationGlue.Data.Rule.Inferred, "Tree", "Parent is a Category made once above the value, so it exists and there is no loop", true, static c => (global::Shop.Category)c.Instance!),
+global::VerificationGlue.Data.GenerateRule.Planned("ParentId", global::VerificationGlue.Data.Rule.Inferred, "Tree", "ParentId is the Id of Parent", true, "Parent"),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+instance.ParentId = c2.HasOverride ? c2.Override<int?>() : c2.BreaksRule ? (instance.Parent is { } other2 ? global::VerificationGlue.Data.InvalidValues.Other(other2.Id, Values.Int_Int32(c2, 1, 100000)) : Values.Int_Int32(c2, 1, 100000)) : instance.Parent is { } parent2 ? parent2.Id : default(int?);
+
+file sealed class Shop_Charge_Plan : GeneratePlan<global::Shop.Charge>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<decimal>("Amount", global::VerificationGlue.Data.Rule.Inferred, "Money", "Amount has the decimal places of Currency, an ISO 4217 code", true, static c => Values.Money_Decimal(c, 1m, 1000m, 2) + 0.00001m),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+
+file sealed class Shop_Invoice_Plan : GeneratePlan<global::Shop.Invoice>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Planned("Total", global::VerificationGlue.Data.Rule.Inferred, "Path", "Total is the sum of Amount over Lines", true, "Lines"),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+instance.Total = c1.HasOverride ? c1.Override<decimal>() : c1.BreaksRule ? (decimal)(Values.Sum(instance.Lines, static item => (decimal)item.Amount) + 1) : (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Amount);
+
+file sealed class Shop_InvoiceLine_Plan : GeneratePlan<global::Shop.InvoiceLine>
+
+file sealed class Shop_Location_Plan : GeneratePlan<global::Shop.Location>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<string>("PostalCode", global::VerificationGlue.Data.Rule.Inferred, "Address", "Street, City, State and PostalCode are one address in the United States whose city, state and postal code agree, the same as a shipping, billing, mailing or delivery address beside it 4 times in 5", true, static c => global::VerificationGlue.Data.InvalidValues.OtherRegion(Values.Address_PostalCode(c))),
+global::VerificationGlue.Data.GenerateRule.Value<double>("Latitude", global::VerificationGlue.Data.Rule.Inferred, "Geographic point", "Latitude and Longitude are within 0.02 degrees of a real city of the address's country", true, static c => (double)c.Source.Int(91, 179)),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
+
+file sealed class Shop_Person_Plan : GeneratePlan<global::Shop.Person>
+public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+global::VerificationGlue.Data.GenerateRule.Value<string>("FullName", global::VerificationGlue.Data.Rule.Inferred, "Person", "FullName is FirstName LastName", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_FullName(c), Values.FullName(c))),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Inferred, "Person", "Email is built from FirstName and LastName", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_Email(c), Values.Email(c))),
+global::VerificationGlue.Data.GenerateRule.Value<global::System.DateOnly>("DateOfBirth", global::VerificationGlue.Data.Rule.Inferred, "Path", "The age of DateOfBirth is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise", true, static c => global::System.DateOnly.FromDateTime(global::VerificationGlue.Data.InvalidValues.OldBirthDate(c))),
+private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);

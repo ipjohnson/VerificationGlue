@@ -23,6 +23,11 @@ private static readonly string[] Member_Channel_Choices = { "email", "phone" };
 private static readonly string[] Member_Size_Choices = { "S" };
 private static readonly string[] Member_Queue_Choices = { "support" };
 private static readonly string[] Member_Region_Choices = { "x", "y" };
+global::VerificationGlue.Data.GenerateRule.Value<string>("Size", global::VerificationGlue.Data.Rule.MaxLength, "[MaxLength]", "Size has at most 5 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 6, null, null)),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Queue", global::VerificationGlue.Data.Rule.DeniedValues, "[DeniedValues]", "Queue is none of \"billing\"", false, static c => "billing"),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Region", global::VerificationGlue.Data.Rule.AllowedValues, "[AllowedValues]", "Region is one of \"x\" or \"y\"", false, static c => "z"),
+global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.EmailAddress, "[EmailAddress]", "Email is an email address", false, static c => global::VerificationGlue.Data.InvalidValues.Email(c)),
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 instance.Status = c0.HasOverride ? c0.Override<string>() : c0.Source.Pick(Member_Status_Choices);
 instance.Stage = c1.HasOverride ? c1.Override<string>() : c1.Source.Pick(Member_Stage_Choices);
 instance.Priority = c2.HasOverride ? c2.Override<string>() : c2.Source.Pick(Member_Priority_Choices);

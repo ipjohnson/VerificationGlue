@@ -12,6 +12,7 @@ public sealed class GenerateScope : IDisposable
     private readonly GenerateScope? _previous;
     private readonly Dictionary<string, int> _drawn = new(StringComparer.Ordinal);
     private readonly Dictionary<(Type? DeclaringType, string Name), HashSet<object>> _kept = new(MemberComparer.Instance);
+    private readonly Dictionary<(Type? DeclaringType, string Name), List<object>> _keptInOrder = new(MemberComparer.Instance);
     private readonly Dictionary<Type, int> _retries = [];
     private readonly Dictionary<Type, (int Order, object? Value)> _shared = [];
     private bool _disposed;
@@ -121,7 +122,27 @@ public sealed class GenerateScope : IDisposable
                 _kept[key] = values = new HashSet<object>(ValueComparer.Instance);
             }
 
-            return values.Add(value);
+            if (!values.Add(value))
+            {
+                return false;
+            }
+
+            if (!_keptInOrder.TryGetValue(key, out var ordered))
+            {
+                _keptInOrder[key] = ordered = [];
+            }
+
+            ordered.Add(value);
+            return true;
+        }
+    }
+
+    /// <summary>The values of <paramref name="member"/> that <see cref="Keep"/> kept, in the order it kept them.</summary>
+    internal IReadOnlyList<object> Kept(GenerateMember member)
+    {
+        lock (_kept)
+        {
+            return _keptInOrder.TryGetValue((member.DeclaringType, member.Name), out var ordered) ? ordered.ToArray() : [];
         }
     }
 

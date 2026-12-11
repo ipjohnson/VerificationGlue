@@ -66,7 +66,7 @@ public void A_receipt_names_the_customer([Generate] Order order)
     receipt.Should().Contain(order.Customer.Name);
 }
 ```
-<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L9-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-parameter' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L10-L18' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-parameter' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Quantity` has `[Range(1, 10)]`, so every generated line has a quantity from 1 to 10. A test that holds for any value of the type needs nothing more than the parameter.
@@ -88,7 +88,7 @@ public void A_merged_order_keeps_every_line([Generate] Order order)
     merged.Lines.Should().HaveCount(order.Lines.Count + other.Lines.Count);
 }
 ```
-<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L19-L29' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-a' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L20-L30' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-a' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Generate.Many<T>(count)` makes a list of values, and `Generate.Populate(instance)` fills the members of an object that the test created.
@@ -111,7 +111,7 @@ public void An_order_of_100_ships_free()
     Shipping.Cost(order).Should().Be(0m);
 }
 ```
-<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L31-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-where-is' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L32-L43' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-where-is' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `Count(1)` gives `Lines` one item, so `Lines[0]` is the only line. The customer and the SKU are still generated. `Where` reads the path from the selector's text and never calls the selector. A selector must be a member path from its parameter, such as `t => t.Customer.Email` or `t => t.Lines[0].Price`. Any other selector fails the build with [VGD0007](../diagnostics/VGD0007.md).
@@ -132,7 +132,7 @@ public void An_order_under_100_pays_the_flat_rate()
     Shipping.Cost(order).Should().Be(Shipping.FlatRate);
 }
 ```
-<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L44-L55' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-where-between' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L45-L56' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-where-between' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `IsOneOf(...)` picks from the values given, and `Uses(c => ...)` makes the value with your own code from the member's context. A `[Generate]` parameter takes no overrides. Use `Generate.A<T>` in the body when a test needs one.
@@ -152,7 +152,7 @@ public void A_receipt_goes_to_the_customer_who_ordered([Generate(Shared = true)]
     receipt.Should().Contain(customer.Email);
 }
 ```
-<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L57-L65' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-shared' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L58-L66' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-shared' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 [Parameters and where they come from](test-parameters.md#generated-values) lists the other options of `[Generate]`, `As` and `Profile`.
@@ -216,6 +216,31 @@ FAILED  A_refund_restores_the_total_of_any_items
 
 The record shows each value as it was generated. A test that changes a value afterwards still shows what it was given. The runner makes each value again from the numbers it drew, and only when the test fails. [Failure messages](messages.md#generated-data) shows the record in full, and the JSON file adds the overridden paths, the rule of each member and the numbers each value drew.
 
+## Test how the code rejects bad input
+
+`Generate.A<T>(Validity.Invalid)` gives a value that breaks exactly one rule the generator read, such as `[Range(1, 10)]` on `Quantity`, and keeps every other member valid. A recorded draw picks the rule, so the seed replays it. `Where(...).Invalid()` picks one rule of that member, and `Breaks(Rule.Range)` picks the rule.
+
+<!-- snippet: generate-invalid -->
+<a id='snippet-generate-invalid'></a>
+```cs
+[VerifyTest]
+public void A_line_that_breaks_a_range_fails_validation()
+{
+    var line = Generate.A<OrderLine>(Validity.Invalid);
+    var order = Generate.A<Order>(o => o.Where(t => t.Lines[0].Quantity).Breaks(Rule.Range));
+
+    IsValid(line).Should().BeFalse();
+    IsValid(order.Lines[0]).Should().BeFalse();
+}
+
+private static bool IsValid(object value) =>
+    Validator.TryValidateObject(value, new ValidationContext(value), null, validateAllProperties: true);
+```
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L79-L92' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-invalid' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A rule that the generator inferred from a shape, such as `CheckOut` at or after `CheckIn`, breaks only with `Breaks(Rule.Inferred)`. A nullable annotation is not a rule, so a type with no validation attribute or validator rule has nothing to break, and the call throws. `[Generate(Validity = Validity.Invalid)]` does the same for a parameter.
+
 ## Rerun with the same values
 
 Run the `rerun` line from the record. It gives the same values on any machine, because the test's seed is the hash of the run seed and the test's ID. A test gets the same values alone, filtered, in parallel or in another order, and every `[Retry]` attempt of it gets the same values.
@@ -240,7 +265,7 @@ public void A_merged_order_keeps_the_first_customer([Generate] Order order)
     merged.Customer.Should().BeSameAs(order.Customer);
 }
 ```
-<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L67-L76' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-seed' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsGeneratedData/OrderTests.cs#L68-L77' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-seed' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 ## Next

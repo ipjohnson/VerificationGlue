@@ -9,6 +9,12 @@ namespace VerificationGlue.Data;
 internal abstract class Override
 {
     public bool Read { get; set; }
+
+    /// <summary>The rule that the entry breaks, for an entry of a <see cref="Validity.Invalid"/> value, or null.</summary>
+    public GenerateRule? Broken { get; init; }
+
+    /// <summary>True when a plan does not make the value at the entry's path null, so the entry has a value to reach.</summary>
+    public virtual bool KeepsPath => false;
 }
 
 /// <summary>An override that gives the value at its path from the context of that path.</summary>
@@ -28,10 +34,51 @@ internal sealed class ValueOverride<TValue>(Func<GenerateContext, TValue> make) 
     public override object? MakeObject(GenerateContext context) => make(context);
 }
 
-/// <summary>An override of the number of items of the collection at its path.</summary>
-internal sealed class CountOverride(int min, int max) : Override
+/// <summary>
+/// An override of the number of items of the collection at its path: from <paramref name="min"/> to
+/// <paramref name="max"/>, or one of <paramref name="counts"/> when it is given.
+/// </summary>
+internal sealed class CountOverride(int min, int max, int[]? counts = null) : Override
 {
-    public int Draw(GenerateSource source) => min == max ? min : source.Count(min, max);
+    public override bool KeepsPath => true;
+
+    public int Draw(GenerateSource source) =>
+        counts is not null ? counts.Length == 1 ? counts[0] : source.Pick(counts)
+        : min == max ? min
+        : source.Count(min, max);
+}
+
+/// <summary>
+/// The rule that <see cref="Member{T, TValue}.Invalid"/> or <see cref="Member{T, TValue}.Breaks"/> asks to break at
+/// its path: one of the member's declared rules when <see cref="Rule"/> is null. The call replaces it with the entry
+/// that breaks the rule before the value is made.
+/// </summary>
+internal sealed class BreakMark(Rule? rule) : Override
+{
+    public Rule? Rule { get; } = rule;
+}
+
+/// <summary>
+/// A rule that the plan breaks itself at its path, because the value comes from another member's value, as
+/// <see cref="GenerateContext.BreaksRule"/> says.
+/// </summary>
+internal sealed class PlannedBreak : Override
+{
+    public override bool KeepsPath => true;
+}
+
+/// <summary>
+/// A path whose value a broken rule reads, such as the start of a range whose end breaks it, so the plan does not
+/// make it null. Nothing reads the entry itself.
+/// </summary>
+internal sealed class KeepOverride : Override
+{
+    public KeepOverride()
+    {
+        Read = true;
+    }
+
+    public override bool KeepsPath => true;
 }
 
 /// <summary>
@@ -49,9 +96,41 @@ internal sealed class OverrideTable
     public OverrideTable(Dictionary<string, Override> entries)
     {
         _entries = entries;
-        foreach (var (path, entry) in entries)
+        Index();
+    }
+
+    /// <summary>A table with no entries, which a <see cref="Validity.Invalid"/> value puts its broken rule in.</summary>
+    public static OverrideTable Empty() => new(new Dictionary<string, Override>(StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>The rule that a <see cref="Validity.Invalid"/> value breaks, or null.</summary>
+    public GenerateRule? Broken { get; private set; }
+
+    /// <summary>Sets the entry of <paramref name="path"/>, or removes it when <paramref name="entry"/> is null.</summary>
+    public void Set(string path, Override? entry)
+    {
+        _entries.Remove(path);
+        if (entry is not null)
         {
-            if (entry is CountOverride)
+            _entries.Add(path, entry);
+            Broken = entry.Broken ?? Broken;
+        }
+
+        _below.Clear();
+        Index();
+    }
+
+    /// <summary>The path and entry of each entry.</summary>
+    public IEnumerable<(string Path, Override Entry)> Entries() => _entries.Select(entry => (entry.Key, entry.Value));
+
+    /// <summary>The path and entry of each mark of <see cref="Member{T, TValue}.Invalid"/> and <see cref="Member{T, TValue}.Breaks"/>.</summary>
+    public List<(string Path, BreakMark Mark)> Marks() =>
+        _entries.Where(entry => entry.Value is BreakMark).Select(entry => (entry.Key, (BreakMark)entry.Value)).ToList();
+
+    private void Index()
+    {
+        foreach (var (path, entry) in _entries)
+        {
+            if (entry.KeepsPath)
             {
                 Below(path, 0);
             }
@@ -74,8 +153,9 @@ internal sealed class OverrideTable
 
     public Override? Find(string path) => _entries.GetValueOrDefault(path);
 
-    /// <summary>The path of each entry, in the order the overrides set them.</summary>
-    public IReadOnlyCollection<string> Paths => _entries.Keys;
+    /// <summary>The path of each override that the call set, in the order the overrides set them. The entries of a broken rule are not listed.</summary>
+    public IReadOnlyCollection<string> Paths =>
+        _entries.Where(entry => entry.Value.Broken is null && entry.Value is not KeepOverride).Select(entry => entry.Key).ToList();
 
     public bool IsBelow(string path) => _below.ContainsKey(path);
 
@@ -85,6 +165,12 @@ internal sealed class OverrideTable
     /// <exception cref="InvalidOperationException">An entry was not read.</exception>
     public void ThrowIfUnread(string call)
     {
+        if (_entries.FirstOrDefault(entry => !entry.Value.Read && entry.Value.Broken is not null) is { Value.Broken: { } broken } missed)
+        {
+            throw new InvalidOperationException(
+                $"{call} breaks {broken.Display} at '{missed.Key}', and no plan made a value at that path. A plan makes no value below a value that an override sets, a back reference or a cycle that stops, and a set can draw fewer items than an index needs. Break a rule of another member with Where(...).Invalid().");
+        }
+
         var unread = _entries.Where(entry => !entry.Value.Read).Select(entry => $"'{entry.Key}'").ToList();
         if (unread.Count == 0)
         {

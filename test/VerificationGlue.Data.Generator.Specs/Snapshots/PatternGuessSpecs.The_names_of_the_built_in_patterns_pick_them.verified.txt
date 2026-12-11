@@ -94,6 +94,9 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_Address = new("Address", typeof(global::Shop.Address), GenerateMemberKind.Property, typeof(global::Shop.Everything), pattern: "plan", reason: "type Shop.Address");
         private static readonly GenerateMember Member_Product = new("Product", typeof(global::Shop.Product), GenerateMemberKind.Property, typeof(global::Shop.Everything), pattern: "plan", reason: "type Shop.Product");
         private static readonly GenerateMember Member_Page = new("Page", typeof(global::Shop.Page), GenerateMemberKind.Property, typeof(global::Shop.Everything), pattern: "plan", reason: "type Shop.Page");
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(global::System.Array.Empty<global::VerificationGlue.Data.GenerateRule>(), ("Person", Shop_Person_Plan.OwnRules), ("Page", Shop_Page_Plan.OwnRules));
 
         public override global::Shop.Everything Create(GenerateContext context)
         {
@@ -167,6 +170,13 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_UpdatedAt = new("UpdatedAt", typeof(global::System.DateTime), GenerateMemberKind.Property, typeof(global::Shop.Page), pattern: "date-time", reason: "token \"at\", Audit shape (CreatedAt, UpdatedAt), at or after CreatedAt");
         private static readonly GenerateMember Member_Expires = new("Expires", typeof(global::System.DateTime), GenerateMemberKind.Property, typeof(global::Shop.Page), pattern: "future-date", reason: "token \"expires\"");
         private static readonly GenerateMember Member_Key = new("Key", typeof(global::System.Guid), GenerateMemberKind.Property, typeof(global::Shop.Page), pattern: "key", reason: "token \"key\"");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Planned("UpdatedAt", global::VerificationGlue.Data.Rule.Inferred, "Audit", "UpdatedAt is at or after CreatedAt", true, "CreatedAt"),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Page Create(GenerateContext context)
         {
@@ -220,7 +230,7 @@ namespace VerificationGlue.Data.Generated
             var c20 = context.ForMember(Member_Key, instance);
             instance.Key = c20.HasOverride ? c20.Override<global::System.Guid>() : Values.UuidV7(c20);
             var c21 = context.ForMember(Member_UpdatedAt, instance);
-            instance.UpdatedAt = c21.HasOverride ? c21.Override<global::System.DateTime>() : instance.CreatedAt is { } start21 ? Values.After_DateTime(c21, start21) : Values.Past_DateTime(c21);
+            instance.UpdatedAt = c21.HasOverride ? c21.Override<global::System.DateTime>() : c21.BreaksRule ? (instance.CreatedAt is { } early21 ? global::VerificationGlue.Data.InvalidValues.Before(early21) : Values.Past_DateTime(c21)) : instance.CreatedAt is { } start21 ? Values.After_DateTime(c21, start21) : Values.Past_DateTime(c21);
         }
     }
 
@@ -260,6 +270,17 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_Company = new("Company", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Person), pattern: "company", reason: "token \"company\"");
         private static readonly GenerateMember Member_Employer = new("Employer", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Person), pattern: "company", reason: "token \"employer\"");
         private static readonly GenerateMember Member_Department = new("Department", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Person), pattern: "department", reason: "token \"department\"");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Value<string>("FullName", global::VerificationGlue.Data.Rule.Inferred, "Person", "FullName is FirstName Surname", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_FullName(c), Values.FullName(c))),
+            global::VerificationGlue.Data.GenerateRule.Value<string>("Email", global::VerificationGlue.Data.Rule.Inferred, "Person", "Email is built from FirstName and Surname, at a company domain that each Person above it shares", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_CompanyEmail(c), Values.Email(c))),
+            global::VerificationGlue.Data.GenerateRule.Value<string>("Username", global::VerificationGlue.Data.Rule.Inferred, "Person", "Username is built from FirstName and Surname", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_Username(c), Values.Username(c))),
+            global::VerificationGlue.Data.GenerateRule.Value<string>("Login", global::VerificationGlue.Data.Rule.Inferred, "Person", "Login is built from FirstName and Surname", true, static c => global::VerificationGlue.Data.InvalidValues.Other(Values.Person_Username(c), Values.Username(c))),
+            global::VerificationGlue.Data.GenerateRule.Value<global::System.DateOnly>("Birthday", global::VerificationGlue.Data.Rule.Inferred, "Path", "The age of Birthday is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise", true, static c => global::System.DateOnly.FromDateTime(global::VerificationGlue.Data.InvalidValues.OldBirthDate(c))),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Person Create(GenerateContext context)
         {
@@ -468,6 +489,8 @@ namespace VerificationGlue.Data.Generated
 
         public static string Ean(GenerateContext context) => Computed.Ean13(context.Source);
 
+        public static string Email(GenerateContext context) => English.Email(context.Source);
+
         private static readonly EnglishData English = new();
 
         private static readonly string[] FileExtensions = { "pdf", "png", "jpg", "txt", "csv", "json" };
@@ -494,6 +517,8 @@ namespace VerificationGlue.Data.Generated
 
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
+
+        public static string FullName(GenerateContext context) => English.FullName(context.Source);
 
         public static global::System.DateTime Future_DateTime(GenerateContext context) => Dates.Future(context.Source, reference: context.Reference);
 
@@ -634,6 +659,8 @@ namespace VerificationGlue.Data.Generated
         private static readonly string[] UserAgents = { "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Example/1.0", "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) Example/1.0", "Mozilla/5.0 (X11; Linux x86_64) Example/1.0" };
 
         public static string UserAgent(GenerateContext context) => context.Source.Pick(UserAgents);
+
+        public static string Username(GenerateContext context) => English.Username(context.Source);
 
         public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7(context.Source, context.Reference);
 

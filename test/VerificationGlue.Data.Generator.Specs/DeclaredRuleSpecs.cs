@@ -383,6 +383,7 @@ public class DeclaredRuleSpecs
                 line.Contains("_Examples = ", StringComparison.Ordinal) ||
                 line.Contains(".Source.Pick(", StringComparison.Ordinal) ||
                 line.Contains("_Regex", StringComparison.Ordinal) ||
+                line.Contains("GenerateRule.", StringComparison.Ordinal) ||
                 line.Contains("Values.", StringComparison.Ordinal))
             .Select(line => line.StartsWith("    // Member ", StringComparison.Ordinal) ? "\n" + line.Trim() : line.Trim())).TrimStart('\n') + "\n";
     }

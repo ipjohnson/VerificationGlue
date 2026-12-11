@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using VerificationGlue.Data;
 using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
@@ -73,5 +74,20 @@ public partial class OrderTests
 
         merged.Customer.Should().BeSameAs(order.Customer);
     }
+    #endregion
+
+    #region generate-invalid
+    [VerifyTest]
+    public void A_line_that_breaks_a_range_fails_validation()
+    {
+        var line = Generate.A<OrderLine>(Validity.Invalid);
+        var order = Generate.A<Order>(o => o.Where(t => t.Lines[0].Quantity).Breaks(Rule.Range));
+
+        IsValid(line).Should().BeFalse();
+        IsValid(order.Lines[0]).Should().BeFalse();
+    }
+
+    private static bool IsValid(object value) =>
+        Validator.TryValidateObject(value, new ValidationContext(value), null, validateAllProperties: true);
     #endregion
 }

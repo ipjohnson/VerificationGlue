@@ -5,4 +5,6 @@ Plans<global::Shop.Holder>.Instance = Shop_Holder_Plan.Instance;
 // From                     Kind      Rule
 // JsonStringEnumConverter  declared  Plain is a declared member of Plain, written by its name
 file sealed class Shop_Holder_Plan : GeneratePlan<global::Shop.Holder>
+global::VerificationGlue.Data.GenerateRule.Value<global::Shop.Plain>("Plain", global::VerificationGlue.Data.Rule.JsonStringEnum, "JsonStringEnumConverter", "Plain is a declared member of Plain, written by its name", false, static c => (global::Shop.Plain)(2)),
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 instance.Plain = c0.HasOverride ? c0.Override<global::Shop.Plain>() : Values.Enum_Shop_Plain(c0);

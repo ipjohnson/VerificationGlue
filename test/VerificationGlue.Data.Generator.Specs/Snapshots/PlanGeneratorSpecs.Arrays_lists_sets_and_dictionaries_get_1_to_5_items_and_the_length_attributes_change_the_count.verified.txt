@@ -115,6 +115,18 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_UpToTwo_Item = new("UpToTwo", typeof(int), GenerateMemberKind.Element, typeof(global::Shop.Basket));
         private static readonly GenerateMember Member_AtLeastTen = new("AtLeastTen", typeof(global::System.Collections.Generic.List<int>), GenerateMemberKind.Property, typeof(global::Shop.Basket), attributes: static () => new global::System.Attribute[] { new global::System.ComponentModel.DataAnnotations.MinLengthAttribute(10) }, pattern: "plain", reason: "each item, no token names a pattern");
         private static readonly GenerateMember Member_AtLeastTen_Item = new("AtLeastTen", typeof(int), GenerateMemberKind.Element, typeof(global::Shop.Basket));
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Count("AtLeastTwo", global::VerificationGlue.Data.Rule.MinLength, "[MinLength]", "AtLeastTwo has at least 2 items", 1),
+            global::VerificationGlue.Data.GenerateRule.Count("AtMostThree", global::VerificationGlue.Data.Rule.MaxLength, "[MaxLength]", "AtMostThree has at most 3 items", 4),
+            global::VerificationGlue.Data.GenerateRule.Count("SevenToNine", global::VerificationGlue.Data.Rule.MinLength, "[MinLength]", "SevenToNine has at least 7 items", 6),
+            global::VerificationGlue.Data.GenerateRule.Count("SevenToNine", global::VerificationGlue.Data.Rule.MaxLength, "[MaxLength]", "SevenToNine has at most 9 items", 10),
+            global::VerificationGlue.Data.GenerateRule.Count("UpToTwo", global::VerificationGlue.Data.Rule.Length, "[Length]", "UpToTwo has 0 to 2 items", 3),
+            global::VerificationGlue.Data.GenerateRule.Count("AtLeastTen", global::VerificationGlue.Data.Rule.MinLength, "[MinLength]", "AtLeastTen has at least 10 items", 9),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Basket Create(GenerateContext context)
         {

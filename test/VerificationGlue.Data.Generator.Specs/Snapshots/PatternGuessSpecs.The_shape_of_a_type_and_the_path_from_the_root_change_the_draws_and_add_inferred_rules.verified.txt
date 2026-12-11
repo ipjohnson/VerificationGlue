@@ -5,6 +5,7 @@
 // Confirmation  inferred  ConfirmPassword equals Password
 file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
 instance.Password = c0.HasOverride ? c0.Override<string>() : Values.Password(c0);
+instance.ConfirmPassword = c1.HasOverride ? c1.Override<string>() : c1.BreaksRule ? global::VerificationGlue.Data.InvalidValues.Other(instance.Password, Values.Password(c1)) : instance.Password;
 
 // Member     Pattern    Reason
 // CheckIn    date       token "checkin"
@@ -21,9 +22,9 @@ file sealed class Shop_Booking_Plan : GeneratePlan<global::Shop.Booking>
 instance.CheckIn = c0.HasOverride ? c0.Override<global::System.DateOnly>() : Values.Past_DateOnly(c0);
 instance.StartsAt = c1.HasOverride ? c1.Override<global::System.DateTime>() : Values.Past_DateTime(c1);
 instance.MinGuests = c2.HasOverride ? c2.Override<int>() : Values.Int32(c2);
-instance.CheckOut = c3.HasOverride ? c3.Override<global::System.DateOnly>() : instance.CheckIn is { } start3 ? Values.After_DateOnly(c3, start3) : Values.Past_DateOnly(c3);
-instance.EndsAt = c4.HasOverride ? c4.Override<global::System.DateTime?>() : Values.MostlyNull(c4) ? default(global::System.DateTime?) : instance.StartsAt is { } start4 ? Values.After_DateTime(c4, start4) : Values.Past_DateTime(c4);
-instance.MaxGuests = c5.HasOverride ? c5.Override<int>() : instance.MinGuests is { } start5 ? Values.AtLeast_Int32(c5, start5, -2147483648, 2147483647) : Values.Int32(c5);
+instance.CheckOut = c3.HasOverride ? c3.Override<global::System.DateOnly>() : c3.BreaksRule ? (instance.CheckIn is { } early3 ? global::VerificationGlue.Data.InvalidValues.Before(early3) : Values.Past_DateOnly(c3)) : instance.CheckIn is { } start3 ? Values.After_DateOnly(c3, start3) : Values.Past_DateOnly(c3);
+instance.EndsAt = c4.HasOverride ? c4.Override<global::System.DateTime?>() : Values.MostlyNull(c4) ? default(global::System.DateTime?) : c4.BreaksRule ? (instance.StartsAt is { } early4 ? global::VerificationGlue.Data.InvalidValues.Before(early4) : Values.Past_DateTime(c4)) : instance.StartsAt is { } start4 ? Values.After_DateTime(c4, start4) : Values.Past_DateTime(c4);
+instance.MaxGuests = c5.HasOverride ? c5.Override<int>() : c5.BreaksRule ? (instance.MinGuests is { } early5 ? global::VerificationGlue.Data.InvalidValues.Before(early5) : Values.Int32(c5)) : instance.MinGuests is { } start5 ? Values.AtLeast_Int32(c5, start5, -2147483648, 2147483647) : Values.Int32(c5);
 
 // Member     Pattern  Reason
 // ItemCount  count    token "count", Count shape (ItemCount, Items), the count of Items
@@ -32,7 +33,7 @@ instance.MaxGuests = c5.HasOverride ? c5.Override<int>() : instance.MinGuests is
 // Count  inferred  ItemCount is the count of Items
 file sealed class Shop_Cart_Plan : GeneratePlan<global::Shop.Cart>
 instance.Items = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c0, Member_Items_Item, 1, 5, static e1 => Values.Words(e1, 1, 3));
-instance.ItemCount = c1.HasOverride ? c1.Override<int>() : (int)Values.CountOf(instance.Items);
+instance.ItemCount = c1.HasOverride ? c1.Override<int>() : c1.BreaksRule ? (int)(Values.CountOf(instance.Items) + 1) : (int)Values.CountOf(instance.Items);
 
 // Member    Pattern  Reason
 // Id        id       token "id"
@@ -45,6 +46,7 @@ file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
 instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 else if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
 instance.Parent = Values.IsNull(c1) ? default(global::Shop.Category?) : c1.Create(Shop_Category_Plan.Instance);
+instance.ParentId = c2.HasOverride ? c2.Override<int?>() : c2.BreaksRule ? (instance.Parent is { } other2 ? global::VerificationGlue.Data.InvalidValues.Other(other2.Id, Values.Int_Int32(c2, 1, 100000)) : Values.Int_Int32(c2, 1, 100000)) : instance.Parent is { } parent2 ? parent2.Id : default(int?);
 
 // Member    Pattern   Reason
 // Amount    money     token "amount", Money shape (Amount, Currency), the decimal places of Currency
@@ -64,8 +66,8 @@ instance.Currency = c1.HasOverride ? c1.Override<string>() : Values.Money_Curren
 // Audit  inferred  DeletedAt is at or after UpdatedAt, and null 8 times in 10
 file sealed class Shop_Document_Plan : GeneratePlan<global::Shop.Document>
 instance.CreatedAt = c0.HasOverride ? c0.Override<global::System.DateTimeOffset>() : Values.Past_DateTimeOffset(c0);
-instance.UpdatedAt = c1.HasOverride ? c1.Override<global::System.DateTimeOffset>() : instance.CreatedAt is { } start1 ? Values.After_DateTimeOffset(c1, start1) : Values.Past_DateTimeOffset(c1);
-instance.DeletedAt = c2.HasOverride ? c2.Override<global::System.DateTimeOffset?>() : Values.MostlyNull(c2) ? default(global::System.DateTimeOffset?) : instance.UpdatedAt is { } start2 ? Values.After_DateTimeOffset(c2, start2) : Values.Past_DateTimeOffset(c2);
+instance.UpdatedAt = c1.HasOverride ? c1.Override<global::System.DateTimeOffset>() : c1.BreaksRule ? (instance.CreatedAt is { } early1 ? global::VerificationGlue.Data.InvalidValues.Before(early1) : Values.Past_DateTimeOffset(c1)) : instance.CreatedAt is { } start1 ? Values.After_DateTimeOffset(c1, start1) : Values.Past_DateTimeOffset(c1);
+instance.DeletedAt = c2.HasOverride ? c2.Override<global::System.DateTimeOffset?>() : Values.MostlyNull(c2) ? default(global::System.DateTimeOffset?) : c2.BreaksRule ? (instance.UpdatedAt is { } early2 ? global::VerificationGlue.Data.InvalidValues.Before(early2) : Values.Past_DateTimeOffset(c2)) : instance.UpdatedAt is { } start2 ? Values.After_DateTimeOffset(c2, start2) : Values.Past_DateTimeOffset(c2);
 
 // Member           Pattern  Reason
 // Person           plan     type Shop.Person
@@ -93,7 +95,7 @@ file sealed class Shop_Everything_Plan : GeneratePlan<global::Shop.Everything>
 // Tree  inferred  ParentId is the Id of the Folder above it, or default at the root, so each parent exists and there is no loop
 file sealed class Shop_Folder_Plan : GeneratePlan<global::Shop.Folder>
 instance.Id = c0.HasOverride ? c0.Override<long>() : Values.Int_Int64(c0, 1, 100000);
-instance.ParentId = c1.HasOverride ? c1.Override<long?>() : Values.Holder<global::Shop.Folder>(c1) is { } parent1 ? parent1.Id : default(long?);
+instance.ParentId = c1.HasOverride ? c1.Override<long?>() : c1.BreaksRule ? (Values.Holder<global::Shop.Folder>(c1) is { } other1 ? global::VerificationGlue.Data.InvalidValues.Other(other1.Id, Values.Int_Int64(c1, 1, 100000)) : Values.Int_Int64(c1, 1, 100000)) : Values.Holder<global::Shop.Folder>(c1) is { } parent1 ? parent1.Id : default(long?);
 
 // Member           Pattern   Reason
 // password         password  token "password"
@@ -109,7 +111,7 @@ instance.ConfirmPassword = c0.HasOverride ? c0.Override<string>() : Values.Passw
 // Path  inferred  Total is the sum of Price times Quantity over Lines
 file sealed class Shop_Invoice_Plan : GeneratePlan<global::Shop.Invoice>
 instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.InvoiceLine>>() : Values.List<global::Shop.InvoiceLine>(c0, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_InvoiceLine_Plan.Instance));
-instance.Total = c1.HasOverride ? c1.Override<decimal>() : (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity);
+instance.Total = c1.HasOverride ? c1.Override<decimal>() : c1.BreaksRule ? (decimal)(Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity) + 1) : (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity);
 
 // Member    Pattern   Reason
 // Price     money     token "price"
@@ -187,4 +189,4 @@ var value = new global::Shop.Signer(c0.HasOverride ? c0.Override<string>() : Val
 // Range  inferred  To is at or after From
 file sealed class Shop_Window_Plan : GeneratePlan<global::Shop.Window>
 var v_Parameter_From = c0.HasOverride ? c0.Override<global::System.TimeOnly>() : Values.TimeOnly(c0);
-var v_Parameter_To = c1.HasOverride ? c1.Override<global::System.TimeOnly>() : v_Parameter_From is { } start1 ? Values.After_TimeOnly(c1, start1) : Values.TimeOnly(c1);
+var v_Parameter_To = c1.HasOverride ? c1.Override<global::System.TimeOnly>() : c1.BreaksRule ? (v_Parameter_From is { } early1 ? global::VerificationGlue.Data.InvalidValues.Before(early1) : Values.TimeOnly(c1)) : v_Parameter_From is { } start1 ? Values.After_TimeOnly(c1, start1) : Values.TimeOnly(c1);

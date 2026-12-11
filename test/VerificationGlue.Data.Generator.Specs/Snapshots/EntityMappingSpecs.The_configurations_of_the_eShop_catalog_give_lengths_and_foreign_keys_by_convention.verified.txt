@@ -4,6 +4,7 @@
 // From                                              Kind      Rule
 // CatalogBrandEntityTypeConfiguration.HasMaxLength  declared  Brand has at most 100 characters
 file sealed class eShop_Catalog_API_Model_CatalogBrand_Plan : GeneratePlan<global::eShop.Catalog.API.Model.CatalogBrand>
+global::VerificationGlue.Data.GenerateRule.Value<string>("Brand", global::VerificationGlue.Data.Rule.MaxLength, "CatalogBrandEntityTypeConfiguration.HasMaxLength", "Brand has at most 100 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 101, null, null)),
 var value = new global::eShop.Catalog.API.Model.CatalogBrand();
 Populate(value, context);
 return value;
@@ -31,6 +32,7 @@ instance.Brand = c1.HasOverride ? c1.Override<string>() : Values.Fitted(c1, stat
 // CatalogItemEntityTypeConfiguration.HasOne        declared  CatalogBrandId is the Id of CatalogBrand, and CatalogBrand is never null
 // CatalogItemEntityTypeConfiguration.HasOne        declared  CatalogTypeId is the Id of CatalogType, and CatalogType is never null
 file sealed class eShop_Catalog_API_Model_CatalogItem_Plan : GeneratePlan<global::eShop.Catalog.API.Model.CatalogItem>
+global::VerificationGlue.Data.GenerateRule.Value<string>("Name", global::VerificationGlue.Data.Rule.MaxLength, "CatalogItemEntityTypeConfiguration.HasMaxLength", "Name has at most 50 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 51, null, null)),
 var value = new global::eShop.Catalog.API.Model.CatalogItem();
 Populate(value, context);
 return value;
@@ -67,6 +69,7 @@ instance.CatalogBrandId = c12.HasOverride ? c12.Override<int>() : instance.Catal
 // From                                             Kind      Rule
 // CatalogTypeEntityTypeConfiguration.HasMaxLength  declared  Type has at most 100 characters
 file sealed class eShop_Catalog_API_Model_CatalogType_Plan : GeneratePlan<global::eShop.Catalog.API.Model.CatalogType>
+global::VerificationGlue.Data.GenerateRule.Value<string>("Type", global::VerificationGlue.Data.Rule.MaxLength, "CatalogTypeEntityTypeConfiguration.HasMaxLength", "Type has at most 100 characters", false, static c => global::VerificationGlue.Data.InvalidValues.Sized(c, 101, null, null)),
 var value = new global::eShop.Catalog.API.Model.CatalogType();
 Populate(value, context);
 return value;

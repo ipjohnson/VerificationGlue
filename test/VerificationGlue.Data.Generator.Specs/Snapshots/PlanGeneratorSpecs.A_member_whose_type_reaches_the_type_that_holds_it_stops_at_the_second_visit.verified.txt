@@ -48,6 +48,13 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Member_Root = new("Root", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), pattern: "plan", reason: "type Shop.Category");
         private static readonly GenerateMember Member_Main = new("Main", typeof(global::Shop.Category), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true, pattern: "plan", reason: "type Shop.Category");
         private static readonly GenerateMember Member_Tag = new("Tag", typeof(global::Shop.Tag), GenerateMemberKind.Property, typeof(global::Shop.Category), isNullable: true, pattern: "back reference", reason: "the nearest Shop.Tag above it");
+        public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
+        {
+            global::VerificationGlue.Data.GenerateRule.Value<global::Shop.Category?>("Parent", global::VerificationGlue.Data.Rule.Inferred, "Tree", "Parent is a Category made once above the value, so it exists and there is no loop", true, static c => (global::Shop.Category)c.Instance!),
+        };
+        private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
+
+        public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
 
         public override global::Shop.Category Create(GenerateContext context)
         {

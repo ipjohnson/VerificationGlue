@@ -23,7 +23,22 @@ internal sealed class PlanEmitter
 
     private const string Indent = "            ";
 
+    private const string Data = "global::VerificationGlue.Data.";
+
+    /// <summary>The rules of <c>VerificationGlue.Data.Rule</c>, which a plan can break.</summary>
+    private static readonly HashSet<string> s_rules = new(StringComparer.Ordinal)
+    {
+        "Required", "NotNull", "NotEmpty", "StringLength", "MinLength", "MaxLength", "Length", "Range", "MultipleOf", "EmailAddress",
+        "Phone", "Url", "CreditCard", "Base64String", "FileExtensions", "RegularExpression", "AllowedValues", "DeniedValues",
+        "EnumDefined", "JsonStringEnum", "Key", "Unique", "Inferred",
+    };
+
     private readonly Dictionary<string, string> _classes;
+    private readonly Dictionary<string, PlanType> _types;
+    private readonly Dictionary<string, bool> _hasRules = new(StringComparer.Ordinal);
+
+    // The members of the plan being written whose inferred rule the plan breaks itself, where it relates them.
+    private HashSet<string> _planned = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PlanEnum> _enums;
     private readonly AssemblyData _assembly;
     private readonly SortedSet<string> _plain = new(StringComparer.Ordinal);
@@ -35,6 +50,7 @@ internal sealed class PlanEmitter
     private PlanEmitter(PlanFile file, AssemblyData assembly)
     {
         _classes = file.Types.ToDictionary(type => type.Key, type => type.ClassName, StringComparer.Ordinal);
+        _types = file.Types.ToDictionary(type => type.Key, StringComparer.Ordinal);
         _enums = file.Enums.ToDictionary(type => type.Key, StringComparer.Ordinal);
         _assembly = assembly;
     }
@@ -361,8 +377,167 @@ internal sealed class PlanEmitter
             }
         }
 
+        var own = parameter.Rules.Where(rule => rule.Break is not null)
+            .Select(rule => Entry(rule, "", shape, "Root", "Member"))
+            .OfType<string>()
+            .ToList();
+        RuleFields(own, Reached(shape, "", []));
         _text.Append("\n        public override ").Append(shape.DeclaredTypeName).Append(" Create(GenerateContext context) => ")
+            .Append(own.Count > 0 ? $"context.HasOverride ? context.Override<{shape.DeclaredTypeName}>() : " : "")
             .Append(OrNull(shape, "context", Make(shape, "context", "Root", 1))).Append(";\n    }\n");
+    }
+
+    /// <summary>
+    /// The rules of a plan class: <c>OwnRules</c> with the rules of its own members that a plan can break, when it has
+    /// any, and <c>Rules</c>, which joins them with the <c>OwnRules</c> of each plan that <paramref name="reached"/>
+    /// names, under its path.
+    /// </summary>
+    private void RuleFields(List<string> own, List<(string Path, string ClassName)> reached)
+    {
+        if (own.Count > 0)
+        {
+            _text.Append("        public static readonly ").Append(Data).Append("GenerateRule[] OwnRules =\n        {\n");
+            foreach (var entry in own)
+            {
+                _text.Append("            ").Append(entry).Append(",\n");
+            }
+
+            _text.Append("        };\n");
+        }
+
+        if (own.Count == 0 && reached.Count == 0)
+        {
+            return;
+        }
+
+        var list = $"global::System.Collections.Generic.IReadOnlyList<{Data}GenerateRule>";
+        _text.Append("        private static ").Append(list).Append("? s_rules;\n\n")
+            .Append("        public override ").Append(list).Append(" Rules => s_rules ??= ").Append(Data).Append("GenerateRule.Join(")
+            .Append(own.Count > 0 ? "OwnRules" : $"global::System.Array.Empty<{Data}GenerateRule>()");
+        foreach (var (path, className) in reached)
+        {
+            _text.Append(", (").Append(SymbolDisplay.FormatLiteral(path, quote: true)).Append(", ").Append(className).Append(".OwnRules)");
+        }
+
+        _text.Append(");\n");
+    }
+
+    /// <summary>
+    /// The entry of <c>OwnRules</c> that breaks <paramref name="rule"/> at <paramref name="path"/>, whose value has
+    /// <paramref name="shape"/> and the descriptor <paramref name="field"/>, or null when the rule is not one that
+    /// <c>VerificationGlue.Data.Rule</c> names.
+    /// </summary>
+    private string? Entry(PlanRule rule, string path, ValueShape shape, string field, string memberField)
+    {
+        var name = rule.Inferred ? PlanRule.InferredRule : rule.Rule;
+        if (rule.Break is not { } breaks || !s_rules.Contains(name))
+        {
+            return null;
+        }
+
+        var head = $"{SymbolDisplay.FormatLiteral(path, quote: true)}, {Data}Rule.{name}, {SymbolDisplay.FormatLiteral(rule.From, quote: true)}, {SymbolDisplay.FormatLiteral(rule.Text, quote: true)}";
+        var inferred = rule.Inferred ? "true" : "false";
+        switch (breaks.Kind)
+        {
+            case BreakKind.Count:
+                return $"{Data}GenerateRule.Count({head}, {string.Join(", ", breaks.Counts.Select(count => count.ToString(CultureInfo.InvariantCulture)))})";
+            case BreakKind.Repeat:
+                return $"{Data}GenerateRule.Repeat<{shape.DeclaredTypeName}>({head}, {memberField})";
+            case BreakKind.Planned:
+                return $"{Data}GenerateRule.Planned({head}, {inferred}{string.Concat(breaks.Keeps.Select(keep => ", " + SymbolDisplay.FormatLiteral(keep, quote: true)))})";
+        }
+
+        var expression = breaks.Expression
+            .Replace("{context}", "c")
+            .Replace("{regex}", shape.Fill == Fill.Regex ? field + "_Regex" : "null");
+        if (expression.Contains("{valid}"))
+        {
+            expression = expression.Replace("{valid}", Make(shape, "c", field, 2));
+        }
+
+        for (var at = expression.IndexOf("{plain:", StringComparison.Ordinal); at >= 0; at = expression.IndexOf("{plain:", StringComparison.Ordinal))
+        {
+            var end = expression.IndexOf('}', at);
+            var method = expression.Substring(at + 7, end - at - 7);
+            _plain.Add(method);
+            expression = expression.Substring(0, at) + $"Values.{method}(c)" + expression.Substring(end + 1);
+        }
+
+        return $"{Data}GenerateRule.Value<{shape.DeclaredTypeName}>({head}, {inferred}, static c => {expression})";
+    }
+
+    /// <summary>True when the plan of <paramref name="key"/> has a rule of its own members that a plan can break.</summary>
+    private bool HasRules(string key)
+    {
+        if (!_hasRules.TryGetValue(key, out var has))
+        {
+            has = _types.TryGetValue(key, out var type) && OwnRules(type).Any();
+            _hasRules[key] = has;
+        }
+
+        return has;
+    }
+
+    /// <summary>
+    /// The rules of the members of an object plan that a plan can break, each with the member it breaks: those whose
+    /// members the plan fills. A type whose generator makes each value has none.
+    /// </summary>
+    private static IEnumerable<(PlanRule Rule, PlanMember Member)> OwnRules(PlanType type)
+    {
+        if (type.Kind != PlanKind.Object || type.Generator is not null)
+        {
+            yield break;
+        }
+
+        var members = type.Members.ToDictionary(member => member.Name, StringComparer.Ordinal);
+        foreach (var rule in type.Rules)
+        {
+            if (rule.Break is not null && rule.Members.Count > 0 && rule.Members.All(members.ContainsKey) &&
+                (rule.Break.Kind != BreakKind.Planned || members[rule.Members[0]].Relation is not null))
+            {
+                yield return (rule, members[rule.Members[0]]);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The paths below a value of <paramref name="shape"/> at <paramref name="path"/> that a plan with rules of its own
+    /// makes, with that plan's class: a member or the first item of a collection whose value an object plan makes. A
+    /// back reference, a member that a generator or another member's value makes, a member that stops a cycle and a
+    /// type already on the path are not followed, because the plan may make no value there.
+    /// </summary>
+    private List<(string Path, string ClassName)> Reached(ValueShape shape, string path, HashSet<string> above)
+    {
+        var reached = new List<(string, string)>();
+        var target = shape.Fill switch
+        {
+            Fill.Plan => shape.Target,
+            Fill.Collection when shape.Collection != CollectionKind.Dictionary && shape.Item is { Fill: Fill.Plan } item => item.Target,
+            _ => null,
+        };
+
+        if (target is null || above.Contains(target) || above.Count >= 8 ||
+            !_types.TryGetValue(target, out var type) || type.Kind != PlanKind.Object || type.Generator is not null)
+        {
+            return reached;
+        }
+
+        var at = shape.Fill == Fill.Collection ? path + "[0]" : path;
+        if (HasRules(target))
+        {
+            reached.Add((at, type.ClassName));
+        }
+
+        var inner = new HashSet<string>(above, StringComparer.Ordinal) { target };
+        foreach (var member in type.Members)
+        {
+            if (!member.BackReference && member.Generator is null && member.Relation is null && !member.Stops.Any(inner.Contains))
+            {
+                reached.AddRange(Reached(member.Value, at.Length == 0 ? member.Name : at + "." + member.Name, inner));
+            }
+        }
+
+        return reached;
     }
 
     private void Plan(PlanType type)
@@ -421,6 +596,28 @@ internal sealed class PlanEmitter
                 }
             }
         }
+
+        var own = OwnRules(type)
+            .Select(each => Entry(each.Rule, each.Member.Name, each.Member.Value, Field(each.Member), Field(each.Member)))
+            .OfType<string>()
+            .ToList();
+        var reached = new List<(string Path, string ClassName)>();
+        if (type.Generator is null)
+        {
+            var above = new HashSet<string>(StringComparer.Ordinal) { type.Key };
+            foreach (var member in type.Members)
+            {
+                if (!member.BackReference && member.Generator is null && member.Relation is null && !member.Stops.Any(above.Contains))
+                {
+                    reached.AddRange(Reached(member.Value, member.Name, above));
+                }
+            }
+        }
+
+        RuleFields(own, reached);
+        _planned = new HashSet<string>(
+            OwnRules(type).Where(each => each.Rule.Break!.Kind == BreakKind.Planned).Select(each => each.Member.Name),
+            StringComparer.Ordinal);
 
         if (type.Generator is not null)
         {
@@ -595,6 +792,10 @@ internal sealed class PlanEmitter
         var relation = source is null ? null : member.Relation;
         var mayBeNull = shape.IsNullable && shape.Fill != Fill.Provider && !member.IsRequired && !member.NotNull && relation is null or { Kind: RelationKind.AtOrAfter };
         var made = relation is null ? Draw(member, local) : Relate(member, relation, local, source!, number);
+        if (relation is not null && _planned.Contains(member.Name))
+        {
+            made = $"{local}.BreaksRule ? {Broken(member, relation, local, source!, number)} : {made}";
+        }
         if (!mayBeNull && member.Stops.Count == 0 && !member.BackReference && relation is null)
         {
             return orOverride + made;
@@ -709,6 +910,37 @@ internal sealed class PlanEmitter
                 }
 
                 return $"{source} is {{ }} parent{number} ? parent{number}.{Identifier(relation.Selector)} : default({shape.DeclaredTypeName})";
+        }
+    }
+
+    /// <summary>
+    /// The expression of a member whose relation <c>Validity.Invalid</c> breaks: an end before its start, a value
+    /// other than the one it equals, one more than the count or the sum, or an id other than its parent's.
+    /// </summary>
+    private string Broken(PlanMember member, Relation relation, string context, string source, string number)
+    {
+        var shape = member.Value;
+        var own = Make(shape, context, Field(member), 1);
+        switch (relation.Kind)
+        {
+            case RelationKind.AtOrAfter:
+                return $"({source} is {{ }} early{number} ? {Data}InvalidValues.Before(early{number}) : {own})";
+            case RelationKind.Equal:
+                return $"{Data}InvalidValues.Other({source}, {own})";
+            case RelationKind.CountOf:
+                _helpers.Add("CountOf");
+                return $"({shape.DeclaredTypeName})(Values.CountOf({source}) + 1)";
+            case RelationKind.SumOf:
+                _helpers.Add("Sum");
+                return $"({shape.DeclaredTypeName})(Values.Sum({source}, static item => {relation.Selector}) + 1)";
+            default:
+                if (source.Length == 0)
+                {
+                    _helpers.Add("Holder");
+                    source = $"Values.Holder<{relation.TypeName}>({context})";
+                }
+
+                return $"({source} is {{ }} other{number} ? {Data}InvalidValues.Other(other{number}.{Identifier(relation.Selector)}, {own}) : {own})";
         }
     }
 
