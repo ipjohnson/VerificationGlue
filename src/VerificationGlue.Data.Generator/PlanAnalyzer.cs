@@ -14,8 +14,9 @@ namespace VerificationGlue.Data.Generator;
 
 /// <summary>
 /// Reports the diagnostics of <see cref="PlanChecks"/> at each <c>Generate.A&lt;T&gt;()</c>, <c>Many&lt;T&gt;</c> or
-/// <c>Populate&lt;T&gt;</c> call and each <c>[assembly: GenerateType(typeof(T))]</c>. A call whose type is or holds a
-/// type parameter names no type, so it gets none.
+/// <c>Populate&lt;T&gt;</c> call, each <c>[assembly: GenerateType(typeof(T))]</c> and each <c>[Generate]</c> parameter
+/// of a method or constructor. A call whose type is or holds a type parameter names no type, so it gets none. A
+/// <c>[Generate(As = "...")]</c> whose pattern does not fill its parameter is VGD0012.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class PlanAnalyzer : DiagnosticAnalyzer
@@ -25,7 +26,7 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
     private const string GeneratePlanClass = "VerificationGlue.Data.GeneratePlan`1";
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        [Diagnostics.NoConstructor, Diagnostics.NotCovered, Diagnostics.NotCoveredNeeded, Diagnostics.OpenCycle, Diagnostics.PatternNotDrawn, Diagnostics.ProvidersTie];
+        [Diagnostics.NoConstructor, Diagnostics.NotCovered, Diagnostics.NotCoveredNeeded, Diagnostics.OpenCycle, Diagnostics.PatternNotDrawn, Diagnostics.ProvidersTie, Diagnostics.GenerateAsNotUsed];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -65,6 +66,34 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
                     Report(method.TypeArguments[0], invocation.Syntax.GetLocation(), operation.ReportDiagnostic);
                 }
             }, OperationKind.Invocation);
+
+            if (compilation.GetTypeByMetadataName(PlanGenerator.GenerateAttribute) is { } generateAttribute)
+            {
+                start.RegisterSymbolAction(symbol =>
+                {
+                    foreach (var parameter in ((IMethodSymbol)symbol.Symbol).Parameters)
+                    {
+                        if (parameter.GetAttributes().FirstOrDefault(each => SymbolEqualityComparer.Default.Equals(each.AttributeClass, generateAttribute)) is not { } generated ||
+                            parameter.Locations.FirstOrDefault() is not { } location)
+                        {
+                            continue;
+                        }
+
+                        Report(parameter.Type, location, symbol.ReportDiagnostic);
+                        if (PlanGenerator.As(generated) is { } named && !string.IsNullOrWhiteSpace(named) &&
+                            PlanReader.ReadParameter(parameter, PlanReader.ParameterKey(parameter), named, compilation) is { } set && set.Parameters[0].AsMissed is not null)
+                        {
+                            symbol.ReportDiagnostic(Diagnostic.Create(
+                                Diagnostics.GenerateAsNotUsed,
+                                generated.ApplicationSyntaxReference?.GetSyntax(symbol.CancellationToken).GetLocation() ?? location,
+                                named,
+                                parameter.Name,
+                                PlanReader.PatternName(named),
+                                parameter.Type.ToDisplayString()));
+                        }
+                    }
+                }, SymbolKind.Method);
+            }
 
             if (attribute is null)
             {

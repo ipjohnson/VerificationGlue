@@ -93,8 +93,8 @@ public class GenerateScopeSpecs
     {
         using var scope = Generate.Scope(81723);
 
-        var first = scope.NextSource("Shop.Order").Long(long.MinValue, long.MaxValue);
-        var second = scope.NextSource("Shop.Order").Long(long.MinValue, long.MaxValue);
+        var first = scope.NextSource("Shop.Order").Source.Long(long.MinValue, long.MaxValue);
+        var second = scope.NextSource("Shop.Order").Source.Long(long.MinValue, long.MaxValue);
 
         Assert.Equal(new GenerateSource(GenerateSeed.ForValue(81723, "Shop.Order", 0)).Long(long.MinValue, long.MaxValue), first);
         Assert.Equal(new GenerateSource(GenerateSeed.ForValue(81723, "Shop.Order", 1)).Long(long.MinValue, long.MaxValue), second);
@@ -109,10 +109,10 @@ public class GenerateScopeSpecs
             using var scope = Generate.Scope(81723);
             if (customerFirst)
             {
-                scope.NextSource("Shop.Customer").Long(0, 100);
+                scope.NextSource("Shop.Customer").Source.Long(0, 100);
             }
 
-            return scope.NextSource("Shop.Order").Long(long.MinValue, long.MaxValue);
+            return scope.NextSource("Shop.Order").Source.Long(long.MinValue, long.MaxValue);
         }
 
         Assert.Equal(OrderAfter(customerFirst: false), OrderAfter(customerFirst: true));
@@ -124,7 +124,7 @@ public class GenerateScopeSpecs
         long[] Draw()
         {
             using var scope = Generate.Scope(7);
-            return [scope.NextSource("Shop.Order").Long(0, long.MaxValue), scope.NextSource("Shop.Order").Long(0, long.MaxValue)];
+            return [scope.NextSource("Shop.Order").Source.Long(0, long.MaxValue), scope.NextSource("Shop.Order").Source.Long(0, long.MaxValue)];
         }
 
         Assert.Equal(Draw(), Draw());

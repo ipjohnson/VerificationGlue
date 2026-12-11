@@ -87,7 +87,7 @@ namespace VerificationGlue.Data.Generated
         {
             var c0 = context.ForMember(Parameter_from);
             var c1 = context.ForMember(Parameter_to);
-            var value = new global::Shop.Shipment(c0.HasOverride ? c0.Override<global::Shop.Address>() : Shop_Address_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<global::Shop.Address>() : Shop_Address_Plan.Instance.Create(c1));
+            var value = new global::Shop.Shipment(c0.HasOverride ? c0.Override<global::Shop.Address>() : c0.Create(Shop_Address_Plan.Instance), c1.HasOverride ? c1.Override<global::Shop.Address>() : c1.Create(Shop_Address_Plan.Instance));
             return value;
         }
 

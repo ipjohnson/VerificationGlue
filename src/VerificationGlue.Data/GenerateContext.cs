@@ -25,11 +25,15 @@ public sealed class GenerateContext
 
     private readonly Delegate? _default;
 
-    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides)
+    private readonly string? _profile;
+
+    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides, string? profile, DateTime reference)
     {
         _scope = scope;
         _overrides = overrides;
         _override = overrides?.Find(path);
+        _profile = profile;
+        Reference = reference;
         Source = source;
         Member = member;
         Parent = parent;
@@ -45,6 +49,8 @@ public sealed class GenerateContext
         _override = context._override;
         _inGenerator = true;
         _default = plan;
+        _profile = context._profile;
+        Reference = context.Reference;
         Source = context.Source;
         Member = context.Member;
         Parent = context.Parent;
@@ -85,6 +91,21 @@ public sealed class GenerateContext
     public string Culture => (_scope ?? Generate.Current).Culture;
 
     /// <summary>
+    /// The profile of the value, such as <c>typical</c>: the <c>Profile</c> of the <see cref="GenerateAttribute"/> of a
+    /// parameter, or else the profile of the scope that was current when the value of the <see cref="Generate"/> call
+    /// began. The plans that the generator writes draw the same values for every profile.
+    /// </summary>
+    public string Profile => _profile ?? (_scope ?? Generate.Current).Profile;
+
+    /// <summary>
+    /// The date that the dates of this value are relative to, read once when the value of the <see cref="Generate"/>
+    /// call began: the time of the scope's <see cref="GenerateScope.Time"/>, such as the test's
+    /// <c>FakeTimeProvider</c>, or <see cref="Dates.Reference"/>. A generator passes it to <see cref="Dates"/>, so a
+    /// seed gives the same dates on any day.
+    /// </summary>
+    public DateTime Reference { get; }
+
+    /// <summary>
     /// The context of <paramref name="member"/> of the value of this context. Pass the object being filled as
     /// <paramref name="instance"/>, or null for a constructor argument.
     /// </summary>
@@ -121,7 +142,7 @@ public sealed class GenerateContext
                 $"Generating {TypeNames.CSharp(Root.Member.Type)} went more than {MaxDepth} members deep, at '{path}'. A plan that makes a new value of a type that holds it never stops. Point the member back at the value that holds it, or leave it null.");
         }
 
-        return new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope, _overrides);
+        return new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope, _overrides, _profile, Reference);
     }
 
     /// <summary>
@@ -132,7 +153,19 @@ public sealed class GenerateContext
     {
         ArgumentNullException.ThrowIfNull(plan);
         var context = ForMember(member, instance);
-        return context.HasOverride ? context.Override<T>() : plan.Create(context);
+        return context.HasOverride ? context.Override<T>() : context.Create(plan);
+    }
+
+    /// <summary>
+    /// The value of <typeparamref name="T"/> in this context: the value that a <c>[Generate(Shared = true)]</c>
+    /// parameter made of <typeparamref name="T"/> in the scope that was current when the value of the
+    /// <see cref="Generate"/> call began, or else the value that <paramref name="plan"/> makes. A generated plan calls
+    /// it for each member whose type has a plan.
+    /// </summary>
+    public T Create<T>(GeneratePlan<T> plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        return (_scope ?? Generate.Current).TryShared<T>(out var shared) ? shared : plan.Create(this);
     }
 
     /// <summary>
@@ -209,7 +242,7 @@ public sealed class GenerateContext
     {
         var plan = Plans<T>.Instance
             ?? throw Plans.Missing(typeof(T), $"GenerateContext.A<{TypeNames.CSharp(typeof(T))}>() at '{Path}'");
-        return plan.Create(ForMember(TypeOf<T>.Root));
+        return ForMember(TypeOf<T>.Root).Create(plan);
     }
 
     /// <summary>
@@ -312,8 +345,8 @@ public sealed class GenerateContext
         }
     }
 
-    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null, OverrideTable? overrides = null) =>
-        new(source, member, parent: null, instance, path: "", depth: 0, scope, overrides);
+    internal static GenerateContext Start(GenerateSource source, GenerateMember member, object? instance, GenerateScope? scope = null, OverrideTable? overrides = null, string? profile = null) =>
+        new(source, member, parent: null, instance, path: "", depth: 0, scope, overrides, profile, (scope ?? Generate.Current).Reference());
 
     private GenerateContext Root
     {

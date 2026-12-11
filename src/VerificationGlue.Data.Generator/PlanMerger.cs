@@ -23,11 +23,17 @@ internal static class PlanMerger
     {
         var hand = new HashSet<string>(handPlanned, StringComparer.Ordinal);
         var roots = new SortedSet<string>(StringComparer.Ordinal);
+        var parameters = new SortedDictionary<string, PlanParameter>(StringComparer.Ordinal);
         var types = new Dictionary<string, PlanType>(StringComparer.Ordinal);
         var enums = new SortedDictionary<string, PlanEnum>(StringComparer.Ordinal);
         foreach (var set in sets)
         {
             roots.Add(set.Root);
+            foreach (var parameter in set.Parameters)
+            {
+                parameters[parameter.Key] = parameter;
+            }
+
             foreach (var type in set.Types)
             {
                 if (!hand.Contains(type.Key) && !types.ContainsKey(type.Key))
@@ -65,8 +71,18 @@ internal static class PlanMerger
         }
         while (changed);
 
+        // A parameter whose value needs a plan that was removed gets no plan, and the runner says so when the test runs.
+        var kept = new List<PlanParameter>();
+        foreach (var parameter in parameters.Values)
+        {
+            if (Resolve(parameter.Value, types, hand) is { } value)
+            {
+                kept.Add(parameter with { Value = value });
+            }
+        }
+
         var reached = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (var root in roots)
+        foreach (var root in roots.Concat(kept.SelectMany(parameter => parameter.Value.Plans())))
         {
             Reach(root, types, reached);
         }
@@ -94,9 +110,16 @@ internal static class PlanMerger
             planned.Add(type with { Members = members.ToEquatable(), ClassName = Identifier(key, "_Plan", names) });
         }
 
+        var parameterPlans = new List<PlanParameter>();
+        foreach (var parameter in kept)
+        {
+            Enums(parameter.Value, used);
+            parameterPlans.Add(parameter with { ClassName = Identifier(ParameterName(parameter.Key), "_Parameter", names) });
+        }
+
         var methods = new HashSet<string>(StringComparer.Ordinal);
         var enumsUsed = used.Select(key => enums[key] with { MethodName = "Enum_" + Identifier(key, "", methods) }).ToEquatable();
-        return new PlanFile(planned.ToEquatable(), enumsUsed);
+        return new PlanFile(planned.ToEquatable(), enumsUsed, parameterPlans.ToEquatable());
     }
 
     /// <summary>The type with each value it makes from a plan that was removed resolved, as <see cref="PlanMerger"/> says.</summary>
@@ -247,6 +270,15 @@ internal static class PlanMerger
         }
 
         return false;
+    }
+
+    /// <summary>The key of a parameter without its kind and the parameter types of its method, such as <c>Shop.OrderTests.Ships#order</c>.</summary>
+    private static string ParameterName(string key)
+    {
+        var start = key.IndexOf(':') + 1;
+        var open = key.IndexOf('(');
+        var hash = key.LastIndexOf('#');
+        return open < 0 ? key.Substring(start) : key.Substring(start, open - start) + key.Substring(hash);
     }
 
     /// <summary>

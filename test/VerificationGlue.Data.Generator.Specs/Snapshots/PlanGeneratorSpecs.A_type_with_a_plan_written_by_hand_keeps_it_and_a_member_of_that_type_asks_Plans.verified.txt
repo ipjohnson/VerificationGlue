@@ -58,7 +58,7 @@ namespace VerificationGlue.Data.Generated
         public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
 
         public static T Planned<T>(GenerateContext context) =>
-            (Plans<T>.Instance ?? throw new global::System.InvalidOperationException(
-                $"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered.")).Create(context);
+            context.Create(Plans<T>.Instance ?? throw new global::System.InvalidOperationException(
+                $"The value at '{context.Path}' needs a plan for {typeof(T).FullName}, and none is registered."));
     }
 }

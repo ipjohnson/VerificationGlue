@@ -14,7 +14,7 @@ Plans<global::Shop.Sku>.Instance = Shop_Sku_Plan.Instance;
 // Basket guard  not read  label: if (!IsLabel(label)) throw is a condition the generator does not read
 // The plan makes the value again while its constructor or a setter throws ArgumentException.
 file sealed class Shop_Basket_Plan : GeneratePlan<global::Shop.Basket>
-var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::Shop.Quantity>() : Shop_Quantity_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<global::Shop.Sku>() : Shop_Sku_Plan.Instance.Create(c1), c2.HasOverride ? c2.Override<global::Shop.Percent>() : Shop_Percent_Plan.Instance.Create(c2), c3.HasOverride ? c3.Override<global::Shop.Discount>() : Shop_Discount_Plan.Instance.Create(c3), c4.HasOverride ? c4.Override<string>() : Values.Words(c4, 1, 1));
+var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::Shop.Quantity>() : c0.Create(Shop_Quantity_Plan.Instance), c1.HasOverride ? c1.Override<global::Shop.Sku>() : c1.Create(Shop_Sku_Plan.Instance), c2.HasOverride ? c2.Override<global::Shop.Percent>() : c2.Create(Shop_Percent_Plan.Instance), c3.HasOverride ? c3.Override<global::Shop.Discount>() : c3.Create(Shop_Discount_Plan.Instance), c4.HasOverride ? c4.Override<string>() : Values.Words(c4, 1, 1));
 
 // Member  Pattern  Reason
 // Points  range    Discount guard 0 to 1000000

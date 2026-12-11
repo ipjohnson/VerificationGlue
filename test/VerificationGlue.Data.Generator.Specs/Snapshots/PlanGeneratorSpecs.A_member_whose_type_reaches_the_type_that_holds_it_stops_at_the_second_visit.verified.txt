@@ -54,7 +54,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Main);
             var value = new global::Shop.Category()
             {
-                Main = c0.HasOverride ? c0.Override<global::Shop.Category?>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) || Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0),
+                Main = c0.HasOverride ? c0.Override<global::Shop.Category?>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) || Values.IsNull(c0) ? default(global::Shop.Category?) : c0.Create(Shop_Category_Plan.Instance),
             };
             Populate(value, context);
             return value;
@@ -71,7 +71,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
             {
-                instance.Parent = Values.IsNull(c1) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c1);
+                instance.Parent = Values.IsNull(c1) ? default(global::Shop.Category?) : c1.Create(Shop_Category_Plan.Instance);
             }
             var c2 = context.ForMember(Member_Root, instance);
             if (c2.HasOverride)
@@ -80,7 +80,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.SeenAbove(c2, typeof(global::Shop.Category)))
             {
-                instance.Root = Shop_Category_Plan.Instance.Create(c2);
+                instance.Root = c2.Create(Shop_Category_Plan.Instance);
             }
             var c3 = context.ForMember(Member_Tag, instance);
             if (c3.HasOverride)
@@ -93,7 +93,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c3, typeof(global::Shop.Tag)))
             {
-                instance.Tag = Values.IsNull(c3) ? default(global::Shop.Tag?) : Shop_Tag_Plan.Instance.Create(c3);
+                instance.Tag = Values.IsNull(c3) ? default(global::Shop.Tag?) : c3.Create(Shop_Tag_Plan.Instance);
             }
         }
     }
@@ -109,7 +109,7 @@ namespace VerificationGlue.Data.Generated
         public override global::Shop.Employee Create(GenerateContext context)
         {
             var c0 = context.ForMember(Parameter_manager);
-            var value = new global::Shop.Employee(c0.HasOverride ? c0.Override<global::Shop.Employee?>() : Values.SeenAbove(c0, typeof(global::Shop.Employee)) || Values.IsNull(c0) ? default(global::Shop.Employee?) : Shop_Employee_Plan.Instance.Create(c0));
+            var value = new global::Shop.Employee(c0.HasOverride ? c0.Override<global::Shop.Employee?>() : Values.SeenAbove(c0, typeof(global::Shop.Employee)) || Values.IsNull(c0) ? default(global::Shop.Employee?) : c0.Create(Shop_Employee_Plan.Instance));
             return value;
         }
 
@@ -135,7 +135,7 @@ namespace VerificationGlue.Data.Generated
         {
             var c0 = context.ForMember(Parameter_Parent);
             var c1 = context.ForMember(Parameter_Name);
-            var value = new global::Shop.Node(c0.HasOverride ? c0.Override<global::Shop.Node?>() : Values.SeenAbove(c0, typeof(global::Shop.Node)) || Values.IsNull(c0) ? default(global::Shop.Node?) : Shop_Node_Plan.Instance.Create(c0), c1.HasOverride ? c1.Override<string>() : Values.Words(c1, 1, 3));
+            var value = new global::Shop.Node(c0.HasOverride ? c0.Override<global::Shop.Node?>() : Values.SeenAbove(c0, typeof(global::Shop.Node)) || Values.IsNull(c0) ? default(global::Shop.Node?) : c0.Create(Shop_Node_Plan.Instance), c1.HasOverride ? c1.Override<string>() : Values.Words(c1, 1, 3));
             return value;
         }
 
@@ -172,7 +172,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c0, typeof(global::Shop.Category)))
             {
-                instance.Owner = Values.IsNull(c0) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c0);
+                instance.Owner = Values.IsNull(c0) ? default(global::Shop.Category?) : c0.Create(Shop_Category_Plan.Instance);
             }
         }
     }

@@ -55,9 +55,9 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Basket instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Order, instance);
-            instance.Order = c0.HasOverride ? c0.Override<global::Shop.Order>() : Shop_Order_Plan.Instance.Create(c0);
+            instance.Order = c0.HasOverride ? c0.Override<global::Shop.Order>() : c0.Create(Shop_Order_Plan.Instance);
             var c1 = context.ForMember(Member_History, instance);
-            instance.History = c1.HasOverride ? c1.Override<global::Shop.Order[]>() : Values.Array<global::Shop.Order>(c1, Member_History_Item, 1, 5, static e1 => Shop_Order_Plan.Instance.Create(e1));
+            instance.History = c1.HasOverride ? c1.Override<global::Shop.Order[]>() : Values.Array<global::Shop.Order>(c1, Member_History_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
         }
     }
 
@@ -117,7 +117,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Lines, instance);
-            instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c0, Member_Lines_Item, 1, 5, static e1 => Shop_OrderLine_Plan.Instance.Create(e1));
+            instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c0, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
             var c1 = context.ForMember(Member_Total, instance);
             instance.Total = c1.HasOverride ? c1.Override<decimal>() : (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity);
         }
@@ -158,7 +158,7 @@ namespace VerificationGlue.Data.Generated
 
         public override global::Shop.Payment Create(GenerateContext context) => context.Use<global::Shop.Payment>(Generator, Make);
 
-        private global::Shop.Payment Make(GenerateContext context) => Shop_Card_Plan.Instance.Create(context);
+        private global::Shop.Payment Make(GenerateContext context) => context.Create(Shop_Card_Plan.Instance);
     }
 
     // The generator of attribute [GenerateWith<TicketGenerator>] on the type makes each value.
@@ -224,11 +224,11 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Voucher instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Token, instance);
-            instance.Token = c0.HasOverride ? c0.Override<global::Shop.Token>() : Shop_Token_Plan.Instance.Create(c0);
+            instance.Token = c0.HasOverride ? c0.Override<global::Shop.Token>() : c0.Create(Shop_Token_Plan.Instance);
             var c1 = context.ForMember(Member_Ticket, instance);
-            instance.Ticket = c1.HasOverride ? c1.Override<global::Shop.Ticket>() : Shop_Ticket_Plan.Instance.Create(c1);
+            instance.Ticket = c1.HasOverride ? c1.Override<global::Shop.Ticket>() : c1.Create(Shop_Ticket_Plan.Instance);
             var c2 = context.ForMember(Member_Payment, instance);
-            instance.Payment = c2.HasOverride ? c2.Override<global::Shop.Payment>() : Shop_Payment_Plan.Instance.Create(c2);
+            instance.Payment = c2.HasOverride ? c2.Override<global::Shop.Payment>() : c2.Create(Shop_Payment_Plan.Instance);
         }
     }
 

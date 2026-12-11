@@ -249,7 +249,7 @@ internal static partial class PatternValues
         {
             return plain is "Byte" or "SByte" || !s_integers.Contains(plain) && plain != "String"
                 ? null
-                : (plain == "String" ? "NumberText" : "Int_" + plain, ", Dates.Reference.Year - 80, Dates.Reference.Year");
+                : (plain == "String" ? "NumberText" : "Int_" + plain, ", {context}.Reference.Year - 80, {context}.Reference.Year");
         }
 
         var unit = candidate.Unit is { } named && s_units.TryGetValue(named, out var inUnit) ? inUnit : ((decimal, decimal, int)?)null;
@@ -257,7 +257,7 @@ internal static partial class PatternValues
             : s_ranges.TryGetValue(pattern, out var found) ? found : ((decimal, decimal, int)?)null);
         if (bounds is { } b)
         {
-            // The year range follows Dates.Reference, which only the run knows, so [Range] replaces it.
+            // The year range follows GenerateContext.Reference, which only the run knows, so [Range] replaces it.
             range = pattern is "range" or Year ? (b.Min, b.Max, s_reals.Contains(plain) ? 2 : 0)
                 : range is { } within ? Narrow(within, b) : null;
         }
@@ -550,8 +550,8 @@ internal static partial class PatternValues
         Add("CardNumber", $"public static string CardNumber(GenerateContext context) => Computed.CardNumber({Source});");
         Add("IpAddress", $"public static string IpAddress(GenerateContext context) => Computed.DocumentationIPv4({Source}).ToString();");
         Add("Ipv6Address", $"public static string Ipv6Address(GenerateContext context) => Computed.DocumentationIPv6({Source}).ToString();");
-        Add("UuidV7", $"public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7({Source});");
-        Add("UuidText", $"public static string UuidText(GenerateContext context) => Computed.UuidV7({Source}).ToString();");
+        Add("UuidV7", $"public static global::System.Guid UuidV7(GenerateContext context) => Computed.UuidV7({Source}, context.Reference);");
+        Add("UuidText", $"public static string UuidText(GenerateContext context) => Computed.UuidV7({Source}, context.Reference).ToString();");
         Add("Hex", $"public static string Hex(GenerateContext context, int length) => {Source}.String(length, length, HexDigits);", "HexDigits");
         Add("Code", $"public static string Code(GenerateContext context) => {Source}.String(4, 8, CodeCharacters);", "CodeCharacters");
         Add("Color", $"public static string Color(GenerateContext context) => \"#\" + {Source}.Int(0, 0xFFFFFF).ToString(\"x6\", {Invariant});");
@@ -683,7 +683,7 @@ internal static partial class PatternValues
         Add("NumberText", $"public static string NumberText(GenerateContext context, long min, long max) => {Source}.Long(min, max).ToString({Invariant});");
         Add("DecimalText", $"public static string DecimalText(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale).ToString({Invariant});");
 
-        foreach (var (prefix, call, uses) in new[] { ("Past", $"Dates.Past({Source})", ""), ("Future", $"Dates.Future({Source})", ""), ("BirthDate", "BirthDate(context)", "BirthDate") })
+        foreach (var (prefix, call, uses) in new[] { ("Past", $"Dates.Past({Source}, reference: context.Reference)", ""), ("Future", $"Dates.Future({Source}, reference: context.Reference)", ""), ("BirthDate", "BirthDate(context)", "BirthDate") })
         {
             var each = uses.Length == 0 ? Array.Empty<string>() : new[] { uses };
             Add($"{prefix}_DateTime", $"public static global::System.DateTime {prefix}_DateTime(GenerateContext context) => {call};", each);

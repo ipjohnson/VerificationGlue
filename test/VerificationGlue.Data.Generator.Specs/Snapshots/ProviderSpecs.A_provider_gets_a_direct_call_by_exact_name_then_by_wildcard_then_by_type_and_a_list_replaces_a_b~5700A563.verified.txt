@@ -124,7 +124,7 @@ namespace VerificationGlue.Data.Generated
             var c7 = context.ForMember(Member_Code, instance);
             instance.Code = c7.HasOverride ? c7.Override<string>() : global::Shop.ShopData.Codes.Pick(c7.Source);
             var c8 = context.ForMember(Member_Stamp, instance);
-            instance.Stamp = c8.HasOverride ? c8.Override<global::Shop.Stamp>() : Shop_Stamp_Plan.Instance.Create(c8);
+            instance.Stamp = c8.HasOverride ? c8.Override<global::Shop.Stamp>() : c8.Create(Shop_Stamp_Plan.Instance);
             var c9 = context.ForMember(Member_FirstName, instance);
             instance.FirstName = c9.HasOverride ? c9.Override<string>() : Values.Person_FirstName(c9);
             var c10 = context.ForMember(Member_LastName, instance);
@@ -132,7 +132,7 @@ namespace VerificationGlue.Data.Generated
             var c11 = context.ForMember(Member_City, instance);
             instance.City = c11.HasOverride ? c11.Override<string>() : Values.City(c11);
             var c12 = context.ForMember(Member_Lines, instance);
-            instance.Lines = c12.HasOverride ? c12.Override<global::System.Collections.Generic.List<global::Shop.Line>>() : Values.List<global::Shop.Line>(c12, Member_Lines_Item, 1, 5, static e1 => Shop_Line_Plan.Instance.Create(e1));
+            instance.Lines = c12.HasOverride ? c12.Override<global::System.Collections.Generic.List<global::Shop.Line>>() : Values.List<global::Shop.Line>(c12, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_Line_Plan.Instance));
         }
     }
 

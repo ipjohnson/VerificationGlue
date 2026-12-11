@@ -12,6 +12,8 @@ namespace VerificationGlue.Data.Generator;
 /// for each type those plans reach, and registers each in <c>Plans&lt;T&gt;</c> from a module initializer. A call in
 /// a generic method, whose type is a type parameter, names no type. A class or struct that a
 /// <c>[JsonSerializable(typeof(T))]</c> of a <c>JsonSerializerContext</c> in the compilation lists also gets a plan.
+/// Each <c>[Generate]</c> parameter gets a plan of its own, made from its type, its name and its attributes, which the
+/// registration adds to <c>ParameterPlans</c> under the key of <see cref="PlanReader.ParameterKey"/>.
 /// The registration class of the file calls the registration of each reference with <c>[assembly: GeneratedData]</c>
 /// first, and the file writes its own plan for each type that two such references both have a plan for, as
 /// <see cref="Registrations"/> reads them.
@@ -22,12 +24,14 @@ public sealed class PlanGenerator : IIncrementalGenerator
     public const string CallsStep = "Calls";
     public const string TypesStep = "Types";
     public const string HandPlansStep = "HandPlans";
+    public const string ParametersStep = "Parameters";
     public const string SerializableStep = "Serializable";
     public const string PlansStep = "Plans";
     public const string AssemblyStep = "Assembly";
 
     private const string GenerateClass = "VerificationGlue.Data.Generate";
     private const string GenerateTypeAttribute = "VerificationGlue.Data.GenerateTypeAttribute";
+    internal const string GenerateAttribute = "VerificationGlue.Data.GenerateAttribute";
     private const string GeneratePlanClass = "VerificationGlue.Data.GeneratePlan<T>";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -48,6 +52,12 @@ public sealed class PlanGenerator : IIncrementalGenerator
             .SelectMany(static (sets, _) => sets)
             .WithTrackingName(SerializableStep);
 
+        var parameters = context.SyntaxProvider
+            .ForAttributeWithMetadataName(GenerateAttribute, static (node, _) => node is ParameterSyntax, static (syntax, _) => ReadParameter(syntax))
+            .Where(static set => set is not null)
+            .Select(static (set, _) => set!)
+            .WithTrackingName(ParametersStep);
+
         var handPlans = context.SyntaxProvider
             .CreateSyntaxProvider(static (node, _) => node is ClassDeclarationSyntax { BaseList: not null }, static (syntax, token) => ReadHandPlan(syntax, token))
             .Where(static key => key is not null)
@@ -63,15 +73,16 @@ public sealed class PlanGenerator : IIncrementalGenerator
             .Combine(serializable.Collect())
             .Combine(handPlans.Collect())
             .Combine(assembly)
+            .Combine(parameters.Collect())
             .Select(static (all, _) => PlanMerger.Merge(
-                all.Left.Left.Left.Left.Concat(all.Left.Left.Left.Right).Concat(all.Left.Left.Right).Concat(all.Right.Conflicts),
-                all.Left.Right))
+                all.Left.Left.Left.Left.Left.Concat(all.Left.Left.Left.Left.Right).Concat(all.Left.Left.Left.Right).Concat(all.Left.Right.Conflicts).Concat(all.Right),
+                all.Left.Left.Right))
             .WithTrackingName(PlansStep);
 
         context.RegisterSourceOutput(plans.Combine(assembly), static (output, all) =>
         {
             var (file, data) = all;
-            if (file.Types.Count > 0 || data.References.Count > 0)
+            if (file.Types.Count > 0 || file.Parameters.Count > 0 || data.References.Count > 0)
             {
                 output.AddSource(PlanEmitter.HintName, PlanEmitter.Emit(file, data));
             }
@@ -96,6 +107,31 @@ public sealed class PlanGenerator : IIncrementalGenerator
         }
 
         return PlanReader.Read(method.TypeArguments[0], syntax.SemanticModel.Compilation);
+    }
+
+    /// <summary>The plan of a <c>[Generate]</c> parameter of a method or constructor, or null when it has none.</summary>
+    private static PlanSet? ReadParameter(GeneratorAttributeSyntaxContext syntax)
+    {
+        if (syntax.TargetSymbol is not IParameterSymbol { ContainingSymbol: IMethodSymbol } parameter)
+        {
+            return null;
+        }
+
+        return PlanReader.ReadParameter(parameter, PlanReader.ParameterKey(parameter), As(syntax.Attributes[0]), syntax.SemanticModel.Compilation);
+    }
+
+    /// <summary>The <c>As</c> of a <c>[Generate]</c>, or null.</summary>
+    internal static string? As(AttributeData attribute)
+    {
+        foreach (var argument in attribute.NamedArguments)
+        {
+            if (argument.Key == "As")
+            {
+                return argument.Value.Value as string;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The plans of the types that the attributes name. With <paramref name="objectsOnly"/>, a type that is not a class or struct the generated file can construct, or an interface or abstract class, is skipped.</summary>

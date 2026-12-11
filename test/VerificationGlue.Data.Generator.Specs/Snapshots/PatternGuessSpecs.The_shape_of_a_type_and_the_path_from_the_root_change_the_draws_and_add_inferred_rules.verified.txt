@@ -44,7 +44,7 @@ instance.ItemCount = c1.HasOverride ? c1.Override<int>() : (int)Values.CountOf(i
 file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
 instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 else if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
-instance.Parent = Values.IsNull(c1) ? default(global::Shop.Category?) : Shop_Category_Plan.Instance.Create(c1);
+instance.Parent = Values.IsNull(c1) ? default(global::Shop.Category?) : c1.Create(Shop_Category_Plan.Instance);
 
 // Member    Pattern   Reason
 // Amount    money     token "amount", Money shape (Amount, Currency), the decimal places of Currency
@@ -108,7 +108,7 @@ instance.ConfirmPassword = c0.HasOverride ? c0.Override<string>() : Values.Passw
 // From  Kind      Rule
 // Path  inferred  Total is the sum of Price times Quantity over Lines
 file sealed class Shop_Invoice_Plan : GeneratePlan<global::Shop.Invoice>
-instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.InvoiceLine>>() : Values.List<global::Shop.InvoiceLine>(c0, Member_Lines_Item, 1, 5, static e1 => Shop_InvoiceLine_Plan.Instance.Create(e1));
+instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.InvoiceLine>>() : Values.List<global::Shop.InvoiceLine>(c0, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_InvoiceLine_Plan.Instance));
 instance.Total = c1.HasOverride ? c1.Override<decimal>() : (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity);
 
 // Member    Pattern   Reason

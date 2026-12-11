@@ -747,8 +747,8 @@ public class PlanGeneratorSpecs
 
         var plans = Plans(harness.Run());
 
-        Assert.Contains("0 => Library_SystemClock_Plan.Instance.Create(context),", plans, StringComparison.Ordinal);
-        Assert.Contains("_ => Shop_FakeClock_Plan.Instance.Create(context),", plans, StringComparison.Ordinal);
+        Assert.Contains("0 => context.Create(Library_SystemClock_Plan.Instance),", plans, StringComparison.Ordinal);
+        Assert.Contains("_ => context.Create(Shop_FakeClock_Plan.Instance),", plans, StringComparison.Ordinal);
         Assert.DoesNotContain("HiddenClock", plans, StringComparison.Ordinal);
         Assert.Empty(harness.OutputCompilationDiagnostics());
     }
@@ -909,11 +909,11 @@ public class PlanGeneratorSpecs
                 public int Rooms { get; set; }
             }
             """);
-        Assert.Contains("_ => Shop_Square_Plan.Instance.Create(context),", Plans(harness.Run()), StringComparison.Ordinal);
+        Assert.Contains("_ => context.Create(Shop_Square_Plan.Instance),", Plans(harness.Run()), StringComparison.Ordinal);
 
         harness.WithSource("Pins.cs", "[assembly: VerificationGlue.Data.GenerateAs<Shop.IShape, Shop.Circle>]");
         var pinned = Plans(harness.Run());
-        Assert.Contains("Create(GenerateContext context) => Shop_Circle_Plan.Instance.Create(context);", pinned, StringComparison.Ordinal);
+        Assert.Contains("Create(GenerateContext context) => context.Create(Shop_Circle_Plan.Instance);", pinned, StringComparison.Ordinal);
         Assert.Contains("Member_Rooms", pinned, StringComparison.Ordinal);
 
         harness.WithSource("Pins.cs", "[assembly: VerificationGlue.Data.DoNotGenerate<Shop.Home>(\"Rooms\")]");
