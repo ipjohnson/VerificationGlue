@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using VerificationGlue.Data;
 
 namespace VerificationGlue.Tests;
 
@@ -387,7 +388,10 @@ internal interface IRowSourceName
     string Name { get; }
 }
 
-/// <summary>The rows of a <c>[RowSource]</c> member, each converted to the method's parameter types by generated code.</summary>
+/// <summary>
+/// The rows of a <c>[RowSource]</c> member, each converted to the method's parameter types by generated code. A row
+/// that is one case of <c>Generate.EachInvalid</c> takes the case's key, such as <c>Customer.Email:EmailAddress</c>.
+/// </summary>
 internal sealed class MemberRowSource<T>(string name, Func<IAsyncEnumerable<T>> rows, Func<T, object?[]> values, bool deterministicReplay)
     : ITestDataSource, IRowSourceName
 {
@@ -399,7 +403,8 @@ internal sealed class MemberRowSource<T>(string name, Func<IAsyncEnumerable<T>> 
     {
         await foreach (var row in rows().WithCancellation(context.CancellationToken))
         {
-            yield return new TestRow(values(row));
+            var converted = values(row);
+            yield return new TestRow(converted) { Key = converted is [IInvalidCase invalid] ? invalid.Key : null };
         }
     }
 }

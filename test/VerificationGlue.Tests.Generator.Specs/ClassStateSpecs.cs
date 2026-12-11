@@ -106,6 +106,8 @@ public class ClassStateSpecs
 
         public sealed class Missed { public int Number { get; set; } }
 
+        public sealed class Ticket { public int Seats { get; set; } }
+
         public static class Lookalike
         {
             public static T A<T>() => default!;
@@ -120,6 +122,7 @@ public class ClassStateSpecs
                 Generate.A<Parcel>();
                 Generate.Many<Crate>(2);
                 Generate.Populate(new Label());
+                Generate.EachInvalid<Ticket>();
                 Lookalike.A<Missed>();
             }
         }
@@ -270,13 +273,14 @@ public class ClassStateSpecs
     }
 
     [VerifyTest]
-    public void The_type_argument_of_a_Generate_A_Many_or_Populate_call_gets_a_writer()
+    public void The_type_argument_of_a_Generate_A_Many_Populate_or_EachInvalid_call_gets_a_writer()
     {
         var text = Sources.Value["VerificationGlue.Tests.ValueWriters.g.cs"];
 
         Assert.Contains("AddGenerated<global::Shop.Parcel>", text);
         Assert.Contains("AddGenerated<global::Shop.Crate>", text);
         Assert.Contains("AddGenerated<global::Shop.Label>", text);
+        Assert.Contains("AddGenerated<global::Shop.Ticket>", text);
         Assert.DoesNotContain("Shop.Missed", text);
     }
 

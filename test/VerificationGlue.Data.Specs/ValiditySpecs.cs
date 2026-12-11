@@ -391,7 +391,7 @@ namespace VerificationGlue.Data.Specs.Invalid
             Assert.Throws<ArgumentOutOfRangeException>(() => Generate.A<Item>(o => o.Where(t => t.Sku).Breaks((Rule)99)));
         }
 
-        private static List<ValidationResult> Results(object value)
+        internal static List<ValidationResult> Results(object value)
         {
             var results = new List<ValidationResult>();
             Validator.TryValidateObject(value, new ValidationContext(value), results, validateAllProperties: true);
@@ -399,7 +399,7 @@ namespace VerificationGlue.Data.Specs.Invalid
         }
 
         /// <summary>The path of each member that breaks a DataAnnotations rule, in the value and in each value of this namespace below it.</summary>
-        private static List<string> Errors(object value, string path = "")
+        internal static List<string> Errors(object value, string path = "")
         {
             string Join(string name) => path.Length == 0 ? name : path + "." + name;
             var errors = Results(value).SelectMany(result => result.MemberNames).Select(Join).ToList();
@@ -429,7 +429,7 @@ namespace VerificationGlue.Data.Specs.Invalid
             return errors;
         }
 
-        private static List<GeneratedValue> Listen(Action make)
+        internal static List<GeneratedValue> Listen(Action make)
         {
             var previous = GenerateReports.Listener;
             var collector = new Collector();

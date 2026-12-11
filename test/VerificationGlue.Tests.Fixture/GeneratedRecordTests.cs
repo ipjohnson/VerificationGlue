@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using VerificationGlue.Data;
 using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
@@ -8,6 +9,15 @@ public sealed class Satchel
 {
     public string Email { get; set; } = "";
     public int Weight { get; set; }
+}
+
+public sealed class Ticket
+{
+    [Range(1, 9)]
+    public int Seats { get; set; }
+
+    [EmailAddress]
+    public string Email { get; set; } = "";
 }
 
 /// <summary>
@@ -52,4 +62,21 @@ public partial class GeneratedRecordTests
 
     [VerifyTest]
     public void Passes_with_generated_values([Generate] Buyer buyer) => Generate.A<Satchel>().Email.Should().Contain("@");
+
+    [VerifyTest]
+    public void Fails_with_an_invalid_value()
+    {
+        var ticket = Generate.A<Ticket>(t => t.Where(x => x.Seats).Breaks(Rule.Range));
+
+        (ticket.Seats is >= 1 and <= 9).Should().BeTrue();
+    }
+
+    [VerifyTest]
+    public void Fails_with_an_invalid_parameter([Generate(Validity = Validity.Invalid)] Ticket ticket) => ticket.Should().BeNull();
+
+    public static IEnumerable<InvalidCase<Ticket>> Rejected() => Generate.EachInvalid<Ticket>();
+
+    [VerifyTest]
+    [RowSource(nameof(Rejected))]
+    public void Fails_for_a_broken_range(InvalidCase<Ticket> invalid) => (invalid.Value.Seats is >= 1 and <= 9).Should().BeTrue();
 }

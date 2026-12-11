@@ -322,7 +322,7 @@ internal static class RecordText
             var name = parameter.StringOf("name");
             if (parameter.IsTrue("generated"))
             {
-                AddGenerated(section.Lines, label, name + " (generated) = ", parameter);
+                AddGenerated(section.Lines, label, name + " (generated) = ", parameter, name ?? "value");
                 continue;
             }
 
@@ -355,15 +355,18 @@ internal static class RecordText
             var entry = items[i];
             var at = entry.StringOf("file") is { } file ? " at " + System.IO.Path.GetFileName(file) + ":" + Number(entry.NumberOf("line") ?? 0) : "";
             var now = entry.IsTrue("filled") ? ", as it is now" : "";
-            AddGenerated(section.Lines, i == 0 ? "generated" : "", entry.StringOf("call") + at + now + " = ", entry);
+            AddGenerated(section.Lines, i == 0 ? "generated" : "", entry.StringOf("call") + at + now + " = ", entry, "value");
         }
 
         AddCut(section, cut, "generated value", "generated values");
         return section;
     }
 
-    /// <summary>Adds a generated value, or why its replay failed.</summary>
-    private static void AddGenerated(List<string> lines, string label, string prefix, RecordNode entry)
+    /// <summary>
+    /// Adds a generated value, or why its replay failed. An invalid value adds an <c>invalid</c> line with the path and
+    /// the rule it breaks, or <paramref name="name"/> for a rule of the value itself.
+    /// </summary>
+    private static void AddGenerated(List<string> lines, string label, string prefix, RecordNode entry, string name)
     {
         if (entry.StringOf("notReplayed") is { } reason)
         {
@@ -372,6 +375,11 @@ internal static class RecordText
         }
 
         AddValue(lines, label, prefix, entry["value"]);
+        if (entry["broken"] is { } broken)
+        {
+            var path = broken.StringOf("path") is { Length: > 0 } at ? at : name;
+            lines.Add(Label("invalid") + path + " breaks " + broken.StringOf("from"));
+        }
     }
 
     /// <summary>The <c>mocks</c> section: each member each mock received calls on, and each call.</summary>

@@ -11,7 +11,7 @@ global::VerificationGlue.Data.GenerateRule.Count("Items", global::VerificationGl
 global::VerificationGlue.Data.GenerateRule.Count("Items", global::VerificationGlue.Data.Rule.MaxLength, "[MaxLength]", "Items has at most 4 items", 5),
 global::VerificationGlue.Data.GenerateRule.Value<decimal>("Total", global::VerificationGlue.Data.Rule.Range, "[Range]", "Total is 0.01 to 10000", false, static c => c.Source.Bool() ? (decimal)(0) : (decimal)(10000.01m)),
 private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
-public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules, ("buyer", Shop_Buyer_Plan.OwnRules), ("buyer.Address", Shop_Address_Plan.OwnRules), ("Items[0]", Shop_Item_Plan.OwnRules), ("Clerk", Shop_Employee_Plan.OwnRules));
+public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules, ("Buyer", Shop_Buyer_Plan.OwnRules), ("Buyer.Address", Shop_Address_Plan.OwnRules), ("Items[0]", Shop_Item_Plan.OwnRules), ("Clerk", Shop_Employee_Plan.OwnRules));
 
 file sealed class Shop_Buyer_Plan : GeneratePlan<global::Shop.Buyer>
 public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =

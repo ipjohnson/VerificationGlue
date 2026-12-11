@@ -77,14 +77,23 @@ internal static partial class FailureRecord
     }
 
     /// <summary>
-    /// Adds the value of <paramref name="entry"/> to <paramref name="node"/>: the replayed value, the instance that
-    /// <c>Populate</c> filled as it is now, or why the replay failed. The JSON file adds how the plan made it.
+    /// Adds the value of <paramref name="entry"/> to <paramref name="node"/>: the replayed value and the rule it breaks,
+    /// the instance that <c>Populate</c> filled as it is now, or why the replay failed. The JSON file adds how the
+    /// plan made it.
     /// </summary>
     private static void AddValue(RecordNode node, Replayed entry, RecordForm form, string path)
     {
         if (entry.Result is { } result)
         {
             node.Add("value", form.Values.Write(result.Value, path));
+            if (result.Broken is { } broken)
+            {
+                node.Add("broken", RecordNode.Object()
+                    .Add("path", broken.Path)
+                    .Add("rule", broken.Rule.ToString())
+                    .Add("from", broken.From)
+                    .Add("text", broken.Text));
+            }
         }
         else if (entry.Value.Instance is { } instance)
         {

@@ -1,8 +1,8 @@
 # Generate test data
 
-At the end of this page you can give a test a generated value with `[Generate]`, make more values in its body with `Generate.A<T>()`, fix the members that the test depends on with `Where(...).Is(...)`, and rerun a failed test with the values it failed with.
+At the end of this page you can give a test a generated value with `[Generate]`, make more values in its body with `Generate.A<T>()`, fix the members that the test depends on with `Where(...).Is(...)`, check that an app rejects each rule of a request, and rerun a failed test with the values it failed with.
 
-The passing tests on this page are in `samples/TestsGeneratedData`, which `dotnet test` runs with the solution. The failing test is in `samples/FailureRecords`, whose tests fail on purpose.
+The passing tests on this page are in `samples/TestsGeneratedData` and `samples/TestsRequestRules`, which `dotnet test` runs with the solution. The failing test is in `samples/FailureRecords`, whose tests fail on purpose.
 
 ## What you need
 
@@ -240,6 +240,80 @@ private static bool IsValid(object value) =>
 <!-- endSnippet -->
 
 A rule that the generator inferred from a shape, such as `CheckOut` at or after `CheckIn`, breaks only with `Breaks(Rule.Inferred)`. A nullable annotation is not a rule, so a type with no validation attribute or validator rule has nothing to break, and the call throws. `[Generate(Validity = Validity.Invalid)]` does the same for a parameter.
+
+When an invalid value fails a test, the record names the rule it broke on a line of its own after the value:
+
+```text
+  generated Generate.A<GeneratedData.OrderLine>(Validity.Invalid) at OrderTests.cs:83 = { "Sku": "OL-58213", "Quantity": 11, "Price": 24.99 }
+  invalid   Quantity breaks [Range]
+```
+
+The JSON file holds it as `broken`, with its `path`, its `rule`, what declared it as `from`, and its `text`.
+
+## Check that each rule of a request reaches a 400
+
+`Generate.EachInvalid<T>()` gives one `InvalidCase<T>` for each rule of `T` and of the types its plan reaches. Each case has a `Value` that breaks one rule, the `Path` of the member, the `Rule` and a `Key` such as `Customer.Email:EmailAddress`. As a `[RowSource]`, each case is a row whose test ID ends with `#key("Customer.Email:EmailAddress")`. Adding a rule adds a row and leaves the other IDs as they were.
+
+The app in `samples/RequestRulesApi` takes this request, and its `[ApiController]` returns 400 when a rule fails:
+
+<!-- snippet: request-rules-types -->
+<a id='snippet-request-rules-types'></a>
+```cs
+public sealed class CreateOrder
+{
+    [Required]
+    public Customer? Customer { get; set; }
+
+    [MinLength(1), MaxLength(10)]
+    public List<OrderLine> Lines { get; set; } = [];
+
+    [StringLength(200)]
+    public string? Note { get; set; }
+}
+
+public sealed class Customer
+{
+    [Required, StringLength(50)]
+    public string Name { get; set; } = "";
+
+    [Required, EmailAddress]
+    public string Email { get; set; } = "";
+}
+
+public sealed class OrderLine
+{
+    [Required, RegularExpression("^[A-Z]{3}-[0-9]{4}$")]
+    public string Sku { get; set; } = "";
+
+    [Range(1, 100)]
+    public int Quantity { get; set; }
+}
+```
+<sup><a href='/samples/RequestRulesApi/Orders.cs#L6-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-request-rules-types' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The test in `samples/TestsRequestRules` posts each case to the app:
+
+<!-- snippet: each-invalid -->
+<a id='snippet-each-invalid'></a>
+```cs
+public static IEnumerable<InvalidCase<CreateOrder>> Rejected() => Generate.EachInvalid<CreateOrder>();
+
+[VerifyTest]
+[RowSource(nameof(Rejected))]
+public async Task Rejects_each_broken_rule(InvalidCase<CreateOrder> invalid, HttpClient client)
+{
+    var response = await client.PostAsJsonAsync("/orders", invalid.Value);
+
+    response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+}
+```
+<sup><a href='/samples/TestsRequestRules/CreateOrderTests.cs#L14-L25' title='Snippet source file'>snippet source</a> | <a href='#snippet-each-invalid' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The test runs once for each of the 11 rules, such as `Rejects_each_broken_rule(invalid: Lines[0].Quantity:Range)`. A rule that the app does not check fails its own row, and its record shows the request and the rule it broke. A case makes its value when the test reads it, from the test's seed, so the `rerun` line gives the same request again.
+
+`EachInvalid` leaves out a rule that construction cannot reach: a rule that a guard clause of the type checks, because the constructor would throw, and a key or a unique index, which needs a value made before. `EachInvalid<T>(inferred: true)` adds a row for each rule the generator inferred.
 
 ## Rerun with the same values
 

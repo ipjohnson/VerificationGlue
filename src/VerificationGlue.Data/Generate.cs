@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Threading;
@@ -137,6 +138,64 @@ public static class Generate
         var call = $"Generate.Populate<{TypeNames.CSharp(typeof(T))}>()";
         var plan = PlanFor<T>(call, file, line);
         plan.Populate(instance, Start(call, file, line, plan, instance));
+    }
+
+    /// <summary>
+    /// One case for each rule of <typeparamref name="T"/> and of the types its plan reaches that a value can break, in
+    /// the order of the plan, which the generator fixes at build time. Each case has the key <c>Path:Rule</c>, such as
+    /// <c>Customer.Email:EmailAddress</c>, so as the rows of a <c>[RowSource]</c> each case is a test whose ID does
+    /// not change when a rule is added. A second rule of the same rule at the same path adds what gives it, as in
+    /// <c>Total:Range:OrderValidator.InclusiveBetween</c>.
+    /// </summary>
+    /// <remarks>
+    /// A rule that construction cannot reach is left out: a rule that a guard clause of the type checks, because the
+    /// constructor would throw, a key or a unique index, which needs a value made before in the scope, and a rule
+    /// below a back reference, a member that a generator makes or a cycle. Each case makes its
+    /// <see cref="InvalidCase{T}.Value"/> when it is read, so listing the cases draws nothing.
+    /// </remarks>
+    /// <param name="inferred">True to add a case for each rule that the generator inferred, such as an end at or after its start.</param>
+    /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
+    /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
+    /// <example><c>public static IEnumerable&lt;InvalidCase&lt;CreateOrder&gt;&gt; Rejected() =&gt; Generate.EachInvalid&lt;CreateOrder&gt;();</c></example>
+    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan, or its plan has no rule that a value can break.</exception>
+    public static IReadOnlyList<InvalidCase<T>> EachInvalid<T>(bool inferred = false, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    {
+        var name = TypeNames.CSharp(typeof(T));
+        var call = $"Generate.EachInvalid<{name}>({(inferred ? "inferred: true" : "")})";
+        var plan = PlanFor<T>(call, file, line);
+        var rules = plan.Rules;
+        var cases = new List<InvalidCase<T>>();
+        var keys = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var rule in rules)
+        {
+            if ((rule.IsInferred && !inferred) || rule.Rule is Rule.Key or Rule.Unique)
+            {
+                continue;
+            }
+
+            var key = rule.Path + ":" + rule.Rule.ToString();
+            if (!keys.Add(key) && !keys.Add(key += ":" + rule.From))
+            {
+                continue;
+            }
+
+            var each = rule;
+            var caseKey = key;
+            cases.Add(new InvalidCase<T>(rule.Path, rule.Rule, key, scope => Case(call, file, line, plan, each, caseKey, scope)));
+        }
+
+        if (cases.Count == 0)
+        {
+            var reason = rules.Any(rule => rule.Rule is Rule.Key or Rule.Unique)
+                ? " A key or a unique index is broken by a copy of a value made before in the scope, so a case of its own cannot break it."
+                : !inferred && rules.Count > 0
+                ? " Its rules are inferred, and EachInvalid<T>(inferred: true) lists them."
+                : " A nullable annotation alone is not a rule. Add a validation attribute or a validator to a member.";
+            throw new InvalidOperationException(
+                $"{call}{At(file, line)} found no rule of {name} or of the types its plan reaches that a value can break.{reason}");
+        }
+
+        return cases.AsReadOnly();
     }
 
     /// <summary>
@@ -296,6 +355,31 @@ public static class Generate
 
         var value = Make(Start(call, file, line, plan, instance: null, table, Make));
         table.ThrowIfUnread(call + At(file, line));
+        return value;
+    }
+
+    /// <summary>
+    /// The value of one case of <see cref="EachInvalid{T}"/> in <paramref name="scope"/>: a value of
+    /// <paramref name="plan"/> that breaks <paramref name="rule"/>, from a stream keyed by the case.
+    /// </summary>
+    private static T Case<T>(string call, string file, int line, GeneratePlan<T> plan, GenerateRule rule, string key, GenerateScope scope)
+    {
+        var at = call + At(file, line);
+        var entry = rule.Entry(scope) ?? throw new InvalidOperationException($"{at} cannot break {rule.Display} at '{rule.Path}' in this scope.");
+        var table = OverrideTable.Empty();
+        List<(GenerateRule Rule, Override Entry)> candidates = [(rule, entry)];
+        T Make(GenerateContext made)
+        {
+            Breaking.Break(made, candidates, table);
+            return plan.Create(made);
+        }
+
+        var seed = GenerateSeed.ForCase(scope.Seed, TypeOf<T>.Key, key);
+        var listener = GenerateReports.Listener;
+        var context = GenerateContext.Start(new GenerateSource(seed), TypeOf<T>.Root, instance: null, scope, table, log: Log(listener, scope));
+        listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, made => Make(made), instance: null));
+        var value = Make(context);
+        table.ThrowIfUnread(at);
         return value;
     }
 

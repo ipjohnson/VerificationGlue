@@ -96,7 +96,7 @@ public sealed class PlanGenerator : IIncrementalGenerator
             MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
             SimpleNameSyntax name => name.Identifier.ValueText,
             _ => null,
-        }) is "A" or "Many" or "Populate";
+        }) is "A" or "Many" or "Populate" or "EachInvalid";
 
     private static PlanSet? ReadCall(GeneratorSyntaxContext syntax, CancellationToken token)
     {

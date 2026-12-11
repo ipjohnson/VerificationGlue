@@ -68,6 +68,7 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
         new("samples/TestsPartitions", []),
         new("samples/TestsPlaywright", [AspNetCore, Playwright, "ShopApi"], ProjectGenerators.AspNetCore),
         new("samples/TestsPools", [AspNetCore, "OrdersApi"], ProjectGenerators.AspNetCore),
+        new("samples/TestsRequestRules", [AspNetCore, "RequestRulesApi"], ProjectGenerators.AspNetCore),
         new("samples/TestsRunParameters", []),
         new("samples/TestsScheduling", []),
         new("samples/TestsSkipping", [DependencyInjection, "TestsSkippingConditions"], ProjectGenerators.DependencyInjection),

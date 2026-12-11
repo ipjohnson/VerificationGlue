@@ -307,6 +307,7 @@ internal sealed class PlanReader
             if (member is not null)
             {
                 var read = property is not null && Readable(property) ? property : null;
+                member = read is null ? member : member with { PropertyName = read.Name };
                 members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? "", facts.Fixed || Made(member)));
                 sources[member.Name] = new ExampleSource(parameter.Type, property is null ? [parameter] : [parameter, property], attributes, facts);
             }

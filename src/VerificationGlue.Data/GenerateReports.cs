@@ -119,7 +119,7 @@ public sealed class GeneratedValue
         try
         {
             var value = _make(context);
-            return new ReplayedValue(value, [.. _context.Overrides?.Paths ?? []], context.Log!.Members!, context.Source.Overran);
+            return new ReplayedValue(value, [.. _context.Overrides?.Paths ?? []], context.Log!.Members!, context.Source.Overran, context.Overrides?.Broken);
         }
         finally
         {
@@ -132,12 +132,13 @@ public sealed class GeneratedValue
 /// <summary>A value that <see cref="GeneratedValue.Replay"/> made again, and how its plan made it.</summary>
 public sealed class ReplayedValue
 {
-    internal ReplayedValue(object? value, IReadOnlyList<string> overridden, IReadOnlyList<ReplayedMember> members, bool overran)
+    internal ReplayedValue(object? value, IReadOnlyList<string> overridden, IReadOnlyList<ReplayedMember> members, bool overran, GenerateRule? broken)
     {
         Value = value;
         Overridden = overridden;
         Members = members;
         Overran = overran;
+        Broken = broken;
     }
 
     /// <summary>The value as it was generated.</summary>
@@ -151,6 +152,13 @@ public sealed class ReplayedValue
 
     /// <summary>True when the replay drew past the end of the choice sequence, so the value differs from the one generated.</summary>
     public bool Overran { get; }
+
+    /// <summary>
+    /// The rule that the value breaks, with its path, for a <see cref="Validity.Invalid"/> value, a value whose
+    /// overrides call <c>Invalid()</c> or <c>Breaks(rule)</c>, or a case of <see cref="Generate.EachInvalid{T}"/>. Null
+    /// for a valid value.
+    /// </summary>
+    public GenerateRule? Broken { get; }
 }
 
 /// <summary>One member of a <see cref="ReplayedValue"/> and the rule that filled it.</summary>

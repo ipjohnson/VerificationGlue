@@ -828,6 +828,8 @@ FAILED  A_refund_restores_the_total_of_any_items
 
 The `data` line says the test's seed came from the run seed 81723. Without `--vg-seed`, a run picks a random seed and prints it at the end. With `[Seed(81723)]` on the test, its class or the assembly, the line says `from [Seed]` and the rerun line has no `--vg-seed`, because that seed does not depend on the run.
 
+A value that breaks a rule, from `Validity.Invalid`, `Invalid()`, `Breaks(rule)` or a case of `Generate.EachInvalid<T>()`, adds a line after it that names the member and the rule, such as `invalid   Customer.Email breaks [EmailAddress]`. The JSON file holds it as `broken`, with `path`, `rule`, `from` and `text`.
+
 ### The requests of an app test
 
 An app test's `HttpClient` records each request it sends. The `http` section lists them. Here the app returned a `Location` that names `/order/1` and not `/orders/1`:
