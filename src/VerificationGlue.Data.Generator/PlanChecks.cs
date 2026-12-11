@@ -17,6 +17,7 @@ internal sealed record PlanCheck(DiagnosticDescriptor Descriptor, object[] Argum
 /// <item>When it gets a plan, each member of the types the plan reaches that the plan leaves as the constructor set it or passes <c>default</c> for, because no plan makes its value (VGD0004 as a warning).</item>
 /// <item>A cycle of members that each must have a value and are neither nullable nor collections, so the cycle never stops (VGD0005). A generator makes the value of its member or type, so the cycle can stop there.</item>
 /// <item>Each regular expression of a member of the types the plan reaches that the generator cannot draw (VGD0006).</item>
+/// <item>Each value of the types the plan reaches that two providers match at the same rank (VGD0011).</item>
 /// </list>
 /// A path names the member from the named type down, such as <c>customer.Address.City</c>. <c>[]</c> marks an item of a collection.
 /// </summary>
@@ -58,6 +59,7 @@ internal sealed class PlanChecks
             var paths = checks.Reach(key);
             checks.Gaps(paths);
             checks.Cycle(paths.Keys);
+            checks.Ties(paths);
         }
         else
         {
@@ -169,6 +171,42 @@ internal sealed class PlanChecks
                 {
                     Warn(target, Why(target), Join(pair.Value, member.Name), member.Needed);
                 }
+            }
+        }
+    }
+
+    /// <summary>Each value of a reached type, an item or a key of a dictionary included, that two providers match at the same rank.</summary>
+    private void Ties(Dictionary<string, string> paths)
+    {
+        void Check(ValueShape shape, string path)
+        {
+            if (shape.Tie.Length > 0)
+            {
+                _checks.Add(new PlanCheck(Diagnostics.ProvidersTie, [shape.Tie, path.Length == 0 ? $"'{_root}'" : $"'{path}' of '{_root}'"]));
+            }
+
+            if (shape.Item is { } item)
+            {
+                Check(item, Join(path, "[]"));
+            }
+
+            if (shape.Key is { } key)
+            {
+                Check(key, Join(path, "[].Key"));
+            }
+        }
+
+        foreach (var pair in paths)
+        {
+            var type = _planned[pair.Key];
+            foreach (var member in type.Members)
+            {
+                Check(member.Value, Join(pair.Value, member.Name));
+            }
+
+            if (type.Value is { } value)
+            {
+                Check(value, pair.Value);
             }
         }
     }

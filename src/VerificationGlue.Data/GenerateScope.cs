@@ -15,14 +15,23 @@ public sealed class GenerateScope : IDisposable
     private readonly Dictionary<Type, int> _retries = [];
     private bool _disposed;
 
-    internal GenerateScope(long seed, GenerateScope? previous)
+    internal GenerateScope(long seed, GenerateScope? previous, string? culture)
     {
         Seed = seed;
         _previous = previous;
+        Culture = culture ?? previous?.Culture ?? DefaultCulture;
     }
+
+    internal const string DefaultCulture = "en";
 
     /// <summary>The seed that this scope gives <see cref="Generate.CurrentSeed"/>.</summary>
     public long Seed { get; }
+
+    /// <summary>
+    /// The language of the data made in this scope, such as <c>en</c> or <c>fr-CA</c>: the culture given to
+    /// <see cref="Generate.Scope"/>, or else the culture of the scope open before it, or else <c>en</c>.
+    /// </summary>
+    public string Culture { get; }
 
     /// <summary>
     /// For each type, how many times a plan made a value of it again in this scope because its constructor or a setter

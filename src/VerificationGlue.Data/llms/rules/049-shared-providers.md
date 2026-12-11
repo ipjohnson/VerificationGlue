@@ -1,0 +1,1 @@
+- To share providers from a library, add `[assembly: GenerateProviders(typeof(ShopData))]` to the library and make the providers public. A project that references the library uses them in its own plans. Plans of referenced libraries register before the project's own, once each, so the project's plan of a type wins, and do not write registration code by hand.

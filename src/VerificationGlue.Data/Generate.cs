@@ -16,7 +16,7 @@ public static class Generate
     private static readonly AsyncLocal<GenerateScope?> s_current = new();
 
     private static readonly Lazy<GenerateScope> s_process = new(
-        () => new GenerateScope(ProcessSeed(Environment.GetEnvironmentVariable(SeedVariable)), previous: null));
+        () => new GenerateScope(ProcessSeed(Environment.GetEnvironmentVariable(SeedVariable)), previous: null, culture: null));
 
     /// <summary>
     /// A value of <typeparamref name="T"/> from its plan. Each value has its own stream of the current scope, keyed by
@@ -109,10 +109,21 @@ public static class Generate
     /// with the same seed gets the same values in every run and on every operating system. Under
     /// VerificationGlue.Tests the runner opens one for each attempt of a test.
     /// </summary>
-    /// <example><c>using var scope = Generate.Scope(81723);</c></example>
-    public static GenerateScope Scope(long seed)
+    /// <param name="seed">The seed of the values.</param>
+    /// <param name="culture">
+    /// The language of the data, such as <c>fr</c> or <c>fr-CA</c>, which <see cref="GenerateContext.Culture"/> gives.
+    /// Null keeps the language of the scope open before this one, or <c>en</c>. The machine's culture never sets it.
+    /// </param>
+    /// <example><c>using var scope = Generate.Scope(81723, culture: "fr");</c></example>
+    /// <exception cref="ArgumentException"><paramref name="culture"/> is empty or white space.</exception>
+    public static GenerateScope Scope(long seed, string? culture = null)
     {
-        var scope = new GenerateScope(seed, s_current.Value);
+        if (culture is not null)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(culture);
+        }
+
+        var scope = new GenerateScope(seed, s_current.Value, culture);
         s_current.Value = scope;
         return scope;
     }
@@ -123,6 +134,13 @@ public static class Generate
     /// </summary>
     /// <exception cref="InvalidOperationException"><c>VG_DATA_SEED</c> is set to something other than a whole number.</exception>
     public static long CurrentSeed => Current.Seed;
+
+    /// <summary>
+    /// The language of the data in this flow, such as <c>en</c> or <c>fr-CA</c>: the culture of the scope open in this
+    /// flow, or <c>en</c>. Generated plans read it to pick the lists that <see cref="GenerateForAttribute"/> providers
+    /// replace for a culture.
+    /// </summary>
+    public static string CurrentCulture => Current.Culture;
 
     internal static GenerateScope Current => s_current.Value ?? s_process.Value;
 

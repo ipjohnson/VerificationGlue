@@ -24,7 +24,7 @@ static VerificationGlue.Data.Generate.A<T>(string! file = "", int line = 0) -> T
 static VerificationGlue.Data.Generate.CurrentSeed.get -> long
 static VerificationGlue.Data.Generate.Many<T>(int count, string! file = "", int line = 0) -> System.Collections.Generic.List<T>!
 static VerificationGlue.Data.Generate.Populate<T>(T! instance, string! file = "", int line = 0) -> void
-static VerificationGlue.Data.Generate.Scope(long seed) -> VerificationGlue.Data.GenerateScope!
+static VerificationGlue.Data.Generate.Scope(long seed, string? culture = null) -> VerificationGlue.Data.GenerateScope!
 static VerificationGlue.Data.GenerateSeed.ForParameter(long testSeed, string! name) -> long
 static VerificationGlue.Data.GenerateSeed.ForTest(long runSeed, string! testId) -> long
 static VerificationGlue.Data.GenerateSeed.ForValue(long testSeed, string! typeKey, int index) -> long
@@ -201,3 +201,47 @@ VerificationGlue.Data.GenerateWithAttribute<TGenerator>.GenerateWithAttribute() 
 VerificationGlue.Data.IGenerator<T>
 VerificationGlue.Data.IGenerator<T>.Generate(VerificationGlue.Data.GenerateContext! context) -> T
 VerificationGlue.Data.Member<T, TValue>.Uses<TGenerator>() -> VerificationGlue.Data.Overrides<T>!
+const VerificationGlue.Data.Dataset.CompanyEnding = "dataset:CompanyEndings" -> string!
+const VerificationGlue.Data.Dataset.Country = "dataset:Countries" -> string!
+const VerificationGlue.Data.Dataset.Currency = "dataset:Currencies" -> string!
+const VerificationGlue.Data.Dataset.Department = "dataset:Departments" -> string!
+const VerificationGlue.Data.Dataset.EmailDomain = "dataset:EmailDomains" -> string!
+const VerificationGlue.Data.Dataset.EmailFormat = "dataset:EmailFormats" -> string!
+const VerificationGlue.Data.Dataset.FemaleFirstName = "dataset:FemaleFirstNames" -> string!
+const VerificationGlue.Data.Dataset.FirstName = "dataset:FirstNames" -> string!
+const VerificationGlue.Data.Dataset.Industry = "dataset:Industries" -> string!
+const VerificationGlue.Data.Dataset.JobRole = "dataset:JobRoles" -> string!
+const VerificationGlue.Data.Dataset.JobSeniority = "dataset:JobSeniorities" -> string!
+const VerificationGlue.Data.Dataset.LastName = "dataset:LastNames" -> string!
+const VerificationGlue.Data.Dataset.LoremWord = "dataset:LoremWords" -> string!
+const VerificationGlue.Data.Dataset.MaleFirstName = "dataset:MaleFirstNames" -> string!
+const VerificationGlue.Data.Dataset.PhoneFormat = "dataset:PhoneFormats" -> string!
+const VerificationGlue.Data.Dataset.PlacePrefix = "dataset:PlacePrefixes" -> string!
+const VerificationGlue.Data.Dataset.PlaceSecondWord = "dataset:PlaceSecondWords" -> string!
+const VerificationGlue.Data.Dataset.PlaceSuffix = "dataset:PlaceSuffixes" -> string!
+const VerificationGlue.Data.Dataset.PlaceWord = "dataset:PlaceWords" -> string!
+const VerificationGlue.Data.Dataset.PostalCodeFormat = "dataset:PostalCodeFormats" -> string!
+const VerificationGlue.Data.Dataset.ProductAdjective = "dataset:ProductAdjectives" -> string!
+const VerificationGlue.Data.Dataset.ProductMaterial = "dataset:ProductMaterials" -> string!
+const VerificationGlue.Data.Dataset.ProductNoun = "dataset:ProductNouns" -> string!
+const VerificationGlue.Data.Dataset.RealCity = "dataset:RealCities" -> string!
+const VerificationGlue.Data.Dataset.SecondaryAddressFormat = "dataset:SecondaryAddressFormats" -> string!
+const VerificationGlue.Data.Dataset.StreetAddressFormat = "dataset:StreetAddressFormats" -> string!
+const VerificationGlue.Data.Dataset.StreetType = "dataset:StreetTypes" -> string!
+const VerificationGlue.Data.Dataset.UsState = "dataset:UsStates" -> string!
+VerificationGlue.Data.GenerateContext.Culture.get -> string!
+VerificationGlue.Data.GenerateScope.Culture.get -> string!
+VerificationGlue.Data.GeneratedDataAttribute
+VerificationGlue.Data.GeneratedDataAttribute.GeneratedDataAttribute(System.Type! registration, params System.Type![]! plans) -> void
+VerificationGlue.Data.GeneratedDataAttribute.Plans.get -> System.Type![]!
+VerificationGlue.Data.GeneratedDataAttribute.Registration.get -> System.Type!
+VerificationGlue.Data.GenerateForAttribute
+VerificationGlue.Data.GenerateForAttribute.Culture.get -> string?
+VerificationGlue.Data.GenerateForAttribute.Culture.init -> void
+VerificationGlue.Data.GenerateForAttribute.GenerateForAttribute() -> void
+VerificationGlue.Data.GenerateForAttribute.GenerateForAttribute(string! name) -> void
+VerificationGlue.Data.GenerateForAttribute.Name.get -> string?
+VerificationGlue.Data.GenerateProvidersAttribute
+VerificationGlue.Data.GenerateProvidersAttribute.GenerateProvidersAttribute(params System.Type![]! types) -> void
+VerificationGlue.Data.GenerateProvidersAttribute.Types.get -> System.Type![]!
+static VerificationGlue.Data.Generate.CurrentCulture.get -> string!

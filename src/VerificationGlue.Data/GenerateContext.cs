@@ -78,6 +78,13 @@ public sealed class GenerateContext
     public int Depth { get; }
 
     /// <summary>
+    /// The language of the data, such as <c>en</c> or <c>fr-CA</c>, from the scope that was current when the value of
+    /// the <see cref="Generate"/> call began. A list that a <see cref="GenerateForAttribute"/> provider replaces for a
+    /// culture is used when this is that culture or one under it.
+    /// </summary>
+    public string Culture => (_scope ?? Generate.Current).Culture;
+
+    /// <summary>
     /// The context of <paramref name="member"/> of the value of this context. Pass the object being filled as
     /// <paramref name="instance"/>, or null for a constructor argument.
     /// </summary>

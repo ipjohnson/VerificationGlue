@@ -25,7 +25,7 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
     private const string GeneratePlanClass = "VerificationGlue.Data.GeneratePlan`1";
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        [Diagnostics.NoConstructor, Diagnostics.NotCovered, Diagnostics.NotCoveredNeeded, Diagnostics.OpenCycle, Diagnostics.PatternNotDrawn];
+        [Diagnostics.NoConstructor, Diagnostics.NotCovered, Diagnostics.NotCoveredNeeded, Diagnostics.OpenCycle, Diagnostics.PatternNotDrawn, Diagnostics.ProvidersTie];
 
     public override void Initialize(AnalysisContext context)
     {

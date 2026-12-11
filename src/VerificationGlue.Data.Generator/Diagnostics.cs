@@ -82,4 +82,22 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0009.md");
+
+    public static readonly DiagnosticDescriptor ProviderNotUsed = new(
+        id: "VGD0010",
+        title: "A [GenerateFor] provider that the plans cannot use",
+        messageFormat: "{0} on '{1}' is not a provider the plans can use: {2}. The generated plans do not call it.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0010.md");
+
+    public static readonly DiagnosticDescriptor ProvidersTie = new(
+        id: "VGD0011",
+        title: "Two providers that match one value at the same rank",
+        messageFormat: "{0} match {1} at the same rank, so the generator cannot pick one. Remove one, or give one a name that matches fewer members.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0011.md");
 }

@@ -40,7 +40,12 @@
 #      and settable members, fields, a struct, nullability, a cycle, collections with a back reference,
 #      enums with [Flags], interface members, GenerateAs, DoNotGenerate, the member descriptors with their
 #      attributes, the same values from the same seed, and that a type only a generic helper names has no
-#      plan. The JIT build then runs the same checks;
+#      plan. The JIT build then runs the same checks. samples/DataLibrariesAot, an app that references two
+#      sibling libraries with plans of their own, publishes under Native AOT with warnings as errors and runs. It
+#      checks that the plans of the libraries register before any of their code runs, each once, that the app's
+#      own plan of a type wins, that the app writes its own plan of a type that both libraries plan, that a provider
+#      of [assembly: GenerateProviders] reaches the app's plans, and that a list replaced for a culture is used under
+#      it. The JIT build then runs the same checks;
 #   6. samples/ModulesConsumer, which references VerificationGlue.Tests.DependencyInjection and
 #      DependencyModules and declares its own modules, publishes under Native AOT with warnings as
 #      errors and runs its tests from the published binary. The JIT build then runs them;
@@ -54,8 +59,9 @@
 #      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
 #      as the verified file once the CI variables are removed;
 #   9. all eight packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
-#      TestHost of each framework, and the eight samples above build with warnings as errors and run on
-#      net8.0 with C# 12. samples/AppTestsAot also publishes and runs under Native AOT on net8.0;
+#      TestHost of each framework, and the nine samples above build with warnings as errors and run on
+#      net8.0 with C# 12. samples/AppTestsAot and samples/DataLibrariesAot also publish and run under Native AOT
+#      on net8.0;
 #  10. the PackageConsumer sample with a different VerificationGlue version fails with VGT0007;
 #  11. samples/SourceLinkConsumer, which references only VerificationGlue, finds the PDB of the assembly it
 #      loads in the .snupkg and maps each of its source files through Source Link to the file at the commit.
@@ -379,6 +385,26 @@ fi
 dotnet build "$data/DataAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
 "$data/bin/Release/net10.0/DataAot" || fail "DataAot found a generated plan that misbehaves on the JIT"
 
+# Builds samples/DataLibrariesAot in $1 for $2, publishes its app under Native AOT and runs it, then runs the JIT build.
+data_libraries() {
+  local dir="$1" framework="$2"
+  if [ "$native_aot" = true ]; then
+    dotnet publish "$dir/App/DataLibrariesAot.csproj" -c Release -warnaserror \
+      -p:VerificationGlueVersion="$version" -o "$dir/publish"
+    [ -x "$dir/publish/DataLibrariesAot" ] || [ -f "$dir/publish/DataLibrariesAot.exe" ] \
+      || fail "the Native AOT publish of DataLibrariesAot for $framework produced no executable"
+    "$dir/publish/DataLibrariesAot" \
+      || fail "DataLibrariesAot found a registration across assemblies that misbehaves under Native AOT on $framework"
+  fi
+  dotnet build "$dir/App/DataLibrariesAot.csproj" -c Release -warnaserror -p:VerificationGlueVersion="$version"
+  "$dir/App/bin/Release/$framework/DataLibrariesAot" \
+    || fail "DataLibrariesAot found a registration across assemblies that misbehaves on the JIT on $framework"
+}
+
+echo "== Generated data across libraries"
+write_sample "$work/data-libraries-aot" DataLibrariesAot
+data_libraries "$work/data-libraries-aot" net10.0
+
 echo "== DependencyModules modules"
 modules="$work/modules-consumer"
 write_sample "$modules" ModulesConsumer
@@ -487,6 +513,14 @@ for project in "$net8/Tests/AppTestsAot.csproj" "$net8/Shop/AotShop.csproj"; do
   grep -q '<TargetFramework>net8.0</TargetFramework>' "$project" || fail "the net8.0 copy of $project does not target net8.0"
 done
 app_tests "$net8" net8.0
+net8="$work/net8/DataLibrariesAot"
+write_sample "$net8" DataLibrariesAot
+for project in "$net8/Common/Common.csproj" "$net8/Catalog/Catalog.csproj" "$net8/Billing/Billing.csproj" "$net8/App/DataLibrariesAot.csproj"; do
+  sed -i.bak 's|<TargetFramework>net10.0</TargetFramework>|<TargetFramework>net8.0</TargetFramework>|' "$project"
+  rm "$project.bak"
+  grep -q '<TargetFramework>net8.0</TargetFramework>' "$project" || fail "the net8.0 copy of $project does not target net8.0"
+done
+data_libraries "$net8" net8.0
 net8="$work/net8/GeneratorConsumer"
 write_sample "$net8" GeneratorConsumer
 sed -i.bak 's|<TargetFramework>net10.0</TargetFramework>|<TargetFramework>net8.0</TargetFramework>|' "$net8/Specs/EnumNames.Specs.csproj"
