@@ -18,7 +18,7 @@ A fluent check holds its subject and its expected value, and the compiler passes
 
 A value that the test did not name, track or keep in a field is not shown. [How a failure gets its values](guide/failure-values.md) explains each part. `Verify(bool)`, `Check(bool)` and tier 3, which captured the value of each part of a condition, were removed by the owner's decision of 2026-12-04, as the [next star](next-star.md#open-decisions) records.
 
-The eight packages ship from this repository with one version number. Seven are for tests of an application. `VerificationGlue.Generators.Testing` is for tests of an incremental source generator.
+The nine packages ship from this repository with one version number. Eight are for tests of an application. `VerificationGlue.Generators.Testing` is for tests of an incremental source generator.
 
 ## The problems
 
@@ -75,13 +75,13 @@ The props that `VerificationGlue` and `VerificationGlue.Mocks` need ship in `bui
 
 ## Decisions taken
 
-- All eight packages target net10.0 and net8.0. .NET 10 is the current long-term support release. .NET 8 is the previous one, and many test projects still target it. .NET 9 is out of scope. On net8.0 the test framework uses the `net8.0` asset of MTP 2.5.3. `VerificationGlue.Tests.AspNetCore` depends on the TestHost of the app's framework, 10.0.0 on net10.0 and 8.0.0 on net8.0.
+- All nine packages target net10.0 and net8.0. .NET 10 is the current long-term support release. .NET 8 is the previous one, and many test projects still target it. .NET 9 is out of scope. On net8.0 the test framework uses the `net8.0` asset of MTP 2.5.3. `VerificationGlue.Tests.AspNetCore` depends on the TestHost of the app's framework, 10.0.0 on net10.0 and 8.0.0 on net8.0.
 - A net8.0 project builds with the .NET 10 SDK pinned in `global.json` and runs on the .NET 8 runtime. The .NET 8 SDK is not supported, because the generators need the Roslyn 4.14 compiler and `dotnet test` reads the test runner from `global.json` only from the .NET 10 SDK on. The `net8` job of `ci.yml` and `eng/pack-and-consume.sh` build and run the samples on net8.0.
 - `VerificationGlue.Tests` builds against MTP 2.5.3 from nuget.org. From Phase 1 until 2026-12-07 it built against the MTP 3 previews. The owner decided on 2026-12-07 that 1.0.0 ships on MTP 2.5 and 2.0.0 ships when MTP 3 is stable. Open decision 1 of [the next star](next-star.md#open-decisions) records it.
 - No code is generated for a check. The owner made tier 3 the default on 2026-12-02, and removed it on 2026-12-04 with `Verify(bool)` and `Check(bool)`, after the [build-cost report](research/verify-build-cost.md) measured what it cost. A fluent check takes their place. The cold-build benchmark still reports the added seconds and the matched generator-off baseline ratio.
 - Phase 0 evidence pins the .NET 10 SDK, MTP, IDE and IDE-plugin versions and covers discovery, UID-filtered runs, navigation/debugging and warning-free Native AOT execution. Record the combined results and supported limitations in `docs/research/ide-report.md` before making release promises. Phase 0 ran on the MTP 3 preview. [The MTP 2.5.3 report](research/mtp-2-report.md) repeats discovery, UID-filtered runs and Native AOT on MTP 2.5.3, the version the packages pin. Navigation and debugging in an IDE have not run on MTP 2.5.3.
 - Each MTP major version gets a VerificationGlue major version. The previous major stays on a release branch that receives fixes.
-- The eight packages keep one version number. A major caused by MTP does not break the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. CI checks this through `PublicAPI.Shipped.txt`: such a major removes no entry from those two packages' files.
+- The nine packages keep one version number. A major caused by MTP does not break the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. CI checks this through `PublicAPI.Shipped.txt`: such a major removes no entry from those two packages' files.
 - This repository's `.Specs` projects run on `VerificationGlue.Tests`, and its conformance suites also run on xunit v3. See "Repository layout".
 - A fluent check throws at once when no `VerifyScope` is open. Inside a scope it records its failure and lets the test continue. The scope then fails the test with every recorded failure listed.
 - A check takes its reason as a `because` argument.

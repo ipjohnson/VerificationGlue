@@ -74,7 +74,7 @@ After the test, the runner sets both cultures back to the values they had before
 
 The culture is set on the test's async flow only. Tests run in parallel, and a test that runs at the same time keeps its own culture. The test's code after an `await` still runs under the test's culture.
 
-The culture is also the language of the data that `[Generate]` parameters and `Generate` calls make. With a language pack for the culture referenced, such as one for `de`, the data comes from the pack, and without one it is English. The machine's culture never changes the data. [Generated data](../design/generated-data.md#languages) describes the packs.
+The culture is also the language of the data that `[Generate]` parameters and `Generate` calls make. With a language pack for the culture referenced, such as `VerificationGlue.Data.Locale.De` for `de`, the data comes from the pack, and without one it is English. [Generate test data](generate-test-data.md#data-in-another-language) shows a test that gets a German address. The machine's culture never changes the data. [Generated data](../design/generated-data.md#languages) describes the packs.
 
 A name that .NET does not know, such as `[Culture("not a culture!")]`, fails the test with a `CultureNotFoundException`. The other tests run.
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Packs the eight packages into a local feed and checks them as a user would see them:
+# Packs the nine packages into a local feed and checks them as a user would see them:
 #   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg, the package
-#      layout, one version for all eight, the license, authors, copyright, icon, tags, release notes and a
+#      layout, one version for all nine, the license, authors, copyright, icon, tags, release notes and a
 #      repository element with the commit in each nuspec, a README with no snippet HTML, version placeholder or relative link,
 #      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore,
 #      VerificationGlue.Tests.DependencyInjection and VerificationGlue.Tests.Playwright, a dependency of
 #      VerificationGlue.Tests.Playwright on Microsoft.Playwright, a dependency of VerificationGlue.Generators.Testing on
 #      Microsoft.CodeAnalysis.CSharp only, no dependency of VerificationGlue.Data on another VerificationGlue
-#      package, and no dependency on a DependencyModules package;
+#      package, an exact dependency of VerificationGlue.Data.Locale.De on VerificationGlue.Data alone that brings
+#      its generator and no generator in the pack itself, and no dependency on a DependencyModules package;
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
 #      its own NuGet.config, which names nuget.org alone, plus the local feed, builds, runs and
 #      publishes under Native AOT with warnings as errors without the global.json runner setting. dotnet test
@@ -39,8 +40,9 @@
 #      Generate.A, Many, Populate and [assembly: GenerateType], and checks the constructor, required, init
 #      and settable members, fields, a struct, nullability, a cycle, collections with a back reference,
 #      enums with [Flags], interface members, GenerateAs, DoNotGenerate, the member descriptors with their
-#      attributes, the same values from the same seed, and that a type only a generic helper names has no
-#      plan. The JIT build then runs the same checks. samples/DataLibrariesAot, an app that references two
+#      attributes, the same values from the same seed, that a type only a generic helper names has no
+#      plan, and that a value made under de-DE reads the German pack of VerificationGlue.Data.Locale.De and one
+#      made without a culture stays English. The JIT build then runs the same checks. samples/DataLibrariesAot, an app that references two
 #      sibling libraries with plans of their own, publishes under Native AOT with warnings as errors and runs. It
 #      checks that the plans of the libraries register before any of their code runs, each once, that the app's
 #      own plan of a type wins, that the app writes its own plan of a type that both libraries plan, that a provider
@@ -58,7 +60,7 @@
 #      A changed verified file fails the snapshot spec and writes the received file.
 #      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
 #      as the verified file once the CI variables are removed;
-#   9. all eight packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
+#   9. all nine packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
 #      TestHost of each framework, and the nine samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot and samples/DataLibrariesAot also publish and run under Native AOT
 #      on net8.0;
@@ -94,7 +96,7 @@ dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@" 2>
 if grep -E ': warning ' "$work/pack.log"; then fail "the pack has a warning"; fi
 commit="$(git -C "$root" rev-parse HEAD)"
 
-packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing"
+packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Data.Locale.De VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing"
 version=""
 for package in $packages; do
   matches=("$feed/$package".[0-9]*.nupkg)
@@ -105,7 +107,7 @@ for package in $packages; do
   [ "$package_version" = "$version" ] || fail "$package has version $package_version, expected $version"
   [ -f "$feed/$package.$version.snupkg" ] || fail "$package $version has no .snupkg"
 done
-echo "All eight packages have version $version"
+echo "All nine packages have version $version"
 
 echo "== Package layout"
 expect_entry() {
@@ -117,6 +119,8 @@ for framework in net10.0 net8.0; do
   expect_entry VerificationGlue.Mocks "lib/$framework/VerificationGlue.Mocks.dll"
   expect_entry VerificationGlue.Data "lib/$framework/VerificationGlue.Data.dll"
   expect_entry VerificationGlue.Data "lib/$framework/VerificationGlue.Data.xml"
+  expect_entry VerificationGlue.Data.Locale.De "lib/$framework/VerificationGlue.Data.Locale.De.dll"
+  expect_entry VerificationGlue.Data.Locale.De "lib/$framework/VerificationGlue.Data.Locale.De.xml"
   expect_entry VerificationGlue.Tests "lib/$framework/VerificationGlue.Tests.dll"
   expect_entry VerificationGlue.Tests.DependencyInjection "lib/$framework/VerificationGlue.Tests.DependencyInjection.dll"
   expect_entry VerificationGlue.Tests.AspNetCore "lib/$framework/VerificationGlue.Tests.AspNetCore.dll"
@@ -141,6 +145,11 @@ expect_entry VerificationGlue.Mocks "README.md"
 expect_entry VerificationGlue.Data "analyzers/dotnet/cs/VerificationGlue.Data.Generator.dll"
 expect_entry VerificationGlue.Data "README.md"
 expect_entry VerificationGlue.Data "llms.txt"
+expect_entry VerificationGlue.Data.Locale.De "README.md"
+expect_entry VerificationGlue.Data.Locale.De "llms.txt"
+if unzip -Z1 "$feed/VerificationGlue.Data.Locale.De.$version.nupkg" | grep '^analyzers/' > /dev/null; then
+  fail "VerificationGlue.Data.Locale.De contains a generator, which VerificationGlue.Data brings"
+fi
 expect_entry VerificationGlue.Tests "analyzers/dotnet/cs/VerificationGlue.Tests.Generator.dll"
 expect_entry VerificationGlue.Tests "build/VerificationGlue.Tests.props"
 expect_entry VerificationGlue.Tests "build/VerificationGlue.Tests.targets"
@@ -200,6 +209,11 @@ if unzip -p "$feed/VerificationGlue.Generators.Testing.$version.nupkg" Verificat
 fi
 if unzip -p "$feed/VerificationGlue.Data.$version.nupkg" VerificationGlue.Data.nuspec | grep '<dependency id="VerificationGlue' > /dev/null; then
   fail "VerificationGlue.Data depends on another VerificationGlue package"
+fi
+expect_dependency VerificationGlue.Data.Locale.De VerificationGlue.Data "\[$version\]\" include=\"All"
+if unzip -p "$feed/VerificationGlue.Data.Locale.De.$version.nupkg" VerificationGlue.Data.Locale.De.nuspec \
+  | grep '<dependency id=' | grep -v '<dependency id="VerificationGlue.Data"' > /dev/null; then
+  fail "VerificationGlue.Data.Locale.De depends on a package other than VerificationGlue.Data"
 fi
 for package in $packages; do
   if unzip -p "$feed/$package.$version.nupkg" "$package.nuspec" | grep '<dependency id="DependencyModules' > /dev/null; then

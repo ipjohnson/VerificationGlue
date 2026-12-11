@@ -562,7 +562,7 @@ Each decision settles an observable behavior that no guide or design states. Its
 | Dimension | Proposed support | Run today |
 |---|---|---|
 | SDK | .NET SDK 10.0.403 and later 10.0.4xx patches, from `global.json` | CI and local |
-| Framework | `net10.0` and `net8.0` for all eight packages. `VerificationGlue.Tests.AspNetCore` uses TestHost 10.0 on `net10.0` and TestHost 8.0 on `net8.0`. A `net8.0` project compiles with C# 12. The generators target `netstandard2.0` and need the Roslyn 4.14 compiler of that SDK. | CI and local. The `net8` job of `ci.yml` runs the specs and samples on .NET 8. |
+| Framework | `net10.0` and `net8.0` for all nine packages. `VerificationGlue.Tests.AspNetCore` uses TestHost 10.0 on `net10.0` and TestHost 8.0 on `net8.0`. A `net8.0` project compiles with C# 12. The generators target `netstandard2.0` and need the Roslyn 4.14 compiler of that SDK. | CI and local. The `net8` job of `ci.yml` runs the specs and samples on .NET 8. |
 | Test hosts | xunit.v3 4.0.3, NUnit 4.6.1, MSTest 4.5.3, TUnit 1.85.0, and Microsoft.Testing.Platform 2.5.3 for `VerificationGlue.Tests` | CI |
 | OS and architecture | Linux x64 as the release guarantee. macOS arm64 and Windows x64 join the release candidate matrix in step 5. | Linux x64 in CI. Since step 5, macOS arm64 and Windows x64 in the release candidate matrix, which CI also runs. |
 | Native AOT | linux-x64 | CI, through `eng/pack-and-consume.sh` |

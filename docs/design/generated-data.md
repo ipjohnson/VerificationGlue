@@ -1036,12 +1036,12 @@ public class EnglishData                    // in VerificationGlue.Data
     public virtual string JoinPlace(string root, string suffix) => ...;     // Smithton, Hilley
 }
 
+[LanguagePack("de")]
 public class GermanData : EnglishData       // in VerificationGlue.Data.Locale.De
 {
-    public override Dataset FirstNames => ...;
-    public override Dataset PlaceSuffixes => ...;   // -dorf, -hausen, -heim, -berg, -feld, -bach, -stadt, -ingen
-    public override Template Phone => "0### #######";
-    public override string JoinPlace(string root, string suffix) => root + "s" + suffix;   // Müllersdorf
+    protected override Dataset? FindList(string name) => ...;   // de/*.txt: names, -dorf, -hausen, ..., "030 23125###"
+    public override string JoinPlace(string root, string suffix) => ...;   // Müllersdorf, Lindenberg, Lindingen
+    public override string FormatAddress(...) => ...;                     // Lindenstraße 12, 10115 Müllersdorf
 }
 
 public class AustrianData : GermanData { ... }
@@ -1061,7 +1061,16 @@ The mechanism of step 9 works as follows:
 - **The runner sets the culture.** `GeneratedData.Begin` in `VerificationGlue.Tests` opens the scope of each attempt with the culture of the narrowest `[Culture]`. `[Culture("")]`, the invariant culture, leaves the data in `en`.
 - **VGD0017** reports a `[LanguagePack]` class that the registration cannot make: an empty culture, a class that does not derive from `EnglishData`, an abstract or generic class, a class the registration cannot name, or one with no constructor without parameters. The generator does not register it.
 
-The German pack, `VerificationGlue.Data.Locale.De`, is the other part of step 9.
+The German pack, `VerificationGlue.Data.Locale.De`, is the other part of step 9. `GermanData` is marked `[LanguagePack("de")]`, so `de-DE`, `de-AT` and `de-CH` get it. Its lists are the files in `src/VerificationGlue.Data.Locale.De/de/`, and it overrides these rules:
+
+- **Names.** The first names are the 100 most common first given names of each sex in Cologne from 2019 to 2023, weighted by the number of babies. The last names are 100 common German surnames, weighted by their rank.
+- **Cities.** One city in five is one of the 30 largest German cities. The others join a last name or a place word, such as `Linden`, to one of the suffixes `dorf`, `hausen`, `heim`, `berg`, `feld`, `bach`, `stadt` and `ingen`. `JoinPlace` puts the linking `s` after a name, as in `Müllersdorf`. A root that ends in `en` takes the suffix directly, as in `Lindenberg`, and one that ends in `e` takes an `n`, as in `Schulzendorf`. No `s` follows a root that ends in `s`, `ß`, `x` or `z`. A suffix that starts with a vowel drops a final `en` or `e` of the root, as in `Lindingen`. A word from `PlacePrefixes`, such as `Bad`, sometimes comes before the name, and a word from `PlaceSecondWords`, such as `am Main`, after it.
+- **Streets.** The street formats put the type after the name and the house number last, `{name}{type} {number}` and `{name}{abbreviation} {number}`, so a street is `Lindenstraße 12` or `Müllerstr. 7`. The name is a last name or a place word, and the house number is from 1 to 199. `Ordinal` writes `1.`.
+- **Addresses.** `us-states.txt` holds the 16 states with their ISO 3166-2 codes, so the `State` pattern gives a code such as `BY`. `Address` gives a `PostalAddress` in `Deutschland` whose state is the state of its real city, and whose point is near the city or the state's capital. The postal code is drawn from `#####`, so it need not be one of the city's. `FormatAddress` writes `Lindenstraße 12, 10115 Müllersdorf` without the state. `County` gives a `Landkreis`.
+- **Phone numbers.** Each format is in a block that the Bundesnetzagentur reserves for films and drama, such as `030 23125###`, so a generated number reaches no one. `Phone` is `030 23125###`.
+- **Emails.** `Email`, `Username` and `CompanyDomain` write `ä`, `ö`, `ü` and `ß` as `ae`, `oe`, `ue` and `ss` before they build the address, so `Jürgen Weiß` gives `juergen.weiss@example.com`.
+
+Countries, currencies, job titles, products, lorem words, the email domains and the name tokens stay English.
 
 ### Storage
 
@@ -1095,6 +1104,18 @@ The design names the source of each list before it ships. US Census surnames and
 | `phone-formats.txt`, `postal-code-formats.txt`, `street-address-formats.txt`, `secondary-address-formats.txt`, `email-formats.txt` | Written for this project. The phone formats keep to 555-0100 to 555-0199, which North American numbering reserves for fiction. The second address lines use the unit designators of USPS Publication 28, appendix C2. | MIT, with the repository |
 | `email-domains.txt` | The three second-level domains that [RFC 2606](https://www.rfc-editor.org/rfc/rfc2606) reserves for examples. | MIT, with the repository |
 | `name-tokens.txt` | Written for this project, from the tokens, abbreviations and units in [The tokens of a name](#the-tokens-of-a-name) and the names in [Built-in patterns](#built-in-patterns). | MIT, with the repository |
+
+The German lists are in `src/VerificationGlue.Data.Locale.De/de/`:
+
+| File | Source | Licence |
+|---|---|---|
+| `first-names-female.txt`, `first-names-male.txt` | Standesamt Stadt Köln, *Vornamen 2019–2022* and *Vornamen 2023*, on [Offene Daten Köln](https://www.offenedaten-koeln.de/), downloaded on 2026-12-11. The 100 names of each sex with the most births in Cologne from 2019 to 2023, counting only the first given name, with ties in alphabetical order. The weight is the number of births over those years. | Datenlizenz Deutschland – Zero – Version 2.0, which allows any use without a notice |
+| `last-names.txt` | Written for this project. 100 surnames common in Germany, most of them names of trades, such as `Müller` and `Schmidt`, in about the order of their frequency. No open list of German surname counts was found, so the weight is 10000 divided by the line number, rounded down, and is not a count. | MIT, with the repository |
+| `real-cities.txt` | The 30 German cities with the largest population in [Wikidata](https://www.wikidata.org/) on 2026-12-11, in that order, with the ISO 3166-2 code of each city's state and the coordinates of its item, to two decimal places. | Wikidata is CC0 |
+| `us-states.txt` | The 16 states from [Wikidata](https://www.wikidata.org/) on 2026-12-11, each with its ISO 3166-2 code without `DE-`, the coordinates of its capital to two decimal places, and its latest population there as the weight, in order of population. The populations are of dates from 2022 to 2025. Berlin, Bremen and Hamburg are their own capitals. | Wikidata is CC0 |
+| `phone-formats.txt` | Bundesnetzagentur, *Rufnummern für Medienproduktionen ("Drama Numbers")*, [Mitteilung 148/2021](https://www.bundesnetzagentur.de/DE/Fachthemen/Telekommunikation/Nummerierung/_DL/mittlg148_2021.pdf): the landline blocks of Berlin, Frankfurt am Main, Hamburg, Cologne and Munich, the mobile blocks of Telekom and O2, and the Berlin block in international form. | The number blocks are facts. The formats are MIT, with the repository. |
+| `place-suffixes.txt` | The suffixes that [Languages](#languages) names. | MIT, with the repository |
+| `place-words.txt`, `place-prefixes.txt`, `place-second-words.txt`, `street-types.txt`, `street-address-formats.txt`, `secondary-address-formats.txt`, `postal-code-formats.txt`, `company-endings.txt` | Written for this project. The company endings are legal forms of German company law, such as `GmbH`. | MIT, with the repository |
 
 ## Loading across assemblies
 
@@ -1432,7 +1453,7 @@ Each step says what a user can do when it ends.
 6. **Valid and invalid.** `Validity`, `Invalid()`, `Breaks`, `EachInvalid` and the analyzer warnings. The scenario of every rule reaching a 400 runs.
 7. **Overrides and generators.** `Where`, `[GenerateWith<T>]`, `IGenerator<T>`, `[GenerateFor]` and `[assembly: GenerateProviders]`, and the registration across assemblies.
 8. **The runner.** `[Generate]`, `[Seed]`, `--vg-seed`, the `generated` section, the `data` line, the broken rule and the rerun line.
-9. **Language packs.** The German pack.
+9. **Language packs.** The German pack. A test under `[Culture("de-DE")]` that references `VerificationGlue.Data.Locale.De` gets German names, streets, cities, postal codes and phone numbers, and English without it.
 10. **Profiles and choosing values.** `boundary`, `realistic`, `hostile`, edge bias, swarm testing and `Pairwise`.
 11. **Constants of the code under test**, through the opt-in analyzer, if the owner wants it.
 

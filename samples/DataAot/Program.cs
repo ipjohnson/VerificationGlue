@@ -121,6 +121,21 @@ catch (InvalidOperationException exception) when (exception.Message.Contains("[a
 {
 }
 
+List<Place> germanPlaces;
+using (Generate.Scope(81723, culture: "de-DE"))
+{
+    germanPlaces = Generate.Many<Place>(100);
+}
+
+var german = Locales.For("de-DE");
+Check(german.GetType().FullName == "VerificationGlue.Data.Locale.De.GermanData", "the registration puts the German pack of a referenced VerificationGlue.Data.Locale.De in Locales");
+Check(
+    germanPlaces.All(each =>
+        each.PostalCode.Length == 5 &&
+        each.Street[(each.Street.LastIndexOf(' ') + 1)..].All(char.IsAsciiDigit) &&
+        Enumerable.Range(0, german.UsStates.Count).Any(i => german.UsStates.Field(i, 1) == each.State)),
+    "a value made under de-DE reads the German pack: a street with the house number last, a German state and a five-digit postal code");
+
 foreach (var failure in failures)
 {
     Console.Error.WriteLine("DataAot failed: " + failure);

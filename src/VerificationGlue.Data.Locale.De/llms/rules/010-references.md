@@ -1,0 +1,1 @@
+- Reference `VerificationGlue.Data.Locale.De` at the version of `VerificationGlue.Data`, or of `VerificationGlue.Tests` on the runner. Follow the `llms.txt` of `VerificationGlue.Data` for `Generate`, `[Generate]` and the overrides.

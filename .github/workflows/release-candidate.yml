@@ -68,7 +68,7 @@ jobs:
         run: |
           for suite in VerificationGlue.Specs VerificationGlue.Generator.Specs VerificationGlue.Mocks.Specs \
                        VerificationGlue.Mocks.Generator.Specs VerificationGlue.Data.Specs VerificationGlue.Data.Generator.Specs \
-                       NSubstituteComparison.Specs; do
+                       VerificationGlue.Data.Locale.De.Specs NSubstituteComparison.Specs; do
             dotnet test --project "test/$suite" -c Release -p:SpecsRunner=xunit
           done
 

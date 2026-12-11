@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>The German language pack of VerificationGlue.Data: German names, cities, streets, postal codes and phone numbers for a test under a de culture.</Description>
+    <PackageTags>testing test-data generated-data german de-DE aot</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- A project that references only this package gets the VerificationGlue.Data generator through it. -->
+    <ProjectReference Include="../VerificationGlue.Data/VerificationGlue.Data.csproj" PrivateAssets="none" />
+    <!-- The generator writes the registration of this assembly, which puts GermanData in Locales. -->
+    <ProjectReference Include="../VerificationGlue.Data.Generator/VerificationGlue.Data.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <InternalsVisibleTo Include="VerificationGlue.Data.Locale.De.Specs" />
+    <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <!-- The German lists in de/*.txt are compiled into the assembly as one Brotli blob, as eng/DataBlob/DataBlob.targets says. -->
+  <PropertyGroup>
+    <DataBlobNamespace>VerificationGlue.Data.Locale.De</DataBlobNamespace>
+    <DataBlobClass>GermanData</DataBlobClass>
+  </PropertyGroup>
+  <ItemGroup>
+    <DataList Include="de/*.txt" />
+  </ItemGroup>
+  <Import Project="../../eng/DataBlob/DataBlob.targets" />
+</Project>

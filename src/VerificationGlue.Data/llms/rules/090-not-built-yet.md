@@ -1,1 +1,0 @@
-- The German language pack `VerificationGlue.Data.Locale.De` does not exist yet. Do not write it until this file lists it. Its design is [Generated data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/generated-data.md#languages).
