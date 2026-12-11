@@ -32,10 +32,12 @@ internal sealed class PlanReader
     private readonly Queue<INamedTypeSymbol> _queue = new();
     private readonly Dictionary<ITypeSymbol, List<INamedTypeSymbol>> _generateAs = new(SymbolEqualityComparer.Default);
     private readonly List<(ITypeSymbol Type, string Member)> _doNotGenerate = [];
+    private readonly ProviderSet _providers;
 
     private PlanReader(Compilation compilation)
     {
         _compilation = compilation;
+        _providers = ProviderSet.For(compilation);
         foreach (var attribute in compilation.Assembly.GetAttributes())
         {
             switch (attribute.AttributeClass?.OriginalDefinition.ToDisplayString())
@@ -60,25 +62,24 @@ internal sealed class PlanReader
     /// <summary>
     /// The plans that <paramref name="root"/> reaches, or null when no plan can make a value of <paramref name="root"/>.
     /// With <paramref name="objectsOnly"/>, null also when <paramref name="root"/> would get a plan that makes a value
-    /// of a collection, an enum or a plain type.
+    /// of a collection, an enum or a plain type. A provider by type of <paramref name="root"/> gives a plan that calls it.
     /// </summary>
     public static PlanSet? Read(ITypeSymbol root, Compilation compilation, bool objectsOnly = false)
     {
         var reader = new PlanReader(compilation);
         var key = TypeNames.Name(root);
-        if (root is INamedTypeSymbol named && (reader.Plannable(named) || reader.Choosable(named)))
+        var isObject = root is INamedTypeSymbol named && (reader.Plannable(named) || reader.Choosable(named));
+        if ((isObject || !objectsOnly) && reader.Provided(root, name: null, Plain(root)) is { } provided)
         {
-            reader.Enqueue(named);
+            reader.ValuePlan(key, root, provided);
+        }
+        else if (isObject)
+        {
+            reader.Enqueue((INamedTypeSymbol)root);
         }
         else if (!objectsOnly && reader.Shape(root, MemberFacts.None(root), naming: null) is { } value)
         {
-            // Plans<T> of a reference type is the same for T and T?, so the value is never null.
-            if (!root.IsValueType)
-            {
-                value = value with { IsNullable = false, DeclaredTypeName = value.TypeName };
-            }
-
-            reader._types[key] = new PlanType(key, PlanKind.Value, root.IsValueType, Buildable: true, EquatableArray<PlanMember>.Empty, Value: value);
+            reader.ValuePlan(key, root, value);
         }
         else
         {
@@ -95,6 +96,41 @@ internal sealed class PlanReader
             key,
             reader._types.Values.OrderBy(type => type.Key, StringComparer.Ordinal).ToEquatable(),
             reader._enums.Values.OrderBy(type => type.Key, StringComparer.Ordinal).ToEquatable());
+    }
+
+    private void ValuePlan(string key, ITypeSymbol root, ValueShape value)
+    {
+        // Plans<T> of a reference type is the same for T and T?, so the value is never null.
+        if (!root.IsValueType)
+        {
+            value = value with { IsNullable = false, DeclaredTypeName = value.TypeName };
+        }
+
+        _types[key] = new PlanType(key, PlanKind.Value, root.IsValueType, Buildable: true, EquatableArray<PlanMember>.Empty, Value: value);
+    }
+
+    /// <summary>
+    /// The value of a provider of <see cref="ProviderSet"/> that fills a value of <paramref name="type"/> named
+    /// <paramref name="name"/>, or null when none does or a generator attribute on the type makes its values.
+    /// </summary>
+    private ValueShape? Provided(ITypeSymbol type, string? name, ValueShape shape)
+    {
+        if (_providers.Providers.Count == 0 ||
+            type is INamedTypeSymbol named && Generators.Use(named.GetAttributes(), named, _compilation) is not null)
+        {
+            return null;
+        }
+
+        var (provider, tie) = _providers.Find(name, TypeNames.Name(type));
+        return provider is null ? null
+            : shape with { Fill = Fill.Provider, Target = provider.Expression, Pattern = "provider", Reason = $"{provider.Display}, {provider.Attribute}", Tie = tie };
+    }
+
+    private static ValueShape Plain(ITypeSymbol type)
+    {
+        var typeName = TypeNames.Name(type);
+        var isNullable = TypeNames.IsNullable(type);
+        return new ValueShape(Fill.Plain, typeName, isNullable && !type.IsValueType ? typeName + "?" : typeName, isNullable, type.IsValueType);
     }
 
     /// <summary>
@@ -200,7 +236,7 @@ internal sealed class PlanReader
             if (member is not null)
             {
                 var read = property is not null && Readable(property) ? property : null;
-                members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? "", facts.Fixed || member.Generator is not null));
+                members.Add(new ShapeMember(member, parameter.Type, PlainOf(parameter.Type), read?.Name ?? "", facts.Fixed || Made(member)));
                 sources[member.Name] = new ExampleSource(parameter.Type, property is null ? [parameter] : [parameter, property], attributes, facts);
             }
         }
@@ -238,7 +274,7 @@ internal sealed class PlanReader
 
             if (member is not null)
             {
-                members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : "", facts.Fixed || member.Generator is not null));
+                members.Add(new ShapeMember(member, memberType, PlainOf(memberType), Readable(symbol) ? symbol.Name : "", facts.Fixed || Made(member)));
                 sources[member.Name] = new ExampleSource(memberType, [symbol], symbol.GetAttributes(), facts);
             }
             else if (mustSet)
@@ -256,11 +292,12 @@ internal sealed class PlanReader
         var shapedNames = new HashSet<string>(inferred.SelectMany(rule => rule.Members), StringComparer.Ordinal);
         var withExamples = shaped.Select((member, index) =>
             member.Generator is not null ? member with { Relation = null, Unique = false, MostlyNull = false }
+            : member.Value.Fill == Fill.Provider ? member with { Value = members[index].Member.Value, Relation = null, Unique = false, MostlyNull = false }
             : member.Relation is null && (member.Value with { Reason = "" }) == (mapped[index].Member.Value with { Reason = "" }) && !shapedNames.Contains(member.Name) && sources.TryGetValue(member.Name, out var source)
                 ? WithExamples(type, member, source)
                 : member);
-        // A generator makes its member's value, so a shape keeps no rule that names it.
-        var generated = new HashSet<string>(shaped.Where(member => member.Generator is not null).Select(member => member.Name), StringComparer.Ordinal);
+        // A generator or a provider makes its member's value, so a shape keeps no rule that names it.
+        var generated = new HashSet<string>(shaped.Where(Made).Select(member => member.Name), StringComparer.Ordinal);
         inferred = inferred.Where(rule => !rule.Members.Any(generated.Contains)).ToList();
         // A guard that GuardClauses marks unread, or that MemberFacts cannot read, such as a comparison with another parameter, holds no rule.
         var guardCalls = guards.Select(guard => guard.Call).ToList();
@@ -300,6 +337,9 @@ internal sealed class PlanReader
         var mixed = $"mixed with {count.ToString(CultureInfo.InvariantCulture)} example{(count == 1 ? "" : "s")} from {from}";
         return member with { Value = shape with { Examples = found.Values.ToEquatable(), Reason = shape.Reason.Length == 0 ? mixed : $"{shape.Reason}, {mixed}" } };
     }
+
+    /// <summary>True when a generator or a provider makes the member's value, so no shape draws or relates it.</summary>
+    private static bool Made(PlanMember member) => member.Generator is not null || member.Value.Fill == Fill.Provider;
 
     private static string PlainOf(ITypeSymbol type) => PlainValues.MethodOf(TypeNames.Underlying(type)) ?? "";
 
@@ -565,7 +605,7 @@ internal sealed class PlanReader
             rules.AddRange(facts.Rules);
             rules.AddRange(JsonRules(name, type, naming.Symbol));
             unread.AddRange(facts.Unread);
-            if (TypeNames.Underlying(type).SpecialType == SpecialType.System_String)
+            if (TypeNames.Underlying(type).SpecialType == SpecialType.System_String && shape.Fill != Fill.Provider)
             {
                 patternGaps.AddRange(facts.UnreadPatterns.Select(pattern => new PatternGap(name, pattern, "names no [GeneratedRegex] member or constant pattern that the generator can read")));
                 patternGaps.AddRange((facts.Automaton()?.Unsupported ?? []).Select(each => new PatternGap(name, each.Pattern.Pattern, each.Reason)));
@@ -638,9 +678,11 @@ internal sealed class PlanReader
         }
 
         var underlying = TypeNames.Underlying(type);
-        var isNullable = TypeNames.IsNullable(type);
-        var typeName = TypeNames.Name(type);
-        var shape = new ValueShape(Fill.Plain, typeName, isNullable && !type.IsValueType ? typeName + "?" : typeName, isNullable, type.IsValueType);
+        var shape = Plain(type);
+        if (Provided(type, naming?.Name, shape) is { } provided)
+        {
+            return provided;
+        }
 
         if (PlainValues.MethodOf(underlying) is { } method)
         {

@@ -12,6 +12,9 @@ namespace VerificationGlue.Data.Generator;
 /// for each type those plans reach, and registers each in <c>Plans&lt;T&gt;</c> from a module initializer. A call in
 /// a generic method, whose type is a type parameter, names no type. A class or struct that a
 /// <c>[JsonSerializable(typeof(T))]</c> of a <c>JsonSerializerContext</c> in the compilation lists also gets a plan.
+/// The registration class of the file calls the registration of each reference with <c>[assembly: GeneratedData]</c>
+/// first, and the file writes its own plan for each type that two such references both have a plan for, as
+/// <see cref="Registrations"/> reads them.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class PlanGenerator : IIncrementalGenerator
@@ -21,6 +24,7 @@ public sealed class PlanGenerator : IIncrementalGenerator
     public const string HandPlansStep = "HandPlans";
     public const string SerializableStep = "Serializable";
     public const string PlansStep = "Plans";
+    public const string AssemblyStep = "Assembly";
 
     private const string GenerateClass = "VerificationGlue.Data.Generate";
     private const string GenerateTypeAttribute = "VerificationGlue.Data.GenerateTypeAttribute";
@@ -50,18 +54,26 @@ public sealed class PlanGenerator : IIncrementalGenerator
             .Select(static (key, _) => key!)
             .WithTrackingName(HandPlansStep);
 
+        var assembly = context.CompilationProvider
+            .Select(static (compilation, token) => Registrations.Read(compilation, token))
+            .WithTrackingName(AssemblyStep);
+
         var plans = calls.Collect()
             .Combine(types.Collect())
             .Combine(serializable.Collect())
             .Combine(handPlans.Collect())
-            .Select(static (all, _) => PlanMerger.Merge(all.Left.Left.Left.Concat(all.Left.Left.Right).Concat(all.Left.Right), all.Right))
+            .Combine(assembly)
+            .Select(static (all, _) => PlanMerger.Merge(
+                all.Left.Left.Left.Left.Concat(all.Left.Left.Left.Right).Concat(all.Left.Left.Right).Concat(all.Right.Conflicts),
+                all.Left.Right))
             .WithTrackingName(PlansStep);
 
-        context.RegisterSourceOutput(plans, static (output, file) =>
+        context.RegisterSourceOutput(plans.Combine(assembly), static (output, all) =>
         {
-            if (file.Types.Count > 0)
+            var (file, data) = all;
+            if (file.Types.Count > 0 || data.References.Count > 0)
             {
-                output.AddSource(PlanEmitter.HintName, PlanEmitter.Emit(file));
+                output.AddSource(PlanEmitter.HintName, PlanEmitter.Emit(file, data));
             }
         });
     }

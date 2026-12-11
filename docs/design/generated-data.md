@@ -281,6 +281,8 @@ public static class Generate
     public static GenerateScope Scope(long seed, string? profile = null, string? culture = null);
 
     public static long CurrentSeed { get; }
+
+    public static string CurrentCulture { get; }
 }
 ```
 
@@ -290,7 +292,7 @@ public static class Generate
 - A call for a type with no plan throws `InvalidOperationException`. The message names the call, its file and line, the type, and `[assembly: GenerateType(typeof(T))]`, which asks for a plan for a type that reaches the call only as a generic parameter.
 - Step 3 of [Delivery](#delivery) built `A<T>()`, `Many<T>` and `Populate<T>` with their file and line. Step 7 built `A<T>(overrides)` with its file and line. `Validity` and the `validity` argument of both forms come with step 6.
 - `Generate.A<T>()` returns a `T`. It does not return a builder, so `var order = Generate.A<Order>()` is an `Order`.
-- The seed of `Scope` is a `long`, so the value of `CurrentSeed` or of a test's seed can be passed back. Step 2 of [Delivery](#delivery) built `Scope(long seed)` and `CurrentSeed`. The profile and the culture come with the steps that add profiles and languages.
+- The seed of `Scope` is a `long`, so the value of `CurrentSeed` or of a test's seed can be passed back. Step 2 of [Delivery](#delivery) built `Scope(long seed)` and `CurrentSeed`. The providers part of step 7 added the `culture` argument, as `Scope(long seed, string? culture = null)`, and `CurrentCulture`, because a list that a provider replaces for one culture needs a culture to pick it. A scope with no culture keeps the culture of the scope open before it, or `en`. An empty or blank culture throws `ArgumentException`. The profile comes with the step that adds profiles, before the culture. The runner's `[Culture]` does not set the culture of a scope yet.
 
 ### The fluent overrides
 
@@ -457,7 +459,7 @@ file sealed class OrderPlan : GeneratePlan<Order>
 
 Step 3 of [Delivery](#delivery) built the generator for the constructor, the members, null, collections, enums, cycles, interfaces, `GenerateAs`, `[DoNotGenerate]`, the registration in the assembly and the diagnostics of plans in [Diagnostics](#diagnostics). These rules hold:
 
-- The plans of an assembly are in one generated file, `VerificationGlue.Data.Plans.g.cs`. Each plan class is file-local, and a module initializer of the file puts each plan in `Plans<T>.Instance`. The registration across assemblies comes with step 7.
+- The plans of an assembly are in one generated file, `VerificationGlue.Data.Plans.g.cs`. Each plan class is file-local. The registration class of the file puts each plan in `Plans<T>.Instance`, after the plans of the references, as [Loading across assemblies](#loading-across-assemblies) says.
 - A copy constructor and a constructor with a `ref` or `out` parameter are not counted. A copy constructor takes one parameter of its own type that is not nullable, so `Employee(Employee? manager)` counts, and its plan makes the manager one level down and passes null at the second visit. A tie that the rule above leaves goes to the first declared constructor.
 - A property or field with the name of a constructor parameter, ignoring case, is not filled again, unless it is `required` and the constructor has no `[SetsRequiredMembers]`. This leaves the properties of a positional record to its constructor.
 - A value whose name picks no pattern, as [Guessing a member's pattern](#guessing-a-members-pattern) says, is a plain draw over its type's range: the whole range of each integer type, of `float` and of `double`, a `decimal` with two decimals, a printable ASCII `char`, a `bool`, and any `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly` or `TimeOnly`. A string gets lorem words, and a `Guid` a version 7 UUID.
@@ -485,7 +487,7 @@ The generator decides at build time, from the most specific rule to the least:
 
 The plan records which rule won for each member. The JSON file of a failure shows it, so a reader sees why `City` is `Northbrook`.
 
-The generators part of step 7 built rules 1 and 2, as [Generators](#generators) says. The table above each plan names the generator of a member as the `generator` pattern, with the attribute that attaches it. A plan whose type has a generator says so above the table. Code providers come with the providers part of step 7.
+The generators part of step 7 built rules 1 and 2, as [Generators](#generators) says. The table above each plan names the generator of a member as the `generator` pattern, with the attribute that attaches it. A plan whose type has a generator says so above the table. The providers part of step 7 built rule 3, as [Providers in code](#providers-in-code) says. The table names the provider of a member as the `provider` pattern, with the member and the attribute, such as `ShopData.Sku, [GenerateFor("*Sku")]`.
 
 ### Diagnostics
 
@@ -518,6 +520,11 @@ The generators part of step 7 added two diagnostics that `GeneratorAnalyzer` rep
 
 - [VGD0008](../diagnostics/VGD0008.md), an error, at a generator attribute that the plan does not call, with the reason: the generator does not implement `IGenerator<T>` for the type of what the attribute is on, the generated file cannot name the generator or make the attribute, or another generator attribute on the same target fills it first.
 - [VGD0009](../diagnostics/VGD0009.md), a warning, at `new Random` or `Random.Shared` inside a type that implements `IGenerator<T>`, as [`GenerateContext`](#generatecontext) says.
+
+The providers part of step 7 added two errors:
+
+- [VGD0010](../diagnostics/VGD0010.md) at a `[GenerateFor]` that the plans cannot use, with the reason, such as `it is not static`. `ProviderAnalyzer` reports it at the attribute. It also reports a provider of a type that `[assembly: GenerateProviders]` shares when the member or a type that holds it is not public.
+- [VGD0011](../diagnostics/VGD0011.md) for two providers that match one value at the same rank. `PlanAnalyzer` reports it at each call whose plans reach the value, with its path, such as `'Sku' of 'Shop.Product'`. `ProviderAnalyzer` reports two lists that replace one built-in list for the same culture at each of them.
 
 ## Guessing a member's pattern
 
@@ -781,7 +788,7 @@ These map SimpleFixture's `DataRequest`: `RequestName` to `Member.Name`, `Reques
 - `A<T>()` makes its value in a context with a `Root` member of `T`, at the same path.
 - A value more than 64 members deep throws `InvalidOperationException` with its path, in place of a stack overflow. A generated plan closes its cycles, so only a plan written by hand reaches it.
 - `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count` read the overrides of the `Generate` call, as [How an override reaches a plan](#how-an-override-reaches-a-plan) says. A context with no overrides draws `Count` from `Source`.
-- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. Step 7 built `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count`, and its generators part built `Default<T>()`. `Get<T>()` comes with the runner of step 8, `Culture` with step 9 and `Profile` with step 10.
+- Step 3 of [Delivery](#delivery) built `Source`, `Member`, `Parent`, `Instance`, `Path`, `Depth`, `ForMember`, `ForItem`, `Value` and `A<T>()`. Step 7 built `HasOverride`, `HasOverrideBelow`, `Override<T>()` and `Count`, and its generators part built `Default<T>()`. Its providers part built `Culture`, the culture of the scope that was current when the value of the `Generate` call began. `Get<T>()` comes with the runner of step 8 and `Profile` with step 10.
 - A plan calls a generator through `Use<T>(IGenerator<T> generator, Func<GenerateContext, T>? plan = null)`, which the generators part of step 7 added. It passes the generator a copy of the context that holds `plan`, and `Default<T>()` calls `plan` in it. `Default<T>()` throws `InvalidOperationException` on a context that no plan passed to a generator, when `plan` is null, and when `T` is not the type of the value.
 
 A generator must draw from `context.Source`. A generator that calls `Random` itself gives values that a seed does not replay and that Goal 2 cannot reduce. An analyzer warns on `new Random` and `Random.Shared` inside a type that implements `IGenerator<T>`, [VGD0009](../diagnostics/VGD0009.md).
@@ -847,12 +854,24 @@ public static class ShopData
 }
 ```
 
-- The generator finds providers with `ForAttributeWithMetadataName`, which looks only at marked members.
+- The generator finds the providers of a compilation once, by the members marked `[GenerateFor]`.
 - It checks their shape. A method that is not static, that takes other parameters or that returns `void` is a build error.
 - It writes a direct call, such as `ShopData.Sku(c)`, into each plan whose member the provider matches. There is no lookup and no delegate at run time.
 - A list becomes a dataset that `Source.Pick` draws from.
 - `Dataset.FirstName` and the other built-in dataset names replace a built-in dataset, for every language or for one.
 - A library of shared providers declares `[assembly: GenerateProviders(typeof(ShopData))]`. The generator of a project that references it reads that assembly attribute and no types of the library.
+
+The providers part of step 7 built `[GenerateFor]`, `[assembly: GenerateProviders]` and the replacement of built-in lists. These rules hold:
+
+- The generator reads the providers of a compilation once: the static methods, fields and properties of its own types that have `[GenerateFor]`, and the members of each type that a reference lists in `[assembly: GenerateProviders]`. It does not use `ForAttributeWithMetadataName`, because the plan of each `Generate` call is read in the step of that call, which sees the compilation and not the other steps. The read is kept for the compilation, so each call reads none again.
+- A method is `static T M(GenerateContext)`, not generic and not returning a reference. A list is a static field or property whose type implements `IReadOnlyList<T>` for one `T`, or is a `Dataset`. A plan calls a method as `ShopData.Sku(c0)`, draws from a list with `c0.Source.Pick(ShopData.ProductNames)`, and from a `Dataset` with `ShopData.Codes.Pick(c0.Source)`, which keeps its weights. A provider the plans cannot call, such as a `private` member, or a member of a reference that is not public, is not used.
+- A provider matches a value whose type is its `T`, ignoring nullable reference annotations, as a generator does. A provider of `int` does not fill an `int?`. With a name, it matches a value whose name matches, ignoring case, where `*` stands for any characters. The name of a member is its own, a constructor parameter's included, and an item of a collection or the value of a dictionary has the name of the member that holds it, so `[GenerateFor("Tags")]` on a list of strings fills each item of `List<string> Tags`. A dictionary key and the value of a `Generate` call have no name.
+- The rank is a name without `*`, then a name with `*`, then no name. The provider of the best rank fills the value. Two providers at that rank are VGD0011, and the plan calls the first in the order of their names.
+- A generator attribute on the member, and a generator on the member's type, win over a provider. A provider fills the value of a member with a generator attribute in `Default<T>()`. A provider without a name for a planned type gives the plan of that type, so `Generate.A<Money>()` calls it.
+- The plan never makes the value of a provider null, keeps it unique, relates it to another member, stops a cycle at it, or mixes examples into it, and a shape of the type infers no rule that names it, as for a generator. The declared rules of the member stay in the plan's table. VGD0006 does not report a regular expression of a member that a provider fills.
+- A list replaces a built-in list when its name is a constant of `Dataset`, such as `Dataset.FirstName`. The value of the constant is `dataset:` and the name of the property of `EnglishData`, such as `dataset:FirstNames`, which no member name can match. There is a constant for each list that plans read at run time, so not for `NameTokens`, which guessing reads at build time. A list of strings replaces a list whose entries have one field. `RealCity`, `StreetType`, `UsState`, `Country` and `Currency` have more, so their replacement is a `Dataset` whose entries have them.
+- `Culture` applies only to a replacement. Without it, the list replaces the built-in list for every culture. With it, the list replaces it for that culture and each culture under it, ignoring case, so `fr` covers `fr-CA`, and the most specific culture wins. The `Values` class of the generated file gets a data class that derives from `EnglishData` for every culture and one for each culture of a replacement, and its `English` member picks the data of `Generate.CurrentCulture`. Two replacements of one list for the same culture are VGD0011.
+- A replacement changes only the plans of the compilation that declares it or that references a library that shares it. `EnglishData` itself, and the plans of other assemblies, keep their lists.
 
 ## Profiles
 
@@ -1019,23 +1038,26 @@ The setter is public, because the code that sets it is generated into the user's
 This is the shape of `DependencyRegistry<T>` in DependencyModules. DependencyModules fills it from a field, `private static int xField = DependencyRegistry<TModule>.Add(Method)`, which runs only when something reads the module type's static fields. Here the generator writes explicit calls instead:
 
 ```csharp
-// generated in every assembly that has plans or is a language pack
-[assembly: GeneratedData(typeof(Shop.Tests.GeneratedDataRegistration))]
+// generated in every assembly that has plans or references an assembly with [GeneratedData]
+[assembly: GeneratedData(typeof(GeneratedDataRegistration_Shop_Tests), typeof(Order))]
 
-public static class GeneratedDataRegistration
+namespace VerificationGlue.Data.Generated;
+
+public static class GeneratedDataRegistration_Shop_Tests
 {
-    private static int registered;
+    static GeneratedDataRegistration_Shop_Tests()
+    {
+        GeneratedDataRegistration_Shop_TestData.Register();   // each reference that has [GeneratedData]
+        Plans<Order>.Instance = Shop_Order_Plan.Instance;      // then this assembly's own plans
+        Locales.Add("de", new GermanData());                   // or its language pack, with step 9
+    }
 
     public static void Register()
     {
-        if (Interlocked.Exchange(ref registered, 1) == 1) return;
-        Shop.TestData.GeneratedDataRegistration.Register();   // each reference that has [GeneratedData]
-        Plans<Order>.Instance = new OrderPlan();               // then this assembly's own plans
-        Locales.Add("de", new GermanData());                   // or its language pack
     }
 
     [ModuleInitializer]
-    internal static void Init() => Register();
+    internal static void Initialize() => Register();
 }
 ```
 
@@ -1044,6 +1066,14 @@ public static class GeneratedDataRegistration
 - The guard runs each `Register` once, also when two libraries share a third.
 - References register first and the calling assembly last, so the plan nearest the test wins. When two sibling libraries both have a plan for `Order`, the generator of their parent sees both in their `[GeneratedData]` attributes and writes its own plan for `Order`. The result never depends on the order of references.
 - The generator reads only the assembly attributes of references, not their types.
+
+The providers part of step 7 built the registration. These rules hold:
+
+- The registration class is public, named `GeneratedDataRegistration_` and the assembly's name with each character an identifier cannot hold as `_`, in the namespace `VerificationGlue.Data.Generated`, so two assemblies never declare the same name. `[EditorBrowsable(Never)]` keeps it out of completion lists.
+- `[assembly: GeneratedData(registration, plans)]` names the class and each type the assembly has a plan for. The parent reads the plans from it to find a conflict.
+- The static constructor does the work and `Register()` is empty. The runtime runs a static constructor once, and a second thread that calls `Register()` while the first is registering waits for it. A flag set with `Interlocked.Exchange`, as the sketch first had it, would let that thread go on before the plans are in place.
+- An assembly with plans, or with a reference that has `[GeneratedData]`, gets the file. One with neither gets none. The references are called in the order of their names, and each of them registers its own references first, so an assembly that references another registers after it whatever the parent's order is.
+- A type is a conflict when two references plan it and neither of them references the other, directly or through another assembly. The parent then writes its own plan for the type and registers it last. When one of them references the other, the nearer one registers last, so the parent writes no plan. The parent's own `Generate` calls give it a plan of each type they name, which also registers last.
 
 ## Seeds and replay
 

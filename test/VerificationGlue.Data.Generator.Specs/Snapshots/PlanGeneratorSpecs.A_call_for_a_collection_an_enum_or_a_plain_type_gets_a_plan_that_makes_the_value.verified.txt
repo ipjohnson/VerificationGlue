@@ -6,12 +6,15 @@
 #nullable enable
 #pragma warning disable
 
+[assembly: global::VerificationGlue.Data.GeneratedData(typeof(global::VerificationGlue.Data.Generated.GeneratedDataRegistration_HarnessInput), typeof(global::Shop.Color), typeof(global::Shop.Order), typeof(global::System.Collections.Generic.Dictionary<string, int[]>), typeof(global::System.Collections.Generic.List<global::Shop.Order>), typeof(int), typeof(int?), typeof(string))]
+
 namespace VerificationGlue.Data.Generated
 {
-    file static class PlanRegistration
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    public static class GeneratedDataRegistration_HarnessInput
     {
-        [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Register()
+        // The runtime runs a static constructor once, and a thread that calls Register while another runs it waits.
+        static GeneratedDataRegistration_HarnessInput()
         {
             Plans<global::Shop.Color>.Instance = Shop_Color_Plan.Instance;
             Plans<global::Shop.Order>.Instance = Shop_Order_Plan.Instance;
@@ -21,6 +24,13 @@ namespace VerificationGlue.Data.Generated
             Plans<int?>.Instance = int_Plan2.Instance;
             Plans<string>.Instance = string_Plan.Instance;
         }
+
+        public static void Register()
+        {
+        }
+
+        [global::System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void Initialize() => Register();
     }
 
     file sealed class Shop_Color_Plan : GeneratePlan<global::Shop.Color>

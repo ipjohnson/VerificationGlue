@@ -99,6 +99,12 @@ internal enum Fill
     /// <see cref="ValueShape.Arguments"/> after the source: its least and most characters.
     /// </summary>
     Regex,
+
+    /// <summary>
+    /// A call to a <c>[GenerateFor]</c> provider: <see cref="ValueShape.Target"/> with <c>{context}</c> where the
+    /// context goes. The plan never makes the value null.
+    /// </summary>
+    Provider,
 }
 
 /// <summary>The collection a plan makes for a member of a collection type.</summary>
@@ -134,6 +140,7 @@ internal enum CollectionKind
 /// <param name="Unique">True when a declared rule says no item of a list or an array appears twice.</param>
 /// <param name="Automaton">The <c>new RegexAutomaton(...)</c> expression of <see cref="Fill.Regex"/>.</param>
 /// <param name="Examples">The values the user wrote for the member that pass its declared rules, each as a C# expression of the type. The plan picks one of them one time in four.</param>
+/// <param name="Tie">The providers that match the value at the same rank, such as <c>ShopData.Sku with [GenerateFor("*Sku")] and OtherData.Sku with [GenerateFor("Sku*")]</c>, or empty. <see cref="Fill.Provider"/> calls the first.</param>
 internal sealed record ValueShape(
     Fill Fill,
     string TypeName,
@@ -154,7 +161,8 @@ internal sealed record ValueShape(
     (int Min, int Max)? Fit = null,
     bool Unique = false,
     string Automaton = "",
-    EquatableArray<string> Examples = default)
+    EquatableArray<string> Examples = default,
+    string Tie = "")
 {
     /// <summary>The keys of the generated plans this value is made from, its items' included.</summary>
     public IEnumerable<string> Plans()

@@ -6,18 +6,28 @@
 #nullable enable
 #pragma warning disable
 
+[assembly: global::VerificationGlue.Data.GeneratedData(typeof(global::VerificationGlue.Data.Generated.GeneratedDataRegistration_HarnessInput), typeof(global::Shop.Category), typeof(global::Shop.Employee), typeof(global::Shop.Node), typeof(global::Shop.Tag))]
+
 namespace VerificationGlue.Data.Generated
 {
-    file static class PlanRegistration
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    public static class GeneratedDataRegistration_HarnessInput
     {
-        [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Register()
+        // The runtime runs a static constructor once, and a thread that calls Register while another runs it waits.
+        static GeneratedDataRegistration_HarnessInput()
         {
             Plans<global::Shop.Category>.Instance = Shop_Category_Plan.Instance;
             Plans<global::Shop.Employee>.Instance = Shop_Employee_Plan.Instance;
             Plans<global::Shop.Node>.Instance = Shop_Node_Plan.Instance;
             Plans<global::Shop.Tag>.Instance = Shop_Tag_Plan.Instance;
         }
+
+        public static void Register()
+        {
+        }
+
+        [global::System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void Initialize() => Register();
     }
 
     // Member  Pattern         Reason

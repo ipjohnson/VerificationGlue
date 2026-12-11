@@ -12,6 +12,90 @@ namespace VerificationGlue.Data;
 /// </summary>
 public sealed class Dataset : IReadOnlyList<string>
 {
+    /// <summary>The name of <see cref="EnglishData.FemaleFirstNames"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string FemaleFirstName = "dataset:FemaleFirstNames";
+
+    /// <summary>The name of <see cref="EnglishData.MaleFirstNames"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string MaleFirstName = "dataset:MaleFirstNames";
+
+    /// <summary>The name of <see cref="EnglishData.FirstNames"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string FirstName = "dataset:FirstNames";
+
+    /// <summary>The name of <see cref="EnglishData.LastNames"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string LastName = "dataset:LastNames";
+
+    /// <summary>The name of <see cref="EnglishData.PlaceWords"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string PlaceWord = "dataset:PlaceWords";
+
+    /// <summary>The name of <see cref="EnglishData.PlaceSuffixes"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string PlaceSuffix = "dataset:PlaceSuffixes";
+
+    /// <summary>The name of <see cref="EnglishData.PlacePrefixes"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string PlacePrefix = "dataset:PlacePrefixes";
+
+    /// <summary>The name of <see cref="EnglishData.PlaceSecondWords"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string PlaceSecondWord = "dataset:PlaceSecondWords";
+
+    /// <summary>The name of <see cref="EnglishData.RealCities"/> for <see cref="GenerateForAttribute"/>, which replaces it with a <see cref="Dataset"/> of four fields.</summary>
+    public const string RealCity = "dataset:RealCities";
+
+    /// <summary>The name of <see cref="EnglishData.StreetTypes"/> for <see cref="GenerateForAttribute"/>, which replaces it with a <see cref="Dataset"/> of two fields.</summary>
+    public const string StreetType = "dataset:StreetTypes";
+
+    /// <summary>The name of <see cref="EnglishData.UsStates"/> for <see cref="GenerateForAttribute"/>, which replaces it with a <see cref="Dataset"/> of four fields.</summary>
+    public const string UsState = "dataset:UsStates";
+
+    /// <summary>The name of <see cref="EnglishData.Countries"/> for <see cref="GenerateForAttribute"/>, which replaces it with a <see cref="Dataset"/> of three fields.</summary>
+    public const string Country = "dataset:Countries";
+
+    /// <summary>The name of <see cref="EnglishData.Currencies"/> for <see cref="GenerateForAttribute"/>, which replaces it with a <see cref="Dataset"/> of four fields.</summary>
+    public const string Currency = "dataset:Currencies";
+
+    /// <summary>The name of <see cref="EnglishData.CompanyEndings"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string CompanyEnding = "dataset:CompanyEndings";
+
+    /// <summary>The name of <see cref="EnglishData.Industries"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string Industry = "dataset:Industries";
+
+    /// <summary>The name of <see cref="EnglishData.Departments"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string Department = "dataset:Departments";
+
+    /// <summary>The name of <see cref="EnglishData.JobSeniorities"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string JobSeniority = "dataset:JobSeniorities";
+
+    /// <summary>The name of <see cref="EnglishData.JobRoles"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string JobRole = "dataset:JobRoles";
+
+    /// <summary>The name of <see cref="EnglishData.ProductAdjectives"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string ProductAdjective = "dataset:ProductAdjectives";
+
+    /// <summary>The name of <see cref="EnglishData.ProductMaterials"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string ProductMaterial = "dataset:ProductMaterials";
+
+    /// <summary>The name of <see cref="EnglishData.ProductNouns"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string ProductNoun = "dataset:ProductNouns";
+
+    /// <summary>The name of <see cref="EnglishData.LoremWords"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string LoremWord = "dataset:LoremWords";
+
+    /// <summary>The name of <see cref="EnglishData.PhoneFormats"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string PhoneFormat = "dataset:PhoneFormats";
+
+    /// <summary>The name of <see cref="EnglishData.PostalCodeFormats"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string PostalCodeFormat = "dataset:PostalCodeFormats";
+
+    /// <summary>The name of <see cref="EnglishData.StreetAddressFormats"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string StreetAddressFormat = "dataset:StreetAddressFormats";
+
+    /// <summary>The name of <see cref="EnglishData.SecondaryAddressFormats"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string SecondaryAddressFormat = "dataset:SecondaryAddressFormats";
+
+    /// <summary>The name of <see cref="EnglishData.EmailFormats"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string EmailFormat = "dataset:EmailFormats";
+
+    /// <summary>The name of <see cref="EnglishData.EmailDomains"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string EmailDomain = "dataset:EmailDomains";
+
     private readonly string[][] _entries;
     private readonly long[]? _cumulative;
 

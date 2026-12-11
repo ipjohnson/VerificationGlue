@@ -6,12 +6,15 @@
 #nullable enable
 #pragma warning disable
 
+[assembly: global::VerificationGlue.Data.GeneratedData(typeof(global::VerificationGlue.Data.Generated.GeneratedDataRegistration_HarnessInput), typeof(global::Shop.Animal), typeof(global::Shop.Cat), typeof(global::Shop.Circle), typeof(global::Shop.Dog), typeof(global::Shop.Drawing), typeof(global::Shop.IMoney), typeof(global::Shop.IShape), typeof(global::Shop.ShapeBase), typeof(global::Shop.Square), typeof(global::Shop.Triangle))]
+
 namespace VerificationGlue.Data.Generated
 {
-    file static class PlanRegistration
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    public static class GeneratedDataRegistration_HarnessInput
     {
-        [global::System.Runtime.CompilerServices.ModuleInitializer]
-        internal static void Register()
+        // The runtime runs a static constructor once, and a thread that calls Register while another runs it waits.
+        static GeneratedDataRegistration_HarnessInput()
         {
             Plans<global::Shop.Animal>.Instance = Shop_Animal_Plan.Instance;
             Plans<global::Shop.Cat>.Instance = Shop_Cat_Plan.Instance;
@@ -24,6 +27,13 @@ namespace VerificationGlue.Data.Generated
             Plans<global::Shop.Square>.Instance = Shop_Square_Plan.Instance;
             Plans<global::Shop.Triangle>.Instance = Shop_Triangle_Plan.Instance;
         }
+
+        public static void Register()
+        {
+        }
+
+        [global::System.Runtime.CompilerServices.ModuleInitializer]
+        internal static void Initialize() => Register();
     }
 
     file sealed class Shop_Animal_Plan : GeneratePlan<global::Shop.Animal>

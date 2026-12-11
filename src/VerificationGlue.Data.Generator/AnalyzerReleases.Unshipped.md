@@ -12,3 +12,5 @@ VGD0006 | VerificationGlue.Data | Warning | PlanAnalyzer
 VGD0007 | VerificationGlue.Data | Error | OverrideAnalyzer
 VGD0008 | VerificationGlue.Data | Error | GeneratorAnalyzer
 VGD0009 | VerificationGlue.Data | Warning | GeneratorAnalyzer
+VGD0010 | VerificationGlue.Data | Error | ProviderAnalyzer
+VGD0011 | VerificationGlue.Data | Error | PlanAnalyzer and ProviderAnalyzer
