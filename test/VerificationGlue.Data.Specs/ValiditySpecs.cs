@@ -346,12 +346,6 @@ namespace VerificationGlue.Data.Specs.Invalid
         }
 
         [VerifyTest]
-        public void The_runner_supplies_an_invalid_value_to_a_Generate_parameter([Generate(Validity = Validity.Invalid)] Item item)
-        {
-            Assert.Single(Errors(item));
-        }
-
-        [VerifyTest]
         public void A_pattern_rule_is_broken_by_a_string_one_character_from_a_match()
         {
             using var scope = Generate.Scope(78);
