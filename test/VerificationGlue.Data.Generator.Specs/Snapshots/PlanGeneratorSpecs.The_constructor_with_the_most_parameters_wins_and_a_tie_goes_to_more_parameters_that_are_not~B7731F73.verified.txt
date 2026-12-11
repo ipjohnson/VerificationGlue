@@ -98,10 +98,10 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
 
-        public static string Street(GenerateContext context) => English.Street(context.Source);
+        public static string Street(GenerateContext context) => English(context).Street(context.Source);
     }
 }

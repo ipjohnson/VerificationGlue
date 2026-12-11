@@ -366,3 +366,23 @@ VerificationGlue.Data.InvalidCase<T>.Rule.get -> VerificationGlue.Data.Rule
 VerificationGlue.Data.InvalidCase<T>.Value.get -> T
 override VerificationGlue.Data.InvalidCase<T>.ToString() -> string!
 VerificationGlue.Data.ReplayedValue.Broken.get -> VerificationGlue.Data.GenerateRule?
+VerificationGlue.Data.EnglishData.WithLists(System.Collections.Generic.IReadOnlyDictionary<string!, VerificationGlue.Data.Dataset!>! lists) -> VerificationGlue.Data.EnglishData!
+VerificationGlue.Data.LanguageLists
+VerificationGlue.Data.LanguageLists.File(string! file, bool weighted = false) -> VerificationGlue.Data.Dataset?
+VerificationGlue.Data.LanguageLists.Files.get -> System.Collections.Generic.IEnumerable<string!>!
+VerificationGlue.Data.LanguageLists.Find(string! name) -> VerificationGlue.Data.Dataset?
+VerificationGlue.Data.LanguageLists.LanguageLists(System.ReadOnlySpan<byte> blob, int length) -> void
+VerificationGlue.Data.LanguagePackAttribute
+VerificationGlue.Data.LanguagePackAttribute.Culture.get -> string!
+VerificationGlue.Data.LanguagePackAttribute.LanguagePackAttribute(string! culture) -> void
+VerificationGlue.Data.Locales
+static VerificationGlue.Data.EnglishData.FillFormat(string! format, VerificationGlue.Data.GenerateSource! source, System.Func<string!, string?>! part) -> string!
+static VerificationGlue.Data.Locales.Add(string! culture, VerificationGlue.Data.EnglishData! data) -> void
+static VerificationGlue.Data.Locales.Cultures.get -> System.Collections.Generic.IReadOnlyCollection<string!>!
+static VerificationGlue.Data.Locales.English.get -> VerificationGlue.Data.EnglishData!
+static VerificationGlue.Data.Locales.For(string! culture) -> VerificationGlue.Data.EnglishData!
+virtual VerificationGlue.Data.EnglishData.AddressText(VerificationGlue.Data.GenerateSource! source) -> string!
+virtual VerificationGlue.Data.EnglishData.County(VerificationGlue.Data.GenerateSource! source) -> string!
+virtual VerificationGlue.Data.EnglishData.FindList(string! name) -> VerificationGlue.Data.Dataset?
+virtual VerificationGlue.Data.EnglishData.FormatAddress(string! street, string! city, string! state, string! postalCode) -> string!
+virtual VerificationGlue.Data.EnglishData.Ordinal(int number) -> string!

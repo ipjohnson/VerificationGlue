@@ -69,6 +69,15 @@ public partial class EnglishData
         });
     }
 
+    /// <summary>
+    /// A county, such as <c>Smith County</c>: a draw from <see cref="LastNames"/> and the word <c>County</c>.
+    /// </summary>
+    public virtual string County(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return LastNames.Pick(source) + " County";
+    }
+
     /// <summary>The second line of a street address from one of <see cref="SecondaryAddressFormats"/>, such as <c>Apt 214</c>.</summary>
     public virtual string SecondaryAddress(GenerateSource source)
     {
@@ -228,6 +237,36 @@ public partial class EnglishData
         return new PostalAddress(street, city, UsStates[state], UsStates.Field(state, 1), postalCode, Countries[0], Countries.Field(0, 1), latitude, longitude);
     }
 
+    /// <summary>
+    /// An address on one line, such as <c>4127 Ashford Lane, Northbrook, OH 43215</c>. It draws the street as
+    /// <see cref="Street"/> draws it, then the city as <see cref="City"/> draws it, then the abbreviation of a state
+    /// from <see cref="UsStates"/>, then the postal code as <see cref="PostalCode"/> draws it, and joins them with
+    /// <see cref="FormatAddress"/>. The parts are drawn on their own, so they need not agree as those of
+    /// <see cref="Address"/> do.
+    /// </summary>
+    public virtual string AddressText(GenerateSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var street = Street(source);
+        var city = City(source);
+        var state = UsStates.Field(UsStates.PickIndex(source), 1);
+        return FormatAddress(street, city, state, PostalCode(source));
+    }
+
+    /// <summary>
+    /// The parts of an address on one line, in the order of the language: <c>{street}, {city}, {state} {postalCode}</c>
+    /// in English, such as <c>4127 Ashford Lane, Northbrook, OH 43215</c>. A language pack overrides it to change the
+    /// order, such as <c>Lindenstraße 12, 10115 Müllersdorf</c>, or to leave out the state.
+    /// </summary>
+    public virtual string FormatAddress(string street, string city, string state, string postalCode)
+    {
+        ArgumentNullException.ThrowIfNull(street);
+        ArgumentNullException.ThrowIfNull(city);
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(postalCode);
+        return street + ", " + city + ", " + state + " " + postalCode;
+    }
+
     private static int IndexOf(Dataset list, int field, string value)
     {
         for (var i = 0; i < list.Count; i++)
@@ -311,11 +350,18 @@ public partial class EnglishData
 
     /// <summary>
     /// <paramref name="format"/> with each part in braces replaced by <paramref name="part"/>, each <c>#</c> by a digit
-    /// and each <c>?</c> by an upper-case letter, drawn from left to right.
+    /// and each <c>?</c> by an upper-case letter, drawn from left to right. A language pack that overrides a combination
+    /// fills its formats with it, as <see cref="Street"/> and <see cref="Email(GenerateSource, string, string)"/> do.
     /// </summary>
+    /// <param name="format">A format such as <c>{name}{type} {number}</c>.</param>
+    /// <param name="source">The source of the digits and letters.</param>
+    /// <param name="part">The text of the part with the name it is given, or null when the format may not name it.</param>
     /// <exception cref="FormatException">The format names a part that <paramref name="part"/> does not fill, or a brace is not closed.</exception>
-    internal static string FillFormat(string format, GenerateSource source, Func<string, string?> part)
+    protected internal static string FillFormat(string format, GenerateSource source, Func<string, string?> part)
     {
+        ArgumentNullException.ThrowIfNull(format);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(part);
         var text = new StringBuilder(format.Length + 16);
         for (var i = 0; i < format.Length; i++)
         {
@@ -374,7 +420,11 @@ public partial class EnglishData
 
     private static string Initial(string name) => LocalName(name)[..1];
 
-    private static string Ordinal(int number)
+    /// <summary>
+    /// The ordinal of <paramref name="number"/> that the part <c>{ordinal}</c> of a street format gives, such as
+    /// <c>1st</c>, <c>22nd</c> or <c>13th</c>. A language pack overrides it, such as to <c>1.</c>.
+    /// </summary>
+    protected virtual string Ordinal(int number)
     {
         var ending = (number % 100) is 11 or 12 or 13 ? "th" : (number % 10) switch
         {

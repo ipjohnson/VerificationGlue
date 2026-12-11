@@ -131,15 +131,15 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DateTime DateTime(GenerateContext context) => context.Source.DateTime(global::System.DateTime.MinValue, global::System.DateTime.MaxValue);
 
-        public static string Email(GenerateContext context) => English.Email(context.Source);
+        public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
             while (text.Length < minLength)
             {
-                text += " " + English.LoremWords.Pick(context.Source);
+                text += " " + English(context).LoremWords.Pick(context.Source);
             }
 
             if (text.Length > maxLength)
@@ -155,12 +155,12 @@ namespace VerificationGlue.Data.Generated
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
         private static string[] Person(GenerateContext context) =>
-            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+            People.GetValue(context.Parent ?? context, static at => new[] { English(at).FirstNames.Pick(at.Source), English(at).LastNames.Pick(at.Source) });
 
         public static string Person_Email(GenerateContext context)
         {
             var names = Person(context);
-            return English.Email(context.Source, names[0], names[1]);
+            return English(context).Email(context.Source, names[0], names[1]);
         }
 
         public static string Person_FullName(GenerateContext context)
@@ -187,7 +187,7 @@ namespace VerificationGlue.Data.Generated
                 var words = context.Source.Int(4, 10);
                 for (var j = 0; j < words; j++)
                 {
-                    var word = English.LoremWords.Pick(context.Source);
+                    var word = English(context).LoremWords.Pick(context.Source);
                     text.Append(j == 0 ? char.ToUpperInvariant(word[0]) + word.Substring(1) : " " + word);
                 }
 
@@ -205,7 +205,7 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                words[i] = English.LoremWords.Pick(context.Source);
+                words[i] = English(context).LoremWords.Pick(context.Source);
             }
 
             return Fit(context, string.Join(" ", words), minLength, maxLength);

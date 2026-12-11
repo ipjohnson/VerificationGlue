@@ -246,13 +246,13 @@ namespace VerificationGlue.Data.Generated
 
         public static double Double(GenerateContext context) => context.Source.Double(double.MinValue, double.MaxValue);
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
             while (text.Length < minLength)
             {
-                text += " " + English.LoremWords.Pick(context.Source);
+                text += " " + English(context).LoremWords.Pick(context.Source);
             }
 
             if (text.Length > maxLength)
@@ -269,7 +269,7 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                words[i] = English.LoremWords.Pick(context.Source);
+                words[i] = English(context).LoremWords.Pick(context.Source);
             }
 
             return Fit(context, string.Join(" ", words), minLength, maxLength);

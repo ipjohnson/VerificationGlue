@@ -1,0 +1,3 @@
+Zamenhof	10
+Verda	5
+Stelo	3

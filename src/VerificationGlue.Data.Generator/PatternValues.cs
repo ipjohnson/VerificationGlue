@@ -500,43 +500,34 @@ internal static partial class PatternValues
             $"private static readonly string[] {list} = {{ {string.Join(", ", Array.ConvertAll(values, value => "\"" + value + "\""))} }};\n\n" +
             $"public static string {name}(GenerateContext context) => {Source}.Pick({list});");
 
-        Add("English", "private static readonly EnglishData English = new();");
+        Add("English", "private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);");
         Add("HexDigits", "private static readonly CharSet HexDigits = new(\"0123456789abcdef\");");
         Add("CodeCharacters", "private static readonly CharSet CodeCharacters = new(\"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\");");
 
-        English("FirstName", $"English.FirstNames.Pick({Source})");
-        English("LastName", $"English.LastNames.Pick({Source})");
-        English("FullName", $"English.FullName({Source})");
-        English("Username", $"English.Username({Source})");
-        English("Email", $"English.Email({Source})");
-        English("Phone", $"English.PhoneNumber({Source})");
-        English("Street", $"English.Street({Source})");
-        English("SecondaryAddress", $"English.SecondaryAddress({Source})");
-        English("City", $"English.City({Source})");
-        English("County", $"English.LastNames.Pick({Source}) + \" County\"");
-        English("PostalCode", $"English.PostalCode({Source})");
-        English("Country", $"English.Countries.Pick({Source})");
-        English("CountryCode", $"English.Countries.Field(English.Countries.PickIndex({Source}), 1)");
-        English("State", $"English.UsStates.Field(English.UsStates.PickIndex({Source}), 1)");
-        English("Company", $"English.Company({Source})");
-        English("Department", $"English.Departments.Pick({Source})");
-        English("JobTitle", $"English.JobTitle({Source})");
-        English("ProductName", $"English.ProductName({Source})");
-        English("Sku", $"English.Sku({Source})");
-        English("Category", $"English.ProductNouns.Pick({Source})");
-        English("Material", $"English.ProductMaterials.Pick({Source})");
-        English("Currency", $"English.Currencies.Pick({Source})");
-        English("Domain", $"English.EmailDomains.Pick({Source})");
-        Add(
-            "Address",
-            "public static string Address(GenerateContext context)\n" +
-            "{\n" +
-            $"    var street = English.Street({Source});\n" +
-            $"    var city = English.City({Source});\n" +
-            $"    var state = English.UsStates.Field(English.UsStates.PickIndex({Source}), 1);\n" +
-            $"    return street + \", \" + city + \", \" + state + \" \" + English.PostalCode({Source});\n" +
-            "}",
-            "English");
+        English("FirstName", $"English(context).FirstNames.Pick({Source})");
+        English("LastName", $"English(context).LastNames.Pick({Source})");
+        English("FullName", $"English(context).FullName({Source})");
+        English("Username", $"English(context).Username({Source})");
+        English("Email", $"English(context).Email({Source})");
+        English("Phone", $"English(context).PhoneNumber({Source})");
+        English("Street", $"English(context).Street({Source})");
+        English("SecondaryAddress", $"English(context).SecondaryAddress({Source})");
+        English("City", $"English(context).City({Source})");
+        English("County", $"English(context).County({Source})");
+        English("PostalCode", $"English(context).PostalCode({Source})");
+        English("Country", $"English(context).Countries.Pick({Source})");
+        Add("CountryCode", $"public static string CountryCode(GenerateContext context)\n{{\n    var countries = English(context).Countries;\n    return countries.Field(countries.PickIndex({Source}), 1);\n}}", "English");
+        Add("State", $"public static string State(GenerateContext context)\n{{\n    var states = English(context).UsStates;\n    return states.Field(states.PickIndex({Source}), 1);\n}}", "English");
+        English("Company", $"English(context).Company({Source})");
+        English("Department", $"English(context).Departments.Pick({Source})");
+        English("JobTitle", $"English(context).JobTitle({Source})");
+        English("ProductName", $"English(context).ProductName({Source})");
+        English("Sku", $"English(context).Sku({Source})");
+        English("Category", $"English(context).ProductNouns.Pick({Source})");
+        English("Material", $"English(context).ProductMaterials.Pick({Source})");
+        English("Currency", $"English(context).Currencies.Pick({Source})");
+        English("Domain", $"English(context).EmailDomains.Pick({Source})");
+        English("Address", $"English(context).AddressText({Source})");
 
         Add("Initials", $"public static string Initials(GenerateContext context) => new Template(\"??\").Fill({Source});");
         Add("Password", $"public static string Password(GenerateContext context) => Computed.Password({Source});");
@@ -569,11 +560,11 @@ internal static partial class PatternValues
             "}");
         Add(
             "Url",
-            $"public static string Url(GenerateContext context)\n{{\n    var domain = English.EmailDomains.Pick({Source});\n    return \"https://\" + domain + \"/\" + Slug(context);\n}}",
+            $"public static string Url(GenerateContext context)\n{{\n    var domain = English(context).EmailDomains.Pick({Source});\n    return \"https://\" + domain + \"/\" + Slug(context);\n}}",
             "English", "Slug");
         Add(
             "ImageUrl",
-            $"public static string ImageUrl(GenerateContext context)\n{{\n    var domain = English.EmailDomains.Pick({Source});\n    return \"https://\" + domain + \"/images/\" + Slug(context) + \".png\";\n}}",
+            $"public static string ImageUrl(GenerateContext context)\n{{\n    var domain = English(context).EmailDomains.Pick({Source});\n    return \"https://\" + domain + \"/images/\" + Slug(context) + \".png\";\n}}",
             "English", "Slug");
         Add(
             "Slug",
@@ -583,20 +574,20 @@ internal static partial class PatternValues
             "    var words = new string[count];\n" +
             "    for (var i = 0; i < count; i++)\n" +
             "    {\n" +
-            $"        words[i] = English.LoremWords.Pick({Source});\n" +
+            $"        words[i] = English(context).LoremWords.Pick({Source});\n" +
             "    }\n\n" +
             "    return string.Join(\"-\", words);\n" +
             "}",
             "English");
         Add(
             "FileName",
-            $"public static string FileName(GenerateContext context)\n{{\n    var name = English.LoremWords.Pick({Source});\n    return name + \".\" + {Source}.Pick(FileExtensions);\n}}",
+            $"public static string FileName(GenerateContext context)\n{{\n    var name = English(context).LoremWords.Pick({Source});\n    return name + \".\" + {Source}.Pick(FileExtensions);\n}}",
             "English", "FileExtension");
         Add(
             "FilePath",
             "public static string FilePath(GenerateContext context)\n" +
             "{\n" +
-            $"    var folder = English.LoremWords.Pick({Source});\n" +
+            $"    var folder = English(context).LoremWords.Pick({Source});\n" +
             "    return \"/\" + folder + \"/\" + FileName(context);\n" +
             "}",
             "English", "FileName");
@@ -619,7 +610,7 @@ internal static partial class PatternValues
             "    var words = new string[count];\n" +
             "    for (var i = 0; i < count; i++)\n" +
             "    {\n" +
-            $"        words[i] = English.LoremWords.Pick({Source});\n" +
+            $"        words[i] = English(context).LoremWords.Pick({Source});\n" +
             "    }\n\n" +
             "    return Fit(context, string.Join(\" \", words), minLength, maxLength);\n" +
             "}",
@@ -632,7 +623,7 @@ internal static partial class PatternValues
             "    var words = new string[count];\n" +
             "    for (var i = 0; i < count; i++)\n" +
             "    {\n" +
-            $"        var word = English.LoremWords.Pick({Source});\n" +
+            $"        var word = English(context).LoremWords.Pick({Source});\n" +
             "        words[i] = char.ToUpperInvariant(word[0]) + word.Substring(1);\n" +
             "    }\n\n" +
             "    return Fit(context, string.Join(\" \", words), minLength, maxLength);\n" +
@@ -653,7 +644,7 @@ internal static partial class PatternValues
             $"        var words = {Source}.Int(4, 10);\n" +
             "        for (var j = 0; j < words; j++)\n" +
             "        {\n" +
-            $"            var word = English.LoremWords.Pick({Source});\n" +
+            $"            var word = English(context).LoremWords.Pick({Source});\n" +
             "            text.Append(j == 0 ? char.ToUpperInvariant(word[0]) + word.Substring(1) : \" \" + word);\n" +
             "        }\n\n" +
             "        text.Append('.');\n" +
@@ -667,7 +658,7 @@ internal static partial class PatternValues
             "{\n" +
             "    while (text.Length < minLength)\n" +
             "    {\n" +
-            $"        text += \" \" + English.LoremWords.Pick({Source});\n" +
+            $"        text += \" \" + English(context).LoremWords.Pick({Source});\n" +
             "    }\n\n" +
             "    if (text.Length > maxLength)\n" +
             "    {\n" +
@@ -717,7 +708,7 @@ internal static partial class PatternValues
             "}");
         Add(
             "FileNameOf",
-            $"public static string FileNameOf(GenerateContext context, params string[] extensions) => English.LoremWords.Pick({Source}) + \".\" + {Source}.Pick(extensions);",
+            $"public static string FileNameOf(GenerateContext context, params string[] extensions) => English(context).LoremWords.Pick({Source}) + \".\" + {Source}.Pick(extensions);",
             "English");
         Add(
             "Fitted",

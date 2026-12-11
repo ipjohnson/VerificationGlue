@@ -272,6 +272,9 @@ internal static class ProviderReader
         ["EmailDomains"] = ("EmailDomain", 1),
     };
 
+    /// <summary>The name of the <c>Dataset</c> constant of the <c>EnglishData</c> property <paramref name="property"/>, such as <c>LastName</c> for <c>LastNames</c>.</summary>
+    public static string ConstantOf(string property) => s_datasets[property].Constant;
+
     /// <summary>The types that the references of <paramref name="compilation"/> list in <c>[assembly: GenerateProviders]</c>.</summary>
     public static IEnumerable<INamedTypeSymbol> Shared(Compilation compilation) =>
         compilation.SourceModule.ReferencedAssemblySymbols

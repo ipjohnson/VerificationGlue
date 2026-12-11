@@ -113,13 +113,13 @@ namespace VerificationGlue.Data.Generated
     {
         public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
 
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
             while (text.Length < minLength)
             {
-                text += " " + English.LoremWords.Pick(context.Source);
+                text += " " + English(context).LoremWords.Pick(context.Source);
             }
 
             if (text.Length > maxLength)
@@ -136,7 +136,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string Password(GenerateContext context) => Computed.Password(context.Source);
 
-        public static string Sku(GenerateContext context) => English.Sku(context.Source);
+        public static string Sku(GenerateContext context) => English(context).Sku(context.Source);
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {
@@ -144,7 +144,7 @@ namespace VerificationGlue.Data.Generated
             var words = new string[count];
             for (var i = 0; i < count; i++)
             {
-                words[i] = English.LoremWords.Pick(context.Source);
+                words[i] = English(context).LoremWords.Pick(context.Source);
             }
 
             return Fit(context, string.Join(" ", words), minLength, maxLength);

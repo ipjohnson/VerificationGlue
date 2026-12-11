@@ -91,9 +91,9 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        private static readonly EnglishData English = new();
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
 
-        public static string FullName(GenerateContext context) => English.FullName(context.Source);
+        public static string FullName(GenerateContext context) => English(context).FullName(context.Source);
 
         public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
 

@@ -194,27 +194,44 @@ namespace VerificationGlue.Data.Generated
         public static T Mixed<T>(GenerateContext context, T[] examples, global::System.Func<GenerateContext, T> make) =>
             context.Source.Int(0, 3) == 0 ? context.Source.Pick(examples) : make(context);
 
-        public static string City(GenerateContext context) => English.City(context.Source);
+        public static string City(GenerateContext context) => English(context).City(context.Source);
 
-        private static readonly EnglishData English_Every = new ProvidedData();
-        private static readonly EnglishData English_fr_CA = new ProvidedData_fr_CA();
-        private static readonly EnglishData English_fr = new ProvidedData_fr();
-
-        private static EnglishData English => DataFor(global::VerificationGlue.Data.Generate.CurrentCulture);
-
-        private static EnglishData DataFor(string culture)
+        // The lists that [GenerateFor] providers replace for fr-CA and the cultures under it.
+        private static readonly global::System.Collections.Generic.Dictionary<string, Dataset> Lists_fr_CA = new()
         {
+            [Dataset.FirstName] = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.QuebecFirstNames),
+            [Dataset.LastName] = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.Surnames),
+            [Dataset.RealCity] = global::Shop.ShopData.QuebecCities,
+        };
+
+        // The lists that [GenerateFor] providers replace for fr and the cultures under it.
+        private static readonly global::System.Collections.Generic.Dictionary<string, Dataset> Lists_fr = new()
+        {
+            [Dataset.FirstName] = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.FrenchFirstNames),
+            [Dataset.LastName] = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.Surnames),
+        };
+
+        // The lists that [GenerateFor] providers replace for every culture.
+        private static readonly global::System.Collections.Generic.Dictionary<string, Dataset> Lists_Every = new()
+        {
+            [Dataset.LastName] = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.Surnames),
+        };
+
+        private static EnglishData English(GenerateContext context)
+        {
+            var culture = context.Culture;
+            var data = global::VerificationGlue.Data.Locales.For(culture);
             if (InCulture(culture, "fr-CA"))
             {
-                return English_fr_CA;
+                return data.WithLists(Lists_fr_CA);
             }
 
             if (InCulture(culture, "fr"))
             {
-                return English_fr;
+                return data.WithLists(Lists_fr);
             }
 
-            return English_Every;
+            return data.WithLists(Lists_Every);
         }
 
         private static bool InCulture(string culture, string name) =>
@@ -228,31 +245,10 @@ namespace VerificationGlue.Data.Generated
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
         private static string[] Person(GenerateContext context) =>
-            People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });
+            People.GetValue(context.Parent ?? context, static at => new[] { English(at).FirstNames.Pick(at.Source), English(at).LastNames.Pick(at.Source) });
 
         public static string Person_FirstName(GenerateContext context) => Person(context)[0];
 
         public static string Person_LastName(GenerateContext context) => Person(context)[1];
-    }
-
-    // The lists that [GenerateFor] providers replace for fr-CA and the cultures under it.
-    file sealed class ProvidedData_fr_CA : EnglishData
-    {
-        public override Dataset FirstNames { get; } = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.QuebecFirstNames);
-        public override Dataset LastNames { get; } = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.Surnames);
-        public override Dataset RealCities { get; } = global::Shop.ShopData.QuebecCities;
-    }
-
-    // The lists that [GenerateFor] providers replace for fr and the cultures under it.
-    file sealed class ProvidedData_fr : EnglishData
-    {
-        public override Dataset FirstNames { get; } = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.FrenchFirstNames);
-        public override Dataset LastNames { get; } = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.Surnames);
-    }
-
-    // The lists that [GenerateFor] providers replace for every culture.
-    file sealed class ProvidedData : EnglishData
-    {
-        public override Dataset LastNames { get; } = new global::VerificationGlue.Data.Dataset(global::Shop.ShopData.Surnames);
     }
 }

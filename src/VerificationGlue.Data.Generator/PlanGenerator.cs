@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -17,7 +18,8 @@ namespace VerificationGlue.Data.Generator;
 /// registration adds to <c>ParameterPlans</c> under the key of <see cref="PlanReader.ParameterKey"/>.
 /// The registration class of the file calls the registration of each reference with <c>[assembly: GeneratedData]</c>
 /// first, and the file writes its own plan for each type that two such references both have a plan for, as
-/// <see cref="Registrations"/> reads them.
+/// <see cref="Registrations"/> reads them. It then puts each class of the compilation with <c>[LanguagePack]</c> in
+/// <c>Locales</c>, so an assembly with only a language pack gets a registration too.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class PlanGenerator : IIncrementalGenerator
@@ -30,6 +32,7 @@ public sealed class PlanGenerator : IIncrementalGenerator
     public const string SerializableStep = "Serializable";
     public const string PlansStep = "Plans";
     public const string AssemblyStep = "Assembly";
+    public const string PacksStep = "Packs";
 
     private const string GenerateClass = "VerificationGlue.Data.Generate";
     private const string GenerateTypeAttribute = "VerificationGlue.Data.GenerateTypeAttribute";
@@ -74,6 +77,14 @@ public sealed class PlanGenerator : IIncrementalGenerator
             .Select(static (key, _) => key!)
             .WithTrackingName(HandPlansStep);
 
+        var packs = context.SyntaxProvider
+            .ForAttributeWithMetadataName(LanguagePacks.LanguagePackAttribute, static (node, _) => node is ClassDeclarationSyntax, static (syntax, _) => ReadPack(syntax))
+            .Where(static pack => pack is not null)
+            .Select(static (pack, _) => pack!)
+            .Collect()
+            .Select(static (all, _) => all.OrderBy(pack => pack.TypeName, StringComparer.Ordinal).ToEquatable())
+            .WithTrackingName(PacksStep);
+
         var assembly = context.CompilationProvider
             .Select(static (compilation, token) => Registrations.Read(compilation, token))
             .WithTrackingName(AssemblyStep);
@@ -95,15 +106,21 @@ public sealed class PlanGenerator : IIncrementalGenerator
                 all.Left.Left.Left.Right))
             .WithTrackingName(PlansStep);
 
-        context.RegisterSourceOutput(plans.Combine(assembly), static (output, all) =>
+        context.RegisterSourceOutput(plans.Combine(assembly).Combine(packs), static (output, all) =>
         {
-            var (file, data) = all;
-            if (file.Types.Count > 0 || file.Parameters.Count > 0 || data.References.Count > 0)
+            var ((file, data), languages) = all;
+            if (file.Types.Count > 0 || file.Parameters.Count > 0 || data.References.Count > 0 || languages.Count > 0)
             {
-                output.AddSource(PlanEmitter.HintName, PlanEmitter.Emit(file, data));
+                output.AddSource(PlanEmitter.HintName, PlanEmitter.Emit(file, data, languages));
             }
         });
     }
+
+    /// <summary>The pack of a class with <c>[LanguagePack]</c>, or null when <see cref="LanguagePackAnalyzer"/> reports it.</summary>
+    private static LanguagePack? ReadPack(GeneratorAttributeSyntaxContext syntax) =>
+        syntax.TargetSymbol is INamedTypeSymbol type && syntax.Attributes.Length == 1
+            ? LanguagePacks.Read(type, syntax.Attributes[0], syntax.SemanticModel.Compilation)
+            : null;
 
     private static bool IsCall(SyntaxNode node) =>
         node is InvocationExpressionSyntax invocation &&

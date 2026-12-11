@@ -75,7 +75,7 @@ internal static partial class PatternValues
         Add(
             "Person",
             "private static string[] Person(GenerateContext context) =>\n" +
-            "    People.GetValue(context.Parent ?? context, static at => new[] { English.FirstNames.Pick(at.Source), English.LastNames.Pick(at.Source) });",
+            "    People.GetValue(context.Parent ?? context, static at => new[] { English(at).FirstNames.Pick(at.Source), English(at).LastNames.Pick(at.Source) });",
             "People", "English");
         Add("Person_FirstName", "public static string Person_FirstName(GenerateContext context) => Person(context)[0];", "Person");
         Add("Person_LastName", "public static string Person_LastName(GenerateContext context) => Person(context)[1];", "Person");
@@ -85,15 +85,15 @@ internal static partial class PatternValues
             "Person");
         Add(
             "Person_Email",
-            $"public static string Person_Email(GenerateContext context)\n{{\n    var names = Person(context);\n    return English.Email({Source}, names[0], names[1]);\n}}",
+            $"public static string Person_Email(GenerateContext context)\n{{\n    var names = Person(context);\n    return English(context).Email({Source}, names[0], names[1]);\n}}",
             "Person");
         Add(
             "Person_CompanyEmail",
-            $"public static string Person_CompanyEmail(GenerateContext context)\n{{\n    var names = Person(context);\n    return English.Email({Source}, names[0], names[1], CompanyDomain(context));\n}}",
+            $"public static string Person_CompanyEmail(GenerateContext context)\n{{\n    var names = Person(context);\n    return English(context).Email({Source}, names[0], names[1], CompanyDomain(context));\n}}",
             "Person", "CompanyDomain");
         Add(
             "Person_Username",
-            $"public static string Person_Username(GenerateContext context)\n{{\n    var names = Person(context);\n    return English.Username({Source}, names[0], names[1]);\n}}",
+            $"public static string Person_Username(GenerateContext context)\n{{\n    var names = Person(context);\n    return English(context).Username({Source}, names[0], names[1]);\n}}",
             "Person");
         Add("Domains", $"private static readonly {Table}<GenerateContext, string> Domains = new();");
         Add(
@@ -109,7 +109,7 @@ internal static partial class PatternValues
             "            top = at;\n" +
             "        }\n" +
             "    }\n\n" +
-            "    return Domains.GetValue(top, static at => English.CompanyDomain(at.Source));\n" +
+            "    return Domains.GetValue(top, static at => English(at).CompanyDomain(at.Source));\n" +
             "}",
             "Domains", "English");
 
@@ -122,13 +122,13 @@ internal static partial class PatternValues
             "    {\n" +
             "        if (at.Parent is not { } holder || !SharesAddress(at.Member.Name))\n" +
             "        {\n" +
-            "            return English.Address(at.Source);\n" +
+            "            return English(at).Address(at.Source);\n" +
             "        }\n\n" +
             "        if (PlacesBeside.TryGetValue(holder, out var beside))\n" +
             "        {\n" +
-            "            return at.Source.Int(0, 4) != 0 ? beside : English.Address(at.Source);\n" +
+            "            return at.Source.Int(0, 4) != 0 ? beside : English(at).Address(at.Source);\n" +
             "        }\n\n" +
-            "        var made = English.Address(at.Source);\n" +
+            "        var made = English(at).Address(at.Source);\n" +
             "        PlacesBeside.Add(holder, made);\n" +
             "        return made;\n" +
             "    });",
@@ -163,7 +163,7 @@ internal static partial class PatternValues
         Add(
             "Money_Currency",
             "public static string Money_Currency(GenerateContext context) =>\n" +
-            "    MoneyCurrencies.GetValue(context.Parent ?? context, static at => English.Currencies.Pick(at.Source));",
+            "    MoneyCurrencies.GetValue(context.Parent ?? context, static at => English(at).Currencies.Pick(at.Source));",
             "MoneyCurrencies", "English");
         Add(
             "CurrencyDigits",
@@ -171,11 +171,12 @@ internal static partial class PatternValues
             "{\n" +
             "    var code = Money_Currency(context);\n" +
             "    var digits = scale;\n" +
-            "    for (var i = 0; i < English.Currencies.Count; i++)\n" +
+            "    var currencies = English(context).Currencies;\n" +
+            "    for (var i = 0; i < currencies.Count; i++)\n" +
             "    {\n" +
-            "        if (English.Currencies[i] == code)\n" +
+            "        if (currencies[i] == code)\n" +
             "        {\n" +
-            $"            digits = int.Parse(English.Currencies.Field(i, 3), {Invariant});\n" +
+            $"            digits = int.Parse(currencies.Field(i, 3), {Invariant});\n" +
             "        }\n" +
             "    }\n\n" +
             "    var factor = 1m;\n" +
