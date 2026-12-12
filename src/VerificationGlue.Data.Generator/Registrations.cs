@@ -13,7 +13,8 @@ namespace VerificationGlue.Data.Generator;
 /// <param name="References">The registration class of each reference with <c>[assembly: GeneratedData]</c>, fully qualified, in the order of the assemblies' names.</param>
 /// <param name="Conflicts">The plans of each type that two references both have a plan for, when neither of them references the other.</param>
 /// <param name="Datasets">The lists that providers replace.</param>
-internal sealed record AssemblyData(string Registration, EquatableArray<string> References, EquatableArray<PlanSet> Conflicts, EquatableArray<DatasetUse> Datasets);
+/// <param name="Profile">The profile that <c>[assembly: GenerateProfile]</c> names, in lower case, or null.</param>
+internal sealed record AssemblyData(string Registration, EquatableArray<string> References, EquatableArray<PlanSet> Conflicts, EquatableArray<DatasetUse> Datasets, string? Profile = null);
 
 /// <summary>
 /// Reads the <c>[assembly: GeneratedData]</c> attributes of the references of a compilation, as "Loading across
@@ -71,7 +72,8 @@ internal static class Registrations
             ClassName(compilation.AssemblyName ?? ""),
             references.Select(reference => reference.Registration).ToEquatable(),
             conflicts.ToEquatable(),
-            ProviderSet.For(compilation).Datasets);
+            ProviderSet.For(compilation).Datasets,
+            ProfileNames.OfAssembly(compilation));
     }
 
     /// <summary>The name of the registration class of an assembly: <c>GeneratedDataRegistration_</c> and the assembly's name as <see cref="Identifier"/> writes it.</summary>

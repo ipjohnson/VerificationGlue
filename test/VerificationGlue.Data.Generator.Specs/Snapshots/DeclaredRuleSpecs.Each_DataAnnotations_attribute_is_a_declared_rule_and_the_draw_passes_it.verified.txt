@@ -11,7 +11,7 @@ file sealed class Shop_Person_Plan : GeneratePlan<global::Shop.Person>
 global::VerificationGlue.Data.GenerateRule.Value<string?>("Name", global::VerificationGlue.Data.Rule.Required, "[Required]", "Name is not null, empty or white space", false, static c => global::VerificationGlue.Data.InvalidValues.Blank(c)),
 global::VerificationGlue.Data.GenerateRule.Value<int>("Rank", global::VerificationGlue.Data.Rule.Range, "[Range]", "Rank is 1 to 5", false, static c => c.Source.Bool() ? (int)(0) : (int)(6)),
 public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
-var value = new global::Shop.Person(c0.HasOverride ? c0.Override<string?>() : Values.FullName(c0), c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 5));
+var value = new global::Shop.Person(c0.HasOverride ? c0.Override<string?>() : Values.Text(c0, static t1 => Values.FullName(t1), 1, 2147483647), c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 5));
 
 // Member      Pattern          Reason
 // Nickname    username         token "nickname"
@@ -98,7 +98,7 @@ global::VerificationGlue.Data.GenerateRule.Value<string>("Payload", global::Veri
 global::VerificationGlue.Data.GenerateRule.Value<string>("Attachment", global::VerificationGlue.Data.Rule.FileExtensions, "[FileExtensions]", "Attachment ends in .pdf or .docx", false, static c => global::VerificationGlue.Data.InvalidValues.Extension(c, new[] { "pdf", "docx" })),
 global::VerificationGlue.Data.GenerateRule.Value<string>("Sku", global::VerificationGlue.Data.Rule.RegularExpression, "[RegularExpression]", "Sku matches ^[A-Z]{3}$", false, static c => global::VerificationGlue.Data.InvalidValues.Pattern(c, Member_Sku_Regex, 0, 2147483647, "^[A-Z]{3}$", 0, true)),
 public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
-instance.Nickname = c0.HasOverride ? c0.Override<string?>() : Values.Username(c0);
+instance.Nickname = c0.HasOverride ? c0.Override<string?>() : Values.Text(c0, static t1 => Values.Username(t1), 1, 2147483647);
 instance.Age = c1.HasOverride ? c1.Override<int?>() : Values.Int_Int32(c1, 18, 90);
 instance.Email = c2.HasOverride ? c2.Override<string>() : Values.Fitted(c2, static f1 => Values.Email(f1), 1, 30);
 instance.Mobile = c3.HasOverride ? c3.Override<string>() : Values.Phone(c3);
@@ -111,12 +111,12 @@ instance.Share = c9.HasOverride ? c9.Override<double>() : Values.Real_Double(c9,
 instance.Booked = c10.HasOverride ? c10.Override<global::System.DateTime>() : Values.Between_DateTime(c10, 638396640000000000L, 638712000000000000L);
 instance.Slot = c11.HasOverride ? c11.Override<global::System.TimeSpan>() : Values.Between_TimeSpan(c11, 6000000000L, 72000000000L);
 instance.Code = c12.HasOverride ? c12.Override<string>() : Values.Fitted(c12, static f1 => Values.Code(f1), 4, 12);
-instance.FirstName = c13.HasOverride ? c13.Override<string>() : Values.Fitted(c13, static f1 => Values.FirstName(f1), 1, 8);
-instance.Tags = c14.HasOverride ? c14.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c14, Member_Tags_Item, 2, 3, static e1 => Values.Words(e1, 1, 1));
+instance.FirstName = c13.HasOverride ? c13.Override<string>() : Values.Text(c13, static t1 => Values.FirstName(t1), 1, 8);
+instance.Tags = c14.HasOverride ? c14.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c14, Member_Tags_Item, 2, 3, 2, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 1), 0, 2147483647));
 instance.State = c15.HasOverride ? c15.Override<string>() : c15.Source.Pick(Member_State_Choices);
 instance.Tier = c16.HasOverride ? c16.Override<int>() : c16.Source.Pick(Member_Tier_Choices);
 instance.Priority = c17.HasOverride ? c17.Override<global::Shop.Level>() : c17.Source.Pick(Member_Priority_Choices);
-instance.Username = c18.HasOverride ? c18.Override<string>() : Values.Except(c18, static d1 => Values.Username(d1), Member_Username_Denied);
+instance.Username = c18.HasOverride ? c18.Override<string>() : Values.Except(c18, static d1 => Values.Text(d1, static t2 => Values.Username(t2), 0, 2147483647), Member_Username_Denied);
 instance.Other = c19.HasOverride ? c19.Override<global::Shop.Level>() : Values.Except(c19, static d1 => Values.Enum_Shop_Level(d1), Member_Other_Denied);
 instance.Payload = c20.HasOverride ? c20.Override<string>() : Values.Base64(c20, 1, 16);
 instance.Attachment = c21.HasOverride ? c21.Override<string>() : Values.FileNameOf(c21, "pdf", "docx");

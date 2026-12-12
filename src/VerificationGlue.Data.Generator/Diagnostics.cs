@@ -154,4 +154,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Error,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGD0017.md");
+
+    public static readonly DiagnosticDescriptor UnknownProfile = new(
+        id: "VGD0018",
+        title: "A profile that does not exist",
+        messageFormat: "'{0}' is not a profile of generated data. The profiles are typical, boundary, realistic and hostile. {1}.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Error,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGD0018.md");
 }

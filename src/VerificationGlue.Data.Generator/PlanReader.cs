@@ -796,6 +796,7 @@ internal sealed class PlanReader
             Key = key is null ? null : key with { IsNullable = false, DeclaredTypeName = key.TypeName },
             MinCount = min,
             MaxCount = max,
+            LeastCount = facts.LeastCount(),
             Unique = facts.Unique && collection.Kind is CollectionKind.List or CollectionKind.Array,
         };
     }
@@ -867,6 +868,11 @@ internal sealed class PlanReader
         if (length is { } fit && drawn.Target is not ("Words" or "Title" or "Sentences" or "Base64"))
         {
             drawn = drawn with { Fit = fit };
+        }
+
+        if (method == "String" && drawn.Fill == Fill.Plain)
+        {
+            drawn = drawn with { Text = (Math.Max(length?.Min ?? 0, facts.NotBlank ? 1 : 0), length?.Max ?? int.MaxValue) };
         }
 
         return denied.Count == 0 ? drawn : drawn with { Denied = denied.ToEquatable() };

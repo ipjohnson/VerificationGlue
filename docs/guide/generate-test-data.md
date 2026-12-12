@@ -157,6 +157,30 @@ public void A_receipt_goes_to_the_customer_who_ordered([Generate(Shared = true)]
 
 [Parameters and where they come from](test-parameters.md#generated-values) lists the other options of `[Generate]`, `As` and `Profile`.
 
+## Draw the edges, real-looking or hostile values
+
+A profile changes which values the plan draws. The plan stays the same, so a profile needs no change to the types. `typical` is the default. `boundary` gives the edges of each rule: the lowest and highest number of a range, the shortest and longest text a length allows, an empty collection when no rule asks for an item and the most items it allows, and null for a nullable member half the time. Here both orders have 0 or 5 lines, each with a quantity of 1 or 10 and a price of 1 or 500:
+
+<!-- snippet: generate-profile -->
+<a id='snippet-generate-profile'></a>
+```cs
+[VerifyTest]
+public void A_merged_order_keeps_every_line_at_the_edges(
+    [Generate(Profile = Profiles.Boundary)] Order order,
+    [Generate(Profile = Profiles.Boundary)] Order other)
+{
+    var merged = OrderBook.Merge(order, other);
+
+    merged.Lines.Should().HaveCount(order.Lines.Count + other.Lines.Count);
+}
+```
+<sup><a href='/samples/TestsGeneratedData/ProfileTests.cs#L9-L19' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-profile' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`realistic` gives emails at `.com` domains such as `gmail.com` and phone numbers outside the range reserved for fiction, so its values can reach a real person. `hostile` gives free text from the Big List of Naughty Strings, such as quotes, control characters, right-to-left text and script injections, that still fits each length rule. A name, a title, a description or a city is free text. An email, a phone number, a code and a name that the type builds an email from keep their typical values.
+
+`Profile` on `[Generate]` chooses the profile of one value. `Generate.Scope(seed, profile: Profiles.Hostile)` chooses it for every value of the scope, and `[assembly: GenerateProfile(Profiles.Boundary)]` for every value of the test project. A name that is not a profile is [VGD0018](../diagnostics/VGD0018.md). With `Validity.Invalid`, `boundary` breaks the chosen rule one step past its edge, such as a length of 13 for `[StringLength(12)]`.
+
 ## Data in another language
 
 The data is English unless the test sets a culture that a language pack covers. `VerificationGlue.Data.Locale.De` is the German pack. Reference it next to VerificationGlue.Tests:

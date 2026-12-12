@@ -30,7 +30,7 @@ file sealed class Shop_Account_Plan : GeneratePlan<global::Shop.Account>
 instance.IsActive = c0.HasOverride ? c0.Override<bool>() : Values.Boolean(c0);
 instance.HasChildren = c1.HasOverride ? c1.Override<bool>() : Values.Boolean(c1);
 instance.CanEdit = c2.HasOverride ? c2.Override<bool>() : Values.Boolean(c2);
-instance.HasEmail = c3.HasOverride ? c3.Override<string>() : Values.Words(c3, 1, 3);
+instance.HasEmail = c3.HasOverride ? c3.Override<string>() : Values.Text(c3, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);
 instance.CreatedAt = c4.HasOverride ? c4.Override<global::System.DateTime>() : Values.Past_DateTime(c4);
 instance.HiredOn = c5.HasOverride ? c5.Override<global::System.DateOnly>() : Values.Past_DateOnly(c5);
 instance.UpdatedOn = c6.HasOverride ? c6.Override<global::System.DateTimeOffset>() : Values.Past_DateTimeOffset(c6);
@@ -38,7 +38,7 @@ instance.LastModified = c7.HasOverride ? c7.Override<global::System.DateTime>() 
 instance.StartDate = c8.HasOverride ? c8.Override<global::System.DateTime>() : Values.Past_DateTime(c8);
 instance.NextDate = c9.HasOverride ? c9.Override<global::System.DateTime>() : Values.Future_DateTime(c9);
 instance.OpensAt = c10.HasOverride ? c10.Override<global::System.TimeOnly>() : Values.TimeOfDay_TimeOnly(c10);
-instance.AddOn = c11.HasOverride ? c11.Override<string>() : Values.Words(c11, 1, 3);
+instance.AddOn = c11.HasOverride ? c11.Override<string>() : Values.Text(c11, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);
 instance.Url = c12.HasOverride ? c12.Override<string>() : Values.Url(c12);
 instance.Uri = c13.HasOverride ? c13.Override<string>() : Values.Url(c13);
 instance.Id = c14.HasOverride ? c14.Override<int>() : Values.Int_Int32(c14, 1, 100000);

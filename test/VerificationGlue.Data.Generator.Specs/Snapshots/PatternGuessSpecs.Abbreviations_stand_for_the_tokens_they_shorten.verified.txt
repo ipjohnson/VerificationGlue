@@ -16,7 +16,7 @@ file sealed class Shop_Form_Plan : GeneratePlan<global::Shop.Form>
 instance.Addr = c0.HasOverride ? c0.Override<string>() : Values.Address(c0);
 instance.Qty = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 20);
 instance.Amt = c2.HasOverride ? c2.Override<decimal>() : Values.Real_Decimal(c2, 1m, 1000m, 2);
-instance.Desc = c3.HasOverride ? c3.Override<string>() : Values.Sentences(c3, 1, 3);
+instance.Desc = c3.HasOverride ? c3.Override<string>() : Values.Text(c3, static t1 => Values.Sentences(t1, 1, 3), 0, 2147483647);
 instance.Dob = c4.HasOverride ? c4.Override<global::System.DateOnly>() : Values.BirthDate_DateOnly(c4);
 instance.Tel = c5.HasOverride ? c5.Override<string>() : Values.Phone(c5);
 instance.OrderNo = c6.HasOverride ? c6.Override<int>() : Values.Int_Int32(c6, 1, 99999);

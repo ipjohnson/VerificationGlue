@@ -71,7 +71,7 @@ namespace VerificationGlue.Data.Generated
         private static readonly GenerateMember Root_Value = new("Value", typeof(int[]), GenerateMemberKind.Property, typeof(global::System.Collections.Generic.KeyValuePair<string, int[]>));
         private static readonly GenerateMember Root_Value_Item = new("Item", typeof(int), GenerateMemberKind.Element, typeof(global::System.Collections.Generic.Dictionary<string, int[]>));
 
-        public override global::System.Collections.Generic.Dictionary<string, int[]> Create(GenerateContext context) => Values.Dictionary<string, int[]>(context, Root_Pair, Root_Key, Root_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => Values.Array<int>(e1, Root_Value_Item, 1, 5, static e2 => Values.Int32(e2)));
+        public override global::System.Collections.Generic.Dictionary<string, int[]> Create(GenerateContext context) => Values.Dictionary<string, int[]>(context, Root_Pair, Root_Key, Root_Value, 1, 5, 0, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647), static e1 => Values.Array<int>(e1, Root_Value_Item, 1, 5, 0, static e2 => Values.Int32(e2)));
     }
 
     file sealed class System_Collections_Generic_List_Shop_Order_Plan : GeneratePlan<global::System.Collections.Generic.List<global::Shop.Order>>
@@ -80,7 +80,7 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly GenerateMember Root_Item = new("Item", typeof(global::Shop.Order), GenerateMemberKind.Element, typeof(global::System.Collections.Generic.List<global::Shop.Order>));
 
-        public override global::System.Collections.Generic.List<global::Shop.Order> Create(GenerateContext context) => Values.List<global::Shop.Order>(context, Root_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
+        public override global::System.Collections.Generic.List<global::Shop.Order> Create(GenerateContext context) => Values.List<global::Shop.Order>(context, Root_Item, 1, 5, 0, static e1 => e1.Create(Shop_Order_Plan.Instance));
     }
 
     file sealed class int_Plan : GeneratePlan<int>
@@ -101,14 +101,14 @@ namespace VerificationGlue.Data.Generated
     {
         public static readonly string_Plan Instance = new();
 
-        public override string Create(GenerateContext context) => Values.Words(context, 1, 3);
+        public override string Create(GenerateContext context) => Values.Text(context, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);
     }
 
     file static class Values
     {
-        public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var array = new T[context.Count(min, max)];
+            var array = new T[context.Count(min, max, least)];
             for (var index = 0; index < array.Length; index++)
             {
                 array[index] = Item(context.ForItem(item, index), make);
@@ -117,10 +117,10 @@ namespace VerificationGlue.Data.Generated
             return array;
         }
 
-        public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
+        public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, int least, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
             where TKey : notnull
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);
             for (var index = 0; dictionary.Count < count && index < count * 4; index++)
             {
@@ -135,13 +135,13 @@ namespace VerificationGlue.Data.Generated
             return dictionary;
         }
 
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
         public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
-        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
@@ -155,7 +155,24 @@ namespace VerificationGlue.Data.Generated
 
         public static global::Shop.Color Enum_Shop_Color(GenerateContext context) => context.Source.Pick(Enum_Shop_Color_Values);
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
+
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
+
+            return sized.ToString();
+        }
+
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
@@ -172,9 +189,30 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+            return Fit(context, text, minLength, maxLength);
+        }
+
+        public static int Int32(GenerateContext context) => (int)ProfileValues.Long(context, int.MinValue, int.MaxValue);
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
+
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
+
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
+        }
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {

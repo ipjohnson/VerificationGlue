@@ -14,7 +14,8 @@ public class EnglishDataSpecs
         "place-second-words", "real-cities", "street-types", "us-states", "countries", "currencies", "company-endings",
         "industries", "departments", "job-seniorities", "job-roles", "product-adjectives", "product-materials",
         "product-nouns", "lorem-words", "phone-formats", "postal-code-formats", "street-address-formats",
-        "secondary-address-formats", "email-formats", "email-domains", "name-tokens",
+        "secondary-address-formats", "email-formats", "email-domains", "realistic-email-domains", "realistic-phone-formats",
+        "name-tokens",
     ];
 
     [VerifyTest]
@@ -266,6 +267,8 @@ public class EnglishDataSpecs
         "secondary-address-formats" => (English.SecondaryAddressFormats, 6),
         "email-formats" => (English.EmailFormats, 8),
         "email-domains" => (English.EmailDomains, 3),
+        "realistic-email-domains" => (English.RealisticEmailDomains, 10),
+        "realistic-phone-formats" => (English.RealisticPhoneFormats, 11),
         "name-tokens" => (English.NameTokens, 347),
         _ => throw new ArgumentOutOfRangeException(nameof(file), file, "No list reads this file."),
     };

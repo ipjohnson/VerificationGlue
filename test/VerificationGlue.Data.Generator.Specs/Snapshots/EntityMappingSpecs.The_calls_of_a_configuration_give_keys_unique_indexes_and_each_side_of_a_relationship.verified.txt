@@ -32,7 +32,7 @@ var c3 = context.ForMember(Member_Orders, instance);
 if (c3.HasOverride)
 instance.Orders = c3.Override<global::System.Collections.Generic.List<global::Shop.Order>>();
 else if (!Values.Seen(c3, typeof(global::Shop.Order)))
-instance.Orders = Values.List<global::Shop.Order>(c3, Member_Orders_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
+instance.Orders = Values.List<global::Shop.Order>(c3, Member_Orders_Item, 1, 5, 0, static e1 => e1.Create(Shop_Order_Plan.Instance));
 
 // Member      Pattern         Reason
 // Lines       plan            each item, type Shop.OrderLine
@@ -50,7 +50,7 @@ return value;
 var c0 = context.ForMember(Member_Number, instance);
 instance.Number = c0.HasOverride ? c0.Override<global::System.Guid>() : c0.Unique(static u1 => Values.UuidV7(u1));
 var c1 = context.ForMember(Member_Lines, instance);
-instance.Lines = c1.HasOverride ? c1.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
+instance.Lines = c1.HasOverride ? c1.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, 0, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
 var c2 = context.ForMember(Member_Customer, instance);
 if (c2.HasOverride)
 instance.Customer = c2.Override<global::Shop.Customer>();
@@ -151,7 +151,7 @@ return value;
 var c0 = context.ForMember(Member_Id, instance);
 instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 var c1 = context.ForMember(Member_Login, instance);
-instance.Login = c1.HasOverride ? c1.Override<string>() : Values.Username(c1);
+instance.Login = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.Username(t1), 0, 2147483647);
 var c2 = context.ForMember(Member_Profile, instance);
 if (c2.HasOverride)
 instance.Profile = c2.Override<global::Shop.Profile?>();

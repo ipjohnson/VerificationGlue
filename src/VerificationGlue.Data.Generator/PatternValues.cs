@@ -359,6 +359,21 @@ internal static partial class PatternValues
         return ("MultipleOf_" + plain, $", {Whole(first)}L, {Whole(last)}L, {Decimal(divisor)}");
     }
 
+    /// <summary>
+    /// The <c>Values</c> methods whose strings are free text, with no form that a naughty string or a length at an edge
+    /// would break. A plain string drawn by one of them is made through <c>Values.Text</c>, which the boundary and
+    /// hostile profiles change. A name, a username or a street of a shape is not, because another member is built from
+    /// it by an inferred rule, such as an email from the names.
+    /// </summary>
+    private static readonly HashSet<string> s_freeText = new(StringComparer.Ordinal)
+    {
+        "FirstName", "LastName", "FullName", "Username", "Company", "Department", "JobTitle", "ProductName", "Category",
+        "Material", "City", "County", "Street", "Words", "Title", "Sentences",
+    };
+
+    /// <summary>True when the <c>Values</c> method <paramref name="method"/> draws free text, as <see cref="s_freeText"/> lists.</summary>
+    public static bool IsFreeText(string method) => s_freeText.Contains(method);
+
     /// <summary>True when <paramref name="pattern"/> is a number, so <c>[Range]</c> narrows it.</summary>
     public static bool IsNumber(string pattern, string? unit) =>
         pattern == Year || s_ranges.ContainsKey(pattern) || pattern == "measure" || unit is not null && s_units.ContainsKey(unit);
@@ -440,7 +455,7 @@ internal static partial class PatternValues
                 "Int64" => "long",
                 _ => "ulong",
             };
-            var draw = $"{Source}.Long(min, max)";
+            var draw = $"ProfileValues.Long(context, min, max)";
             return $"public static {type} {name}(GenerateContext context, long min, long max) => {(type == "long" ? draw : $"({type}){draw}")};";
         }
 
@@ -449,13 +464,13 @@ internal static partial class PatternValues
             return $"public static {integer} {name}(GenerateContext context, {integer} start, long min, long max)\n" +
                 "{\n" +
                 "    var low = global::System.Math.Max((long)start, min);\n" +
-                $"    return ({integer}){Source}.Long(low, global::System.Math.Max(low, max));\n" +
+                $"    return ({integer})ProfileValues.Long(context, low, global::System.Math.Max(low, max));\n" +
                 "}";
         }
 
         if (name.StartsWith("MultipleOf_", StringComparison.Ordinal) && (TypeOf(name.Substring(11)) ?? RealOf(name.Substring(11))) is { } number)
         {
-            return $"public static {number} {name}(GenerateContext context, long first, long last, decimal divisor) => ({number})({Source}.Long(first, last) * divisor);";
+            return $"public static {number} {name}(GenerateContext context, long first, long last, decimal divisor) => ({number})(ProfileValues.Long(context, first, last) * divisor);";
         }
 
         if (name.StartsWith("Address_Zip_", StringComparison.Ordinal) && TypeOf(name.Substring(12)) is { } zip)
@@ -500,7 +515,7 @@ internal static partial class PatternValues
             $"private static readonly string[] {list} = {{ {string.Join(", ", Array.ConvertAll(values, value => "\"" + value + "\""))} }};\n\n" +
             $"public static string {name}(GenerateContext context) => {Source}.Pick({list});");
 
-        Add("English", "private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);");
+        Add("English", "private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);");
         Add("HexDigits", "private static readonly CharSet HexDigits = new(\"0123456789abcdef\");");
         Add("CodeCharacters", "private static readonly CharSet CodeCharacters = new(\"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\");");
 
@@ -668,11 +683,11 @@ internal static partial class PatternValues
             "}",
             "English");
 
-        Add("Real_Decimal", $"public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale);");
-        Add("Real_Double", $"public static double Real_Double(GenerateContext context, double min, double max, int scale) => global::System.Math.Clamp(global::System.Math.Round({Source}.Double(min, max), scale), min, max);");
-        Add("Real_Single", $"public static float Real_Single(GenerateContext context, double min, double max, int scale) => (float)global::System.Math.Clamp(global::System.Math.Round({Source}.Double(min, max), scale), min, max);");
-        Add("NumberText", $"public static string NumberText(GenerateContext context, long min, long max) => {Source}.Long(min, max).ToString({Invariant});");
-        Add("DecimalText", $"public static string DecimalText(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, scale).ToString({Invariant});");
+        Add("Real_Decimal", $"public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);");
+        Add("Real_Double", $"public static double Real_Double(GenerateContext context, double min, double max, int scale) => global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Double(context, min, max), scale), min, max);");
+        Add("Real_Single", $"public static float Real_Single(GenerateContext context, double min, double max, int scale) => (float)global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Double(context, min, max), scale), min, max);");
+        Add("NumberText", $"public static string NumberText(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max).ToString({Invariant});");
+        Add("DecimalText", $"public static string DecimalText(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale).ToString({Invariant});");
 
         foreach (var (prefix, call, uses) in new[] { ("Past", $"Dates.Past({Source}, reference: context.Reference)", ""), ("Future", $"Dates.Future({Source}, reference: context.Reference)", ""), ("BirthDate", "BirthDate(context)", "BirthDate") })
         {
@@ -684,11 +699,11 @@ internal static partial class PatternValues
 
         Shapes(Add);
 
-        Add("Between_DateTime", $"public static global::System.DateTime Between_DateTime(GenerateContext context, long min, long max) => new({Source}.Long(min, max));");
-        Add("Between_DateTimeOffset", $"public static global::System.DateTimeOffset Between_DateTimeOffset(GenerateContext context, long min, long max) => new({Source}.Long(min, max), global::System.TimeSpan.Zero);");
-        Add("Between_DateOnly", $"public static global::System.DateOnly Between_DateOnly(GenerateContext context, long min, long max) => global::System.DateOnly.FromDateTime(new global::System.DateTime({Source}.Long(min, max)));");
-        Add("Between_TimeOnly", $"public static global::System.TimeOnly Between_TimeOnly(GenerateContext context, long min, long max) => new({Source}.Long(min, max));");
-        Add("Between_TimeSpan", $"public static global::System.TimeSpan Between_TimeSpan(GenerateContext context, long min, long max) => new({Source}.Long(min, max));");
+        Add("Between_DateTime", $"public static global::System.DateTime Between_DateTime(GenerateContext context, long min, long max) => new(ProfileValues.Long(context, min, max));");
+        Add("Between_DateTimeOffset", $"public static global::System.DateTimeOffset Between_DateTimeOffset(GenerateContext context, long min, long max) => new(ProfileValues.Long(context, min, max), global::System.TimeSpan.Zero);");
+        Add("Between_DateOnly", $"public static global::System.DateOnly Between_DateOnly(GenerateContext context, long min, long max) => global::System.DateOnly.FromDateTime(new global::System.DateTime(ProfileValues.Long(context, min, max)));");
+        Add("Between_TimeOnly", $"public static global::System.TimeOnly Between_TimeOnly(GenerateContext context, long min, long max) => new(ProfileValues.Long(context, min, max));");
+        Add("Between_TimeSpan", $"public static global::System.TimeSpan Between_TimeSpan(GenerateContext context, long min, long max) => new(ProfileValues.Long(context, min, max));");
         Add(
             "Base64",
             "public static string Base64(GenerateContext context, int minLength, int maxLength)\n" +
@@ -711,6 +726,34 @@ internal static partial class PatternValues
             $"public static string FileNameOf(GenerateContext context, params string[] extensions) => English(context).LoremWords.Pick({Source}) + \".\" + {Source}.Pick(extensions);",
             "English");
         Add(
+            "Text",
+            "public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)\n" +
+            "{\n" +
+            "    if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)\n" +
+            "    {\n" +
+            "        return hostile;\n" +
+            "    }\n\n" +
+            "    return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);\n" +
+            "}",
+            "Fitted", "AtLength");
+        Add(
+            "AtLength",
+            "private static string AtLength(GenerateContext context, string text, int length)\n" +
+            "{\n" +
+            "    var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));\n" +
+            "    while (sized.Length < length)\n" +
+            "    {\n" +
+            $"        sized.Append(' ').Append(English(context).LoremWords.Pick({Source}));\n" +
+            "    }\n\n" +
+            "    sized.Length = length;\n" +
+            "    if (length > 0 && sized[length - 1] == ' ')\n" +
+            "    {\n" +
+            "        sized[length - 1] = 'a';\n" +
+            "    }\n\n" +
+            "    return sized.ToString();\n" +
+            "}",
+            "English");
+        Add(
             "Fitted",
             "public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)\n" +
             "{\n" +
@@ -723,9 +766,9 @@ internal static partial class PatternValues
             "}",
             "Fit");
 
-        Add("TimeOfDay_TimeOnly", $"public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
-        Add("TimeOfDay_TimeSpan", $"public static global::System.TimeSpan TimeOfDay_TimeSpan(GenerateContext context) => new({Source}.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
-        Add("Duration_TimeSpan", $"public static global::System.TimeSpan Duration_TimeSpan(GenerateContext context) => new({Source}.Long(1, 3_600) * global::System.TimeSpan.TicksPerSecond);");
+        Add("TimeOfDay_TimeOnly", $"public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new(ProfileValues.Long(context, 0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
+        Add("TimeOfDay_TimeSpan", $"public static global::System.TimeSpan TimeOfDay_TimeSpan(GenerateContext context) => new(ProfileValues.Long(context, 0, 86_399) * global::System.TimeSpan.TicksPerSecond);");
+        Add("Duration_TimeSpan", $"public static global::System.TimeSpan Duration_TimeSpan(GenerateContext context) => new(ProfileValues.Long(context, 1, 3_600) * global::System.TimeSpan.TicksPerSecond);");
         return all;
     }
 }

@@ -270,6 +270,8 @@ internal static class ProviderReader
         ["SecondaryAddressFormats"] = ("SecondaryAddressFormat", 1),
         ["EmailFormats"] = ("EmailFormat", 1),
         ["EmailDomains"] = ("EmailDomain", 1),
+        ["RealisticEmailDomains"] = ("RealisticEmailDomain", 1),
+        ["RealisticPhoneFormats"] = ("RealisticPhoneFormat", 1),
     };
 
     /// <summary>The name of the <c>Dataset</c> constant of the <c>EnglishData</c> property <paramref name="property"/>, such as <c>LastName</c> for <c>LastNames</c>.</summary>

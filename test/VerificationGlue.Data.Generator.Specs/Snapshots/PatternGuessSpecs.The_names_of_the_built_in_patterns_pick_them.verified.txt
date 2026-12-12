@@ -63,13 +63,13 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Address instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Street, instance);
-            instance.Street = c0.HasOverride ? c0.Override<string>() : Values.Street(c0);
+            instance.Street = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Street(t1), 0, 2147483647);
             var c1 = context.ForMember(Member_AddressLine1, instance);
-            instance.AddressLine1 = c1.HasOverride ? c1.Override<string>() : Values.Street(c1);
+            instance.AddressLine1 = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.Street(t1), 0, 2147483647);
             var c2 = context.ForMember(Member_City, instance);
-            instance.City = c2.HasOverride ? c2.Override<string>() : Values.City(c2);
+            instance.City = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.City(t1), 0, 2147483647);
             var c3 = context.ForMember(Member_Town, instance);
-            instance.Town = c3.HasOverride ? c3.Override<string>() : Values.City(c3);
+            instance.Town = c3.HasOverride ? c3.Override<string>() : Values.Text(c3, static t1 => Values.City(t1), 0, 2147483647);
             var c4 = context.ForMember(Member_State, instance);
             instance.State = c4.HasOverride ? c4.Override<string>() : Values.State(c4);
             var c5 = context.ForMember(Member_Zip, instance);
@@ -310,11 +310,11 @@ namespace VerificationGlue.Data.Generated
             var c8 = context.ForMember(Member_Birthday, instance);
             instance.Birthday = c8.HasOverride ? c8.Override<global::System.DateOnly>() : Values.BirthDate_DateOnly(c8);
             var c9 = context.ForMember(Member_Company, instance);
-            instance.Company = c9.HasOverride ? c9.Override<string>() : Values.Company(c9);
+            instance.Company = c9.HasOverride ? c9.Override<string>() : Values.Text(c9, static t1 => Values.Company(t1), 0, 2147483647);
             var c10 = context.ForMember(Member_Employer, instance);
-            instance.Employer = c10.HasOverride ? c10.Override<string>() : Values.Company(c10);
+            instance.Employer = c10.HasOverride ? c10.Override<string>() : Values.Text(c10, static t1 => Values.Company(t1), 0, 2147483647);
             var c11 = context.ForMember(Member_Department, instance);
-            instance.Department = c11.HasOverride ? c11.Override<string>() : Values.Department(c11);
+            instance.Department = c11.HasOverride ? c11.Override<string>() : Values.Text(c11, static t1 => Values.Department(t1), 0, 2147483647);
         }
     }
 
@@ -369,11 +369,11 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Product instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_ProductName, instance);
-            instance.ProductName = c0.HasOverride ? c0.Override<string>() : Values.ProductName(c0);
+            instance.ProductName = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.ProductName(t1), 0, 2147483647);
             var c1 = context.ForMember(Member_Sku, instance);
             instance.Sku = c1.HasOverride ? c1.Override<string>() : Values.Sku(c1);
             var c2 = context.ForMember(Member_Category, instance);
-            instance.Category = c2.HasOverride ? c2.Override<string>() : Values.Category(c2);
+            instance.Category = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.Category(t1), 0, 2147483647);
             var c3 = context.ForMember(Member_Price, instance);
             instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, 1m, 1000m, 2);
             var c4 = context.ForMember(Member_Cost, instance);
@@ -387,21 +387,21 @@ namespace VerificationGlue.Data.Generated
             var c8 = context.ForMember(Member_Rating, instance);
             instance.Rating = c8.HasOverride ? c8.Override<int>() : Values.Int_Int32(c8, 1, 5);
             var c9 = context.ForMember(Member_Description, instance);
-            instance.Description = c9.HasOverride ? c9.Override<string>() : Values.Sentences(c9, 1, 3);
+            instance.Description = c9.HasOverride ? c9.Override<string>() : Values.Text(c9, static t1 => Values.Sentences(t1, 1, 3), 0, 2147483647);
             var c10 = context.ForMember(Member_Notes, instance);
-            instance.Notes = c10.HasOverride ? c10.Override<string>() : Values.Sentences(c10, 1, 2);
+            instance.Notes = c10.HasOverride ? c10.Override<string>() : Values.Text(c10, static t1 => Values.Sentences(t1, 1, 2), 0, 2147483647);
             var c11 = context.ForMember(Member_Comment, instance);
-            instance.Comment = c11.HasOverride ? c11.Override<string>() : Values.Sentences(c11, 1, 2);
+            instance.Comment = c11.HasOverride ? c11.Override<string>() : Values.Text(c11, static t1 => Values.Sentences(t1, 1, 2), 0, 2147483647);
             var c12 = context.ForMember(Member_Body, instance);
-            instance.Body = c12.HasOverride ? c12.Override<string>() : Values.Sentences(c12, 2, 5);
+            instance.Body = c12.HasOverride ? c12.Override<string>() : Values.Text(c12, static t1 => Values.Sentences(t1, 2, 5), 0, 2147483647);
             var c13 = context.ForMember(Member_Title, instance);
-            instance.Title = c13.HasOverride ? c13.Override<string>() : Values.ProductName(c13);
+            instance.Title = c13.HasOverride ? c13.Override<string>() : Values.Text(c13, static t1 => Values.ProductName(t1), 0, 2147483647);
             var c14 = context.ForMember(Member_Subject, instance);
-            instance.Subject = c14.HasOverride ? c14.Override<string>() : Values.Title(c14, 3, 7);
+            instance.Subject = c14.HasOverride ? c14.Override<string>() : Values.Text(c14, static t1 => Values.Title(t1, 3, 7), 0, 2147483647);
             var c15 = context.ForMember(Member_Slug, instance);
             instance.Slug = c15.HasOverride ? c15.Override<string>() : Values.Slug(c15);
             var c16 = context.ForMember(Member_Tags, instance);
-            instance.Tags = c16.HasOverride ? c16.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c16, Member_Tags_Item, 1, 5, static e1 => Values.Words(e1, 1, 1));
+            instance.Tags = c16.HasOverride ? c16.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c16, Member_Tags_Item, 1, 5, 0, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 1), 0, 2147483647));
         }
     }
 
@@ -409,9 +409,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
-        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
@@ -422,6 +422,23 @@ namespace VerificationGlue.Data.Generated
         }
 
         public static global::System.DateTime After_DateTime(GenerateContext context, global::System.DateTime start) => Later(context, start);
+
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
+
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
+
+            return sized.ToString();
+        }
 
         private static global::System.DateTime BirthDate(GenerateContext context)
         {
@@ -495,7 +512,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
         private static readonly string[] FileExtensions = { "pdf", "png", "jpg", "txt", "csv", "json" };
 
@@ -522,6 +539,17 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
+
+            return Fit(context, text, minLength, maxLength);
+        }
+
         public static string FullName(GenerateContext context) => English(context).FullName(context.Source);
 
         public static global::System.DateTime Future_DateTime(GenerateContext context) => Dates.Future(context.Source, reference: context.Reference);
@@ -532,7 +560,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string Iban(GenerateContext context) => Computed.Iban(context.Source);
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
 
         public static string IpAddress(GenerateContext context) => Computed.DocumentationIPv4(context.Source).ToString();
 
@@ -547,7 +575,7 @@ namespace VerificationGlue.Data.Generated
             var end = start < context.Reference ? context.Reference
                 : global::System.DateTime.MaxValue - start < global::System.TimeSpan.FromDays(365) ? global::System.DateTime.MaxValue
                 : start.AddDays(365);
-            return start.AddTicks(context.Source.Long(0, (end - start).Ticks / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);
+            return start.AddTicks(ProfileValues.Long(context, 0, (end - start).Ticks / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);
         }
 
         public static string MacAddress(GenerateContext context) => "02:" + string.Join(":", Hex(context, 2), Hex(context, 2), Hex(context, 2), Hex(context, 2), Hex(context, 2));
@@ -593,7 +621,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string ProductName(GenerateContext context) => English(context).ProductName(context.Source);
 
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
+        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
 
         public static string Sentences(GenerateContext context, int minSentences, int maxSentences, int minLength = 1, int maxLength = int.MaxValue)
         {
@@ -640,6 +668,16 @@ namespace VerificationGlue.Data.Generated
         }
 
         public static string Street(GenerateContext context) => English(context).Street(context.Source);
+
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
+
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
+        }
 
         private static readonly string[] TimeZones = { "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles", "Europe/London", "Europe/Berlin", "Europe/Paris", "Asia/Tokyo", "Australia/Sydney", "UTC" };
 

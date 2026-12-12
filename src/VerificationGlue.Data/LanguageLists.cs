@@ -62,6 +62,8 @@ public sealed class LanguageLists
         [Dataset.SecondaryAddressFormat] = (["secondary-address-formats"], false),
         [Dataset.EmailFormat] = (["email-formats"], false),
         [Dataset.EmailDomain] = (["email-domains"], false),
+        [Dataset.RealisticEmailDomain] = (["realistic-email-domains"], false),
+        [Dataset.RealisticPhoneFormat] = (["realistic-phone-formats"], false),
     };
 
     private readonly IReadOnlyDictionary<string, string> _text;

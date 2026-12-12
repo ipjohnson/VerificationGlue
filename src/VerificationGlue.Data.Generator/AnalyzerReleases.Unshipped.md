@@ -20,3 +20,4 @@ VGD0014 | VerificationGlue.Data | Warning | ValidityAnalyzer
 VGD0015 | VerificationGlue.Data | Warning | ValidityAnalyzer
 VGD0016 | VerificationGlue.Data | Info | ValidityAnalyzer
 VGD0017 | VerificationGlue.Data | Error | LanguagePackAnalyzer
+VGD0018 | VerificationGlue.Data | Error | ProfileAnalyzer

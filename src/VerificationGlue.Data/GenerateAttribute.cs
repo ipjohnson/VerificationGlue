@@ -27,8 +27,9 @@ public sealed class GenerateAttribute : Attribute
     public bool Shared { get; init; }
 
     /// <summary>
-    /// The profile of the value, which <see cref="GenerateContext.Profile"/> gives to its plan and generators. Null
-    /// keeps the profile of the scope, <c>typical</c> unless the scope sets another.
+    /// The profile of the value, one of <see cref="Profiles.All"/> such as <c>boundary</c>, which
+    /// <see cref="GenerateContext.Profile"/> gives to its plan and generators. Null keeps the profile of the scope,
+    /// <c>typical</c> unless the scope or <see cref="GenerateProfileAttribute"/> sets another. Another name is VGD0018.
     /// </summary>
     public string? Profile { get; init; }
 

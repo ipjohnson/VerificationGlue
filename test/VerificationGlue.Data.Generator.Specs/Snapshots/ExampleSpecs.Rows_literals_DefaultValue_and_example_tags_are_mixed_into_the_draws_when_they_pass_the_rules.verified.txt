@@ -38,7 +38,7 @@ global::VerificationGlue.Data.GenerateRule.Value<string>("ContactEmail", global:
 public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules, ("Price", Shop_Money_Plan.OwnRules));
 instance.Total = c0.HasOverride ? c0.Override<decimal>() : Values.Mixed(c0, Member_Total_Examples, static x1 => Values.Real_Decimal(x1, 1m, 500m, 2));
 instance.Sku = c1.HasOverride ? c1.Override<string>() : Values.Mixed(c1, Member_Sku_Examples, static x1 => Values.Fitted(x1, static f2 => Values.Sku(f2), 1, 8));
-instance.Coupon = c2.HasOverride ? c2.Override<string>() : Values.Mixed(c2, Member_Coupon_Examples, static x1 => Values.Words(x1, 1, 3));
+instance.Coupon = c2.HasOverride ? c2.Override<string>() : Values.Mixed(c2, Member_Coupon_Examples, static x1 => Values.Text(x1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647));
 instance.Quantity = c3.HasOverride ? c3.Override<int>() : Values.Mixed(c3, Member_Quantity_Examples, static x1 => Values.Int_Int32(x1, 1, 20));
 instance.PlacedAt = c4.HasOverride ? c4.Override<global::System.DateTime>() : Values.Mixed(c4, Member_PlacedAt_Examples, static x1 => Values.Past_DateTime(x1));
 instance.ContactEmail = c5.HasOverride ? c5.Override<string>() : Values.Mixed(c5, Member_ContactEmail_Examples, static x1 => Values.Email(x1));

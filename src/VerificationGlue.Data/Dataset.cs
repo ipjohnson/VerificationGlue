@@ -96,6 +96,12 @@ public sealed class Dataset : IReadOnlyList<string>
     /// <summary>The name of <see cref="EnglishData.EmailDomains"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
     public const string EmailDomain = "dataset:EmailDomains";
 
+    /// <summary>The name of <see cref="EnglishData.RealisticEmailDomains"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string RealisticEmailDomain = "dataset:RealisticEmailDomains";
+
+    /// <summary>The name of <see cref="EnglishData.RealisticPhoneFormats"/> for <see cref="GenerateForAttribute"/>, which replaces it with a list.</summary>
+    public const string RealisticPhoneFormat = "dataset:RealisticPhoneFormats";
+
     private readonly string[][] _entries;
     private readonly long[]? _cumulative;
 

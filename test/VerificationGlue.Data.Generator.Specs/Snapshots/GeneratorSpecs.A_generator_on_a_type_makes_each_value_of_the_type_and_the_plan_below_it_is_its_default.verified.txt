@@ -57,7 +57,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Order, instance);
             instance.Order = c0.HasOverride ? c0.Override<global::Shop.Order>() : c0.Create(Shop_Order_Plan.Instance);
             var c1 = context.ForMember(Member_History, instance);
-            instance.History = c1.HasOverride ? c1.Override<global::Shop.Order[]>() : Values.Array<global::Shop.Order>(c1, Member_History_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
+            instance.History = c1.HasOverride ? c1.Override<global::Shop.Order[]>() : Values.Array<global::Shop.Order>(c1, Member_History_Item, 1, 5, 0, static e1 => e1.Create(Shop_Order_Plan.Instance));
         }
     }
 
@@ -117,7 +117,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Lines, instance);
-            instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c0, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
+            instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.OrderLine>>() : Values.List<global::Shop.OrderLine>(c0, Member_Lines_Item, 1, 5, 0, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
             var c1 = context.ForMember(Member_Total, instance);
             instance.Total = c1.HasOverride ? c1.Override<decimal>() : (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity);
         }
@@ -234,9 +234,9 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var array = new T[context.Count(min, max)];
+            var array = new T[context.Count(min, max, least)];
             for (var index = 0; index < array.Length; index++)
             {
                 array[index] = Item(context.ForItem(item, index), make);
@@ -247,9 +247,9 @@ namespace VerificationGlue.Data.Generated
 
         public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
-        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
@@ -280,10 +280,10 @@ namespace VerificationGlue.Data.Generated
 
         private static readonly CharSet CodeCharacters = new("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
 
-        public static string NumberText(GenerateContext context, long min, long max) => context.Source.Long(min, max).ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+        public static string NumberText(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max).ToString(global::System.Globalization.CultureInfo.InvariantCulture);
 
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
+        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
     }
 }

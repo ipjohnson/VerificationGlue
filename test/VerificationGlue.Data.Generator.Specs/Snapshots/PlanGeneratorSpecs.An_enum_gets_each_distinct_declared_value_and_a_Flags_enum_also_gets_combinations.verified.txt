@@ -78,18 +78,18 @@ namespace VerificationGlue.Data.Generated
             var c5 = context.ForMember(Member_Day, instance);
             instance.Day = c5.HasOverride ? c5.Override<global::System.DayOfWeek>() : Values.Enum_System_DayOfWeek(c5);
             var c6 = context.ForMember(Member_History, instance);
-            instance.History = c6.HasOverride ? c6.Override<global::System.Collections.Generic.List<global::Shop.Status>>() : Values.List<global::Shop.Status>(c6, Member_History_Item, 1, 5, static e1 => Values.Enum_Shop_Status(e1));
+            instance.History = c6.HasOverride ? c6.Override<global::System.Collections.Generic.List<global::Shop.Status>>() : Values.List<global::Shop.Status>(c6, Member_History_Item, 1, 5, 0, static e1 => Values.Enum_Shop_Status(e1));
             var c7 = context.ForMember(Member_Counts, instance);
-            instance.Counts = c7.HasOverride ? c7.Override<global::System.Collections.Generic.Dictionary<global::Shop.Status, int>>() : Values.Dictionary<global::Shop.Status, int>(c7, Member_Counts_Pair, Member_Counts_Key, Member_Counts_Value, 1, 5, static e1 => Values.Enum_Shop_Status(e1), static e1 => Values.Int_Int32(e1, 0, 100));
+            instance.Counts = c7.HasOverride ? c7.Override<global::System.Collections.Generic.Dictionary<global::Shop.Status, int>>() : Values.Dictionary<global::Shop.Status, int>(c7, Member_Counts_Pair, Member_Counts_Key, Member_Counts_Value, 1, 5, 0, static e1 => Values.Enum_Shop_Status(e1), static e1 => Values.Int_Int32(e1, 0, 100));
         }
     }
 
     file static class Values
     {
-        public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
+        public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, int least, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
             where TKey : notnull
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);
             for (var index = 0; dictionary.Count < count && index < count * 4; index++)
             {
@@ -104,13 +104,13 @@ namespace VerificationGlue.Data.Generated
             return dictionary;
         }
 
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
         public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
-        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
@@ -159,6 +159,6 @@ namespace VerificationGlue.Data.Generated
 
         public static global::System.DayOfWeek Enum_System_DayOfWeek(GenerateContext context) => context.Source.Pick(Enum_System_DayOfWeek_Values);
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
     }
 }

@@ -162,6 +162,6 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static double Double(GenerateContext context) => context.Source.Double(double.MinValue, double.MaxValue);
+        public static double Double(GenerateContext context) => ProfileValues.Double(context, double.MinValue, double.MaxValue);
     }
 }
