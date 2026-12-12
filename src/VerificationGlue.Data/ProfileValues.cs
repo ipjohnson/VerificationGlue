@@ -19,6 +19,12 @@ public static class ProfileValues
     /// <summary>The number of values of the draw that picks an edge. The last two pick the lower and the upper edge.</summary>
     internal const int EdgeDraws = 16;
 
+    /// <summary>
+    /// How far past the fewest characters a <see cref="ValueClass.Typical"/> text with no maximum can be, in a case of
+    /// <see cref="Generate.Pairwise{T}"/>.
+    /// </summary>
+    private const int TypicalLengths = 40;
+
     /// <summary>The number of bands of <see cref="Amount(GenerateContext, decimal, decimal, int)"/>.</summary>
     private const int AmountBands = 3;
 
@@ -271,7 +277,10 @@ public static class ProfileValues
     /// The length of a text of <paramref name="min"/> to <paramref name="max"/> characters at an edge, or null to draw
     /// the text as the plan does. Under <see cref="Profiles.Boundary"/> it is <paramref name="min"/> or
     /// <paramref name="max"/>, and null in place of <paramref name="max"/> when it is <see cref="int.MaxValue"/>, which
-    /// stands for no maximum. Under any other profile it is null and draws nothing.
+    /// stands for no maximum. Under any other profile it is null and draws nothing. In a case of
+    /// <see cref="Generate.Pairwise{T}"/>, <see cref="ValueClass.Typical"/> is a length drawn from one more than
+    /// <paramref name="min"/> to one less than <paramref name="max"/>, or to 40 more than <paramref name="min"/> when
+    /// there is no maximum.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="min"/> is negative or above <paramref name="max"/>.</exception>
     public static int? Length(GenerateContext context, int min, int max)
@@ -280,12 +289,16 @@ public static class ProfileValues
         ArgumentOutOfRangeException.ThrowIfNegative(min);
         ArgumentOutOfRangeException.ThrowIfLessThan(max, min);
         var bounded = max != int.MaxValue;
-        if (min < max && context.Class((min == 0 ? ValueClasses.Empty : ValueClasses.Minimum) | (bounded ? ValueClasses.Maximum : 0) | ValueClasses.Typical) is { } forced)
+        var inside = !bounded || max - min >= 2;
+        var offered = (min == 0 ? ValueClasses.Empty : ValueClasses.Minimum) | (bounded ? ValueClasses.Maximum : 0) | (inside ? ValueClasses.Typical : 0);
+        if (min < max && context.Class(offered) is { } forced)
         {
             return forced switch
             {
                 ValueClass.Empty or ValueClass.Minimum => min,
                 ValueClass.Maximum when bounded => max,
+                _ when bounded && inside => context.Source.Int(min + 1, max - 1),
+                _ when !bounded => context.Source.Int(min + 1, (int)Math.Min((long)min + TypicalLengths, int.MaxValue - 1)),
                 _ => null,
             };
         }

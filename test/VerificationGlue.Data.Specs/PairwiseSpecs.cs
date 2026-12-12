@@ -29,6 +29,12 @@ namespace VerificationGlue.Data.Specs.Pairs
         public bool On { get; set; }
     }
 
+    public sealed class Label
+    {
+        [Range(1, 3)] public int Size { get; set; }
+        public string Caption { get; set; } = "";
+    }
+
     public sealed class Switch
     {
         public bool On { get; set; }
@@ -159,13 +165,7 @@ namespace VerificationGlue.Data.Specs.Pairs
                     var value = each.Value;
                     var classes = each.Classes;
                     Assert.Equal(classes["Seats"], ClassOf(value.Seats, 1, 9));
-                    Assert.Equal(classes["Note"], value.Note switch
-                    {
-                        null => ValueClass.Null,
-                        { Length: 1 } when classes["Note"] == ValueClass.Minimum => ValueClass.Minimum,
-                        { Length: 12 } when classes["Note"] == ValueClass.Maximum => ValueClass.Maximum,
-                        _ => ValueClass.Typical,
-                    });
+                    Assert.Equal(classes["Note"], value.Note is null ? ValueClass.Null : ClassOf(value.Note.Length, 1, 12));
                     Assert.Equal(classes["Guest"], value.Guest is null ? ValueClass.Null : ValueClass.Typical);
                     if (value.Guest is { } guest)
                     {
@@ -200,6 +200,30 @@ namespace VerificationGlue.Data.Specs.Pairs
             {
                 using var scope = Generate.Scope(311, profile: profile, culture: "eo");
                 Assert.Equal(keys, Generate.Pairwise<Booking>().Select(each => each.Key));
+            }
+        }
+
+        [VerifyTest]
+        public void A_typical_text_with_no_maximum_is_not_empty_and_its_empty_class_is_empty()
+        {
+            for (var seed = 320; seed < 330; seed++)
+            {
+                using var scope = Generate.Scope(seed);
+                var cases = Generate.Pairwise<Label>();
+
+                Assert.Equal([ValueClass.Typical, ValueClass.Empty], cases.Select(each => each.Classes["Caption"]).Distinct().Order());
+                Assert.All(cases, each =>
+                {
+                    var length = each.Value.Caption.Length;
+                    if (each.Classes["Caption"] == ValueClass.Empty)
+                    {
+                        Assert.Equal(0, length);
+                    }
+                    else
+                    {
+                        Assert.InRange(length, 1, 40);
+                    }
+                });
             }
         }
 
