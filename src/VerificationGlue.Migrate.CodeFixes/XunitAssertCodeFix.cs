@@ -10,8 +10,8 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// <summary>
 /// Fixes VGX0002 by writing an xunit <c>Assert</c> call as the check that the diagnostic names, such as
 /// <c>Assert.Equal(40, total)</c> as <c>total.Should().Be(40)</c> and <c>Assert.Throws&lt;T&gt;(action)</c> as
-/// <c>ThrowsExactly&lt;T&gt;(action)</c>. It adds <c>using VerificationGlue.Fluent;</c> or
-/// <c>using static VerificationGlue.VerifySyntax;</c> when the file needs it.
+/// <c>ThrowsExactly&lt;T&gt;(action)</c>. It adds <c>using VerificationGlue.Fluent;</c>,
+/// <c>using static VerificationGlue.VerifySyntax;</c> or <c>using VerificationGlue.Tests;</c> when the file needs it.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(XunitAssertCodeFix))]
 [Shared]

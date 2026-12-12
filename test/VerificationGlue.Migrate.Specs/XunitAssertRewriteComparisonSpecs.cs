@@ -9,7 +9,7 @@ namespace VerificationGlue.Migrate.Specs;
 /// Runs each xunit <c>Assert</c> call of <see cref="Cases"/> and the check that <c>XunitAssertCodeFix</c>
 /// writes for it. A rewrite must fail wherever the <c>Assert</c> call fails. A case marked stricter must
 /// pass under <c>Assert</c> and fail after the rewrite, and every other case must give the same outcome
-/// under both.
+/// under both. A skip is an outcome of its own.
 /// </summary>
 public class XunitAssertRewriteComparisonSpecs
 {
@@ -151,6 +151,126 @@ public class XunitAssertRewriteComparisonSpecs
         new("", "await Assert.ThrowsAnyAsync<InvalidOperationException>(() => Thrower.FailAtOnce());"),
         new("", "Assert.Equal(5, await Thrower.FiveAsync());"),
         new("", "Assert.Equal(6, await Thrower.FiveAsync());"),
+
+        new("var lines = new List<int> { 1, 2 };", "Assert.Contains(2, lines);"),
+        new("var lines = new List<int> { 1, 2 };", "Assert.Contains(3, lines);"),
+        new("var lines = new List<int> { 1, 2 };", "Assert.DoesNotContain(2, lines);"),
+        new("var lines = new List<int> { 1, 2 };", "Assert.DoesNotContain(3, lines);"),
+        new("List<int> none = null!;", "Assert.Contains(1, none);"),
+        new("int[] none = null!;", "Assert.DoesNotContain(1, none);"),
+        new("double[] ratios = { double.NaN };", "Assert.Contains(double.NaN, ratios);"),
+        new("double[] ratios = { double.NaN };", "Assert.DoesNotContain(double.NaN, ratios);"),
+        new("double[] ratios = { -0.0 };", "Assert.Contains(0.0, ratios);"),
+        new("string?[] names = { \"a\", null }; string? none = null;", "Assert.Contains(none, names);"),
+        new("string?[] names = { \"a\" }; string? none = null;", "Assert.Contains(none, names);"),
+        new("string[] names = { \"a\" };", "Assert.DoesNotContain(\"A\", names);"),
+        new("var lines = new List<Line> { new(\"A-1\", 2) };", "Assert.Contains(new Line(\"A-1\", 2), lines);"),
+        new("Order[] orders = { new PaidOrder(7) };", "Assert.Contains(new Order(7), orders);"),
+        new("var points = new List<Point> { new(1, 2) };", "Assert.DoesNotContain(new Point(1, 2), points);"),
+        new("var holders = new List<Holder> { new(new List<int> { 1 }) };", "Assert.DoesNotContain(new Holder(new List<int> { 1 }), holders);"),
+
+        new("string name = \"e\\u0301x\";", "Assert.StartsWith(\"e\", name, StringComparison.Ordinal);"),
+        new("string name = \"Order\";", "Assert.StartsWith(\"order\", name, StringComparison.Ordinal);"),
+        new("string? none = null;", "Assert.StartsWith(\"a\", none, StringComparison.Ordinal);"),
+        new("string name = \"Order\";", "Assert.StartsWith(null, name, StringComparison.Ordinal);"),
+        new("string name = \"Order\";", "Assert.EndsWith(\"der\", name, StringComparison.Ordinal);"),
+        new("string name = \"Order\\r\\n\";", "Assert.EndsWith(\"\\n\", name, StringComparison.Ordinal);"),
+        new("string? none = null;", "Assert.EndsWith(\"a\", none, StringComparison.Ordinal);"),
+        new("string name = \"Order\";", "Assert.Contains(\"rde\", name, StringComparison.Ordinal);"),
+        new("string name = \"Order\";", "Assert.Contains(\"RDE\", name, StringComparison.Ordinal);"),
+        new("string name = \"a\\u00ADb\";", "Assert.Contains(\"ab\", name, StringComparison.Ordinal);"),
+        new("string name = \"a\\u00ADb\";", "Assert.DoesNotContain(\"ab\", name, StringComparison.Ordinal);"),
+        new("string? none = null;", "Assert.Contains(\"a\", none, StringComparison.Ordinal);"),
+        new("string? none = null;", "Assert.DoesNotContain(\"a\", none, StringComparison.Ordinal);"),
+        new("string name = \"Order\";", "Assert.DoesNotContain(\"rde\", name, StringComparison.Ordinal);"),
+        new("string name = \"Order\";", "Assert.Contains(\"\", name, StringComparison.Ordinal);", Stricter: true),
+        new("string name = \"Order\";", "Assert.DoesNotContain(\"\", name, StringComparison.Ordinal);"),
+        new("string? none = null;", "Assert.DoesNotContain(\"\", none, StringComparison.Ordinal);", Stricter: true),
+
+        new("var stock = new Dictionary<string, int> { [\"a\"] = 1 };", "Assert.Contains(\"a\", stock);"),
+        new("var stock = new Dictionary<string, int> { [\"a\"] = 1 };", "Assert.Contains(\"b\", stock);"),
+        new("var stock = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase) { [\"a\"] = 1 };", "Assert.Contains(\"A\", stock);"),
+        new("var stock = new Dictionary<string, int>(); string none = null!;", "Assert.Contains(none, stock);"),
+        new("IDictionary<int, string> stock = new SortedDictionary<int, string> { [1] = \"a\" };", "Assert.Contains(1, stock);"),
+        new("IDictionary<int, string> stock = new SortedDictionary<int, string> { [1] = \"a\" };", "Assert.Contains(2, stock);"),
+
+        new("var lines = new List<int>();", "Assert.Empty(lines);"),
+        new("var lines = new List<int>();", "Assert.NotEmpty(lines);"),
+        new("int[] lines = { 1 };", "Assert.Empty(lines);"),
+        new("int[] lines = { 1 };", "Assert.NotEmpty(lines);"),
+        new("List<int> none = null!;", "Assert.Empty(none);"),
+        new("List<int> none = null!;", "Assert.NotEmpty(none);"),
+        new("string name = \"\";", "Assert.Empty(name);"),
+        new("string name = \"\";", "Assert.NotEmpty(name);"),
+        new("string name = \" \";", "Assert.Empty(name);"),
+        new("string name = \" \";", "Assert.NotEmpty(name);"),
+        new("string none = null!;", "Assert.Empty(none);"),
+        new("string none = null!;", "Assert.NotEmpty(none);"),
+        new("var stock = new Dictionary<string, int>();", "Assert.Empty(stock);"),
+        new("var lines = new HashSet<int> { 1 };", "Assert.NotEmpty(lines);"),
+        new("IEnumerable<int> lines = Enumerable.Empty<int>();", "Assert.NotEmpty(lines);"),
+
+        new("var lines = new List<int> { 7 };", "if (Assert.Single(lines) != 7) throw new InvalidOperationException();"),
+        new("var lines = new List<int>();", "Assert.Single(lines);"),
+        new("var lines = new List<int> { 1, 2 };", "Assert.Single(lines);"),
+        new("List<int> none = null!;", "Assert.Single(none);"),
+        new("IEnumerable<int> lines = Enumerable.Range(1, 3);", "if (Assert.Single(lines, line => line % 2 == 0) != 2) throw new InvalidOperationException();"),
+        new("IEnumerable<int> lines = Enumerable.Range(1, 3);", "Assert.Single(lines, line => line > 1);"),
+        new("IEnumerable<int> lines = Enumerable.Range(1, 3);", "Assert.Single(lines, line => line > 5);"),
+
+        new("var total = 40;", "Assert.InRange(total, 1, 100);"),
+        new("var total = 40;", "Assert.InRange(total, 40, 40);"),
+        new("var total = 40;", "Assert.InRange(total, 41, 100);"),
+        new("var total = 40;", "Assert.InRange(total, 1, 39);"),
+        new("var total = 40;", "Assert.InRange(total, 100, 1);"),
+        new("double ratio = double.NaN;", "Assert.InRange(ratio, 0.0, 1.0);"),
+        new("double ratio = 0.5;", "Assert.InRange(ratio, double.NaN, 1.0);", Stricter: true),
+        new("double ratio = 0.5;", "Assert.InRange(ratio, 0.0, double.NaN);"),
+        new("double ratio = -0.0;", "Assert.InRange(ratio, 0.0, 1.0);"),
+        new("float ratio = float.PositiveInfinity;", "Assert.InRange(ratio, 0f, float.MaxValue);"),
+        new("decimal price = 1.0m;", "Assert.InRange(price, 1.00m, 1.00m);"),
+        new("var letter = 'b';", "Assert.InRange(letter, 'a', 'c');"),
+        new("var letter = 'b';", "Assert.InRange(letter, 'c', 'd');"),
+        new("var placed = new DateTime(2026, 1, 1);", "Assert.InRange(placed, new DateTime(2026, 1, 2), DateTime.MaxValue);"),
+        new("var placed = new DateTime(2026, 1, 1);", "Assert.InRange(placed, DateTime.MinValue, new DateTime(2026, 1, 1));"),
+        new("var placed = new DateTimeOffset(2026, 1, 1, 1, 0, 0, TimeSpan.FromHours(1));", "Assert.InRange(placed, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));"),
+        new("var wait = TimeSpan.FromSeconds(2);", "Assert.InRange(wait, TimeSpan.Zero, TimeSpan.FromSeconds(1));"),
+
+        new("var lines = new List<int> { 1, 2 };", "Assert.Equal(new List<int> { 1, 2 }, lines);"),
+        new("var lines = new List<int> { 1, 2 };", "Assert.Equal(new List<int> { 2, 1 }, lines);"),
+        new("var lines = new List<int> { 1, 2 };", "Assert.Equal(new List<int> { 1 }, lines);"),
+        new("int[] lines = { 1, 2 };", "Assert.Equal(new[] { 1, 2 }, lines);"),
+        new("int[] lines = { 1, 2 };", "Assert.Equal(new[] { 1, 2, 3 }, lines);"),
+        new("int[] lines = { };", "Assert.Equal(new int[0], lines);"),
+        new("double[] ratios = { double.NaN, -0.0 };", "Assert.Equal(new[] { double.NaN, 0.0 }, ratios);"),
+        new("string?[] names = { \"a\", null };", "Assert.Equal(new string?[] { \"a\", null }, names);"),
+        new("var names = new List<string> { \"a\" };", "Assert.Equal(new[] { \"A\" }, names);"),
+        new("var names = new List<string> { \"a\" };", "Assert.Equal(new[] { \"a\" }, names);"),
+        new("List<int> none = null!;", "Assert.Equal(new List<int>(), none);"),
+        new("List<int> none = null!; List<int> expected = null!;", "Assert.Equal(expected, none);", Stricter: true),
+        new("var lines = new List<Line> { new(\"A-1\", 2) };", "Assert.Equal(new List<Line> { new(\"A-1\", 2) }, lines);"),
+        new("Order[] orders = { new PaidOrder(7) };", "Assert.Equal(new Order[] { new Order(7) }, orders);"),
+        new("var points = new List<Point> { new(1, 2) };", "Assert.Equal(new List<Point> { new(1, 2) }, points);"),
+        new("var holders = new List<Holder> { new(new List<int> { 1 }) };", "Assert.Equal(new List<Holder> { new(new List<int> { 1 }) }, holders);"),
+        new("var days = new List<DayOfWeek> { DayOfWeek.Monday };", "Assert.Equal(new[] { DayOfWeek.Monday }, days);"),
+
+        new("double tax = 4.004;", "Assert.Equal(4.0, tax, 0.01);"),
+        new("double tax = 4.004;", "Assert.Equal(4.0, tax, 0.001);"),
+        new("double tax = 3.996;", "Assert.Equal(4.0, tax, 0.01);"),
+        new("double tax = double.NaN;", "Assert.Equal(4.0, tax, 0.01);"),
+        new("double tax = double.PositiveInfinity;", "Assert.Equal(4.0, tax, 0.01);"),
+        new("double tax = double.PositiveInfinity;", "Assert.Equal(4.0, tax, double.PositiveInfinity);"),
+        new("double tax = 4;", "Assert.Equal(4.0, tax, -1.0);"),
+        new("double tax = 4;", "Assert.Equal(4.0, tax, double.NaN);"),
+        new("double tax = 4;", "Assert.Equal(4, tax, 0.0);"),
+        new("double tax = -0.0;", "Assert.Equal(0.0, tax, 0.0);"),
+
+        new("", "Assert.Skip(\"Gift cards are not supported yet.\");"),
+        new("var windows = true;", "Assert.SkipWhen(windows, \"Windows writes CRLF line endings.\");"),
+        new("var windows = false;", "Assert.SkipWhen(windows, \"Windows writes CRLF line endings.\");"),
+        new("var ready = false;", "Assert.SkipUnless(ready, $\"ready is {ready}\");"),
+        new("var ready = true;", "Assert.SkipUnless(ready, $\"ready is {ready}\");"),
+        new("string reason = null!;", "Assert.Skip(reason);"),
     ];
 
     private static readonly Lazy<Task<Runs>> Compiled = new(Compile);
@@ -193,6 +313,11 @@ public class XunitAssertRewriteComparisonSpecs
         {
             await run;
             return "passes";
+        }
+        catch (Exception exception) when (exception.GetType().Name == "SkipException")
+        {
+            // xunit's Assert.Skip and VerificationGlue.Tests' Skip each throw a SkipException of their own.
+            return "skips";
         }
         catch (Exception)
         {
