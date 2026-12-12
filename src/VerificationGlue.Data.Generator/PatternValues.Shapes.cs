@@ -189,14 +189,14 @@ internal static partial class PatternValues
             "Money_Currency", "English");
         Add(
             "Money_Decimal",
-            $"public static decimal Money_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, CurrencyDigits(context, min, max, scale));",
+            $"public static decimal Money_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Amount(context, min, max, CurrencyDigits(context, min, max, scale));",
             "CurrencyDigits");
         Add(
             "Money_Double",
             "public static double Money_Double(GenerateContext context, double min, double max, int scale)\n" +
             "{\n" +
             "    var digits = CurrencyDigits(context, (decimal)min, (decimal)max, scale);\n" +
-            $"    return global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Double(context, min, max), digits), min, max);\n" +
+            $"    return global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Amount(context, min, max), digits), min, max);\n" +
             "}",
             "CurrencyDigits");
 

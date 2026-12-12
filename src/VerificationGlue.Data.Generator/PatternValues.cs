@@ -296,10 +296,12 @@ internal static partial class PatternValues
                 return Multiple(plain, (r.Item1, r.Item2), divisor);
             }
 
+            // Money leans to small amounts, so its draw is its own.
             var scale = Math.Min(r.Item3, plain == "Decimal" ? 28 : 15).ToString(CultureInfo.InvariantCulture);
+            var real = pattern == "money" ? "Amount_" : "Real_";
             return plain == "Decimal"
-                ? ("Real_Decimal", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {scale}")
-                : ("Real_" + plain, $", {Real(r.Item1)}, {Real(r.Item2)}, {scale}");
+                ? (real + "Decimal", $", {Decimal(r.Item1)}, {Decimal(r.Item2)}, {scale}")
+                : (real + plain, $", {Real(r.Item1)}, {Real(r.Item2)}, {scale}");
         }
 
         return null;
@@ -326,7 +328,7 @@ internal static partial class PatternValues
                 : null;
         }
 
-        return s_reals.Contains(plain) && own.Target == "Real_" + plain ? ("AtLeast_" + plain, own.Arguments) : null;
+        return s_reals.Contains(plain) && (own.Target == "Real_" + plain || own.Target == "Amount_" + plain) ? ("AtLeast_" + plain, own.Arguments) : null;
     }
 
     /// <summary>
@@ -686,6 +688,9 @@ internal static partial class PatternValues
         Add("Real_Decimal", $"public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);");
         Add("Real_Double", $"public static double Real_Double(GenerateContext context, double min, double max, int scale) => global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Double(context, min, max), scale), min, max);");
         Add("Real_Single", $"public static float Real_Single(GenerateContext context, double min, double max, int scale) => (float)global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Double(context, min, max), scale), min, max);");
+        Add("Amount_Decimal", $"public static decimal Amount_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Amount(context, min, max, scale);");
+        Add("Amount_Double", $"public static double Amount_Double(GenerateContext context, double min, double max, int scale) => global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Amount(context, min, max), scale), min, max);");
+        Add("Amount_Single", $"public static float Amount_Single(GenerateContext context, double min, double max, int scale) => (float)global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Amount(context, min, max), scale), min, max);");
         Add("NumberText", $"public static string NumberText(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max).ToString({Invariant});");
         Add("DecimalText", $"public static string DecimalText(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale).ToString({Invariant});");
 

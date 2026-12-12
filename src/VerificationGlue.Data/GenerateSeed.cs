@@ -17,6 +17,7 @@ public static class GenerateSeed
     private const byte ParameterLevel = 1;
     private const byte ValueLevel = 2;
     private const byte CaseLevel = 3;
+    private const byte InputLevel = 4;
 
     /// <summary>
     /// The seed of a test: the hash of the run's seed and the test's ID. A test gets the same seed alone, filtered,
@@ -69,6 +70,20 @@ public static class GenerateSeed
         hash = Utf8(hash, typeKey);
         hash = Byte(hash, 0);
         hash = Utf8(hash, caseKey);
+        return unchecked((long)hash);
+    }
+
+    /// <summary>
+    /// The seed of the stream of <see cref="Generate.From(string)"/> or, with <paramref name="typeKey"/>, of
+    /// <see cref="Generate.From{T}(string, string, int)"/>: a hash of the input alone, with no seed above it, so one input
+    /// gives one value in every run.
+    /// </summary>
+    internal static long ForInput(string input, string typeKey = "")
+    {
+        var hash = Byte(FnvOffsetBasis, InputLevel);
+        hash = Utf8(hash, typeKey);
+        hash = Byte(hash, 0);
+        hash = Utf8(hash, input);
         return unchecked((long)hash);
     }
 

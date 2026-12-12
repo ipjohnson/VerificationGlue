@@ -44,4 +44,4 @@ instance.Initial = c10.HasOverride ? c10.Override<string>() : Values.Text(c10, s
 instance.Description = c11.HasOverride ? c11.Override<string>() : Values.Text(c11, static t1 => Values.Sentences(t1, 1, 3, 1, 20), 1, 20);
 instance.Nickname = c12.HasOverride ? c12.Override<string?>() : Values.IsNull(c12) ? default(string?) : Values.Person_Username(c12);
 instance.Name = c13.HasOverride ? c13.Override<string>() : Values.Person_FullName(c13);
-instance.Prices = c14.HasOverride ? c14.Override<global::System.Collections.Generic.Dictionary<string, decimal>>() : Values.Dictionary<string, decimal>(c14, Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, 0, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647), static e1 => Values.Real_Decimal(e1, 1m, 1000m, 2));
+instance.Prices = c14.HasOverride ? c14.Override<global::System.Collections.Generic.Dictionary<string, decimal>>() : Values.Dictionary<string, decimal>(c14, Member_Prices_Pair, Member_Prices_Key, Member_Prices_Value, 1, 5, 0, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647), static e1 => Values.Amount_Decimal(e1, 1m, 1000m, 2));

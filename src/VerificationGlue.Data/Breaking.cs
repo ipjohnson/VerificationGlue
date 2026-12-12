@@ -6,7 +6,8 @@ namespace VerificationGlue.Data;
 
 /// <summary>
 /// Picks the one rule that a <see cref="Validity.Invalid"/> value breaks. The rules that the call may break are fixed
-/// before the value begins, and the value's first draw picks one, so a replay of its choice sequence breaks the same rule.
+/// before the value begins, and the value's first draw after the features that swarm testing turns off picks one, so a
+/// replay of its choice sequence breaks the same rule.
 /// </summary>
 internal static class Breaking
 {
@@ -75,12 +76,18 @@ internal static class Breaking
     }
 
     /// <summary>
-    /// Picks one of <paramref name="candidates"/> with the first draw of <paramref name="root"/>'s source, when there is
-    /// more than one, and puts its entry in <paramref name="table"/>, with the members beside it that the rule reads.
+    /// Picks one of <paramref name="candidates"/> with the first draw of the plan from <paramref name="root"/>'s source,
+    /// when there is more than one, and puts its entry in <paramref name="table"/>, with the members beside it that the rule reads.
     /// </summary>
     public static void Break(GenerateContext root, List<(GenerateRule Rule, Override Entry)> candidates, OverrideTable table)
     {
         var (rule, entry) = candidates.Count == 1 ? candidates[0] : candidates[root.Source.Int(0, candidates.Count - 1)];
+        if (rule.IsInferred)
+        {
+            // An inferred rule is broken past another member's value, and no value is past an edge of the type.
+            root.TurnOff(GenerateFeatures.Edges);
+        }
+
         foreach (var keep in rule.Keeps())
         {
             if (table.Find(keep) is null)

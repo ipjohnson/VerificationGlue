@@ -333,7 +333,7 @@ internal sealed class TypeShapes
     {
         var currency = Single(i => Pattern(i) == "currency" && Plain(i) == "String");
         var amounts = Enumerable.Range(0, Count)
-            .Where(i => IsPlain(i) && Pattern(i) == "money" && _members[i].Value.Target is "Real_Decimal" or "Real_Double")
+            .Where(i => IsPlain(i) && Pattern(i) == "money" && _members[i].Value.Target is "Amount_Decimal" or "Amount_Double")
             .ToList();
         if (currency < 0 || amounts.Count == 0)
         {

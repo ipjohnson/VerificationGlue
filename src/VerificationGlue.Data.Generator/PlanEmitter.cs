@@ -242,6 +242,11 @@ internal sealed class PlanEmitter
     {
         _text.Append("    file sealed class ").Append(type.ClassName).Append(" : GeneratePlan<").Append(type.Key).Append(">\n    {\n")
             .Append("        public static readonly ").Append(type.ClassName).Append(" Instance = new();\n");
+        if (type.HasKey)
+        {
+            _text.Append("        public override bool HasKey => true;\n");
+        }
+
         if (type.Generator is { } generator)
         {
             _text.Append("        private static readonly ").Append(generator.TypeName).Append(" Generator = ").Append(generator.Create).Append(";\n");

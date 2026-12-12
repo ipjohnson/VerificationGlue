@@ -35,7 +35,7 @@ instance.Plain = c4.HasOverride ? c4.Override<global::Shop.Plain>() : Values.Enu
 // Member  Pattern  Reason
 // Total   money    token "total"
 file sealed class Shop_Receipt_Plan : GeneratePlan<global::Shop.Receipt>
-instance.Total = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
+instance.Total = c0.HasOverride ? c0.Override<decimal>() : Values.Amount_Decimal(c0, 1m, 1000m, 2);
 file sealed class Shop_Shape_Plan : GeneratePlan<global::Shop.Shape>
 
 // Member  Pattern  Reason

@@ -24,7 +24,7 @@ static VerificationGlue.Data.Generate.CurrentSeed.get -> long
 static VerificationGlue.Data.Generate.Many<T>(int count, string! file = "", int line = 0) -> System.Collections.Generic.List<T>!
 static VerificationGlue.Data.Generate.Parameter<T>(string! key, string! name, VerificationGlue.Data.GenerateAttribute? attribute = null) -> T
 static VerificationGlue.Data.Generate.Populate<T>(T! instance, string! file = "", int line = 0) -> void
-static VerificationGlue.Data.Generate.Scope(long seed, string? profile = null, string? culture = null, System.TimeProvider? time = null) -> VerificationGlue.Data.GenerateScope!
+static VerificationGlue.Data.Generate.Scope(long seed, string? profile = null, string? culture = null, System.TimeProvider? time = null, int? size = null) -> VerificationGlue.Data.GenerateScope!
 static VerificationGlue.Data.GenerateReports.Listener.get -> VerificationGlue.Data.IGenerateListener?
 static VerificationGlue.Data.GenerateReports.Listener.set -> void
 static VerificationGlue.Data.GenerateSeed.ForParameter(long testSeed, string! name) -> long
@@ -410,3 +410,19 @@ VerificationGlue.Data.ProfileValues
 VerificationGlue.Data.Profiles
 virtual VerificationGlue.Data.EnglishData.RealisticEmailDomains.get -> VerificationGlue.Data.Dataset!
 virtual VerificationGlue.Data.EnglishData.RealisticPhoneFormats.get -> VerificationGlue.Data.Dataset!
+static VerificationGlue.Data.Generate.From(string! input) -> string!
+static VerificationGlue.Data.Generate.From<T>(string! input, string! file = "", int line = 0) -> T
+VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateFeatures.Edges = 4 -> VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateFeatures.Items = 2 -> VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateFeatures.Negatives = 8 -> VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateFeatures.None = 0 -> VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateFeatures.NonAscii = 16 -> VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateFeatures.Nulls = 1 -> VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateContext.FeaturesOff.get -> VerificationGlue.Data.GenerateFeatures
+VerificationGlue.Data.GenerateContext.Size.get -> int
+VerificationGlue.Data.GenerateScope.Size.get -> int
+const VerificationGlue.Data.GenerateScope.MaxSize = 100 -> int
+static VerificationGlue.Data.ProfileValues.Amount(VerificationGlue.Data.GenerateContext! context, decimal min, decimal max, int scale) -> decimal
+static VerificationGlue.Data.ProfileValues.Amount(VerificationGlue.Data.GenerateContext! context, double min, double max) -> double
+virtual VerificationGlue.Data.GeneratePlan<T>.HasKey.get -> bool

@@ -55,8 +55,17 @@ public class GenerateSpecs
             [Expected("VerificationGlue.Data.Specs.Made", 0), Expected("VerificationGlue.Data.Specs.Made", 1)],
             made.Select(value => value.Number).ToArray());
 
-        static long Expected(string key, int index) =>
-            new GenerateSource(GenerateSeed.ForValue(Seed, key, index)).Long(long.MinValue, long.MaxValue);
+        // The first draw of a value says whether swarm testing turns features off, and a 3 draws the set of them.
+        static long Expected(string key, int index)
+        {
+            var source = new GenerateSource(GenerateSeed.ForValue(Seed, key, index));
+            if (source.Int(0, 3) == 3)
+            {
+                source.Int(1, 31);
+            }
+
+            return source.Long(long.MinValue, long.MaxValue);
+        }
     }
 
     [VerifyTest]

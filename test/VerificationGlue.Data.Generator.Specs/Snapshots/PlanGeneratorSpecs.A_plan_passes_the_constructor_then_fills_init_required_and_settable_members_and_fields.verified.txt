@@ -79,6 +79,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
     {
         public static readonly Shop_Order_Plan Instance = new();
+        public override bool HasKey => true;
 
         private static readonly GenerateMember Parameter_customer = new("customer", typeof(global::Shop.Customer), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Order), pattern: "plan", reason: "type Shop.Customer");
         private static readonly GenerateMember Parameter_number = new("number", typeof(int), GenerateMemberKind.ConstructorParameter, typeof(global::Shop.Order), pattern: "number", reason: "token \"number\"");
@@ -113,7 +114,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Order instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Total, instance);
-            instance.Total = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
+            instance.Total = c0.HasOverride ? c0.Override<decimal>() : Values.Amount_Decimal(c0, 1m, 1000m, 2);
             var c1 = context.ForMember(Member_Shipped, instance);
             instance.Shipped = c1.HasOverride ? c1.Override<global::System.DateTime?>() : Values.IsNull(c1) ? default(global::System.DateTime?) : Values.DateTime(c1);
             var c2 = context.ForMember(Member_Note, instance);
@@ -126,6 +127,8 @@ namespace VerificationGlue.Data.Generated
     file static class Values
     {
         public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
+
+        public static decimal Amount_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Amount(context, min, max, scale);
 
         private static string AtLength(GenerateContext context, string text, int length)
         {
@@ -196,8 +199,6 @@ namespace VerificationGlue.Data.Generated
             var names = Person(context);
             return names[0] + " " + names[1];
         }
-
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
 
         public static string Reference(GenerateContext context) => new Template("??-######").Fill(context.Source);
 

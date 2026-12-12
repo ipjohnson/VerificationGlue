@@ -380,6 +380,7 @@ internal enum PlanKind
 /// <param name="Rules">The rules of the members of an object plan: the declared rules in the order of the members, then the rules that guessing inferred.</param>
 /// <param name="Unread">The rules of the type's validators and EF Core mappings that the generator does not read or cannot keep, each with the reason in its text. <c>Validity.Invalid</c> never breaks them.</param>
 /// <param name="PatternGaps">The regular expressions of the members of an object plan that the generator cannot draw.</param>
+/// <param name="HasKey">True when the type has a key: a declared key, or by the convention of EF Core a member named <c>Id</c> or the type's name and <c>Id</c>.</param>
 /// <param name="DrawsAgain">True when the plan makes the value again while its constructor or a setter throws <c>ArgumentException</c>: a type outside the compilation, or one with a guard clause the generator does not read.</param>
 /// <param name="Generator">The generator of an attribute on the type, which the plan calls for each value. The rest of the plan is what it would make without it.</param>
 internal sealed record PlanType(
@@ -397,7 +398,8 @@ internal sealed record PlanType(
     EquatableArray<PlanRule> Unread = default,
     EquatableArray<PatternGap> PatternGaps = default,
     bool DrawsAgain = false,
-    GeneratorUse? Generator = null)
+    GeneratorUse? Generator = null,
+    bool HasKey = false)
 {
     /// <summary>
     /// The plan of a type whose generator makes every value, with nothing for <c>Default&lt;T&gt;()</c> to give,

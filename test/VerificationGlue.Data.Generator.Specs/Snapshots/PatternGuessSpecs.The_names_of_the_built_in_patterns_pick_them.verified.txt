@@ -375,9 +375,9 @@ namespace VerificationGlue.Data.Generated
             var c2 = context.ForMember(Member_Category, instance);
             instance.Category = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.Category(t1), 0, 2147483647);
             var c3 = context.ForMember(Member_Price, instance);
-            instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, 1m, 1000m, 2);
+            instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Amount_Decimal(c3, 1m, 1000m, 2);
             var c4 = context.ForMember(Member_Cost, instance);
-            instance.Cost = c4.HasOverride ? c4.Override<decimal>() : Values.Real_Decimal(c4, 1m, 1000m, 2);
+            instance.Cost = c4.HasOverride ? c4.Override<decimal>() : Values.Amount_Decimal(c4, 1m, 1000m, 2);
             var c5 = context.ForMember(Member_Quantity, instance);
             instance.Quantity = c5.HasOverride ? c5.Override<int>() : Values.Int_Int32(c5, 1, 20);
             var c6 = context.ForMember(Member_Count, instance);
@@ -422,6 +422,8 @@ namespace VerificationGlue.Data.Generated
         }
 
         public static global::System.DateTime After_DateTime(GenerateContext context, global::System.DateTime start) => Later(context, start);
+
+        public static decimal Amount_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Amount(context, min, max, scale);
 
         private static string AtLength(GenerateContext context, string text, int length)
         {
@@ -620,8 +622,6 @@ namespace VerificationGlue.Data.Generated
         public static string PostalCode(GenerateContext context) => English(context).PostalCode(context.Source);
 
         public static string ProductName(GenerateContext context) => English(context).ProductName(context.Source);
-
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
 
         public static string Sentences(GenerateContext context, int minSentences, int maxSentences, int minLength = 1, int maxLength = int.MaxValue)
         {

@@ -97,9 +97,13 @@ public static class Generate
     }
 
     /// <summary>
-    /// <paramref name="count"/> values of <typeparamref name="T"/> from its plan. They are the values that as many
-    /// calls of <see cref="A{T}(Validity, string, int)"/> would give, so each is the shared value of a
-    /// <c>[Generate(Shared = true)]</c> parameter of <typeparamref name="T"/> when the scope has one.
+    /// <paramref name="count"/> values of <typeparamref name="T"/> from its plan. Each draws from the stream that a call
+    /// of <see cref="A{T}(Validity, string, int)"/> would use, so each is the shared value of a
+    /// <c>[Generate(Shared = true)]</c> parameter of <typeparamref name="T"/> when the scope has one. The values share
+    /// their parents: a member of a value whose type is a class with a key and is not <typeparamref name="T"/>, such as
+    /// <c>Order.Customer</c>, is a new value or the value of the same member of a value made before in the call, with a
+    /// draw for which. With <c>k</c> such values before it, a new one is one draw in <c>k + 1</c>, so ten orders share a
+    /// few customers. <see cref="GeneratePlan{T}.HasKey"/> says which types have a key.
     /// </summary>
     /// <param name="count">How many values to make.</param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
@@ -113,12 +117,87 @@ public static class Generate
         var call = $"Generate.Many<{TypeNames.CSharp(typeof(T))}>({count.ToString(CultureInfo.InvariantCulture)})";
         var plan = PlanFor<T>(call, file, line);
         var values = new List<T>(count);
+        var parents = new ParentPool();
         for (var i = 0; i < count; i++)
         {
-            values.Add(Current.TryShared<T>(out var shared) ? shared : plan.Create(Start(call, file, line, plan, instance: null)));
+            values.Add(Current.TryShared<T>(out var shared) ? shared : plan.Create(Start(call, file, line, plan, instance: null, parents: parents)));
         }
 
         return values;
+    }
+
+    /// <summary>
+    /// A fake value for <paramref name="input"/>, the same for the same input in every run, scope and process. An input
+    /// that has the form of an email gives an email under a reserved domain, such as <c>jane.smith@example.com</c>, with
+    /// a name of the data language of the current scope. Any other input keeps its form: each letter becomes a letter
+    /// of the same case, each digit a digit, and every other character stays, so <c>(212) 555-7123</c> gives a number
+    /// of the same form. Use it to replace real values in captured data, such as a snapshot, that must not hold them.
+    /// </summary>
+    /// <param name="input">The real value.</param>
+    /// <example><c>var email = Generate.From("someone@contoso.com");</c></example>
+    public static string From(string input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var source = new GenerateSource(GenerateSeed.ForInput(input));
+        var at = input.IndexOf('@', StringComparison.Ordinal);
+        if (at > 0 && at < input.Length - 1 && input.IndexOf('@', at + 1) < 0 && !input.Contains(' ', StringComparison.Ordinal))
+        {
+            var data = Locales.For(Current.Culture);
+            var first = data.FirstNames.Pick(source);
+            return data.Email(source, first, data.LastNames.Pick(source));
+        }
+
+        var text = input.ToCharArray();
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            text[i] = c switch
+            {
+                >= 'a' and <= 'z' => (char)('a' + source.Int(0, 25)),
+                >= 'A' and <= 'Z' => (char)('A' + source.Int(0, 25)),
+                >= '0' and <= '9' => (char)('0' + source.Int(0, 9)),
+                _ when char.IsLetter(c) => char.IsUpper(c) ? (char)('A' + source.Int(0, 25)) : (char)('a' + source.Int(0, 25)),
+                _ => c,
+            };
+        }
+
+        return new string(text);
+    }
+
+    /// <summary>
+    /// A value of <typeparamref name="T"/> from its plan, the same for the same <paramref name="input"/> in every run,
+    /// scope and process: its stream's seed is a hash of the input and the type, not of the scope's seed. It is made in
+    /// a scope of its own, under <see cref="Profiles.Typical"/> at <see cref="GenerateScope.MaxSize"/>, with the data
+    /// language and the clock of the current scope. So a key or a unique member does not draw again for a value of the
+    /// current scope, the value is never a <c>[Generate(Shared = true)]</c> value, and the current scope keeps nothing
+    /// of it. Use it to replace a real record in captured data with a fake one that stays the same each time the data
+    /// is captured.
+    /// </summary>
+    /// <param name="input">The real value that keys the fake one, such as a real customer's ID.</param>
+    /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
+    /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
+    /// <example><c>var customer = Generate.From&lt;Customer&gt;(real.Id.ToString());</c></example>
+    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan.</exception>
+    public static T From<T>(string input, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        var call = $"Generate.From<{TypeNames.CSharp(typeof(T))}>(input)";
+        var plan = PlanFor<T>(call, file, line);
+        var seed = GenerateSeed.ForInput(input, TypeOf<T>.Key);
+        var current = Current;
+        var scope = new GenerateScope(seed, s_current.Value, current.Culture, Profiles.Typical, current.Time, GenerateScope.MaxSize);
+        s_current.Value = scope;
+        try
+        {
+            var listener = GenerateReports.Listener;
+            var context = GenerateContext.Start(new GenerateSource(seed), TypeOf<T>.Root, instance: null, scope, log: Log(listener, scope));
+            listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, made => plan.Create(made), instance: null));
+            return plan.Create(context);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
     }
 
     /// <summary>
@@ -218,9 +297,15 @@ public static class Generate
     /// once, when it begins, into <see cref="GenerateContext.Reference"/>. Null keeps the clock of the scope open
     /// before this one, or <see cref="Dates.Reference"/>. The machine's clock is never read.
     /// </param>
+    /// <param name="size">
+    /// The size of the values, from 0 to <see cref="GenerateScope.MaxSize"/>, which <see cref="GenerateScope.Size"/>
+    /// gives. A search grows it over its cases, so early cases are small. Null keeps the size of the scope open before
+    /// this one, or <see cref="GenerateScope.MaxSize"/>.
+    /// </param>
     /// <example><c>using var scope = Generate.Scope(81723, culture: "fr");</c></example>
     /// <exception cref="ArgumentException"><paramref name="profile"/> is not one of <see cref="Profiles.All"/>, or <paramref name="culture"/> is empty or white space.</exception>
-    public static GenerateScope Scope(long seed, string? profile = null, string? culture = null, TimeProvider? time = null)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="size"/> is not from 0 to <see cref="GenerateScope.MaxSize"/>.</exception>
+    public static GenerateScope Scope(long seed, string? profile = null, string? culture = null, TimeProvider? time = null, int? size = null)
     {
         if (profile is not null)
         {
@@ -232,7 +317,13 @@ public static class Generate
             ArgumentException.ThrowIfNullOrWhiteSpace(culture);
         }
 
-        var scope = new GenerateScope(seed, s_current.Value, culture, profile, time);
+        if (size is { } sized)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(sized, nameof(size));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(sized, GenerateScope.MaxSize, nameof(size));
+        }
+
+        var scope = new GenerateScope(seed, s_current.Value, culture, profile, time, size);
         s_current.Value = scope;
         return scope;
     }
@@ -332,12 +423,12 @@ public static class Generate
     /// The root context of the next value of <typeparamref name="T"/>. A listener of the flow receives the value with
     /// what a replay needs: the plan for a value the plan makes, or the instance that <see cref="Populate{T}"/> fills.
     /// </summary>
-    private static GenerateContext Start<T>(string call, string file, int line, GeneratePlan<T> plan, object? instance, OverrideTable? overrides = null, Func<GenerateContext, T>? make = null)
+    private static GenerateContext Start<T>(string call, string file, int line, GeneratePlan<T> plan, object? instance, OverrideTable? overrides = null, Func<GenerateContext, T>? make = null, ParentPool? parents = null)
     {
         var scope = Current;
         var (source, seed) = scope.NextSource(TypeOf<T>.Key);
         var listener = GenerateReports.Listener;
-        var context = GenerateContext.Start(source, TypeOf<T>.Root, instance, scope, overrides, log: Log(listener, scope));
+        var context = GenerateContext.Start(source, TypeOf<T>.Root, instance, scope, overrides, log: Log(listener, scope), parents: parents);
         make ??= plan.Create;
         listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, instance is null ? made => make(made) : null, instance));
         return context;
@@ -345,7 +436,7 @@ public static class Generate
 
     /// <summary>
     /// A value of <paramref name="plan"/> that breaks one of its rules. The rules that the call may break are fixed
-    /// first, and the value's first draw picks one, so a replay of the value breaks the same rule.
+    /// first, and the value's first draw after the swarm draws picks one, so a replay of the value breaks the same rule.
     /// </summary>
     private static T Invalid<T>(string call, string file, int line, GeneratePlan<T> plan, OverrideTable table)
     {

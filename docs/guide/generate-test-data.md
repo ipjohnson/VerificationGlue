@@ -181,6 +181,18 @@ public void A_merged_order_keeps_every_line_at_the_edges(
 
 `Profile` on `[Generate]` chooses the profile of one value. `Generate.Scope(seed, profile: Profiles.Hostile)` chooses it for every value of the scope, and `[assembly: GenerateProfile(Profiles.Boundary)]` for every value of the test project. A name that is not a profile is [VGD0018](../diagnostics/VGD0018.md). With `Validity.Invalid`, `boundary` breaks the chosen rule one step past its edge, such as a length of 13 for `[StringLength(12)]`.
 
+## How typical values are chosen
+
+A typical value is not spread evenly. Each number and each count takes the lowest or the highest value of its range about one time in sixteen each, because bugs gather at the edges. One value in four turns off a set of features: it has no nulls, the fewest items in each collection, no edges, no negative numbers, or only ASCII in hostile text. A generator reads the set from `context.FeaturesOff`. A price, a total or another amount of money leans to small amounts, and names follow their real frequencies.
+
+`Generate.Many<Order>(10)` shares a few customers between the orders, when `Customer` has a key such as an `Id` property. A member of a type without a key, such as an address, stays each order's own.
+
+`Generate.Scope(seed, size: 0)` gives each collection its fewest items, and `size: 100`, the default, the plan's full range. A search for failures grows the size over its cases, so its first cases are small.
+
+`Generate.From(input)` gives the same fake value for the same input in every run. An email gives an email at a reserved domain, and any other string keeps its form, so `Generate.From("(212) 555-7123")` gives another number in the same form. Use it to replace real values in captured data, such as a snapshot. `Generate.From<Customer>(realId)` gives the same customer for the same input.
+
+Each of these choices is a draw from the value's stream, so `--vg-seed` and `[Seed]` give the same values again.
+
 ## Data in another language
 
 The data is English unless the test sets a culture that a language pack covers. `VerificationGlue.Data.Locale.De` is the German pack. Reference it next to VerificationGlue.Tests:
@@ -262,19 +274,19 @@ Run with `--vg-seed 81723`, it fails with this record:
 <!-- record: A_refund_restores_the_total_of_any_items -->
 ```text
 FAILED  A_refund_restores_the_total_of_any_items
-  check     order.Total.Should().Be(142)
+  check     order.Total.Should().Be(155)
   at        samples/FailureRecords/Orders.Tests/OrderDataTests.cs:32
-  actual    order.Total = 127.8
-  expected  142
+  actual    order.Total = 139.5
+  expected  155
   because   a refund restores the total
-  detail    14.2 less than expected
+  detail    15.5 less than expected
   params    orders = OrderService (under test)    project samples/FailureRecords/Orders
             clock = mock of IClock
-            item (generated) = { "Sku": "DE-60365", "Price": 84 }
+            item (generated) = { "Sku": "SP-03658", "Price": 84 }
   generated Generate.A<Orders.Tests.Item>() at OrderDataTests.cs:24 =
               {
-                "Sku": "PL-12954",
-                "Price": 58
+                "Sku": "MU-29545",
+                "Price": 71
               }
   mocks     clock  IClock.Now  2 calls
               1  returned "0001-01-01T00:00:00.0000000+00:00"

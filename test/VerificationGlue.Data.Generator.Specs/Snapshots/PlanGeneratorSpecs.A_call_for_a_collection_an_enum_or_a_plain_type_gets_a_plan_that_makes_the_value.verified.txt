@@ -45,6 +45,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_Order_Plan : GeneratePlan<global::Shop.Order>
     {
         public static readonly Shop_Order_Plan Instance = new();
+        public override bool HasKey => true;
 
         private static readonly GenerateMember Member_Id = new("Id", typeof(int), GenerateMemberKind.Property, typeof(global::Shop.Order), pattern: "id", reason: "token \"id\"");
 

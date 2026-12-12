@@ -43,7 +43,7 @@ instance.Name = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static 
 var c2 = context.ForMember(Member_Description, instance);
 instance.Description = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.Sentences(t1, 1, 3), 0, 2147483647);
 var c3 = context.ForMember(Member_Price, instance);
-instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, 1m, 1000m, 2);
+instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Amount_Decimal(c3, 1m, 1000m, 2);
 var c4 = context.ForMember(Member_PictureFileName, instance);
 instance.PictureFileName = c4.HasOverride ? c4.Override<string>() : Values.FileName(c4);
 var c5 = context.ForMember(Member_CatalogType, instance);
