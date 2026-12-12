@@ -117,7 +117,7 @@ instance.Total = c1.HasOverride ? c1.Override<decimal>() : c1.BreaksRule ? (deci
 // Price     money     token "price"
 // Quantity  quantity  token "quantity"
 file sealed class Shop_InvoiceLine_Plan : GeneratePlan<global::Shop.InvoiceLine>
-instance.Price = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
+instance.Price = c0.HasOverride ? c0.Override<decimal>() : Values.Amount_Decimal(c0, 1m, 1000m, 2);
 instance.Quantity = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 20);
 
 // Member       Pattern     Reason

@@ -202,6 +202,10 @@ internal static class EntityMappings
         return names.FirstOrDefault(name => find(name) >= 0);
     }
 
+    /// <summary>True when <paramref name="type"/> has a key: a declared key, or by the convention of EF Core a member named <c>Id</c> or the type's name and <c>Id</c>.</summary>
+    public static bool HasKey(INamedTypeSymbol type, Compilation compilation) =>
+        Keys(type, compilation).Any(key => key.Rule == "Key") || KeyOf(type, compilation) is not null;
+
     /// <summary>The key of <paramref name="type"/> when it has one member: a declared key, or by the convention of EF Core a member named <c>Id</c> or the type's name and <c>Id</c>.</summary>
     private static string? KeyOf(INamedTypeSymbol type, Compilation compilation)
     {

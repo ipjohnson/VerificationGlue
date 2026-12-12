@@ -123,7 +123,7 @@ instance.Card = c5.HasOverride ? c5.Override<string>() : Values.CardNumber(c5);
 instance.Sku = c6.HasOverride ? c6.Override<string>() : Member_Sku_Regex.Draw(c6.Source, 0, 2147483647);
 instance.Age = c7.HasOverride ? c7.Override<int>() : Values.Int_Int32(c7, 18, 65);
 instance.Seats = c8.HasOverride ? c8.Override<int>() : Values.Int_Int32(c8, 1, 8);
-instance.Price = c9.HasOverride ? c9.Override<decimal>() : Values.Real_Decimal(c9, 1m, 99.99m, 2);
+instance.Price = c9.HasOverride ? c9.Override<decimal>() : Values.Amount_Decimal(c9, 1m, 99.99m, 2);
 instance.Weight = c10.HasOverride ? c10.Override<double>() : Values.Real_Double(c10, 0.5, 9.99, 2);
 instance.Count = c11.HasOverride ? c11.Override<int>() : Values.Except(c11, static d1 => Values.Int_Int32(d1, 0, 100), Member_Count_Denied);
 instance.Accepted = c12.HasOverride ? c12.Override<bool>() : Values.Except(c12, static d1 => Values.Boolean(d1), Member_Accepted_Denied);

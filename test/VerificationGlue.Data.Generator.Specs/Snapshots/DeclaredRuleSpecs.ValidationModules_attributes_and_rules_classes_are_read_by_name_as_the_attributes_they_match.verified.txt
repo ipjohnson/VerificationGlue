@@ -34,7 +34,7 @@ public override global::System.Collections.Generic.IReadOnlyList<global::Verific
 instance.Guest = c0.HasOverride ? c0.Override<string?>() : Values.Text(c0, static t1 => Values.Words(t1, 1, 3, 2, 12), 2, 12);
 instance.Guests = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 4);
 instance.Rate = c2.HasOverride ? c2.Override<decimal>() : Values.Real_Decimal(c2, 50m, 100m, 2);
-instance.Discount = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, -999999.5m, 0.5m, 2);
+instance.Discount = c3.HasOverride ? c3.Override<decimal>() : Values.Amount_Decimal(c3, -999999.5m, 0.5m, 2);
 instance.Requests = c4.HasOverride ? c4.Override<global::System.Collections.Generic.List<string>?>() : Values.IsNull(c4) ? default(global::System.Collections.Generic.List<string>?) : Values.List<string>(c4, Member_Requests_Item, 1, 2, 1, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647));
 instance.Room = c5.HasOverride ? c5.Override<string?>() : Values.IsNull(c5) ? default(string?) : c5.Source.Pick(Member_Room_Choices);
 instance.Code = c6.HasOverride ? c6.Override<string>() : Values.Fitted(c6, static f1 => Values.Code(f1), 3, 6);

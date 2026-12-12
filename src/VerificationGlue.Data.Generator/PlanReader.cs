@@ -377,7 +377,7 @@ internal sealed class PlanReader
             (!SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, _compilation.Assembly) ||
                 guards.Any(guard => guard.Call.Unread is not null) ||
                 unreadCalls.Any(call => guardCalls.Any(guard => ReferenceEquals(guard, call))));
-        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, withExamples.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable(), PatternGaps: patternGaps.ToEquatable(), DrawsAgain: drawsAgain);
+        return new PlanType(key, PlanKind.Object, type.IsValueType, buildable, withExamples.ToEquatable(), Gaps: gaps.ToEquatable(), Rules: declared.Concat(mappedRules).Concat(inferred).ToEquatable(), Unread: unread.ToEquatable(), PatternGaps: patternGaps.ToEquatable(), DrawsAgain: drawsAgain, HasKey: EntityMappings.HasKey(type, _compilation));
     }
 
     /// <summary>

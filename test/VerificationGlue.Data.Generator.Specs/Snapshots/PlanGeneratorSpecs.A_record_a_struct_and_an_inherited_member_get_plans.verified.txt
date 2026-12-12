@@ -48,7 +48,7 @@ namespace VerificationGlue.Data.Generated
             var c2 = context.ForMember(Member_Price);
             var value = new global::Shop.Line(c0.HasOverride ? c0.Override<string>() : Values.Sku(c0), c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 20))
             {
-                Price = c2.HasOverride ? c2.Override<decimal>() : Values.Real_Decimal(c2, 1m, 1000m, 2),
+                Price = c2.HasOverride ? c2.Override<decimal>() : Values.Amount_Decimal(c2, 1m, 1000m, 2),
             };
             return value;
         }
@@ -105,6 +105,7 @@ namespace VerificationGlue.Data.Generated
     file sealed class Shop_Product_Plan : GeneratePlan<global::Shop.Product>
     {
         public static readonly Shop_Product_Plan Instance = new();
+        public override bool HasKey => true;
 
         private static readonly GenerateMember Member_Id = new("Id", typeof(long), GenerateMemberKind.Property, typeof(global::Shop.Entity), pattern: "id", reason: "token \"id\"");
         private static readonly GenerateMember Member_Name = new("Name", typeof(string), GenerateMemberKind.Property, typeof(global::Shop.Product), pattern: "product-name", reason: "token \"name\", declaring type \"Product\" is a product");
@@ -179,6 +180,8 @@ namespace VerificationGlue.Data.Generated
     {
         public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
+        public static decimal Amount_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Amount(context, min, max, scale);
+
         private static string AtLength(GenerateContext context, string text, int length)
         {
             var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
@@ -243,8 +246,6 @@ namespace VerificationGlue.Data.Generated
         public static long Int_Int64(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max);
 
         public static string ProductName(GenerateContext context) => English(context).ProductName(context.Source);
-
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
 
         public static sbyte SByte(GenerateContext context) => (sbyte)ProfileValues.Long(context, sbyte.MinValue, sbyte.MaxValue);
 

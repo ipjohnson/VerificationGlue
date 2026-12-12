@@ -803,19 +803,19 @@ public void A_refund_restores_the_total_of_any_items(OrderService orders, [Mock]
 <!-- record: A_refund_restores_the_total_of_any_items -->
 ```text
 FAILED  A_refund_restores_the_total_of_any_items
-  check     order.Total.Should().Be(142)
+  check     order.Total.Should().Be(155)
   at        samples/FailureRecords/Orders.Tests/OrderDataTests.cs:32
-  actual    order.Total = 127.8
-  expected  142
+  actual    order.Total = 139.5
+  expected  155
   because   a refund restores the total
-  detail    14.2 less than expected
+  detail    15.5 less than expected
   params    orders = OrderService (under test)    project samples/FailureRecords/Orders
             clock = mock of IClock
-            item (generated) = { "Sku": "DE-60365", "Price": 84 }
+            item (generated) = { "Sku": "SP-03658", "Price": 84 }
   generated Generate.A<Orders.Tests.Item>() at OrderDataTests.cs:24 =
               {
-                "Sku": "PL-12954",
-                "Price": 58
+                "Sku": "MU-29545",
+                "Price": 71
               }
   mocks     clock  IClock.Now  2 calls
               1  returned "0001-01-01T00:00:00.0000000+00:00"

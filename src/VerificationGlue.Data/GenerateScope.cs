@@ -18,16 +18,20 @@ public sealed class GenerateScope : IDisposable
     private readonly string? _profile;
     private bool _disposed;
 
-    internal GenerateScope(long seed, GenerateScope? previous, string? culture, string? profile = null, TimeProvider? time = null)
+    internal GenerateScope(long seed, GenerateScope? previous, string? culture, string? profile = null, TimeProvider? time = null, int? size = null)
     {
         Seed = seed;
         _previous = previous;
         Culture = culture ?? previous?.Culture ?? DefaultCulture;
         _profile = profile ?? previous?._profile;
         Time = time ?? previous?.Time;
+        Size = size ?? previous?.Size ?? MaxSize;
     }
 
     internal const string DefaultCulture = "en";
+
+    /// <summary>The largest <see cref="Size"/>, which keeps every range as the plan gives it.</summary>
+    public const int MaxSize = 100;
 
     /// <summary>The seed that this scope gives <see cref="Generate.CurrentSeed"/>.</summary>
     public long Seed { get; }
@@ -50,6 +54,15 @@ public sealed class GenerateScope : IDisposable
     /// clock of the scope open before it, or null for <see cref="Dates.Reference"/>.
     /// </summary>
     public TimeProvider? Time { get; }
+
+    /// <summary>
+    /// The size of the values made in this scope, from 0 to <see cref="MaxSize"/>: the size given to
+    /// <see cref="Generate.Scope"/>, or else the size of the scope open before it, or else <see cref="MaxSize"/>. The
+    /// most items of each collection is its fewest plus this share in a hundred of the rest, so at 0 a collection has
+    /// its fewest items, and at <see cref="MaxSize"/> its range is the plan's. A search opens a scope for each case and
+    /// grows the size over its cases, so early cases are small.
+    /// </summary>
+    public int Size { get; }
 
     /// <summary>
     /// For each type, how many times a plan made a value of it again in this scope because its constructor or a setter

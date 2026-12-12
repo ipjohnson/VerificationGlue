@@ -81,7 +81,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Card instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Amount, instance);
-            instance.Amount = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
+            instance.Amount = c0.HasOverride ? c0.Override<decimal>() : Values.Amount_Decimal(c0, 1m, 1000m, 2);
             var c1 = context.ForMember(Member_Number, instance);
             instance.Number = c1.HasOverride ? c1.Override<string>() : Values.NumberText(c1, 1, 99999);
         }
@@ -143,7 +143,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.OrderLine instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Price, instance);
-            instance.Price = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
+            instance.Price = c0.HasOverride ? c0.Override<decimal>() : Values.Amount_Decimal(c0, 1m, 1000m, 2);
             var c1 = context.ForMember(Member_Quantity, instance);
             instance.Quantity = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 20);
         }
@@ -276,6 +276,8 @@ namespace VerificationGlue.Data.Generated
             return sum;
         }
 
+        public static decimal Amount_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Amount(context, min, max, scale);
+
         public static string Code(GenerateContext context) => context.Source.String(4, 8, CodeCharacters);
 
         private static readonly CharSet CodeCharacters = new("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789");
@@ -283,7 +285,5 @@ namespace VerificationGlue.Data.Generated
         public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
 
         public static string NumberText(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max).ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
     }
 }

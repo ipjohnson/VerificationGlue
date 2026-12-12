@@ -21,6 +21,14 @@ public abstract class GeneratePlan<T>
     public virtual IReadOnlyList<GenerateRule> Rules => [];
 
     /// <summary>
+    /// True when the type has a key: a declared key, or by the convention of EF Core a member named <c>Id</c> or the
+    /// type's name and <c>Id</c>. The values of a <see cref="Generate.Many{T}"/> call share a member of such a type, as
+    /// rows share the row their foreign key points at. The generator writes it. A plan written by hand has none unless
+    /// it overrides this.
+    /// </summary>
+    public virtual bool HasKey => false;
+
+    /// <summary>
     /// Fills the settable members of <paramref name="instance"/>, which the caller made. The plan of a type with no
     /// settable members does nothing.
     /// </summary>

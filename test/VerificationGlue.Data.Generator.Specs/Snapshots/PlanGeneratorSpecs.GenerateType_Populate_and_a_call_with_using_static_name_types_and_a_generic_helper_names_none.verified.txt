@@ -91,16 +91,16 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Wallet instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Balance, instance);
-            instance.Balance = c0.HasOverride ? c0.Override<decimal>() : Values.Real_Decimal(c0, 1m, 1000m, 2);
+            instance.Balance = c0.HasOverride ? c0.Override<decimal>() : Values.Amount_Decimal(c0, 1m, 1000m, 2);
         }
     }
 
     file static class Values
     {
+        public static decimal Amount_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Amount(context, min, max, scale);
+
         public static int Int32(GenerateContext context) => (int)ProfileValues.Long(context, int.MinValue, int.MaxValue);
 
         public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
-
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
     }
 }

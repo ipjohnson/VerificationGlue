@@ -50,7 +50,7 @@ namespace VerificationGlue.Data.Specs.Profiled
     /// <summary>
     /// "Profiles" in docs/design/generated-data.md, run through the plans that the generator writes for this project:
     /// each profile draws other values from the same plan, chosen by a scope, a <c>[Generate]</c> parameter or the
-    /// default, and <see cref="Profiles.Typical"/> draws as the plans did before profiles.
+    /// default.
     /// </summary>
     public class ProfileSpecs
     {
@@ -236,18 +236,22 @@ namespace VerificationGlue.Data.Specs.Profiled
         }
 
         [VerifyTest]
-        public void Under_typical_each_profile_value_draws_as_the_source_does_and_the_text_draws_draw_nothing()
+        public void Under_typical_a_number_takes_an_edge_at_a_first_draw_of_14_or_15_and_the_text_draws_draw_nothing()
         {
-            var context = GenerateContext.Start(new GenerateSource(13), TypeOf<Booking>.Root, instance: null, profile: Profiles.Typical);
-            var source = new GenerateSource(13);
+            // The first 0 is the draw of swarm testing, which turns no feature off.
+            ulong[] choices = [0, 14, 15, 3, 7, 15, 14, 0];
+            var context = GenerateContext.Start(GenerateSource.Replay(choices), TypeOf<Booking>.Root, instance: null, profile: Profiles.Typical);
 
-            Assert.Equal(source.Long(-5, 5), ProfileValues.Long(context, -5, 5));
-            Assert.Equal(source.Decimal(0.5m, 2.5m, 2), ProfileValues.Decimal(context, 0.5m, 2.5m, 2));
-            Assert.Equal(source.Double(-1, 1), ProfileValues.Double(context, -1, 1));
-            Assert.Equal(source.Int(0, 9) < 1, ProfileValues.IsNull(context, 1));
+            Assert.Equal(-5, ProfileValues.Long(context, -5, 5));
+            Assert.Equal(5, ProfileValues.Long(context, -5, 5));
+            Assert.Equal(2, ProfileValues.Long(context, -5, 5));
+            Assert.Equal("2.50", ProfileValues.Decimal(context, 0.5m, 2.5m, 2).ToString(CultureInfo.InvariantCulture));
+            Assert.Equal(-1, ProfileValues.Double(context, -1, 1));
+            Assert.True(ProfileValues.IsNull(context, 1));
             Assert.Null(ProfileValues.Length(context, 1, 8));
             Assert.Null(ProfileValues.Hostile(context, 1, 8));
-            Assert.Equal(source.Choices, context.Source.Choices);
+            Assert.Equal(choices, context.Source.Choices);
+            Assert.False(context.Source.Overran);
         }
 
         [VerifyTest]
@@ -264,9 +268,10 @@ namespace VerificationGlue.Data.Specs.Profiled
         public void Under_hostile_a_length_that_no_naughty_string_fits_draws_nothing_and_the_plan_draws_as_usual()
         {
             var context = GenerateContext.Start(new GenerateSource(14), TypeOf<Booking>.Root, instance: null, profile: Profiles.Hostile);
+            var swarm = context.Source.Choices.Count;
 
             Assert.Null(ProfileValues.Hostile(context, 5000, 6000));
-            Assert.Empty(context.Source.Choices);
+            Assert.Equal(swarm, context.Source.Choices.Count);
             Assert.All(Enumerable.Range(0, 50), _ => Assert.InRange(ProfileValues.Hostile(context, 1, 3)!.Length, 1, 3));
         }
     }
