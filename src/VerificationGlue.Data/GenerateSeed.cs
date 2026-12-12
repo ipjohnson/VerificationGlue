@@ -18,6 +18,7 @@ public static class GenerateSeed
     private const byte ValueLevel = 2;
     private const byte CaseLevel = 3;
     private const byte InputLevel = 4;
+    private const byte PairLevel = 5;
 
     /// <summary>
     /// The seed of a test: the hash of the run's seed and the test's ID. A test gets the same seed alone, filtered,
@@ -67,6 +68,20 @@ public static class GenerateSeed
     {
         var hash = Seed(FnvOffsetBasis, testSeed);
         hash = Byte(hash, CaseLevel);
+        hash = Utf8(hash, typeKey);
+        hash = Byte(hash, 0);
+        hash = Utf8(hash, caseKey);
+        return unchecked((long)hash);
+    }
+
+    /// <summary>
+    /// The seed of the stream of one case of <see cref="Generate.Pairwise{T}"/>, keyed by the type and by the case's
+    /// <see cref="PairwiseCase{T}.Key"/>. The value that finds the classes of the plan has the seed 0 and an empty key.
+    /// </summary>
+    internal static long ForPair(long testSeed, string typeKey, string caseKey)
+    {
+        var hash = Seed(FnvOffsetBasis, testSeed);
+        hash = Byte(hash, PairLevel);
         hash = Utf8(hash, typeKey);
         hash = Byte(hash, 0);
         hash = Utf8(hash, caseKey);

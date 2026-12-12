@@ -14,7 +14,7 @@ namespace VerificationGlue.Data.Generator;
 
 /// <summary>
 /// Reports the diagnostics of <see cref="PlanChecks"/> at each <c>Generate.A&lt;T&gt;()</c>, <c>Many&lt;T&gt;</c>,
-/// <c>Populate&lt;T&gt;</c> or <c>EachInvalid&lt;T&gt;</c> call, each <c>[assembly: GenerateType(typeof(T))]</c>, each
+/// <c>Populate&lt;T&gt;</c>, <c>EachInvalid&lt;T&gt;</c> or <c>Pairwise&lt;T&gt;</c> call, each <c>[assembly: GenerateType(typeof(T))]</c>, each
 /// <c>[InvalidData]</c> of a test and each <c>[Generate]</c> parameter of a method or constructor. A call whose type is or holds a type parameter names no type, so it gets none. A
 /// <c>[Generate(As = "...")]</c> whose pattern does not fill its parameter is VGD0012.
 /// </summary>
@@ -60,7 +60,7 @@ public sealed class PlanAnalyzer : DiagnosticAnalyzer
 
             start.RegisterOperationAction(operation =>
             {
-                if (operation.Operation is IInvocationOperation { TargetMethod: { Name: "A" or "Many" or "Populate" or "EachInvalid", TypeArguments.Length: 1 } method } invocation &&
+                if (operation.Operation is IInvocationOperation { TargetMethod: { Name: "A" or "Many" or "Populate" or "EachInvalid" or "Pairwise", TypeArguments.Length: 1 } method } invocation &&
                     SymbolEqualityComparer.Default.Equals(method.ContainingType, generate))
                 {
                     Report(method.TypeArguments[0], invocation.Syntax.GetLocation(), operation.ReportDiagnostic);

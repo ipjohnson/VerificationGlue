@@ -393,7 +393,8 @@ internal interface IRowSourceName
 
 /// <summary>
 /// The rows of a <c>[RowSource]</c> member, each converted to the method's parameter types by generated code. A row
-/// that is one case of <c>Generate.EachInvalid</c> takes the case's key, such as <c>Customer.Email:EmailAddress</c>.
+/// that is one case of <c>Generate.EachInvalid</c> or <c>Generate.Pairwise</c> takes the case's key, such as
+/// <c>Customer.Email:EmailAddress</c> or <c>Quantity:Minimum Note:Null</c>.
 /// </summary>
 internal sealed class MemberRowSource<T>(string name, Func<IAsyncEnumerable<T>> rows, Func<T, object?[]> values, bool deterministicReplay)
     : ITestDataSource, IRowSourceName
@@ -407,7 +408,13 @@ internal sealed class MemberRowSource<T>(string name, Func<IAsyncEnumerable<T>> 
         await foreach (var row in rows().WithCancellation(context.CancellationToken))
         {
             var converted = values(row);
-            yield return new TestRow(converted) { Key = converted is [IInvalidCase invalid] ? invalid.Key : null };
+            var key = converted switch
+            {
+                [IInvalidCase invalid] => invalid.Key,
+                [IPairwiseCase pair] => pair.Key,
+                _ => null,
+            };
+            yield return new TestRow(converted) { Key = key };
         }
     }
 }

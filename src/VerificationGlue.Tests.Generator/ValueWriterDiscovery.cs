@@ -69,7 +69,7 @@ internal static class ValueWriterDiscovery
     }
 
     /// <summary>
-    /// True for a call named <c>Track</c>, <c>CaptureValue</c>, <c>DiffValue</c>, <c>A</c>, <c>Many</c>, <c>Populate</c> or <c>EachInvalid</c>,
+    /// True for a call named <c>Track</c>, <c>CaptureValue</c>, <c>DiffValue</c>, <c>A</c>, <c>Many</c>, <c>Populate</c>, <c>EachInvalid</c> or <c>Pairwise</c>,
     /// before binding says whose it is.
     /// </summary>
     public static bool IsWrittenCall(InvocationExpressionSyntax invocation) =>
@@ -78,14 +78,14 @@ internal static class ValueWriterDiscovery
             SimpleNameSyntax name => name.Identifier.ValueText,
             MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
             _ => null,
-        }) is "Track" or "CaptureValue" or "DiffValue" or "A" or "Many" or "Populate" or "EachInvalid";
+        }) is "Track" or "CaptureValue" or "DiffValue" or "A" or "Many" or "Populate" or "EachInvalid" or "Pairwise";
 
     /// <summary>
     /// The writers for the first type argument of a call to <c>TrackSyntax.Track</c>, <c>TrackSyntax.CaptureValue</c> or
     /// <c>TrackSyntax.DiffValue</c>, whose value the record writes, or of a call to <c>Generate.A</c>, <c>Generate.Many</c>
     /// or <c>Generate.Populate</c>, whose value the <c>generated</c> section of the record writes. The second type
-    /// argument of a keyed call is the type of the key, which is not written. A case of <c>Generate.EachInvalid</c> is in
-    /// the <c>generated</c> section too.
+    /// argument of a keyed call is the type of the key, which is not written. A case of <c>Generate.EachInvalid</c> or
+    /// <c>Generate.Pairwise</c> is in the <c>generated</c> section too.
     /// </summary>
     public static EquatableArray<WriterModel> ForCall(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken)
     {

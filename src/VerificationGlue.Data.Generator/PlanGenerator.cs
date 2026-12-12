@@ -9,7 +9,7 @@ namespace VerificationGlue.Data.Generator;
 
 /// <summary>
 /// The generator of <c>VerificationGlue.Data</c>. It writes a plan for each type that a <c>Generate.A&lt;T&gt;()</c>,
-/// <c>Many&lt;T&gt;</c>, <c>Populate&lt;T&gt;</c> or <c>EachInvalid&lt;T&gt;</c> call, the first parameter of an
+/// <c>Many&lt;T&gt;</c>, <c>Populate&lt;T&gt;</c>, <c>EachInvalid&lt;T&gt;</c> or <c>Pairwise&lt;T&gt;</c> call, the first parameter of an
 /// <c>[InvalidData]</c> test of VerificationGlue.Tests or <c>[assembly: GenerateType(typeof(T))]</c> names, and
 /// for each type those plans reach, and registers each in <c>Plans&lt;T&gt;</c> from a module initializer. A call in
 /// a generic method, whose type is a type parameter, names no type. A class or struct that a
@@ -130,7 +130,7 @@ public sealed class PlanGenerator : IIncrementalGenerator
             MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
             SimpleNameSyntax name => name.Identifier.ValueText,
             _ => null,
-        }) is "A" or "Many" or "Populate" or "EachInvalid";
+        }) is "A" or "Many" or "Populate" or "EachInvalid" or "Pairwise";
 
     private static PlanSet? ReadCall(GeneratorSyntaxContext syntax, CancellationToken token)
     {

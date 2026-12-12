@@ -278,6 +278,53 @@ public static class Generate
     }
 
     /// <summary>
+    /// A small fixed set of values of <typeparamref name="T"/> that gives each pair of value classes of two members in
+    /// some case, by the method of Microsoft's PICT. A member's classes are the edges that
+    /// <see cref="Profiles.Boundary"/> draws for it and <see cref="ValueClass.Typical"/>: the lowest and the highest value
+    /// of a range, empty or the shortest and the longest text that a length allows, empty or the fewest and the most
+    /// items of a collection, and null for a nullable member. The members are those of <typeparamref name="T"/> and of
+    /// the types its plan reaches, with index 0 for an item of a collection, and a member with one class is left out.
+    /// Each case has a <see cref="PairwiseCase{T}.Key"/>, such as <c>Quantity:Minimum Note:Null</c>, so as the rows of a
+    /// <c>[RowSource]</c> each case is a test whose ID is the same in every run.
+    /// </summary>
+    /// <remarks>
+    /// The classes come from one value of the plan, made in a scope of its own from a fixed seed, which records the
+    /// classes that each draw of <see cref="ProfileValues"/> and <see cref="GenerateContext.Count(int, int, int)"/> has
+    /// at each path. So the cases depend on the plan and not on the seed of the scope, and listing them makes no value
+    /// that a listener receives. Each case makes its <see cref="PairwiseCase{T}.Value"/> when it is read.
+    /// </remarks>
+    /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
+    /// <param name="line">The line of the call, for the failure record. The compiler sets it.</param>
+    /// <example><c>public static IEnumerable&lt;PairwiseCase&lt;Order&gt;&gt; Orders() =&gt; Generate.Pairwise&lt;Order&gt;();</c></example>
+    /// <exception cref="InvalidOperationException"><typeparamref name="T"/> has no plan, or no member of its plan has two classes.</exception>
+    public static IReadOnlyList<PairwiseCase<T>> Pairwise<T>([CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
+    {
+        var name = TypeNames.CSharp(typeof(T));
+        var call = $"Generate.Pairwise<{name}>()";
+        var plan = PlanFor<T>(call, file, line);
+        var members = Classes(plan);
+        if (members.Count == 0)
+        {
+            throw new InvalidOperationException(
+                $"{call}{At(file, line)} found no member of {name} or of the types its plan reaches with two value classes. A number, a date or a time with a range, a text with a length, a collection and a nullable member have classes. A member whose pattern gives a form, such as an email, a bool or an enum has none.");
+        }
+
+        var rows = members.Count == 1
+            ? [.. members[0].Classes.Select(each => new List<KeyValuePair<string, ValueClass>> { new(members[0].Path, each) })]
+            : PairwiseCover.Rows(members);
+        var cases = new List<PairwiseCase<T>>(rows.Count);
+        foreach (var row in rows)
+        {
+            var key = string.Join(" ", row.Where(each => each.Value != ValueClass.Typical).Select(each => each.Key + ":" + each.Value.ToString()));
+            var caseKey = key.Length == 0 ? nameof(ValueClass.Typical) : key;
+            var classes = new Dictionary<string, ValueClass>(row, StringComparer.OrdinalIgnoreCase).AsReadOnly();
+            cases.Add(new PairwiseCase<T>(caseKey, classes, scope => Pair(call, file, line, plan, classes, caseKey, scope)));
+        }
+
+        return cases.AsReadOnly();
+    }
+
+    /// <summary>
     /// Sets the seed of every value generated in this flow until the scope is disposed. A test that opens a scope
     /// with the same seed gets the same values in every run and on every operating system. Under
     /// VerificationGlue.Tests the runner opens one for each attempt of a test.
@@ -475,6 +522,47 @@ public static class Generate
         var value = Make(context);
         table.ThrowIfUnread(at);
         return value;
+    }
+
+    /// <summary>
+    /// The path and the classes of each member of <paramref name="plan"/> with two classes or more, in the order a value
+    /// first reaches them. One value of the plan finds them, made from a fixed seed in a scope of its own under
+    /// <see cref="Profiles.Typical"/>, with no null and one item in each collection where its rules allow, so it reaches
+    /// the members below. The current scope keeps nothing of it.
+    /// </summary>
+    private static List<(string Path, ValueClass[] Classes)> Classes<T>(GeneratePlan<T> plan)
+    {
+        var probe = new ClassProbe();
+        var seed = GenerateSeed.ForPair(0, TypeOf<T>.Key, "");
+        var current = Current;
+        var scope = new GenerateScope(seed, s_current.Value, current.Culture, Profiles.Typical, current.Time, GenerateScope.MaxSize);
+        s_current.Value = scope;
+        try
+        {
+            plan.Create(GenerateContext.Start(new GenerateSource(seed), TypeOf<T>.Root, instance: null, scope, OverrideTable.ForProbe(probe)));
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+
+        return probe.Paths
+            .Select(each => (each.Path, Classes: ValueClasses.Of(each.Classes)))
+            .Where(each => each.Classes.Length > 1)
+            .ToList();
+    }
+
+    /// <summary>
+    /// The value of one case of <see cref="Pairwise{T}"/> in <paramref name="scope"/>: a value of <paramref name="plan"/>
+    /// whose members have <paramref name="classes"/>, from a stream keyed by the case.
+    /// </summary>
+    private static T Pair<T>(string call, string file, int line, GeneratePlan<T> plan, IReadOnlyDictionary<string, ValueClass> classes, string key, GenerateScope scope)
+    {
+        var seed = GenerateSeed.ForPair(scope.Seed, TypeOf<T>.Key, key);
+        var listener = GenerateReports.Listener;
+        var context = GenerateContext.Start(new GenerateSource(seed), TypeOf<T>.Root, instance: null, scope, OverrideTable.ForClasses(classes), log: Log(listener, scope));
+        listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, made => plan.Create(made), instance: null));
+        return plan.Create(context);
     }
 
     private static void ThrowIfUndefined(Validity validity)
