@@ -1,0 +1,1 @@
+- The pack applies under a `de` culture: `[Culture("de-DE")]` on VerificationGlue.Tests or `Generate.Scope(seed, culture: "de-DE")`. `de-AT` and `de-CH` fall back to it. The machine's culture never picks it, so a test that expects German data sets the culture. No code registers the pack. The VerificationGlue.Data generator does it for each project that references the package.

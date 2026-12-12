@@ -1,0 +1,15 @@
+#nullable enable
+override VerificationGlue.Data.Locale.De.GermanData.Address(VerificationGlue.Data.GenerateSource! source) -> VerificationGlue.Data.PostalAddress!
+override VerificationGlue.Data.Locale.De.GermanData.City(VerificationGlue.Data.GenerateSource! source) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.CompanyDomain(VerificationGlue.Data.GenerateSource! source) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.County(VerificationGlue.Data.GenerateSource! source) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.Email(VerificationGlue.Data.GenerateSource! source, string! first, string! last) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.Email(VerificationGlue.Data.GenerateSource! source, string! first, string! last, string! domain) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.FindList(string! name) -> VerificationGlue.Data.Dataset?
+override VerificationGlue.Data.Locale.De.GermanData.FormatAddress(string! street, string! city, string! state, string! postalCode) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.JoinPlace(string! root, string! suffix) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.Ordinal(int number) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.Street(VerificationGlue.Data.GenerateSource! source) -> string!
+override VerificationGlue.Data.Locale.De.GermanData.Username(VerificationGlue.Data.GenerateSource! source, string! first, string! last) -> string!
+VerificationGlue.Data.Locale.De.GermanData
+VerificationGlue.Data.Locale.De.GermanData.GermanData() -> void

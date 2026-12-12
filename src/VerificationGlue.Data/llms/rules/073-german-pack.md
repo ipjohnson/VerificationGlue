@@ -1,0 +1,1 @@
+- `VerificationGlue.Data.Locale.De` is the German pack. Reference it at the version of `VerificationGlue.Data` and set a `de` culture, such as `[Culture("de-DE")]`, to get German names, cities, streets such as `Lindenstraße 12`, states, five-digit postal codes and phone numbers. Its `llms.txt` lists what stays English.

@@ -1,6 +1,6 @@
 # Generate test data
 
-At the end of this page you can give a test a generated value with `[Generate]`, make more values in its body with `Generate.A<T>()`, fix the members that the test depends on with `Where(...).Is(...)`, check that an app rejects each rule of a request, and rerun a failed test with the values it failed with.
+At the end of this page you can give a test a generated value with `[Generate]`, make more values in its body with `Generate.A<T>()`, fix the members that the test depends on with `Where(...).Is(...)`, get German data under `[Culture("de-DE")]`, check that an app rejects each rule of a request, and rerun a failed test with the values it failed with.
 
 The passing tests on this page are in `samples/TestsGeneratedData` and `samples/TestsRequestRules`, which `dotnet test` runs with the solution. The failing test is in `samples/FailureRecords`, whose tests fail on purpose.
 
@@ -156,6 +156,58 @@ public void A_receipt_goes_to_the_customer_who_ordered([Generate(Shared = true)]
 <!-- endSnippet -->
 
 [Parameters and where they come from](test-parameters.md#generated-values) lists the other options of `[Generate]`, `As` and `Profile`.
+
+## Data in another language
+
+The data is English unless the test sets a culture that a language pack covers. `VerificationGlue.Data.Locale.De` is the German pack. Reference it next to VerificationGlue.Tests:
+
+```csproj
+<ItemGroup>
+  <PackageReference Include="VerificationGlue.Data.Locale.De" Version="$(VerificationGlueVersion)" />
+</ItemGroup>
+```
+
+The sample formats a German address label:
+
+<!-- snippet: generate-german-types -->
+<a id='snippet-generate-german-types'></a>
+```cs
+public sealed class Address
+{
+    public string Street { get; set; } = "";
+
+    public string PostalCode { get; set; } = "";
+
+    public string City { get; set; } = "";
+}
+
+public static class AddressLabel
+{
+    public static string German(Address address) => $"{address.Street}\n{address.PostalCode} {address.City}";
+}
+```
+<sup><a href='/samples/TestsGeneratedData/GermanAddressTests.cs#L7-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-german-types' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`[Culture("de-DE")]` sets the culture of the test, and the generated address is German:
+
+<!-- snippet: generate-german -->
+<a id='snippet-generate-german'></a>
+```cs
+[VerifyTest]
+[Culture("de-DE")]
+public void A_german_label_puts_the_postal_code_before_the_city([Generate] Address address)
+{
+    var label = AddressLabel.German(address);
+
+    address.PostalCode.Should().HaveLength(5);
+    label.Should().EndWith($"\n{address.PostalCode} {address.City}");
+}
+```
+<sup><a href='/samples/TestsGeneratedData/GermanAddressTests.cs#L25-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-generate-german' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The street is a German street such as `Lindenstraße 12`, the postal code has five digits, and the city is a name such as `Müllersdorf` or a real city such as `Köln`. Names, states, phone numbers and emails are German too. `de-AT` and `de-CH` also get the pack. Without `[Culture]`, or with the pack not referenced, the data is English. The machine's culture never changes the data, so a seed gives the same values on any machine. [Run a test under a culture](run-a-test-under-a-culture.md) shows `[Culture]` on a class and on the assembly, and [Generated data](../design/generated-data.md#languages) shows how to write a pack.
 
 ## Read the failure record
 

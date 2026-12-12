@@ -1,0 +1,1 @@
+- Expect German shapes: a street such as `Lindenstraße 12` with the house number last, an address on one line such as `Lindenstraße 12, 10115 Müllersdorf` without a state, a five-digit postal code, a state code such as `BY`, a phone number such as `030 23125417`, and an email that writes `ü` as `ue`. Countries, currencies, departments, job titles and product names stay English.

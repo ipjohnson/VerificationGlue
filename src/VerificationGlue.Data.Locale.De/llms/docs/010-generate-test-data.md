@@ -1,0 +1,1 @@
+- [Generate test data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generate-test-data.md#data-in-another-language): a test under `[Culture("de-DE")]` that gets a German address.

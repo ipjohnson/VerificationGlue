@@ -1,0 +1,8 @@
+Bad
+Neu
+Alt
+Groß
+Klein
+Ober
+Unter
+Nieder

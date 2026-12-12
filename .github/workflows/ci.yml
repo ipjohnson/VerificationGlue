@@ -67,13 +67,13 @@ jobs:
           exit $status
 
       # The .Specs projects run on VerificationGlue.Tests. The conformance suites also run on xunit v3,
-      # so a defect in VerificationGlue.Tests cannot hide a defect in VerificationGlue or
-      # VerificationGlue.Mocks or VerificationGlue.Data. test/Directory.Build.props describes the xunit build.
+      # so a defect in VerificationGlue.Tests cannot hide a defect in VerificationGlue, VerificationGlue.Mocks,
+      # VerificationGlue.Data or VerificationGlue.Data.Locale.De. test/Directory.Build.props describes the xunit build.
       - name: Run the conformance suites on xunit v3
         run: |
           for suite in VerificationGlue.Specs VerificationGlue.Generator.Specs VerificationGlue.Mocks.Specs \
                        VerificationGlue.Mocks.Generator.Specs VerificationGlue.Data.Specs VerificationGlue.Data.Generator.Specs \
-                       NSubstituteComparison.Specs FluentAssertionsComparison.Specs; do
+                       VerificationGlue.Data.Locale.De.Specs NSubstituteComparison.Specs FluentAssertionsComparison.Specs; do
             dotnet test --project "test/$suite" -c Release -p:SpecsRunner=xunit
           done
 
@@ -132,7 +132,7 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
-  # The eight packages target net10.0 and net8.0. This job builds the samples and their runtime specs for net8.0
+  # The nine packages target net10.0 and net8.0. This job builds the samples and their runtime specs for net8.0
   # and runs them on .NET 8. The samples compile with C# 12 there, the default of a .NET 8 project.
   # VerificationGlue.Tests.Specs, VerificationGlue.Tests.AspNetCore.Specs and VerificationGlue.Tests.Playwright.Specs
   # build their fixtures and the samples they run for their own framework.

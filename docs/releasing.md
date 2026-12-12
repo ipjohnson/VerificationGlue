@@ -1,6 +1,6 @@
 # Releasing
 
-`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Data`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All eight have one version. A stable version is `VersionPrefix` in `Directory.Build.props`, such as `1.0.0`. A preview is `VersionPrefix` with a prerelease label, such as `1.1.0-preview.1`. `VerificationGlue.Tests` depends on Microsoft.Testing.Platform 2.5.3 from nuget.org. [The north star](north-star.md#decisions-taken) records that 1.0.0 ships on MTP 2.5 and 2.0.0 ships when MTP 3 is stable.
+`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Data`, `VerificationGlue.Data.Locale.De`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All nine have one version. A stable version is `VersionPrefix` in `Directory.Build.props`, such as `1.0.0`. A preview is `VersionPrefix` with a prerelease label, such as `1.1.0-preview.1`. `VerificationGlue.Tests` depends on Microsoft.Testing.Platform 2.5.3 from nuget.org. [The north star](north-star.md#decisions-taken) records that 1.0.0 ships on MTP 2.5 and 2.0.0 ships when MTP 3 is stable.
 
 ## Once per repository
 
@@ -33,7 +33,7 @@ A new policy is active for 7 days. The first successful push makes it permanent.
    git push origin v1.1.0-preview.1
    ```
 
-The workflow fails when the tag without its label differs from `VersionPrefix`. It first runs the release candidate matrix in `.github/workflows/release-candidate.yml`, which builds the solution, runs the specs and runs `eng/pack-and-consume.sh` on the JIT on macOS arm64 and Windows x64. It then runs `eng/pack-and-consume.sh` on Linux x64 with the label as `VersionSuffix`, or with an empty `VersionSuffix` for a stable version. It pushes the eight packages and their `.snupkg` symbol packages to nuget.org only if the matrix and the script pass. The symbol packages hold the PDBs with Source Link, so a debugger steps into the source at the released commit. It then creates a GitHub release for the tag, with the packages attached. A stable version's release is marked as the latest release, and a preview's release is marked as a prerelease. Its notes list the titles of the pull requests merged since the last release.
+The workflow fails when the tag without its label differs from `VersionPrefix`. It first runs the release candidate matrix in `.github/workflows/release-candidate.yml`, which builds the solution, runs the specs and runs `eng/pack-and-consume.sh` on the JIT on macOS arm64 and Windows x64. It then runs `eng/pack-and-consume.sh` on Linux x64 with the label as `VersionSuffix`, or with an empty `VersionSuffix` for a stable version. It pushes the nine packages and their `.snupkg` symbol packages to nuget.org only if the matrix and the script pass. The symbol packages hold the PDBs with Source Link, so a debugger steps into the source at the released commit. It then creates a GitHub release for the tag, with the packages attached. A stable version's release is marked as the latest release, and a preview's release is marked as a prerelease. Its notes list the titles of the pull requests merged since the last release.
 
 4. Add the entries under [Notes for the next release](#notes-for-the-next-release) to the top of the GitHub release's notes. Then remove them from this page in a pull request.
 5. In the same pull request, move each package's `PublicAPI.Unshipped.txt` into its `PublicAPI.Shipped.txt`, as [Public API baselines](#public-api-baselines) describes.
@@ -65,7 +65,7 @@ NuGet sorts a preview before the stable version with the same prefix, so `1.0.0-
 
 ## Public API baselines
 
-Each of the eight package projects has a `PublicAPI.Shipped.txt` and a `PublicAPI.Unshipped.txt` next to its `.csproj`. Microsoft.CodeAnalysis.PublicApiAnalyzers compares the package's public surface with the two files when it builds. `PublicAPI.Shipped.txt` lists the surface of the last release. `PublicAPI.Unshipped.txt` lists what changed since then.
+Each of the nine package projects has a `PublicAPI.Shipped.txt` and a `PublicAPI.Unshipped.txt` next to its `.csproj`. Microsoft.CodeAnalysis.PublicApiAnalyzers compares the package's public surface with the two files when it builds. `PublicAPI.Shipped.txt` lists the surface of the last release. `PublicAPI.Unshipped.txt` lists what changed since then.
 
 A public type or member that neither file lists fails the build with RS0016. An entry in `PublicAPI.Shipped.txt` that the code no longer has fails it with RS0017, unless `PublicAPI.Unshipped.txt` lists the entry with the prefix `*REMOVED*`. An entry that the code no longer has in `PublicAPI.Unshipped.txt` also fails with RS0017. The pull request that changes the surface updates `PublicAPI.Unshipped.txt`, so the change shows in its diff. The RS0016 code fix in an IDE writes a missing entry. From the command line, this writes the missing entries of one package:
 
@@ -89,7 +89,7 @@ A pull request with a breaking change adds an entry here. The next release copie
 
 ### 1.0.0
 
-- All eight packages are stable. `dotnet add package` installs them without `--prerelease`.
+- All nine packages are stable. `dotnet add package` installs them without `--prerelease`.
 - `VerificationGlue.Tests` builds against Microsoft.Testing.Platform 2.5.3 from nuget.org, as 0.10.0-preview.1 did. The previews before 0.10.0 built against the MTP 3 previews.
 - No package needs a preview feed. A test project restores from nuget.org alone. Remove the `test-tools` feed from the project's `NuGet.config` if an earlier preview added it.
-- 2.0.0 follows MTP 3. When MTP 3 is stable, 2.0.0 of all eight packages builds against it. 2.0.0 removes nothing from the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. 1.x stays on a release branch that receives fixes.
+- 2.0.0 follows MTP 3. When MTP 3 is stable, 2.0.0 of all nine packages builds against it. 2.0.0 removes nothing from the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. 1.x stays on a release branch that receives fixes.

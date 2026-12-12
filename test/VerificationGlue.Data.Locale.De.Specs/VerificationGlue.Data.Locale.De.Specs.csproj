@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- These lines add what the VerificationGlue.Data.Locale.De package adds: the pack, the runtime and the generator. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/VerificationGlue.Data.Locale.De/VerificationGlue.Data.Locale.De.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Data/VerificationGlue.Data.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Data.Generator/VerificationGlue.Data.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

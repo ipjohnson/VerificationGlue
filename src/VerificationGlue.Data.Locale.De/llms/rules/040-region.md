@@ -1,0 +1,1 @@
+- For a region, derive a class from `GermanData`, mark it `[LanguagePack("de-AT")]`, and override `FindList` or the rules the region does differently. What it does not override comes from `GermanData` and then from `EnglishData`.

@@ -1,0 +1,6 @@
+straße	str.
+weg	weg
+allee	allee
+platz	pl.
+gasse	gasse
+ring	ring
