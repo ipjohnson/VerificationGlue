@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs the comparison of docs/design/comparison.md under the JIT and under Native AOT on this machine. Packs
-# VerificationGlue, VerificationGlue.Mocks and VerificationGlue.Tests into artifacts/comparison/feed, writes the six
-# suites of test/ColdBuild/Suites, checks the failing test and the break tests of each, and then times restore, cold
+# VerificationGlue, VerificationGlue.Mocks, VerificationGlue.Data and VerificationGlue.Tests into artifacts/comparison/feed,
+# writes the six suites of test/ColdBuild/Suites, checks the failing test and the break tests of each, and then times restore, cold
 # build, build after an edit to one test, discovery, the run of the whole suite and the run of one test by ID for each
 # suite in each mode, and records the size of its output. Under Native AOT it also times the publish of each suite
 # whose framework supports it, and runs discovery and the runs from the published binary. A framework that cannot
@@ -23,7 +23,7 @@ feed="$out/feed"
 rm -rf "$feed"
 mkdir -p "$feed"
 
-for project in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests; do
+for project in VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Tests; do
   dotnet pack "src/$project" -c Release -o "$feed" --nologo -v:q
 done
 

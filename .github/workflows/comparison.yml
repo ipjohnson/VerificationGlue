@@ -15,6 +15,11 @@ on:
         description: Rebuild the documentation site with this result. The job summary has the page either way.
         type: boolean
         default: true
+      version:
+        description: A released version, such as 1.0.0-rc.1, to time from nuget.org and attach the result to its GitHub release. Leave it empty to time the packages of the chosen branch.
+        required: false
+        default: ''
+        type: string
   # release.yml calls this after the packages are on nuget.org.
   workflow_call:
     inputs:
@@ -81,12 +86,12 @@ jobs:
           feed=artifacts/comparison/feed
           mkdir -p "$feed"
           if [ -z "$VERSION" ]; then
-            for project in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests; do
+            for project in VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Tests; do
               dotnet pack "src/$project" -c Release -o "$feed" --nologo -v:q
             done
             exit 0
           fi
-          for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Tests; do
+          for package in VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Tests; do
             id="$(echo "$package" | tr '[:upper:]' '[:lower:]')"
             for attempt in $(seq 1 30); do
               curl -fsSL -o "$feed/$package.$VERSION.nupkg" "https://api.nuget.org/v3-flatcontainer/$id/$VERSION/$id.$VERSION.nupkg" && break

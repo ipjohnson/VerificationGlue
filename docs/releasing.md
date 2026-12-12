@@ -40,7 +40,7 @@ The workflow fails when the tag without its label differs from `VersionPrefix`. 
 
 To release without a tag, run the workflow from the Actions tab. Enter the label, such as `preview.2`, for a preview, or leave it empty for a stable version. The workflow then creates the tag with the GitHub release.
 
-A version on nuget.org cannot be deleted or replaced. A bad preview is unlisted on nuget.org and followed by the next label. A bad stable version is unlisted and followed by the next patch version, such as `1.0.1`. A label with a number, such as `preview.1`, keeps later labels in order. The push skips a package whose version is already on nuget.org, so a failed run can be run again.
+A version on nuget.org cannot be deleted or replaced. A bad preview is unlisted on nuget.org and followed by the next label. A bad stable version is unlisted and followed by the next patch version, such as `1.0.1`. A label with a number, such as `preview.1`, keeps later labels in order. The push skips a package whose version is already on nuget.org, so a failed run can be run again. When only the comparison jobs fail after the push, run `.github/workflows/comparison.yml` from the Actions tab with the version, such as `1.0.0-rc.1`. It attaches its result to the release.
 
 ## A preview after a stable release
 
