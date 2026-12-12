@@ -16,4 +16,13 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Info,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGX0001.md");
+
+    public static readonly DiagnosticDescriptor XunitAssertCall = new(
+        id: "VGX0002",
+        title: "An xunit Assert call has a VerificationGlue check",
+        messageFormat: "'{0}' can be written as '{1}', which fails wherever the Assert call fails",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Info,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGX0002.md");
 }

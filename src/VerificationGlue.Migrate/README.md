@@ -18,6 +18,20 @@ dotnet remove package VerificationGlue.Migrate
 
 [Migrate from Shouldly](../../docs/guide/migrate-from-shouldly.md) shows each rewrite and the calls to write by hand.
 
+## Move from xunit Assert
+
+Run the commands in the directory of a test project that references xunit and VerificationGlue:
+
+```shell
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGX0002 --severity info
+dotnet remove package VerificationGlue.Migrate
+```
+
+`dotnet format analyzers` rewrites each `Assert` call that a VerificationGlue check can replace, such as `Assert.Equal(40, total)` as `total.Should().Be(40)`.
+
+[Migrate from xunit Assert](../../docs/guide/migrate-from-xunit-assert.md) shows the form of each call, and [VGX0002](../../docs/diagnostics/VGX0002.md) lists the calls the fix leaves alone.
+
 ## Move from xunit
 
 Swap `xunit.v3` for `VerificationGlue.Tests` and reference `xunit.v3.extensibility.core` while you convert, so the xunit attributes still build. Then run:
@@ -36,5 +50,6 @@ The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Fact]` as `[Ve
 | ID | What it reports |
 | --- | --- |
 | [VGX0001](../../docs/diagnostics/VGX0001.md) | A Shouldly call has a fluent check |
+| [VGX0002](../../docs/diagnostics/VGX0002.md) | An xunit Assert call has a VerificationGlue check |
 
 The package also fixes [VGT0023](../../docs/diagnostics/VGT0023.md), which VerificationGlue.Tests reports for a test of another framework.
