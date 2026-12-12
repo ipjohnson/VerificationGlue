@@ -8,6 +8,8 @@
     <ProjectReference Include="../../samples/MigrateFromXunitAssert/Store/Store.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Migrate.Analyzers/VerificationGlue.Migrate.Analyzers.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Migrate.CodeFixes/VerificationGlue.Migrate.CodeFixes.csproj" />
+    <!-- TestAttributeCodeFixSpecs run OtherFrameworkAnalyzer for VGT0023, the diagnostic that TestAttributeCodeFix fixes. -->
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" />
     <!-- The rewritten sources compile against the runtime, as a test project's do. -->
     <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />

@@ -2,7 +2,7 @@
 
 At the end of this page you can move an xunit v3 test project to `VerificationGlue.Tests`. Each test keeps its name, its data and its checks, and runs with `dotnet test` as before.
 
-Each pair comes from two test projects that CI builds and runs: [`samples/MigrateFromXunit/Before`](../../samples/MigrateFromXunit/Before), which uses xunit v3, and [`samples/MigrateFromXunit/After`](../../samples/MigrateFromXunit/After), which uses `VerificationGlue.Tests`. This repository's own `.Specs` projects moved the same way. [Moving a large project](#moving-a-large-project) describes that move.
+Each pair comes from two test projects that CI builds and runs: [`samples/MigrateFromXunit/Before`](../../samples/MigrateFromXunit/Before), which uses xunit v3, and [`samples/MigrateFromXunit/After`](../../samples/MigrateFromXunit/After), which uses `VerificationGlue.Tests`. [Move with VerificationGlue.Migrate](#move-with-verificationgluemigrate) shows a code fix that writes the test attributes for you. This repository's own `.Specs` projects moved the same way. [Moving a large project](#moving-a-large-project) describes that move.
 
 ## Change the project
 
@@ -71,6 +71,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Fact(Skip = reason, SkipUnless = nameof(P))]` | `[SkipWhen<Not<T>>(reason)]` |
 | `SkipType = typeof(X)` | `T` is the condition type, so there is no separate property |
 | `[Fact(Explicit = true)]` | `[VerifyTest]` with `[Explicit]` |
+| `[Fact(Timeout = n)]` | `[VerifyTest]` with [`[TimeLimit(n)]`](test-lifecycle.md#time-limits) |
 
 Put `using VerificationGlue.Tests;` in each test file, or add it as a global using.
 
@@ -791,6 +792,54 @@ The `xunit.v3.assert` package holds `Assert` without the xunit runner. Reference
 <!-- endSnippet -->
 
 `Assert` is in the `Xunit` namespace, so keep `using Xunit;`. A failed `Assert` fails the test as it did on xunit. To move the checks to fluent checks later, follow [Migrate from xunit Assert](migrate-from-xunit-assert.md).
+
+## Move with VerificationGlue.Migrate
+
+The `VerificationGlue.Migrate` package has a code fix for [VGT0023](../diagnostics/VGT0023.md) that writes the attributes of each test as the table in [What changes](#what-changes) shows. Run these commands in the directory of the test project:
+
+```shell
+dotnet remove package xunit.v3
+dotnet add package VerificationGlue.Tests
+dotnet add package xunit.v3.extensibility.core --version <your xunit.v3 version>
+dotnet add package xunit.v3.assert --version <your xunit.v3 version>
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGT0023 --severity info
+```
+
+The first two commands swap the runner, as [Change the project](#change-the-project) shows. Remove the `OutputType` too. `xunit.v3.extensibility.core` holds `[Fact]`, `[Theory]` and `[InlineData]` without the xunit runner, so the project builds while you convert it. `xunit.v3.assert` keeps `Assert`, as [Keep xunit's Assert](#keep-xunits-assert) describes. Leave it out when the tests use no `Assert`.
+
+`dotnet format analyzers` applies the fix to each test that VGT0023 reports. Fix all in the IDE does the same while the package is referenced. The fix writes these attributes:
+
+| xunit v3 | VerificationGlue.Tests |
+|---|---|
+| `[Fact]` | `[VerifyTest]` |
+| `[Theory]` with `[InlineData]` | `[VerifyTest]` with `[Row]` |
+| `Skip = reason` on `[Fact]` or `[Theory]` | `[Skip(reason)]` |
+| `Explicit = true` on `[Fact]` or `[Theory]` | `[Explicit]` |
+| `Timeout = n` on `[Fact]` or `[Theory]` | `[TimeLimit(n)]` |
+| `Skip`, `TestDisplayName` and `Traits = ["Name", "Value"]` on `[InlineData]` | `Skip`, `DisplayName` and `Traits = new[] { "Name=Value" }` on `[Row]` |
+| `[Trait(name, value)]` | `[Trait(name, value)]` |
+
+The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. It removes `using Xunit;` only when nothing else in the file binds to it. A file that calls `Assert` keeps it, because `Assert` is in the `Xunit` namespace.
+
+The fix does not change a test that has an attribute it cannot rewrite. The test keeps its attributes and its VGT0023. These attributes and properties stop the fix:
+
+- `[MemberData]` and `[ClassData]`. [Rows from a member](#rows-from-a-member) shows how to write them with `[RowSource]`.
+- `DisplayName` on `[Fact]` or `[Theory]`, because `[VerifyTest]` has no display name.
+- `SkipWhen`, `SkipUnless` and `SkipType`. [Skipped tests](#skipped-tests) shows how to write them with `[SkipWhen<T>]`.
+- `Explicit`, `Timeout`, `Label`, `SkipWhen`, `SkipUnless` and `SkipType` on `[InlineData]`, and `Traits` that are not constant strings in pairs.
+- Any other xunit attribute or property on the method, and an attribute class that derives from an xunit attribute, such as a `[SlowFact]` of your own.
+
+The fix changes only the attributes of a test method. Change `ITestOutputHelper`, `IClassFixture<T>`, `[Collection]` and `IAsyncLifetime` by hand, as the sections above show.
+
+While the project references `xunit.v3.extensibility.core`, `Trait` and `TestContext` name a type of both `Xunit` and `VerificationGlue.Tests`. A file that keeps `using Xunit;` reports CS0104 for each use of them until you remove the package.
+
+Write the tests that still report VGT0023 by hand. When the build reports no VGT0023, remove both packages:
+
+```shell
+dotnet remove package xunit.v3.extensibility.core
+dotnet remove package VerificationGlue.Migrate
+```
 
 ## Moving a large project
 

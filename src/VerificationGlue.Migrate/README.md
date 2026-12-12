@@ -18,8 +18,23 @@ dotnet remove package VerificationGlue.Migrate
 
 [Migrate from Shouldly](../../docs/guide/migrate-from-shouldly.md) shows each rewrite and the calls to write by hand.
 
+## Move from xunit
+
+Swap `xunit.v3` for `VerificationGlue.Tests` and reference `xunit.v3.extensibility.core` while you convert, so the xunit attributes still build. Then run:
+
+```shell
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGT0023 --severity info
+```
+
+The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Fact]` as `[VerifyTest]` and `[Theory]` with `[InlineData]` as `[VerifyTest]` with `[Row]`. A test with an attribute it cannot rewrite, such as `[MemberData]`, keeps its attributes and its warning. Write those tests by hand, then remove `xunit.v3.extensibility.core` and `VerificationGlue.Migrate`.
+
+[Migrate from xunit](../../docs/guide/migrate-from-xunit.md#move-with-verificationgluemigrate) shows each command and each rewrite.
+
 ## Diagnostics
 
 | ID | What it reports |
 | --- | --- |
 | [VGX0001](../../docs/diagnostics/VGX0001.md) | A Shouldly call has a fluent check |
+
+The package also fixes [VGT0023](../../docs/diagnostics/VGT0023.md), which VerificationGlue.Tests reports for a test of another framework.
