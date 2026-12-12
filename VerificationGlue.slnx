@@ -5,12 +5,14 @@
   <Folder Name="/src/">
     <File Path="src/Shared.Generator/Shared.Generator.projitems" />
     <File Path="src/Shared.Generator/GeneratorVersion.cs" />
-    <Project Path="src/VerificationGlue.CodeFixes/VerificationGlue.CodeFixes.csproj" />
     <Project Path="src/VerificationGlue.Data.Generator/VerificationGlue.Data.Generator.csproj" />
     <Project Path="src/VerificationGlue.Data/VerificationGlue.Data.csproj" />
     <Project Path="src/VerificationGlue.Data.Locale.De/VerificationGlue.Data.Locale.De.csproj" />
     <Project Path="src/VerificationGlue.Generator/VerificationGlue.Generator.csproj" />
     <Project Path="src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
+    <Project Path="src/VerificationGlue.Migrate/VerificationGlue.Migrate.csproj" />
+    <Project Path="src/VerificationGlue.Migrate.Analyzers/VerificationGlue.Migrate.Analyzers.csproj" />
+    <Project Path="src/VerificationGlue.Migrate.CodeFixes/VerificationGlue.Migrate.CodeFixes.csproj" />
     <Project Path="src/VerificationGlue.Mocks.Generator/VerificationGlue.Mocks.Generator.csproj" />
     <Project Path="src/VerificationGlue.Mocks/VerificationGlue.Mocks.csproj" />
     <Project Path="src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" />
@@ -108,6 +110,7 @@
     <Project Path="test/VerificationGlue.Data.Specs/VerificationGlue.Data.Specs.csproj" />
     <Project Path="test/VerificationGlue.Data.Locale.De.Specs/VerificationGlue.Data.Locale.De.Specs.csproj" />
     <Project Path="test/VerificationGlue.Generator.Specs/VerificationGlue.Generator.Specs.csproj" />
+    <Project Path="test/VerificationGlue.Migrate.Specs/VerificationGlue.Migrate.Specs.csproj" />
     <Project Path="test/VerificationGlue.Mocks.Generator.Specs/VerificationGlue.Mocks.Generator.Specs.csproj" />
     <Project Path="test/VerificationGlue.Mocks.Specs/VerificationGlue.Mocks.Specs.csproj" />
     <Project Path="test/VerificationGlue.Specs/VerificationGlue.Specs.csproj" />

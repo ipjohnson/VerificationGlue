@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# Packs the nine packages into a local feed and checks them as a user would see them:
-#   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg, the package
-#      layout, one version for all nine, the license, authors, copyright, icon, tags, release notes and a
+# Packs the ten packages into a local feed and checks them as a user would see them:
+#   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg of the nine
+#      packages with a lib folder, the package layout, one version for all ten, the license, authors, copyright, icon, tags, release notes and a
 #      repository element with the commit in each nuspec, a README with no snippet HTML, version placeholder or relative link,
 #      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore,
 #      VerificationGlue.Tests.DependencyInjection and VerificationGlue.Tests.Playwright, a dependency of
 #      VerificationGlue.Tests.Playwright on Microsoft.Playwright, a dependency of VerificationGlue.Generators.Testing on
 #      Microsoft.CodeAnalysis.CSharp only, no dependency of VerificationGlue.Data on another VerificationGlue
 #      package, an exact dependency of VerificationGlue.Data.Locale.De on VerificationGlue.Data alone that brings
-#      its generator and no generator in the pack itself, and no dependency on a DependencyModules package;
+#      its generator and no generator in the pack itself, no dependency on a DependencyModules package, and a
+#      VerificationGlue.Migrate with its analyzer and code-fix assemblies, no lib folder, no dependency and
+#      developmentDependency set;
 #   2. samples/PackageConsumer, a test project that references VerificationGlue.Tests and restores with
 #      its own NuGet.config, which names nuget.org alone, plus the local feed, builds, runs and
 #      publishes under Native AOT with warnings as errors without the global.json runner setting. dotnet test
@@ -60,7 +62,7 @@
 #      A changed verified file fails the snapshot spec and writes the received file.
 #      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
 #      as the verified file once the CI variables are removed;
-#   9. all nine packages have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
+#   9. the nine packages with a lib folder have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
 #      TestHost of each framework, and the nine samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot and samples/DataLibrariesAot also publish and run under Native AOT
 #      on net8.0;
@@ -96,7 +98,9 @@ dotnet pack "$root/VerificationGlue.slnx" -c "$configuration" -o "$feed" "$@" 2>
 if grep -E ': warning ' "$work/pack.log"; then fail "the pack has a warning"; fi
 commit="$(git -C "$root" rev-parse HEAD)"
 
-packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Data.Locale.De VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing"
+# VerificationGlue.Migrate holds analyzers only, so it has no lib folder and no .snupkg.
+lib_packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Data.Locale.De VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing"
+packages="$lib_packages VerificationGlue.Migrate"
 version=""
 for package in $packages; do
   matches=("$feed/$package".[0-9]*.nupkg)
@@ -105,9 +109,11 @@ for package in $packages; do
   package_version="${package_version#"$package".}"
   if [ -z "$version" ]; then version="$package_version"; fi
   [ "$package_version" = "$version" ] || fail "$package has version $package_version, expected $version"
+done
+for package in $lib_packages; do
   [ -f "$feed/$package.$version.snupkg" ] || fail "$package $version has no .snupkg"
 done
-echo "All nine packages have version $version"
+echo "All ten packages have version $version"
 
 echo "== Package layout"
 expect_entry() {
@@ -128,13 +134,12 @@ for framework in net10.0 net8.0; do
   expect_entry VerificationGlue.Tests.Playwright "lib/$framework/VerificationGlue.Tests.Playwright.xml"
   expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.dll"
   expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.xml"
-  for package in $packages; do
+  for package in $lib_packages; do
     unzip -Z1 "$feed/$package.$version.snupkg" | grep -x "lib/$framework/$package.pdb" > /dev/null \
       || fail "the .snupkg of $package does not contain lib/$framework/$package.pdb"
   done
 done
 expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.Generator.dll"
-expect_entry VerificationGlue "analyzers/dotnet/cs/VerificationGlue.CodeFixes.dll"
 expect_entry VerificationGlue "buildTransitive/VerificationGlue.props"
 expect_entry VerificationGlue "buildTransitive/VerificationGlue.targets"
 expect_entry VerificationGlue "llms.txt"
@@ -166,6 +171,15 @@ expect_entry VerificationGlue.Tests.Playwright "README.md"
 expect_entry VerificationGlue.Tests.Playwright "llms.txt"
 expect_entry VerificationGlue.Generators.Testing "build/VerificationGlue.Generators.Testing.props"
 expect_entry VerificationGlue.Generators.Testing "README.md"
+expect_entry VerificationGlue.Migrate "analyzers/dotnet/cs/VerificationGlue.Migrate.Analyzers.dll"
+expect_entry VerificationGlue.Migrate "analyzers/dotnet/cs/VerificationGlue.Migrate.CodeFixes.dll"
+expect_entry VerificationGlue.Migrate "README.md"
+if unzip -Z1 "$feed/VerificationGlue.Migrate.$version.nupkg" | grep '^lib/' > /dev/null; then
+  fail "VerificationGlue.Migrate has a lib folder"
+fi
+if unzip -Z1 "$feed/VerificationGlue.$version.nupkg" | grep 'CodeFixes' > /dev/null; then
+  fail "VerificationGlue contains a code-fix assembly, which VerificationGlue.Migrate ships"
+fi
 
 for package in $packages; do
   expect_entry "$package" "icon.png"
@@ -210,6 +224,12 @@ if unzip -p "$feed/VerificationGlue.Generators.Testing.$version.nupkg" Verificat
 fi
 if unzip -p "$feed/VerificationGlue.Data.$version.nupkg" VerificationGlue.Data.nuspec | grep '<dependency id="VerificationGlue' > /dev/null; then
   fail "VerificationGlue.Data depends on another VerificationGlue package"
+fi
+unzip -p "$feed/VerificationGlue.Migrate.$version.nupkg" VerificationGlue.Migrate.nuspec \
+  | grep -F '<developmentDependency>true</developmentDependency>' > /dev/null \
+  || fail "the nuspec of VerificationGlue.Migrate does not set developmentDependency to true"
+if unzip -p "$feed/VerificationGlue.Migrate.$version.nupkg" VerificationGlue.Migrate.nuspec | grep '<dependency id=' > /dev/null; then
+  fail "VerificationGlue.Migrate has a dependency"
 fi
 expect_dependency VerificationGlue.Data.Locale.De VerificationGlue.Data "\[$version\]\" include=\"All"
 if unzip -p "$feed/VerificationGlue.Data.Locale.De.$version.nupkg" VerificationGlue.Data.Locale.De.nuspec \

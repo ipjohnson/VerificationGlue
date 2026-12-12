@@ -15,9 +15,21 @@ using static VerificationGlue.VerifySyntax;
 
 The tests stay tests of the same framework. `[Fact]` and `[Theory]` do not change. The [getting started page](getting-started-verify.md#xunit) has the project file.
 
+## Move a project in three commands
+
+The `VerificationGlue.Migrate` package holds the analyzer and code fix that rewrite Shouldly calls. Add it for the move, run its fix over the project, and remove it, so the project does not load the migration analyzers after the move. Run the commands in the directory of the test project, which references Shouldly and VerificationGlue:
+
+```shell
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGX0001 --severity info
+dotnet remove package VerificationGlue.Migrate
+```
+
+`dotnet format analyzers` applies the code fix of each [VGX0001](../diagnostics/VGX0001.md) the analyzer reports and saves the files. `--severity info` is needed because VGX0001 is an `Info` diagnostic. Fix all in the IDE does the same while the package is referenced. The package is a development dependency, so `dotnet add package` gives its reference `PrivateAssets="all"` and it never flows to a project that references the test project.
+
 ## Let the code fix rewrite the common calls
 
-With both packages referenced, the IDE reports [VG0015](../diagnostics/VG0015.md) on each Shouldly call that a VerificationGlue check can replace. Its code fix writes the call as that check and adds the using directives. Apply it to a document, a project or the solution with fix all.
+With Shouldly, VerificationGlue and VerificationGlue.Migrate referenced, the IDE reports [VGX0001](../diagnostics/VGX0001.md) on each Shouldly call that a VerificationGlue check can replace. Its code fix writes the call as that check and adds the using directives. Apply it to a document, a project or the solution with fix all.
 
 The fix rewrites a call only when the new check fails on every value on which the Shouldly call fails. A CI spec runs each rewrite and its Shouldly call on the same values, including null, `NaN`, empty strings and other case, and fails when a rewrite passes where Shouldly fails. Some rewrites fail where Shouldly passed, so run the tests after the fix:
 
@@ -269,7 +281,7 @@ The code fix leaves these calls alone. Each row gives the form to write by hand.
 | `ShouldBe` and `ShouldNotBe` on a type that implements `IComparable`, on `object` or on an interface | `Should().Be(expected)`, which uses `Equals`, when `Equals` and `CompareTo` agree for the type | |
 | `ShouldNotStartWith`, `ShouldNotEndWith`, `ShouldBeInOrder`, `ShouldBeUnique`, `ShouldBeSubsetOf`, `ShouldCompleteIn`, `ShouldMatchApproved` | `Should().BeTrue()` on the condition, or `VerifySnapshot` for an approved file | [Compare with a snapshot](compare-with-a-snapshot.md) |
 
-[VG0015](../diagnostics/VG0015.md#calls-the-fix-leaves-alone) gives the reason the fix leaves each call alone.
+[VGX0001](../diagnostics/VGX0001.md#calls-the-fix-leaves-alone) gives the reason the fix leaves each call alone.
 
 ### Strings without case
 

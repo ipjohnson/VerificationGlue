@@ -1,1 +1,1 @@
-- [Migrate from Shouldly](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-shouldly.md): the fluent check for each common Shouldly call, the VG0015 code fix that writes it, and the form of each call with no counterpart.
+- [Migrate from Shouldly](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-shouldly.md): the fluent check for each common Shouldly call, the VGX0001 code fix of VerificationGlue.Migrate that writes it, and the form of each call with no counterpart.

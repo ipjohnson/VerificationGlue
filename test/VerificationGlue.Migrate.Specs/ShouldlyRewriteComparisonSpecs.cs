@@ -3,7 +3,7 @@ using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
-namespace VerificationGlue.Generator.Specs;
+namespace VerificationGlue.Migrate.Specs;
 
 /// <summary>
 /// Runs each Shouldly call of <see cref="Cases"/> and the check that <c>ShouldlyCodeFix</c> writes for it.
@@ -281,7 +281,7 @@ public class ShouldlyRewriteComparisonSpecs
     {
         var compilation = CSharpCompilation.Create(
             name,
-            [CSharpSyntaxTree.ParseText(source, GeneratorHarness.ParseOptions)],
+            [CSharpSyntaxTree.ParseText(source, MigrateHarness.ParseOptions)],
             ShouldlyFix.References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         using var stream = new MemoryStream();

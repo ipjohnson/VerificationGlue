@@ -4,10 +4,11 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
-using VerificationGlue.CodeFixes;
+using VerificationGlue.Migrate.Analyzers;
+using VerificationGlue.Migrate.CodeFixes;
 using VerificationGlue.Generators.Testing;
 
-namespace VerificationGlue.Generator.Specs;
+namespace VerificationGlue.Migrate.Specs;
 
 public class ShouldlyCodeFixSpecs
 {
@@ -166,6 +167,9 @@ public class ShouldlyCodeFixSpecs
 
         Assert.Equal("'ShouldBe' can be written as 'Should().Be(...)', which fails wherever the Shouldly call fails", diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(DiagnosticSeverity.Info, diagnostic.Severity);
+        Assert.Equal("VGX0001", diagnostic.Id);
+        Assert.Equal("VerificationGlue.Migrate", diagnostic.Descriptor.Category);
+        Assert.Equal(["VGX0001"], new ShouldlyCodeFix().FixableDiagnosticIds);
     }
 
     [VerifyTest]
@@ -393,7 +397,7 @@ internal static class ShouldlyFix
 {
     public static readonly MetadataReference Shouldly = MetadataReference.CreateFromFile(typeof(global::Shouldly.Should).Assembly.Location);
 
-    public static IReadOnlyList<MetadataReference> References { get; } = [.. GeneratorHarness.References, Shouldly];
+    public static IReadOnlyList<MetadataReference> References { get; } = [.. MigrateHarness.References, Shouldly];
 
     public static async Task<string> Fix(string source, CancellationToken cancellationToken)
     {
@@ -420,7 +424,7 @@ internal static class ShouldlyFix
             fix,
             FixAllScope.Document,
             ShouldlyCodeFix.Title,
-            ["VG0015"],
+            ["VGX0001"],
             new DiagnosticProvider(diagnostics),
             cancellationToken);
 
@@ -452,7 +456,7 @@ internal static class ShouldlyFix
             "Fix",
             LanguageNames.CSharp,
             compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),
-            parseOptions: GeneratorHarness.ParseOptions,
+            parseOptions: MigrateHarness.ParseOptions,
             metadataReferences: [.. withVerificationGlue ? References : [.. PlatformReferences.All, Shouldly], .. references ?? []]));
         if (globalUsings is not null)
         {
