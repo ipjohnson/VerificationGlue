@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace VerificationGlue.Data;
 
@@ -133,6 +134,43 @@ public partial class EnglishData
     public virtual Dataset EmailDomains => Find(Dataset.EmailDomain) ?? Lists.EmailDomains;
 
     /// <summary>
+    /// The <c>.com</c> domains of common email providers, such as <c>gmail.com</c>, which the
+    /// <see cref="Profiles.Realistic"/> profile uses in place of <see cref="EmailDomains"/>.
+    /// </summary>
+    public virtual Dataset RealisticEmailDomains => Find(Dataset.RealisticEmailDomain) ?? Lists.RealisticEmailDomains;
+
+    /// <summary>
+    /// Phone number templates outside the range reserved for fiction, such as <c>(2#4) 3#6-####</c>, which the
+    /// <see cref="Profiles.Realistic"/> profile uses in place of <see cref="PhoneFormats"/>. Each fixes the first and
+    /// last digit of the area code and of the exchange, so no area code starts with 0, 1, 3, 5 or 9, no exchange starts
+    /// with 0, 1 or 5, and neither ends in <c>11</c>.
+    /// </summary>
+    public virtual Dataset RealisticPhoneFormats => Find(Dataset.RealisticPhoneFormat) ?? Lists.RealisticPhoneFormats;
+
+    /// <summary>
+    /// A copy of this data whose <see cref="EmailDomains"/> are its <see cref="RealisticEmailDomains"/> and whose
+    /// <see cref="PhoneFormats"/> are its <see cref="RealisticPhoneFormats"/>, as <see cref="WithLists"/> makes it.
+    /// <see cref="Locales.For(GenerateContext)"/> gives it under <see cref="Profiles.Realistic"/>.
+    /// </summary>
+    internal EnglishData Realistic
+    {
+        get
+        {
+            if (Volatile.Read(ref _realistic) is { } realistic)
+            {
+                return realistic;
+            }
+
+            var lists = new Dictionary<string, Dataset>(StringComparer.Ordinal)
+            {
+                [Dataset.EmailDomain] = RealisticEmailDomains,
+                [Dataset.PhoneFormat] = RealisticPhoneFormats,
+            };
+            return Interlocked.CompareExchange(ref _realistic, WithLists(lists), null) ?? _realistic;
+        }
+    }
+
+    /// <summary>
     /// The tokens of member and type names that guessing reads, such as <c>email</c> and <c>qty</c>. Field 1 is the
     /// token's kind: <c>pattern</c>, <c>alias</c>, <c>prefix</c>, <c>modifier</c>, <c>unit</c> or <c>context</c>.
     /// Field 2 is its meaning, such as the pattern <c>email</c> or the token <c>quantity</c> that <c>qty</c> stands for.
@@ -179,6 +217,7 @@ public partial class EnglishData
         }
 
         var copy = (EnglishData)MemberwiseClone();
+        copy._realistic = null;
         copy._replaced = replaced;
         copy._copies = new ConditionalWeakTable<IReadOnlyDictionary<string, Dataset>, EnglishData>();
         return _copies.GetValue(lists, _ => copy);
@@ -201,6 +240,8 @@ public partial class EnglishData
         _replaced is not null && _replaced.TryGetValue(name, out var list) ? list : FindList(name);
 
     private Dictionary<string, Dataset>? _replaced;
+
+    private EnglishData? _realistic;
 
     private ConditionalWeakTable<IReadOnlyDictionary<string, Dataset>, EnglishData> _copies = new();
 
@@ -237,6 +278,8 @@ public partial class EnglishData
         internal static readonly Dataset SecondaryAddressFormats = s_english.Find(Dataset.SecondaryAddressFormat)!;
         internal static readonly Dataset EmailFormats = s_english.Find(Dataset.EmailFormat)!;
         internal static readonly Dataset EmailDomains = s_english.Find(Dataset.EmailDomain)!;
+        internal static readonly Dataset RealisticEmailDomains = s_english.Find(Dataset.RealisticEmailDomain)!;
+        internal static readonly Dataset RealisticPhoneFormats = s_english.Find(Dataset.RealisticPhoneFormat)!;
         internal static readonly Dataset NameTokens = s_english.File("name-tokens")!;
     }
 }

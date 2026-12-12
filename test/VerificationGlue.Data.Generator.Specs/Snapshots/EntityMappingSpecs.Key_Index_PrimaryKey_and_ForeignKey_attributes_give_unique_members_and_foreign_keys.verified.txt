@@ -21,7 +21,7 @@ var c2 = context.ForMember(Member_Posts, instance);
 if (c2.HasOverride)
 instance.Posts = c2.Override<global::System.Collections.Generic.List<global::Blogging.Post>>();
 else if (!Values.Seen(c2, typeof(global::Blogging.Post)))
-instance.Posts = Values.List<global::Blogging.Post>(c2, Member_Posts_Item, 1, 5, static e1 => e1.Create(Blogging_Post_Plan.Instance));
+instance.Posts = Values.List<global::Blogging.Post>(c2, Member_Posts_Item, 1, 5, 0, static e1 => e1.Create(Blogging_Post_Plan.Instance));
 
 // Member    Pattern    Reason
 // PersonId  id         token "id"
@@ -33,7 +33,7 @@ return value;
 var c0 = context.ForMember(Member_PersonId, instance);
 instance.PersonId = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 var c1 = context.ForMember(Member_Name, instance);
-instance.Name = c1.HasOverride ? c1.Override<string>() : Values.FullName(c1);
+instance.Name = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.FullName(t1), 0, 2147483647);
 
 // Member    Pattern         Reason
 // PostId    id              token "id"
@@ -60,7 +60,7 @@ instance.Slug = c0.HasOverride ? c0.Override<string>() : c0.Unique(static u1 => 
 var c1 = context.ForMember(Member_PostId, instance);
 instance.PostId = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 100000);
 var c2 = context.ForMember(Member_Title, instance);
-instance.Title = c2.HasOverride ? c2.Override<string>() : Values.Title(c2, 2, 5);
+instance.Title = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.Title(t1, 2, 5), 0, 2147483647);
 var c3 = context.ForMember(Member_Blog, instance);
 if (c3.HasOverride)
 instance.Blog = c3.Override<global::Blogging.Blog>();
@@ -107,4 +107,4 @@ var value = new global::Blogging.Tag();
 Populate(value, context);
 return value;
 var c0 = context.ForMember(Member_Label, instance);
-instance.Label = c0.HasOverride ? c0.Override<string>() : c0.Unique(static u1 => Values.Words(u1, 1, 1));
+instance.Label = c0.HasOverride ? c0.Override<string>() : c0.Unique(static u1 => Values.Text(u1, static t2 => Values.Words(t2, 1, 1), 0, 2147483647));

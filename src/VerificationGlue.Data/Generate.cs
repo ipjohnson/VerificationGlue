@@ -205,8 +205,9 @@ public static class Generate
     /// </summary>
     /// <param name="seed">The seed of the values.</param>
     /// <param name="profile">
-    /// The profile of the values, such as <c>typical</c>, which <see cref="GenerateContext.Profile"/> gives. Null keeps
-    /// the profile of the scope open before this one, or <c>typical</c>.
+    /// The profile of the values, one of <see cref="Profiles.All"/> ignoring case, such as <c>boundary</c>, which
+    /// <see cref="GenerateContext.Profile"/> gives. Null keeps the profile of the scope open before this one, or
+    /// <see cref="Profiles.Default"/>.
     /// </param>
     /// <param name="culture">
     /// The language of the data, such as <c>fr</c> or <c>fr-CA</c>, which <see cref="GenerateContext.Culture"/> gives.
@@ -218,12 +219,12 @@ public static class Generate
     /// before this one, or <see cref="Dates.Reference"/>. The machine's clock is never read.
     /// </param>
     /// <example><c>using var scope = Generate.Scope(81723, culture: "fr");</c></example>
-    /// <exception cref="ArgumentException"><paramref name="profile"/> or <paramref name="culture"/> is empty or white space.</exception>
+    /// <exception cref="ArgumentException"><paramref name="profile"/> is not one of <see cref="Profiles.All"/>, or <paramref name="culture"/> is empty or white space.</exception>
     public static GenerateScope Scope(long seed, string? profile = null, string? culture = null, TimeProvider? time = null)
     {
         if (profile is not null)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(profile);
+            profile = Profiles.Name(profile, nameof(profile));
         }
 
         if (culture is not null)
@@ -264,11 +265,13 @@ public static class Generate
     /// </param>
     /// <param name="name">The parameter's name, which keys its stream.</param>
     /// <param name="attribute">The parameter's <see cref="GenerateAttribute"/>, or null for its defaults.</param>
+    /// <exception cref="ArgumentException">The <see cref="GenerateAttribute.Profile"/> of <paramref name="attribute"/> is not one of <see cref="Profiles.All"/>.</exception>
     /// <exception cref="InvalidOperationException">The generator wrote no plan for the parameter.</exception>
     public static T Parameter<T>(string key, string name, GenerateAttribute? attribute = null)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(name);
+        var profile = attribute?.Profile is { } named ? Profiles.Name(named, nameof(attribute)) : null;
         var scope = Current;
         var invalid = attribute?.Validity == Validity.Invalid;
         if (!invalid && scope.TryShared<T>(out var shared))
@@ -293,7 +296,7 @@ public static class Generate
 
         var seed = GenerateSeed.ForParameter(scope.Seed, name);
         var listener = GenerateReports.Listener;
-        var context = GenerateContext.Start(new GenerateSource(seed), entry.Member, instance: null, scope, table, profile: attribute?.Profile, log: Log(listener, scope));
+        var context = GenerateContext.Start(new GenerateSource(seed), entry.Member, instance: null, scope, table, profile: profile, log: Log(listener, scope));
         listener?.Generated(new GeneratedValue(call, typeof(T), name, "", 0, seed, context, made => make(made), instance: null));
         var value = make(context);
         table?.ThrowIfUnread($"[Generate(Validity = Validity.Invalid)] {name} of {key}");

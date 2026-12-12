@@ -64,7 +64,7 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_ByName);
             var value = new global::Shop.Category()
             {
-                ByName = c0.HasOverride ? c0.Override<global::System.Collections.Generic.Dictionary<string, global::Shop.Category>>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, static e1 => Values.Words(e1, 1, 3), static e1 => e1.Create(Shop_Category_Plan.Instance)),
+                ByName = c0.HasOverride ? c0.Override<global::System.Collections.Generic.Dictionary<string, global::Shop.Category>>() : Values.SeenAbove(c0, typeof(global::Shop.Category)) ? new global::System.Collections.Generic.Dictionary<string, global::Shop.Category>() : Values.Dictionary<string, global::Shop.Category>(c0, Member_ByName_Pair, Member_ByName_Key, Member_ByName_Value, 1, 5, 0, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647), static e1 => e1.Create(Shop_Category_Plan.Instance)),
             };
             Populate(value, context);
             return value;
@@ -88,7 +88,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.SeenAbove(c1, typeof(global::Shop.Category)))
             {
-                instance.Children = Values.List<global::Shop.Category>(c1, Member_Children_Item, 1, 5, static e1 => e1.Create(Shop_Category_Plan.Instance));
+                instance.Children = Values.List<global::Shop.Category>(c1, Member_Children_Item, 1, 5, 0, static e1 => e1.Create(Shop_Category_Plan.Instance));
             }
         }
     }
@@ -147,7 +147,7 @@ namespace VerificationGlue.Data.Generated
             var value = new global::Shop.Customer(c0.HasOverride ? c0.Override<global::Shop.Order?>() : Values.Holder<global::Shop.Order>(c0) ?? (Values.Seen(c0, typeof(global::Shop.Order)) || Values.IsNull(c0) ? default(global::Shop.Order?) : c0.Create(Shop_Order_Plan.Instance)))
             {
                 Latest = c1.HasOverride ? c1.Override<global::Shop.Order>() : Values.Holder<global::Shop.Order>(c1) ?? (c1.Create(Shop_Order_Plan.Instance)),
-                Orders = c2.HasOverride ? c2.Override<global::Shop.Order[]>() : Values.Seen(c2, typeof(global::Shop.Order)) ? global::System.Array.Empty<global::Shop.Order>() : Values.Array<global::Shop.Order>(c2, Member_Orders_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance)),
+                Orders = c2.HasOverride ? c2.Override<global::Shop.Order[]>() : Values.Seen(c2, typeof(global::Shop.Order)) ? global::System.Array.Empty<global::Shop.Order>() : Values.Array<global::Shop.Order>(c2, Member_Orders_Item, 1, 5, 0, static e1 => e1.Create(Shop_Order_Plan.Instance)),
             };
             return value;
         }
@@ -224,7 +224,7 @@ namespace VerificationGlue.Data.Generated
             }
             else if (!Values.Seen(c1, typeof(global::Shop.OrderLine)))
             {
-                instance.Lines = Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
+                instance.Lines = Values.List<global::Shop.OrderLine>(c1, Member_Lines_Item, 1, 5, 0, static e1 => e1.Create(Shop_OrderLine_Plan.Instance));
             }
             var c2 = context.ForMember(Member_Customer, instance);
             if (c2.HasOverride)
@@ -296,9 +296,9 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var array = new T[context.Count(min, max)];
+            var array = new T[context.Count(min, max, least)];
             for (var index = 0; index < array.Length; index++)
             {
                 array[index] = Item(context.ForItem(item, index), make);
@@ -307,10 +307,10 @@ namespace VerificationGlue.Data.Generated
             return array;
         }
 
-        public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
+        public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, int least, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)
             where TKey : notnull
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);
             for (var index = 0; dictionary.Count < count && index < count * 4; index++)
             {
@@ -339,13 +339,13 @@ namespace VerificationGlue.Data.Generated
             return null;
         }
 
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
         public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
-        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
@@ -381,7 +381,24 @@ namespace VerificationGlue.Data.Generated
             return false;
         }
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
+
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
+
+            return sized.ToString();
+        }
+
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
@@ -398,9 +415,30 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
+
+            return Fit(context, text, minLength, maxLength);
+        }
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
 
         public static string Sku(GenerateContext context) => English(context).Sku(context.Source);
+
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
+
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
+        }
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {

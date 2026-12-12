@@ -5,7 +5,7 @@
 // Field1  postal-code  JSON name "zip-code", token "zipcode" for "zip"
 // Email   email        token "email"
 file sealed class Shop_Contact_Plan : GeneratePlan<global::Shop.Contact>
-var value = new global::Shop.Contact(c0.HasOverride ? c0.Override<string>() : Values.FirstName(c0), c1.HasOverride ? c1.Override<string>() : Values.Words(c1, 1, 3));
+var value = new global::Shop.Contact(c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.FirstName(t1), 0, 2147483647), c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.Words(t1, 1, 3), 0, 2147483647));
 instance.Reach = c0.HasOverride ? c0.Override<string>() : Values.Email(c0);
 instance.Field1 = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 10000, 99999);
 instance.Email = c2.HasOverride ? c2.Override<string>() : Values.Email(c2);

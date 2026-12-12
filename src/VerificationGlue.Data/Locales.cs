@@ -7,7 +7,7 @@ namespace VerificationGlue.Data;
 
 /// <summary>
 /// The language packs of the process, by culture. The plans that the generator writes read the data of a value from
-/// <see cref="For"/> with the culture of its scope, which <see cref="Generate.Scope"/> or the runner's <c>[Culture]</c>
+/// <see cref="For(string)"/> with the culture of its scope, which <see cref="Generate.Scope"/> or the runner's <c>[Culture]</c>
 /// sets. The machine's culture is never read.
 /// </summary>
 /// <remarks>
@@ -22,7 +22,7 @@ public static class Locales
     private static Dictionary<string, EnglishData> s_packs = new(StringComparer.OrdinalIgnoreCase);
     private static ConcurrentDictionary<string, EnglishData> s_found = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The built-in English data, which <see cref="For"/> gives for a culture with no pack.</summary>
+    /// <summary>The built-in English data, which <see cref="For(string)"/> gives for a culture with no pack.</summary>
     public static EnglishData English { get; } = new();
 
     /// <summary>The cultures that have a pack, in no order.</summary>
@@ -61,6 +61,19 @@ public static class Locales
 
         var found = Volatile.Read(ref s_found);
         return found.TryGetValue(culture, out var data) ? data : found.GetOrAdd(culture, Find(packs, culture));
+    }
+
+    /// <summary>
+    /// The data of the value of <paramref name="context"/>: the data of its <see cref="GenerateContext.Culture"/>, as
+    /// <see cref="For(string)"/> gives it, and under <see cref="Profiles.Realistic"/> a copy of that data whose emails,
+    /// domains and phone numbers use its <see cref="EnglishData.RealisticEmailDomains"/> and
+    /// <see cref="EnglishData.RealisticPhoneFormats"/>. The plans that the generator writes read their data from it.
+    /// </summary>
+    public static EnglishData For(GenerateContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var data = For(context.Culture);
+        return context.Is(Profiles.Realistic) ? data.Realistic : data;
     }
 
     private static EnglishData Find(Dictionary<string, EnglishData> packs, string culture)

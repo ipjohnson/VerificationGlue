@@ -141,9 +141,9 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Id, instance);
             instance.Id = c0.HasOverride ? c0.Override<long>() : Values.Int_Int64(c0, 1, 100000);
             var c1 = context.ForMember(Member_Name, instance);
-            instance.Name = c1.HasOverride ? c1.Override<string>() : Values.ProductName(c1);
+            instance.Name = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.ProductName(t1), 0, 2147483647);
             var c2 = context.ForMember(Member_Label, instance);
-            instance.Label = c2.HasOverride ? c2.Override<string>() : Values.Words(c2, 1, 1);
+            instance.Label = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.Words(t1, 1, 1), 0, 2147483647);
             var c3 = context.ForMember(Member_Spot, instance);
             instance.Spot = c3.HasOverride ? c3.Override<global::Shop.Point?>() : Values.IsNull(c3) ? default(global::Shop.Point?) : c3.Create(Shop_Point_Plan.Instance);
             var c4 = context.ForMember(Member_Grade, instance);
@@ -177,19 +177,36 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
-        public static byte Byte(GenerateContext context) => (byte)context.Source.Int(byte.MinValue, byte.MaxValue);
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
 
-        public static char Char(GenerateContext context) => (char)context.Source.Int(' ', '~');
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
 
-        public static global::System.DateOnly DateOnly(GenerateContext context) => global::System.DateOnly.FromDayNumber(context.Source.Int(global::System.DateOnly.MinValue.DayNumber, global::System.DateOnly.MaxValue.DayNumber));
+            return sized.ToString();
+        }
 
-        public static global::System.DateTimeOffset DateTimeOffset(GenerateContext context) => new global::System.DateTimeOffset(context.Source.Long(global::System.DateTime.MinValue.Ticks, global::System.DateTime.MaxValue.Ticks), global::System.TimeSpan.Zero);
+        public static byte Byte(GenerateContext context) => (byte)ProfileValues.Long(context, byte.MinValue, byte.MaxValue);
 
-        public static double Double(GenerateContext context) => context.Source.Double(double.MinValue, double.MaxValue);
+        public static char Char(GenerateContext context) => (char)ProfileValues.Long(context, ' ', '~');
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        public static global::System.DateOnly DateOnly(GenerateContext context) => global::System.DateOnly.FromDayNumber((int)ProfileValues.Long(context, global::System.DateOnly.MinValue.DayNumber, global::System.DateOnly.MaxValue.DayNumber));
+
+        public static global::System.DateTimeOffset DateTimeOffset(GenerateContext context) => new global::System.DateTimeOffset(ProfileValues.Long(context, global::System.DateTime.MinValue.Ticks, global::System.DateTime.MaxValue.Ticks), global::System.TimeSpan.Zero);
+
+        public static double Double(GenerateContext context) => ProfileValues.Double(context, double.MinValue, double.MaxValue);
+
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
@@ -206,33 +223,54 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static short Int16(GenerateContext context) => (short)context.Source.Int(short.MinValue, short.MaxValue);
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+            return Fit(context, text, minLength, maxLength);
+        }
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static short Int16(GenerateContext context) => (short)ProfileValues.Long(context, short.MinValue, short.MaxValue);
 
-        public static long Int_Int64(GenerateContext context, long min, long max) => context.Source.Long(min, max);
+        public static int Int32(GenerateContext context) => (int)ProfileValues.Long(context, int.MinValue, int.MaxValue);
+
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
+
+        public static long Int_Int64(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max);
 
         public static string ProductName(GenerateContext context) => English(context).ProductName(context.Source);
 
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
+        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
 
-        public static sbyte SByte(GenerateContext context) => (sbyte)context.Source.Int(sbyte.MinValue, sbyte.MaxValue);
+        public static sbyte SByte(GenerateContext context) => (sbyte)ProfileValues.Long(context, sbyte.MinValue, sbyte.MaxValue);
 
-        public static float Single(GenerateContext context) => (float)context.Source.Double(float.MinValue, float.MaxValue);
+        public static float Single(GenerateContext context) => (float)ProfileValues.Double(context, float.MinValue, float.MaxValue);
 
         public static string Sku(GenerateContext context) => English(context).Sku(context.Source);
 
-        public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new(context.Source.Long(0, 86_399) * global::System.TimeSpan.TicksPerSecond);
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
 
-        public static global::System.TimeSpan TimeSpan(GenerateContext context) => new global::System.TimeSpan(context.Source.Long(global::System.TimeSpan.MinValue.Ticks, global::System.TimeSpan.MaxValue.Ticks));
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
+        }
 
-        public static ushort UInt16(GenerateContext context) => (ushort)context.Source.Int(ushort.MinValue, ushort.MaxValue);
+        public static global::System.TimeOnly TimeOfDay_TimeOnly(GenerateContext context) => new(ProfileValues.Long(context, 0, 86_399) * global::System.TimeSpan.TicksPerSecond);
 
-        public static uint UInt32(GenerateContext context) => (uint)context.Source.Long(uint.MinValue, uint.MaxValue);
+        public static global::System.TimeSpan TimeSpan(GenerateContext context) => new global::System.TimeSpan(ProfileValues.Long(context, global::System.TimeSpan.MinValue.Ticks, global::System.TimeSpan.MaxValue.Ticks));
 
-        public static ulong UInt64(GenerateContext context) => unchecked((ulong)context.Source.Long(long.MinValue, long.MaxValue));
+        public static ushort UInt16(GenerateContext context) => (ushort)ProfileValues.Long(context, ushort.MinValue, ushort.MaxValue);
+
+        public static uint UInt32(GenerateContext context) => (uint)ProfileValues.Long(context, uint.MinValue, uint.MaxValue);
+
+        public static ulong UInt64(GenerateContext context) => unchecked((ulong)ProfileValues.Long(context, long.MinValue, long.MaxValue));
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {

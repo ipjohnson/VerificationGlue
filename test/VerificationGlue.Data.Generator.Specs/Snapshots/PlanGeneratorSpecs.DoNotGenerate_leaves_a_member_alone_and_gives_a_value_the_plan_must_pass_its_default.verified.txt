@@ -85,18 +85,71 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_Id, instance);
             instance.Id = c0.HasOverride ? c0.Override<long>() : Values.Int_Int64(c0, 1, 100000);
             var c1 = context.ForMember(Member_Name, instance);
-            instance.Name = c1.HasOverride ? c1.Override<string>() : Values.FullName(c1);
+            instance.Name = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.FullName(t1), 0, 2147483647);
         }
     }
 
     file static class Values
     {
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
+
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
+
+            return sized.ToString();
+        }
+
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
+
+        private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
+        {
+            while (text.Length < minLength)
+            {
+                text += " " + English(context).LoremWords.Pick(context.Source);
+            }
+
+            if (text.Length > maxLength)
+            {
+                text = text.Substring(0, maxLength).TrimEnd();
+            }
+
+            return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
+
+            return Fit(context, text, minLength, maxLength);
+        }
 
         public static string FullName(GenerateContext context) => English(context).FullName(context.Source);
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
 
-        public static long Int_Int64(GenerateContext context, long min, long max) => context.Source.Long(min, max);
+        public static long Int_Int64(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max);
+
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
+
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
+        }
     }
 }

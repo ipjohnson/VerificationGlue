@@ -88,7 +88,7 @@ namespace VerificationGlue.Data.Generated
             var c4 = context.ForMember(Member_Salary, instance);
             instance.Salary = c4.HasOverride ? c4.Override<decimal>() : Values.Real_Decimal(c4, 30000m, 250000m, 0);
             var c5 = context.ForMember(Member_Status, instance);
-            instance.Status = c5.HasOverride ? c5.Override<string>() : Values.Words(c5, 1, 3);
+            instance.Status = c5.HasOverride ? c5.Override<string>() : Values.Text(c5, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);
             var c6 = context.ForMember(Member_TerminatedOn, instance);
             instance.TerminatedOn = c6.HasOverride ? c6.Override<global::System.DateOnly?>() : Values.MostlyNull(c6) ? default(global::System.DateOnly?) : c6.BreaksRule ? (instance.HiredOn is { } early6 ? global::VerificationGlue.Data.InvalidValues.Before(early6) : Values.Past_DateOnly(c6)) : instance.HiredOn is { } start6 ? Values.After_DateOnly(c6, start6) : Values.Past_DateOnly(c6);
         }
@@ -96,9 +96,9 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
-        public static bool MostlyNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) < 8;
+        public static bool MostlyNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 8);
 
         public static bool SeenAbove(GenerateContext context, global::System.Type type)
         {
@@ -119,7 +119,24 @@ namespace VerificationGlue.Data.Generated
             var end = start < reference ? reference
                 : global::System.DateOnly.MaxValue.DayNumber - start.DayNumber < 365 ? global::System.DateOnly.MaxValue
                 : start.AddDays(365);
-            return start.AddDays(context.Source.Int(0, end.DayNumber - start.DayNumber));
+            return start.AddDays((int)ProfileValues.Long(context, 0, end.DayNumber - start.DayNumber));
+        }
+
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
+
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
+
+            return sized.ToString();
         }
 
         private static string CompanyDomain(GenerateContext context)
@@ -141,7 +158,7 @@ namespace VerificationGlue.Data.Generated
 
         public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
@@ -156,6 +173,17 @@ namespace VerificationGlue.Data.Generated
             }
 
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
+        }
+
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
+
+            return Fit(context, text, minLength, maxLength);
         }
 
         public static global::System.DateOnly Past_DateOnly(GenerateContext context) => global::System.DateOnly.FromDateTime(Dates.Past(context.Source, reference: context.Reference));
@@ -177,7 +205,17 @@ namespace VerificationGlue.Data.Generated
             return names[0] + " " + names[1];
         }
 
-        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => context.Source.Decimal(min, max, scale);
+        public static decimal Real_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, scale);
+
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
+
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
+        }
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {

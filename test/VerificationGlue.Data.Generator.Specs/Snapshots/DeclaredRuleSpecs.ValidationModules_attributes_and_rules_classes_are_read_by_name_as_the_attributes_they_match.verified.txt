@@ -31,14 +31,14 @@ global::VerificationGlue.Data.GenerateRule.Count("Requests", global::Verificatio
 global::VerificationGlue.Data.GenerateRule.Value<string?>("Room", global::VerificationGlue.Data.Rule.AllowedValues, "BookingRules.AllowedValues", "Room is one of \"single\" or \"double\"", false, static c => "xingle"),
 global::VerificationGlue.Data.GenerateRule.Value<string>("Code", global::VerificationGlue.Data.Rule.StringLength, "BookingRules.Length", "Code has 3 to 6 characters", false, static c => c.Source.Bool() ? global::VerificationGlue.Data.InvalidValues.Sized(c, 2, null, null) : global::VerificationGlue.Data.InvalidValues.Sized(c, 7, null, null)),
 public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
-instance.Guest = c0.HasOverride ? c0.Override<string?>() : Values.Words(c0, 1, 3, 2, 12);
+instance.Guest = c0.HasOverride ? c0.Override<string?>() : Values.Text(c0, static t1 => Values.Words(t1, 1, 3, 2, 12), 2, 12);
 instance.Guests = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 1, 4);
 instance.Rate = c2.HasOverride ? c2.Override<decimal>() : Values.Real_Decimal(c2, 50m, 100m, 2);
 instance.Discount = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, -999999.5m, 0.5m, 2);
-instance.Requests = c4.HasOverride ? c4.Override<global::System.Collections.Generic.List<string>?>() : Values.IsNull(c4) ? default(global::System.Collections.Generic.List<string>?) : Values.List<string>(c4, Member_Requests_Item, 1, 2, static e1 => Values.Words(e1, 1, 3));
+instance.Requests = c4.HasOverride ? c4.Override<global::System.Collections.Generic.List<string>?>() : Values.IsNull(c4) ? default(global::System.Collections.Generic.List<string>?) : Values.List<string>(c4, Member_Requests_Item, 1, 2, 1, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647));
 instance.Room = c5.HasOverride ? c5.Override<string?>() : Values.IsNull(c5) ? default(string?) : c5.Source.Pick(Member_Room_Choices);
 instance.Code = c6.HasOverride ? c6.Override<string>() : Values.Fitted(c6, static f1 => Values.Code(f1), 3, 6);
-instance.Nights = c7.HasOverride ? c7.Override<global::System.Collections.Generic.List<int>>() : Values.UniqueList<int>(c7, Member_Nights_Item, 1, 5, static e1 => Values.Int32(e1));
+instance.Nights = c7.HasOverride ? c7.Override<global::System.Collections.Generic.List<int>>() : Values.UniqueList<int>(c7, Member_Nights_Item, 1, 5, 0, static e1 => Values.Int32(e1));
 
 // Member     Pattern          Reason
 // Title      title            token "title"
@@ -116,9 +116,9 @@ global::VerificationGlue.Data.GenerateRule.Value<global::Shop.Grade>("Grade", gl
 global::VerificationGlue.Data.GenerateRule.Count("Grades", global::VerificationGlue.Data.Rule.Length, "[ItemCount]", "Grades has 2 to 4 items", 1, 5),
 global::VerificationGlue.Data.GenerateRule.Count("Few", global::VerificationGlue.Data.Rule.Length, "[ItemCount]", "Few has at most 2 items", 3),
 public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules);
-instance.Title = c0.HasOverride ? c0.Override<string?>() : Values.Title(c0, 2, 5);
-instance.Summary = c1.HasOverride ? c1.Override<string>() : Values.Sentences(c1, 1, 2, 5, 20);
-instance.Remark = c2.HasOverride ? c2.Override<string>() : Values.Words(c2, 1, 3, 3, 2147483647);
+instance.Title = c0.HasOverride ? c0.Override<string?>() : Values.Text(c0, static t1 => Values.Title(t1, 2, 5), 1, 2147483647);
+instance.Summary = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.Sentences(t1, 1, 2, 5, 20), 5, 20);
+instance.Remark = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.Words(t1, 1, 3, 3, 2147483647), 3, 2147483647);
 instance.Stock = c3.HasOverride ? c3.Override<int>() : Values.Int_Int32(c3, 10, 20);
 instance.Weight = c4.HasOverride ? c4.Override<decimal>() : Values.Real_Decimal(c4, 0.5m, 1.5m, 2);
 instance.Views = c5.HasOverride ? c5.Override<int>() : Values.Int_Int32(c5, 100, 1000100);
@@ -136,5 +136,5 @@ instance.Image = c16.HasOverride ? c16.Override<string>() : Values.FileNameOf(c1
 instance.Condition = c17.HasOverride ? c17.Override<string>() : c17.Source.Pick(Member_Condition_Choices);
 instance.Slot = c18.HasOverride ? c18.Override<int>() : Values.Except(c18, static d1 => Values.Int32(d1), Member_Slot_Denied);
 instance.Grade = c19.HasOverride ? c19.Override<global::Shop.Grade>() : Values.Enum_Shop_Grade(c19);
-instance.Grades = c20.HasOverride ? c20.Override<global::System.Collections.Generic.List<global::Shop.Grade>>() : Values.UniqueList<global::Shop.Grade>(c20, Member_Grades_Item, 2, 4, static e1 => Values.Enum_Shop_Grade(e1));
-instance.Few = c21.HasOverride ? c21.Override<global::Shop.Grade[]>() : Values.Array<global::Shop.Grade>(c21, Member_Few_Item, 1, 2, static e1 => Values.Enum_Shop_Grade(e1));
+instance.Grades = c20.HasOverride ? c20.Override<global::System.Collections.Generic.List<global::Shop.Grade>>() : Values.UniqueList<global::Shop.Grade>(c20, Member_Grades_Item, 2, 4, 2, static e1 => Values.Enum_Shop_Grade(e1));
+instance.Few = c21.HasOverride ? c21.Override<global::Shop.Grade[]>() : Values.Array<global::Shop.Grade>(c21, Member_Few_Item, 1, 2, 0, static e1 => Values.Enum_Shop_Grade(e1));

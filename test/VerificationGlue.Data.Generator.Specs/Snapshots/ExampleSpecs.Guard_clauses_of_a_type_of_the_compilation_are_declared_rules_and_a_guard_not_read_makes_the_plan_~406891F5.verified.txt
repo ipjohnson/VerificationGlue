@@ -14,7 +14,7 @@ Plans<global::Shop.Sku>.Instance = Shop_Sku_Plan.Instance;
 // Basket guard  not read  label: if (!IsLabel(label)) throw is a condition the generator does not read
 // The plan makes the value again while its constructor or a setter throws ArgumentException.
 file sealed class Shop_Basket_Plan : GeneratePlan<global::Shop.Basket>
-var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::Shop.Quantity>() : c0.Create(Shop_Quantity_Plan.Instance), c1.HasOverride ? c1.Override<global::Shop.Sku>() : c1.Create(Shop_Sku_Plan.Instance), c2.HasOverride ? c2.Override<global::Shop.Percent>() : c2.Create(Shop_Percent_Plan.Instance), c3.HasOverride ? c3.Override<global::Shop.Discount>() : c3.Create(Shop_Discount_Plan.Instance), c4.HasOverride ? c4.Override<string>() : Values.Words(c4, 1, 1));
+var value = new global::Shop.Basket(c0.HasOverride ? c0.Override<global::Shop.Quantity>() : c0.Create(Shop_Quantity_Plan.Instance), c1.HasOverride ? c1.Override<global::Shop.Sku>() : c1.Create(Shop_Sku_Plan.Instance), c2.HasOverride ? c2.Override<global::Shop.Percent>() : c2.Create(Shop_Percent_Plan.Instance), c3.HasOverride ? c3.Override<global::Shop.Discount>() : c3.Create(Shop_Discount_Plan.Instance), c4.HasOverride ? c4.Override<string>() : Values.Text(c4, static t1 => Values.Words(t1, 1, 1), 0, 2147483647));
 
 // Member  Pattern  Reason
 // Points  range    Discount guard 0 to 1000000
@@ -52,4 +52,4 @@ var value = new global::Shop.Quantity(c0.HasOverride ? c0.Override<int>() : Valu
 // The plan makes the value again while its constructor or a setter throws ArgumentException.
 file sealed class Shop_Sku_Plan : GeneratePlan<global::Shop.Sku>
 private static readonly global::VerificationGlue.Data.RegexAutomaton Parameter_code_Regex = new global::VerificationGlue.Data.RegexAutomaton(new string[] { "AZ", "--", "09" }, new int[] { -1, 0, 0, 1, 2 }, new int[][] { new int[] { 1 }, new int[] { 2 }, new int[] { 3 }, new int[] { 4 }, new int[] { 4 } }, new int[] { 4 });
-var value = new global::Shop.Sku(c0.HasOverride ? c0.Override<string>() : Parameter_code_Regex.Draw(c0.Source, 1, 12), c1.HasOverride ? c1.Override<string?>() : Values.Sentences(c1, 1, 2), c2.HasOverride ? c2.Override<int>() : Values.Int32(c2));
+var value = new global::Shop.Sku(c0.HasOverride ? c0.Override<string>() : Parameter_code_Regex.Draw(c0.Source, 1, 12), c1.HasOverride ? c1.Override<string?>() : Values.Text(c1, static t1 => Values.Sentences(t1, 1, 2), 0, 2147483647), c2.HasOverride ? c2.Override<int>() : Values.Int32(c2));

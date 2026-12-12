@@ -64,7 +64,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Account instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_UserName, instance);
-            instance.UserName = c0.HasOverride ? c0.Override<string>() : Values.Fitted(c0, static f1 => Values.Username(f1), 3, 20);
+            instance.UserName = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Username(t1), 3, 20);
             var c1 = context.ForMember(Member_Age, instance);
             instance.Age = c1.HasOverride ? c1.Override<int>() : Values.Int_Int32(c1, 18, 90);
             var c2 = context.ForMember(Member_Number, instance);
@@ -111,9 +111,26 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
+
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
+
+            return sized.ToString();
+        }
+
         public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
@@ -141,9 +158,9 @@ namespace VerificationGlue.Data.Generated
             return Fit(context, text, minLength, maxLength);
         }
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
 
-        public static long Int_Int64(GenerateContext context, long min, long max) => context.Source.Long(min, max);
+        public static long Int_Int64(GenerateContext context, long min, long max) => ProfileValues.Long(context, min, max);
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 
@@ -160,6 +177,16 @@ namespace VerificationGlue.Data.Generated
         {
             var names = Person(context);
             return names[0] + " " + names[1];
+        }
+
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
+
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
         }
 
         public static string Username(GenerateContext context) => English(context).Username(context.Source);

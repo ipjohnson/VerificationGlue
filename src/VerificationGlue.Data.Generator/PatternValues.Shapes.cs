@@ -64,9 +64,9 @@ internal static partial class PatternValues
             "Rate_Decimal",
             "public static decimal Rate_Decimal(GenerateContext context) => NamespaceDomain(context) switch\n" +
             "{\n" +
-            $"    \"payroll\" => {Source}.Decimal(15m, 80m, 2),\n" +
-            $"    \"billing\" => {Source}.Decimal(1m, 1000m, 2),\n" +
-            $"    _ => {Source}.Decimal(0m, 100m, 2),\n" +
+            $"    \"payroll\" => ProfileValues.Decimal(context, 15m, 80m, 2),\n" +
+            $"    \"billing\" => ProfileValues.Decimal(context, 1m, 1000m, 2),\n" +
+            $"    _ => ProfileValues.Decimal(context, 0m, 100m, 2),\n" +
             "};",
             "NamespaceDomain");
         Add("Rate_Double", "public static double Rate_Double(GenerateContext context) => (double)Rate_Decimal(context);", "Rate_Decimal");
@@ -189,14 +189,14 @@ internal static partial class PatternValues
             "Money_Currency", "English");
         Add(
             "Money_Decimal",
-            $"public static decimal Money_Decimal(GenerateContext context, decimal min, decimal max, int scale) => {Source}.Decimal(min, max, CurrencyDigits(context, min, max, scale));",
+            $"public static decimal Money_Decimal(GenerateContext context, decimal min, decimal max, int scale) => ProfileValues.Decimal(context, min, max, CurrencyDigits(context, min, max, scale));",
             "CurrencyDigits");
         Add(
             "Money_Double",
             "public static double Money_Double(GenerateContext context, double min, double max, int scale)\n" +
             "{\n" +
             "    var digits = CurrencyDigits(context, (decimal)min, (decimal)max, scale);\n" +
-            $"    return global::System.Math.Clamp(global::System.Math.Round({Source}.Double(min, max), digits), min, max);\n" +
+            $"    return global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Double(context, min, max), digits), min, max);\n" +
             "}",
             "CurrencyDigits");
 
@@ -207,7 +207,7 @@ internal static partial class PatternValues
             "    var end = start < context.Reference ? context.Reference\n" +
             "        : global::System.DateTime.MaxValue - start < global::System.TimeSpan.FromDays(365) ? global::System.DateTime.MaxValue\n" +
             "        : start.AddDays(365);\n" +
-            $"    return start.AddTicks({Source}.Long(0, (end - start).Ticks / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);\n" +
+            $"    return start.AddTicks(ProfileValues.Long(context, 0, (end - start).Ticks / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);\n" +
             "}");
         Add("After_DateTime", "public static global::System.DateTime After_DateTime(GenerateContext context, global::System.DateTime start) => Later(context, start);", "Later");
         Add(
@@ -223,12 +223,12 @@ internal static partial class PatternValues
             "    var end = start < reference ? reference\n" +
             "        : global::System.DateOnly.MaxValue.DayNumber - start.DayNumber < 365 ? global::System.DateOnly.MaxValue\n" +
             "        : start.AddDays(365);\n" +
-            $"    return start.AddDays({Source}.Int(0, end.DayNumber - start.DayNumber));\n" +
+            $"    return start.AddDays((int)ProfileValues.Long(context, 0, end.DayNumber - start.DayNumber));\n" +
             "}");
         Add(
             "After_TimeOnly",
             "public static global::System.TimeOnly After_TimeOnly(GenerateContext context, global::System.TimeOnly start) =>\n" +
-            $"    new(start.Ticks + {Source}.Long(0, (global::System.TimeOnly.MaxValue.Ticks - start.Ticks) / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);");
+            $"    new(start.Ticks + ProfileValues.Long(context, 0, (global::System.TimeOnly.MaxValue.Ticks - start.Ticks) / global::System.TimeSpan.TicksPerSecond) * global::System.TimeSpan.TicksPerSecond);");
         Add(
             "AtLeast_Decimal",
             "public static decimal AtLeast_Decimal(GenerateContext context, decimal start, decimal min, decimal max, int scale)\n" +
@@ -240,7 +240,7 @@ internal static partial class PatternValues
             "    {\n" +
             "        factor *= 10m;\n" +
             "    }\n\n" +
-            $"    return decimal.Ceiling(low * factor) > decimal.Floor(high * factor) ? low : {Source}.Decimal(low, high, scale);\n" +
+            $"    return decimal.Ceiling(low * factor) > decimal.Floor(high * factor) ? low : ProfileValues.Decimal(context, low, high, scale);\n" +
             "}");
         foreach (var (plain, type) in new[] { ("Double", "double"), ("Single", "float") })
         {
@@ -250,7 +250,7 @@ internal static partial class PatternValues
                 "{\n" +
                 "    var low = global::System.Math.Max(start, min);\n" +
                 "    var high = global::System.Math.Max(low, max);\n" +
-                $"    return ({type})global::System.Math.Clamp(global::System.Math.Round({Source}.Double(low, high), scale), low, high);\n" +
+                $"    return ({type})global::System.Math.Clamp(global::System.Math.Round(ProfileValues.Double(context, low, high), scale), low, high);\n" +
                 "}");
         }
     }

@@ -33,7 +33,7 @@
 // Person  inferred  EmailAddress is built from first_name and LAST_NAME, at a company domain that each Signup above it shares
 // Path    inferred  The age of DateOfBirth is 0 to 100 under a patient, 0 to 17 under a child, and 18 to 90 otherwise
 file sealed class Shop_Signup_Plan : GeneratePlan<global::Shop.Signup>
-instance.ShippingAddressLine1 = c0.HasOverride ? c0.Override<string>() : Values.Street(c0);
+instance.ShippingAddressLine1 = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Street(t1), 0, 2147483647);
 instance.ShippingAddressLine2 = c1.HasOverride ? c1.Override<string>() : Values.SecondaryAddress(c1);
 instance.first_name = c2.HasOverride ? c2.Override<string>() : Values.Person_FirstName(c2);
 instance.LAST_NAME = c3.HasOverride ? c3.Override<string>() : Values.Person_LastName(c3);
@@ -50,13 +50,13 @@ instance.PostalCode = c13.HasOverride ? c13.Override<string>() : Values.PostalCo
 instance.ZipCode = c14.HasOverride ? c14.Override<string>() : Values.PostalCode(c14);
 instance.CountryCode = c15.HasOverride ? c15.Override<string>() : Values.CountryCode(c15);
 instance.CurrencyCode = c16.HasOverride ? c16.Override<string>() : Values.Currency(c16);
-instance.CompanyName = c17.HasOverride ? c17.Override<string>() : Values.Company(c17);
-instance.ProductName = c18.HasOverride ? c18.Override<string>() : Values.ProductName(c18);
-instance.JobTitle = c19.HasOverride ? c19.Override<string>() : Values.JobTitle(c19);
+instance.CompanyName = c17.HasOverride ? c17.Override<string>() : Values.Text(c17, static t1 => Values.Company(t1), 0, 2147483647);
+instance.ProductName = c18.HasOverride ? c18.Override<string>() : Values.Text(c18, static t1 => Values.ProductName(t1), 0, 2147483647);
+instance.JobTitle = c19.HasOverride ? c19.Override<string>() : Values.Text(c19, static t1 => Values.JobTitle(t1), 0, 2147483647);
 instance.ImageUrl = c20.HasOverride ? c20.Override<string>() : Values.ImageUrl(c20);
 instance.TimeZone = c21.HasOverride ? c21.Override<string>() : Values.TimeZone(c21);
 instance.UserAgent = c22.HasOverride ? c22.Override<string>() : Values.UserAgent(c22);
 instance.DateOfBirth = c23.HasOverride ? c23.Override<global::System.DateTime>() : Values.BirthDate_DateTime(c23);
 instance.ExpiryDate = c24.HasOverride ? c24.Override<global::System.DateTime>() : Values.Future_DateTime(c24);
-instance.Emails = c25.HasOverride ? c25.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c25, Member_Emails_Item, 1, 5, static e1 => Values.Email(e1));
-instance.Categories = c26.HasOverride ? c26.Override<string[]>() : Values.Array<string>(c26, Member_Categories_Item, 1, 5, static e1 => Values.Category(e1));
+instance.Emails = c25.HasOverride ? c25.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c25, Member_Emails_Item, 1, 5, 0, static e1 => Values.Email(e1));
+instance.Categories = c26.HasOverride ? c26.Override<string[]>() : Values.Array<string>(c26, Member_Categories_Item, 1, 5, 0, static e1 => Values.Text(e1, static t2 => Values.Category(t2), 0, 2147483647));

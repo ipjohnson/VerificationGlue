@@ -10,7 +10,7 @@ public static readonly global::VerificationGlue.Data.GenerateRule[] OwnRules =
 global::VerificationGlue.Data.GenerateRule.Count("", global::VerificationGlue.Data.Rule.MinLength, "[MinLength]", "items has at least 2 items", 1),
 private static global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule>? s_rules;
 public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(OwnRules, ("[0]", Shop_Item_Plan.OwnRules));
-public override global::System.Collections.Generic.List<global::Shop.Item> Create(GenerateContext context) => context.HasOverride ? context.Override<global::System.Collections.Generic.List<global::Shop.Item>>() : Values.List<global::Shop.Item>(context, Root_Item, 2, 5, static e1 => e1.Create(Shop_Item_Plan.Instance));
+public override global::System.Collections.Generic.List<global::Shop.Item> Create(GenerateContext context) => context.HasOverride ? context.Override<global::System.Collections.Generic.List<global::Shop.Item>>() : Values.List<global::Shop.Item>(context, Root_Item, 2, 5, 2, static e1 => e1.Create(Shop_Item_Plan.Instance));
 
 file sealed class Shop_Tests_Take_name_Parameter : GeneratePlan<string>
 

@@ -18,17 +18,17 @@ file sealed class Shop_Catalog_Plan : GeneratePlan<global::Shop.Catalog>
 // Member  Pattern  Reason
 // Name    word     token "name", declaring type "Category"
 file sealed class Shop_Category_Plan : GeneratePlan<global::Shop.Category>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Words(c0, 1, 1);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Words(t1, 1, 1), 0, 2147483647);
 
 // Member  Pattern  Reason
 // Name    company  token "name", declaring type "Company" is an organization
 file sealed class Shop_Company_Plan : GeneratePlan<global::Shop.Company>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Company(c0);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Company(t1), 0, 2147483647);
 
 // Member  Pattern    Reason
 // Name    full-name  token "name", declaring type "Contact" is a person
 file sealed class Shop_Contact_Plan : GeneratePlan<global::Shop.Contact>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.FullName(c0);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.FullName(t1), 0, 2147483647);
 
 // Member  Pattern       Reason
 // Name    country       token "name", declaring type "Country"
@@ -40,27 +40,27 @@ instance.Code = c1.HasOverride ? c1.Override<string>() : Values.CountryCode(c1);
 // Member  Pattern    Reason
 // Name    full-name  token "name", declaring type "Customer" is a person
 file sealed class Shop_Customer_Plan : GeneratePlan<global::Shop.Customer>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.FullName(c0);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.FullName(t1), 0, 2147483647);
 
 // Member  Pattern    Reason
 // Name    full-name  token "name", declaring type "Employee" is a person
 // Title   job-title  token "title", declaring type "Employee" is a person
 file sealed class Shop_Employee_Plan : GeneratePlan<global::Shop.Employee>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.FullName(c0);
-instance.Title = c1.HasOverride ? c1.Override<string>() : Values.JobTitle(c1);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.FullName(t1), 0, 2147483647);
+instance.Title = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.JobTitle(t1), 0, 2147483647);
 
 // Member  Pattern       Reason
 // Name    product-name  token "name", declaring type "Item" is a product
 file sealed class Shop_Item_Plan : GeneratePlan<global::Shop.Item>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.ProductName(c0);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.ProductName(t1), 0, 2147483647);
 
 // Member  Pattern       Reason
 // Name    product-name  token "name", declaring type "Product" is a product
 // Title   product-name  token "title", declaring type "Product" is a product
 // Code    sku           token "code", declaring type "Product" is a product
 file sealed class Shop_Product_Plan : GeneratePlan<global::Shop.Product>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.ProductName(c0);
-instance.Title = c1.HasOverride ? c1.Override<string>() : Values.ProductName(c1);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.ProductName(t1), 0, 2147483647);
+instance.Title = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.ProductName(t1), 0, 2147483647);
 instance.Code = c2.HasOverride ? c2.Override<string>() : Values.Sku(c2);
 
 // Member  Pattern  Reason
@@ -71,22 +71,22 @@ instance.State = c0.HasOverride ? c0.Override<string>() : Values.State(c0);
 // Member  Pattern  Reason
 // Name    company  token "name", declaring type "Supplier" is an organization
 file sealed class Shop_Supplier_Plan : GeneratePlan<global::Shop.Supplier>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Company(c0);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Company(t1), 0, 2147483647);
 
 // Member  Pattern  Reason
 // Name    word     token "name", declaring type "Tag"
 file sealed class Shop_Tag_Plan : GeneratePlan<global::Shop.Tag>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Words(c0, 1, 1);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Words(t1, 1, 1), 0, 2147483647);
 
 // Member  Pattern    Reason
 // Name    full-name  token "name", declaring type "User" is a person
 file sealed class Shop_User_Plan : GeneratePlan<global::Shop.User>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.FullName(c0);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.FullName(t1), 0, 2147483647);
 
 // Member  Pattern  Reason
 // Name    company  token "name", declaring type "Vendor" is an organization
 file sealed class Shop_Vendor_Plan : GeneratePlan<global::Shop.Vendor>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Company(c0);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Company(t1), 0, 2147483647);
 
 // Member  Pattern  Reason
 // Name    lorem    token "name" scores 30, below 40
@@ -94,7 +94,7 @@ instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Company(c0);
 // Code    code     token "code"
 // State   lorem    token "state" scores 30, below 40
 file sealed class Shop_Widget_Plan : GeneratePlan<global::Shop.Widget>
-instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Words(c0, 1, 3);
-instance.Title = c1.HasOverride ? c1.Override<string>() : Values.Title(c1, 2, 5);
+instance.Name = c0.HasOverride ? c0.Override<string>() : Values.Text(c0, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);
+instance.Title = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.Title(t1, 2, 5), 0, 2147483647);
 instance.Code = c2.HasOverride ? c2.Override<string>() : Values.Code(c2);
-instance.State = c3.HasOverride ? c3.Override<string>() : Values.Words(c3, 1, 3);
+instance.State = c3.HasOverride ? c3.Override<string>() : Values.Text(c3, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);

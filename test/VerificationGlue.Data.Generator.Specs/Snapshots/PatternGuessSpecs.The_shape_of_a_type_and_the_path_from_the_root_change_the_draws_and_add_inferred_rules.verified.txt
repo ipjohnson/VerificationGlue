@@ -32,7 +32,7 @@ instance.MaxGuests = c5.HasOverride ? c5.Override<int>() : c5.BreaksRule ? (inst
 // From   Kind      Rule
 // Count  inferred  ItemCount is the count of Items
 file sealed class Shop_Cart_Plan : GeneratePlan<global::Shop.Cart>
-instance.Items = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c0, Member_Items_Item, 1, 5, static e1 => Values.Words(e1, 1, 3));
+instance.Items = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<string>>() : Values.List<string>(c0, Member_Items_Item, 1, 5, 0, static e1 => Values.Text(e1, static t2 => Values.Words(t2, 1, 3), 0, 2147483647));
 instance.ItemCount = c1.HasOverride ? c1.Override<int>() : c1.BreaksRule ? (int)(Values.CountOf(instance.Items) + 1) : (int)Values.CountOf(instance.Items);
 
 // Member    Pattern  Reason
@@ -110,7 +110,7 @@ instance.ConfirmPassword = c0.HasOverride ? c0.Override<string>() : Values.Passw
 // From  Kind      Rule
 // Path  inferred  Total is the sum of Price times Quantity over Lines
 file sealed class Shop_Invoice_Plan : GeneratePlan<global::Shop.Invoice>
-instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.InvoiceLine>>() : Values.List<global::Shop.InvoiceLine>(c0, Member_Lines_Item, 1, 5, static e1 => e1.Create(Shop_InvoiceLine_Plan.Instance));
+instance.Lines = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<global::Shop.InvoiceLine>>() : Values.List<global::Shop.InvoiceLine>(c0, Member_Lines_Item, 1, 5, 0, static e1 => e1.Create(Shop_InvoiceLine_Plan.Instance));
 instance.Total = c1.HasOverride ? c1.Override<decimal>() : c1.BreaksRule ? (decimal)(Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity) + 1) : (decimal)Values.Sum(instance.Lines, static item => (decimal)item.Price * (decimal)item.Quantity);
 
 // Member    Pattern   Reason

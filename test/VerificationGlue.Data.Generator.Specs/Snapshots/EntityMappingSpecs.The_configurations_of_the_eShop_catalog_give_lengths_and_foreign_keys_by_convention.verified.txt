@@ -11,7 +11,7 @@ return value;
 var c0 = context.ForMember(Member_Id, instance);
 instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 var c1 = context.ForMember(Member_Brand, instance);
-instance.Brand = c1.HasOverride ? c1.Override<string>() : Values.Fitted(c1, static f1 => Values.Company(f1), 1, 100);
+instance.Brand = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.Company(t1), 1, 100);
 
 // Member             Pattern       Reason
 // Id                 id            token "id"
@@ -39,9 +39,9 @@ return value;
 var c0 = context.ForMember(Member_Id, instance);
 instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 var c1 = context.ForMember(Member_Name, instance);
-instance.Name = c1.HasOverride ? c1.Override<string>() : Values.Fitted(c1, static f1 => Values.ProductName(f1), 1, 50);
+instance.Name = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.ProductName(t1), 1, 50);
 var c2 = context.ForMember(Member_Description, instance);
-instance.Description = c2.HasOverride ? c2.Override<string>() : Values.Sentences(c2, 1, 3);
+instance.Description = c2.HasOverride ? c2.Override<string>() : Values.Text(c2, static t1 => Values.Sentences(t1, 1, 3), 0, 2147483647);
 var c3 = context.ForMember(Member_Price, instance);
 instance.Price = c3.HasOverride ? c3.Override<decimal>() : Values.Real_Decimal(c3, 1m, 1000m, 2);
 var c4 = context.ForMember(Member_PictureFileName, instance);
@@ -76,4 +76,4 @@ return value;
 var c0 = context.ForMember(Member_Id, instance);
 instance.Id = c0.HasOverride ? c0.Override<int>() : Values.Int_Int32(c0, 1, 100000);
 var c1 = context.ForMember(Member_Type, instance);
-instance.Type = c1.HasOverride ? c1.Override<string>() : Values.Words(c1, 1, 3, 1, 100);
+instance.Type = c1.HasOverride ? c1.Override<string>() : Values.Text(c1, static t1 => Values.Words(t1, 1, 3, 1, 100), 1, 100);

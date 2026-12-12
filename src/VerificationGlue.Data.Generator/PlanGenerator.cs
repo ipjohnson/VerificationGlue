@@ -19,7 +19,8 @@ namespace VerificationGlue.Data.Generator;
 /// The registration class of the file calls the registration of each reference with <c>[assembly: GeneratedData]</c>
 /// first, and the file writes its own plan for each type that two such references both have a plan for, as
 /// <see cref="Registrations"/> reads them. It then puts each class of the compilation with <c>[LanguagePack]</c> in
-/// <c>Locales</c>, so an assembly with only a language pack gets a registration too.
+/// <c>Locales</c>, so an assembly with only a language pack gets a registration too, and last makes the profile of
+/// <c>[assembly: GenerateProfile]</c> the default, so an assembly with only that attribute gets one as well.
 /// </summary>
 [Generator(LanguageNames.CSharp)]
 public sealed class PlanGenerator : IIncrementalGenerator
@@ -109,7 +110,7 @@ public sealed class PlanGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(plans.Combine(assembly).Combine(packs), static (output, all) =>
         {
             var ((file, data), languages) = all;
-            if (file.Types.Count > 0 || file.Parameters.Count > 0 || data.References.Count > 0 || languages.Count > 0)
+            if (file.Types.Count > 0 || file.Parameters.Count > 0 || data.References.Count > 0 || languages.Count > 0 || data.Profile is not null)
             {
                 output.AddSource(PlanEmitter.HintName, PlanEmitter.Emit(file, data, languages));
             }

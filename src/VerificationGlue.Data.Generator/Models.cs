@@ -131,6 +131,7 @@ internal enum CollectionKind
 /// <param name="Key">The key of a dictionary.</param>
 /// <param name="MinCount">The fewest items of a collection.</param>
 /// <param name="MaxCount">The most items of a collection.</param>
+/// <param name="LeastCount">The fewest items that a declared rule allows a collection, which the boundary profile draws in place of <see cref="MinCount"/>.</param>
 /// <param name="Arguments">The arguments after the context of the <c>Values</c> method of <see cref="Fill.Plain"/>, each after a comma.</param>
 /// <param name="Pattern">The pattern of <see cref="Fill.Plain"/>, such as <c>email</c>, <c>lorem</c> or <c>plain</c>.</param>
 /// <param name="Reason">Why guessing picked <see cref="Pattern"/>, such as <c>token "email"</c>.</param>
@@ -140,6 +141,7 @@ internal enum CollectionKind
 /// <param name="Unique">True when a declared rule says no item of a list or an array appears twice.</param>
 /// <param name="Automaton">The <c>new RegexAutomaton(...)</c> expression of <see cref="Fill.Regex"/>.</param>
 /// <param name="Examples">The values the user wrote for the member that pass its declared rules, each as a C# expression of the type. The plan picks one of them one time in four.</param>
+/// <param name="Text">The fewest and most characters that the declared rules allow a plain string, which the boundary and hostile profiles keep to when its pattern is free text.</param>
 /// <param name="Tie">The providers that match the value at the same rank, such as <c>ShopData.Sku with [GenerateFor("*Sku")] and OtherData.Sku with [GenerateFor("Sku*")]</c>, or empty. <see cref="Fill.Provider"/> calls the first.</param>
 internal sealed record ValueShape(
     Fill Fill,
@@ -162,7 +164,9 @@ internal sealed record ValueShape(
     bool Unique = false,
     string Automaton = "",
     EquatableArray<string> Examples = default,
-    string Tie = "")
+    string Tie = "",
+    int LeastCount = 0,
+    (int Min, int Max)? Text = null)
 {
     /// <summary>The keys of the generated plans this value is made from, its items' included.</summary>
     public IEnumerable<string> Plans()

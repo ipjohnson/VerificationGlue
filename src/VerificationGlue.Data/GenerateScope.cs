@@ -15,6 +15,7 @@ public sealed class GenerateScope : IDisposable
     private readonly Dictionary<(Type? DeclaringType, string Name), List<object>> _keptInOrder = new(MemberComparer.Instance);
     private readonly Dictionary<Type, int> _retries = [];
     private readonly Dictionary<Type, (int Order, object? Value)> _shared = [];
+    private readonly string? _profile;
     private bool _disposed;
 
     internal GenerateScope(long seed, GenerateScope? previous, string? culture, string? profile = null, TimeProvider? time = null)
@@ -22,13 +23,11 @@ public sealed class GenerateScope : IDisposable
         Seed = seed;
         _previous = previous;
         Culture = culture ?? previous?.Culture ?? DefaultCulture;
-        Profile = profile ?? previous?.Profile ?? DefaultProfile;
+        _profile = profile ?? previous?._profile;
         Time = time ?? previous?.Time;
     }
 
     internal const string DefaultCulture = "en";
-
-    internal const string DefaultProfile = "typical";
 
     /// <summary>The seed that this scope gives <see cref="Generate.CurrentSeed"/>.</summary>
     public long Seed { get; }
@@ -40,10 +39,11 @@ public sealed class GenerateScope : IDisposable
     public string Culture { get; }
 
     /// <summary>
-    /// The profile of the values made in this scope, such as <c>typical</c>: the profile given to
-    /// <see cref="Generate.Scope"/>, or else the profile of the scope open before it, or else <c>typical</c>.
+    /// The profile of the values made in this scope, one of <see cref="Profiles.All"/>: the profile given to
+    /// <see cref="Generate.Scope"/>, or else the profile of the scope open before it, or else
+    /// <see cref="Profiles.Default"/>, which <see cref="GenerateProfileAttribute"/> sets and is <c>typical</c> without it.
     /// </summary>
-    public string Profile { get; }
+    public string Profile => _profile ?? Profiles.Default;
 
     /// <summary>
     /// The clock that generated dates are relative to: the clock given to <see cref="Generate.Scope"/>, or else the

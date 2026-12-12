@@ -97,7 +97,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Keywords instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_event, instance);
-            instance.@event = c0.HasOverride ? c0.Override<string?>() : Values.IsNull(c0) ? default(string?) : Values.Words(c0, 1, 3);
+            instance.@event = c0.HasOverride ? c0.Override<string?>() : Values.IsNull(c0) ? default(string?) : Values.Text(c0, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);
             var c1 = context.ForMember(Member_int, instance);
             instance.@int = c1.HasOverride ? c1.Override<int>() : Values.Int32(c1);
         }
@@ -125,15 +125,32 @@ namespace VerificationGlue.Data.Generated
             var c0 = context.ForMember(Member_First, instance);
             instance.First = c0.HasOverride ? c0.Override<int>() : Values.Int32(c0);
             var c1 = context.ForMember(Member_Second, instance);
-            instance.Second = c1.HasOverride ? c1.Override<string?>() : Values.IsNull(c1) ? default(string?) : Values.Words(c1, 1, 3);
+            instance.Second = c1.HasOverride ? c1.Override<string?>() : Values.IsNull(c1) ? default(string?) : Values.Text(c1, static t1 => Values.Words(t1, 1, 3), 0, 2147483647);
         }
     }
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static string AtLength(GenerateContext context, string text, int length)
+        {
+            var sized = new global::System.Text.StringBuilder(text, global::System.Math.Max(length, text.Length));
+            while (sized.Length < length)
+            {
+                sized.Append(' ').Append(English(context).LoremWords.Pick(context.Source));
+            }
+
+            sized.Length = length;
+            if (length > 0 && sized[length - 1] == ' ')
+            {
+                sized[length - 1] = 'a';
+            }
+
+            return sized.ToString();
+        }
+
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
         private static string Fit(GenerateContext context, string text, int minLength, int maxLength)
         {
@@ -150,7 +167,28 @@ namespace VerificationGlue.Data.Generated
             return text.Length < minLength ? text.PadRight(minLength, 'a') : text;
         }
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        public static string Fitted(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            var text = make(context);
+            for (var i = 0; i < 8 && (text.Length < minLength || text.Length > maxLength); i++)
+            {
+                text = make(context);
+            }
+
+            return Fit(context, text, minLength, maxLength);
+        }
+
+        public static int Int32(GenerateContext context) => (int)ProfileValues.Long(context, int.MinValue, int.MaxValue);
+
+        public static string Text(GenerateContext context, global::System.Func<GenerateContext, string> make, int minLength, int maxLength)
+        {
+            if (ProfileValues.Hostile(context, minLength, maxLength) is { } hostile)
+            {
+                return hostile;
+            }
+
+            return ProfileValues.Length(context, minLength, maxLength) is { } length ? AtLength(context, make(context), length) : Fitted(context, make, minLength, maxLength);
+        }
 
         public static string Words(GenerateContext context, int minWords, int maxWords, int minLength = 1, int maxLength = int.MaxValue)
         {

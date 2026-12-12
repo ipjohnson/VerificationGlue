@@ -191,6 +191,21 @@ internal sealed class MemberFacts
     }
 
     /// <summary>
+    /// The fewest items that a declared rule allows a collection: the minimum that <see cref="Count"/> reads, or 0 when
+    /// no rule gives one, so the boundary profile can make it empty. It is never above the minimum of <see cref="Count"/>.
+    /// </summary>
+    public int LeastCount()
+    {
+        var min = _length is { } both ? both.Min : (int?)null;
+        min ??= _itemCount?.Min;
+        min ??= _minLength;
+        return Math.Min(Count().Min, Math.Max(0, min ?? 0));
+    }
+
+    /// <summary>True when a declared rule says a string is not null, empty or white space, as <c>[Required]</c> and <c>NotEmpty()</c> do.</summary>
+    public bool NotBlank => Rules.Any(rule => rule.Rule is "Required" or "NotEmpty");
+
+    /// <summary>
     /// The inclusive bounds of a number's range, or null. A bound left out is a million from the other, and an exclusive
     /// bound moves in by one for a whole number, and for a real number by 0.01 or by one in the last digit of a bound
     /// with more digits.

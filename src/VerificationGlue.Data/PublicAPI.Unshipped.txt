@@ -386,3 +386,27 @@ virtual VerificationGlue.Data.EnglishData.County(VerificationGlue.Data.GenerateS
 virtual VerificationGlue.Data.EnglishData.FindList(string! name) -> VerificationGlue.Data.Dataset?
 virtual VerificationGlue.Data.EnglishData.FormatAddress(string! street, string! city, string! state, string! postalCode) -> string!
 virtual VerificationGlue.Data.EnglishData.Ordinal(int number) -> string!
+const VerificationGlue.Data.Dataset.RealisticEmailDomain = "dataset:RealisticEmailDomains" -> string!
+const VerificationGlue.Data.Dataset.RealisticPhoneFormat = "dataset:RealisticPhoneFormats" -> string!
+const VerificationGlue.Data.Profiles.Boundary = "boundary" -> string!
+const VerificationGlue.Data.Profiles.Hostile = "hostile" -> string!
+const VerificationGlue.Data.Profiles.Realistic = "realistic" -> string!
+const VerificationGlue.Data.Profiles.Typical = "typical" -> string!
+static VerificationGlue.Data.Locales.For(VerificationGlue.Data.GenerateContext! context) -> VerificationGlue.Data.EnglishData!
+static VerificationGlue.Data.ProfileValues.Decimal(VerificationGlue.Data.GenerateContext! context, decimal min, decimal max, int scale) -> decimal
+static VerificationGlue.Data.ProfileValues.Double(VerificationGlue.Data.GenerateContext! context, double min, double max) -> double
+static VerificationGlue.Data.ProfileValues.Hostile(VerificationGlue.Data.GenerateContext! context, int min, int max) -> string?
+static VerificationGlue.Data.ProfileValues.IsNull(VerificationGlue.Data.GenerateContext! context, int tenths) -> bool
+static VerificationGlue.Data.ProfileValues.Length(VerificationGlue.Data.GenerateContext! context, int min, int max) -> int?
+static VerificationGlue.Data.ProfileValues.Long(VerificationGlue.Data.GenerateContext! context, long min, long max) -> long
+static VerificationGlue.Data.Profiles.All.get -> System.Collections.Generic.IReadOnlyList<string!>!
+static VerificationGlue.Data.Profiles.Default.get -> string!
+static VerificationGlue.Data.Profiles.UseByDefault(string! profile) -> void
+VerificationGlue.Data.GenerateContext.Count(int min, int max, int least) -> int
+VerificationGlue.Data.GenerateProfileAttribute
+VerificationGlue.Data.GenerateProfileAttribute.GenerateProfileAttribute(string! profile) -> void
+VerificationGlue.Data.GenerateProfileAttribute.Profile.get -> string!
+VerificationGlue.Data.ProfileValues
+VerificationGlue.Data.Profiles
+virtual VerificationGlue.Data.EnglishData.RealisticEmailDomains.get -> VerificationGlue.Data.Dataset!
+virtual VerificationGlue.Data.EnglishData.RealisticPhoneFormats.get -> VerificationGlue.Data.Dataset!

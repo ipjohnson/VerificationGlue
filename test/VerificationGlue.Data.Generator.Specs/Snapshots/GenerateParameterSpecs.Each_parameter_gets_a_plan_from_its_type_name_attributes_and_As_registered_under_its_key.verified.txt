@@ -156,7 +156,7 @@ namespace VerificationGlue.Data.Generated
 
         public override global::System.Collections.Generic.IReadOnlyList<global::VerificationGlue.Data.GenerateRule> Rules => s_rules ??= global::VerificationGlue.Data.GenerateRule.Join(global::System.Array.Empty<global::VerificationGlue.Data.GenerateRule>(), ("[0].Customer", Shop_Customer_Plan.OwnRules));
 
-        public override global::System.Collections.Generic.List<global::Shop.Order> Create(GenerateContext context) => Values.List<global::Shop.Order>(context, Root_Item, 1, 5, static e1 => e1.Create(Shop_Order_Plan.Instance));
+        public override global::System.Collections.Generic.List<global::Shop.Order> Create(GenerateContext context) => Values.List<global::Shop.Order>(context, Root_Item, 1, 5, 0, static e1 => e1.Create(Shop_Order_Plan.Instance));
     }
 
     // [Generate] M:Shop.OrderTests.Ships(Shop.Order,System.String,System.String,System.Int32,Shop.Customer,System.Collections.Generic.List{Shop.Order})#order
@@ -189,13 +189,13 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
         public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
-        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
@@ -205,13 +205,13 @@ namespace VerificationGlue.Data.Generated
             return list;
         }
 
-        public static global::System.DateTime DateTime(GenerateContext context) => context.Source.DateTime(global::System.DateTime.MinValue, global::System.DateTime.MaxValue);
+        public static global::System.DateTime DateTime(GenerateContext context) => new global::System.DateTime(ProfileValues.Long(context, global::System.DateTime.MinValue.Ticks, global::System.DateTime.MaxValue.Ticks));
 
         public static string Email(GenerateContext context) => English(context).Email(context.Source);
 
-        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture);
+        private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context);
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
 
         private static readonly global::System.Runtime.CompilerServices.ConditionalWeakTable<GenerateContext, string[]> People = new();
 

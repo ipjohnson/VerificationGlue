@@ -60,7 +60,7 @@ namespace VerificationGlue.Data.Generated
         public override void Populate(global::Shop.Drawing instance, GenerateContext context)
         {
             var c0 = context.ForMember(Member_Points, instance);
-            instance.Points = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<int>>() : Values.List<int>(c0, Member_Points_Item, 1, 5, static e1 => Values.Int32(e1));
+            instance.Points = c0.HasOverride ? c0.Override<global::System.Collections.Generic.List<int>>() : Values.List<int>(c0, Member_Points_Item, 1, 5, 0, static e1 => Values.Int32(e1));
             var c1 = context.ForMember(Member_Fill, instance);
             instance.Fill = c1.HasOverride ? c1.Override<global::Shop.Color>() : Values.Enum_Shop_Color(c1);
             var c2 = context.ForMember(Member_Width, instance);
@@ -94,9 +94,9 @@ namespace VerificationGlue.Data.Generated
     {
         public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);
 
-        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)
+        public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)
         {
-            var count = context.Count(min, max);
+            var count = context.Count(min, max, least);
             var list = new global::System.Collections.Generic.List<T>(count);
             for (var index = 0; index < count; index++)
             {
@@ -110,8 +110,8 @@ namespace VerificationGlue.Data.Generated
 
         public static global::Shop.Color Enum_Shop_Color(GenerateContext context) => context.Source.Pick(Enum_Shop_Color_Values);
 
-        public static int Int32(GenerateContext context) => context.Source.Int(int.MinValue, int.MaxValue);
+        public static int Int32(GenerateContext context) => (int)ProfileValues.Long(context, int.MinValue, int.MaxValue);
 
-        public static int Int_Int32(GenerateContext context, long min, long max) => (int)context.Source.Long(min, max);
+        public static int Int_Int32(GenerateContext context, long min, long max) => (int)ProfileValues.Long(context, min, max);
     }
 }

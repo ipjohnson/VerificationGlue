@@ -55,7 +55,7 @@ namespace VerificationGlue.Data.Generated
 
     file static class Values
     {
-        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;
+        public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);
 
         public static T Planned<T>(GenerateContext context) =>
             context.Create(Plans<T>.Instance ?? throw new global::System.InvalidOperationException(

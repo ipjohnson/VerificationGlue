@@ -46,13 +46,20 @@ public sealed class GenerateContext
     }
 
     private GenerateContext(GenerateContext context, Delegate? plan)
+        : this(context, context._profile)
+    {
+        _inGenerator = true;
+        _default = plan;
+    }
+
+    private GenerateContext(GenerateContext context, string? profile)
     {
         _scope = context._scope;
         _overrides = context._overrides;
         _override = context._override;
-        _inGenerator = true;
-        _default = plan;
-        _profile = context._profile;
+        _inGenerator = context._inGenerator;
+        _default = context._default;
+        _profile = profile;
         _log = context._log;
         Reference = context.Reference;
         Source = context.Source;
@@ -95,9 +102,10 @@ public sealed class GenerateContext
     public string Culture => (_scope ?? Generate.Current).Culture;
 
     /// <summary>
-    /// The profile of the value, such as <c>typical</c>: the <c>Profile</c> of the <see cref="GenerateAttribute"/> of a
-    /// parameter, or else the profile of the scope that was current when the value of the <see cref="Generate"/> call
-    /// began. The plans that the generator writes draw the same values for every profile.
+    /// The profile of the value, one of <see cref="Profiles.All"/>: the <c>Profile</c> of the
+    /// <see cref="GenerateAttribute"/> of a parameter, or else the profile of the scope that was current when the value
+    /// of the <see cref="Generate"/> call began. The plans that the generator writes are the same for every profile, and
+    /// draw through <see cref="ProfileValues"/>, which reads it.
     /// </summary>
     public string Profile => _profile ?? (_scope ?? Generate.Current).Profile;
 
@@ -250,13 +258,27 @@ public sealed class GenerateContext
     /// <summary>
     /// The number of items of the collection at <see cref="Path"/>. A <c>Count</c> override gives it. Otherwise it is
     /// drawn from <see cref="Source"/> from <paramref name="min"/> to <paramref name="max"/>, both raised to hold the
-    /// highest index that an override below this path names.
+    /// highest index that an override below this path names. Under <see cref="Profiles.Boundary"/> it is one of the
+    /// two bounds.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="min"/> is negative, or <paramref name="max"/> is less than <paramref name="min"/>.</exception>
-    public int Count(int min, int max)
+    public int Count(int min, int max) => Count(min, max, min);
+
+    /// <summary>
+    /// The number of items of the collection at <see cref="Path"/>, as <see cref="Count(int, int)"/> gives it, where
+    /// <paramref name="least"/> is the fewest items that the member's rules allow. Under <see cref="Profiles.Boundary"/>
+    /// it is <paramref name="least"/> or <paramref name="max"/>, so a collection with no rule on its count can be empty.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="min"/> or <paramref name="least"/> is negative, <paramref name="max"/> is less than
+    /// <paramref name="min"/>, or <paramref name="least"/> is more than <paramref name="min"/>.
+    /// </exception>
+    public int Count(int min, int max, int least)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(min);
         ArgumentOutOfRangeException.ThrowIfLessThan(max, min);
+        ArgumentOutOfRangeException.ThrowIfNegative(least);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(least, min);
         if (_override is CountOverride count)
         {
             count.Read = true;
@@ -264,6 +286,12 @@ public sealed class GenerateContext
         }
 
         var needs = _overrides?.Needs(Path) ?? 0;
+        if (Is(Profiles.Boundary))
+        {
+            var high = Math.Max(max, needs);
+            return Source.Bool() ? high : Math.Max(least, needs);
+        }
+
         return Source.Count(Math.Max(min, needs), Math.Max(max, needs));
     }
 
@@ -327,20 +355,25 @@ public sealed class GenerateContext
     /// A value from <paramref name="make"/> that equals no value of the same member made before in the scope that was
     /// current when the value of the <see cref="Generate"/> call began, comparing strings ignoring case. A plan calls it
     /// for a member that a key or a unique index names. It draws again up to 99 times, from the same source, so a seed
-    /// replays the same values. A null value is not kept, so a nullable member may be null more than once.
+    /// replays the same values. A draw again is under <see cref="Profiles.Typical"/>, because another profile can give
+    /// few values, such as the two edges of <see cref="Profiles.Boundary"/>. A null value is not kept, so a nullable
+    /// member may be null more than once.
     /// </summary>
     /// <exception cref="InvalidOperationException">100 draws in a row each equal a value made before.</exception>
     public T Unique<T>(Func<GenerateContext, T> make)
     {
         ArgumentNullException.ThrowIfNull(make);
         var scope = _scope ?? Generate.Current;
+        var context = this;
         for (var draw = 0; draw < MaxUniqueDraws; draw++)
         {
-            var value = make(this);
+            var value = make(context);
             if (value is null || (_log is { } log ? log.Keep(scope, Member, value) : scope.Keep(Member, value)))
             {
                 return value;
             }
+
+            context = Typical();
         }
 
         throw new InvalidOperationException(
@@ -349,21 +382,23 @@ public sealed class GenerateContext
 
     /// <summary>
     /// A value from <paramref name="make"/>, made again while it throws <see cref="ArgumentException"/>, up to 99 more
-    /// times, from the same source, so a seed replays the same values. A plan calls it for a type whose constructor or
-    /// setters may reject a value that the generator cannot see, such as a type of another assembly. The scope that
-    /// was current when the value of the <see cref="Generate"/> call began counts each value made again in
-    /// <see cref="GenerateScope.Retries"/>.
+    /// times, from the same source, so a seed replays the same values. A value made again is under
+    /// <see cref="Profiles.Typical"/>, because a constructor may reject an edge that <see cref="Profiles.Boundary"/>
+    /// draws. A plan calls it for a type whose constructor or setters may reject a value that the generator cannot see,
+    /// such as a type of another assembly. The scope that was current when the value of the <see cref="Generate"/> call
+    /// began counts each value made again in <see cref="GenerateScope.Retries"/>.
     /// </summary>
     /// <exception cref="InvalidOperationException">100 values in a row each threw <see cref="ArgumentException"/>. The last one is the inner exception.</exception>
     public T Construct<T>(Func<GenerateContext, T> make)
     {
         ArgumentNullException.ThrowIfNull(make);
         var scope = _scope ?? Generate.Current;
+        var context = this;
         for (var draw = 1; ; draw++)
         {
             try
             {
-                return make(this);
+                return make(context);
             }
             catch (ArgumentException exception)
             {
@@ -378,6 +413,8 @@ public sealed class GenerateContext
                 {
                     scope.Retried(typeof(T));
                 }
+
+                context = Typical();
             }
         }
     }
@@ -387,6 +424,12 @@ public sealed class GenerateContext
 
     /// <summary>The scope that was current when the value of this context began, or null.</summary>
     internal GenerateScope? Scope => _scope;
+
+    /// <summary>True when <see cref="Profile"/> is <paramref name="profile"/>, one of the constants of <see cref="Profiles"/>.</summary>
+    internal bool Is(string profile) => string.Equals(Profile, profile, StringComparison.Ordinal);
+
+    /// <summary>This context under <see cref="Profiles.Typical"/>, or this context when it is typical already.</summary>
+    private GenerateContext Typical() => Is(Profiles.Typical) ? this : new GenerateContext(this, Profiles.Typical);
 
     /// <summary>The overrides of the <see cref="Generate"/> call, or null.</summary>
     internal OverrideTable? Overrides => _overrides;

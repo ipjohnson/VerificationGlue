@@ -75,7 +75,7 @@ public class GermanDataSpecs
     {
         Assert.Equal(
             ["company-endings", "first-names-female", "first-names-male", "last-names", "phone-formats", "place-prefixes", "place-second-words",
-             "place-suffixes", "place-words", "postal-code-formats", "real-cities", "secondary-address-formats", "street-address-formats",
+             "place-suffixes", "place-words", "postal-code-formats", "real-cities", "realistic-phone-formats", "secondary-address-formats", "street-address-formats",
              "street-types", "us-states"],
             GermanData.BlobLists.Files.Order(StringComparer.Ordinal));
 
@@ -322,6 +322,23 @@ public class GermanDataSpecs
     {
         using var scope = Generate.Scope(11, culture: culture);
         return Generate.Many<Person>(30);
+    }
+
+    [VerifyTest]
+    public void Realistic_gives_German_phone_numbers_outside_the_drama_blocks_and_the_English_com_domains()
+    {
+        using var scope = Generate.Scope(12, profile: Profiles.Realistic, culture: "de-DE");
+
+        var people = Generate.Many<Person>(100);
+
+        Assert.All(people, person =>
+        {
+            Assert.DoesNotMatch(s_phone, person.Phone);
+            Assert.Matches(@"^(0\d{2,3} \d{7,8}|\+49 30 \d{7})$", person.Phone);
+            Assert.Contains(Locales.English.RealisticEmailDomains, domain => person.Email.EndsWith("." + domain, StringComparison.Ordinal) || person.Email.EndsWith("@" + domain, StringComparison.Ordinal));
+        });
+        Assert.Equal(12, German.RealisticPhoneFormats.Count);
+        Assert.Same(Locales.English.RealisticEmailDomains, German.RealisticEmailDomains);
     }
 
     private static int IndexOf(Dataset list, string code)

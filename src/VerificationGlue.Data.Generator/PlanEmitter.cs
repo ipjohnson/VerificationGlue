@@ -88,6 +88,11 @@ internal sealed class PlanEmitter
             _text.Append("            global::VerificationGlue.Data.Locales.Add(").Append(SymbolDisplay.FormatLiteral(pack.Culture, quote: true)).Append(", new ").Append(pack.TypeName).Append("());\n");
         }
 
+        if (_assembly.Profile is { } profile)
+        {
+            _text.Append("            global::VerificationGlue.Data.Profiles.UseByDefault(").Append(SymbolDisplay.FormatLiteral(profile, quote: true)).Append(");\n");
+        }
+
         _text.Append("        }\n\n")
             .Append("        public static void Register()\n        {\n        }\n\n")
             .Append("        [global::System.Runtime.CompilerServices.ModuleInitializer]\n")
@@ -214,12 +219,12 @@ internal sealed class PlanEmitter
 
         if (replaced.Count == 1)
         {
-            return text.Append("private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context.Culture).WithLists(Lists_Every);").ToString();
+            return text.Append("private static EnglishData English(GenerateContext context) => global::VerificationGlue.Data.Locales.For(context).WithLists(Lists_Every);").ToString();
         }
 
         text.Append("private static EnglishData English(GenerateContext context)\n{\n")
             .Append("    var culture = context.Culture;\n")
-            .Append("    var data = global::VerificationGlue.Data.Locales.For(culture);\n");
+            .Append("    var data = global::VerificationGlue.Data.Locales.For(context);\n");
         foreach (var (field, culture, _) in replaced.Take(replaced.Count - 1))
         {
             text.Append("    if (InCulture(culture, ").Append(SymbolDisplay.FormatLiteral(culture!, quote: true)).Append("))\n    {\n")
@@ -888,11 +893,19 @@ internal sealed class PlanEmitter
             return $"Values.Except({context}, static {again} => {Make(shape with { Denied = EquatableArray<string>.Empty }, again, field, depth + 1)}, {field}_Denied)";
         }
 
+        if (shape is { Text: { } text, Fill: Fill.Plain } && PatternValues.IsFreeText(shape.Target))
+        {
+            _plain.Add("Text");
+            var drawn = "t" + depthText;
+            return $"Values.Text({context}, static {drawn} => {Make(shape with { Text = null, Fit = null }, drawn, field, depth + 1)}, " +
+                $"{text.Min.ToString(CultureInfo.InvariantCulture)}, {text.Max.ToString(CultureInfo.InvariantCulture)})";
+        }
+
         if (shape is { Fit: { } fit, Fill: Fill.Plain })
         {
             _plain.Add("Fitted");
             var fitted = "f" + depthText;
-            return $"Values.Fitted({context}, static {fitted} => {Make(shape with { Fit = null }, fitted, field, depth + 1)}, " +
+            return $"Values.Fitted({context}, static {fitted} => {Make(shape with { Fit = null, Text = null }, fitted, field, depth + 1)}, " +
                 $"{fit.Min.ToString(CultureInfo.InvariantCulture)}, {fit.Max.ToString(CultureInfo.InvariantCulture)})";
         }
 
@@ -919,7 +932,7 @@ internal sealed class PlanEmitter
 
         var item = shape.Item!;
         var parameter = "e" + depth.ToString(CultureInfo.InvariantCulture);
-        var counts = $"{shape.MinCount.ToString(CultureInfo.InvariantCulture)}, {shape.MaxCount.ToString(CultureInfo.InvariantCulture)}";
+        var counts = $"{shape.MinCount.ToString(CultureInfo.InvariantCulture)}, {shape.MaxCount.ToString(CultureInfo.InvariantCulture)}, {shape.LeastCount.ToString(CultureInfo.InvariantCulture)}";
         _helpers.Add("Item");
         if (shape.Collection == CollectionKind.Dictionary)
         {
@@ -1179,12 +1192,12 @@ internal sealed class PlanEmitter
 
     private static string Helper(string name) => name switch
     {
-        "IsNull" => "public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) == 0;",
+        "IsNull" => "public static bool IsNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 1);",
         "Item" => "public static T Item<T>(GenerateContext context, global::System.Func<GenerateContext, T> make) => context.HasOverride ? context.Override<T>() : make(context);",
         "Mixed" =>
             "public static T Mixed<T>(GenerateContext context, T[] examples, global::System.Func<GenerateContext, T> make) =>\n" +
             "    context.Source.Int(0, 3) == 0 ? context.Source.Pick(examples) : make(context);",
-        "MostlyNull" => "public static bool MostlyNull(GenerateContext context) => !context.HasOverrideBelow && context.Source.Int(0, 9) < 8;",
+        "MostlyNull" => "public static bool MostlyNull(GenerateContext context) => !context.HasOverrideBelow && ProfileValues.IsNull(context, 8);",
         "CountOf" =>
             "public static int CountOf(global::System.Collections.IEnumerable? items)\n" +
             "{\n" +
@@ -1276,9 +1289,9 @@ internal sealed class PlanEmitter
             "    return value;\n" +
             "}",
         "UniqueList" =>
-            "public static global::System.Collections.Generic.List<T> UniqueList<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
+            "public static global::System.Collections.Generic.List<T> UniqueList<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var count = context.Count(min, max);\n" +
+            "    var count = context.Count(min, max, least);\n" +
             "    var list = new global::System.Collections.Generic.List<T>(count);\n" +
             "    var seen = new global::System.Collections.Generic.HashSet<T>();\n" +
             "    for (var index = 0; list.Count < count && index < count * 4; index++)\n" +
@@ -1292,12 +1305,12 @@ internal sealed class PlanEmitter
             "    return list;\n" +
             "}",
         "UniqueArray" =>
-            "public static T[] UniqueArray<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make) =>\n" +
-            "    UniqueList(context, item, min, max, make).ToArray();",
+            "public static T[] UniqueArray<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make) =>\n" +
+            "    UniqueList(context, item, min, max, least, make).ToArray();",
         "List" =>
-            "public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
+            "public static global::System.Collections.Generic.List<T> List<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var count = context.Count(min, max);\n" +
+            "    var count = context.Count(min, max, least);\n" +
             "    var list = new global::System.Collections.Generic.List<T>(count);\n" +
             "    for (var index = 0; index < count; index++)\n" +
             "    {\n" +
@@ -1306,9 +1319,9 @@ internal sealed class PlanEmitter
             "    return list;\n" +
             "}",
         "Array" =>
-            "public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
+            "public static T[] Array<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var array = new T[context.Count(min, max)];\n" +
+            "    var array = new T[context.Count(min, max, least)];\n" +
             "    for (var index = 0; index < array.Length; index++)\n" +
             "    {\n" +
             "        array[index] = Item(context.ForItem(item, index), make);\n" +
@@ -1316,9 +1329,9 @@ internal sealed class PlanEmitter
             "    return array;\n" +
             "}",
         "Set" =>
-            "public static global::System.Collections.Generic.HashSet<T> Set<T>(GenerateContext context, GenerateMember item, int min, int max, global::System.Func<GenerateContext, T> make)\n" +
+            "public static global::System.Collections.Generic.HashSet<T> Set<T>(GenerateContext context, GenerateMember item, int min, int max, int least, global::System.Func<GenerateContext, T> make)\n" +
             "{\n" +
-            "    var count = context.Count(min, max);\n" +
+            "    var count = context.Count(min, max, least);\n" +
             "    var set = new global::System.Collections.Generic.HashSet<T>();\n" +
             "    for (var index = 0; set.Count < count && index < count * 4; index++)\n" +
             "    {\n" +
@@ -1327,10 +1340,10 @@ internal sealed class PlanEmitter
             "    return set;\n" +
             "}",
         "Dictionary" =>
-            "public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)\n" +
+            "public static global::System.Collections.Generic.Dictionary<TKey, TValue> Dictionary<TKey, TValue>(GenerateContext context, GenerateMember pair, GenerateMember key, GenerateMember value, int min, int max, int least, global::System.Func<GenerateContext, TKey> makeKey, global::System.Func<GenerateContext, TValue> makeValue)\n" +
             "    where TKey : notnull\n" +
             "{\n" +
-            "    var count = context.Count(min, max);\n" +
+            "    var count = context.Count(min, max, least);\n" +
             "    var dictionary = new global::System.Collections.Generic.Dictionary<TKey, TValue>(count);\n" +
             "    for (var index = 0; dictionary.Count < count && index < count * 4; index++)\n" +
             "    {\n" +
