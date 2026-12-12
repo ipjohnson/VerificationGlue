@@ -40,6 +40,27 @@ public class RunReportSpecs
 
     private static readonly string[] FixtureConfiguration = ["os=linux-x64", "runtime=jit", "host=a"];
 
+    // Two folders of one profile, each the project of its own test assembly.
+    private static readonly ContractInventory Folders = new()
+    {
+        Baseline = Commit,
+        AllowGaps = true,
+        Areas = [new Area { Prefix = "MIX", Name = "Mix" }],
+        Decisions = [],
+        Scenarios =
+        [
+            Scenario("MIX-001", "test/Inventory.Specs"),
+            Scenario("MIX-002", "test/Hardening.Reports"),
+        ],
+    };
+
+    private static readonly ConfigurationMatrix FoldersMatrix = new()
+    {
+        Factors = Matrix.Factors,
+        Exclusions = Matrix.Exclusions,
+        Profiles = [new Profile { Name = "fixture", Projects = ["test/Inventory.Specs", "test/Hardening.Reports"], Values = new Dictionary<string, string> { ["runtime"] = "jit", ["host"] = "a" }, Os = ["linux-x64"] }],
+    };
+
     [VerifyTest]
     public void Each_exercised_Scenario_ID_gets_its_status_commit_configuration_environment_and_seed()
     {
@@ -179,6 +200,46 @@ public class RunReportSpecs
         Assert.Equal(report.Json(), read.Json());
     }
 
+    [VerifyTest]
+    public void A_folder_whose_assembly_passed_passes_when_another_assembly_of_its_step_failed()
+    {
+        using var run = new FakeRun();
+        run.Trx("step", "Inventory.Specs", "Completed", ("First", "Passed"), ("Second", "Passed"));
+        run.Trx("step", "Hardening.Reports", "Failed", ("First", "Passed"), ("Second", "Failed"));
+
+        var report = run.Build(Folders, FoldersMatrix, ("step", "failure"));
+
+        Assert.True(report.Complete, string.Join("\n", report.Incomplete));
+        var entry = report.Scenarios.Single(entry => entry.Id == "MIX-001");
+        Assert.Equal(ScenarioStatus.Passed, entry.Status);
+        Assert.Null(entry.Detail);
+        Assert.Equal("step", Assert.Single(entry.Tests).Step);
+    }
+
+    [VerifyTest]
+    public void A_folder_whose_assembly_failed_fails()
+    {
+        using var run = new FakeRun();
+        run.Trx("step", "Inventory.Specs", "Completed", ("First", "Passed"), ("Second", "Passed"));
+        run.Trx("step", "Hardening.Reports", "Failed", ("First", "Passed"), ("Second", "Failed"));
+
+        var entry = run.Build(Folders, FoldersMatrix, ("step", "failure")).Scenarios.Single(entry => entry.Id == "MIX-002");
+
+        Assert.Equal((ScenarioStatus.Failed, "1 of 1 tests failed: test/Hardening.Reports"), (entry.Status, entry.Detail));
+    }
+
+    [VerifyTest]
+    [Row("success", ScenarioStatus.Passed)]
+    [Row("failure", ScenarioStatus.Failed)]
+    public void A_folder_of_a_step_without_TRX_files_takes_the_step_outcome(string outcome, string status)
+    {
+        using var run = new FakeRun();
+
+        var report = run.Build(Folders, FoldersMatrix, ("step", outcome, StepInput.NoResults));
+
+        Assert.Equal([status, status], report.Scenarios.Select(entry => entry.Status));
+    }
+
     private static Scenario Scenario(string id, params string[] evidence) => new()
     {
         Id = id,
@@ -195,7 +256,11 @@ public class RunReportSpecs
 
         private readonly DirectoryInfo directory = Directory.CreateTempSubdirectory("vg-run-report-");
 
-        public void Trx(string step, string outcome, params (string Method, string Outcome)[] results)
+        public void Trx(string step, string outcome, params (string Method, string Outcome)[] results) =>
+            Trx(step, null, outcome, results);
+
+        // A TRX file whose tests name the assembly, as the TRX file of a solution run does.
+        public void Trx(string step, string? assembly, string outcome, params (string Method, string Outcome)[] results)
         {
             var ids = results.Select(_ => Guid.NewGuid().ToString()).ToList();
             var document = new XDocument(new XElement(Ns + "TestRun",
@@ -205,10 +270,13 @@ public class RunReportSpecs
                     new XAttribute("outcome", result.Outcome)))),
                 new XElement(Ns + "TestDefinitions", results.Select((result, i) => new XElement(Ns + "UnitTest",
                     new XAttribute("id", ids[i]),
-                    new XElement(Ns + "TestMethod", new XAttribute("className", "Inventory.Specs.ReportFixture"), new XAttribute("name", result.Method))))),
+                    new XElement(Ns + "TestMethod",
+                        new XAttribute("className", "Inventory.Specs.ReportFixture"),
+                        new XAttribute("name", result.Method),
+                        assembly is null ? null : new XAttribute("codeBase", $"/work/bin/{assembly}.dll"))))),
                 new XElement(Ns + "ResultSummary", new XAttribute("outcome", outcome))));
             Directory.CreateDirectory(Path.Combine(directory.FullName, step));
-            document.Save(Path.Combine(directory.FullName, step, "results.trx"));
+            document.Save(Path.Combine(directory.FullName, step, $"{assembly ?? "results"}.trx"));
         }
 
         public void Seed(string step, string json)
@@ -219,8 +287,14 @@ public class RunReportSpecs
         }
 
         public RunReport Build(params (string Name, string Outcome)[] steps) =>
-            new RunReportBuilder(RepositoryRoot.Path, Inventory, Matrix).Build(
-                [.. steps.Select(step => new StepInput(step.Name, "fixture", step.Outcome, Path.Combine(directory.FullName, step.Name)))],
+            Build(Inventory, Matrix, steps);
+
+        public RunReport Build(ContractInventory inventory, ConfigurationMatrix matrix, params (string Name, string Outcome)[] steps) =>
+            Build(inventory, matrix, steps.Select(step => (step.Name, step.Outcome, Path.Combine(directory.FullName, step.Name))).ToArray());
+
+        public RunReport Build(ContractInventory inventory, ConfigurationMatrix matrix, params (string Name, string Outcome, string Directory)[] steps) =>
+            new RunReportBuilder(RepositoryRoot.Path, inventory, matrix).Build(
+                [.. steps.Select(step => new StepInput(step.Name, "fixture", step.Outcome, step.Directory))],
                 Commit,
                 Machine,
                 "linux-x64",

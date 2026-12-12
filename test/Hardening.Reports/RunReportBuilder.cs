@@ -14,8 +14,9 @@ public sealed record StepInput(string Name, string Profile, string Outcome, stri
 
 // Joins the results of each step to the Scenario IDs whose evidence names those tests. Evidence of the
 // form path#Type.Method names one test, a path to a .cs file names every test the file declares, and
-// any other path names a project folder, a script or a workflow, which passes when every step of its
-// profile succeeded. Evidence outside the projects of the run's profiles is not part of the run.
+// any other path names a project folder, a script or a workflow. A folder passes when every result of
+// its assembly passed, and a script or a workflow passes when every step of its profile succeeded.
+// Evidence outside the projects of the run's profiles is not part of the run.
 public sealed class RunReportBuilder(string repositoryRoot, ContractInventory inventory, ConfigurationMatrix matrix)
 {
     public const string SeedsDirectory = "seeds";
@@ -110,8 +111,9 @@ public sealed class RunReportBuilder(string repositoryRoot, ContractInventory in
 
     // A test of a step with TRX files takes the results of its own assembly. A case that a test of another
     // assembly runs as a row, such as an NSubstituteComparison case, takes the row whose argument is
-    // "Type.Method", and a case file takes the row whose argument is its file name. A folder, another file
-    // or a test of a step without TRX files takes the step's outcome.
+    // "Type.Method", and a case file takes the row whose argument is its file name. A folder of a step with
+    // TRX files takes every result of its assembly. A folder whose assembly has no result there, another
+    // file, and a test of a step without TRX files take the step's outcome.
     private static TestRun Outcome(ExpectedTest test, IReadOnlyList<ReadRun> runs)
     {
         var results = new List<(string Step, string Outcome)>();
@@ -119,6 +121,15 @@ public sealed class RunReportBuilder(string repositoryRoot, ContractInventory in
         {
             if (test.Method is null && test.Row is null || !run.HasResults)
             {
+                var assembly = run.HasResults && test.Assembly is not null
+                    ? run.Results.Where(result => result.Assembly == test.Assembly).ToList()
+                    : [];
+                if (assembly.Count > 0)
+                {
+                    results.AddRange(assembly.Select(result => (run.Run.Name, result.Outcome)));
+                    continue;
+                }
+
                 var outcome = run.Run.Outcome == "success" && run.Run.Complete ? TestOutcome.Passed
                     : run.Run.Outcome == "failure" ? TestOutcome.Failed
                     : TestOutcome.NotRun;
@@ -176,7 +187,8 @@ public sealed class RunReportBuilder(string repositoryRoot, ContractInventory in
             }
             else
             {
-                tests.Add(new ExpectedTest(reference, null, null, null));
+                var folder = Directory.Exists(Path.Combine(repositoryRoot, reference));
+                tests.Add(new ExpectedTest(reference, null, null, folder ? assembly : null));
             }
         }
 
@@ -262,7 +274,8 @@ public sealed class RunReportBuilder(string repositoryRoot, ContractInventory in
     private sealed record ReadRun(StepRun Run, Profile Profile, bool HasResults, IReadOnlyList<TrxResult> Results, IReadOnlyList<SeedRun> Seeds);
 
     // Type and Method are null for a case file, which declares no test, and for a reference to a folder or
-    // another file. Row is the quoted argument of the row that runs a case file.
+    // another file. Assembly is null for another file. Row is the quoted argument of the row that runs a
+    // case file.
     private sealed record ExpectedTest(string Reference, string? Type, string? Method, string? Assembly)
     {
         public string? Row { get; init; }
