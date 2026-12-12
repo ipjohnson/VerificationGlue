@@ -40,7 +40,10 @@ public sealed class GenerateContext
 
     private GenerateFeatures _off;
 
-    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides, string? profile, DateTime reference, ValueLog? log, GenerateFeatures off, ParentPool? parents, int parentLimit)
+    // A make again of Unique or Construct, and every member below it, draws as the plan does, not in its class.
+    private readonly bool _unclassed;
+
+    private GenerateContext(GenerateSource source, GenerateMember member, GenerateContext? parent, object? instance, string path, int depth, GenerateScope? scope, OverrideTable? overrides, string? profile, DateTime reference, ValueLog? log, GenerateFeatures off, ParentPool? parents, int parentLimit, bool unclassed = false)
     {
         _scope = scope;
         _overrides = overrides;
@@ -50,6 +53,7 @@ public sealed class GenerateContext
         _off = off;
         _parents = parents;
         _parentLimit = parentLimit;
+        _unclassed = unclassed;
         Reference = reference;
         Source = source;
         Member = member;
@@ -60,13 +64,13 @@ public sealed class GenerateContext
     }
 
     private GenerateContext(GenerateContext context, Delegate? plan)
-        : this(context, context._profile, context._off)
+        : this(context, context._profile, context._off, context._unclassed)
     {
         _inGenerator = true;
         _default = plan;
     }
 
-    private GenerateContext(GenerateContext context, string? profile, GenerateFeatures off)
+    private GenerateContext(GenerateContext context, string? profile, GenerateFeatures off, bool unclassed)
     {
         _scope = context._scope;
         _overrides = context._overrides;
@@ -78,6 +82,7 @@ public sealed class GenerateContext
         _off = off;
         _parents = context._parents;
         _parentLimit = context._parentLimit;
+        _unclassed = unclassed;
         Reference = context.Reference;
         Source = context.Source;
         Member = context.Member;
@@ -186,7 +191,7 @@ public sealed class GenerateContext
                 $"Generating {TypeNames.CSharp(Root.Member.Type)} went more than {MaxDepth} members deep, at '{path}'. A plan that makes a new value of a type that holds it never stops. Point the member back at the value that holds it, or leave it null.");
         }
 
-        var child = new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope, _overrides, _profile, Reference, _log, _off, _parents, _parentLimit);
+        var child = new GenerateContext(Source, member, this, instance, path, Depth + 1, _scope, _overrides, _profile, Reference, _log, _off, _parents, _parentLimit, _unclassed);
         child.Logged();
         return child;
     }
@@ -306,7 +311,10 @@ public sealed class GenerateContext
     /// <paramref name="least"/> is the fewest items that the member's rules allow. Under <see cref="Profiles.Boundary"/>
     /// it is <paramref name="least"/> or <paramref name="max"/>, so a collection with no rule on its count can be empty.
     /// When swarm testing turned off <see cref="GenerateFeatures.Items"/>, it is <paramref name="min"/> and takes no
-    /// draw.
+    /// draw. In a case of <see cref="Generate.Pairwise{T}"/> the class of the member picks it, whatever the
+    /// <see cref="Size"/>: <paramref name="least"/> for <see cref="ValueClass.Empty"/> or <see cref="ValueClass.Minimum"/>,
+    /// <paramref name="max"/> for <see cref="ValueClass.Maximum"/>, and a count between them for
+    /// <see cref="ValueClass.Typical"/>.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="min"/> or <paramref name="least"/> is negative, <paramref name="max"/> is less than
@@ -325,6 +333,27 @@ public sealed class GenerateContext
         }
 
         var needs = _overrides?.Needs(Path) ?? 0;
+        var inside = Math.Max(min, least + 1);
+        var offered = (least == 0 ? ValueClasses.Empty : ValueClasses.Minimum)
+            | (max > least ? ValueClasses.Maximum : 0)
+            | (inside <= max - 1 ? ValueClasses.Typical : 0);
+        if (Class(offered) is { } forced)
+        {
+            return forced switch
+            {
+                ValueClass.Empty or ValueClass.Minimum => Math.Max(least, needs),
+                ValueClass.Maximum => Math.Max(max, needs),
+                _ when inside <= max - 1 => Source.Count(Math.Max(inside, needs), Math.Max(max - 1, needs)),
+                _ => Source.Count(Math.Max(min, needs), Math.Max(max, needs)),
+            };
+        }
+
+        if (IsProbe)
+        {
+            // The probe makes one item where it can, so it reaches the members of the first item.
+            return Math.Max(least, Math.Min(1, max));
+        }
+
         var most = min + (int)((long)(max - min) * Size / GenerateScope.MaxSize);
         if (Is(Profiles.Boundary))
         {
@@ -507,11 +536,42 @@ public sealed class GenerateContext
     internal bool IsOff(GenerateFeatures feature) => (_off & feature) != 0;
 
     /// <summary>
+    /// The class that a case of <see cref="Generate.Pairwise{T}"/> gives the member at <see cref="Path"/>, for a draw
+    /// that <paramref name="offered"/> says has those classes, a set of <see cref="ValueClasses"/>. Null when the case
+    /// gives the member none, or for any value that is not a case. The probe of the plan records the classes and gets
+    /// null, so it draws as the plan does.
+    /// </summary>
+    internal ValueClass? Class(int offered)
+    {
+        if (_overrides?.Probe is { } probe)
+        {
+            probe.Offer(Path, offered);
+            return null;
+        }
+
+        if (_unclassed || _override is not ClassOverride entry)
+        {
+            return null;
+        }
+
+        entry.Read = true;
+        return entry.Class;
+    }
+
+    /// <summary>The class that a case of <see cref="Generate.Pairwise{T}"/> gives the member at <see cref="Path"/>, read without a draw, or null.</summary>
+    internal ValueClass? ClassAt => !_unclassed && _override is ClassOverride entry ? entry.Class : null;
+
+    /// <summary>True for the value that finds the classes of a plan for <see cref="Generate.Pairwise{T}"/>.</summary>
+    internal bool IsProbe => _overrides?.Probe is not null;
+
+    /// <summary>
     /// This context under <see cref="Profiles.Typical"/> with <see cref="GenerateFeatures.Edges"/> off, or this context
     /// when it is so already.
     /// </summary>
     private GenerateContext Again() =>
-        Is(Profiles.Typical) && IsOff(GenerateFeatures.Edges) ? this : new GenerateContext(this, Profiles.Typical, _off | GenerateFeatures.Edges);
+        Is(Profiles.Typical) && IsOff(GenerateFeatures.Edges) && (_unclassed || _overrides?.IsPairwise != true)
+            ? this
+            : new GenerateContext(this, Profiles.Typical, _off | GenerateFeatures.Edges, unclassed: true);
 
     /// <summary>
     /// Draws the features that swarm testing turns off for this root value: a draw from 0 to 3, and when it is 3 a
@@ -519,7 +579,7 @@ public sealed class GenerateContext
     /// </summary>
     private void DrawFeaturesOff()
     {
-        if (Is(Profiles.Boundary) || Source.Int(0, SwarmOneIn - 1) != SwarmOneIn - 1)
+        if (Is(Profiles.Boundary) || _overrides?.IsPairwise == true || Source.Int(0, SwarmOneIn - 1) != SwarmOneIn - 1)
         {
             return;
         }

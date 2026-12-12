@@ -193,6 +193,25 @@ A typical value is not spread evenly. Each number and each count takes the lowes
 
 Each of these choices is a draw from the value's stream, so `--vg-seed` and `[Seed]` give the same values again.
 
+## Cover every pair of edges
+
+`Generate.Pairwise<T>()` gives a small fixed set of values in which each pair of value classes of two members meets in some value. A member's classes are the edges that `boundary` draws for it and `Typical`: the lowest and highest value of a range, an empty or shortest text and the longest text a length allows, an empty collection or its fewest items and its most items, and null for a nullable member. An email, a bool or an enum has no classes. A booking with 1 to 9 seats, a nullable note of up to 12 characters, a nullable guest aged 18 to 90 and 0 to 4 stops that each weigh 0.5 to 2.5 has 648 combinations of classes, and 19 values cover every pair. Use the cases as rows:
+
+```csharp
+public static IEnumerable<PairwiseCase<Order>> Orders() => Generate.Pairwise<Order>();
+
+[VerifyTest]
+[RowSource(nameof(Orders))]
+public void Prices_every_pair_of_edges(PairwiseCase<Order> order)
+{
+    var total = Pricing.Total(order.Value);
+
+    total.Should().BeGreaterThanOrEqualTo(0);
+}
+```
+
+Each case's `Key` names the classes that are not typical, such as `Quantity:Minimum Note:Null`, and the test ID of its row ends with `#key("Quantity:Minimum Note:Null")`. `Classes` gives the class of each member. The cases come from the plan alone, so the same build gives the same keys in every run. A case makes its value when the test reads it, from the test's seed, so the `rerun` line gives the same value again. A member below a null or empty value, such as `Lines[0].Quantity` when `Lines` is empty, has no class in that case.
+
 ## Data in another language
 
 The data is English unless the test sets a culture that a language pack covers. `VerificationGlue.Data.Locale.De` is the German pack. Reference it next to VerificationGlue.Tests:

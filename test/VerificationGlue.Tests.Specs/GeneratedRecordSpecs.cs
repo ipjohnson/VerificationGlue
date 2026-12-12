@@ -24,6 +24,9 @@ public class GeneratedRecordSpecs
         "Fails_with_an_invalid_parameter",
         "Fails_for_a_broken_range(invalid: Seats:Range)",
         "Fails_for_a_broken_range(invalid: Email:EmailAddress)",
+        "Fails_for_the_most_seats(pair: Typical)",
+        "Fails_for_the_most_seats(pair: Seats:Minimum)",
+        "Fails_for_the_most_seats(pair: Seats:Maximum)",
     ];
 
     private const string File = "test/VerificationGlue.Tests.Fixture/GeneratedRecordTests.cs";
@@ -198,6 +201,24 @@ public class GeneratedRecordSpecs
         var invalid = Assert.Single(record.GetProperty("params").EnumerateArray(), each => each.GetProperty("name").GetString() == "invalid");
         Assert.Equal(JsonSerializer.Serialize(generated.GetProperty("value")), JsonSerializer.Serialize(invalid.GetProperty("value").GetProperty("Value")));
         Assert.Equal("Seats:Range", invalid.GetProperty("value").GetProperty("Key").GetString());
+    }
+
+    [Fact]
+    public void A_row_of_Pairwise_has_the_key_of_its_classes_and_shows_its_value_in_the_generated_section()
+    {
+        var run = Seeded.Value;
+        var name = "Fails_for_the_most_seats(pair: Seats:Maximum)";
+
+        Assert.Equal("Passed", run.Outcome("Fails_for_the_most_seats(pair: Seats:Minimum)"));
+        Assert.Equal("Passed", run.Outcome("Fails_for_the_most_seats(pair: Typical)"));
+        Assert.Equal("Failed", run.Outcome(name));
+        var record = run.Records(name)[0];
+        Assert.EndsWith("#key(\"Seats:Maximum\")", record.GetProperty("test").GetProperty("uid").GetString());
+        Assert.Contains(run.Lines(name), line => Regex.IsMatch(line, @"^  generated Generate\.Pairwise<Fixture\.Ticket>\(\) at GeneratedRecordTests\.cs:\d+ ="));
+        var generated = record.GetProperty("generated")[0];
+        Assert.Equal(9, generated.GetProperty("value").GetProperty("Seats").GetInt32());
+        var pair = Assert.Single(record.GetProperty("params").EnumerateArray(), each => each.GetProperty("name").GetString() == "pair");
+        Assert.Equal("Seats:Maximum", pair.GetProperty("value").GetProperty("Key").GetString());
     }
 
     [Fact]

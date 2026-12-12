@@ -82,6 +82,43 @@ internal sealed class KeepOverride : Override
 }
 
 /// <summary>
+/// The class that a case of <see cref="Generate.Pairwise{T}"/> gives the member at its path. The draws of
+/// <see cref="ProfileValues"/> and <see cref="GenerateContext.Count(int, int, int)"/> read it.
+/// </summary>
+internal sealed class ClassOverride(ValueClass value) : Override
+{
+    public ValueClass Class { get; } = value;
+}
+
+/// <summary>
+/// The classes that the draws of one value offer at each path, in the order the value first reached each path. Only a
+/// path with index 0 for each item of a collection is kept, as <see cref="GenerateRule.Path"/> names an item.
+/// </summary>
+internal sealed class ClassProbe
+{
+    private readonly Dictionary<string, int> _index = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<(string Path, int Classes)> Paths { get; } = [];
+
+    public void Offer(string path, int classes)
+    {
+        if (classes == 0 || !string.Equals(GenerateRule.Shape(path), path, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (_index.TryGetValue(path, out var at))
+        {
+            Paths[at] = (Paths[at].Path, Paths[at].Classes | classes);
+            return;
+        }
+
+        _index.Add(path, Paths.Count);
+        Paths.Add((path, classes));
+    }
+}
+
+/// <summary>
 /// The overrides of one <see cref="Generate"/> call, by path. Paths compare ignoring case, so a constructor
 /// parameter takes the override of the property of its name. The root context holds the table, and each context
 /// below it finds its own entry when it is made.
@@ -101,6 +138,30 @@ internal sealed class OverrideTable
 
     /// <summary>A table with no entries, which a <see cref="Validity.Invalid"/> value puts its broken rule in.</summary>
     public static OverrideTable Empty() => new(new Dictionary<string, Override>(StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>The table of a case of <see cref="Generate.Pairwise{T}"/>, with the class of each path.</summary>
+    public static OverrideTable ForClasses(IEnumerable<KeyValuePair<string, ValueClass>> classes)
+    {
+        var entries = new Dictionary<string, Override>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, value) in classes)
+        {
+            entries.Add(path, new ClassOverride(value));
+        }
+
+        return new OverrideTable(entries) { IsPairwise = true };
+    }
+
+    /// <summary>The table of the value that finds the classes of a plan for <see cref="Generate.Pairwise{T}"/>.</summary>
+    public static OverrideTable ForProbe(ClassProbe probe) => new(new Dictionary<string, Override>(StringComparer.OrdinalIgnoreCase)) { Probe = probe, IsPairwise = true };
+
+    /// <summary>
+    /// True for the table of a case of <see cref="Generate.Pairwise{T}"/> or of its probe. Such a value draws no
+    /// features for swarm testing to turn off, so each member has the class that the case gives it.
+    /// </summary>
+    public bool IsPairwise { get; private init; }
+
+    /// <summary>The recorder of the classes that each draw offers, for the probe of <see cref="Generate.Pairwise{T}"/>, or null.</summary>
+    public ClassProbe? Probe { get; private init; }
 
     /// <summary>The rule that a <see cref="Validity.Invalid"/> value breaks, or null.</summary>
     public GenerateRule? Broken { get; private set; }
@@ -153,9 +214,12 @@ internal sealed class OverrideTable
 
     public Override? Find(string path) => _entries.GetValueOrDefault(path);
 
-    /// <summary>The path of each override that the call set, in the order the overrides set them. The entries of a broken rule are not listed.</summary>
+    /// <summary>
+    /// The path of each override that the call set, in the order the overrides set them. The entries of a broken rule
+    /// and the classes of a case of <see cref="Generate.Pairwise{T}"/> are not listed.
+    /// </summary>
     public IReadOnlyCollection<string> Paths =>
-        _entries.Where(entry => entry.Value.Broken is null && entry.Value is not KeepOverride).Select(entry => entry.Key).ToList();
+        _entries.Where(entry => entry.Value.Broken is null && entry.Value is not (KeepOverride or ClassOverride)).Select(entry => entry.Key).ToList();
 
     public bool IsBelow(string path) => _below.ContainsKey(path);
 

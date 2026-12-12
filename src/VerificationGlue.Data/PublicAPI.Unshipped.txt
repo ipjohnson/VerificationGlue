@@ -365,6 +365,21 @@ VerificationGlue.Data.InvalidCase<T>.Path.get -> string!
 VerificationGlue.Data.InvalidCase<T>.Rule.get -> VerificationGlue.Data.Rule
 VerificationGlue.Data.InvalidCase<T>.Value.get -> T
 override VerificationGlue.Data.InvalidCase<T>.ToString() -> string!
+static VerificationGlue.Data.Generate.Pairwise<T>(string! file = "", int line = 0) -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Data.PairwiseCase<T>!>!
+VerificationGlue.Data.IPairwiseCase
+VerificationGlue.Data.IPairwiseCase.Classes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, VerificationGlue.Data.ValueClass>!
+VerificationGlue.Data.IPairwiseCase.Key.get -> string!
+VerificationGlue.Data.PairwiseCase<T>
+VerificationGlue.Data.PairwiseCase<T>.Classes.get -> System.Collections.Generic.IReadOnlyDictionary<string!, VerificationGlue.Data.ValueClass>!
+VerificationGlue.Data.PairwiseCase<T>.Key.get -> string!
+VerificationGlue.Data.PairwiseCase<T>.Value.get -> T
+override VerificationGlue.Data.PairwiseCase<T>.ToString() -> string!
+VerificationGlue.Data.ValueClass
+VerificationGlue.Data.ValueClass.Empty = 1 -> VerificationGlue.Data.ValueClass
+VerificationGlue.Data.ValueClass.Maximum = 3 -> VerificationGlue.Data.ValueClass
+VerificationGlue.Data.ValueClass.Minimum = 2 -> VerificationGlue.Data.ValueClass
+VerificationGlue.Data.ValueClass.Null = 4 -> VerificationGlue.Data.ValueClass
+VerificationGlue.Data.ValueClass.Typical = 0 -> VerificationGlue.Data.ValueClass
 VerificationGlue.Data.ReplayedValue.Broken.get -> VerificationGlue.Data.GenerateRule?
 VerificationGlue.Data.EnglishData.WithLists(System.Collections.Generic.IReadOnlyDictionary<string!, VerificationGlue.Data.Dataset!>! lists) -> VerificationGlue.Data.EnglishData!
 VerificationGlue.Data.LanguageLists

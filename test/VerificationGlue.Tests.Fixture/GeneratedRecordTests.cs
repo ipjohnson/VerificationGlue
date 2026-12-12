@@ -79,4 +79,10 @@ public partial class GeneratedRecordTests
     [VerifyTest]
     [RowSource(nameof(Rejected))]
     public void Fails_for_a_broken_range(InvalidCase<Ticket> invalid) => (invalid.Value.Seats is >= 1 and <= 9).Should().BeTrue();
+
+    public static IEnumerable<PairwiseCase<Ticket>> Pairs() => Generate.Pairwise<Ticket>();
+
+    [VerifyTest]
+    [RowSource(nameof(Pairs))]
+    public void Fails_for_the_most_seats(PairwiseCase<Ticket> pair) => pair.Value.Seats.Should().BeLessThan(9);
 }

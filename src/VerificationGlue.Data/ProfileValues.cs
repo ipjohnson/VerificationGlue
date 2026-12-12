@@ -7,12 +7,23 @@ namespace VerificationGlue.Data;
 /// <see cref="GenerateContext.Source"/> and under its <see cref="GenerateContext.Profile"/> and
 /// <see cref="GenerateContext.FeaturesOff"/>. Under a profile other than <see cref="Profiles.Boundary"/>, a number
 /// leans to the edges of its range: a first draw from 0 to 15 gives the lowest number at 14, the highest at 15, and a
-/// draw across the range below 14, so a reduced draw of 0 is a draw across the range.
+/// draw across the range below 14, so a reduced draw of 0 is a draw across the range. In a case of
+/// <see cref="Generate.Pairwise{T}"/>, each draw gives the <see cref="ValueClass"/> that the case gives its member,
+/// with no draw of an edge: <see cref="ValueClass.Minimum"/> and <see cref="ValueClass.Maximum"/> give the edges of a
+/// range, a length or a count, <see cref="ValueClass.Empty"/> no characters or items, <see cref="ValueClass.Null"/>
+/// null, and <see cref="ValueClass.Typical"/> a value that is not null and lies inside the edges when the range holds
+/// one, under any profile.
 /// </summary>
 public static class ProfileValues
 {
     /// <summary>The number of values of the draw that picks an edge. The last two pick the lower and the upper edge.</summary>
     internal const int EdgeDraws = 16;
+
+    /// <summary>
+    /// How far past the fewest characters a <see cref="ValueClass.Typical"/> text with no maximum can be, in a case of
+    /// <see cref="Generate.Pairwise{T}"/>.
+    /// </summary>
+    private const int TypicalLengths = 40;
 
     /// <summary>The number of bands of <see cref="Amount(GenerateContext, decimal, decimal, int)"/>.</summary>
     private const int AmountBands = 3;
@@ -29,6 +40,17 @@ public static class ProfileValues
         if (min > max)
         {
             return context.Source.Long(min, max);
+        }
+
+        var inside = max - min >= 2;
+        if (min < max && context.Class(Edges(inside)) is { } forced)
+        {
+            return forced switch
+            {
+                ValueClass.Minimum => min,
+                ValueClass.Maximum => max,
+                _ => inside ? context.Source.Long(min + 1, max - 1) : context.Source.Long(min, max),
+            };
         }
 
         if (context.IsOff(GenerateFeatures.Negatives) && min < 0 && max >= 0)
@@ -75,6 +97,11 @@ public static class ProfileValues
             return context.Source.Decimal(min, max, scale);
         }
 
+        if (low < high && Forced(context, low, high, scale) is { } forced)
+        {
+            return forced.Edge ?? context.Source.Decimal(forced.Low, forced.High, scale);
+        }
+
         if (context.Is(Profiles.Boundary))
         {
             return context.Source.Bool() ? high : low;
@@ -100,6 +127,16 @@ public static class ProfileValues
         if (!double.IsFinite(min) || !double.IsFinite(max) || min > max)
         {
             return context.Source.Double(min, max);
+        }
+
+        if (min < max && context.Class(Edges(inside: true)) is { } forced)
+        {
+            return forced switch
+            {
+                ValueClass.Minimum => min,
+                ValueClass.Maximum => max,
+                _ => context.Source.Double(min, max),
+            };
         }
 
         if (context.IsOff(GenerateFeatures.Negatives) && min < 0 && max >= 0)
@@ -147,7 +184,17 @@ public static class ProfileValues
             return context.Source.Decimal(min, max, scale);
         }
 
-        if (low < high && Edge(context) is { } upper)
+        var forced = low < high ? Forced(context, low, high, scale) : null;
+        if (forced?.Edge is { } edge)
+        {
+            return edge;
+        }
+
+        if (forced is { } typical)
+        {
+            (low, high) = (typical.Low, typical.High);
+        }
+        else if (low < high && Edge(context) is { } upper)
         {
             return upper ? high : low;
         }
@@ -181,7 +228,13 @@ public static class ProfileValues
             min = 0;
         }
 
-        if (min < max && Edge(context) is { } upper)
+        var forced = min < max ? context.Class(Edges(inside: true)) : null;
+        if (forced is ValueClass.Minimum or ValueClass.Maximum)
+        {
+            return forced == ValueClass.Minimum ? min : max;
+        }
+
+        if (forced is null && min < max && Edge(context) is { } upper)
         {
             return upper ? max : min;
         }
@@ -207,7 +260,12 @@ public static class ProfileValues
         ArgumentNullException.ThrowIfNull(context);
         ArgumentOutOfRangeException.ThrowIfNegative(tenths);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(tenths, 10);
-        if (context.IsOff(GenerateFeatures.Nulls))
+        if (context.Class(ValueClasses.Null | ValueClasses.Typical) is { } forced)
+        {
+            return forced == ValueClass.Null;
+        }
+
+        if (context.IsOff(GenerateFeatures.Nulls) || context.IsProbe)
         {
             return false;
         }
@@ -219,7 +277,10 @@ public static class ProfileValues
     /// The length of a text of <paramref name="min"/> to <paramref name="max"/> characters at an edge, or null to draw
     /// the text as the plan does. Under <see cref="Profiles.Boundary"/> it is <paramref name="min"/> or
     /// <paramref name="max"/>, and null in place of <paramref name="max"/> when it is <see cref="int.MaxValue"/>, which
-    /// stands for no maximum. Under any other profile it is null and draws nothing.
+    /// stands for no maximum. Under any other profile it is null and draws nothing. In a case of
+    /// <see cref="Generate.Pairwise{T}"/>, <see cref="ValueClass.Typical"/> is a length drawn from one more than
+    /// <paramref name="min"/> to one less than <paramref name="max"/>, or to 40 more than <paramref name="min"/> when
+    /// there is no maximum.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="min"/> is negative or above <paramref name="max"/>.</exception>
     public static int? Length(GenerateContext context, int min, int max)
@@ -227,12 +288,27 @@ public static class ProfileValues
         ArgumentNullException.ThrowIfNull(context);
         ArgumentOutOfRangeException.ThrowIfNegative(min);
         ArgumentOutOfRangeException.ThrowIfLessThan(max, min);
+        var bounded = max != int.MaxValue;
+        var inside = !bounded || max - min >= 2;
+        var offered = (min == 0 ? ValueClasses.Empty : ValueClasses.Minimum) | (bounded ? ValueClasses.Maximum : 0) | (inside ? ValueClasses.Typical : 0);
+        if (min < max && context.Class(offered) is { } forced)
+        {
+            return forced switch
+            {
+                ValueClass.Empty or ValueClass.Minimum => min,
+                ValueClass.Maximum when bounded => max,
+                _ when bounded && inside => context.Source.Int(min + 1, max - 1),
+                _ when !bounded => context.Source.Int(min + 1, (int)Math.Min((long)min + TypicalLengths, int.MaxValue - 1)),
+                _ => null,
+            };
+        }
+
         if (!context.Is(Profiles.Boundary))
         {
             return null;
         }
 
-        return !context.Source.Bool() ? min : max == int.MaxValue ? null : max;
+        return !context.Source.Bool() ? min : bounded ? max : null;
     }
 
     /// <summary>
@@ -248,7 +324,7 @@ public static class ProfileValues
         ArgumentNullException.ThrowIfNull(context);
         ArgumentOutOfRangeException.ThrowIfNegative(min);
         ArgumentOutOfRangeException.ThrowIfLessThan(max, min);
-        if (!context.Is(Profiles.Hostile))
+        if (!context.Is(Profiles.Hostile) || (context.ClassAt is { } forced && forced != ValueClass.Typical))
         {
             return null;
         }
@@ -295,6 +371,29 @@ public static class ProfileValues
             EdgeDraws - 2 => false,
             EdgeDraws - 1 => true,
             _ => null,
+        };
+    }
+
+    /// <summary>The classes of a range of more than one value: its two edges, and a typical value when <paramref name="inside"/> says that a value lies between them.</summary>
+    private static int Edges(bool inside) => ValueClasses.Minimum | ValueClasses.Maximum | (inside ? ValueClasses.Typical : 0);
+
+    /// <summary>
+    /// The class that a case of <see cref="Generate.Pairwise{T}"/> gives a decimal from <paramref name="low"/> to
+    /// <paramref name="high"/>: the edge for <see cref="ValueClass.Minimum"/> or <see cref="ValueClass.Maximum"/>, or the
+    /// range of a typical value, which is one step of the scale inside each edge when the range holds such a value.
+    /// Null when the case gives the member no class.
+    /// </summary>
+    private static (decimal? Edge, decimal Low, decimal High)? Forced(GenerateContext context, decimal low, decimal high, int scale)
+    {
+        var step = new decimal(1, 0, 0, false, (byte)scale);
+        var inside = low + step <= high - step;
+        return context.Class(Edges(inside)) switch
+        {
+            null => null,
+            ValueClass.Minimum => (low, low, high),
+            ValueClass.Maximum => (high, low, high),
+            _ when inside => (null, low + step, high - step),
+            _ => (null, low, high),
         };
     }
 
