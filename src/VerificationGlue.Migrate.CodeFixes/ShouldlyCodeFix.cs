@@ -11,10 +11,10 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace VerificationGlue.CodeFixes;
+namespace VerificationGlue.Migrate.CodeFixes;
 
 /// <summary>
-/// Fixes VG0015 by writing a Shouldly call as the check that the diagnostic names, such as
+/// Fixes VGX0001 by writing a Shouldly call as the check that the diagnostic names, such as
 /// <c>total.ShouldBe(40)</c> as <c>total.Should().Be(40)</c> and <c>Should.Throw&lt;T&gt;(action)</c> as
 /// <c>Throws&lt;T&gt;(action)</c>. It adds <c>using VerificationGlue.Fluent;</c> or
 /// <c>using static VerificationGlue.VerifySyntax;</c> when the file needs it.
@@ -29,7 +29,7 @@ public sealed class ShouldlyCodeFix : CodeFixProvider
 
     private const string SyntaxType = "VerificationGlue.VerifySyntax";
 
-    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create("VG0015");
+    public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create("VGX0001");
 
     public override FixAllProvider GetFixAllProvider() =>
         FixAllProvider.Create(async (context, document, diagnostics) => await Rewrite(document, diagnostics, context.CancellationToken).ConfigureAwait(false));

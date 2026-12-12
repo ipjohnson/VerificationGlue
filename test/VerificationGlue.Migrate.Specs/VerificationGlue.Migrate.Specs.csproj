@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <!-- ShouldlyRewriteComparisonSpecs compiles and runs Shouldly calls and their rewrites. -->
+    <PackageReference Include="Shouldly" />
+    <!-- ShouldlyCodeFixSpecs applies the fix to samples/MigrateFromShouldly/Before, whose tests use Store. -->
+    <ProjectReference Include="../../samples/MigrateFromXunitAssert/Store/Store.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Migrate.Analyzers/VerificationGlue.Migrate.Analyzers.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Migrate.CodeFixes/VerificationGlue.Migrate.CodeFixes.csproj" />
+    <!-- The rewritten sources compile against the runtime, as a test project's do. -->
+    <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
+  </ItemGroup>
+</Project>

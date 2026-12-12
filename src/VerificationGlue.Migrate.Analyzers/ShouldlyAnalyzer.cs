@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 
-namespace VerificationGlue.Generator;
+namespace VerificationGlue.Migrate.Analyzers;
 
 /// <summary>
 /// Reports a Shouldly call that a check of <c>VerificationGlue.Fluent</c>, <c>Throws</c> or

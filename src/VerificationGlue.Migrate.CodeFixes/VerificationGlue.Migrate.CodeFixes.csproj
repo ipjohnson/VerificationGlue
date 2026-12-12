@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Code fixes reference Workspaces, which the compiler does not load, so they live outside the generator assembly. -->
+  <!-- Code fixes reference Workspaces, which the compiler does not load, so they live outside the analyzer assembly. -->
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <IsRoslynComponent>true</IsRoslynComponent>
@@ -8,6 +8,6 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="VerificationGlue.Generator.Specs" />
+    <InternalsVisibleTo Include="VerificationGlue.Migrate.Specs" />
   </ItemGroup>
 </Project>

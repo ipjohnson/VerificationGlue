@@ -10,6 +10,7 @@ public class DiagnosticPageSpecs
     private static readonly string[] GeneratorAssemblies =
     [
         "VerificationGlue.Generator",
+        "VerificationGlue.Migrate.Analyzers",
         "VerificationGlue.Mocks.Generator",
         "VerificationGlue.Data.Generator",
         "VerificationGlue.Tests.Generator",
@@ -31,6 +32,7 @@ public class DiagnosticPageSpecs
     public void Descriptors_are_found()
     {
         Assert.Contains(Descriptors(), descriptor => descriptor.Id == "VGT0007");
+        Assert.Contains(Descriptors(), descriptor => descriptor.Id == "VGX0001");
     }
 
     [VerifyTest]
