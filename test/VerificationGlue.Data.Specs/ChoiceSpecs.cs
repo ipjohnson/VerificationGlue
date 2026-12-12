@@ -245,6 +245,33 @@ namespace VerificationGlue.Data.Specs.Chosen
         }
 
         [VerifyTest]
+        public void From_of_a_type_with_a_key_gives_the_same_value_twice_in_one_scope_and_leaves_the_scope_unchanged()
+        {
+            using var scope = Generate.Scope(46, profile: Profiles.Boundary, size: 0);
+            var first = Generate.From<Entities.Product>("x");
+            var second = Generate.From<Entities.Product>("x");
+            var after = Generate.A<Entities.Product>();
+
+            Assert.Equal(first.Sku, second.Sku);
+            Assert.Equal(first.Name, second.Name);
+            Assert.Same(scope, Generate.Current);
+            Assert.Equal(Profiles.Boundary, scope.Profile);
+            using (Generate.Scope(46, profile: Profiles.Boundary, size: 0))
+            {
+                var fresh = Generate.A<Entities.Product>();
+                Assert.Equal(fresh.Sku, after.Sku);
+                Assert.Equal(fresh.Name, after.Name);
+            }
+
+            using (Generate.Scope(47))
+            {
+                var other = Generate.From<Entities.Product>("x");
+                Assert.Equal(first.Sku, other.Sku);
+                Assert.Equal(first.Name, other.Name);
+            }
+        }
+
+        [VerifyTest]
         public void From_of_a_type_gives_the_same_value_for_the_same_input_whatever_the_seed()
         {
             Buyer first, second;

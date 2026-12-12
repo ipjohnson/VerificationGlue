@@ -166,9 +166,12 @@ public static class Generate
 
     /// <summary>
     /// A value of <typeparamref name="T"/> from its plan, the same for the same <paramref name="input"/> in every run,
-    /// scope and process: its stream's seed is a hash of the input and the type, not of the scope's seed. It is under
-    /// <see cref="Profiles.Typical"/>, in the data language of the current scope. Use it to replace a real record in
-    /// captured data with a fake one that stays the same each time the data is captured.
+    /// scope and process: its stream's seed is a hash of the input and the type, not of the scope's seed. It is made in
+    /// a scope of its own, under <see cref="Profiles.Typical"/> at <see cref="GenerateScope.MaxSize"/>, with the data
+    /// language and the clock of the current scope. So a key or a unique member does not draw again for a value of the
+    /// current scope, the value is never a <c>[Generate(Shared = true)]</c> value, and the current scope keeps nothing
+    /// of it. Use it to replace a real record in captured data with a fake one that stays the same each time the data
+    /// is captured.
     /// </summary>
     /// <param name="input">The real value that keys the fake one, such as a real customer's ID.</param>
     /// <param name="file">The file of the call, for the failure record. The compiler sets it.</param>
@@ -180,12 +183,21 @@ public static class Generate
         ArgumentNullException.ThrowIfNull(input);
         var call = $"Generate.From<{TypeNames.CSharp(typeof(T))}>(input)";
         var plan = PlanFor<T>(call, file, line);
-        var scope = Current;
         var seed = GenerateSeed.ForInput(input, TypeOf<T>.Key);
-        var listener = GenerateReports.Listener;
-        var context = GenerateContext.Start(new GenerateSource(seed), TypeOf<T>.Root, instance: null, scope, profile: Profiles.Typical, log: Log(listener, scope));
-        listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, made => plan.Create(made), instance: null));
-        return plan.Create(context);
+        var current = Current;
+        var scope = new GenerateScope(seed, s_current.Value, current.Culture, Profiles.Typical, current.Time, GenerateScope.MaxSize);
+        s_current.Value = scope;
+        try
+        {
+            var listener = GenerateReports.Listener;
+            var context = GenerateContext.Start(new GenerateSource(seed), TypeOf<T>.Root, instance: null, scope, log: Log(listener, scope));
+            listener?.Generated(new GeneratedValue(call, typeof(T), parameter: null, file, line, seed, context, made => plan.Create(made), instance: null));
+            return plan.Create(context);
+        }
+        finally
+        {
+            scope.Dispose();
+        }
     }
 
     /// <summary>
