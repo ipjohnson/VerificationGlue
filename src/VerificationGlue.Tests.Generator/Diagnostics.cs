@@ -201,6 +201,15 @@ internal static class Diagnostics
         helpLinkUri: HelpLinkBase + "VGT0021.md",
         customTags: WellKnownDiagnosticTags.CompilationEnd);
 
+    public static readonly DiagnosticDescriptor OtherFrameworkTest = new(
+        id: "VGT0023",
+        title: "A test of another framework does not run",
+        messageFormat: "'{0}' has the {1} attribute [{2}] and no [VerifyTest]. VerificationGlue.Tests does not run it. Write the test with [VerifyTest].",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0023.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",
