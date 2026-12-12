@@ -16,6 +16,18 @@ using static VerificationGlue.VerifySyntax;
 
 The tests stay xunit tests. `[Fact]` and `[Theory]` do not change. The [getting started page](getting-started-verify.md#xunit) has the project file.
 
+## Let the code fix rewrite the common calls
+
+The `VerificationGlue.Migrate` package holds an analyzer and code fix that rewrite `Assert.Equal`, `NotEqual`, `True`, `False`, `Null`, `NotNull`, `IsType`, `IsAssignableFrom` and the exception checks. Add it for the move, run its fix over the project, and remove it. Run the commands in the directory of the test project, which references xunit and VerificationGlue:
+
+```shell
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGX0002 --severity info
+dotnet remove package VerificationGlue.Migrate
+```
+
+The fix rewrites a call only when the new check fails on every value on which the `Assert` call fails. [VGX0002](../diagnostics/VGX0002.md) lists each rewrite and the calls it leaves alone. Write those calls by hand with the forms below.
+
 ## The rule
 
 `Assert` has a method per kind of comparison, and so do the fluent checks. `Should()` returns the checks that fit the type of the value. The compiler passes the check's text, so `_order.Total.Should().Be(40)` fails with that text, the file and line, the actual value and the expected value. A condition that no fluent check fits takes `Should().BeTrue()`. [Check values with Should()](fluent-checks.md) lists every check and its message.

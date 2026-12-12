@@ -110,7 +110,7 @@ public sealed class ShouldlyAnalyzer : DiagnosticAnalyzer
             case "ShouldBe":
                 return ShouldBe(call);
             case "ShouldNotBe":
-                return call.Has("comparer", "tolerance") || call.Element(call.TypeArgument) is not null || !ComparesTheSame(call.TypeArgument)
+                return call.Has("comparer", "tolerance") || call.Element(call.TypeArgument) is not null || !Equality.ComparesTheSame(call.TypeArgument)
                     ? null
                     : call.Fluent("NotBe", "expected");
             case "ShouldBeNull":
@@ -203,13 +203,13 @@ public sealed class ShouldlyAnalyzer : DiagnosticAnalyzer
         var compared = call.TypeArgument;
         return call.Element(compared) is { } element
             ? Sequence(call, element)
-            : ComparesTheSame(compared) ? call.Fluent("Be", "expected") : null;
+            : Equality.ComparesTheSame(compared) ? call.Fluent("Be", "expected") : null;
     }
 
     /// <summary><c>Equal</c>, which compares the items in order. A dictionary's <c>Equal</c> ignores the order, so it is left alone.</summary>
     /// <remarks>Shouldly passes two null sequences, and <c>Equal(null)</c> throws, so a null expected value is left alone.</remarks>
     private static Rewrite? Sequence(Call call, ITypeSymbol? element) =>
-        element is null || !ComparesTheSame(element) || IsDictionary(call.SubjectType) ||
+        element is null || !Equality.ComparesTheSame(element) || IsDictionary(call.SubjectType) ||
         (call.Values.TryGetValue("expected", out var expected) && Rewrite.IsNullLiteral(expected))
             ? null
             : call.Fluent("Equal", "expected")?.Allowing("ignoreOrder");
@@ -259,77 +259,6 @@ public sealed class ShouldlyAnalyzer : DiagnosticAnalyzer
         return IsType(subject, "System.Threading.Tasks.Task") && call.SubjectOperation is ILocalReferenceOperation or IParameterReferenceOperation
             ? call.Throws("ThrowsAsync")?.WithWrap()
             : null;
-    }
-
-    /// <summary>
-    /// Whether Shouldly and <see cref="System.Collections.Generic.EqualityComparer{T}.Default"/> agree on
-    /// every pair of values of the type. Shouldly compares numbers by value, compares sequences item by
-    /// item, and tries <see cref="System.IComparable"/> before <c>Equals</c>, so a type that is a sequence
-    /// or comparable is left alone, apart from the types whose comparison agrees with their equality.
-    /// </summary>
-    internal static bool ComparesTheSame(ITypeSymbol type)
-    {
-        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
-        {
-            type = nullable.TypeArguments[0];
-        }
-
-        switch (type.SpecialType)
-        {
-            case SpecialType.System_Boolean:
-            case SpecialType.System_Char:
-            case SpecialType.System_SByte:
-            case SpecialType.System_Byte:
-            case SpecialType.System_Int16:
-            case SpecialType.System_UInt16:
-            case SpecialType.System_Int32:
-            case SpecialType.System_UInt32:
-            case SpecialType.System_Int64:
-            case SpecialType.System_UInt64:
-            case SpecialType.System_Single:
-            case SpecialType.System_Double:
-            case SpecialType.System_Decimal:
-            case SpecialType.System_String:
-            case SpecialType.System_DateTime:
-                return true;
-            case SpecialType.None:
-                break;
-            default:
-                return false;
-        }
-
-        if (type.TypeKind == TypeKind.Enum)
-        {
-            return true;
-        }
-
-        if (type.TypeKind is not (TypeKind.Class or TypeKind.Struct))
-        {
-            return false;
-        }
-
-        if (type.ContainingNamespace?.ToDisplayString() == "System" &&
-            type.Name is "DateTimeOffset" or "TimeSpan" or "Guid" or "DateOnly" or "TimeOnly")
-        {
-            return true;
-        }
-
-        if (type.ContainingNamespace?.ToDisplayString() == "System" && type.Name is "Memory" or "ReadOnlyMemory")
-        {
-            return false;
-        }
-
-        foreach (var contract in type.AllInterfaces)
-        {
-            var name = contract.OriginalDefinition.ToDisplayString();
-            if (name is "System.Collections.IEnumerable" or "System.IComparable" or "System.IComparable<T>" ||
-                (name == "System.IEquatable<T>" && contract.TypeArguments[0].SpecialType == SpecialType.System_Object))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static bool IsArrayOrList(ITypeSymbol? type) =>
