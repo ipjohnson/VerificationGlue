@@ -1,3 +1,4 @@
+#if FIXTURE_ENTRY_POINT
 using Microsoft.Testing.Platform.Builder;
 
 namespace Fixture;
@@ -45,3 +46,4 @@ internal static class Program
         return value;
     }
 }
+#endif
