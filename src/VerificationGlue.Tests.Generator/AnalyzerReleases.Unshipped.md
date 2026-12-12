@@ -27,3 +27,4 @@ VGT0019 | VerificationGlue.Tests | Warning | TestAnalyzer
 VGT0020 | VerificationGlue.Tests | Error | TestAnalyzer
 VGT0021 | VerificationGlue.Tests | Warning | NoCheckAnalyzer
 VGT0022 | VerificationGlue.Tests | Error | TestAnalyzer
+VGT0023 | VerificationGlue.Tests | Warning | OtherFrameworkAnalyzer

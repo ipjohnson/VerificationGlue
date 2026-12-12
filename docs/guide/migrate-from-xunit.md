@@ -33,7 +33,7 @@ Reference `VerificationGlue.Tests` instead:
 <sup><a href='/samples/PackageConsumer/PackageConsumer.csproj#L20-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-reference-verificationglue-tests' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The package makes the project a test application, so the project needs no `OutputType`. `xunit.v3` and `VerificationGlue.Tests` run on different versions of Microsoft.Testing.Platform, so one project cannot reference both.
+The package makes the project a test application, so the project needs no `OutputType`. `xunit.v3` and `VerificationGlue.Tests` run on different versions of Microsoft.Testing.Platform, so one project cannot reference both. A project can keep `xunit.v3.extensibility.core` for its attributes and build, but VerificationGlue.Tests does not run a `[Fact]` or `[Theory]` method. The build warns about each such method that has no `[VerifyTest]` with [VGT0023](../diagnostics/VGT0023.md).
 
 `dotnet test` needs this line in the `global.json` next to the solution, as it does for xunit v3 on Microsoft.Testing.Platform:
 
