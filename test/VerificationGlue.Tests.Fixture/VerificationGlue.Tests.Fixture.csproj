@@ -11,6 +11,8 @@
   <PropertyGroup>
     <TargetFramework>$(VerificationGlueTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Program.cs is the entry point, so the specs can cancel a run and delay its start. -->
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
   </PropertyGroup>
 
   <ItemGroup>
