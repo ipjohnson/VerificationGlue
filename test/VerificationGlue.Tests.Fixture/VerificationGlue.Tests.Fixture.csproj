@@ -11,6 +11,13 @@
   <PropertyGroup>
     <TargetFramework>$(VerificationGlueTargetFramework)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!--
+      Program.cs is the entry point, so the specs can cancel a run and delay its start. It calls the
+      SelfRegisteredExtensions that this build generates, so it is compiled only under FIXTURE_ENTRY_POINT.
+      test/VerificationGlue.Tests.Generator.Specs compiles the sources of this project without that symbol.
+    -->
+    <GenerateTestingPlatformEntryPoint>false</GenerateTestingPlatformEntryPoint>
+    <DefineConstants>$(DefineConstants);FIXTURE_ENTRY_POINT</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>

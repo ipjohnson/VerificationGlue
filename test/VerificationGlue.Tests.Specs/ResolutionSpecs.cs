@@ -59,9 +59,10 @@ public class ResolutionSpecs
     [Fact]
     public void The_test_token_is_cancelled_when_the_run_is_cancelled()
     {
-        var (result, log) = Fixture.RunLogged(
+        var (result, log) = Fixture.RunLoggedAndCancel(
             new Dictionary<string, string> { ["VG_FIXTURE_HANG"] = "1" },
-            "--filter-uid", CancelledTest, "--timeout", "2s");
+            "the test waits on its token",
+            "--filter-uid", CancelledTest);
 
         Assert.True(result.ExitCode == 3, result.Output);
         Assert.Equal(["the test waits on its token", "the test's token is cancelled: True"], log);

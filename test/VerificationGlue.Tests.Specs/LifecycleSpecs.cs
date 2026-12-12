@@ -186,9 +186,10 @@ public class LifecycleSpecs
     [Fact]
     public void Cancellation_during_setup_disposes_what_setup_acquired()
     {
-        var (result, log) = Fixture.RunLogged(
+        var (result, log) = Fixture.RunLoggedAndCancel(
             new Dictionary<string, string> { ["VG_FIXTURE_HANG"] = "1", ["VG_FIXTURE_FIXTURES"] = "1" },
-            "--filter-uid", CancelledTest, "--timeout", "2s");
+            "child container waits",
+            "--filter-uid", CancelledTest);
 
         Assert.True(result.ExitCode == 3, result.Output);
         Assert.Equal(
@@ -299,9 +300,10 @@ public class LifecycleSpecs
     [Fact]
     public void Cancellation_during_async_setup_disposes_the_instance()
     {
-        var (result, log) = Fixture.RunLogged(
+        var (result, log) = Fixture.RunLoggedAndCancel(
             new Dictionary<string, string> { ["VG_FIXTURE_HANG"] = "1" },
-            "--filter-uid", SetupTest, "--timeout", "2s");
+            "async setup waits on its token",
+            "--filter-uid", SetupTest);
 
         Assert.True(result.ExitCode == 3, result.Output);
         Assert.DoesNotContain("Runs_after_its_async_setup ran", log);

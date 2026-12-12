@@ -40,18 +40,46 @@ internal static class Fixture
     /// Runs the fixture executable with <paramref name="arguments"/> and <c>VG_FIXTURE_LOG</c> set to a
     /// new file, and returns the lines the fixture logged with the result.
     /// </summary>
-    public static (ProcessResult Result, string[] Log) RunLogged(IReadOnlyDictionary<string, string> environment, params string[] arguments)
+    public static (ProcessResult Result, string[] Log) RunLogged(IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
+        RunLogged(environment, null, arguments);
+
+    /// <summary>
+    /// Runs the fixture like <see cref="RunLogged(IReadOnlyDictionary{string, string}, string[])"/>, and cancels
+    /// the run once the fixture has logged <paramref name="cancelAt"/>. The fixture's entry point cancels the run
+    /// on the path that <c>--timeout</c> takes, so it ends with exit code 3. A <c>--timeout</c> would count from
+    /// the start of the process, and a slow start could use it up before the fixture reaches the line.
+    /// </summary>
+    public static (ProcessResult Result, string[] Log) RunLoggedAndCancel(IReadOnlyDictionary<string, string> environment, string cancelAt, params string[] arguments) =>
+        RunLogged(new Dictionary<string, string>(environment) { ["VG_FIXTURE_CANCEL_ON_INPUT"] = "1" }, cancelAt, arguments);
+
+    private static (ProcessResult Result, string[] Log) RunLogged(IReadOnlyDictionary<string, string> environment, string? cancelAt, string[] arguments)
     {
         var log = Path.Combine(Path.GetTempPath(), "vg-fixture-" + Guid.NewGuid().ToString("N") + ".log");
         try
         {
             var variables = new Dictionary<string, string>(environment) { ["VG_FIXTURE_LOG"] = log };
-            var result = Process(Executable, OutputDirectory, variables, arguments);
+            var result = Process(Executable, OutputDirectory, variables, cancelAt is null ? null : () => HasLogged(log, cancelAt), arguments);
             return (result, File.Exists(log) ? File.ReadAllLines(log) : []);
         }
         finally
         {
             File.Delete(log);
+        }
+    }
+
+    /// <summary>
+    /// Whether the log holds <paramref name="line"/>. A missing file, or one the fixture holds open, which on
+    /// Windows fails the read with a sharing violation, counts as not yet.
+    /// </summary>
+    private static bool HasLogged(string log, string line)
+    {
+        try
+        {
+            return File.ReadAllLines(log).Contains(line);
+        }
+        catch (IOException)
+        {
+            return false;
         }
     }
 
@@ -73,11 +101,19 @@ internal static class Fixture
         return Path.Combine(RepositoryRoot, "test", "VerificationGlue.Tests.Fixture", "bin", Configuration, TargetFramework);
     }
 
-    private static ProcessResult Process(string fileName, string directory, IReadOnlyDictionary<string, string> environment, params string[] arguments)
+    private static ProcessResult Process(string fileName, string directory, IReadOnlyDictionary<string, string> environment, params string[] arguments) =>
+        Process(fileName, directory, environment, null, arguments);
+
+    /// <summary>
+    /// Runs the process, and closes its standard input once <paramref name="closeInputWhen"/> is true. The
+    /// fixture with <c>VG_FIXTURE_CANCEL_ON_INPUT</c> set cancels its run then.
+    /// </summary>
+    private static ProcessResult Process(string fileName, string directory, IReadOnlyDictionary<string, string> environment, Func<bool>? closeInputWhen, string[] arguments)
     {
         var start = new ProcessStartInfo(fileName)
         {
             WorkingDirectory = directory,
+            RedirectStandardInput = closeInputWhen is not null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
@@ -109,7 +145,21 @@ internal static class Fixture
         process.ErrorDataReceived += (_, line) => { if (line.Data is not null) { lock (output) { output.AppendLine(line.Data); } } };
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
-        if (!process.WaitForExit(TimeSpan.FromMinutes(5)))
+        var limit = TimeSpan.FromMinutes(5);
+        var elapsed = Stopwatch.StartNew();
+        if (closeInputWhen is not null)
+        {
+            while (elapsed.Elapsed < limit && !process.WaitForExit(50))
+            {
+                if (closeInputWhen())
+                {
+                    process.StandardInput.Close();
+                    break;
+                }
+            }
+        }
+
+        if (!process.WaitForExit(elapsed.Elapsed < limit ? limit - elapsed.Elapsed : TimeSpan.Zero))
         {
             process.Kill(entireProcessTree: true);
             Assert.Fail($"{fileName} {string.Join(' ', arguments)} did not finish in 5 minutes. Output so far:\n{output}");
