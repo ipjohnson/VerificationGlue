@@ -1,6 +1,6 @@
 # Releasing
 
-`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Data`, `VerificationGlue.Data.Locale.De`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All nine have one version. A stable version is `VersionPrefix` in `Directory.Build.props`, such as `1.0.0`. A preview is `VersionPrefix` with a prerelease label, such as `1.1.0-preview.1`. `VerificationGlue.Tests` depends on Microsoft.Testing.Platform 2.5.3 from nuget.org. [The north star](north-star.md#decisions-taken) records that 1.0.0 ships on MTP 2.5 and 2.0.0 ships when MTP 3 is stable.
+`.github/workflows/release.yml` publishes `VerificationGlue`, `VerificationGlue.Mocks`, `VerificationGlue.Data`, `VerificationGlue.Data.Locale.De`, `VerificationGlue.Tests`, `VerificationGlue.Tests.AspNetCore`, `VerificationGlue.Tests.DependencyInjection`, `VerificationGlue.Tests.Playwright` and `VerificationGlue.Generators.Testing` to nuget.org. All nine have one version. A stable version is `VersionPrefix` in `Directory.Build.props`, such as `1.0.0`. A preview is `VersionPrefix` with a prerelease label, such as `1.1.0-preview.1`. A release candidate takes the label `rc` and a number, such as `1.0.0-rc.1`, which NuGet sorts after every `preview` label of the same prefix and before the stable version. `VerificationGlue.Tests` depends on Microsoft.Testing.Platform 2.5.3 from nuget.org. [The north star](north-star.md#decisions-taken) records that 1.0.0 ships on MTP 2.5 and 2.0.0 ships when MTP 3 is stable.
 
 ## Once per repository
 
@@ -90,6 +90,8 @@ A pull request with a breaking change adds an entry here. The next release copie
 ### 1.0.0
 
 - All nine packages are stable. `dotnet add package` installs them without `--prerelease`.
+- `VerificationGlue.Data` and `VerificationGlue.Data.Locale.De` are new. 1.0.0-rc.1 is their first release. [Generate test data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generate-test-data.md) is the guide.
+- `VerificationGlue.Tests` depends on `VerificationGlue.Data` at the same version, so a test project on `VerificationGlue.Tests` gets `[Generate]` parameters with no other package. 1.0.0-preview.1 had no such dependency.
 - `VerificationGlue.Tests` builds against Microsoft.Testing.Platform 2.5.3 from nuget.org, as 0.10.0-preview.1 did. The previews before 0.10.0 built against the MTP 3 previews.
 - No package needs a preview feed. A test project restores from nuget.org alone. Remove the `test-tools` feed from the project's `NuGet.config` if an earlier preview added it.
 - 2.0.0 follows MTP 3. When MTP 3 is stable, 2.0.0 of all nine packages builds against it. 2.0.0 removes nothing from the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. 1.x stays on a release branch that receives fixes.

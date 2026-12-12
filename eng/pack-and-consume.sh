@@ -145,6 +145,7 @@ expect_entry VerificationGlue.Mocks "README.md"
 expect_entry VerificationGlue.Data "analyzers/dotnet/cs/VerificationGlue.Data.Generator.dll"
 expect_entry VerificationGlue.Data "README.md"
 expect_entry VerificationGlue.Data "llms.txt"
+expect_entry VerificationGlue.Data "THIRD-PARTY-NOTICES.txt"
 expect_entry VerificationGlue.Data.Locale.De "README.md"
 expect_entry VerificationGlue.Data.Locale.De "llms.txt"
 if unzip -Z1 "$feed/VerificationGlue.Data.Locale.De.$version.nupkg" | grep '^analyzers/' > /dev/null; then

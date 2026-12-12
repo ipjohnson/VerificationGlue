@@ -12,6 +12,7 @@
     <ProjectReference Include="../VerificationGlue.Data.Generator/VerificationGlue.Data.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" PackAsAnalyzer="true" />
     <InternalsVisibleTo Include="VerificationGlue.Data.Specs" />
     <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
+    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
   </ItemGroup>
 
   <!-- The English lists in en/*.txt are compiled into the assembly as one Brotli blob, as eng/DataBlob/DataBlob.targets says. -->

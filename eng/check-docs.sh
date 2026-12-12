@@ -48,7 +48,9 @@ accept='100..=103,200..=299,429,500..=599'
 # paths. Those URLs are checked against the files in this checkout, so a branch that adds an image passes.
 # The package llms.txt fragments under src/*/llms link to guide pages by their URL on main, and those URLs
 # are checked against the checkout too, so a branch that adds a page and its link passes.
+# Offene Daten Köln took 13 seconds to answer on 2026-12-12 and times out on the GitHub runners, so it is not checked.
 lychee --no-progress --root-dir "$root" --include-fragments --accept "$accept" \
+  --exclude '^https://www\.offenedaten-koeln\.de/' \
   --remap "^https://raw\.githubusercontent\.com/ipjohnson/VerificationGlue/main/(.*)\$ file://$root/\$1" \
   --remap "^https://github\.com/ipjohnson/VerificationGlue/blob/main/(.*)\$ file://$root/\$1" \
   ${lychee_args[@]+"${lychee_args[@]}"} "${markdown[@]}"
