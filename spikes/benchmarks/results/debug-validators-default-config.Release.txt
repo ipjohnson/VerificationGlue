@@ -1,0 +1,5 @@
+BenchmarkRunner.Run<ParserBenchmarks>: 4.06 s wall, Summary.TotalTime 3.08 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+HostEnvironmentInfo.Configuration RELEASE, HasAttachedDebugger False
+  Parse: Success True, mean 139.48 ns, allocated 0 B/op
+  ParseLegacy: Success True, mean 261.43 ns, allocated 184 B/op

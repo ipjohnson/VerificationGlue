@@ -1,0 +1,6 @@
+Spike: DebuggableAttribute IsJITOptimizerDisabled False, IsJITTrackingEnabled False, modes IgnoreSymbolStoreSequencePoints
+VerificationGlue: DebuggableAttribute IsJITOptimizerDisabled False, IsJITTrackingEnabled False, modes IgnoreSymbolStoreSequencePoints
+BenchmarkDotNet: DebuggableAttribute IsJITOptimizerDisabled False, IsJITTrackingEnabled False, modes IgnoreSymbolStoreSequencePoints
+System.Private.CoreLib: DebuggableAttribute IsJITOptimizerDisabled False, IsJITTrackingEnabled False, modes IgnoreSymbolStoreSequencePoints
+Debugger.IsAttached False
+RuntimeFeature.IsDynamicCodeSupported True

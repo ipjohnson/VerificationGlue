@@ -1,0 +1,165 @@
+Sun Dec 13 13:38:48 UTC 2026
+ 8:38  up 1 day, 18:04, 3 users, load averages: 117.18 107.77 106.24
+Apple M3 Pro
+11
+10.0.403
+    0 Error(s)
+
+Time Elapsed 00:00:04.37
+warning: --no-progress is deprecated; use --progress off instead.
+Microsoft.Testing.Platform v2.5.3+0b1d8b5f7b (UTC 11/11/2026) [osx-arm64 - net10.0]
+failed Writes_each_value_of_each_case (12s 996ms)
+  FAILED  Writes_each_value_of_each_case
+    check     cases.Reports.Should().HaveCount(4)
+    at        spikes/benchmarks/ReportTests.cs:30
+    actual    cases.Reports = [CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16, count=10], 49 runs, CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16, count=100], 50 runs, CaseBenchmarks.Allocate: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16], 46 runs, CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024, count=10], 45 runs, CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024, count=100], 49 runs, CaseBenchmarks.Allocate: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024], 44 runs]
+    expected  count 4
+    detail    count 6
+    params    output = TestOutput
+    rerun     dotnet run --project spikes/benchmarks -- --filter-uid "BenchmarkSpike.ReportTests.Writes_each_value_of_each_case(VerificationGlue.Tests.ITestOutput)"
+    hint      add Track(...) for a local you want to see here
+    at VerificationGlue.VerifyScope.Report(VerifyException failure, Boolean fluent) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue/VerifyScope.cs:145
+    at VerificationGlue.Fluent.FluentFailure.Fail(ShouldSite site, String call, String actual, String expected, String because, Object[] becauseArgs, String detail) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue/Fluent/FluentFailure.cs:49
+    at VerificationGlue.Fluent.CollectionShould`1.Fail(IReadOnlyList`1 items, String call, String expected, String because, Object[] becauseArgs, String detail) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue/Fluent/CollectionShould.cs:231
+    at VerificationGlue.Fluent.CollectionShould`1.HaveCount(Int32 expected, String because, Object[] becauseArgs) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue/Fluent/CollectionShould.cs:36
+    at BenchmarkSpike.ReportTests.Writes_each_value_of_each_case(ITestOutput output) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/spikes/benchmarks/ReportTests.cs:30
+    at VerificationGlue.Tests.Generated.<BenchmarkSpike_ReportTests_Tests_g>FC037A37B79B5F013638FF73551DB4C8A53C3031B91B34709F262F7A57251DE0C__Hooks.Invoke(Int32 method, TestContext context, Object instance) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/spikes/benchmarks/obj/Release/net10.0/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.TestGenerator/BenchmarkSpike.ReportTests.Tests.g.cs:34
+    at VerificationGlue.Tests.TestClassInfo.<>c__DisplayClass25_1.<CreateDescriptors>b__6(TestContext context, Object instance) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue.Tests/TestClassInfo.cs:97
+    at VerificationGlue.Tests.TestRunner.<>c__DisplayClass43_0.<<InvokeAsync>g__BodyAsync|1>d.MoveNext() in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue.Tests/TestRunner.cs:1135
+    --- End of stack trace from previous location ---
+    at VerificationGlue.Tests.TestRunner.InvokeAsync(TestContext context, TimedRun run) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue.Tests/TestRunner.cs:1042
+    at VerificationGlue.Tests.TestRunner.InvokeAsync(TestContext context, TimedRun run) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue.Tests/TestRunner.cs:1112
+    at VerificationGlue.Tests.TestRunner.RunMiddlewareAsync(TestContext context, TimedRun run) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue.Tests/TestRunner.cs:1002
+    at VerificationGlue.Tests.TestRunner.SetUpAndRunAsync(TimedRun run, TestScope classScope) in /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/src/VerificationGlue.Tests/TestRunner.cs:474
+  Standard output
+    BenchmarkRunner.Run<CaseBenchmarks>: 10.42 s wall, Summary.TotalTime 10.31 s, 6 reports, 6 succeeded
+      HasCriticalValidationErrors False, ValidationErrors 0
+    BenchmarkRunner.Run<ParserBenchmarks>: 2.54 s wall, Summary.TotalTime 2.52 s, 2 reports, 2 succeeded
+      HasCriticalValidationErrors False, ValidationErrors 0
+    Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16, count=10]"
+      Parameters: Size = 16 (IsArgument False), count = 10 (IsArgument True)
+      Descriptor.Baseline False, Summary.IsBaseline False
+      ResultStatistics: N 5, Mean 18.891, Median 21.010, StandardError 3.176, StandardDeviation 7.103, Min 9.415, Max 26.842
+      ResultStatistics.ConfidenceInterval (legacy): Margin 27.349, Level L999
+      GetConfidenceInterval(L999): Lower -8.458, Upper 46.241, Margin 27.349
+      Percentiles: P0 9.415, P50 21.010, P90 25.422, P95 26.132, P100 26.842, Percentile(99) 26.700
+      OriginalValues: 9.42, 21.01, 26.84, 13.90, 23.29
+      GcStats: Gen0Collections 6, Gen1Collections 0, Gen2Collections 0, TotalOperations 1059152, GetBytesAllocatedPerOperation 48
+      Metrics: Gen0Collects = 0.005664909285919301 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 48 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 8, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+      Columns: Mean "18.89 ns", Error "27.35 ns", Ratio "?"
+    Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16, count=100]"
+      Parameters: Size = 16 (IsArgument False), count = 100 (IsArgument True)
+      Descriptor.Baseline False, Summary.IsBaseline False
+      ResultStatistics: N 5, Mean 54.511, Median 68.437, StandardError 13.075, StandardDeviation 29.236, Min 13.569, Max 86.105
+      ResultStatistics.ConfidenceInterval (legacy): Margin 112.577, Level L999
+      GetConfidenceInterval(L999): Lower -58.066, Upper 167.089, Margin 112.577
+      Percentiles: P0 13.569, P50 68.437, P90 79.125, P95 82.615, P100 86.105, Percentile(99) 85.407
+      OriginalValues: 68.66, 86.10, 68.44, 13.57, 35.79
+      GcStats: Gen0Collections 53, Gen1Collections 0, Gen2Collections 0, TotalOperations 2005808, GetBytesAllocatedPerOperation 224
+      Metrics: Gen0Collects = 0.02642326683311663 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 224 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 9, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+      Columns: Mean "54.51 ns", Error "112.58 ns", Ratio "?"
+    Allocate: DisplayInfo "CaseBenchmarks.Allocate: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16]"
+      Parameters: Size = 16 (IsArgument False)
+      Descriptor.Baseline False, Summary.IsBaseline False
+      ResultStatistics: N 4, Mean 11.086, Median 10.744, StandardError 1.789, StandardDeviation 3.579, Min 7.614, Max 15.241
+      ResultStatistics.ConfidenceInterval (legacy): Margin 23.126, Level L999
+      GetConfidenceInterval(L999): Lower -12.040, Upper 34.212, Margin 23.126
+      Percentiles: P0 7.614, P50 10.744, P90 14.524, P95 14.883, P100 15.241, Percentile(99) 15.170
+      OriginalValues: 7.61, 12.85, 8.64, 15.24
+      GcStats: Gen0Collections 10, Gen1Collections 0, Gen2Collections 0, TotalOperations 997984, GetBytesAllocatedPerOperation 88
+      Metrics: Gen0Collects = 0.010020200724660916 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 88 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 6, Warmup 1, Actual 5, Result 4; GetResultRuns() 4
+      Columns: Mean "11.09 ns", Error "23.13 ns", Ratio "?"
+    Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024, count=10]"
+      Parameters: Size = 1024 (IsArgument False), count = 10 (IsArgument True)
+      Descriptor.Baseline False, Summary.IsBaseline False
+      ResultStatistics: N 5, Mean 33.336, Median 31.308, StandardError 7.189, StandardDeviation 16.075, Min 9.333, Max 50.426
+      ResultStatistics.ConfidenceInterval (legacy): Margin 61.901, Level L999
+      GetConfidenceInterval(L999): Lower -28.565, Upper 95.237, Margin 61.901
+      Percentiles: P0 9.333, P50 31.308, P90 48.494, P95 49.460, P100 50.426, Percentile(99) 50.232
+      OriginalValues: 9.33, 50.43, 31.31, 30.02, 45.60
+      GcStats: Gen0Collections 24, Gen1Collections 0, Gen2Collections 0, TotalOperations 4289680, GetBytesAllocatedPerOperation 48
+      Metrics: Gen0Collects = 0.00559482292385446 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 48 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 5, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+      Columns: Mean "33.34 ns", Error "61.90 ns", Ratio "?"
+    Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024, count=100]"
+      Parameters: Size = 1024 (IsArgument False), count = 100 (IsArgument True)
+      Descriptor.Baseline False, Summary.IsBaseline False
+      ResultStatistics: N 5, Mean 30.820, Median 30.658, StandardError 2.667, StandardDeviation 5.963, Min 22.059, Max 37.896
+      ResultStatistics.ConfidenceInterval (legacy): Margin 22.961, Level L999
+      GetConfidenceInterval(L999): Lower 7.859, Upper 53.780, Margin 22.961
+      Percentiles: P0 22.059, P50 30.658, P90 36.480, P95 37.188, P100 37.896, Percentile(99) 37.755
+      OriginalValues: 34.36, 29.13, 37.90, 30.66, 22.06
+      GcStats: Gen0Collections 42, Gen1Collections 0, Gen2Collections 0, TotalOperations 1570928, GetBytesAllocatedPerOperation 224
+      Metrics: Gen0Collects = 0.026735789291425196 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 224 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 9, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+      Columns: Mean "30.82 ns", Error "22.96 ns", Ratio "?"
+    Allocate: DisplayInfo "CaseBenchmarks.Allocate: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024]"
+      Parameters: Size = 1024 (IsArgument False)
+      Descriptor.Baseline False, Summary.IsBaseline False
+      ResultStatistics: N 4, Mean 769.192, Median 808.903, StandardError 46.038, StandardDeviation 92.077, Min 631.775, Max 827.186
+      ResultStatistics.ConfidenceInterval (legacy): Margin 595.001, Level L999
+      GetConfidenceInterval(L999): Lower 174.191, Upper 1364.193, Margin 595.001
+      Percentiles: P0 631.775, P50 808.903, P90 822.937, P95 825.061, P100 827.186, Percentile(99) 826.761
+      OriginalValues: 631.78, 813.02, 804.78, 827.19
+      GcStats: Gen0Collections 51, Gen1Collections 0, Gen2Collections 0, TotalOperations 103664, GetBytesAllocatedPerOperation 4120
+      Metrics: Gen0Collects = 0.491974070072542 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 4120 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 5, Warmup 1, Actual 5, Result 4; GetResultRuns() 4
+      Columns: Mean "769.19 ns", Error "595.00 ns", Ratio "?"
+    Parse: DisplayInfo "ParserBenchmarks.Parse: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1)"
+      Parameters: 
+      Descriptor.Baseline False, Summary.IsBaseline False
+      ResultStatistics: N 5, Mean 180.391, Median 170.261, StandardError 18.845, StandardDeviation 42.138, Min 143.638, Max 247.267
+      ResultStatistics.ConfidenceInterval (legacy): Margin 162.258, Level L999
+      GetConfidenceInterval(L999): Lower 18.133, Upper 342.650, Margin 162.258
+      Percentiles: P0 143.638, P50 170.261, P90 225.358, P95 236.313, P100 247.267, Percentile(99) 245.076
+      OriginalValues: 148.30, 170.26, 143.64, 192.49, 247.27
+      GcStats: Gen0Collections 0, Gen1Collections 0, Gen2Collections 0, TotalOperations 713376, GetBytesAllocatedPerOperation 0
+      Metrics: Gen0Collects = 0 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 0 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 6, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+      Columns: Mean "180.4 ns", Error "162.3 ns", Ratio "0.85"
+    ParseLegacy: DisplayInfo "ParserBenchmarks.ParseLegacy: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1)"
+      Parameters: 
+      Descriptor.Baseline True, Summary.IsBaseline True
+      ResultStatistics: N 4, Mean 245.602, Median 240.393, StandardError 52.069, StandardDeviation 104.139, Min 141.257, Max 360.364
+      ResultStatistics.ConfidenceInterval (legacy): Margin 672.943, Level L999
+      GetConfidenceInterval(L999): Lower -427.341, Upper 918.544, Margin 672.943
+      Percentiles: P0 141.257, P50 240.393, P90 343.840, P95 352.102, P100 360.364, Percentile(99) 358.711
+      OriginalValues: 175.50, 305.29, 141.26, 360.36
+      GcStats: Gen0Collections 2, Gen1Collections 0, Gen2Collections 0, TotalOperations 120608, GetBytesAllocatedPerOperation 184
+      Metrics: Gen0Collects = 0.01658264791721942 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 184 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+      AllMeasurements of the workload: Jitting 1, Pilot 5, Warmup 1, Actual 5, Result 4; GetResultRuns() 4
+      Columns: Mean "245.6 ns", Error "672.9 ns", Ratio "1.16"
+    Files in Summary.ResultsDirectoryPath: BenchmarkSpike.ParserBenchmarks-report-github.md, BenchmarkSpike.ParserBenchmarks-report.csv, BenchmarkSpike.ParserBenchmarks-report.html, BenchmarkSpike.CaseBenchmarks-report-github.md
+    
+
+  In process file artifacts produced:
+    - For test 'Writes_each_value_of_each_case': /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/spikes/benchmarks/bin/Release/net10.0/TestResults/failures/BenchmarkSpike.ReportTests.Writes_each_value_of_each_case_VerificationG-2daa1be0.json
+
+Test run summary: Failed! - /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/spikes/benchmarks/bin/Release/net10.0/Spike.dll (net10.0|arm64)
+  total: 20
+  failed: 1
+  succeeded: 19
+  skipped: 0
+  duration: 5m 41s 689ms
+real 343.81
+user 112.73
+sys 7.47
+    0 Error(s)
+
+Time Elapsed 00:00:28.98
+warning: --no-progress is deprecated; use --progress off instead.
+Microsoft.Testing.Platform v2.5.3+0b1d8b5f7b (UTC 11/11/2026) [osx-arm64 - net10.0]
+
+Test run summary: Passed! - /Users/ianjohnson/.agent-driver/workspaces/b4u2sb7n/worktrees/stp-bench-design/spikes/benchmarks/bin/Debug/net10.0/Spike.dll (net10.0|arm64)
+  total: 5
+  failed: 0
+  succeeded: 5
+  skipped: 0
+  duration: 6s 888ms
+real 8.54
+user 3.66
+sys 0.65
+ 8:45  up 1 day, 18:10, 3 users, load averages: 71.17 80.15 92.08

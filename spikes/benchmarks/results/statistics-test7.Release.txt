@@ -1,0 +1,21 @@
+BenchmarkRunner.Run<ParserBenchmarks>: 2.93 s wall, Summary.TotalTime 2.91 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+BenchmarkRunner.Run<SameBenchmarks>: 7.21 s wall, Summary.TotalTime 7.19 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+StatisticalTestColumn.CreateDefault(): Threshold 10%, SignificanceLevel 1E-05
+Parse (n 6, mean 145.88 ns) against ParseLegacy (n 7, mean 326.23 ns), mean ratio 0.447
+  SimpleEquivalenceTest, threshold 10%, alpha 0.05: MannWhitneyTest Lesser, WelchTest Lesser
+  SimpleEquivalenceTest, threshold 10%, alpha 0.001: MannWhitneyTest Lesser, WelchTest Lesser
+  p-value that x is less than y: MannWhitneyTest 0.1474, WelchTest 0.0629
+ParseLegacy (n 7, mean 326.23 ns) against Parse (n 6, mean 145.88 ns), mean ratio 2.236
+  SimpleEquivalenceTest, threshold 10%, alpha 0.05: MannWhitneyTest Greater, WelchTest Greater
+  SimpleEquivalenceTest, threshold 10%, alpha 0.001: MannWhitneyTest Greater, WelchTest Greater
+  p-value that x is less than y: MannWhitneyTest 0.8829, WelchTest 0.9371
+SumA (n 7, mean 1161.48 ns) against SumB (n 6, mean 495.65 ns), mean ratio 2.343
+  SimpleEquivalenceTest, threshold 10%, alpha 0.05: MannWhitneyTest Greater, WelchTest Greater
+  SimpleEquivalenceTest, threshold 10%, alpha 0.001: MannWhitneyTest Greater, WelchTest Greater
+  p-value that x is less than y: MannWhitneyTest 0.9889, WelchTest 0.9978
+StatisticalTestColumn on Parse in its summary: "Faster"
+StatisticalTestColumn on ParseLegacy in its summary: "Baseline"
+StatisticalTestColumn on SumA, a summary with no baseline: "?"
+StatisticalTestColumn on SumB, a summary with no baseline: "?"
