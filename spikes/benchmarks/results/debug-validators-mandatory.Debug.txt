@@ -1,0 +1,9 @@
+BenchmarkRunner.Run<ParserBenchmarks>: 2.57 s wall, Summary.TotalTime 2.54 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 4
+  validation: IsCritical False: Assembly Spike which defines benchmarks references non-optimized VerificationGlue.Tests 	If you own this dependency, please, build it in RELEASE. 	If you don't, you can disable this policy by using 'config.WithOptions(ConfigOptions.DisableOptimizationsValidator)'.
+  validation: IsCritical False: Assembly Spike which defines benchmarks references non-optimized VerificationGlue.Mocks 	If you own this dependency, please, build it in RELEASE. 	If you don't, you can disable this policy by using 'config.WithOptions(ConfigOptions.DisableOptimizationsValidator)'.
+  validation: IsCritical False: Assembly Spike which defines benchmarks references non-optimized VerificationGlue 	If you own this dependency, please, build it in RELEASE. 	If you don't, you can disable this policy by using 'config.WithOptions(ConfigOptions.DisableOptimizationsValidator)'.
+  validation: IsCritical False: Assembly Spike which defines benchmarks is non-optimized Benchmark was built without optimization enabled (most probably a DEBUG configuration). Please, build it in RELEASE. If you want to debug the benchmarks, please see https://benchmarkdotnet.org/articles/guides/troubleshooting.html#debugging-benchmarks.
+HostEnvironmentInfo.Configuration DEBUG, HasAttachedDebugger False
+  Parse: Success True, mean 425.00 ns, allocated 0 B/op
+  ParseLegacy: Success True, mean 382.79 ns, allocated 184 B/op

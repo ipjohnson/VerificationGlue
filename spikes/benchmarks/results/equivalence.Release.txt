@@ -1,0 +1,9 @@
+n 3, x 100+i, y 150+i: shift -50.0, effective shift of 10% -10.10, shortcut False, p(x > y + 10%) 1.0000, p(y > x + 10%) 0.0500; alpha 0.05: Indistinguishable, alpha 0.001: Indistinguishable, alpha 1E-05: Indistinguishable
+n 5, x 100+i, y 150+i: shift -50.0, effective shift of 10% -10.20, shortcut False, p(x > y + 10%) 1.0000, p(y > x + 10%) 0.0040; alpha 0.05: Lesser, alpha 0.001: Indistinguishable, alpha 1E-05: Indistinguishable
+n 6, x 100+i, y 150+i: shift -50.0, effective shift of 10% -10.25, shortcut False, p(x > y + 10%) 1.0000, p(y > x + 10%) 0.0011; alpha 0.05: Lesser, alpha 0.001: Indistinguishable, alpha 1E-05: Indistinguishable
+n 7, x 100+i, y 150+i: shift -50.0, effective shift of 10% -10.30, shortcut False, p(x > y + 10%) 1.0000, p(y > x + 10%) 0.0003; alpha 0.05: Lesser, alpha 0.001: Lesser, alpha 1E-05: Indistinguishable
+n 10, x 100+i, y 150+i: shift -50.0, effective shift of 10% -10.45, shortcut False, p(x > y + 10%) 1.0000, p(y > x + 10%) 0.0000; alpha 0.05: Lesser, alpha 0.001: Lesser, alpha 1E-05: Lesser
+n 15, x 100+i, y 150+i: shift -50.0, effective shift of 10% -10.70, shortcut False, p(x > y + 10%) 1.0000, p(y > x + 10%) 0.0000; alpha 0.05: Lesser, alpha 0.001: Lesser, alpha 1E-05: Lesser
+n 3, x 100+i, y 2000+i: shift -1900.0, effective shift of 10% -10.10, shortcut True, p(x > y + 10%) 1.0000, p(y > x + 10%) 0.0500; alpha 0.05: Lesser, alpha 0.001: Lesser, alpha 1E-05: Lesser
+n 3, x 2000+i, y 100+i: shift 1900.0, effective shift of 10% -10.10, shortcut True, p(x > y + 10%) 0.0500, p(y > x + 10%) 1.0000; alpha 0.05: Greater, alpha 0.001: Greater, alpha 1E-05: Greater
+n 15, x 100+(i%5), y 101+(i%5): shift -1.0, effective shift of 10% -10.20, shortcut False, p(x > y + 10%) 1.0000, p(y > x + 10%) 1.0000; alpha 0.05: Indistinguishable, alpha 0.001: Indistinguishable, alpha 1E-05: Indistinguishable

@@ -1,0 +1,8 @@
+BenchmarkRunner.Run<ParserBenchmarks>: 4.50 s wall, Summary.TotalTime 4.48 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+Environment.ProcessId 29211, TestContext.Current set: True
+BenchmarkDotNet log: 278 lines
+Summary.ResultsDirectoryPath ../../BenchmarkDotNet.Artifacts/results
+Summary.LogFilePath ../../BenchmarkDotNet.Artifacts/BenchmarkSpike.ParserBenchmarks-20261213-084414.log
+  Parse: Success True, N 15, mean 114.57 ns, allocated 0 B/op
+  ParseLegacy: Success True, N 13, mean 118.64 ns, allocated 184 B/op
