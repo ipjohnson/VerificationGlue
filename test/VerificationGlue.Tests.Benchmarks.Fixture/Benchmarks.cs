@@ -74,3 +74,27 @@ public class ThrowingBenchmarks
     [Benchmark]
     public int Throw() => throw new InvalidOperationException("The benchmark failed on purpose.");
 }
+
+/// <summary>
+/// The same loop, one 100 times longer than the other, so the statistical test finds <see cref="Fast"/> faster on
+/// any machine. The difference is far more than twice, where the test answers from the shift alone.
+/// </summary>
+public class SpeedBenchmarks
+{
+    [Benchmark(Baseline = true)]
+    public double Slow() => Sum(2_000);
+
+    [Benchmark]
+    public double Fast() => Sum(20);
+
+    private static double Sum(int count)
+    {
+        var sum = 0.0;
+        for (var i = 1; i <= count; i++)
+        {
+            sum += Math.Sqrt(i);
+        }
+
+        return sum;
+    }
+}

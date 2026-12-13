@@ -1,37 +1,39 @@
 #nullable enable
 VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Allocated.get -> long
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Allocated.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<long>
 VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.DisplayInfo.get -> string!
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Error.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen0.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen1.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen2.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Iterations.get -> int
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Mean.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Median.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Error.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen0.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen1.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen2.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Iterations.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<int>
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Mean.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Median.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
 VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Method.get -> string!
 VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Ratio.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
 VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Report.get -> BenchmarkDotNet.Reports.BenchmarkReport!
-VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.StdDev.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.StdDev.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
 VerificationGlue.Tests.Benchmarks.BenchmarkJob
 VerificationGlue.Tests.Benchmarks.BenchmarkJob.Default = 2 -> VerificationGlue.Tests.Benchmarks.BenchmarkJob
 VerificationGlue.Tests.Benchmarks.BenchmarkJob.Short = 1 -> VerificationGlue.Tests.Benchmarks.BenchmarkJob
 VerificationGlue.Tests.Benchmarks.BenchmarkJob.Test = 0 -> VerificationGlue.Tests.Benchmarks.BenchmarkJob
 VerificationGlue.Tests.Benchmarks.BenchmarkResult
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Allocated.get -> long
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Allocated.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<long>
 VerificationGlue.Tests.Benchmarks.BenchmarkResult.BenchmarkType.get -> System.Type!
 VerificationGlue.Tests.Benchmarks.BenchmarkResult.Cases.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult!>!
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Error.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen0.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen1.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen2.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Error.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen0.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen1.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen2.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
 VerificationGlue.Tests.Benchmarks.BenchmarkResult.IsBaseline.get -> bool
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Iterations.get -> int
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Mean.get -> double
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.Median.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Iterations.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<int>
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Mean.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Median.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
 VerificationGlue.Tests.Benchmarks.BenchmarkResult.Method.get -> string!
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Ratio.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
 VerificationGlue.Tests.Benchmarks.BenchmarkResult.Report.get -> BenchmarkDotNet.Reports.BenchmarkReport!
-VerificationGlue.Tests.Benchmarks.BenchmarkResult.StdDev.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.StdDev.get -> VerificationGlue.Tests.Benchmarks.BenchmarkValue<double>
 VerificationGlue.Tests.Benchmarks.BenchmarkRun
 VerificationGlue.Tests.Benchmarks.BenchmarkRun.Baseline.get -> VerificationGlue.Tests.Benchmarks.BenchmarkResult?
 VerificationGlue.Tests.Benchmarks.BenchmarkRun.BenchmarkType.get -> System.Type!
@@ -39,6 +41,18 @@ VerificationGlue.Tests.Benchmarks.BenchmarkRun.ReportPath.get -> string?
 VerificationGlue.Tests.Benchmarks.BenchmarkRun.Results.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.Benchmarks.BenchmarkResult!>!
 VerificationGlue.Tests.Benchmarks.BenchmarkRun.Summary.get -> BenchmarkDotNet.Reports.Summary!
 VerificationGlue.Tests.Benchmarks.BenchmarkRun.this[string! method].get -> VerificationGlue.Tests.Benchmarks.BenchmarkResult!
+VerificationGlue.Tests.Benchmarks.BenchmarkShould
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.BeFasterThan(VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult! other, string! because = "", string! threshold = "10%", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.BeFasterThan(VerificationGlue.Tests.Benchmarks.BenchmarkResult! other, string! because = "", string! threshold = "10%", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.BeSlowerThan(VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult! other, string! because = "", string! threshold = "10%", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.BeSlowerThan(VerificationGlue.Tests.Benchmarks.BenchmarkResult! other, string! because = "", string! threshold = "10%", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.BenchmarkShould() -> void
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.NotAllocateMoreThan(VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult! other, string! because = "", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.NotAllocateMoreThan(VerificationGlue.Tests.Benchmarks.BenchmarkResult! other, string! because = "", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.NotBeSlowerThan(VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult! other, string! because = "", string! threshold = "10%", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.NotBeSlowerThan(VerificationGlue.Tests.Benchmarks.BenchmarkResult! other, string! because = "", string! threshold = "10%", string? otherText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Tests.Benchmarks.BenchmarkShould>
+VerificationGlue.Tests.Benchmarks.BenchmarkShould.Subject.get -> VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult!
+VerificationGlue.Tests.Benchmarks.BenchmarkShouldExtensions
 VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>
 VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.BenchmarkTestAttribute(params string![]! methods) -> void
 VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.InvokeAsync(VerificationGlue.Tests.TestContext! context, System.Func<System.Threading.Tasks.ValueTask>! next) -> System.Threading.Tasks.ValueTask
@@ -48,6 +62,16 @@ VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.Methods.get -> Syste
 VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.RunNonOptimized.get -> bool
 VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.RunNonOptimized.set -> void
 VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.TryProvide(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+VerificationGlue.Tests.Benchmarks.BenchmarkValue<T>
+VerificationGlue.Tests.Benchmarks.BenchmarkValue<T>.BenchmarkValue() -> void
+VerificationGlue.Tests.Benchmarks.BenchmarkValue<T>.Case.get -> VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult!
+VerificationGlue.Tests.Benchmarks.BenchmarkValue<T>.ToNumber() -> T
+VerificationGlue.Tests.Benchmarks.BenchmarkValue<T>.Value.get -> T
 override VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.ToString() -> string!
 override VerificationGlue.Tests.Benchmarks.BenchmarkResult.ToString() -> string!
 override VerificationGlue.Tests.Benchmarks.BenchmarkRun.ToString() -> string!
+override VerificationGlue.Tests.Benchmarks.BenchmarkValue<T>.ToString() -> string!
+static VerificationGlue.Tests.Benchmarks.BenchmarkShouldExtensions.Should(this VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult! subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Tests.Benchmarks.BenchmarkShould
+static VerificationGlue.Tests.Benchmarks.BenchmarkShouldExtensions.Should(this VerificationGlue.Tests.Benchmarks.BenchmarkResult! subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Tests.Benchmarks.BenchmarkShould
+static VerificationGlue.Tests.Benchmarks.BenchmarkShouldExtensions.Should<T>(this VerificationGlue.Tests.Benchmarks.BenchmarkValue<T> subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.NumericShould<T>
+static VerificationGlue.Tests.Benchmarks.BenchmarkValue<T>.implicit operator T(VerificationGlue.Tests.Benchmarks.BenchmarkValue<T> value) -> T

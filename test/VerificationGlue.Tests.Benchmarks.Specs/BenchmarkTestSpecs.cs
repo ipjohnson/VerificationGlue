@@ -23,7 +23,13 @@ public class BenchmarkTestSpecs
         "Runs_only_the_methods_of_its_filter",
         "Runs_in_a_non_optimized_build_when_asked",
         "Has_a_case_for_each_value_of_Params_and_Arguments",
+        "Fast_passes_every_check_against_slow",
+        "Converts_a_value_to_its_number",
+        "Compares_one_case_with_another",
     ];
+
+    /// <summary>The tests with RunNonOptimized, which run in the Debug build too.</summary>
+    private static readonly string[] s_nonOptimizedTests = ["Runs_in_a_non_optimized_build_when_asked", "Fails_with_the_build_in_the_detail_line"];
 
     [VerifyTest]
     public void A_test_marked_only_BenchmarkTest_takes_a_result_for_each_method_by_name()
@@ -143,9 +149,9 @@ public class BenchmarkTestSpecs
     [VerifyTest]
     public void In_a_Debug_build_each_benchmark_test_skips_before_it_runs_and_says_why()
     {
-        var skipped = Fixture.Debug.Where(entry => entry.Key != "Runs_in_a_non_optimized_build_when_asked").ToArray();
+        var skipped = Fixture.Debug.Where(entry => !s_nonOptimizedTests.Contains(entry.Key)).ToArray();
 
-        Assert.Equal(12, skipped.Length);
+        Assert.Equal(Fixture.Release.Count - s_nonOptimizedTests.Length, skipped.Length);
         foreach (var (test, result) in skipped)
         {
             Assert.True(result.Outcome == "NotExecuted", $"{test}: {result}");

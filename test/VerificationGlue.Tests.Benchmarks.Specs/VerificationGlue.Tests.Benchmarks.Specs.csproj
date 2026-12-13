@@ -7,4 +7,8 @@
     <AssemblyMetadata Include="VerificationGlue.TargetFramework" Value="$(TargetFramework)" />
     <Compile Include="../VerificationGlue.Tests.Specs/Record.cs" Link="Record.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- BenchmarkComparisonSpecs call the statistical test and the formats of the checks on fixed samples. -->
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Benchmarks/VerificationGlue.Tests.Benchmarks.csproj" />
+  </ItemGroup>
 </Project>

@@ -9,7 +9,13 @@ namespace VerificationGlue.Fluent;
 public readonly struct NumericShould<T>
     where T : struct, INumber<T>
 {
-    internal NumericShould(T subject, ShouldSite site)
+    /// <summary>
+    /// Creates the checks of a number at <paramref name="site"/>, for a <c>Should()</c> of another package whose
+    /// subject holds a number, such as a site with a <see cref="ShouldSite.Detail"/> line that each failure adds.
+    /// </summary>
+    /// <param name="subject">The value the checks look at.</param>
+    /// <param name="site">The caller info of the <c>Should()</c> call.</param>
+    public NumericShould(T subject, ShouldSite site)
     {
         Subject = subject;
         Site = site;

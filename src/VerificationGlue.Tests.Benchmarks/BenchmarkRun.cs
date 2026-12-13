@@ -54,7 +54,7 @@ public sealed class BenchmarkRun
     /// <inheritdoc/>
     public override string ToString() => $"{BenchmarkType.Name}: {BenchmarkSession.List(Results.Select(result => result.Method))}";
 
-    internal static BenchmarkRun From(Type type, Summary summary, IReadOnlyList<string> methods, string? reportPath)
+    internal static BenchmarkRun From(Type type, Summary summary, IReadOnlyList<string> methods, string? reportPath, bool nonOptimized)
     {
         var results = methods
             .Select(method => (Method: method, Reports: summary.Reports.Where(report => report.BenchmarkCase.Descriptor.WorkloadMethod.Name == method).ToArray()))
@@ -62,7 +62,7 @@ public sealed class BenchmarkRun
             .Select(entry => new BenchmarkResult(
                 type,
                 entry.Method,
-                entry.Reports.Select(report => new BenchmarkCaseResult(report)).ToArray(),
+                entry.Reports.Select(report => new BenchmarkCaseResult(report, summary, reportPath, nonOptimized)).ToArray(),
                 entry.Reports[0].BenchmarkCase.Descriptor.Baseline))
             .ToArray();
         return new BenchmarkRun(type, summary, results, reportPath);

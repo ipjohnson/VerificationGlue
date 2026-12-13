@@ -229,6 +229,8 @@ public static class PriceChecks
 
 The caller info was taken at the user's `Should()` call and travels in the struct, so a custom check reports the test's line, not a line inside the check.
 
+A package whose subject type has checks of its own, such as `VerificationGlue.Tests.Benchmarks`, writes its own `Should()` with the caller-info parameters and keeps a `ShouldSite`. `ShouldSite` is public, with a constructor that takes the subject's text, the file and the line and reports the check to the runner, as each built-in `Should()` does. `site.Fail(call, actual, expected, because, becauseArgs, detail)` gives the failure of a built-in check: it records it in the open scope or throws it. `site.WithDetail(lines)` gives a site whose failures each add those lines after the check's own `detail`, and `new NumericShould<T>(value, site)` gives the numeric checks on such a site. That is how `parse.Allocated.Should().Be(0)` adds BenchmarkDotNet's numbers to a numeric check. The `Fail` member above, on each struct that `Should()` returns, is not built.
+
 A helper that is not an extension, such as `static void VerifyOrder(Order order)`, reports the lines of the checks inside it. A helper that should name the line that called it takes `[CallerFilePath]` and `[CallerLineNumber]` parameters and wraps its body in `using (VerifyHelperCall.Enter(file, line))`, which adds a `called from` line to each failure inside it. That needs no generated code.
 
 ## Analyzers
