@@ -136,6 +136,10 @@ const VerificationGlue.Tests.AllocationTestAttribute.Tries = 5 -> int
 VerificationGlue.Tests.AllocationTestAttribute
 VerificationGlue.Tests.AllocationTestAttribute.AllocationTestAttribute(long bytes) -> void
 VerificationGlue.Tests.AllocationTestAttribute.Bytes.get -> long
+VerificationGlue.Tests.AllocationTestAttribute.Operations.get -> int
+VerificationGlue.Tests.AllocationTestAttribute.Operations.set -> void
+VerificationGlue.Tests.AllocationTestAttribute.UntilStable.get -> bool
+VerificationGlue.Tests.AllocationTestAttribute.UntilStable.set -> void
 VerificationGlue.Tests.AllocationTestAttribute.WarmUp.get -> int
 VerificationGlue.Tests.AllocationTestAttribute.WarmUp.set -> void
 VerificationGlue.Tests.CategoryAttribute

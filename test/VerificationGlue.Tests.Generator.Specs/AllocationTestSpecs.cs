@@ -28,6 +28,7 @@ public class AllocationTestSpecs
     [Row("[VerifyTest] [AllocationTest(0)]")]
     [Row("[AllocationTest(0)] [VerifyTest]")]
     [Row("[VerifyTest, AllocationTest(0, WarmUp = 3)]")]
+    [Row("[VerifyTest, AllocationTest(0, UntilStable = true, Operations = 1000)]")]
     public void A_method_with_VerifyTest_and_AllocationTest_registers_once(string attributes)
     {
         var uids = Uids($$"""
