@@ -1132,9 +1132,30 @@ internal sealed class TestRunner
 
             using (run.Checks.Listen())
             {
-                await test.Invoke(context, instance);
+                if (BodyRunner(context) is { } runner)
+                {
+                    await runner.RunBodyAsync(context, () => test.Invoke(context, instance));
+                }
+                else
+                {
+                    await test.Invoke(context, instance);
+                }
             }
         }
+    }
+
+    /// <summary>The attribute that runs the test's body in place of the one call, such as <c>[AllocationTest]</c>, or null.</summary>
+    private static ITestBodyRunner? BodyRunner(TestContext context)
+    {
+        foreach (var attribute in context.Attributes)
+        {
+            if (attribute is ITestBodyRunner runner)
+            {
+                return runner;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The output of a class or assembly scope, which goes to the test whose code writes to it.</summary>

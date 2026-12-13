@@ -192,6 +192,7 @@ public class RunnerSpecs
         .. NoCheckSpecs.Explicit,
         .. SoftChecksSpecs.Explicit,
         .. QuarantineSpecs.Explicit,
+        .. AllocationTestSpecs.Explicit,
     ];
 
     [Fact]
