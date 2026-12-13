@@ -12,14 +12,19 @@ namespace VerificationGlue.Migrate.CodeFixes;
 
 /// <summary>
 /// Writes each reported call as the check that the properties of its diagnostic name, and adds
-/// <c>using VerificationGlue.Fluent;</c> or <c>using static VerificationGlue.VerifySyntax;</c> when
-/// the file needs it. <c>ShouldlyAnalyzer</c> and <c>XunitAssertAnalyzer</c> write the properties.
+/// <c>using VerificationGlue.Fluent;</c>, <c>using static VerificationGlue.VerifySyntax;</c> or
+/// <c>using VerificationGlue.Tests;</c> when the file needs it. <c>ShouldlyAnalyzer</c> and
+/// <c>XunitAssertAnalyzer</c> write the properties.
 /// </summary>
 internal static class CheckRewrite
 {
     private const string FluentNamespace = "VerificationGlue.Fluent";
 
     private const string SyntaxType = "VerificationGlue.VerifySyntax";
+
+    private const string SkipForm = "Skip";
+
+    private const string SkipNamespace = "VerificationGlue.Tests";
 
     public static async Task<Document> Rewrite(Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken token)
     {
@@ -40,10 +45,12 @@ internal static class CheckRewrite
         }
 
         var forms = new HashSet<string>();
+        var importSkip = false;
         root = root.ReplaceNodes(calls.Keys, (original, rewritten) =>
         {
             var properties = calls[original].Properties;
             forms.Add(properties["Form"]!);
+            importSkip |= properties.TryGetValue("Import", out var import) && import == "true";
             return Replacement(rewritten, properties).WithTriviaFrom(rewritten);
         });
 
@@ -60,9 +67,14 @@ internal static class CheckRewrite
             root = AddUsing(root, "using " + FluentNamespace + ";");
         }
 
-        if (forms.Any(form => form != "Fluent") && !Imports(imports, SyntaxType, isStatic: true))
+        if (forms.Any(form => form is not ("Fluent" or SkipForm)) && !Imports(imports, SyntaxType, isStatic: true))
         {
             root = AddUsing(root, "using static " + SyntaxType + ";");
+        }
+
+        if (importSkip && !Imports(imports, SkipNamespace, isStatic: false))
+        {
+            root = AddUsing(root, "using " + SkipNamespace + ";");
         }
 
         return document.WithSyntaxRoot(root);
@@ -79,17 +91,18 @@ internal static class CheckRewrite
             ? generic.TypeArgumentList.ToString()
             : "";
 
-        var form = properties["Form"]!;
-        if (form != "Fluent")
-        {
-            var action = properties["Wrap"] == "true" ? "() => " + subject : subject;
-            return SyntaxFactory.ParseExpression(form + typeArguments + "(" + action + ")");
-        }
-
         var written = new List<string>();
         foreach (var index in properties["Arguments"]!.Split(new[] { ',' }, System.StringSplitOptions.RemoveEmptyEntries))
         {
             written.Add(arguments[Index(index)].Expression.ToString());
+        }
+
+        var form = properties["Form"]!;
+        if (form != "Fluent")
+        {
+            var action = properties["Wrap"] == "true" ? "() => " + subject : subject;
+            var name = form == SkipForm ? "Skip." + properties["Check"] : form + typeArguments;
+            return SyntaxFactory.ParseExpression(name + "(" + string.Join(", ", new[] { action }.Concat(written)) + ")");
         }
 
         if (properties["Because"] is { Length: > 0 } because)
