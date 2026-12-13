@@ -43,6 +43,7 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
         new("samples/FailureRecords/Orders.Tests", [AspNetCore, "Orders", "Orders.Api"], ProjectGenerators.AspNetCore),
         new("samples/GeneratorConsumer/Specs", ["EnumNames.Generator", "VerificationGlue.Generators.Testing"]),
         new("samples/MigrateFromDependencyModulesXunit/After", ["ModulesShop", "DependencyModules.Testing"]),
+        new("samples/MigrateFromNUnit/After", ["Checkout", "nunit.framework"]),
         new("samples/MigrateFromWebApplicationFactory/After", [AspNetCore, "ShopApi"], ProjectGenerators.AspNetCore),
         new("samples/MigrateFromXunit/After", ["Checkout"]),
         new("samples/ModulesConsumer", [DependencyInjection, "DependencyModules.Runtime"], ProjectGenerators.DependencyInjection | ProjectGenerators.DependencyModules),
