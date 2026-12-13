@@ -1,0 +1,580 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace VerificationGlue.Migrate.Specs;
+
+/// <summary>
+/// TestAttributeCodeFix writes the TUnit attributes of a method that VGT0023 reports as VerificationGlue.Tests attributes.
+/// The TUnit types are stubs with the names, constructors and properties of TUnit.Core 1.85, in <see cref="TUnitStubs"/>.
+/// </summary>
+public class TUnitAttributeMapSpecs
+{
+    [VerifyTest]
+    public async Task Fix_all_writes_Test_Arguments_and_Skip_tests_bound_to_VerificationGlue_Tests_and_leaves_a_MethodDataSource_test(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            using TUnit.Assertions;
+            using TUnit.Assertions.Extensions;
+            using TUnit.Core;
+
+            namespace Shop;
+
+            /// <summary>Checkout totals.</summary>
+            public class CheckoutTests
+            {
+                public static IEnumerable<int> Quantities() => [1, 2];
+
+                [Test]
+                public async Task Total_multiplies_quantity_and_price() => await Assert.That(2 * 10).IsEqualTo(20);
+
+                [Test]
+                [Arguments(2, 10, 20)]
+                [Arguments(3, 5, 15, Skip = "Prices change on Monday")]
+                public async Task Totals(int qty, int price, int expected) => await Assert.That(qty * price).IsEqualTo(expected);
+
+                [Test]
+                [Skip("The printer is offline")]
+                public async Task Prints_a_receipt() => await Assert.That(true).IsEqualTo(true);
+
+                [Test]
+                [MethodDataSource(nameof(Quantities))]
+                [Skip("Needs stock data")]
+                public async Task Counts(int qty) => await Assert.That(qty > 0).IsEqualTo(true);
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            using TUnit.Assertions;
+            using TUnit.Assertions.Extensions;
+            using TUnit.Core;
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            /// <summary>Checkout totals.</summary>
+            public class CheckoutTests
+            {
+                public static IEnumerable<int> Quantities() => [1, 2];
+
+                [VerifyTest]
+                public async Task Total_multiplies_quantity_and_price() => await Assert.That(2 * 10).IsEqualTo(20);
+
+                [VerifyTest]
+                [Row(2, 10, 20)]
+                [Row(3, 5, 15, Skip = "Prices change on Monday")]
+                public async Task Totals(int qty, int price, int expected) => await Assert.That(qty * price).IsEqualTo(expected);
+
+                [VerifyTest]
+                [VerificationGlue.Tests.Skip("The printer is offline")]
+                public async Task Prints_a_receipt() => await Assert.That(true).IsEqualTo(true);
+
+                [Test]
+                [MethodDataSource(nameof(Quantities))]
+                [TUnit.Core.Skip("Needs stock data")]
+                public async Task Counts(int qty) => await Assert.That(qty > 0).IsEqualTo(true);
+            }
+            """,
+            fixedSource);
+        var remaining = Assert.Single(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        Assert.Equal("Counts", remaining.Location.SourceTree!.GetText(cancellationToken).ToString(remaining.Location.SourceSpan));
+        Assert.Equal(
+            ["VerificationGlue.Tests.VerifyTestAttribute", "VerificationGlue.Tests.SkipAttribute"],
+            await Bound(fixedSource, "Prints_a_receipt", null, cancellationToken));
+        Assert.Equal(
+            ["TUnit.Core.TestAttribute", "TUnit.Core.MethodDataSourceAttribute", "TUnit.Core.SkipAttribute"],
+            await Bound(fixedSource, "Counts", null, cancellationToken));
+        Assert.Empty(await AttributeFix.TestDiagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+    }
+
+    [VerifyTest]
+    public async Task Fix_all_removes_using_TUnit_Core_and_keeps_the_TUnit_Assertions_usings(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using System.Threading.Tasks;
+            using TUnit.Assertions;
+            using TUnit.Assertions.Extensions;
+            using TUnit.Core;
+
+            namespace Shop;
+
+            public class OrderTests
+            {
+                [Test]
+                [Arguments(2, 20)]
+                public async Task Totals(int qty, int total) => await Assert.That(qty * 10).IsEqualTo(total);
+
+                [Test]
+                [Skip("Shipping moves to a new service")]
+                public async Task Ships() => await Assert.That(true).IsEqualTo(true);
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using System.Threading.Tasks;
+            using TUnit.Assertions;
+            using TUnit.Assertions.Extensions;
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            public class OrderTests
+            {
+                [VerifyTest]
+                [Row(2, 20)]
+                public async Task Totals(int qty, int total) => await Assert.That(qty * 10).IsEqualTo(total);
+
+                [VerifyTest]
+                [Skip("Shipping moves to a new service")]
+                public async Task Ships() => await Assert.That(true).IsEqualTo(true);
+            }
+            """,
+            fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        Assert.Equal(
+            ["VerificationGlue.Tests.VerifyTestAttribute", "VerificationGlue.Tests.SkipAttribute"],
+            await Bound(fixedSource, "Ships", null, cancellationToken));
+    }
+
+    /// <summary>
+    /// The TUnit package adds <c>global using TUnit.Core;</c> to the project, so the namespace stays imported and the
+    /// fix writes <c>[Skip]</c> in full to bind it to VerificationGlue.Tests.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_fix_writes_Skip_in_full_when_a_global_using_imports_TUnit_Core(CancellationToken cancellationToken)
+    {
+        const string globalUsings = "global using TUnit.Core;\n";
+        const string before = """
+            namespace Shop;
+
+            public class OrderTests
+            {
+                [Test]
+                [Skip("later")]
+                public void Totals() { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken, globalUsings);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            public class OrderTests
+            {
+                [VerifyTest]
+                [VerificationGlue.Tests.Skip("later")]
+                public void Totals() { }
+            }
+            """,
+            fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource, globalUsings), cancellationToken));
+        Assert.Equal(
+            ["VerificationGlue.Tests.VerifyTestAttribute", "VerificationGlue.Tests.SkipAttribute"],
+            await Bound(fixedSource, "Totals", globalUsings, cancellationToken));
+    }
+
+    [VerifyTest]
+    [Row("[Test]", "", "[VerifyTest]")]
+    [Row("[Test()]", "", "[VerifyTest]")]
+    [Row("[TUnit.Core.Test]", "", "[VerifyTest]")]
+    [Row("[TestAttribute]", "", "[VerifyTest]")]
+    [Row("[Test]\n[Obsolete(\"Use the new total\")]", "", "[VerifyTest]\n[Obsolete(\"Use the new total\")]")]
+    [Row("[Test]\n[Arguments(1)]\n[Arguments(2)]", "int value", "[VerifyTest]\n[Row(1)]\n[Row(2)]")]
+    [Row("[Test, Arguments(1), Arguments(2)]", "int value", "[VerifyTest, Row(1), Row(2)]")]
+    [Row("[Test]\n[Arguments(1, 2)]", "int value, long other", "[VerifyTest]\n[Row(1, 2)]")]
+    [Row("[Test]\n[Arguments(null)]", "string? value", "[VerifyTest]\n[Row(null)]")]
+    [Row("[Test]\n[Arguments(1, Skip = \"flaky\")]", "int value", "[VerifyTest]\n[Row(1, Skip = \"flaky\")]")]
+    [Row("[Test]\n[Arguments(1, DisplayName = \"one\")]", "int value", "[VerifyTest]\n[Row(1, DisplayName = \"one\")]")]
+    [Row("[Test]\n[Arguments(1, Categories = new[] { \"Fast\", \"Pay\" })]", "int value", "[VerifyTest]\n[Row(1, Traits = new[] { \"Category=Fast\", \"Category=Pay\" })]")]
+    [Row("[Test]\n[Arguments(1, Categories = [\"Fast\"])]", "int value", "[VerifyTest]\n[Row(1, Traits = new[] { \"Category=Fast\" })]")]
+    [Row("[Test]\n[Arguments(1, Skip = null, DisplayName = null)]", "int value", "[VerifyTest]\n[Row(1)]")]
+    [Row("[Test]\n[Arguments(1)]", "int value, System.Threading.CancellationToken token", "[VerifyTest]\n[Row(1)]")]
+    [Row("[Test]\n[Skip(\"later\")]", "", "[VerifyTest]\n[Skip(\"later\")]")]
+    [Row("[Test]\n[Category(\"Fast\")]", "", "[VerifyTest]\n[Trait(\"Category\", \"Fast\")]")]
+    [Row("[Test]\n[Property(\"Owner\", \"Sam\")]", "", "[VerifyTest]\n[Trait(\"Owner\", \"Sam\")]")]
+    [Row("[Test]\n[Timeout(2000)]", "System.Threading.CancellationToken token", "[VerifyTest]\n[TimeLimit(2000)]")]
+    [Row("[Test, Category(\"Fast\"), Timeout(500)]", "", "[VerifyTest, Trait(\"Category\", \"Fast\"), TimeLimit(500)]")]
+    public async Task The_fix_writes_the_attributes_of_one_test(string attributes, string parameters, string expected, CancellationToken cancellationToken)
+    {
+        var fixedSource = await AttributeFix.Fix(Test(attributes, parameters), cancellationToken);
+
+        Assert.Equal(Fixed(expected, parameters), fixedSource);
+        var document = AttributeFix.Document(fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(document, cancellationToken));
+        Assert.Empty(await AttributeFix.TestDiagnostics(document, cancellationToken));
+    }
+
+    [VerifyTest]
+    [Row("[Test]\n[MethodDataSource(nameof(OrderTests.Cases))]", "int value")]
+    [Row("[Test]", "int value")]
+    [Row("[Test]\n[Arguments(1, 2)]", "int value")]
+    [Row("[Test]\n[Arguments(1)]", "int value, int other")]
+    [Row("[Test]\n[Arguments(\"a\", \"b\")]", "string[] names")]
+    [Row("[Test]\n[Arguments(new object[] { \"a\", \"b\" })]", "object[] values")]
+    [Row("[Test]\n[Arguments(1.5)]", "decimal value")]
+    [Row("[Test]\n[Arguments(1, DisplayName = \"Total of $value\")]", "int value")]
+    [Row("[Test]\n[Arguments(1, Skip = \"\")]", "int value")]
+    [Row("[Test]\n[Arguments(1, SkipIfEmpty = true)]", "int value")]
+    [Row("[Test]\n[Arguments(1, Categories = new[] { \"\" })]", "int value")]
+    [Row("[Test]\n[Arguments<int>(1)]", "int value")]
+    [Row("[Test(\"OrderTests.cs\", 3)]", "")]
+    [Row("[Test]\n[Skip(\"\")]", "")]
+    [Row("[Test]\n[Timeout(0)]", "System.Threading.CancellationToken token")]
+    [Row("[Test]\n[Repeat(3)]", "")]
+    [Row("[Test]\n[Retry(3)]", "")]
+    [Row("[Test]\n[Explicit]", "")]
+    [Row("[Test]\n[DependsOn(nameof(OrderTests.Seeds))]", "")]
+    [Row("[Test]\n[DisplayName(\"Totals an order\")]", "")]
+    [Row("[Test]\n[NotInParallel]", "")]
+    [Row("[Test]\n[ParallelGroup(\"Database\")]", "")]
+    [Row("[Test]\n[MatrixDataSource]", "[Matrix(1, 2)] int value")]
+    [Row("[Test]\n[SkipOnLinux]", "")]
+    [Row("[SlowTUnitTest]", "")]
+    public async Task A_test_with_an_attribute_the_map_cannot_rewrite_gets_no_fix(string attributes, string parameters, CancellationToken cancellationToken)
+    {
+        await NoFix(Test(attributes, parameters), cancellationToken);
+    }
+
+    [VerifyTest]
+    [Row("[Category(\"Pay\")]")]
+    [Row("[Skip(\"later\")]")]
+    [Row("[NotInParallel]")]
+    [Row("[ParallelGroup(\"Database\")]")]
+    [Row("[ClassDataSource<Database>]")]
+    public async Task A_test_of_a_class_with_a_TUnit_attribute_gets_no_fix(string classAttributes, CancellationToken cancellationToken)
+    {
+        await NoFix(
+            $$"""
+            using TUnit.Core;
+
+            public class Database { }
+
+            {{classAttributes}}
+            public class OrderTests
+            {
+                public OrderTests() { }
+
+                public OrderTests(Database database) { }
+
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+    }
+
+    [VerifyTest]
+    [Row("Before")]
+    [Row("After")]
+    [Row("BeforeEvery")]
+    [Row("AfterEvery")]
+    public async Task A_test_of_a_class_with_a_hook_method_gets_no_fix(string hook, CancellationToken cancellationToken)
+    {
+        await NoFix(
+            $$"""
+            using TUnit.Core;
+
+            public class OrderTests
+            {
+                [{{hook}}(HookType.Test)]
+                public static void Prepare() { }
+
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+    }
+
+    [VerifyTest]
+    public async Task A_test_whose_base_class_has_a_Before_method_gets_no_fix(CancellationToken cancellationToken)
+    {
+        await NoFix(
+            """
+            using TUnit.Core;
+
+            public abstract class DatabaseTests
+            {
+                [Before(HookType.Test)]
+                public void Seed() { }
+            }
+
+            public class OrderTests : DatabaseTests
+            {
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+    }
+
+    [VerifyTest]
+    public async Task A_test_of_a_class_with_an_injected_property_gets_no_fix(CancellationToken cancellationToken)
+    {
+        await NoFix(
+            """
+            using TUnit.Core;
+
+            public class Database { }
+
+            public class OrderTests
+            {
+                [ClassDataSource<Database>]
+                public required Database Database { get; init; }
+
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+    }
+
+    [VerifyTest]
+    public async Task A_test_of_a_class_that_implements_a_TUnit_interface_gets_no_fix(CancellationToken cancellationToken)
+    {
+        await NoFix(
+            """
+            using System.Threading.Tasks;
+            using TUnit.Core;
+            using TUnit.Core.Interfaces;
+
+            public class OrderTests : IAsyncInitializer
+            {
+                public Task InitializeAsync() => Task.CompletedTask;
+
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+    }
+
+    [VerifyTest]
+    [Row("var name = TestContext.Current;")]
+    [Row("Skip.Test(\"later\");")]
+    public async Task A_test_whose_body_uses_a_TUnit_type_gets_no_fix(string statement, CancellationToken cancellationToken)
+    {
+        await NoFix(
+            $$"""
+            using TUnit.Core;
+
+            public class OrderTests
+            {
+                [Test]
+                public void Totals()
+                {
+                    {{statement}}
+                }
+            }
+            """,
+            cancellationToken);
+    }
+
+    private static async Task NoFix(string source, CancellationToken cancellationToken)
+    {
+        var document = AttributeFix.Document(source);
+        var diagnostic = Assert.Single(await AttributeFix.Diagnostics(document, cancellationToken));
+
+        Assert.Empty(await AttributeFix.Actions(document, diagnostic, cancellationToken));
+        Assert.Equal(source, await AttributeFix.FixAll(source, cancellationToken));
+    }
+
+    /// <summary>The full names of the attribute classes that the attributes of the method bind to, in order.</summary>
+    private static async Task<IReadOnlyList<string>> Bound(string source, string method, string? globalUsings, CancellationToken cancellationToken)
+    {
+        var document = AttributeFix.Document(source, globalUsings);
+        var root = (await document.GetSyntaxRootAsync(cancellationToken))!;
+        var model = (await document.GetSemanticModelAsync(cancellationToken))!;
+        return root.DescendantNodes()
+            .OfType<MethodDeclarationSyntax>()
+            .Single(declaration => declaration.Identifier.ValueText == method)
+            .AttributeLists
+            .SelectMany(list => list.Attributes)
+            .Select(attribute => model.GetSymbolInfo(attribute, cancellationToken).Symbol?.ContainingType?.ToDisplayString() ?? "")
+            .ToList();
+    }
+
+    private static string Test(string attributes, string parameters) => $$"""
+        using System;
+        using System.Threading.Tasks;
+        using TUnit.Assertions;
+        using TUnit.Assertions.Extensions;
+        using TUnit.Core;
+
+        namespace Shop;
+
+        public class OrderTests
+        {
+            public static int[] Cases() => new[] { 1 };
+
+            public void Seeds() { }
+
+            {{attributes.Replace("\n", "\n    ")}}
+            public async Task Totals({{parameters}}) => await Assert.That(1).IsEqualTo(1);
+        }
+        """;
+
+    private static string Fixed(string attributes, string parameters) =>
+        Test(attributes, parameters).Replace("using TUnit.Core;\n", "using VerificationGlue.Tests;\n");
+}
+
+/// <summary>Stubs of the TUnit.Core and TUnit.Assertions 1.85 types that the specs use, with TUnit's names, constructors and properties.</summary>
+internal static class TUnitStubs
+{
+    public const string Source = """
+        #nullable enable
+        namespace TUnit.Core
+        {
+            using System;
+            using System.Runtime.CompilerServices;
+
+            public enum HookType { Test, Class, Assembly, TestSession, TestDiscovery }
+
+            public abstract class BaseTestAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class TestAttribute : BaseTestAttribute
+            {
+                public TestAttribute([CallerFilePath] string file = "", [CallerLineNumber] int line = 0) { }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+            public sealed class ArgumentsAttribute : Attribute
+            {
+                public ArgumentsAttribute(params object?[]? values) { }
+                public string? Skip { get; set; }
+                public string? DisplayName { get; set; }
+                public string[]? Categories { get; set; }
+                public bool SkipIfEmpty { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+            public sealed class ArgumentsAttribute<T>(T value) : Attribute
+            {
+                public string? Skip { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+            public class SkipAttribute(string reason) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+            public class CategoryAttribute(string category) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+            public class PropertyAttribute(string name, string value) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+            public class TimeoutAttribute(int timeoutInMilliseconds) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+            public class RepeatAttribute(int times) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+            public class RetryAttribute(int times) : Attribute
+            {
+                public int BackoffMs { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public sealed class ExplicitAttribute([CallerFilePath] string callerFile = "", [CallerMemberName] string callerMemberName = "") : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+            public class DependsOnAttribute(string testName) : Attribute
+            {
+                public bool ProceedOnFailure { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public sealed class DisplayNameAttribute(string displayName) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property, AllowMultiple = true)]
+            public class MethodDataSourceAttribute(string methodNameProvidingDataSource) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Parameter, AllowMultiple = true)]
+            public sealed class ClassDataSourceAttribute<T> : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public sealed class MatrixDataSourceAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Parameter)]
+            public class MatrixAttribute(params object?[]? objects) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+            public class NotInParallelAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public class ParallelGroupAttribute(string group) : Attribute { }
+
+            public abstract class HookAttribute(HookType hookType) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class BeforeAttribute(HookType hookType, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) : HookAttribute(hookType) { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class AfterAttribute(HookType hookType, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) : HookAttribute(hookType) { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class BeforeEveryAttribute(HookType hookType, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) : HookAttribute(hookType) { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public sealed class AfterEveryAttribute(HookType hookType, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0) : HookAttribute(hookType) { }
+
+            public class TestContext
+            {
+                public static TestContext? Current => null;
+            }
+
+            public static class Skip
+            {
+                public static void Test(string reason) => throw new InvalidOperationException(reason);
+            }
+        }
+
+        namespace TUnit.Core.Interfaces
+        {
+            public interface IAsyncInitializer
+            {
+                System.Threading.Tasks.Task InitializeAsync();
+            }
+        }
+
+        namespace TUnit.Assertions
+        {
+            public static class Assert
+            {
+                public static ValueAssertion<T> That<T>(T value) => new();
+            }
+
+            public sealed class ValueAssertion<T> { }
+        }
+
+        namespace TUnit.Assertions.Extensions
+        {
+            public static class EqualityExtensions
+            {
+                public static System.Threading.Tasks.Task IsEqualTo<T>(this TUnit.Assertions.ValueAssertion<T> assertion, T expected) =>
+                    System.Threading.Tasks.Task.CompletedTask;
+            }
+        }
+
+        namespace Shop
+        {
+            public sealed class SlowTUnitTestAttribute : TUnit.Core.TestAttribute { }
+
+            public sealed class SkipOnLinuxAttribute() : TUnit.Core.SkipAttribute("Not on Linux") { }
+        }
+        """;
+}

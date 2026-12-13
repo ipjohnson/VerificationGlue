@@ -157,7 +157,7 @@ internal sealed class NUnitAttributeMap : IAttributeMap
     /// The number of parameters that take a value of a row: all but the <c>CancellationToken</c> parameters without
     /// attributes at the end, which NUnit and VerificationGlue.Tests both fill with the test's token.
     /// </summary>
-    private static int DataParameters(IMethodSymbol method)
+    internal static int DataParameters(IMethodSymbol method)
     {
         var count = method.Parameters.Length;
         while (count > 0 &&
@@ -293,7 +293,7 @@ internal sealed class NUnitAttributeMap : IAttributeMap
     /// True when C# converts each value implicitly to its parameter. A single array of a reference type has no fix,
     /// because <c>params object?[]</c> spreads it into several values.
     /// </summary>
-    private static bool Convert(IReadOnlyList<AttributeArgumentSyntax> values, IReadOnlyList<IParameterSymbol> parameters, SemanticModel model, CancellationToken token)
+    internal static bool Convert(IReadOnlyList<AttributeArgumentSyntax> values, IReadOnlyList<IParameterSymbol> parameters, SemanticModel model, CancellationToken token)
     {
         if (values.Count == 1 && model.GetTypeInfo(values[0].Expression, token).Type is IArrayTypeSymbol { ElementType.IsReferenceType: true })
         {
