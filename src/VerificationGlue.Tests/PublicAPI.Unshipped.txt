@@ -132,3 +132,8 @@ VerificationGlue.Tests.InvalidDataDefaultsAttribute.InvalidDataDefaultsAttribute
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.get -> int
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.set -> void
 VerificationGlue.Tests.ITestAttribute
+VerificationGlue.Tests.AllocationTestAttribute
+VerificationGlue.Tests.AllocationTestAttribute.AllocationTestAttribute(long bytes) -> void
+VerificationGlue.Tests.AllocationTestAttribute.Bytes.get -> long
+VerificationGlue.Tests.AllocationTestAttribute.WarmUp.get -> int
+VerificationGlue.Tests.AllocationTestAttribute.WarmUp.set -> void
