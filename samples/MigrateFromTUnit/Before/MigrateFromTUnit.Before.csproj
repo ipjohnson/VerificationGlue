@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The TUnit side of docs/guide/migrate-from-tunit.md. It does not reference VerificationGlue. -->
+  <!-- begin-snippet: migrate-from-tunit-project-before -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="TUnit" />
+  </ItemGroup>
+  <!-- end-snippet -->
+  <ItemGroup>
+    <ProjectReference Include="../../MigrateFromXunit/Checkout/Checkout.csproj" />
+  </ItemGroup>
+</Project>

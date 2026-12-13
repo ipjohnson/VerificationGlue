@@ -1,3 +1,3 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The code that both sides of docs/guide/migrate-from-xunit.md and docs/guide/migrate-from-mstest.md test. -->
+  <!-- The code that both sides of docs/guide/migrate-from-xunit.md, docs/guide/migrate-from-mstest.md and docs/guide/migrate-from-tunit.md test. -->
 </Project>

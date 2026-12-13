@@ -33,6 +33,8 @@
     <Project Path="samples/MigrateFromWebApplicationFactory/Before/MigrateFromWebApplicationFactory.Before.csproj" />
     <Project Path="samples/MigrateFromMSTest/After/MigrateFromMSTest.After.csproj" />
     <Project Path="samples/MigrateFromMSTest/Before/MigrateFromMSTest.Before.csproj" />
+    <Project Path="samples/MigrateFromTUnit/After/MigrateFromTUnit.After.csproj" />
+    <Project Path="samples/MigrateFromTUnit/Before/MigrateFromTUnit.Before.csproj" />
     <Project Path="samples/MigrateFromXunit/After/MigrateFromXunit.After.csproj" />
     <Project Path="samples/MigrateFromXunit/Before/MigrateFromXunit.Before.csproj" />
     <Project Path="samples/MigrateFromXunit/Checkout/Checkout.csproj" />

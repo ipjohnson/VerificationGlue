@@ -67,6 +67,11 @@
     <PackageVersion Include="Shouldly" Version="4.3.0" />
     <PackageVersion Include="NUnit3TestAdapter" Version="5.2.0" />
     <PackageVersion Include="TUnit" Version="1.85.0" />
+    <!--
+      samples/MigrateFromTUnit/After references it, to keep TUnit's Assert.That without the TUnit engine.
+      test/VerificationGlue.Tests.Generator.Specs carries it to compile that sample.
+    -->
+    <PackageVersion Include="TUnit.Assertions" Version="1.85.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="xunit.v3.assert" Version="4.0.3" />
   </ItemGroup>
