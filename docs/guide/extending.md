@@ -22,7 +22,7 @@ public partial class StartupTests
     public void Has_a_processor_to_run_on() => Environment.ProcessorCount.Should().BeGreaterThan(0);
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L161-L172' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-custom-test-attribute' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L184-L195' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-custom-test-attribute' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `ITestAttribute` has no members. The class can also implement `ITestMiddleware` or `ITestParameterProvider`, and the runner calls it for each of its tests as for any attribute of the test. A `[ScheduleGroup]` on the class gives its tests that group, as [Declare a group on an attribute class](scheduling-groups-and-resources.md#declare-a-group-on-an-attribute-class) shows. `[BenchmarkTest<T>]` of VerificationGlue.Tests.Benchmarks is written this way.
@@ -329,7 +329,7 @@ public sealed class ShardScheduler : ITestScheduler
     }
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L174-L194' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L197-L217' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Tests are ordered by UID, so every machine computes the same split. `test/VerificationGlue.Tests.Specs/SchedulerSpecs.cs` runs the sample with `VG_SHARD` set to `0/2` and `1/2`, and checks that each test runs on exactly one of them.

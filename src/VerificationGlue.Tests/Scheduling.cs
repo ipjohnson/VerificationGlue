@@ -44,11 +44,30 @@ public sealed class ResourceAttribute(string key) : Attribute
 }
 
 /// <summary>
+/// Keeps tests from running beside other tests. Without keys, it puts the tests in the exclusive group
+/// <see cref="GroupName"/> with <see cref="ScheduleGroupAttribute.MaxParallel"/> 1, as
+/// <c>[ScheduleGroup(NotInParallelAttribute.GroupName, Exclusive = true, MaxParallel = 1)]</c> does where it is
+/// written, so each runs with no other test beside it. A <see cref="ScheduleGroupAttribute"/> at the same level
+/// wins over it. With keys, it changes no group, and each key is a <see cref="ResourceAttribute"/> key, so tests
+/// that hold one of the same keys never run at the same time. The keys of the assembly, the class and the method
+/// add up.
+/// </summary>
+[AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class NotInParallelAttribute(params string[] keys) : Attribute
+{
+    /// <summary>The name of the group of a <c>[NotInParallel]</c> without keys.</summary>
+    public const string GroupName = "not-in-parallel";
+
+    /// <summary>The resource keys. Empty when the tests run alone in <see cref="GroupName"/>.</summary>
+    public IReadOnlyList<string> Keys { get; } = keys ?? [];
+}
+
+/// <summary>
 /// Runs the tests of one class one at a time, and the tests of different classes in parallel, as xunit does
 /// by default. The generator gives each test the resource key <c>class:</c> followed by the full name of
-/// its class. A test whose method, method attribute class or class names a <see cref="ScheduleGroupAttribute"/> gets no key, so
-/// that group's <see cref="ScheduleGroupAttribute.MaxParallel"/> applies. <see cref="ResourceAttribute"/>
-/// keys still apply beside the class key.
+/// its class. A test whose method, method attribute class or class names a <see cref="ScheduleGroupAttribute"/>, or has a
+/// <see cref="NotInParallelAttribute"/> without keys, gets no key, so that group's <see cref="ScheduleGroupAttribute.MaxParallel"/>
+/// applies. <see cref="ResourceAttribute"/> and <see cref="NotInParallelAttribute"/> keys still apply beside the class key.
 /// </summary>
 [AttributeUsage(AttributeTargets.Assembly)]
 public sealed class RunClassTestsOneAtATimeAttribute : Attribute
