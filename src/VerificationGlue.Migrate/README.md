@@ -32,9 +32,24 @@ dotnet remove package VerificationGlue.Migrate
 
 [Migrate from xunit Assert](../../docs/guide/migrate-from-xunit-assert.md) shows the form of each call, and [VGX0002](../../docs/diagnostics/VGX0002.md) lists the calls the fix leaves alone.
 
+## Move from xunit
+
+Swap `xunit.v3` for `VerificationGlue.Tests` and reference `xunit.v3.extensibility.core` while you convert, so the xunit attributes still build. Then run:
+
+```shell
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGT0023 --severity info
+```
+
+The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Fact]` as `[VerifyTest]` and `[Theory]` with `[InlineData]` as `[VerifyTest]` with `[Row]`. A test with an attribute it cannot rewrite, such as `[MemberData]`, keeps its attributes and its warning. Write those tests by hand, then remove `xunit.v3.extensibility.core` and `VerificationGlue.Migrate`.
+
+[Migrate from xunit](../../docs/guide/migrate-from-xunit.md#move-with-verificationgluemigrate) shows each command and each rewrite.
+
 ## Diagnostics
 
 | ID | What it reports |
 | --- | --- |
 | [VGX0001](../../docs/diagnostics/VGX0001.md) | A Shouldly call has a fluent check |
 | [VGX0002](../../docs/diagnostics/VGX0002.md) | An xunit Assert call has a VerificationGlue check |
+
+The package also fixes [VGT0023](../../docs/diagnostics/VGT0023.md), which VerificationGlue.Tests reports for a test of another framework.

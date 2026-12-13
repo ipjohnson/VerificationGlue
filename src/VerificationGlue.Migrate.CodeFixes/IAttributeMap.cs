@@ -1,0 +1,35 @@
+using System.Collections.Generic;
+using System.Threading;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace VerificationGlue.Migrate.CodeFixes;
+
+/// <summary>
+/// The attribute rewrites of one test framework for <see cref="TestAttributeCodeFix"/>. Each framework has one map,
+/// and <see cref="TestAttributeCodeFix"/> lists the maps.
+/// </summary>
+internal interface IAttributeMap
+{
+    /// <summary>The value of the <c>Framework</c> property of VGT0023 that the map fixes, such as <c>xunit</c>.</summary>
+    string Framework { get; }
+
+    /// <summary>
+    /// The namespace of the framework's attributes, such as <c>Xunit</c>. The fix removes a using directive of it when
+    /// nothing else in the file binds to it.
+    /// </summary>
+    string Namespace { get; }
+
+    /// <summary>
+    /// True for an attribute class of the framework that a VerificationGlue.Tests attribute of the same name and
+    /// arguments replaces, such as xunit's <c>TraitAttribute</c>. A use of it does not keep the using directive of
+    /// <see cref="Namespace"/>.
+    /// </summary>
+    bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass);
+
+    /// <summary>
+    /// The attributes that replace each of the method's <paramref name="attributes"/>, in the same order, or null
+    /// when one of them is an attribute the map cannot rewrite. An attribute of another library replaces itself.
+    /// </summary>
+    IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token);
+}
