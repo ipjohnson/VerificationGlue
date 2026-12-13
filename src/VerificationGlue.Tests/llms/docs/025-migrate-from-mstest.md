@@ -1,0 +1,1 @@
+- [Migrate from MSTest](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-mstest.md): move an MSTest project, attribute by attribute, with setup, `TestContext` and the code fix for VGT0023.

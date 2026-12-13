@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The VerificationGlue.Tests side of docs/guide/migrate-from-mstest.md. The import and the references add
+    what the VerificationGlue.Tests package adds; samples/Directory.Build.props adds the VerificationGlue
+    part.
+  -->
+  <Import Project="../../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />
+
+  <!-- begin-snippet: migrate-from-mstest-keep-assert -->
+  <ItemGroup>
+    <PackageReference Include="MSTest.TestFramework" />
+    <Using Include="VerificationGlue.Tests.TestContext" Alias="TestContext" />
+  </ItemGroup>
+  <!-- end-snippet -->
+
+  <ItemGroup>
+    <ProjectReference Include="../../../src/VerificationGlue.Tests/VerificationGlue.Tests.csproj" />
+    <ProjectReference Include="../../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../MigrateFromXunit/Checkout/Checkout.csproj" />
+  </ItemGroup>
+
+  <Import Project="../../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" />
+</Project>

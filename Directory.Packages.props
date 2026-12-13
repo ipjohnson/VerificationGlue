@@ -56,6 +56,11 @@
     <PackageVersion Include="Microsoft.Testing.Platform" Version="2.5.3" />
     <PackageVersion Include="Microsoft.Testing.Platform.MSBuild" Version="2.5.3" />
     <PackageVersion Include="MSTest" Version="4.5.3" />
+    <!--
+      samples/MigrateFromMSTest/After references it, to keep MSTest's Assert without the MSTest runner.
+      test/VerificationGlue.Tests.Generator.Specs carries it to compile that sample.
+    -->
+    <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
     <PackageVersion Include="NSubstitute" Version="6.2.0" />
     <PackageVersion Include="NUnit" Version="4.6.1" />
     <!-- Only samples/MigrateFromShouldly/Before and test/VerificationGlue.Migrate.Specs reference it. -->
