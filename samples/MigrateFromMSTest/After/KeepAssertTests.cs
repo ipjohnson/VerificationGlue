@@ -8,9 +8,9 @@ namespace MigrateFromMSTest;
 public partial class KeptAssertTests
 {
     [VerifyTest]
-    public async Task Prints_the_total(TestContext context)
+    public async Task Prints_the_total(CancellationToken cancellationToken)
     {
-        Assert.AreEqual("Total: 20", await new Receipts().PrintAsync(20, context.CancellationToken));
+        Assert.AreEqual("Total: 20", await new Receipts().PrintAsync(20, cancellationToken));
     }
 }
 #endregion
