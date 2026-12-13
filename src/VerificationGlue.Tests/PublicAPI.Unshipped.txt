@@ -132,6 +132,7 @@ VerificationGlue.Tests.InvalidDataDefaultsAttribute.InvalidDataDefaultsAttribute
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.get -> int
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.set -> void
 VerificationGlue.Tests.ITestAttribute
+const VerificationGlue.Tests.AllocationTestAttribute.Tries = 5 -> int
 VerificationGlue.Tests.AllocationTestAttribute
 VerificationGlue.Tests.AllocationTestAttribute.AllocationTestAttribute(long bytes) -> void
 VerificationGlue.Tests.AllocationTestAttribute.Bytes.get -> long
@@ -144,3 +145,7 @@ VerificationGlue.Tests.RowAttribute.Categories.get -> string![]?
 VerificationGlue.Tests.RowAttribute.Categories.set -> void
 VerificationGlue.Tests.RunWhenAttribute<T>
 VerificationGlue.Tests.RunWhenAttribute<T>.RunWhenAttribute(string? reason = null) -> void
+VerificationGlue.Tests.NotInParallelAttribute
+VerificationGlue.Tests.NotInParallelAttribute.Keys.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.NotInParallelAttribute.NotInParallelAttribute(params string![]! keys) -> void
+const VerificationGlue.Tests.NotInParallelAttribute.GroupName = "not-in-parallel" -> string!

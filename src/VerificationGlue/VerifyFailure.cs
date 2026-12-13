@@ -296,6 +296,23 @@ public static class VerifyFailure
         throw new VerifyException(text.ToString(), new CheckFailure("Fail", file, file is null ? 0 : line, string.IsNullOrEmpty(message) ? null : message, lines));
     }
 
+    /// <summary>
+    /// The failure of a check that a runner makes, in the format of a fluent check: one labelled line each for
+    /// <c>check</c>, <c>at</c>, <c>actual</c>, <c>expected</c> and <c>detail</c>.
+    /// </summary>
+    /// <param name="check">The check's text, such as <c>[AllocationTest(0)]</c>.</param>
+    /// <param name="file">The file of the check, or null.</param>
+    /// <param name="line">The line of the check. Ignored when <paramref name="file"/> is null.</param>
+    /// <param name="actual">The actual value as written text.</param>
+    /// <param name="expected">The expected value as written text.</param>
+    /// <param name="detail">The lines that explain the failure, in order.</param>
+    public static VerifyException Labelled(string check, string? file, int line, string actual, string expected, IReadOnlyList<string> detail)
+    {
+        ArgumentNullException.ThrowIfNull(detail);
+        file = string.IsNullOrEmpty(file) ? null : file;
+        return Fluent.FluentFailure.Labelled(check, file, line, null, actual, expected, null, [.. detail], null);
+    }
+
     /// <summary>The name of the file at <paramref name="path"/>, or null when the path is empty.</summary>
     internal static string? FileName(string? path)
     {

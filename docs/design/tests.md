@@ -67,6 +67,7 @@ The registrations call test methods directly, so they need no `InterceptorsNames
 | `[Use<T>] where T : ITestMiddleware` | Assembly, class, method, many | Middleware around each test |
 | `[ScheduleGroup(name, MaxParallel = n, Exclusive = b)]` | Assembly, class, method, attribute class | Schedule group, its limit, and whether it runs alone |
 | `[Resource(key)]` | Class, method, many | Tests holding the same key never overlap |
+| `[NotInParallel(params keys)]` | Assembly, class, method, attribute class | Without keys, the exclusive group `not-in-parallel` with `MaxParallel = 1`. With keys, resource keys |
 | `[RunAfter(group)]` | Class | This class's group starts after the named group finishes |
 | `[Scheduler<T>] where T : ITestScheduler` | Assembly | Replaces the scheduling policy |
 | `[SessionSetup<T>] where T : ITestSessionSetup` | Assembly, many | Registers MTP extensions and options |
@@ -483,7 +484,7 @@ A provider or the container that throws while it resolves a parameter fails the 
 
 ## Scheduling
 
-Each test belongs to exactly one schedule group, assigned at compile time from `[ScheduleGroup]`, narrowest first: the method's, then the one declared on the class of an attribute on the method, then the class's, then the assembly's. `[ScheduleGroup]` is single-valued at each level. Among the method's attributes, the last one whose class declares a group wins. A generic attribute is read from its definition, such as `BenchmarkTestAttribute<T>`, and a base class of the attribute class is not read. A package declares the group its tests need on its attribute class, so a user adds only the attribute. A group from an attribute class counts as the method's under `[assembly: RunClassTestsOneAtATime]`, so the test gets no class key. A need that looks like a second group is expressed with `[Resource]`. Each group has its own concurrency limit, and groups run side by side.
+Each test belongs to exactly one schedule group, assigned at compile time from `[ScheduleGroup]`, narrowest first: the method's, then the one declared on the class of an attribute on the method, then the class's, then the assembly's. `[ScheduleGroup]` is single-valued at each level. Among the method's attributes, the last one whose class declares a group wins. A generic attribute is read from its definition, such as `BenchmarkTestAttribute<T>`, and a base class of the attribute class is not read. A package declares the group its tests need on its attribute class, so a user adds only the attribute. A group from an attribute class counts as the method's under `[assembly: RunClassTestsOneAtATime]`, so the test gets no class key. A need that looks like a second group is expressed with `[Resource]`. Each group has its own concurrency limit, and groups run side by side. `[NotInParallel]` without keys stands for `[ScheduleGroup("not-in-parallel", Exclusive = true, MaxParallel = 1)]` at the level where it is written, and a `[ScheduleGroup]` at the same level wins over it. It counts as a group under `[assembly: RunClassTestsOneAtATime]`. `[NotInParallel("key", ...)]` changes no group, and its keys join the `[Resource]` keys, with the assembly's keys first.
 
 ```csharp
 [assembly: ScheduleGroup("default", MaxParallel = 0)]   // 0 = processor count

@@ -1,6 +1,49 @@
 # Scheduling groups and resources
 
-At the end of this page you can choose how many tests run at once, keep tests that share something from overlapping, make one set of tests wait for another, run a set of tests with nothing else beside it, and give an attribute's tests a group. You can also run fewer tests at once for one run from the command line.
+At the end of this page you can run a test with nothing else beside it, choose how many tests run at once, keep tests that share something from overlapping, make one set of tests wait for another, run a named group of tests alone, and give an attribute's tests a group. You can also run fewer tests at once for one run from the command line.
+
+## Run a test with nothing beside it
+
+`[NotInParallel]` on a test runs it with no other test beside it. Use it for a test that changes process-wide state, such as an environment variable:
+
+<!-- snippet: tests-not-in-parallel -->
+<a id='snippet-tests-not-in-parallel'></a>
+```cs
+public partial class CurrencySettingTests
+{
+    [VerifyTest]
+    [NotInParallel]
+    public async Task Reads_the_currency_from_the_environment()
+    {
+        Environment.SetEnvironmentVariable("ORDERS_CURRENCY", "EUR");
+        try
+        {
+            await Task.Delay(100);
+            Environment.GetEnvironmentVariable("ORDERS_CURRENCY").Should().Be("EUR");
+            OrderDatabase.Open.Should().Be(0);
+            PaymentsSandbox.Users.Should().Be(0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ORDERS_CURRENCY", null);
+        }
+    }
+}
+```
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L98-L119' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-not-in-parallel' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`OrderDatabase.Open` and `PaymentsSandbox.Users` count the tests of [the sections below](#limit-a-group) while they run, so the test fails if one of them ran beside it.
+
+`[NotInParallel]` on a class applies to each test of the class, and `[assembly: NotInParallel]` applies to each test of the assembly. It puts the tests in the schedule group `not-in-parallel` with `MaxParallel = 1` and `Exclusive = true`, so they run one at a time after the other tests have finished. It is the short form of this attribute:
+
+```cs
+[ScheduleGroup("not-in-parallel", Exclusive = true, MaxParallel = 1)]
+```
+
+A `[ScheduleGroup]` on a narrower level wins over `[NotInParallel]`, as does a `[ScheduleGroup]` on the same method, class or assembly. So with `[NotInParallel]` on a class and `[ScheduleGroup("x")]` on one of its methods, that method runs in `x`. [Run a group alone](#run-a-group-alone) shows the long form for a group with a name of its own.
+
+`[NotInParallel("key")]` with keys changes no group. [Keep tests apart with a resource](#keep-tests-apart-with-a-resource) shows what its keys do.
 
 ## Tests run in parallel by group
 
@@ -70,6 +113,8 @@ public partial class PaymentTests
 
 The scheduler holds a test back while another running test holds one of its keys, and starts other tests of the group in the meantime.
 
+`[NotInParallel("payments-sandbox")]` gives a test the same key as `[Resource("payments-sandbox")]`. It takes several keys, such as `[NotInParallel("db", "cache")]`, and it also goes on the assembly. Its keys on the assembly, the class and the method add up with the `[Resource]` keys. A `[NotInParallel]` with keys does not change the test's group, so the test still runs beside tests that do not hold its keys.
+
 Use a resource when the tests that conflict are in different groups, or when only a few tests of a group conflict. Use a group with `MaxParallel = 1` when the tests of a class must run one at a time.
 
 ## Run the tests of a class one at a time
@@ -86,7 +131,7 @@ This line on the assembly runs the tests of each class one at a time and differe
 
 The generator gives each test the resource key `class:` followed by the full name of its class, such as `class:Shop.OrderTests`. A custom scheduler sees that key in `ScheduledTest.Resources`. The tests stay in their group, so the group's limit still applies across classes.
 
-A test whose method, method attribute class or class has its own `[ScheduleGroup]` gets no class key, so that group's `MaxParallel` decides how many of its tests run at once. A `[ScheduleGroup]` on the assembly does not count, because it is the group of every test. `[Resource]` keys on the class or the method still apply beside the class key.
+A test whose method, method attribute class or class has its own `[ScheduleGroup]`, or a `[NotInParallel]` without keys, gets no class key, so that group's `MaxParallel` decides how many of its tests run at once. A `[ScheduleGroup]` or `[NotInParallel]` on the assembly does not count, because it is the group of every test. `[Resource]` and `[NotInParallel]` keys on the class or the method still apply beside the class key.
 
 ## Wait for another group
 
@@ -112,7 +157,7 @@ When the groups that `[RunAfter]` names lead back to the group that waits, the b
 
 ## Run a group alone
 
-`Exclusive = true` on `[ScheduleGroup]` runs the group with no test of another group beside it. Use it for tests that change process-wide state, such as an environment variable. It replaces xunit's collection with `DisableParallelization = true`:
+`Exclusive = true` on `[ScheduleGroup]` runs the group with no test of another group beside it. Use it for tests that change process-wide state, such as an environment variable, when you want a group with a name and a limit of its own. Otherwise [`[NotInParallel]`](#run-a-test-with-nothing-beside-it) is shorter. It replaces xunit's collection with `DisableParallelization = true`:
 
 <!-- snippet: tests-exclusive-group -->
 <a id='snippet-tests-exclusive-group'></a>
@@ -145,7 +190,7 @@ public partial class RegionSettingTests
     }
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L98-L126' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-exclusive-group' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L121-L149' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-exclusive-group' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 `OrderDatabase.Open` counts the running database queries and `PaymentsSandbox.Users` counts the running payment tests, so each test fails if a test of `database` or `default` ran beside it.
@@ -194,10 +239,10 @@ public partial class RegionAttributeTests
     }
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L128-L159' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-attribute-group' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L151-L182' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-attribute-group' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The test names no group, and it runs in `process-settings` with `MaxParallel = 1` and `Exclusive = true`. `[BenchmarkTest<T>]` of VerificationGlue.Tests.Benchmarks declares the exclusive group `benchmarks` in the same way.
+The test names no group, and it runs in `process-settings` with `MaxParallel = 1` and `Exclusive = true`. A `[NotInParallel]` without keys on an attribute class puts the attribute's tests in `not-in-parallel` in the same way. `[BenchmarkTest<T>]` of VerificationGlue.Tests.Benchmarks declares the exclusive group `benchmarks` in the same way.
 
 The generator reads the method's own `[ScheduleGroup]` first. When the method has none, it reads the group on the class of each of the method's attributes, and the last attribute with one wins. Then it reads the class's `[ScheduleGroup]`, then the assembly's. So a method's own `[ScheduleGroup]` replaces the attribute's group, and the attribute's group replaces the class's. For a generic attribute, the generator reads the group on its generic class. It does not read a group on a base class of the attribute class.
 
@@ -232,7 +277,7 @@ A value that is not a whole number of 1 or more, such as `0`, fails the run with
 The links add up, so a class linked to a second class, which is linked to a third, is in the partition of both. These do not link classes:
 
 - The `default` group. Its limit is a limit for each process, and linking it would put every test in one partition.
-- An `Exclusive` group without a limit. It keeps the other tests of its own process from running beside it.
+- An `Exclusive` group without a limit. It keeps the other tests of its own process from running beside it. The group of `[NotInParallel]` has `MaxParallel = 1`, so its classes do link.
 - A lease from a pool. Each partition has its own pools.
 
 A `[RunAfter]` that names `default`, or a group that most classes use, puts most tests in one partition. The line that each partition writes before its first test gives the size of its largest set of linked classes.
@@ -247,7 +292,7 @@ Output that a class or assembly scope writes goes to the test whose code is runn
 
 `[assembly: Scheduler<T>]` replaces these rules with an `ITestScheduler` of your own. [Extending VerificationGlue.Tests](extending.md#schedulers) shows one. A custom scheduler receives only the tests of the partition that `--partition` selects.
 
-`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources, `[RunAfter]`, exclusive groups and `--vg-max-parallel` against `test/VerificationGlue.Tests.Fixture`. `test/VerificationGlue.Tests.Specs/PartitionSpecs.cs` checks the links between classes.
+`samples/TestsScheduling` holds the code on this page, and `test/VerificationGlue.Tests.Specs/SchedulingSpecs.cs` checks the limit, the resources, `[RunAfter]`, exclusive groups, `[NotInParallel]` and `--vg-max-parallel` against `test/VerificationGlue.Tests.Fixture`. `test/VerificationGlue.Tests.Specs/PartitionSpecs.cs` checks the links between classes.
 
 ## Next
 

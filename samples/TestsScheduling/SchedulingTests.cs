@@ -95,6 +95,29 @@ public partial class DailyReportTests
 }
 #endregion
 
+#region tests-not-in-parallel
+public partial class CurrencySettingTests
+{
+    [VerifyTest]
+    [NotInParallel]
+    public async Task Reads_the_currency_from_the_environment()
+    {
+        Environment.SetEnvironmentVariable("ORDERS_CURRENCY", "EUR");
+        try
+        {
+            await Task.Delay(100);
+            Environment.GetEnvironmentVariable("ORDERS_CURRENCY").Should().Be("EUR");
+            OrderDatabase.Open.Should().Be(0);
+            PaymentsSandbox.Users.Should().Be(0);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ORDERS_CURRENCY", null);
+        }
+    }
+}
+#endregion
+
 #region tests-exclusive-group
 [ScheduleGroup("process-settings", MaxParallel = 1, Exclusive = true)]
 public partial class RegionSettingTests

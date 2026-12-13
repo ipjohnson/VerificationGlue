@@ -1097,48 +1097,102 @@ internal static class TestDiscovery
     }
 
     /// <summary>
-    /// The schedule group of <paramref name="method"/> from the narrowest <c>[ScheduleGroup]</c>: the
-    /// method's, then the one that the class of an attribute on the method declares, then the class's, then the
-    /// assembly's, with its <c>MaxParallel</c> and <c>Exclusive</c>. The <c>[RunAfter]</c> groups come from the class, and
-    /// the <c>[Resource]</c> keys from the class and the method, widest first. With
-    /// <c>[assembly: RunClassTestsOneAtATime]</c>, a test whose method, attribute classes and class name no group also holds
-    /// the key of its class, before the others.
+    /// The schedule group of <paramref name="method"/> from the narrowest declaration: the method's, then the one
+    /// that the class of an attribute on the method declares, then the class's, then the assembly's, with its
+    /// <c>MaxParallel</c> and <c>Exclusive</c>. At each level a <c>[ScheduleGroup]</c> wins over a <c>[NotInParallel]</c>
+    /// without keys. The <c>[RunAfter]</c> groups come from the class. The resource keys come from the
+    /// <c>[NotInParallel]</c> keys of the assembly, then the <c>[Resource]</c> and <c>[NotInParallel]</c> keys of the class
+    /// and the method, widest first. With <c>[assembly: RunClassTestsOneAtATime]</c>, a test whose method, attribute
+    /// classes and class declare no group also holds the key of its class, before the others.
     /// </summary>
     public static ScheduleModel Schedule(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
     {
         var classAttributes = ClassAttributes(type);
         var methodAttributes = method.GetAttributes();
-        var narrow = FindLast(methodAttributes, KnownTypes.ScheduleGroupAttribute)
+        var assemblyAttributes = compilation.Assembly.GetAttributes();
+        var narrow = DeclaredGroup(methodAttributes)
             ?? CarriedScheduleGroup(methodAttributes)
-            ?? FindLast(classAttributes, KnownTypes.ScheduleGroupAttribute);
-        var group = narrow ?? FindLast(compilation.Assembly.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
-        var name = group is null ? null : StringArgument(group);
-        var maxParallel = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "MaxParallel").Value.Value is int limit ? limit : 0;
-        var exclusive = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "Exclusive").Value.Value is true;
-        var byClass = narrow is null && compilation.Assembly.GetAttributes()
+            ?? DeclaredGroup(classAttributes);
+        var group = narrow ?? DeclaredGroup(assemblyAttributes);
+        var name = group?.Name;
+        var byClass = narrow is null && assemblyAttributes
             .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RunClassTestsOneAtATimeAttribute);
-        var resources = Strings(classAttributes.Concat(methodAttributes), KnownTypes.ResourceAttribute);
+        var resources = ResourceKeys(assemblyAttributes.Concat(classAttributes).Concat(methodAttributes));
         var classKey = ClassKeyPrefix + type.ToDisplayString();
 
         return new ScheduleModel(
             name ?? ScheduleModel.DefaultGroup,
-            name is null ? 0 : maxParallel,
-            name is not null && exclusive,
+            name is null ? 0 : group!.Value.MaxParallel,
+            name is not null && group!.Value.Exclusive,
             Strings(classAttributes, KnownTypes.RunAfterAttribute),
             byClass ? [classKey, .. resources.Where(key => key != classKey)] : resources);
     }
 
+    /// <summary>A schedule group as one level declares it. <see cref="Name"/> is null when the declaration names no group.</summary>
+    private readonly record struct GroupDeclaration(string? Name, int MaxParallel, bool Exclusive);
+
+    /// <summary>The group that <c>[NotInParallel]</c> without keys stands for.</summary>
+    private static readonly GroupDeclaration NotInParallelGroup = new(ScheduleModel.NotInParallelGroup, 1, true);
+
     /// <summary>
-    /// The <c>[ScheduleGroup]</c> declared on the class of the last of <paramref name="attributes"/> whose class
-    /// declares one, such as <c>BenchmarkTestAttribute&lt;T&gt;</c>. A generic attribute is read from its definition,
-    /// and a base class of the attribute class is not read.
+    /// The group that one level of <paramref name="attributes"/> declares: its last <c>[ScheduleGroup]</c>, or else
+    /// <see cref="NotInParallelGroup"/> for a <c>[NotInParallel]</c> without keys.
     /// </summary>
-    private static AttributeData? CarriedScheduleGroup(ImmutableArray<AttributeData> attributes)
+    private static GroupDeclaration? DeclaredGroup(ImmutableArray<AttributeData> attributes)
+    {
+        if (FindLast(attributes, KnownTypes.ScheduleGroupAttribute) is { } group)
+        {
+            return new GroupDeclaration(
+                StringArgument(group),
+                group.NamedArguments.FirstOrDefault(pair => pair.Key == "MaxParallel").Value.Value is int limit ? limit : 0,
+                group.NamedArguments.FirstOrDefault(pair => pair.Key == "Exclusive").Value.Value is true);
+        }
+
+        return FindLast(attributes, KnownTypes.NotInParallelAttribute) is { } notInParallel && IsKeyless(notInParallel) ? NotInParallelGroup : null;
+    }
+
+    /// <summary>True when a <c>[NotInParallel]</c> passes no keys, so it stands for a group.</summary>
+    private static bool IsKeyless(AttributeData notInParallel) =>
+        notInParallel.ConstructorArguments.Length != 1 ||
+        notInParallel.ConstructorArguments[0] is not { Kind: TypedConstantKind.Array, IsNull: false } keys ||
+        keys.Values.IsEmpty;
+
+    /// <summary>
+    /// The <c>[Resource]</c> keys and the <c>[NotInParallel]</c> keys of <paramref name="attributes"/>, in order, without
+    /// empty keys or repeats.
+    /// </summary>
+    private static string[] ResourceKeys(IEnumerable<AttributeData> attributes) =>
+        attributes
+            .SelectMany(ResourceKeys)
+            .OfType<string>()
+            .Where(key => key.Length > 0)
+            .Distinct(System.StringComparer.Ordinal)
+            .ToArray();
+
+    private static IEnumerable<string?> ResourceKeys(AttributeData attribute)
+    {
+        switch (attribute.AttributeClass?.ToDisplayString())
+        {
+            case KnownTypes.ResourceAttribute:
+                return [StringArgument(attribute)];
+            case KnownTypes.NotInParallelAttribute when !IsKeyless(attribute):
+                return attribute.ConstructorArguments[0].Values.Select(key => key.Value as string);
+            default:
+                return [];
+        }
+    }
+
+    /// <summary>
+    /// The group declared on the class of the last of <paramref name="attributes"/> whose class declares one, such as
+    /// <c>BenchmarkTestAttribute&lt;T&gt;</c>, read as <see cref="DeclaredGroup"/> reads a level. A generic attribute is
+    /// read from its definition, and a base class of the attribute class is not read.
+    /// </summary>
+    private static GroupDeclaration? CarriedScheduleGroup(ImmutableArray<AttributeData> attributes)
     {
         for (var index = attributes.Length - 1; index >= 0; index--)
         {
             if (attributes[index].AttributeClass?.OriginalDefinition is { } attributeClass &&
-                FindLast(attributeClass.GetAttributes(), KnownTypes.ScheduleGroupAttribute) is { } group)
+                DeclaredGroup(attributeClass.GetAttributes()) is { } group)
             {
                 return group;
             }
