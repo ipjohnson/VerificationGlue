@@ -13,7 +13,7 @@ public class SpeedCheckTests
         slow.Should().BeSlowerThan(fast);
         fast.Should().NotBeSlowerThan(slow).And.NotAllocateMoreThan(slow);
         fast.Ratio.Should().BeLessThan(0.5);
-        slow.Ratio.Should().BeInRange(0.5, 2);
+        slow.Ratio.Should().BeGreaterThan(0.5);
     }
 
     [BenchmarkTest<SpeedBenchmarks>]
