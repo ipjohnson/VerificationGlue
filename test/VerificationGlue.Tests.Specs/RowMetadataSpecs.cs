@@ -47,6 +47,8 @@ public class RowMetadataSpecs
     [InlineData("--vg-filter", "trait:Size=Small", new[] { "Prices(2, 10) ran" })]
     [InlineData("--vg-filter", "trait:Size=Large", new[] { "Prices(5, 10) ran", "Ships(us) ran" })]
     [InlineData("--filter", "Size=Small", new[] { "Prices(2, 10) ran" })]
+    [InlineData("--vg-filter", "trait:Category=Bulk", new[] { "Prices(5, 10) ran" })]
+    [InlineData("--filter", "Category=Bulk", new[] { "Prices(5, 10) ran" })]
     public void A_trait_filter_selects_the_rows_with_that_trait(string option, string filter, string[] ran)
     {
         var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), option, filter);

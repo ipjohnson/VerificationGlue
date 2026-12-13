@@ -1,8 +1,8 @@
 namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
-/// A <c>[Row]</c> or a <c>TestRow</c> carries its own <c>DisplayName</c>, <c>Skip</c> and <c>Traits</c>. They apply to
-/// that row and no other, and never change its test ID.
+/// A <c>[Row]</c> or a <c>TestRow</c> carries its own <c>DisplayName</c>, <c>Skip</c> and <c>Traits</c>, and a <c>[Row]</c>
+/// its <c>Categories</c>. They apply to that row and no other, and never change its test ID.
 /// </summary>
 public class RowMetadataSpecs
 {
@@ -103,6 +103,26 @@ public class RowMetadataSpecs
             [
                 (Small, "Area=Orders, Size=Small, Note=a=b"),
                 (Method + "#row(System.Int32:3,System.Int32:10)", "Area=Orders"),
+            ],
+            traits);
+    }
+
+    [VerifyTest]
+    public void Row_categories_add_the_trait_Category_for_that_row_only_beside_its_traits()
+    {
+        var traits = Registrations.Traits(Source(
+            "[Category(\"Orders\")]",
+            "[Row(2, 10, Categories = [\"Slow\", \"Orders\"])]",
+            "[Row(3, 10, Traits = new[] { \"Size=Large\" }, Categories = [\"Bulk\"])]",
+            "[Row(4, 10, Traits = new[] { \"Category=Slow\" })]",
+            "[Row(5, 10)]"));
+
+        Assert.Equal(
+            [
+                (Small, "Category=Orders, Category=Slow"),
+                (Method + "#row(System.Int32:3,System.Int32:10)", "Category=Orders, Size=Large, Category=Bulk"),
+                (Method + "#row(System.Int32:4,System.Int32:10)", "Category=Orders, Category=Slow"),
+                (Method + "#row(System.Int32:5,System.Int32:10)", "Category=Orders"),
             ],
             traits);
     }

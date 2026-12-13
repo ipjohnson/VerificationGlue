@@ -1292,11 +1292,18 @@ internal static class TestDiscovery
         return depth;
     }
 
-    /// <summary>The <c>[Trait]</c> names and values of the class and the method, class first, without repeats.</summary>
+    /// <summary>
+    /// The <c>[Trait]</c> names and values of the class and the method, class first, without repeats. A
+    /// <c>[Category(name)]</c> is the trait <c>Category=name</c>.
+    /// </summary>
     private static TraitModel[] Traits(IMethodSymbol method, INamedTypeSymbol type) =>
         ClassAttributes(type).Concat(method.GetAttributes())
-            .Where(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.TraitAttribute && attribute.ConstructorArguments.Length == 2)
-            .Select(attribute => (Name: attribute.ConstructorArguments[0].Value as string, Value: attribute.ConstructorArguments[1].Value as string))
+            .Select(attribute => (attribute.AttributeClass?.ToDisplayString(), attribute.ConstructorArguments) switch
+            {
+                (KnownTypes.TraitAttribute, { Length: 2 } arguments) => (Name: arguments[0].Value as string, Value: arguments[1].Value as string),
+                (KnownTypes.CategoryAttribute, { Length: 1 } arguments) => (Name: "Category", Value: arguments[0].Value as string),
+                _ => (Name: null, Value: null),
+            })
             .Where(trait => trait.Name is { Length: > 0 } && trait.Value is not null)
             .Select(trait => new TraitModel(trait.Name!, trait.Value!))
             .Distinct()

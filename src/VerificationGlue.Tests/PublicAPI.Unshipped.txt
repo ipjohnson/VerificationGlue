@@ -138,6 +138,13 @@ VerificationGlue.Tests.AllocationTestAttribute.AllocationTestAttribute(long byte
 VerificationGlue.Tests.AllocationTestAttribute.Bytes.get -> long
 VerificationGlue.Tests.AllocationTestAttribute.WarmUp.get -> int
 VerificationGlue.Tests.AllocationTestAttribute.WarmUp.set -> void
+VerificationGlue.Tests.CategoryAttribute
+VerificationGlue.Tests.CategoryAttribute.CategoryAttribute(string! name) -> void
+VerificationGlue.Tests.CategoryAttribute.Name.get -> string!
+VerificationGlue.Tests.RowAttribute.Categories.get -> string![]?
+VerificationGlue.Tests.RowAttribute.Categories.set -> void
+VerificationGlue.Tests.RunWhenAttribute<T>
+VerificationGlue.Tests.RunWhenAttribute<T>.RunWhenAttribute(string? reason = null) -> void
 VerificationGlue.Tests.NotInParallelAttribute
 VerificationGlue.Tests.NotInParallelAttribute.Keys.get -> System.Collections.Generic.IReadOnlyList<string!>!
 VerificationGlue.Tests.NotInParallelAttribute.NotInParallelAttribute(params string![]! keys) -> void

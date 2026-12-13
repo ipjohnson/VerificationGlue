@@ -96,7 +96,7 @@ public sealed class HasDockerHost() : EnvironmentVariableCondition("DOCKER_HOST"
 public partial class ContainerTests
 {
     [VerifyTest]
-    [SkipWhen<Not<HasDockerHost>>]
+    [RunWhen<HasDockerHost>]
     public void Pulls_an_image()
     {
     }
@@ -126,7 +126,7 @@ public partial class ReportTests
     }
 
     [VerifyTest]
-    [SkipWhen<Not<Nightly>>("The full report runs only in the nightly build.")]
+    [RunWhen<Nightly>("The full report runs only in the nightly build.")]
     public void Renders_every_page()
     {
     }

@@ -4,14 +4,14 @@ using VerificationGlue.Tests;
 namespace TestsCi;
 
 #region tests-ci-traits
-[Trait("Category", "Checkout")]
+[Category("Checkout")]
 public partial class CheckoutTests
 {
     [VerifyTest]
     public void Adds_tax() => Prices.WithTax(100m).Should().Be(120m);
 
     [VerifyTest]
-    [Trait("Category", "Manual")]
+    [Category("Manual")]
     public void Prints_a_receipt() => ReceiptPrinter.Print("order 1").Should().BeTrue();
 }
 #endregion

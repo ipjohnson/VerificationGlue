@@ -4,7 +4,7 @@ using VerificationGlue.Tests;
 namespace Fixture;
 
 /// <summary>
-/// Tests with traits for the --vg-filter and --filter specs. Each logs "filter ran {test} in attempt {n}", and with
+/// Tests with traits and categories for the --vg-filter and --filter specs. Each logs "filter ran {test} in attempt {n}", and with
 /// <c>VG_FIXTURE_FILTER_FAIL_FIRST</c> set, <see cref="CheckoutTests.Checkout_charges_the_card"/> fails its first attempt.
 /// </summary>
 [Trait("Category", "Checkout")]
@@ -28,10 +28,11 @@ public partial class CheckoutTests
     }
 }
 
-[Trait("Category", "Refunds")]
+[Category("Refunds")]
 public partial class RefundFilterTests
 {
     [VerifyTest]
+    [Category("Cards")]
     [Trait("Speed", "Slow")]
     public void Refund_reverses_the_charge() => CheckoutTests.Ran(nameof(Refund_reverses_the_charge));
 }

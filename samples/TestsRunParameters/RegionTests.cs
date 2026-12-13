@@ -42,7 +42,7 @@ public sealed class InEurope() : RunParameterCondition("region", "eu");
 public partial class VatTests
 {
     [VerifyTest]
-    [SkipWhen<Not<InEurope>>("VAT applies only in the eu region.")]
+    [RunWhen<InEurope>("VAT applies only in the eu region.")]
     public void Adds_vat() => Prices.WithVat(100m).Should().Be(120m);
 }
 #endregion

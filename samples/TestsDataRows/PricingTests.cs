@@ -30,7 +30,7 @@ public partial class PricingTests
     [VerifyTest]
     [Row(2, 10, DisplayName = "a small order")]
     [Row(0, 10, Skip = "zero quantity is not decided yet")]
-    [Row(500, 10, Traits = new[] { "Size=Bulk" })]
+    [Row(500, 10, Traits = new[] { "Size=Bulk" }, Categories = ["Slow"])]
     public void Charges(int qty, int price) => Pricing.Total(qty, price).Should().BeGreaterThan(0);
     #endregion
 
