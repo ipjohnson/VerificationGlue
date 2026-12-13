@@ -13,7 +13,7 @@
 - [VerificationGlue.Tests.DependencyInjection](src/VerificationGlue.Tests.DependencyInjection/README.md): `[ServiceCollection]` containers with the test's mocks. The package's `llms.txt` is built from [src/VerificationGlue.Tests.DependencyInjection/llms](src/VerificationGlue.Tests.DependencyInjection/llms).
 - [VerificationGlue.Tests.Playwright](src/VerificationGlue.Tests.Playwright/README.md): `[Browser]` and an `IPage` parameter for an app on Kestrel. The package's `llms.txt` is the agent guide for browser tests, built from [src/VerificationGlue.Tests.Playwright/llms](src/VerificationGlue.Tests.Playwright/llms).
 - [VerificationGlue.Generators.Testing](docs/guide/test-a-source-generator.md): `GeneratorDriverHarness`, `StepReasons` and `GeneratorSnapshot.Match` for the specs of an incremental source generator.
-- [VerificationGlue.Migrate](src/VerificationGlue.Migrate/README.md): Analyzers and code fixes that rewrite Shouldly calls (VGX0001) and xunit Assert calls (VGX0002) as VerificationGlue checks, and xunit test attributes as VerificationGlue.Tests attributes (VGT0023). Add the package, run `dotnet format analyzers --diagnostics VGX0001 --severity info` or the same with VGX0002 or VGT0023, and remove it.
+- [VerificationGlue.Migrate](src/VerificationGlue.Migrate/README.md): Analyzers and code fixes that rewrite Shouldly calls (VGX0001) and xunit Assert calls (VGX0002) as VerificationGlue checks, and xunit and MSTest test attributes as VerificationGlue.Tests attributes (VGT0023). Add the package, run `dotnet format analyzers --diagnostics VGX0001 --severity info` or the same with VGX0002 or VGT0023, and remove it.
 
 ## Rules
 

@@ -31,6 +31,8 @@ internal sealed class XunitAttributeMap : IAttributeMap
 
     public bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == Trait;
 
+    public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
+
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
         var classes = attributes.Select(attribute => TestAttributeCodeFix.AttributeClass(attribute, model, token)).ToList();

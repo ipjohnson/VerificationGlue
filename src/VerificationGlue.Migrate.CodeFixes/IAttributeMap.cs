@@ -28,6 +28,13 @@ internal interface IAttributeMap
     bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass);
 
     /// <summary>
+    /// True for a class attribute of the framework that only marks a test class, such as MSTest's
+    /// <c>TestClassAttribute</c>. The fix removes it from the class once no other member of the class has an attribute
+    /// of <see cref="Namespace"/>.
+    /// </summary>
+    bool IsClassMarker(INamedTypeSymbol attributeClass);
+
+    /// <summary>
     /// The attributes that replace each of the method's <paramref name="attributes"/>, in the same order, or null
     /// when one of them is an attribute the map cannot rewrite. An attribute of another library replaces itself.
     /// </summary>
