@@ -29,6 +29,8 @@
     <Project Path="samples/Messages/Messages.csproj" />
     <Project Path="samples/MigrateFromDependencyModulesXunit/After/MigrateFromDependencyModulesXunit.After.csproj" />
     <Project Path="samples/MigrateFromDependencyModulesXunit/Before/MigrateFromDependencyModulesXunit.Before.csproj" />
+    <Project Path="samples/MigrateFromNUnit/After/MigrateFromNUnit.After.csproj" />
+    <Project Path="samples/MigrateFromNUnit/Before/MigrateFromNUnit.Before.csproj" />
     <Project Path="samples/MigrateFromWebApplicationFactory/After/MigrateFromWebApplicationFactory.After.csproj" />
     <Project Path="samples/MigrateFromWebApplicationFactory/Before/MigrateFromWebApplicationFactory.Before.csproj" />
     <Project Path="samples/MigrateFromMSTest/After/MigrateFromMSTest.After.csproj" />

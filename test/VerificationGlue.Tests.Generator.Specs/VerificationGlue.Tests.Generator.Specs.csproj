@@ -27,6 +27,7 @@
   -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <PackageReference Include="NUnit" />
     <!-- Only the runtime assets, so their global usings and their analyzers stay out of this project. -->
     <PackageReference Include="MSTest.TestFramework" IncludeAssets="runtime" />
     <PackageReference Include="TUnit.Assertions" IncludeAssets="runtime" />
