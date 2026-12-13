@@ -11,9 +11,11 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// Writes xunit's test attributes as VerificationGlue.Tests attributes. <c>[Fact]</c> becomes <c>[VerifyTest]</c>, and
 /// <c>[Theory]</c> with <c>[InlineData]</c> becomes <c>[VerifyTest]</c> with <c>[Row]</c>. <c>Skip</c>, <c>Explicit</c>
 /// and <c>Timeout</c> on either become <c>[Skip]</c>, <c>[Explicit]</c> and <c>[TimeLimit]</c>. <c>[InlineData]</c>
-/// keeps <c>Skip</c>, and its <c>TestDisplayName</c> and <c>Traits</c> become <c>DisplayName</c> and <c>"Name=Value"</c>
-/// traits. <c>[Trait]</c> stays. Any other xunit attribute or property, such as <c>[MemberData]</c>,
-/// <c>DisplayName</c> or <c>SkipWhen</c>, or an attribute class derived from an xunit one, leaves the method without a fix.
+/// keeps <c>Skip</c>, its <c>TestDisplayName</c> becomes <c>DisplayName</c>, and its <c>Traits</c> become
+/// <c>Categories</c> for the traits named <c>Category</c> and <c>"Name=Value"</c> traits for the rest. On the method or
+/// the class, <c>[Trait("Category", value)]</c> becomes <c>[Category(value)]</c>, and any other <c>[Trait]</c> stays.
+/// Any other xunit attribute or property, such as <c>[MemberData]</c>, <c>DisplayName</c> or <c>SkipWhen</c>, or an
+/// attribute class derived from an xunit one, leaves the method without a fix.
 /// </summary>
 internal sealed class XunitAttributeMap : IAttributeMap
 {
@@ -25,6 +27,8 @@ internal sealed class XunitAttributeMap : IAttributeMap
 
     private const string Trait = "Xunit.TraitAttribute";
 
+    private const string CategoryName = "Category";
+
     public string Framework => "xunit";
 
     public string Namespace => "Xunit";
@@ -33,8 +37,11 @@ internal sealed class XunitAttributeMap : IAttributeMap
 
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
+    public bool DropsArguments(INamedTypeSymbol attributeClass) => false;
+
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token) =>
-        attributes.Select(attribute => (IReadOnlyList<AttributeSyntax>)[attribute]).ToList();
+        attributes.Select(attribute => (IReadOnlyList<AttributeSyntax>)[
+            TestAttributeCodeFix.AttributeClass(attribute, model, token)?.ToDisplayString() == Trait ? CategoryOf(attribute, model, token) ?? attribute : attribute]).ToList();
 
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
         MethodDeclarationSyntax method, IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
@@ -57,7 +64,7 @@ internal sealed class XunitAttributeMap : IAttributeMap
             {
                 Fact or Theory => Test(attribute, model, token),
                 InlineData => Row(attribute, model, token) is { } row ? [row] : null,
-                Trait => [attribute.WithName(SyntaxFactory.IdentifierName("Trait").WithTriviaFrom(attribute.Name))],
+                Trait => [CategoryOf(attribute, model, token) ?? attribute.WithName(SyntaxFactory.IdentifierName("Trait").WithTriviaFrom(attribute.Name))],
                 _ => IsXunit(classes[index]) ? null : [attribute],
             };
             if (replacement is null)
@@ -69,6 +76,22 @@ internal sealed class XunitAttributeMap : IAttributeMap
         }
 
         return written;
+    }
+
+    /// <summary><c>[Category(value)]</c> for <c>[Trait("Category", value)]</c>, or null for any other <c>[Trait]</c>.</summary>
+    private static AttributeSyntax? CategoryOf(AttributeSyntax attribute, SemanticModel model, CancellationToken token)
+    {
+        if (attribute.ArgumentList is { Arguments: { Count: 2 } arguments } list &&
+            arguments.All(argument => argument.NameEquals is null && argument.NameColon is null) &&
+            model.GetConstantValue(arguments[0].Expression, token) is { HasValue: true, Value: CategoryName })
+        {
+            var value = arguments[1].WithLeadingTrivia(arguments[0].GetLeadingTrivia());
+            return attribute
+                .WithName(SyntaxFactory.IdentifierName("Category").WithTriviaFrom(attribute.Name))
+                .WithArgumentList(list.WithArguments(SyntaxFactory.SingletonSeparatedList(value)));
+        }
+
+        return null;
     }
 
     /// <summary><c>[VerifyTest]</c> and the attributes that <c>Skip</c>, <c>Explicit</c> and <c>Timeout</c> become.</summary>
@@ -154,10 +177,18 @@ internal sealed class XunitAttributeMap : IAttributeMap
                         return null;
                     }
 
-                    if (traits.Count > 0)
+                    var others = traits.Where(trait => trait.Name != CategoryName).Select(trait => SyntaxFactory.Literal(trait.Name + "=" + trait.Value).ToString()).ToList();
+                    var categories = traits.Where(trait => trait.Name == CategoryName).Select(trait => SyntaxFactory.Literal(trait.Value).ToString()).ToList();
+                    if (others.Count > 0)
                     {
-                        var text = "new[] { " + string.Join(", ", traits.Select(trait => SyntaxFactory.Literal(trait).ToString())) + " }";
-                        arguments.Add(argument.WithExpression(SyntaxFactory.ParseExpression(text).WithTriviaFrom(argument.Expression)));
+                        arguments.Add(argument.WithExpression(SyntaxFactory.ParseExpression("new[] { " + string.Join(", ", others) + " }").WithTriviaFrom(argument.Expression)));
+                    }
+
+                    if (categories.Count > 0)
+                    {
+                        var named = argument.NameEquals.WithName(SyntaxFactory.IdentifierName("Categories").WithTriviaFrom(argument.NameEquals.Name));
+                        var written = argument.WithNameEquals(named).WithExpression(SyntaxFactory.ParseExpression("[" + string.Join(", ", categories) + "]").WithTriviaFrom(argument.Expression));
+                        arguments.Add(others.Count > 0 ? written.WithLeadingTrivia(SyntaxFactory.TriviaList()) : written);
                     }
 
                     break;
@@ -171,15 +202,17 @@ internal sealed class XunitAttributeMap : IAttributeMap
             return row.WithArgumentList(null);
         }
 
-        var separators = list.Arguments.GetSeparators().Take(arguments.Count - 1);
+        var separators = list.Arguments.GetSeparators()
+            .Concat(Enumerable.Repeat(SyntaxFactory.Token(SyntaxKind.CommaToken).WithTrailingTrivia(SyntaxFactory.Space), arguments.Count))
+            .Take(arguments.Count - 1);
         return row.WithArgumentList(list.WithArguments(SyntaxFactory.SeparatedList(arguments, separators)));
     }
 
     /// <summary>
-    /// xunit's <c>Traits</c>, alternate names and values, as <c>"Name=Value"</c> strings, or null when a value is not a
-    /// constant string or the count is odd.
+    /// xunit's <c>Traits</c>, alternate names and values, as pairs, or null when a value is not a constant string or the
+    /// count is odd.
     /// </summary>
-    private static IReadOnlyList<string>? Traits(ExpressionSyntax expression, SemanticModel model, CancellationToken token)
+    private static IReadOnlyList<(string Name, string Value)>? Traits(ExpressionSyntax expression, SemanticModel model, CancellationToken token)
     {
         IReadOnlyList<ExpressionSyntax>? elements = expression switch
         {
@@ -205,10 +238,10 @@ internal sealed class XunitAttributeMap : IAttributeMap
             values.Add(value);
         }
 
-        var traits = new List<string>();
+        var traits = new List<(string Name, string Value)>();
         for (var index = 0; index < values.Count; index += 2)
         {
-            traits.Add(values[index] + "=" + values[index + 1]);
+            traits.Add((values[index], values[index + 1]));
         }
 
         return traits;

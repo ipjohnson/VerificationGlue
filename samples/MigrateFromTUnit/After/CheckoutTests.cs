@@ -49,7 +49,7 @@ public partial class PricingTests
 
     #region migrate-from-tunit-category-after
     [VerifyTest]
-    [Trait("Category", "Fast")]
+    [Category("Fast")]
     [Trait("Owner", "payments")]
     public void Unknown_code_keeps_the_total()
     {
