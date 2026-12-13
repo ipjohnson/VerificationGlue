@@ -12,7 +12,8 @@ namespace VerificationGlue.Migrate.Specs;
 
 /// <summary>
 /// TestAttributeCodeFix writes the xunit attributes of a method that VGT0023 reports as VerificationGlue.Tests attributes.
-/// The xunit types are stubs with xunit's names and properties, in a file of their own. NUnitAttributeMapSpecs cover NUnit.
+/// The xunit types are stubs with xunit's names and properties, in a file of their own. NUnitAttributeMapSpecs cover NUnit,
+/// and TUnitAttributeMapSpecs cover TUnit.
 /// </summary>
 public class TestAttributeCodeFixSpecs
 {
@@ -663,6 +664,7 @@ internal static class AttributeFix
             metadataReferences: References));
         project = workspace.AddDocument(project.Id, "Stubs.cs", Microsoft.CodeAnalysis.Text.SourceText.From(Stubs)).Project;
         project = workspace.AddDocument(project.Id, "MSTest.cs", Microsoft.CodeAnalysis.Text.SourceText.From(MSTestStubs.Source)).Project;
+        project = workspace.AddDocument(project.Id, "TUnit.cs", Microsoft.CodeAnalysis.Text.SourceText.From(TUnitStubs.Source)).Project;
         if (globalUsings is not null)
         {
             project = workspace.AddDocument(project.Id, "GlobalUsings.cs", Microsoft.CodeAnalysis.Text.SourceText.From(globalUsings)).Project;

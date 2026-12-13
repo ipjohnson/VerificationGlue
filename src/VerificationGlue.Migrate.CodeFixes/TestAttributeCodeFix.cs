@@ -39,6 +39,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         new XunitAttributeMap(),
         new MSTestAttributeMap(),
         new NUnitAttributeMap(),
+        new TUnitAttributeMap(),
     }.ToImmutableDictionary(map => map.Framework);
 
     public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create("VGT0023");
