@@ -9,7 +9,7 @@ namespace VerificationGlue.Tests;
 /// they go to the first parameters of the constructor that the runner calls, and every test of the class runs
 /// once for each class row, in a class scope of its own. The other parameters are resolved as usual. A value
 /// that does not match its parameter type fails the build with VGT0002. The row's test ID comes from its values
-/// only. <see cref="DisplayName"/>, <see cref="Skip"/> and <see cref="Traits"/> apply to this row and no other,
+/// only. <see cref="DisplayName"/>, <see cref="Skip"/>, <see cref="Traits"/> and <see cref="Categories"/> apply to this row and no other,
 /// and never change its ID.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
@@ -42,4 +42,10 @@ public sealed class RowAttribute : Attribute
     /// to every test of the class row.
     /// </summary>
     public string[]? Traits { get; set; }
+
+    /// <summary>
+    /// Categories of this row. Each adds the trait <c>Category=value</c> to this row only, as <see cref="Traits"/>
+    /// does, so <c>Categories = ["Slow"]</c> is <c>Traits = ["Category=Slow"]</c>.
+    /// </summary>
+    public string[]? Categories { get; set; }
 }

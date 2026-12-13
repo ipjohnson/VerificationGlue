@@ -77,7 +77,7 @@ Only that row runs. Its container is built and disposed, and the other rows buil
 
 ## A row's own name, skip reason and traits
 
-A `[Row]` takes three named properties. Each applies to that row only, and the other rows of the test are not affected:
+A `[Row]` takes four named properties. Each applies to that row only, and the other rows of the test are not affected:
 
 <!-- snippet: tests-row-metadata -->
 <a id='snippet-tests-row-metadata'></a>
@@ -85,7 +85,7 @@ A `[Row]` takes three named properties. Each applies to that row only, and the o
 [VerifyTest]
 [Row(2, 10, DisplayName = "a small order")]
 [Row(0, 10, Skip = "zero quantity is not decided yet")]
-[Row(500, 10, Traits = new[] { "Size=Bulk" })]
+[Row(500, 10, Traits = new[] { "Size=Bulk" }, Categories = ["Slow"])]
 public void Charges(int qty, int price) => Pricing.Total(qty, price).Should().BeGreaterThan(0);
 ```
 <sup><a href='/samples/TestsDataRows/PricingTests.cs#L29-L35' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-metadata' title='Start of snippet'>anchor</a></sup>
@@ -94,10 +94,11 @@ public void Charges(int qty, int price) => Pricing.Total(qty, price).Should().Be
 - `DisplayName` is the name a test explorer and the TRX report show for the row. It replaces the name that the test's name formatter writes, so the first row shows as `a small order`.
 - `Skip` is the reason the row is skipped. The runner reports the row as skipped with this reason before it creates any scope or container for it. The other rows run.
 - `Traits` adds traits to the row, each written `"Name=Value"`. They add to the `[Trait]` attributes of the class and the method, so a trait filter can select one row. `--vg-filter "trait:Size=Bulk"` or `--filter "Size=Bulk"` runs only the third row. A trait without `=` or without a name fails the build with [VGT0002](../diagnostics/VGT0002.md).
+- `Categories` adds categories to the row. Each is the trait `Category=value`, as `[Category]` on a test is, so `Categories = ["Slow"]` is `Traits = new[] { "Category=Slow" }`. `--vg-filter "trait:Category=Slow"` or `--filter "Category=Slow"` runs only the third row. A null category fails the build with [VGT0002](../diagnostics/VGT0002.md).
 
-None of the three is part of the test ID. A row keeps its ID when you add, change or remove its display name, skip reason or traits. Two rows with the same values and a different display name, skip reason or traits fail the build with [VGT0001](../diagnostics/VGT0001.md), because only their order would tell their IDs apart. Keep one of the rows.
+None of the four is part of the test ID. A row keeps its ID when you add, change or remove its display name, skip reason, traits or categories. Two rows with the same values and a different display name, skip reason, traits or categories fail the build with [VGT0001](../diagnostics/VGT0001.md), because only their order would tell their IDs apart. Keep one of the rows.
 
-A `TestRow` from a [data source attribute](#rows-from-a-data-source-attribute) has the same three properties. Its `Traits` is a list of name and value pairs:
+A `TestRow` from a [data source attribute](#rows-from-a-data-source-attribute) has `DisplayName`, `Skip` and `Traits`. Its `Traits` is a list of name and value pairs:
 
 <!-- snippet: tests-test-row-metadata -->
 <a id='snippet-tests-test-row-metadata'></a>
@@ -202,7 +203,7 @@ The class row keeps its ID when you add, remove or reorder other class rows. Two
 
 Each class row has a class scope of its own, with the ID `TestsDataRows.LabelTests#class-row(System.String:"EUR")`. A container shared with `Scope = Class` and a value that a listener stores in the class scope reach only the tests of that class row. A static test of the class also runs once for each class row, in that class row's scope. The runner always creates a class with class rows through its constructor, and never takes it from the container.
 
-A class `[Row]` takes `DisplayName`, `Skip` and `Traits`, which apply to every test of the class row. `DisplayName` replaces the values in the square brackets, as in `Ends_with_the_currency [Euro]`. `Skip` skips each test of the class row, and `Traits` add to each one. Two class rows with the same values and a different display name, skip reason or traits fail the build with [VGT0001](../diagnostics/VGT0001.md). A method row's `DisplayName` is followed by the class row, as in `a small order [currency: "EUR"]`. Class rows are read from the class itself. A `[Row]` on a base class does not apply to a derived class.
+A class `[Row]` takes `DisplayName`, `Skip`, `Traits` and `Categories`, which apply to every test of the class row. `DisplayName` replaces the values in the square brackets, as in `Ends_with_the_currency [Euro]`. `Skip` skips each test of the class row, and `Traits` and `Categories` add to each one. Two class rows with the same values and a different display name, skip reason, traits or categories fail the build with [VGT0001](../diagnostics/VGT0001.md). A method row's `DisplayName` is followed by the class row, as in `a small order [currency: "EUR"]`. Class rows are read from the class itself. A `[Row]` on a base class does not apply to a derived class.
 
 ## Rows from a member
 

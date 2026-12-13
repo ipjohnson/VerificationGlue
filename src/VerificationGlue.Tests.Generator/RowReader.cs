@@ -454,8 +454,9 @@ internal static class RowReader
         first.DisplayName == second.DisplayName && first.Skip == second.Skip && first.Traits.Equals(second.Traits);
 
     /// <summary>
-    /// Reads the <c>DisplayName</c>, <c>Skip</c> and <c>Traits</c> of a <c>[Row]</c>. Returns why a trait is not
-    /// written <c>"Name=Value"</c>, or null.
+    /// Reads the <c>DisplayName</c>, <c>Skip</c>, <c>Traits</c> and <c>Categories</c> of a <c>[Row]</c>. Each
+    /// category is the trait <c>Category=value</c>. Returns why a trait is not written <c>"Name=Value"</c> or a
+    /// category is null, or null.
     /// </summary>
     private static string? ReadMetadata(AttributeData attribute, out string? displayName, out string? skip, out EquatableArray<TraitModel> traits)
     {
@@ -484,6 +485,22 @@ internal static class RowReader
                         }
 
                         var trait = new TraitModel(text!.Substring(0, separator), text.Substring(separator + 1));
+                        if (!read.Contains(trait))
+                        {
+                            read.Add(trait);
+                        }
+                    }
+
+                    break;
+                case "Categories" when named.Value.Kind == TypedConstantKind.Array && !named.Value.IsNull:
+                    foreach (var item in named.Value.Values)
+                    {
+                        if (item.Value is not string category)
+                        {
+                            return "has the category null, which is not a category name";
+                        }
+
+                        var trait = new TraitModel("Category", category);
                         if (!read.Contains(trait))
                         {
                             read.Add(trait);

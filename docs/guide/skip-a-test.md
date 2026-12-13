@@ -1,6 +1,6 @@
 # Skip a test
 
-At the end of this page you can skip a test from its body or with an attribute, share the reason a test skips as a condition type, and know what each kind of condition costs.
+At the end of this page you can skip a test from its body or with an attribute, run a test only when a condition holds, share the reason a test skips as a condition type, and know what each kind of condition costs.
 
 A skipped test is reported as skipped with its reason, in the console and in the TRX file. It is still listed by `--list-tests`, and `--filter`, `--vg-filter` and `--filter-uid` still select it. Do not skip a test with an early `return`, because a test that returns is reported as passed.
 
@@ -146,9 +146,11 @@ public partial class FileTests
 <sup><a href='/samples/TestsSkipping/SkipTests.cs#L153-L164' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-when-derived-attribute' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-## Skip when a condition is false
+## Run only when a condition is true
 
-`[SkipWhen<Not<T>>]` skips when `T` answers false. `Not<T>` has no members. The generator asks `T` and negates its answer, so `Not<T>` works for every `T` that `[SkipWhen<T>]` accepts. `T`'s `Description` says when `T` skips, so a negated condition does not show it. It shows the attribute's reason, or a sentence such as `Skipped because HasDockerHost is false.` `Not<Not<T>>` is VGT0013, because it asks `T`.
+`[RunWhen<T>]` runs the test only when `T` answers true, and skips it otherwise. It works for every `T` that `[SkipWhen<T>]` accepts. `T`'s `Description` says when `T` skips, so `[RunWhen<T>]` does not show it. It shows the attribute's reason, or a sentence such as `Runs only when HasDockerHost is true.`
+
+`[RunWhen<T>]` is the short form of `[SkipWhen<Not<T>>]`, which skips when `T` answers false. `Not<T>` has no members. The generator asks `T` and negates its answer. Without a reason, `[SkipWhen<Not<T>>]` shows a sentence such as `Skipped because HasDockerHost is false.` `Not<Not<T>>` and `[RunWhen<Not<T>>]` are VGT0013, because each is `[SkipWhen<T>]`.
 
 `EnvironmentVariableCondition` turns an environment variable into a condition in one line. It answers true when the variable is set and not empty:
 
@@ -160,7 +162,7 @@ public sealed class HasDockerHost() : EnvironmentVariableCondition("DOCKER_HOST"
 public partial class ContainerTests
 {
     [VerifyTest]
-    [SkipWhen<Not<HasDockerHost>>]
+    [RunWhen<HasDockerHost>]
     public void Pulls_an_image()
     {
     }
@@ -168,6 +170,8 @@ public partial class ContainerTests
 ```
 <sup><a href='/samples/TestsSkipping/SkipTests.cs#L93-L104' title='Snippet source file'>snippet source</a> | <a href='#snippet-skip-when-not' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+A test with several `[RunWhen<T>]` and `[SkipWhen<T>]` attributes, on the test or its class, runs only when each `[RunWhen<T>]` holds and no `[SkipWhen<T>]` does.
 
 In a test body, `Skip.Unless<T>()` is the negated form, because `Not<T>` implements no interface.
 
@@ -222,7 +226,7 @@ public partial class ReportTests
     }
 
     [VerifyTest]
-    [SkipWhen<Not<Nightly>>("The full report runs only in the nightly build.")]
+    [RunWhen<Nightly>("The full report runs only in the nightly build.")]
     public void Renders_every_page()
     {
     }

@@ -37,6 +37,8 @@ public class VsTestFilterSpecs
     [Theory]
     [InlineData("Category=Checkout", new[] { "Checkout_adds_tax", "Checkout_charges_the_card" })]
     [InlineData("Category~fund", new[] { "Refund_reverses_the_charge" })]
+    [InlineData("Category=Refunds", new[] { "Refund_reverses_the_charge" })]
+    [InlineData("Category=Cards", new[] { "Refund_reverses_the_charge" })]
     [InlineData("Category!=Checkout&Speed=Slow", new[] { "Refund_reverses_the_charge" })]
     [InlineData("Category=Checkout&Speed!~low", new[] { "Checkout_adds_tax" })]
     [InlineData("Owner!=Nobody&Name~Checkout", new[] { "Checkout_adds_tax", "Checkout_charges_the_card" })]

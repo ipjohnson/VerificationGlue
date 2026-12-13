@@ -3,7 +3,7 @@ using VerificationGlue.Tests;
 
 namespace Fixture;
 
-/// <summary>Tests with <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> on the method, and tests that skip with a condition type in their body.</summary>
+/// <summary>Tests with <c>[Skip]</c>, <c>[SkipWhen&lt;T&gt;]</c> and <c>[RunWhen&lt;T&gt;]</c> on the method, and tests that skip with a condition type in their body.</summary>
 public partial class SkipWhenTests
 {
     [VerifyTest]
@@ -33,6 +33,19 @@ public partial class SkipWhenTests
     [VerifyTest]
     [SkipWhen<NeverSkips>]
     public void Runs_when_the_attribute_condition_is_false() => Log.Write("Runs_when_the_attribute_condition_is_false ran");
+
+    [VerifyTest]
+    [RunWhen<NeverSkips>]
+    public void Skips_when_a_run_when_condition_is_false() => Log.Write("Skips_when_a_run_when_condition_is_false ran");
+
+    [VerifyTest]
+    [RunWhen<DescribedNever>("RunWhen: the service is missing.")]
+    public void Skips_with_the_reason_of_a_run_when_condition() => Log.Write("Skips_with_the_reason_of_a_run_when_condition ran");
+
+    [VerifyTest]
+    [RunWhen<AlwaysSkips>]
+    [SkipWhen<NeverSkips>]
+    public void Runs_when_each_run_when_holds_and_no_skip_when_does() => Log.Write("Runs_when_each_run_when_holds_and_no_skip_when_does ran");
 
     [VerifyTest]
     [Skip("Skip: the feature is turned off.")]
@@ -136,7 +149,7 @@ public partial class SkipWhenTests
     }
 }
 
-/// <summary>Each shipped condition in an attribute and negated, and one in a test body.</summary>
+/// <summary>Each shipped condition in an attribute, negated and in <c>[RunWhen&lt;T&gt;]</c>, and one in a test body.</summary>
 public partial class ShippedConditionTests
 {
     [VerifyTest]
@@ -162,6 +175,18 @@ public partial class ShippedConditionTests
     [VerifyTest]
     [SkipWhen<Not<OnMacOS>>]
     public void Runs_only_on_macos() => Log.Write("Runs_only_on_macos ran");
+
+    [VerifyTest]
+    [RunWhen<OnWindows>]
+    public void Runs_when_on_windows() => Log.Write("Runs_when_on_windows ran");
+
+    [VerifyTest]
+    [RunWhen<OnLinux>]
+    public void Runs_when_on_linux() => Log.Write("Runs_when_on_linux ran");
+
+    [VerifyTest]
+    [RunWhen<OnMacOS>]
+    public void Runs_when_on_macos() => Log.Write("Runs_when_on_macos ran");
 
     [VerifyTest]
     [SkipWhen<NativeAot>]

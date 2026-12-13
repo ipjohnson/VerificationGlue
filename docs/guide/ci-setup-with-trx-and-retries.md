@@ -206,19 +206,19 @@ A test that runs past its [time limit](test-lifecycle.md#time-limits) has the ou
 
 In a pattern, `*` matches any run of characters. Matching is case-sensitive. `!` in front of a term selects the tests that the term does not match. `&` joins terms that must all match, and `|` joins alternatives. `&` applies before `|`, and the expression has no parentheses.
 
-`[Trait(name, value)]` goes on a class or a method. A test has the traits of its class and of its method:
+`[Trait(name, value)]` goes on a class or a method. A test has the traits of its class and of its method. `[Category(name)]` is the trait `[Trait("Category", name)]`, so `--vg-filter "trait:Category=Checkout"` and `--filter "Category=Checkout"` select a test with `[Category("Checkout")]`:
 
 <!-- snippet: tests-ci-traits -->
 <a id='snippet-tests-ci-traits'></a>
 ```cs
-[Trait("Category", "Checkout")]
+[Category("Checkout")]
 public partial class CheckoutTests
 {
     [VerifyTest]
     public void Adds_tax() => Prices.WithTax(100m).Should().Be(120m);
 
     [VerifyTest]
-    [Trait("Category", "Manual")]
+    [Category("Manual")]
     public void Prints_a_receipt() => ReceiptPrinter.Print("order 1").Should().BeTrue();
 }
 ```
@@ -257,7 +257,7 @@ A condition is a property, an operator and a value, such as `Category=Manual`. T
 | `FullyQualifiedName` | The full name of the class, a dot and the method name, such as `TestsCi.CheckoutTests.Adds_tax`. Each row of a method has the method's full name. |
 | `Name` | The method name, such as `Adds_tax`. |
 | `DisplayName` | The name that `--list-tests` prints, such as `Converts(code: "GBP")`. |
-| Any other name | The values of the test's `[Trait]` attributes with that name. |
+| Any other name | The values of the test's `[Trait]` attributes with that name. `Category` also takes the names of its `[Category]` attributes. |
 
 The operators are:
 

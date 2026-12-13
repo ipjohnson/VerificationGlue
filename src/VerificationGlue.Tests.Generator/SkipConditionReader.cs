@@ -14,7 +14,7 @@ namespace VerificationGlue.Tests.Generator;
 internal sealed record SkipResult(AttributeData Attribute, string ConditionName, SkipUseModel Use, string? Error, bool Unresolved);
 
 /// <summary>
-/// Reads the <c>[Skip]</c> and <c>[SkipWhen&lt;T&gt;]</c> attributes of a test method and its class, and matches
+/// Reads the <c>[Skip]</c>, <c>[SkipWhen&lt;T&gt;]</c> and <c>[RunWhen&lt;T&gt;]</c> attributes of a test method and its class, and matches
 /// each condition type to the shape the generated code calls. The generator and <see cref="TestAnalyzer"/>
 /// share it, so the conditions the build accepts are the conditions that are registered.
 /// </summary>
@@ -66,8 +66,13 @@ internal static class SkipConditionReader
                 continue;
             }
 
-            var name = type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
-            var error = Check(type, compilation, out var negate, out var condition);
+            var runWhen = RunWhenCondition(attribute);
+            var name = (runWhen ?? type).ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+            var negate = true;
+            SkipConditionModel? condition = null;
+            var error = runWhen is not null && IsNot(runWhen, out _)
+                ? "is Not<T>, so [RunWhen<Not<T>>] runs only when T answers false. Write [SkipWhen<T>] instead"
+                : Check(type, compilation, out negate, out condition);
             if (error is not null)
             {
                 var unresolved = error.EndsWith(UnresolvedReason, System.StringComparison.Ordinal);
@@ -85,7 +90,7 @@ internal static class SkipConditionReader
                 continue;
             }
 
-            var (reasonText, reasonFrom) = Reason(attribute, compilation);
+            var (reasonText, reasonFrom) = runWhen is null ? Reason(attribute, compilation) : (RunWhenReason(attribute, name), null);
             var use = new SkipUseModel(SkipKind.Condition, level, reasonText, reasonFrom, negate, condition, null, null, null);
             results.Add(((int)level + 1, order, new SkipResult(attribute, name, use, null, false)));
         }
@@ -106,6 +111,21 @@ internal static class SkipConditionReader
 
         return false;
     }
+
+    /// <summary>The <c>T</c> of a <c>[RunWhen&lt;T&gt;]</c>, which is <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c>, or null for another attribute.</summary>
+    private static ITypeSymbol? RunWhenCondition(AttributeData attribute) =>
+        attribute.AttributeClass is { IsGenericType: true, TypeArguments.Length: 1 } type && type.ConstructedFrom.ToDisplayString() == KnownTypes.RunWhenAttribute + "<T>"
+            ? type.TypeArguments[0]
+            : null;
+
+    /// <summary>
+    /// The reason of a <c>[RunWhen&lt;T&gt;(reason)]</c>: its argument, or a sentence that says the test runs only when
+    /// the condition <paramref name="name"/> answers true.
+    /// </summary>
+    private static string RunWhenReason(AttributeData attribute, string name) =>
+        attribute.ConstructorArguments.Length == 1 && attribute.ConstructorArguments[0].Value is string reason
+            ? reason
+            : $"Runs only when {name} is true.";
 
     /// <summary>
     /// The reason of a <c>[SkipWhen&lt;T&gt;(reason)]</c>: its argument, or for a derived attribute the attribute

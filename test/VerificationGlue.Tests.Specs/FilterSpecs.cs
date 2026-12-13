@@ -18,8 +18,11 @@ public class FilterSpecs
     [Theory]
     [InlineData("trait:Category=Checkout", new[] { "Checkout_adds_tax", "Checkout_charges_the_card" })]
     [InlineData("trait:Speed=Slow", new[] { "Checkout_charges_the_card", "Refund_reverses_the_charge" })]
-    [InlineData("trait:Category", new[] { "Checkout_adds_tax", "Checkout_charges_the_card", "Refund_reverses_the_charge" })]
+    [InlineData("trait:Category", new[] { "Checkout_adds_tax", "Checkout_charges_the_card", "Prices(quantity: 5, price: 10)", "Refund_reverses_the_charge" })]
     [InlineData("trait:Category=Checkout & !trait:Speed=Slow", new[] { "Checkout_adds_tax" })]
+    [InlineData("trait:Category=Refunds", new[] { "Refund_reverses_the_charge" })]
+    [InlineData("trait:Category=Cards", new[] { "Refund_reverses_the_charge" })]
+    [InlineData("trait:Category=Refunds & trait:Category=Cards", new[] { "Refund_reverses_the_charge" })]
     public void A_trait_filter_selects_by_the_traits_of_the_class_and_the_method(string filter, string[] expected) =>
         Assert.Equal(expected, Listed(filter));
 

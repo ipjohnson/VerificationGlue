@@ -117,13 +117,13 @@ public class ClassRowSpecs
     [VerifyTest]
     public async Task A_class_rows_skip_skips_each_of_its_tests_and_its_traits_add_to_them()
     {
-        var source = Source("[Row(\"SqlServer\", Traits = new[] { \"Provider=Sql\" })] [Row(\"Postgres\", Skip = \"no server\")]");
+        var source = Source("[Row(\"SqlServer\", Traits = new[] { \"Provider=Sql\" }, Categories = [\"Database\"])] [Row(\"Postgres\", Skip = \"no server\")]");
 
         Assert.Equal(
             [
-                (Saves + "#class-row(System.String:\"SqlServer\")", "Provider=Sql"),
+                (Saves + "#class-row(System.String:\"SqlServer\")", "Provider=Sql, Category=Database"),
                 (Saves + "#class-row(System.String:\"Postgres\")", ""),
-                (Totals + "#class-row(System.String:\"SqlServer\")#row(System.Int32:2)", "Provider=Sql"),
+                (Totals + "#class-row(System.String:\"SqlServer\")#row(System.Int32:2)", "Provider=Sql, Category=Database"),
                 (Totals + "#class-row(System.String:\"Postgres\")#row(System.Int32:2)", ""),
             ],
             Registrations.Traits(source));

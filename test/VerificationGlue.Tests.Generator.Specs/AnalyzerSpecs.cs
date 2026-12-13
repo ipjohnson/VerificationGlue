@@ -503,6 +503,7 @@ public class AnalyzerSpecs
     [Row("[Row(2, 10, Traits = new[] { \"Slow\" })]", "has the trait \"Slow\", which is not written \"Name=Value\"")]
     [Row("[Row(2, 10, Traits = new[] { \"=Slow\" })]", "has the trait \"=Slow\", which is not written \"Name=Value\"")]
     [Row("[Row(2, 10, Traits = new string?[] { null })]", "has the trait null, which is not written \"Name=Value\"")]
+    [Row("[Row(2, 10, Categories = new string?[] { null })]", "has the category null, which is not a category name")]
     public async Task A_row_that_does_not_match_its_parameters_reports_VGT0002(string row, string reason, CancellationToken cancellationToken)
     {
         var type = row.Contains("300", StringComparison.Ordinal) ? "byte" : "int";

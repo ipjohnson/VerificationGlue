@@ -1,7 +1,7 @@
 namespace VerificationGlue.Tests.Specs;
 
 /// <summary>
-/// <c>[Skip]</c>, <c>[SkipWhen&lt;T&gt;]</c>, <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c>, the shipped conditions and the body forms
+/// <c>[Skip]</c>, <c>[SkipWhen&lt;T&gt;]</c>, <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c>, <c>[RunWhen&lt;T&gt;]</c>, the shipped conditions and the body forms
 /// <c>Skip.When&lt;T&gt;</c> and <c>Skip.Unless&lt;T&gt;</c> in the fixture's SkipWhenTests.cs: the reason a skip shows,
 /// the order conditions are asked in, and what the runner creates before it asks them.
 /// </summary>
@@ -16,12 +16,16 @@ public class SkipWhenSpecs
         ("Runs_only_on_linux", !OperatingSystem.IsLinux(), "Skipped because OnLinux is false."),
         ("Skips_on_macos", OperatingSystem.IsMacOS(), "Skipped on macOS."),
         ("Runs_only_on_macos", !OperatingSystem.IsMacOS(), "Skipped because OnMacOS is false."),
+        ("Runs_when_on_windows", !OperatingSystem.IsWindows(), "Runs only when OnWindows is true."),
+        ("Runs_when_on_linux", !OperatingSystem.IsLinux(), "Runs only when OnLinux is true."),
+        ("Runs_when_on_macos", !OperatingSystem.IsMacOS(), "Runs only when OnMacOS is true."),
     ];
 
     internal static readonly string[] Passing =
     [
         "Runs_when_a_negated_condition_is_true",
         "Runs_when_the_attribute_condition_is_false",
+        "Runs_when_each_run_when_holds_and_no_skip_when_does",
         "Skips_when_the_variable_is_set",
         "Skips_when_the_variable_has_the_value",
         "Runs_past_skip_when_and_skip_unless_of_conditions_that_let_it_run",
@@ -59,6 +63,8 @@ public class SkipWhenSpecs
         "Skips_with_a_sentence_that_names_the_condition",
         "Skips_when_a_negated_condition_is_false",
         "Skips_with_the_reason_of_a_negated_condition",
+        "Skips_when_a_run_when_condition_is_false",
+        "Skips_with_the_reason_of_a_run_when_condition",
         "Skips_with_the_skip_attribute",
         "Skips_with_a_derived_attribute",
         "Asks_the_cheapest_condition_first",
@@ -119,8 +125,24 @@ public class SkipWhenSpecs
     }
 
     [Theory]
+    [InlineData("Skips_when_a_run_when_condition_is_false", "Runs only when NeverSkips is true.")]
+    [InlineData("Skips_with_the_reason_of_a_run_when_condition", "RunWhen: the service is missing.")]
+    public void RunWhen_skips_when_its_condition_answers_false_with_a_sentence_that_says_when_the_test_runs(string name, string reason)
+    {
+        var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", $"name:Fixture.SkipWhenTests.{name}");
+
+        Assert.True(result.ExitCode == 0, result.Output);
+        Assert.Contains("skipped: 1", result.Output);
+        Assert.Contains("  " + reason + "\n", result.Output.Replace("\r\n", "\n"));
+        Assert.DoesNotContain($"{name} ran", log);
+        Assert.Equal("NotExecuted", Results.Value[name].Outcome);
+        Assert.Equal(reason, Results.Value[name].Message);
+    }
+
+    [Theory]
     [InlineData("Runs_when_a_negated_condition_is_true")]
     [InlineData("Runs_when_the_attribute_condition_is_false")]
+    [InlineData("Runs_when_each_run_when_holds_and_no_skip_when_does")]
     public void A_condition_that_does_not_skip_lets_the_test_run(string name)
     {
         var (result, log) = Fixture.RunLogged(new Dictionary<string, string>(), "--vg-filter", $"name:Fixture.SkipWhenTests.{name}");
@@ -201,7 +223,7 @@ public class SkipWhenSpecs
     }
 
     [Fact]
-    public void Each_shipped_platform_condition_skips_on_its_platform_and_its_negation_everywhere_else()
+    public void Each_shipped_platform_condition_skips_on_its_platform_and_its_negation_and_RunWhen_everywhere_else()
     {
         Assert.All(Platform, test =>
         {

@@ -295,6 +295,40 @@ public class ScheduleSpecs
         Assert.Equal("", traits["OtherTests.Without_traits()"]);
     }
 
+    [VerifyTest]
+    public void A_category_is_the_trait_Category_and_the_categories_of_the_class_and_the_method_add_up()
+    {
+        var traits = Descriptors("""
+            using VerificationGlue.Tests;
+
+            [Category("Checkout")]
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                public void From_the_class() { }
+
+                [VerifyTest]
+                [Category("Slow")]
+                [Category("Checkout")]
+                public void From_both() { }
+
+                [VerifyTest]
+                [Trait("Category", "Slow")]
+                public void From_a_trait() { }
+
+                [VerifyTest]
+                [Category("Database")]
+                [Trait("Speed", "Slow")]
+                public void With_a_trait() { }
+            }
+            """, read => read("Traits"));
+
+        Assert.Equal("Category=Checkout", traits["OrderTests.From_the_class()"]);
+        Assert.Equal("Category=Checkout,Category=Slow", traits["OrderTests.From_both()"]);
+        Assert.Equal(traits["OrderTests.From_both()"], traits["OrderTests.From_a_trait()"]);
+        Assert.Equal("Category=Checkout,Category=Database,Speed=Slow", traits["OrderTests.With_a_trait()"]);
+    }
+
     /// <summary>Each registered test's group, limit, <c>[RunAfter]</c> groups and resource keys, by UID.</summary>
     private static Dictionary<string, (string Group, int MaxParallel, string RunAfter, string Resources)> Schedules(string source) =>
         Descriptors(source, read => (read("ScheduleGroup"), int.Parse(read("MaxParallel")), read("RunAfter"), read("Resources")));
