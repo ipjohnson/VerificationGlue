@@ -1,0 +1,1 @@
+- [Migrate from NUnit](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-nunit.md): move an NUnit test project, attribute by attribute, with setup, fixtures and the VGT0023 code fix.
