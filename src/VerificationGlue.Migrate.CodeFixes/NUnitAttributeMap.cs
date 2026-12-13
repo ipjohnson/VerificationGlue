@@ -53,6 +53,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
 
     public bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass) => false;
 
+    public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
+
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
         var written = new List<IReadOnlyList<AttributeSyntax>>();

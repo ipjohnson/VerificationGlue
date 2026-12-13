@@ -16,9 +16,9 @@ using static VerificationGlue.VerifySyntax;
 
 The tests stay xunit tests. `[Fact]` and `[Theory]` do not change. The [getting started page](getting-started-verify.md#xunit) has the project file.
 
-## Let the code fix rewrite the common calls
+## Move a project in three commands
 
-The `VerificationGlue.Migrate` package holds an analyzer and code fix that rewrite `Assert.Equal`, `NotEqual`, `True`, `False`, `Null`, `NotNull`, `IsType`, `IsAssignableFrom` and the exception checks. Add it for the move, run its fix over the project, and remove it. Run the commands in the directory of the test project, which references xunit and VerificationGlue:
+The `VerificationGlue.Migrate` package holds the analyzer and code fix that rewrite `Assert` calls. Add it for the move, run its fix over the project, and remove it, so the project does not load the migration analyzers after the move. Run the commands in the directory of the test project, which references xunit and VerificationGlue:
 
 ```shell
 dotnet add package VerificationGlue.Migrate
@@ -26,7 +26,21 @@ dotnet format analyzers --diagnostics VGX0002 --severity info
 dotnet remove package VerificationGlue.Migrate
 ```
 
-The fix rewrites a call only when the new check fails on every value on which the `Assert` call fails. [VGX0002](../diagnostics/VGX0002.md) lists each rewrite and the calls it leaves alone. Write those calls by hand with the forms below.
+`dotnet format analyzers` applies the code fix of each [VGX0002](../diagnostics/VGX0002.md) the analyzer reports and saves the files. `--severity info` is needed because VGX0002 is an `Info` diagnostic. Fix all in the IDE does the same while the package is referenced.
+
+The fix rewrites `Assert.Equal`, `NotEqual`, `True`, `False`, `Null`, `NotNull`, `IsType`, `IsAssignableFrom`, the exception checks, `Contains`, `DoesNotContain`, `Empty`, `NotEmpty`, `Single`, `StartsWith`, `EndsWith`, `InRange`, `Skip`, `SkipWhen` and `SkipUnless`. It rewrites a call only when the new check fails on every value on which the `Assert` call fails. A CI spec runs each rewrite and its `Assert` call on the same values and fails when a rewrite passes where `Assert` fails. [VGX0002](../diagnostics/VGX0002.md) lists each rewrite, the few that fail where `Assert` passed, and the reason the fix leaves each other call alone.
+
+The fix leaves these calls for a hand edit. The sections below show the form to write:
+
+- `Contains`, `DoesNotContain`, `StartsWith` and `EndsWith` on a string without `StringComparison.Ordinal`. xunit compares them under the current culture, and the fluent checks compare ordinally. Write the fluent check when an ordinal comparison is what the test means, as in [Strings](#strings).
+- `Contains` and `DoesNotContain` on a collection typed as an interface or on a set, and any call with a comparer or a predicate.
+- `Contains` on a dictionary whose value the test reads. Write `ContainKey`, then read the value from the dictionary.
+- `Equal` on sequences other than arrays and `List<T>` values, `Equal` with a precision, and `Equal` with a tolerance on `float`. [Precision and tolerance](#precision-and-tolerance) shows the forms.
+- `Equal` with an ignore option on two strings, as in [Ignore case, line endings and white space](#ignore-case-line-endings-and-white-space).
+- `All`, `Collection`, `Equivalent`, `Multiple`, `Matches` and `Fail`, as in [Assert.All with one check](#assertall-with-one-check), [Assert.Collection](#assertcollection), [Several checks at once](#several-checks-at-once) and [Explicit failure](#explicit-failure). `Assert.Equivalent(expected, actual)` maps to `VerifyEquivalent(actual, expected)`, as [Compare two values with VerifyEquivalent](verify-equivalent.md) shows.
+- `Skip`, `SkipWhen` and `SkipUnless` in a project that does not reference `VerificationGlue.Tests`. [Migrate from xunit](migrate-from-xunit.md#skipped-tests) shows the `Skip` calls.
+
+When every call in a file is rewritten, remove `using Xunit;` if the file uses nothing else from it.
 
 ## The rule
 
@@ -284,6 +298,8 @@ _order.Shipping.Should().Contain("press");
 ```
 <sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L112-L115' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-strings-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+`Assert.StartsWith`, `EndsWith`, `Contains` and `DoesNotContain` on a string compare under the current culture unless the call passes a `StringComparison`. `StartWith`, `EndWith`, `Contain` and `NotContain` compare ordinally. The two agree on most text. They differ on combining marks and ignorable characters: under `en-US`, `"e\u0301x"` does not start with `"e"`, and `"a\u00ADb"` contains `"ab"`. The code fix rewrites only the calls that pass `StringComparison.Ordinal`.
 
 ### Ignore case, line endings and white space
 

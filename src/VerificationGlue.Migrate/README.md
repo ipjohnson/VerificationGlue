@@ -58,6 +58,17 @@ The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Test]` as `[Ve
 
 [VGT0023](../../docs/diagnostics/VGT0023.md#nunit) lists each rewrite and each attribute the fix leaves.
 
+## Move from MSTest
+
+Swap `MSTest` for `VerificationGlue.Tests` and reference `MSTest.TestFramework` while you convert, so the MSTest attributes and `Assert` still build. Then run:
+
+```shell
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGT0023 --severity info
+```
+
+The fix for [VGT0023](../../docs/diagnostics/VGT0023.md#mstest-tests) writes `[TestMethod]` as `[VerifyTest]` and `[DataRow]` as `[Row]`, and removes `[TestClass]`. A test with an attribute it cannot rewrite, such as `[DynamicData]`, keeps its attributes and its warning. So does each test of a class with `[TestInitialize]` or another setup method, or with a `TestContext` property. Write those tests by hand, then remove `MSTest.TestFramework` and `VerificationGlue.Migrate`.
+
 ## Diagnostics
 
 | ID | What it reports |

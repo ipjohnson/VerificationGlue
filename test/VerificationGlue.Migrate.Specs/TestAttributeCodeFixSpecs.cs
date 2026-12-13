@@ -662,6 +662,7 @@ internal static class AttributeFix
             parseOptions: MigrateHarness.ParseOptions,
             metadataReferences: References));
         project = workspace.AddDocument(project.Id, "Stubs.cs", Microsoft.CodeAnalysis.Text.SourceText.From(Stubs)).Project;
+        project = workspace.AddDocument(project.Id, "MSTest.cs", Microsoft.CodeAnalysis.Text.SourceText.From(MSTestStubs.Source)).Project;
         if (globalUsings is not null)
         {
             project = workspace.AddDocument(project.Id, "GlobalUsings.cs", Microsoft.CodeAnalysis.Text.SourceText.From(globalUsings)).Project;

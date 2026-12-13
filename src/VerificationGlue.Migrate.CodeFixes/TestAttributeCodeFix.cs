@@ -16,11 +16,13 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// Fixes VGT0023 by writing the test attributes of another framework as VerificationGlue.Tests attributes, such as
 /// xunit's <c>[Fact]</c> as <c>[VerifyTest]</c>. The <see cref="IAttributeMap"/> of the diagnostic's <c>Framework</c>
 /// property writes the attributes of the method, of its parameters and of the type that declares it. A method with an
-/// attribute the map cannot rewrite gets no fix. The fix adds <c>using VerificationGlue.Tests;</c> when the file needs
-/// it, and removes the using directive of the framework's namespace when nothing else in the file binds to it. While
-/// the namespace stays imported, a written attribute whose name the namespace also has, such as NUnit's
-/// <c>[Explicit]</c>, is written as <c>[VerificationGlue.Tests.Explicit]</c> so that it does not bind to both. When the
-/// fix adds the using directive of VerificationGlue.Tests, the other uses of such a name are written in full as well.
+/// attribute the map cannot rewrite gets no fix. The fix removes a class marker of the map, such as MSTest's
+/// <c>[TestClass]</c>, once no other member of the class has an attribute of the framework. It adds
+/// <c>using VerificationGlue.Tests;</c> when the file needs it, and removes the using directive of the framework's
+/// namespace when nothing else in the file binds to it. While the namespace stays imported, a written attribute whose
+/// name the namespace also has, such as NUnit's <c>[Explicit]</c>, is written as <c>[VerificationGlue.Tests.Explicit]</c>
+/// so that it does not bind to both. When the fix adds the using directive of VerificationGlue.Tests, the other uses of
+/// such a name are written in full as well.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TestAttributeCodeFix))]
 [Shared]
@@ -35,6 +37,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
     private static readonly ImmutableDictionary<string, IAttributeMap> Maps = new IAttributeMap[]
     {
         new XunitAttributeMap(),
+        new MSTestAttributeMap(),
         new NUnitAttributeMap(),
     }.ToImmutableDictionary(map => map.Framework);
 
@@ -152,6 +155,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
             .SelectMany(method => method.AttributeLists.Concat(method.ParameterList.Parameters.SelectMany(parameter => parameter.AttributeLists)))
             .Concat(types.Keys.SelectMany(type => type.AttributeLists))
             .SelectMany(list => list.Attributes));
+        var classes = WithoutClassMarkers(root, model, fixes.ToDictionary(fix => fix.Key, fix => fix.Value.Map), rewritten, token);
         var maps = fixes.Values.Select(fix => fix.Map).Distinct().ToList();
         var unused = maps.Where(map => !BindsToNamespace(root, model, map, rewritten, token)).ToList();
         var imported = maps.Where(map => !unused.Contains(map) || HasGlobalUsing(model.Compilation, map.Namespace)).ToList();
@@ -159,11 +163,13 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         var others = addUsing ? Shadowed(root, model, imported, rewritten, token) : new Dictionary<AttributeSyntax, AttributeSyntax>();
 
         root = root.ReplaceNodes(
-            fixes.Keys.Cast<SyntaxNode>().Concat(types.Keys).Concat(others.Keys),
+            fixes.Keys.Cast<SyntaxNode>().Concat(types.Keys).Concat(classes.Keys.Where(type => !types.ContainsKey(type))).Concat(others.Keys),
             (original, current) => original switch
             {
                 MethodDeclarationSyntax method => Apply(fixes[method], (MethodDeclarationSyntax)current, imported, model.Compilation),
-                TypeDeclarationSyntax type => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type]),
+                TypeDeclarationSyntax type when types.ContainsKey(type) => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type]),
+                TypeDeclarationSyntax type when classes[type].Count == 0 => ((TypeDeclarationSyntax)current).WithAttributeLists(default).WithLeadingTrivia(original.GetLeadingTrivia()),
+                TypeDeclarationSyntax type => ((TypeDeclarationSyntax)current).WithAttributeLists(classes[type]),
                 AttributeSyntax attribute => others[attribute],
                 _ => current,
             });
@@ -250,6 +256,70 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
             directive.Alias is null &&
             directive.StaticKeyword.RawKind == 0 &&
             directive.Name?.ToString().Replace("global::", "") == name));
+
+    /// <summary>
+    /// The attribute lists, without the class markers of the map, of each class declaration in the document whose
+    /// members other than the fixed methods have no attribute of the map's namespace. Adds each marker it removes to
+    /// <paramref name="rewritten"/>.
+    /// </summary>
+    private static Dictionary<TypeDeclarationSyntax, SyntaxList<AttributeListSyntax>> WithoutClassMarkers(
+        SyntaxNode root, SemanticModel model, Dictionary<MethodDeclarationSyntax, IAttributeMap> fixes, HashSet<AttributeSyntax> rewritten, CancellationToken token)
+    {
+        var fixedMethods = new Dictionary<ISymbol, IAttributeMap>(SymbolEqualityComparer.Default);
+        foreach (var fix in fixes)
+        {
+            if (model.GetDeclaredSymbol(fix.Key, token) is { } symbol)
+            {
+                fixedMethods[symbol] = fix.Value;
+            }
+        }
+
+        var classes = new Dictionary<TypeDeclarationSyntax, SyntaxList<AttributeListSyntax>>();
+        var seen = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+        foreach (var fix in fixedMethods)
+        {
+            var type = fix.Key.ContainingType;
+            var map = fix.Value;
+            if (!seen.Add(type) ||
+                type.GetMembers().Any(member => member is not INamedTypeSymbol &&
+                                                !fixedMethods.ContainsKey(member) &&
+                                                member.GetAttributes().Any(attribute => attribute.AttributeClass is { } attributeClass && InNamespace(attributeClass, map.Namespace))))
+            {
+                continue;
+            }
+
+            foreach (var reference in type.DeclaringSyntaxReferences)
+            {
+                if (reference.SyntaxTree != root.SyntaxTree || reference.GetSyntax(token) is not TypeDeclarationSyntax declaration)
+                {
+                    continue;
+                }
+
+                var replacement = new Dictionary<AttributeSyntax, IReadOnlyList<AttributeSyntax>>();
+                var removed = false;
+                foreach (var attribute in declaration.AttributeLists.SelectMany(list => list.Attributes))
+                {
+                    if (AttributeClass(attribute, model, token) is { } attributeClass && map.IsClassMarker(attributeClass))
+                    {
+                        replacement[attribute] = [];
+                        rewritten.Add(attribute);
+                        removed = true;
+                    }
+                    else
+                    {
+                        replacement[attribute] = [attribute];
+                    }
+                }
+
+                if (removed)
+                {
+                    classes[declaration] = Layout(declaration.AttributeLists, replacement);
+                }
+            }
+        }
+
+        return classes;
+    }
 
     /// <summary>
     /// Writes the method's attribute lists with each attribute replaced. An attribute alone in its list that becomes
