@@ -1,7 +1,3 @@
-using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
-using VerificationGlue.Tests.Generator;
-
 namespace VerificationGlue.Migrate.Specs;
 
 /// <summary>
@@ -62,7 +58,7 @@ public class NUnitAttributeMapSpecs
 
                 [VerifyTest]
                 [Row(2, 10, 20)]
-                [Row(3, 5, 15, Skip = "Prices change on Monday", Traits = new[] { "Category=Pay" })]
+                [Row(3, 5, 15, Skip = "Prices change on Monday", Categories = ["Pay"])]
                 public void Totals(int qty, int price, int expected) => Assert.AreEqual(expected, qty * price);
 
                 [VerifyTest, VerificationGlue.Tests.Explicit]
@@ -96,7 +92,12 @@ public class NUnitAttributeMapSpecs
     [Row("[TestCase(1, TestName = \"one\")]", "int value", "[VerifyTest]\n[Row(1, DisplayName = \"one\")]")]
     [Row("[TestCase(1, Ignore = \"flaky\")]", "int value", "[VerifyTest]\n[Row(1, Skip = \"flaky\")]")]
     [Row("[TestCase(1, IgnoreReason = \"flaky\")]", "int value", "[VerifyTest]\n[Row(1, Skip = \"flaky\")]")]
-    [Row("[TestCase(1, Category = \"Fast,Pay\")]", "int value", "[VerifyTest]\n[Row(1, Traits = new[] { \"Category=Fast\", \"Category=Pay\" })]")]
+    [Row("[TestCase(1, Category = \"Fast,Pay\")]", "int value", "[VerifyTest]\n[Row(1, Categories = [\"Fast\", \"Pay\"])]")]
+    [Row("[TestCase(1, Category = \"Fast\")]", "int value", "[VerifyTest]\n[Row(1, Categories = [\"Fast\"])]")]
+    [Row("[TestCase(1, Category = null)]", "int value", "[VerifyTest]\n[Row(1)]")]
+    [Row("[Test]\n[Category(\"Fast\")]", "", "[VerifyTest]\n[Category(\"Fast\")]")]
+    [Row("[Test, Category(\"Fast\"), Category(\"Pay\")]", "", "[VerifyTest, Category(\"Fast\"), Category(\"Pay\")]")]
+    [Row("[TestCase(1)]\n[NUnit.Framework.Category(\"Fast\")]", "int value", "[VerifyTest]\n[Row(1)]\n[Category(\"Fast\")]")]
     [Row("[TestCase(1, Explicit = false, TestName = null)]", "int value", "[VerifyTest]\n[Row(1)]")]
     [Row("[Test]\n[Ignore(\"later\")]", "", "[VerifyTest]\n[Skip(\"later\")]")]
     [Row("[Test]\n[Explicit]", "", "[VerifyTest]\n[Explicit]")]
@@ -108,6 +109,9 @@ public class NUnitAttributeMapSpecs
     [Row("[Test]\n[Repeat(3)]", "", "[VerifyTest]\n[Repeat(3)]")]
     [Row("[Test]\n[Repeat(3, true)]", "", "[VerifyTest]\n[Repeat(3)]")]
     [Row("[Test]\n[Repeat(3, StopOnFailure = true)]", "", "[VerifyTest]\n[Repeat(3)]")]
+    [Row("[Test]\n[NonParallelizable]", "", "[VerifyTest]\n[NotInParallel]")]
+    [Row("[Test, NonParallelizable()]", "", "[VerifyTest, NotInParallel]")]
+    [Row("[TestCase(1)]\n[NonParallelizableAttribute]", "int value", "[VerifyTest]\n[Row(1)]\n[NotInParallel]")]
     public async Task The_fix_writes_the_attributes_of_one_test(string attributes, string parameters, string expected, CancellationToken cancellationToken)
     {
         var fixedSource = await AttributeFix.Fix(Test(attributes, parameters), cancellationToken);
@@ -186,7 +190,7 @@ public class NUnitAttributeMapSpecs
 
         Assert.Contains("[VerificationGlue.Tests.Explicit]", fixedSource, StringComparison.Ordinal);
         Assert.Contains("[VerificationGlue.Tests.Repeat(3)]", fixedSource, StringComparison.Ordinal);
-        var generated = await Generated(fixedSource, cancellationToken);
+        var generated = await AttributeFix.Generated(fixedSource, cancellationToken);
         Assert.Contains("isExplicit: true", generated, StringComparison.Ordinal);
         Assert.Contains("timeLimit: 2000", generated, StringComparison.Ordinal);
         Assert.Contains("repeat: 3", generated, StringComparison.Ordinal);
@@ -222,7 +226,6 @@ public class NUnitAttributeMapSpecs
     [Row("[Test]\n[Repeat(3, StopOnFailure = false)]", "")]
     [Row("[Test]\n[Retry(3)]", "")]
     [Row("[Test]\n[Culture(\"fr-FR\")]", "")]
-    [Row("[Test]\n[Category(\"Fast\")]", "")]
     [Row("[Test]\n[Sequential]", "[Values(1, 2)] int value, [Values(3, 4)] int other")]
     [Row("[Test]", "[Range(1, 3)] int value")]
     [Row("[Test]", "[Values(1, 2)] int value, [Range(1, 3)] int other")]
@@ -241,7 +244,8 @@ public class NUnitAttributeMapSpecs
     [Row("[TestFixture(\"EUR\")]")]
     [Row("[TestFixture(Category = \"Pay\")]")]
     [Row("[TestFixture]\n[Parallelizable]")]
-    [Row("[Category(\"Pay\")]")]
+    [Row("[NonParallelizable]\n[Parallelizable]")]
+    [Row("[Category(\"Pay\")]\n[Explicit]")]
     [Row("[Explicit]")]
     public async Task A_test_of_a_class_with_an_NUnit_attribute_gets_no_fix(string classAttributes, CancellationToken cancellationToken)
     {
@@ -306,6 +310,221 @@ public class NUnitAttributeMapSpecs
             }
             """,
             cancellationToken);
+    }
+
+    /// <summary>
+    /// <c>[NonParallelizable]</c> on the class becomes <c>[NotInParallel]</c> on the class, so the generator puts each
+    /// test of the class in the exclusive group <c>not-in-parallel</c>.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_fix_writes_NonParallelizable_on_the_class_as_NotInParallel(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using NUnit.Framework;
+
+            namespace Shop;
+
+            [TestFixture]
+            [NonParallelizable]
+            public class SettingsTests
+            {
+                [Test]
+                public void Reads_the_currency() { }
+
+                [Test]
+                [NonParallelizable]
+                public void Reads_the_region() { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            [NotInParallel]
+            public class SettingsTests
+            {
+                [VerifyTest]
+                public void Reads_the_currency() { }
+
+                [VerifyTest]
+                [NotInParallel]
+                public void Reads_the_region() { }
+            }
+            """,
+            fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        var generated = await AttributeFix.Generated(fixedSource, cancellationToken);
+        Assert.Contains("group: \"not-in-parallel\"", generated, StringComparison.Ordinal);
+    }
+
+    [VerifyTest]
+    public async Task The_fix_of_one_test_writes_NonParallelizable_on_the_class_and_leaves_the_other_tests(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using NUnit.Framework;
+
+            [NonParallelizable]
+            public class SettingsTests
+            {
+                [Test]
+                public void Reads_the_currency() { }
+
+                [Test(Description = "Reads the region")]
+                public void Reads_the_region() { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using NUnit.Framework;
+            using VerificationGlue.Tests;
+
+            [NotInParallel]
+            public class SettingsTests
+            {
+                [VerifyTest]
+                public void Reads_the_currency() { }
+
+                [Test(Description = "Reads the region")]
+                public void Reads_the_region() { }
+            }
+            """,
+            fixedSource);
+        Assert.Single(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+    }
+
+    [VerifyTest]
+    public async Task A_test_whose_base_class_or_other_part_has_NonParallelizable_gets_no_fix(CancellationToken cancellationToken)
+    {
+        await NoFix(
+            """
+            using NUnit.Framework;
+
+            [NonParallelizable]
+            public abstract class DatabaseTests { }
+
+            public class OrderTests : DatabaseTests
+            {
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+        await NoFix(
+            """
+            using NUnit.Framework;
+
+            [NonParallelizable]
+            public partial class OrderTests { }
+
+            public partial class OrderTests
+            {
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// NUnit and VerificationGlue.Tests both declare <c>CategoryAttribute</c>. The file keeps <c>using NUnit.Framework;</c>
+    /// for <c>Assert</c>, so the fix writes the <c>[Category]</c> it writes on the class and the method in full, and the
+    /// one of a test it leaves in full with <c>NUnit.Framework</c>, so that no name reports CS0104.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_fix_writes_Category_in_full_while_NUnit_Framework_stays_imported(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using NUnit.Framework;
+
+            namespace Shop;
+
+            [TestFixture]
+            [Category("Pay")]
+            public class OrderTests
+            {
+                [Test]
+                [Category("Slow")]
+                public void Saves() => Assert.That(true);
+
+                [Test]
+                [Category("Slow")]
+                [Retry(3)]
+                public void Prints() => Assert.That(true);
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using NUnit.Framework;
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            [VerificationGlue.Tests.Category("Pay")]
+            public class OrderTests
+            {
+                [VerifyTest]
+                [VerificationGlue.Tests.Category("Slow")]
+                public void Saves() => Assert.That(true);
+
+                [Test]
+                [NUnit.Framework.Category("Slow")]
+                [NUnit.Framework.Retry(3)]
+                public void Prints() => Assert.That(true);
+            }
+            """,
+            fixedSource);
+        var remaining = Assert.Single(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        Assert.Equal("Prints", remaining.Location.SourceTree!.GetText(cancellationToken).ToString(remaining.Location.SourceSpan));
+        Assert.Empty(await AttributeFix.TestDiagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+    }
+
+    /// <summary>A <c>[Category]</c> on the class becomes the <c>[Category]</c> of VerificationGlue.Tests, so it no longer stops the fix.</summary>
+    [VerifyTest]
+    public async Task The_fix_writes_Category_on_the_class_as_Category(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using NUnit.Framework;
+
+            namespace Shop;
+
+            [Category("Pay")]
+            public class OrderTests
+            {
+                [TestCase(1, Category = "Bulk,Slow")]
+                public void Totals(int value) { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            [Category("Pay")]
+            public class OrderTests
+            {
+                [VerifyTest]
+                [Row(1, Categories = ["Bulk", "Slow"])]
+                public void Totals(int value) { }
+            }
+            """,
+            fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        Assert.Empty(await AttributeFix.TestDiagnostics(AttributeFix.Document(fixedSource), cancellationToken));
     }
 
     [VerifyTest]
@@ -476,17 +695,7 @@ public class NUnitAttributeMapSpecs
 
     /// <summary>The <c>#row(...)</c> segments of the test IDs that the generator writes for the source.</summary>
     private static async Task<IReadOnlyList<string>> RowIds(string source, CancellationToken cancellationToken) =>
-        System.Text.RegularExpressions.Regex.Matches(await Generated(source, cancellationToken), "#row\\([^)\"]*\\)").Select(match => match.Value).Distinct().ToList();
-
-    /// <summary>The sources that VerificationGlue.Tests' TestGenerator writes for the source, after checking that it reports no error.</summary>
-    private static async Task<string> Generated(string source, CancellationToken cancellationToken)
-    {
-        var compilation = (await AttributeFix.Document(source).Project.GetCompilationAsync(cancellationToken))!;
-        var driver = CSharpGeneratorDriver.Create([new TestGenerator().AsSourceGenerator()], parseOptions: MigrateHarness.ParseOptions);
-        var result = driver.RunGenerators(compilation, cancellationToken).GetRunResult();
-        Assert.Empty(result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).Select(diagnostic => diagnostic.ToString()));
-        return string.Concat(result.GeneratedTrees.Select(tree => tree.GetText(cancellationToken).ToString()));
-    }
+        System.Text.RegularExpressions.Regex.Matches(await AttributeFix.Generated(source, cancellationToken), "#row\\([^)\"]*\\)").Select(match => match.Value).Distinct().ToList();
 
     private static string Test(string attributes, string parameters) => $$"""
         using System;

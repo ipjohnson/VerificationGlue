@@ -114,6 +114,11 @@ public class TestAttributeCodeFixSpecs
     [Row("[Fact]\n[Xunit.Trait(\"Speed\", \"Fast\")]", "[VerifyTest]\n[Trait(\"Speed\", \"Fast\")]")]
     [Row("[Fact]\n[Obsolete(\"Use the new total\")]", "[VerifyTest]\n[Obsolete(\"Use the new total\")]")]
     [Row("[Fact] [Trait(\"Speed\", \"Fast\")]", "[VerifyTest] [Trait(\"Speed\", \"Fast\")]")]
+    [Row("[Fact]\n[Trait(\"Category\", \"Slow\")]", "[VerifyTest]\n[Category(\"Slow\")]")]
+    [Row("[Fact]\n[Trait(OrderTests.CategoryName, OrderTests.Speed)]", "[VerifyTest]\n[Category(OrderTests.Speed)]")]
+    [Row("[Fact, Trait(\"Category\", \"Slow\"), Trait(\"Area\", \"Pay\")]", "[VerifyTest, Category(\"Slow\"), Trait(\"Area\", \"Pay\")]")]
+    [Row("[Fact]\n[Trait(\"category\", \"Slow\")]", "[VerifyTest]\n[Trait(\"category\", \"Slow\")]")]
+    [Row("[Fact]\n[Trait(value: \"Slow\", name: \"Category\")]", "[VerifyTest]\n[Trait(value: \"Slow\", name: \"Category\")]")]
     [Row("[Theory]\n[InlineData(1)]\n[InlineData(2)]", "[VerifyTest]\n[Row(1)]\n[Row(2)]")]
     [Row("[Theory]\n[InlineData(data: 1)]", "[VerifyTest]\n[Row(1)]")]
     [Row("[Theory, InlineData(1), InlineData(2)]", "[VerifyTest, Row(1), Row(2)]")]
@@ -123,6 +128,9 @@ public class TestAttributeCodeFixSpecs
     [Row("[Theory]\n[InlineData(1, Traits = new[] { \"Speed\", \"Fast\" })]", "[VerifyTest]\n[Row(1, Traits = new[] { \"Speed=Fast\" })]")]
     [Row("[Theory]\n[InlineData(1, Traits = new string[] { OrderTests.Speed, \"Fast\" })]", "[VerifyTest]\n[Row(1, Traits = new[] { \"Speed=Fast\" })]")]
     [Row("[Theory]\n[InlineData(1, Traits = [])]", "[VerifyTest]\n[Row(1)]")]
+    [Row("[Theory]\n[InlineData(1, Traits = [\"Category\", \"A\"])]", "[VerifyTest]\n[Row(1, Categories = [\"A\"])]")]
+    [Row("[Theory]\n[InlineData(1, Traits = [\"Category\", \"A\", \"Speed\", \"Fast\", \"Category\", \"B\"])]", "[VerifyTest]\n[Row(1, Traits = new[] { \"Speed=Fast\" }, Categories = [\"A\", \"B\"])]")]
+    [Row("[Theory]\n[InlineData(1, Traits = [\"Category\", \"A\"], Skip = \"flaky\")]", "[VerifyTest]\n[Row(1, Categories = [\"A\"], Skip = \"flaky\")]")]
     [Row("[Theory(Skip = \"later\")]\n[InlineData(1)]", "[VerifyTest]\n[Skip(\"later\")]\n[Row(1)]")]
     [Row("[Theory(Explicit = true, Timeout = 100)]\n[InlineData(1)]", "[VerifyTest]\n[Explicit]\n[TimeLimit(100)]\n[Row(1)]")]
     public async Task The_fix_writes_the_attributes_of_one_test(string attributes, string expected, CancellationToken cancellationToken)
@@ -227,6 +235,50 @@ public class TestAttributeCodeFixSpecs
             """,
             fixedSource);
         Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+    }
+
+    [VerifyTest]
+    public async Task The_fix_writes_a_Category_trait_of_the_class_as_Category(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using Xunit;
+
+            [Trait("Category", "Pay")]
+            [Trait("Area", "Checkout")]
+            public class OrderTests
+            {
+                [Fact]
+                public void Totals() => Assert.True(true);
+
+                [Theory]
+                [InlineData(1, Traits = ["Category", "Slow"])]
+                public void Counts(int value) => Assert.True(value > 0);
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+            using Xunit;
+
+            [Category("Pay")]
+            [VerificationGlue.Tests.Trait("Area", "Checkout")]
+            public class OrderTests
+            {
+                [VerifyTest]
+                public void Totals() => Assert.True(true);
+
+                [VerifyTest]
+                [Row(1, Categories = ["Slow"])]
+                public void Counts(int value) => Assert.True(value > 0);
+            }
+            """,
+            fixedSource);
+        var document = AttributeFix.Document(fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(document, cancellationToken));
+        Assert.Empty(await AttributeFix.TestDiagnostics(document, cancellationToken));
     }
 
     [VerifyTest]
@@ -369,6 +421,8 @@ public class TestAttributeCodeFixSpecs
         public class OrderTests
         {
             public const string Speed = "Speed";
+
+            public const string CategoryName = "Category";
 
             public static bool Ci => false;
 
@@ -557,8 +611,11 @@ internal static class AttributeFix
             [AttributeUsage(AttributeTargets.Method)]
             public class SequentialAttribute : Attribute { }
 
-            [AttributeUsage(AttributeTargets.Class)]
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
             public class ParallelizableAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+            public sealed class NonParallelizableAttribute : ParallelizableAttribute { }
 
             [AttributeUsage(AttributeTargets.Method)]
             public class SetUpAttribute : Attribute { }
@@ -648,6 +705,16 @@ internal static class AttributeFix
     {
         var compilation = (await document.Project.GetCompilationAsync(cancellationToken))!;
         return await compilation.WithAnalyzers([new TestAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+    }
+
+    /// <summary>The sources that VerificationGlue.Tests' TestGenerator writes for the source, after checking that it reports no error.</summary>
+    public static async Task<string> Generated(string source, CancellationToken cancellationToken, string? globalUsings = null)
+    {
+        var compilation = (await Document(source, globalUsings).Project.GetCompilationAsync(cancellationToken))!;
+        var driver = CSharpGeneratorDriver.Create([new TestGenerator().AsSourceGenerator()], parseOptions: MigrateHarness.ParseOptions);
+        var result = driver.RunGenerators(compilation, cancellationToken).GetRunResult();
+        Assert.Empty(result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).Select(diagnostic => diagnostic.ToString()));
+        return string.Concat(result.GeneratedTrees.Select(tree => tree.GetText(cancellationToken).ToString()));
     }
 
     public static Document Document(string source, string? globalUsings = null)

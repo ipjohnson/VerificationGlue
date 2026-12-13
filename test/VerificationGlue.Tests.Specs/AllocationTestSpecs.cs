@@ -30,6 +30,13 @@ public class AllocationTestSpecs
         "Empty_body_of_a_class_that_allocates_around_it",
         "Rents_and_returns_under_noise",
         "Rents_and_returns_across_an_await",
+        "Allocates_once_in_1000_calls_over_1000_operations",
+        "Allocates_once_in_1000_calls_in_one_operation",
+        "Fails_with_UntilStable_and_Operations",
+        "Settles_after_its_first_60_calls",
+        "Fails_when_its_bytes_do_not_settle",
+        "Refuses_0_operations",
+        "Fails_with_the_batches_it_took_to_settle",
     ];
 
     private static readonly string Filter = string.Join('|', Explicit.Select(name => "Name=" + name.Split('(')[0]).Distinct());
@@ -97,6 +104,7 @@ public class AllocationTestSpecs
             "tries: 3, 0 discarded because a gen2 collection ran, at most 5 a run",
             "collections during the tries: gen0 ",
             "warm-up: 1 call",
+            "Operations: 1 call a run",
             Build);
         Assert.Matches(new Regex(@"collections during the tries: gen0 \d+, gen1 \d+, gen2 0"), result.Message);
     }
@@ -208,6 +216,101 @@ public class AllocationTestSpecs
         Assert.Equal("The test ran past its time limit of 300 ms, set by [TimeLimit] on Fixture.AllocationTests.Stops_measuring_at_its_time_limit.", result.Thrown);
         Assert.InRange(run.Log.Count(line => line == "allocation call"), 1, 10);
         Assert.True(result.Duration < TimeSpan.FromSeconds(2), result.Duration.ToString());
+    }
+
+    [Fact]
+    public void A_body_that_allocates_once_in_1000_calls_measures_8_bytes_with_1000_operations()
+    {
+        var result = Run.Value.Results["Allocates_once_in_1000_calls_over_1000_operations"];
+
+        // The body allocates a byte[8192], 8216 bytes, once in 1000 calls, and 8.216 rounds to 8.
+        Assert.True(result.Outcome == "Passed", result.Message);
+    }
+
+    [Fact]
+    public void The_fewest_of_the_single_call_runs_misses_an_allocation_made_once_in_1000_calls()
+    {
+        var result = Run.Value.Results["Allocates_once_in_1000_calls_in_one_operation"];
+
+        // At most one of the three measured calls allocates, so the fewest bytes are 0.
+        Assert.True(result.Outcome == "Passed", result.Message);
+    }
+
+    [Fact]
+    public void A_failure_names_UntilStable_the_batches_it_took_and_Operations()
+    {
+        var result = Run.Value.Results["Fails_with_UntilStable_and_Operations"];
+
+        Assert.Equal("Failed", result.Outcome);
+        AssertLinesInOrder(
+            result.Message,
+            "check     [AllocationTest(0)]",
+            "actual    8 bytes",
+            "expected  0 bytes",
+            "detail    8 more than expected",
+            "runs: 8, 8, 8 bytes",
+            "tries: 3, 0 discarded because a gen2 collection ran, at most 5 a run",
+            "warm-up: UntilStable, the bytes settled after 3 batches of 50 calls with a 200 ms pause after each",
+            "batches: 8, 8, 8 bytes",
+            "Operations: 1000 calls a run, so each run is its bytes divided by 1000 and rounded to even",
+            Build);
+    }
+
+    [Fact]
+    public void UntilStable_measures_the_bytes_after_they_settle()
+    {
+        var result = Run.Value.Results["Settles_after_its_first_60_calls"];
+
+        Assert.True(result.Outcome == "Passed", result.Message);
+    }
+
+    [Fact]
+    public void UntilStable_stops_after_two_equal_batches_from_the_second_on_and_reports_the_batches()
+    {
+        var run = Run.Value;
+        var result = run.Results["Fails_with_the_batches_it_took_to_settle"];
+
+        // The first batch measures call 51, which allocates. The second and third measure calls 102 and 153.
+        Assert.Equal("Failed", result.Outcome);
+        AssertLinesInOrder(
+            result.Message,
+            "check     [AllocationTest(1024)]",
+            "actual    0 bytes",
+            "runs: 0, 0, 0 bytes",
+            "warm-up: UntilStable, the bytes settled after 3 batches of 50 calls with a 200 ms pause after each",
+            "batches: 1024, 0, 0 bytes",
+            "Operations: 1 call a run",
+            Build);
+
+        // 3 batches of 50 calls, a measured call after each, then 3 measured runs.
+        Assert.Contains("until stable calls=156", run.Log);
+    }
+
+    [Fact]
+    public void UntilStable_measures_after_10_batches_when_the_bytes_do_not_settle_and_says_so()
+    {
+        var result = Run.Value.Results["Fails_when_its_bytes_do_not_settle"];
+
+        Assert.Equal("Failed", result.Outcome);
+        AssertLinesInOrder(
+            result.Message,
+            "check     [AllocationTest(0)]",
+            "warm-up: UntilStable, the bytes did not settle in 10 batches of 50 calls with a 200 ms pause after each",
+            "batches: ",
+            "Operations: 1 call a run",
+            Build);
+        var batches = Regex.Match(result.Message, "batches: ([0-9, ]+) bytes").Groups[1].Value.Split(", ");
+        Assert.Equal(10, batches.Length);
+        Assert.Equal(10, batches.Distinct().Count());
+    }
+
+    [Fact]
+    public void Operations_0_is_refused()
+    {
+        var result = Run.Value.Results["Refuses_0_operations"];
+
+        Assert.Equal("Failed", result.Outcome);
+        Assert.Contains("Operations is the calls of the body in one measured run, 1 or more. (Parameter 'Operations')", result.Thrown, StringComparison.Ordinal);
     }
 
     private static void AssertLinesInOrder(string message, params string[] parts)

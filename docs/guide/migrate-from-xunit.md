@@ -50,6 +50,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Fact]` | `[VerifyTest]` |
 | `[Theory]` with `[InlineData]` | `[VerifyTest]` with `[Row]` |
 | `[InlineData(..., Skip = reason, TestDisplayName = name, Traits = ["Name", "Value"])]` | `[Row(..., Skip = reason, DisplayName = name, Traits = new[] { "Name=Value" })]` |
+| `Traits = ["Category", "A"]` on `[InlineData]` | `Categories = ["A"]` on `[Row]` |
 | `TheoryDataRow` with `Skip`, `TestDisplayName` or `Traits` | `TestRow` with `Skip`, `DisplayName` or `Traits`, from an `ITestDataSource` |
 | `[MemberData]` returning `TheoryData` | `[RowSource]` returning tuples |
 | `[MemberData(nameof(X.Cases), MemberType = typeof(X))]` | `[RowSource(nameof(X.Cases), MemberType = typeof(X))]` |
@@ -59,8 +60,9 @@ The package makes the project a test application, so the project needs no `Outpu
 | `ITestOutputHelper` in the constructor | an `ITestOutput` parameter |
 | tests of one class run one at a time | `[assembly: RunClassTestsOneAtATime]` |
 | `[Collection]` | `[Resource]` or `[ScheduleGroup]` |
-| `[Collection]` with `DisableParallelization = true` | `[ScheduleGroup(name, MaxParallel = 1, Exclusive = true)]` |
+| `[Collection]` with `DisableParallelization = true` | `[NotInParallel]` on each class of the collection |
 | `[Trait]` | `[Trait]` |
+| `[Trait("Category", name)]` | `[Category(name)]` |
 | `IClassFixture<T>` | `[Container<T>]` with class scope |
 | `IAsyncLifetime` on a test class | `IAsyncInitializer` and `IAsyncDisposable`, with the same `InitializeAsync` and `DisposeAsync` bodies |
 | `Assert.Skip(reason)` | `Skip.Test(reason)` |
@@ -68,7 +70,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `Assert.SkipUnless(condition, reason)` | `Skip.Unless(condition, reason)` |
 | `[Fact(Skip = reason)]` | `[VerifyTest]` with `[Skip(reason)]` |
 | `[Fact(Skip = reason, SkipWhen = nameof(P))]` | `[SkipWhen<T>(reason)]`, where `T` has a `Skip` member |
-| `[Fact(Skip = reason, SkipUnless = nameof(P))]` | `[SkipWhen<Not<T>>(reason)]` |
+| `[Fact(Skip = reason, SkipUnless = nameof(P))]` | `[RunWhen<T>(reason)]` |
 | `SkipType = typeof(X)` | `T` is the condition type, so there is no separate property |
 | `[Fact(Explicit = true)]` | `[VerifyTest]` with `[Explicit]` |
 | `[Fact(Timeout = n)]` | `[VerifyTest]` with [`[TimeLimit(n)]`](test-lifecycle.md#time-limits) |
@@ -485,12 +487,12 @@ public class TaxTests
 <sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L165-L186' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Put the classes in a schedule group with `Exclusive = true`. An exclusive group starts after every other group has finished, and no test of another group starts while it runs. `MaxParallel = 1` also runs its own tests one at a time, as xunit does:
+Put `[NotInParallel]` on each class of the collection. Its tests start after every other test has finished, run one at a time, and no other test starts while they run, as xunit runs the collection:
 
 <!-- snippet: migrate-from-xunit-disable-parallelization-after -->
 <a id='snippet-migrate-from-xunit-disable-parallelization-after'></a>
 ```cs
-[ScheduleGroup("tax-rate", MaxParallel = 1, Exclusive = true)]
+[NotInParallel]
 public partial class TaxTests
 {
     [VerifyTest]
@@ -511,7 +513,7 @@ public partial class TaxTests
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L167-L185' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The group needs no `[RunAfter]`, and a group added later does not run beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-group-alone) describes exclusive groups.
+`[NotInParallel]` is the short form of `[ScheduleGroup("not-in-parallel", MaxParallel = 1, Exclusive = true)]`. It needs no `[RunAfter]`, and a group added later does not run beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-test-with-nothing-beside-it) describes `[NotInParallel]`, and [Run a group alone](scheduling-groups-and-resources.md#run-a-group-alone) the long form with a name of its own.
 
 ## Traits
 
@@ -540,6 +542,8 @@ public void Unknown_code_keeps_the_total()
 ```
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L42-L49' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-trait-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+A trait named `Category` has a short form, `[Category(name)]`, which is `[Trait("Category", name)]`. `Categories = ["A"]` on a `[Row]` is `Traits = new[] { "Category=A" }`.
 
 `dotnet test --filter "Speed=Fast"` selects the test in both projects, with the VSTest filter syntax that xunit.v3 takes. `--vg-filter "trait:Speed=Fast"` selects it in the VerificationGlue.Tests project. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#select-tests-with---filter) shows both syntaxes and how `--filter` differs from xunit.v3.
 
@@ -687,7 +691,7 @@ public void Pays_with_a_gift_card()
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L73-L79' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-skip-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-xunit's `Skip`, `SkipWhen`, `SkipUnless` and `SkipType` properties of `[Fact]` become attributes. `[Skip(reason)]` always skips. A `SkipWhen` or `SkipUnless` property names a static `bool` property of the test class or of `SkipType`. Move that property into a class of its own and name it `Skip`. Then `SkipWhen` becomes `[SkipWhen<T>(reason)]` and `SkipUnless` becomes `[SkipWhen<Not<T>>(reason)]`. A platform check becomes a shipped condition such as `OnWindows`:
+xunit's `Skip`, `SkipWhen`, `SkipUnless` and `SkipType` properties of `[Fact]` become attributes. `[Skip(reason)]` always skips. A `SkipWhen` or `SkipUnless` property names a static `bool` property of the test class or of `SkipType`. Move that property into a class of its own and name it `Skip`. Then `SkipWhen` becomes `[SkipWhen<T>(reason)]` and `SkipUnless` becomes `[RunWhen<T>(reason)]`, which skips when `T` answers false. A platform check becomes a shipped condition such as `OnWindows`:
 
 <!-- snippet: migrate-from-xunit-fact-skip-before -->
 <a id='snippet-migrate-from-xunit-fact-skip-before'></a>
@@ -734,7 +738,7 @@ public partial class SkippedFactTests
     }
 
     [VerifyTest]
-    [SkipWhen<Not<HasSandbox>>("Set PAYMENTS_SANDBOX_URL to run the sandbox tests.")]
+    [RunWhen<HasSandbox>("Set PAYMENTS_SANDBOX_URL to run the sandbox tests.")]
     public void Charges_through_the_sandbox()
     {
         Sandbox.Url.Should().StartWith("https://");
@@ -818,6 +822,8 @@ The first two commands swap the runner, as [Change the project](#change-the-proj
 | `Explicit = true` on `[Fact]` or `[Theory]` | `[Explicit]` |
 | `Timeout = n` on `[Fact]` or `[Theory]` | `[TimeLimit(n)]` |
 | `Skip`, `TestDisplayName` and `Traits = ["Name", "Value"]` on `[InlineData]` | `Skip`, `DisplayName` and `Traits = new[] { "Name=Value" }` on `[Row]` |
+| `Traits = ["Category", "A"]` on `[InlineData]` | `Categories = ["A"]` on `[Row]`, next to `Traits` for the traits with other names |
+| `[Trait("Category", name)]` on the method or the class | `[Category(name)]` |
 | `[Trait(name, value)]` | `[Trait(name, value)]` |
 
 The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. It removes `using Xunit;` only when nothing else in the file binds to it. A file that calls `Assert` keeps it, because `Assert` is in the `Xunit` namespace.
@@ -826,13 +832,13 @@ The fix does not change a test that has an attribute it cannot rewrite. The test
 
 - `[MemberData]` and `[ClassData]`. [Rows from a member](#rows-from-a-member) shows how to write them with `[RowSource]`.
 - `DisplayName` on `[Fact]` or `[Theory]`, because `[VerifyTest]` has no display name.
-- `SkipWhen`, `SkipUnless` and `SkipType`. [Skipped tests](#skipped-tests) shows how to write them with `[SkipWhen<T>]`.
+- `SkipWhen`, `SkipUnless` and `SkipType`. [Skipped tests](#skipped-tests) shows how to write them with `[SkipWhen<T>]` and `[RunWhen<T>]`.
 - `Explicit`, `Timeout`, `Label`, `SkipWhen`, `SkipUnless` and `SkipType` on `[InlineData]`, and `Traits` that are not constant strings in pairs.
 - Any other xunit attribute or property on the method, and an attribute class that derives from an xunit attribute, such as a `[SlowFact]` of your own.
 
 The fix changes only the attributes of a test method. Change `ITestOutputHelper`, `IClassFixture<T>`, `[Collection]` and `IAsyncLifetime` by hand, as the sections above show.
 
-While the project references `xunit.v3.extensibility.core`, `Trait` and `TestContext` name a type of both `Xunit` and `VerificationGlue.Tests`. In a file that keeps `using Xunit;`, the fix writes each `[Trait]` as `[VerificationGlue.Tests.Trait]`. It does not change a use of `TestContext`, so the file reports CS0104 for each one until you remove the package.
+While the project references `xunit.v3.extensibility.core`, `Trait` and `TestContext` name a type of both `Xunit` and `VerificationGlue.Tests`. In a file that keeps `using Xunit;`, the fix writes each `[Trait]` as `[VerificationGlue.Tests.Trait]`. xunit has no `[Category]`, so the fix writes `[Category]` as it is. It does not change a use of `TestContext`, so the file reports CS0104 for each one until you remove the package.
 
 Write the tests that still report VGT0023 by hand. When the build reports no VGT0023, remove both packages:
 

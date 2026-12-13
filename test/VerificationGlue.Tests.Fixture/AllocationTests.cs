@@ -18,6 +18,11 @@ public partial class AllocationTests
     public const int ManyArrays = 8192;
     public const long ManyArraysBytes = ManyArrays * 8216L;
 
+    // A byte[8192] is 8216 bytes, and 8216 bytes over 1000 calls round to 8.
+    public const long OnceIn1000CallsBytes = 8;
+
+    private int _calls;
+
     [AllocationTest(ArrayBytes)]
     public void Sync_body_allocates_an_array() => Allocation.Keep(new byte[1000]);
 
@@ -90,6 +95,59 @@ public partial class AllocationTests
         Log.Write("allocation call");
         Thread.Sleep(100);
     }
+
+    [AllocationTest(OnceIn1000CallsBytes, Operations = 1000)]
+    public void Allocates_once_in_1000_calls_over_1000_operations() => AllocateOnceIn1000Calls();
+
+    [AllocationTest(0)]
+    public void Allocates_once_in_1000_calls_in_one_operation() => AllocateOnceIn1000Calls();
+
+    [AllocationTest(0, UntilStable = true, Operations = 1000)]
+    public void Fails_with_UntilStable_and_Operations() => AllocateOnceIn1000Calls();
+
+    [AllocationTest(0, UntilStable = true)]
+    public void Settles_after_its_first_60_calls()
+    {
+        if (++_calls <= 60)
+        {
+            Allocation.Keep(new byte[1000]);
+        }
+    }
+
+    [AllocationTest(0, UntilStable = true)]
+    public void Fails_when_its_bytes_do_not_settle() => Allocation.Keep(new byte[++_calls]);
+
+    [AllocationTest(0, Operations = 0)]
+    public void Refuses_0_operations() { }
+
+    private void AllocateOnceIn1000Calls()
+    {
+        if (++_calls % 1000 == 0)
+        {
+            Allocation.Keep(new byte[8192]);
+        }
+    }
+}
+
+/// <summary>
+/// An <c>[AllocationTest]</c> with <see cref="AllocationTestAttribute.UntilStable"/> whose body allocates in its first
+/// 60 calls only, and which expects those bytes, so it fails with the batches. It logs its calls when it is disposed.
+/// </summary>
+[Explicit]
+public partial class AllocationUntilStableTests : IDisposable
+{
+    private int _calls;
+
+    [AllocationTest(AllocationTests.ArrayBytes, UntilStable = true)]
+    public void Fails_with_the_batches_it_took_to_settle()
+    {
+        if (++_calls <= 60)
+        {
+            Allocation.Keep(new byte[1000]);
+        }
+    }
+
+    public void Dispose() => Log.Write($"until stable calls={_calls}");
 }
 
 /// <summary>

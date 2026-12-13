@@ -31,7 +31,7 @@ public partial class PricingTests
     [VerifyTest]
     [Row(2, 10, DisplayName = "A small order")]
     [Row(0, 10, Skip = "Zero quantity is not decided yet.")]
-    [Row(500, 10, Traits = new[] { "Category=Bulk" })]
+    [Row(500, 10, Categories = ["Bulk"])]
     public void Charges(int qty, int price)
     {
         Pricing.Total(qty, price).Should().BeGreaterThan(0);
@@ -70,7 +70,7 @@ public partial class PricingTests
 
     #region migrate-from-nunit-category-after
     [VerifyTest]
-    [Trait("Category", "Fast")]
+    [Category("Fast")]
     public void Unknown_code_keeps_the_total()
     {
         Pricing.Discounted(100, "NONE").Should().Be(100);

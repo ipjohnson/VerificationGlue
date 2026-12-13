@@ -89,7 +89,7 @@ public partial class SkippedFactTests
     }
 
     [VerifyTest]
-    [SkipWhen<Not<HasSandbox>>("Set PAYMENTS_SANDBOX_URL to run the sandbox tests.")]
+    [RunWhen<HasSandbox>("Set PAYMENTS_SANDBOX_URL to run the sandbox tests.")]
     public void Charges_through_the_sandbox()
     {
         Sandbox.Url.Should().StartWith("https://");
@@ -165,7 +165,7 @@ public partial class RestockTests
 #endregion
 
 #region migrate-from-xunit-disable-parallelization-after
-[ScheduleGroup("tax-rate", MaxParallel = 1, Exclusive = true)]
+[NotInParallel]
 public partial class TaxTests
 {
     [VerifyTest]

@@ -75,6 +75,20 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         };
     }
 
+    /// <summary>
+    /// <c>[RunWhen&lt;T&gt;]</c> with the shipped condition <paramref name="condition"/>, such as <c>OnLinux</c>, and the
+    /// reason when there is one.
+    /// </summary>
+    internal static AttributeSyntax RunWhen(string condition, ExpressionSyntax? reason)
+    {
+        var name = SyntaxFactory.GenericName(
+            SyntaxFactory.Identifier("RunWhen"),
+            SyntaxFactory.TypeArgumentList(SyntaxFactory.SingletonSeparatedList<TypeSyntax>(SyntaxFactory.IdentifierName(condition))));
+        return reason is null
+            ? SyntaxFactory.Attribute(name)
+            : SyntaxFactory.Attribute(name, SyntaxFactory.AttributeArgumentList(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.AttributeArgument(reason.WithoutTrivia()))));
+    }
+
     private static Fix? Fixable(SyntaxNode root, SemanticModel model, Diagnostic diagnostic, CancellationToken token)
     {
         if (!diagnostic.Properties.TryGetValue("Framework", out var framework) ||
@@ -133,7 +147,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         var root = (CompilationUnitSyntax)(await document.GetSyntaxRootAsync(token).ConfigureAwait(false))!;
         var model = (await document.GetSemanticModelAsync(token).ConfigureAwait(false))!;
         var fixes = new Dictionary<MethodDeclarationSyntax, Fix>();
-        var types = new Dictionary<TypeDeclarationSyntax, SyntaxList<AttributeListSyntax>>();
+        var types = new Dictionary<TypeDeclarationSyntax, Fix>();
         foreach (var diagnostic in diagnostics)
         {
             if (Fixable(root, model, diagnostic, token) is { } fix)
@@ -141,7 +155,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
                 fixes[fix.Method] = fix;
                 if (fix.Type is not null)
                 {
-                    types[fix.Type] = fix.TypeLists;
+                    types[fix.Type] = fix;
                 }
             }
         }
@@ -168,7 +182,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
             (original, current) => original switch
             {
                 MethodDeclarationSyntax method => Apply(fixes[method], (MethodDeclarationSyntax)current, imported, model.Compilation),
-                TypeDeclarationSyntax type when types.ContainsKey(type) => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type]),
+                TypeDeclarationSyntax type when types.ContainsKey(type) => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type], imported, model.Compilation),
                 TypeDeclarationSyntax type when classes[type].Count == 0 => ((TypeDeclarationSyntax)current).WithAttributeLists(default).WithLeadingTrivia(original.GetLeadingTrivia()),
                 TypeDeclarationSyntax type => ((TypeDeclarationSyntax)current).WithAttributeLists(classes[type]),
                 AttributeSyntax attribute => others[attribute],
@@ -244,9 +258,19 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         return shadowed;
     }
 
-    /// <summary>The type with its written attribute lists. When none is left, the type keeps the leading trivia of the first.</summary>
-    private static TypeDeclarationSyntax WithAttributeLists(TypeDeclarationSyntax current, TypeDeclarationSyntax original, SyntaxList<AttributeListSyntax> lists)
+    /// <summary>
+    /// The type with its written attribute lists, qualified as <see cref="Apply"/> qualifies the method's. When none is
+    /// left, the type keeps the leading trivia of the first.
+    /// </summary>
+    private static TypeDeclarationSyntax WithAttributeLists(
+        TypeDeclarationSyntax current, TypeDeclarationSyntax original, Fix fix, List<IAttributeMap> imported, Compilation compilation)
     {
+        var lists = fix.TypeLists;
+        if (imported.Contains(fix.Map))
+        {
+            lists = SyntaxFactory.List(lists.Select(list => list.ReplaceNodes(list.Attributes, (_, attribute) => Qualify(attribute, fix.Map, compilation))));
+        }
+
         var type = current.WithAttributeLists(lists);
         return lists.Count == 0 ? type.WithLeadingTrivia(original.AttributeLists[0].GetLeadingTrivia()) : type;
     }
@@ -409,7 +433,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
                 continue;
             }
 
-            if (Qualified(name))
+            if (Qualified(name) || InDroppedArguments(name, model, map, rewritten, token))
             {
                 continue;
             }
@@ -435,6 +459,13 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
 
         return false;
     }
+
+    /// <summary>True for a name in the arguments of a rewritten attribute whose arguments the map does not write.</summary>
+    private static bool InDroppedArguments(SimpleNameSyntax name, SemanticModel model, IAttributeMap map, HashSet<AttributeSyntax> rewritten, CancellationToken token) =>
+        name.FirstAncestorOrSelf<AttributeArgumentSyntax>()?.Parent?.Parent is AttributeSyntax attribute &&
+        rewritten.Contains(attribute) &&
+        AttributeClass(attribute, model, token) is { } type &&
+        map.DropsArguments(type);
 
     private static bool InNamespace(INamedTypeSymbol type, string name) => type.ContainingNamespace?.ToDisplayString() == name;
 

@@ -59,7 +59,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[AssemblyInitialize]` and `[AssemblyCleanup]` | `StartAsync` and `DisposeAsync` of a fixture, with `[assembly: Fixture<T>]` |
 | `[Ignore(reason)]` | `[Skip(reason)]` |
 | `[OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]` | `[SkipWhen<OnWindows>(reason)]` |
-| `[OSCondition(OperatingSystems.Windows)]` | `[SkipWhen<Not<OnWindows>>(reason)]` |
+| `[OSCondition(OperatingSystems.Windows)]` | `[RunWhen<OnWindows>(reason)]` |
 | `Assert.Inconclusive(reason)` | `Skip.Test(reason)` |
 | `[TestCategory(name)]` | `[Trait("TestCategory", name)]` |
 | `[TestProperty(name, value)]` | `[Trait(name, value)]` |
@@ -438,7 +438,7 @@ public void Pays_with_a_gift_card()
 <sup><a href='/samples/MigrateFromMSTest/After/CheckoutTests.cs#L119-L125' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-mstest-ignore-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`[OSCondition]` becomes `[SkipWhen<T>]` with a shipped condition such as `OnWindows`. `ConditionMode.Exclude` skips on the named systems, so it becomes `[SkipWhen<OnWindows>]`. The default mode runs only on the named systems, so `[OSCondition(OperatingSystems.Windows)]` becomes `[SkipWhen<Not<OnWindows>>]`:
+`[OSCondition]` becomes `[SkipWhen<T>]` or `[RunWhen<T>]` with a shipped condition such as `OnWindows`. `ConditionMode.Exclude` skips on the named systems, so it becomes `[SkipWhen<OnWindows>]`. The default mode runs only on the named systems, so `[OSCondition(OperatingSystems.Windows)]` becomes `[RunWhen<OnWindows>]`. `IgnoreMessage` becomes the reason of either:
 
 <!-- snippet: migrate-from-mstest-os-condition-before -->
 <a id='snippet-migrate-from-mstest-os-condition-before'></a>
@@ -602,7 +602,7 @@ To keep it, limit the default schedule group to one test at a time:
 <sup><a href='/samples/MigrateFromMSTest/After/CheckoutTests.cs#L5-L7' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-mstest-schedule-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A test whose method or class has its own `[ScheduleGroup]` follows that group's `MaxParallel` instead. `[Parallelize(Scope = ExecutionScope.ClassLevel)]` becomes `[assembly: RunClassTestsOneAtATime]`, and `ExecutionScope.MethodLevel` needs no attribute. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes both, and `[Resource]` for tests that share state.
+A test whose method or class has its own `[ScheduleGroup]` follows that group's `MaxParallel` instead. `[assembly: NotInParallel]` also runs the tests one at a time, but its group `not-in-parallel` has a `MaxParallel` limit, so `--partition` puts every class in one partition. `[Parallelize(Scope = ExecutionScope.ClassLevel)]` becomes `[assembly: RunClassTestsOneAtATime]`, and `ExecutionScope.MethodLevel` needs no attribute. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes both, and `[Resource]` for tests that share state.
 
 ## Keep MSTest's Assert
 
@@ -663,6 +663,9 @@ The first two commands swap the runner, as [Change the project](#change-the-proj
 | `[TestProperty(name, value)]` | `[Trait(name, value)]` |
 | `[Owner(name)]` | `[Trait("Owner", name)]` |
 | `[Priority(n)]`, with `n` a constant | `[Trait("Priority", "n")]` |
+| `[OSCondition(OperatingSystems.Linux)]`, `[OSCondition(OperatingSystems.Windows)]` and `[OSCondition(OperatingSystems.OSX)]`, with `IgnoreMessage` as the reason | `[RunWhen<OnLinux>(reason)]`, `[RunWhen<OnWindows>(reason)]` and `[RunWhen<OnMacOS>(reason)]` |
+
+`[TestCategory]` does not become `[Category]`, because `[Category(name)]` is the trait `Category` and filters select `TestCategory`.
 
 The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. It removes `[TestClass]` from a class when no other member of the class has an MSTest attribute. It removes `using Microsoft.VisualStudio.TestTools.UnitTesting;` only when nothing else in the file binds to it. A file that calls `Assert` keeps it.
 
@@ -674,13 +677,14 @@ The fix does not change a test that has an attribute it cannot rewrite. The test
 - `ArgumentsDisplayName` or `UnfoldingStrategy` on `[DataRow]` or `[TestMethod]`.
 - A `[DataRow]` whose one value is an array.
 - `[Timeout]` of 0 or less, or of a value that is not a constant `int`.
-- Any other MSTest attribute, such as `[OSCondition]` or `[DoNotParallelize]`, and an attribute class that derives from an MSTest attribute, such as `[STATestMethod]`.
+- An `[OSCondition]` of several systems, of `FreeBSD`, or with `ConditionMode.Exclude`. [Skipped tests](#skipped-tests) shows how to write them.
+- Any other MSTest attribute, such as `[DoNotParallelize]`, and an attribute class that derives from an MSTest attribute, such as `[STATestMethod]`.
 
 These stop the fix for every test of a class, because VerificationGlue.Tests would not run the class's setup or set its `TestContext`:
 
 - A method with `[TestInitialize]`, `[TestCleanup]`, `[ClassInitialize]`, `[ClassCleanup]`, `[AssemblyInitialize]`, `[AssemblyCleanup]`, `[GlobalTestInitialize]` or `[GlobalTestCleanup]` in the class or a base class. Move that code as [Initialize and cleanup](#initialize-and-cleanup) and [Class and assembly setup](#class-and-assembly-setup) show, and run the fix again.
 - A property, field or constructor parameter of MSTest's `TestContext` in the class or a base class. Take VerificationGlue.Tests' `TestContext` as [TestContext](#testcontext) shows.
-- An MSTest attribute on the class other than `[TestClass]`, such as `[TestCategory]`, or a class marker derived from `[TestClass]`, such as `[STATestClass]`.
+- An MSTest attribute on the class other than `[TestClass]`, such as `[TestCategory]` or `[OSCondition]`, or a class marker derived from `[TestClass]`, such as `[STATestClass]`.
 
 The fix does not look at other classes. An `[AssemblyInitialize]` method in another class does not run for the fixed tests, and `[assembly: Parallelize]` or `[assembly: DoNotParallelize]` does not change how VerificationGlue.Tests schedules them. On the Before project, the fix writes the tests of `TaxTests` while the `[AssemblyInitialize]` method of `TaxSetup` stays. Move that method to a fixture before you run the tests.
 

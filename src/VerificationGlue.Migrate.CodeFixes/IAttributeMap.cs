@@ -35,6 +35,13 @@ internal interface IAttributeMap
     bool IsClassMarker(INamedTypeSymbol attributeClass);
 
     /// <summary>
+    /// True for an attribute class of the framework whose arguments the map never writes, such as MSTest's
+    /// <c>OSConditionAttribute</c>, whose operating systems become the condition of <c>[RunWhen]</c>. A name in its
+    /// arguments, such as <c>OperatingSystems</c>, does not keep the using directive of <see cref="Namespace"/>.
+    /// </summary>
+    bool DropsArguments(INamedTypeSymbol attributeClass);
+
+    /// <summary>
     /// The attributes that replace each of the <paramref name="attributes"/> of <paramref name="method"/>, in the same
     /// order, or null when one of them is an attribute the map cannot rewrite. The attributes are those of the method
     /// and then those of its parameters. A parameter attribute has exactly one replacement. An attribute of another
