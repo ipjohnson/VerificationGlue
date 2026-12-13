@@ -56,7 +56,7 @@ public sealed class AllocationTestAttribute : Attribute, ITestAttribute, ITestBo
         {
             if (value < 0)
             {
-                throw new ArgumentOutOfRangeException(nameof(WarmUp), value, "WarmUp is the calls of the body before the measured runs, 0 or more.");
+                throw new ArgumentOutOfRangeException(nameof(WarmUp), "WarmUp is the calls of the body before the measured runs, 0 or more.");
             }
 
             _warmUp = value;
@@ -99,7 +99,7 @@ public sealed class AllocationTestAttribute : Attribute, ITestAttribute, ITestBo
         {
             if (value < 1)
             {
-                throw new ArgumentOutOfRangeException(nameof(Operations), value, "Operations is the calls of the body in one measured run, 1 or more.");
+                throw new ArgumentOutOfRangeException(nameof(Operations), "Operations is the calls of the body in one measured run, 1 or more.");
             }
 
             _operations = value;

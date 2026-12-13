@@ -14,6 +14,7 @@ public class ProjectRegistrationSpecs
     {
         ["test/VerificationGlue.Tests.Fixture"] =
         [
+            "\"Fixture.AllocationTests.Refuses_0_operations()\": CreateMethodAttributes throws System.ArgumentOutOfRangeException(\"Operations is the calls of the body in one measured run, 1 or more. (Parameter 'Operations')\")",
             "\"Fixture.BrokenClassTests.Broken_class_first()\": CreateClassAttributes throws System.InvalidOperationException(\"The class attribute constructor failed.\")",
             "\"Fixture.BrokenClassTests.Broken_class_second()\": CreateClassAttributes throws System.InvalidOperationException(\"The class attribute constructor failed.\")",
             "\"Fixture.FailingTests.Has_an_attribute_that_throws(VerificationGlue.Tests.TestContext)\": CreateMethodAttributes throws System.InvalidOperationException(\"The attribute constructor failed.\")",
