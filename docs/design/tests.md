@@ -57,13 +57,15 @@ The registrations call test methods directly, so they need no `InterceptorsNames
 | Attribute | Placement | Meaning |
 |---|---|---|
 | `[VerifyTest]` | Method | A test. |
+| `[XxxTest]` whose class implements `ITestAttribute` | Method | A test, as `[VerifyTest]` is. `VerifyTestAttribute` implements the interface. |
+| `[BenchmarkTest<T>]` | Method | From VerificationGlue.Tests.Benchmarks. A test that runs the BenchmarkDotNet class `T`, with no `[VerifyTest]` beside it. Its class implements `ITestAttribute` and declares the exclusive schedule group `benchmarks`. |
 | `[Row(params object?[])]` | Method or class, many | One data row. Types are checked at compile time. `DisplayName`, `Skip` and `Traits` apply to that row only. On a class, the values go to the constructor and every test of the class runs once for each row. |
 | `[Values(params object?[])]` | Parameter | The values of one of the method's first parameters. Each combination of the lists is a row with the ID of a `[Row]` with its values. |
 | `[RowSource(nameof(Member), arguments...)]` | Method | A static member returning rows, of the test class or of `MemberType`. A method gets the arguments. The call is generated and typed. |
 | `[Container<T>]` | Assembly, class, method | The container for these tests. `Scope = Test` (default), `Class` or `Assembly`. The generator writes `T.BuildAsync` into the test's `TestContainerBinding` when `T` implements `ITestContainerBootstrap`. |
 | `[NameFormatter<T>] where T : ITestNameFormatter` | Assembly, class, method | Display names |
 | `[Use<T>] where T : ITestMiddleware` | Assembly, class, method, many | Middleware around each test |
-| `[ScheduleGroup(name, MaxParallel = n, Exclusive = b)]` | Assembly, class, method | Schedule group, its limit, and whether it runs alone |
+| `[ScheduleGroup(name, MaxParallel = n, Exclusive = b)]` | Assembly, class, method, attribute class | Schedule group, its limit, and whether it runs alone |
 | `[Resource(key)]` | Class, method, many | Tests holding the same key never overlap |
 | `[RunAfter(group)]` | Class | This class's group starts after the named group finishes |
 | `[Scheduler<T>] where T : ITestScheduler` | Assembly | Replaces the scheduling policy |
@@ -478,7 +480,7 @@ A provider or the container that throws while it resolves a parameter fails the 
 
 ## Scheduling
 
-Each test belongs to exactly one schedule group, assigned at compile time from `[ScheduleGroup]`, narrowest first. `[ScheduleGroup]` is single-valued at each level. A need that looks like a second group is expressed with `[Resource]`. Each group has its own concurrency limit, and groups run side by side.
+Each test belongs to exactly one schedule group, assigned at compile time from `[ScheduleGroup]`, narrowest first: the method's, then the one declared on the class of an attribute on the method, then the class's, then the assembly's. `[ScheduleGroup]` is single-valued at each level. Among the method's attributes, the last one whose class declares a group wins. A generic attribute is read from its definition, such as `BenchmarkTestAttribute<T>`, and a base class of the attribute class is not read. A package declares the group its tests need on its attribute class, so a user adds only the attribute. A group from an attribute class counts as the method's under `[assembly: RunClassTestsOneAtATime]`, so the test gets no class key. A need that looks like a second group is expressed with `[Resource]`. Each group has its own concurrency limit, and groups run side by side.
 
 ```csharp
 [assembly: ScheduleGroup("default", MaxParallel = 0)]   // 0 = processor count
@@ -522,7 +524,8 @@ Every interface is public and versioned with the package. A breaking change to a
 
 ## Pipeline and caching
 
-- Discovery uses `ForAttributeWithMetadataName` on `[VerifyTest]`.
+- Discovery uses one `CreateSyntaxProvider`. Its syntax filter keeps a method when the name written for one of its attributes has a rightmost identifier that ends in `Test` or `TestAttribute`, whether simple, qualified, alias-qualified or generic. Its transform binds the method and keeps it when `TestDiscovery.IsTest` holds: an attribute's class name ends in `Test` or `TestAttribute`, and the class implements `VerificationGlue.Tests.ITestAttribute` or is `VerificationGlue.Tests.VerifyTestAttribute` by name. So a test attribute needs both names, the class name and the written name, to end in `Test` or `TestAttribute`. The class-name check keeps the analyzers, inherited tests and the generator in agreement on what a test is, because the analyzers and `TestDiscovery.Inherited` read symbols and not the written name. A method with two test attributes is one method, so it registers once. The analyzers call the same `TestDiscovery.IsTestAttribute`, and `ConfigurationAnalyzer` in VerificationGlue.Tests.AspNetCore.Generator repeats its check. VGT0024 warns for a method with an `ITestAttribute` attribute that the generator does not discover: a class whose name does not end in `Test`, or a using alias that drops the suffix, such as `[Quick]` for `SmokeTestAttribute`.
+- Until 2026-12-13 discovery used `ForAttributeWithMetadataName` on `[VerifyTest]`. That API matches one metadata name, so it cannot find an attribute that a user or a package such as VerificationGlue.Tests.Benchmarks defines. The owner chose the open rule on 2026-12-13 so that any package or project can write its own test attribute. The owner chose it without a measurement, because the load on the build machine that day made one unreliable. The name filter keeps the syntax step cheap, because only methods with a `[XxxTest]` attribute are bound. If `test/ColdBuild` shows a cost, a fast path through `ForAttributeWithMetadataName` for `[VerifyTest]` can be added beside the open rule.
 - `TestClassModel` holds the class's metadata name, its partial type chain, and an `EquatableArray<TestMethodModel>`. Each method model holds the signature as CSharpAuthor `ITypeDefinition` values, the materialised attributes as our own records (type, constructor arguments, named arguments), the rows, the computed UIDs, the schedule group, and diagnostics as plain values.
 - Attributes are read with the CSharpAuthor Roslyn bridge and copied into those records. Once required CSharpAuthor change 4 ships, its equatable `AttributeInstance` snapshot replaces the copy.
 - One output file per test class. An edit to one class regenerates only that file.
@@ -545,6 +548,7 @@ Every interface is public and versioned with the package. A breaking change to a
 | VGT0011 | Warning | A DependencyModules.Testing attribute that the test's container does not apply, under `[ServiceCollection]` or with a DependencyModules.Testing older than 1.8.0 |
 | VGT0012 | Warning | A `VerificationGlue.Mocks.MockAttribute` on a parameter that the runner does not supply, which is a parameter of neither a `[VerifyTest]` method nor the constructor of its class |
 | VGT0013 | Error | A `[SkipWhen<T>]` whose `T` does not fit the shape the generated code calls, with the reason |
+| VGT0024 | Warning | An attribute whose class implements `ITestAttribute` and whose written name does not end in `Test`, so the generator does not discover its method |
 | VGT1001 | Error, under `dotnet test` only | `global.json` lacks the MTP test runner setting |
 
 ## Versioning

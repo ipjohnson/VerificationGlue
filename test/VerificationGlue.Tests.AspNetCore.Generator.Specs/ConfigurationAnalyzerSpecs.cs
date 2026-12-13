@@ -17,8 +17,10 @@ public class ConfigurationAnalyzerSpecs
         {
             public enum ContainerScope { Test, Class, Assembly }
 
+            public interface ITestAttribute;
+
             [System.AttributeUsage(System.AttributeTargets.Method)]
-            public sealed class VerifyTestAttribute : System.Attribute;
+            public sealed class VerifyTestAttribute : System.Attribute, ITestAttribute;
 
             [System.AttributeUsage(System.AttributeTargets.Assembly | System.AttributeTargets.Class | System.AttributeTargets.Method)]
             public abstract class ContainerAttribute : System.Attribute
@@ -27,6 +29,12 @@ public class ConfigurationAnalyzerSpecs
             }
 
             public class ContainerAttribute<T> : ContainerAttribute;
+        }
+
+        namespace VerificationGlue.Tests.Benchmarks
+        {
+            [System.AttributeUsage(System.AttributeTargets.Method)]
+            public sealed class BenchmarkTestAttribute<T> : System.Attribute, VerificationGlue.Tests.ITestAttribute;
         }
 
         namespace VerificationGlue.Tests.AspNetCore
@@ -61,6 +69,17 @@ public class ConfigurationAnalyzerSpecs
             $"The test 'Rejects_a_large_order' has [{name}], but its app [WebApp<VerificationGlue.Tests.AspNetCore.ShopApiEntry>] is shared with Scope = {scope} and starts before the test, so it does not read the test's attributes. Move [{name}] to {place}, or give the app test scope.",
             diagnostic.GetMessage());
         Assert.Equal(attribute, source.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length));
+    }
+
+    [VerifyTest]
+    public void A_configuration_attribute_on_a_BenchmarkTest_method_under_a_shared_app_is_VGA0003()
+    {
+        var source = Usings + "[WebApp<ShopApiEntry>(Scope = ContainerScope.Class)] public class OrderTests { [VerificationGlue.Tests.Benchmarks.BenchmarkTest<ShopApiEntry>] [Kestrel] public void Rejects_a_large_order() { } }";
+
+        var diagnostic = Assert.Single(Analyze(source));
+
+        Assert.Equal("VGA0003", diagnostic.Id);
+        Assert.Equal("Kestrel", source.Substring(diagnostic.Location.SourceSpan.Start, diagnostic.Location.SourceSpan.Length));
     }
 
     [VerifyTest]

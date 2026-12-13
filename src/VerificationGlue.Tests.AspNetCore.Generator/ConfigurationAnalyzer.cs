@@ -18,6 +18,7 @@ namespace VerificationGlue.Tests.AspNetCore.Generator;
 public sealed class ConfigurationAnalyzer : DiagnosticAnalyzer
 {
     private const string VerifyTestAttribute = "VerificationGlue.Tests.VerifyTestAttribute";
+    private const string TestAttributeInterface = "VerificationGlue.Tests.ITestAttribute";
     private const string ContainerAttribute = "VerificationGlue.Tests.ContainerAttribute";
     private const string WebAppAttribute = "VerificationGlue.Tests.AspNetCore.WebAppAttribute<TEntry>";
 
@@ -37,7 +38,7 @@ public sealed class ConfigurationAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(static start =>
         {
-            if (start.Compilation.GetTypeByMetadataName(VerifyTestAttribute) is not { } verifyTest ||
+            if (start.Compilation.GetTypeByMetadataName(VerifyTestAttribute) is null ||
                 start.Compilation.GetTypeByMetadataName(ContainerAttribute) is not { } container)
             {
                 return;
@@ -56,7 +57,7 @@ public sealed class ConfigurationAnalyzer : DiagnosticAnalyzer
             {
                 var method = (IMethodSymbol)symbol.Symbol;
                 var attributes = method.GetAttributes();
-                if (!attributes.Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, verifyTest)))
+                if (!attributes.Any(IsTestAttribute))
                 {
                     return;
                 }
@@ -93,6 +94,15 @@ public sealed class ConfigurationAnalyzer : DiagnosticAnalyzer
             }, SymbolKind.Method);
         });
     }
+
+    /// <summary>
+    /// True when <paramref name="attribute"/> makes a method a test, by the rule of <c>TestDiscovery.IsTestAttribute</c>
+    /// in VerificationGlue.Tests.Generator, which this assembly cannot reach.
+    /// </summary>
+    private static bool IsTestAttribute(AttributeData attribute) =>
+        attribute.AttributeClass is { } type &&
+        (type.Name.EndsWith("Test", System.StringComparison.Ordinal) || type.Name.EndsWith("TestAttribute", System.StringComparison.Ordinal)) &&
+        (type.AllInterfaces.Any(candidate => candidate.ToDisplayString() == TestAttributeInterface) || type.ToDisplayString() == VerifyTestAttribute);
 
     private static AttributeData? FindContainer(IEnumerable<AttributeData> attributes, INamedTypeSymbol container) =>
         attributes.LastOrDefault(attribute => DerivesFrom(attribute.AttributeClass, container));

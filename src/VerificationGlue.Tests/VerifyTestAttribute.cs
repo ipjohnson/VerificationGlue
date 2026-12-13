@@ -7,6 +7,6 @@ namespace VerificationGlue.Tests;
 /// calls it.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method, Inherited = false)]
-public sealed class VerifyTestAttribute : Attribute
+public sealed class VerifyTestAttribute : Attribute, ITestAttribute
 {
 }

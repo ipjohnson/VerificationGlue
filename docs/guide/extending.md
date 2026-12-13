@@ -1,8 +1,35 @@
 # Extending VerificationGlue.Tests
 
-At the end of this page you can write a container bootstrap, a parameter provider, middleware, a scope listener, a data source, a name formatter and a scheduler for `VerificationGlue.Tests`.
+At the end of this page you can write a test attribute, a container bootstrap, a parameter provider, middleware, a scope listener, a data source, a name formatter and a scheduler for `VerificationGlue.Tests`.
 
 Every extension point is a public interface in the `VerificationGlue.Tests` namespace. The runner finds them through the test's attributes, which the generator creates without reflection, so extensions work under Native AOT. A breaking change to any of these interfaces needs a major version.
+
+## Test attributes
+
+An attribute marks a test, as `[VerifyTest]` does, when its class implements `ITestAttribute` and both its class name and the name written for it end in `Test` or `TestAttribute`. A method with only that attribute is a test. This attribute marks smoke tests and puts them in their own schedule group:
+
+<!-- snippet: tests-custom-test-attribute -->
+<a id='snippet-tests-custom-test-attribute'></a>
+```cs
+/// <summary>Marks a smoke test. A method with only <c>[SmokeTest]</c> is a test, and its tests run in the group <c>smoke</c>.</summary>
+[ScheduleGroup("smoke", MaxParallel = 1)]
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class SmokeTestAttribute : Attribute, ITestAttribute;
+
+public partial class StartupTests
+{
+    [SmokeTest]
+    public void Has_a_processor_to_run_on() => Environment.ProcessorCount.Should().BeGreaterThan(0);
+}
+```
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L161-L172' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-custom-test-attribute' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ITestAttribute` has no members. The class can also implement `ITestMiddleware` or `ITestParameterProvider`, and the runner calls it for each of its tests as for any attribute of the test. A `[ScheduleGroup]` on the class gives its tests that group, as [Declare a group on an attribute class](scheduling-groups-and-resources.md#declare-a-group-on-an-attribute-class) shows. `[BenchmarkTest<T>]` of VerificationGlue.Tests.Benchmarks is written this way.
+
+The generator reads the syntax of each method first. It keeps a method when one of its attributes is written with a name whose last part ends in `Test` or `TestAttribute`, such as `[SmokeTest]`, `[SmokeTestAttribute]`, `[Shop.SmokeTest]` or `[TypedTest<int>]`. Then it keeps the method when that attribute's class implements `ITestAttribute` and the class name ends in `Test` or `TestAttribute`. So an attribute named `[Smoke]` does not mark a test, even when its class implements the interface, and the build warns with [VGT0024](../diagnostics/VGT0024.md). A using alias that drops the suffix, such as `using Quick = Shop.SmokeTestAttribute;` written as `[Quick]`, is not discovered either, and gets VGT0024 too. An attribute named `Test` that does not implement the interface, such as NUnit's `[Test]`, does not mark a test either, and [VGT0023](../diagnostics/VGT0023.md) reports it.
+
+A method with two test attributes, such as `[VerifyTest]` and `[SmokeTest]`, registers once. The analyzers check it as they check a `[VerifyTest]` method.
 
 ## Containers
 
@@ -302,7 +329,7 @@ public sealed class ShardScheduler : ITestScheduler
     }
 }
 ```
-<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L128-L148' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L174-L194' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-shard-scheduler' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Tests are ordered by UID, so every machine computes the same split. `test/VerificationGlue.Tests.Specs/SchedulerSpecs.cs` runs the sample with `VG_SHARD` set to `0/2` and `1/2`, and checks that each test runs on exactly one of them.

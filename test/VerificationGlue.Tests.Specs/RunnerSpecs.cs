@@ -76,6 +76,7 @@ public class RunnerSpecs
         "Maintenance_third",
         "Lockdown_first",
         "Lockdown_second",
+        "Benchmark_runs_alone",
         "Refunds_through_the_sandbox",
         "Charges_through_the_sandbox",
         "Meets_its_partner_first",

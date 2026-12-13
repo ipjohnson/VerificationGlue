@@ -9,7 +9,7 @@ using VerificationGlue.Shared;
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// Registers each <c>[VerifyTest]</c> method with <c>TestRegistry</c>, one file per test class, with the tests
+/// Registers each test method, one with <c>[VerifyTest]</c> or another attribute whose class implements <c>ITestAttribute</c>, with <c>TestRegistry</c>, one file per test class, with the tests
 /// that a concrete class inherits from its base classes in the file of that class. It writes one
 /// invoker per skip condition type, and reports VGT0007 when the referenced <c>VerificationGlue</c> has another
 /// version. It also reports VGT0013 for a skip condition type that another generator writes, which only this
@@ -44,13 +44,18 @@ public sealed class TestGenerator : IIncrementalGenerator
             }
         });
 
+        // A test attribute is any attribute whose class implements ITestAttribute, so ForAttributeWithMetadataName
+        // cannot find it. The syntax filter keeps a method only when the name written for one of its attributes ends
+        // in Test or TestAttribute, and the transform binds only those methods.
         var declared = context.SyntaxProvider
-            .ForAttributeWithMetadataName(
-                KnownTypes.VerifyTestAttribute,
-                static (node, _) => node is MethodDeclarationSyntax,
-                static (syntax, _) => syntax.TargetSymbol is IMethodSymbol method && TestDiscovery.WhyNotRunnable(method) is null && TestDiscovery.RunsOnDeclaringClass(method)
-                    ? Discover(syntax.TargetNode, [method], method.ContainingType, syntax.SemanticModel.Compilation)
-                    : null)
+            .CreateSyntaxProvider(
+                static (node, _) => node is MethodDeclarationSyntax { AttributeLists.Count: > 0 } method &&
+                    method.AttributeLists.Any(list => list.Attributes.Any(TestDiscovery.HasTestName)),
+                static (syntax, cancellationToken) =>
+                    syntax.SemanticModel.GetDeclaredSymbol(syntax.Node, cancellationToken) is IMethodSymbol method &&
+                    TestDiscovery.IsTest(method) && TestDiscovery.WhyNotRunnable(method) is null && TestDiscovery.RunsOnDeclaringClass(method)
+                        ? Discover(syntax.Node, [method], method.ContainingType, syntax.SemanticModel.Compilation)
+                        : null)
             .Where(static entry => entry is not null)
             .Select(static (entry, _) => entry!)
             .WithTrackingName(TestsStep);

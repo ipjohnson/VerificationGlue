@@ -11,7 +11,7 @@ using VerificationGlue.Shared;
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// The rules for <c>[VerifyTest]</c> methods that the generator and <see cref="TestAnalyzer"/> share:
+/// The rules for test methods, such as <c>[VerifyTest]</c> methods, that the generator and <see cref="TestAnalyzer"/> share:
 /// which methods can run, the test ID, and how the runner supplies the class and the parameters.
 /// </summary>
 internal static class TestDiscovery
@@ -493,8 +493,38 @@ internal static class TestDiscovery
         return result;
     }
 
+    /// <summary>True when <paramref name="method"/> has an attribute that <see cref="IsTestAttribute"/> accepts.</summary>
     public static bool IsTest(IMethodSymbol method) =>
-        method.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.VerifyTestAttribute);
+        method.GetAttributes().Any(IsTestAttribute);
+
+    /// <summary>
+    /// True when <paramref name="attribute"/> makes a method a test: its class's name ends in <c>Test</c> or
+    /// <c>TestAttribute</c>, and the class implements <c>ITestAttribute</c> or is <c>VerifyTestAttribute</c>. The name
+    /// match on <c>VerifyTestAttribute</c> covers a <c>VerificationGlue.Tests</c> built before <c>ITestAttribute</c>.
+    /// </summary>
+    public static bool IsTestAttribute(AttributeData attribute) =>
+        attribute.AttributeClass is { } type && HasTestName(type.Name) &&
+        (ImplementsTestAttribute(type) || type.ToDisplayString() == KnownTypes.VerifyTestAttribute);
+
+    /// <summary>True when <paramref name="type"/> implements <c>ITestAttribute</c>.</summary>
+    public static bool ImplementsTestAttribute(INamedTypeSymbol type) =>
+        type.AllInterfaces.Any(candidate => candidate.Name == "ITestAttribute" && candidate.ContainingNamespace?.ToDisplayString() == KnownTypes.TestsNamespace);
+
+    /// <summary>
+    /// True when the name written for <paramref name="attribute"/> can name a test attribute: its rightmost identifier
+    /// ends in <c>Test</c> or <c>TestAttribute</c>. The generator reads only the syntax of such an attribute's method.
+    /// </summary>
+    public static bool HasTestName(AttributeSyntax attribute) =>
+        HasTestName(attribute.Name switch
+        {
+            QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
+            AliasQualifiedNameSyntax aliased => aliased.Name.Identifier.ValueText,
+            SimpleNameSyntax simple => simple.Identifier.ValueText,
+            _ => "",
+        });
+
+    private static bool HasTestName(string name) =>
+        name.EndsWith("Test", System.StringComparison.Ordinal) || name.EndsWith("TestAttribute", System.StringComparison.Ordinal);
 
     private static bool ReferencesDependencyModules(Compilation compilation) =>
         compilation.ReferencedAssemblyNames.Any(identity => identity.Name == KnownTypes.DependencyModulesRuntime);
@@ -1068,15 +1098,18 @@ internal static class TestDiscovery
 
     /// <summary>
     /// The schedule group of <paramref name="method"/> from the narrowest <c>[ScheduleGroup]</c>: the
-    /// method's, the class's, then the assembly's, with its <c>MaxParallel</c> and <c>Exclusive</c>. The <c>[RunAfter]</c> groups come from the class, and
+    /// method's, then the one that the class of an attribute on the method declares, then the class's, then the
+    /// assembly's, with its <c>MaxParallel</c> and <c>Exclusive</c>. The <c>[RunAfter]</c> groups come from the class, and
     /// the <c>[Resource]</c> keys from the class and the method, widest first. With
-    /// <c>[assembly: RunClassTestsOneAtATime]</c>, a test whose method and class name no group also holds
+    /// <c>[assembly: RunClassTestsOneAtATime]</c>, a test whose method, attribute classes and class name no group also holds
     /// the key of its class, before the others.
     /// </summary>
     public static ScheduleModel Schedule(IMethodSymbol method, INamedTypeSymbol type, Compilation compilation)
     {
         var classAttributes = ClassAttributes(type);
-        var narrow = FindLast(method.GetAttributes(), KnownTypes.ScheduleGroupAttribute)
+        var methodAttributes = method.GetAttributes();
+        var narrow = FindLast(methodAttributes, KnownTypes.ScheduleGroupAttribute)
+            ?? CarriedScheduleGroup(methodAttributes)
             ?? FindLast(classAttributes, KnownTypes.ScheduleGroupAttribute);
         var group = narrow ?? FindLast(compilation.Assembly.GetAttributes(), KnownTypes.ScheduleGroupAttribute);
         var name = group is null ? null : StringArgument(group);
@@ -1084,7 +1117,7 @@ internal static class TestDiscovery
         var exclusive = group?.NamedArguments.FirstOrDefault(pair => pair.Key == "Exclusive").Value.Value is true;
         var byClass = narrow is null && compilation.Assembly.GetAttributes()
             .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RunClassTestsOneAtATimeAttribute);
-        var resources = Strings(classAttributes.Concat(method.GetAttributes()), KnownTypes.ResourceAttribute);
+        var resources = Strings(classAttributes.Concat(methodAttributes), KnownTypes.ResourceAttribute);
         var classKey = ClassKeyPrefix + type.ToDisplayString();
 
         return new ScheduleModel(
@@ -1093,6 +1126,25 @@ internal static class TestDiscovery
             name is not null && exclusive,
             Strings(classAttributes, KnownTypes.RunAfterAttribute),
             byClass ? [classKey, .. resources.Where(key => key != classKey)] : resources);
+    }
+
+    /// <summary>
+    /// The <c>[ScheduleGroup]</c> declared on the class of the last of <paramref name="attributes"/> whose class
+    /// declares one, such as <c>BenchmarkTestAttribute&lt;T&gt;</c>. A generic attribute is read from its definition,
+    /// and a base class of the attribute class is not read.
+    /// </summary>
+    private static AttributeData? CarriedScheduleGroup(ImmutableArray<AttributeData> attributes)
+    {
+        for (var index = attributes.Length - 1; index >= 0; index--)
+        {
+            if (attributes[index].AttributeClass?.OriginalDefinition is { } attributeClass &&
+                FindLast(attributeClass.GetAttributes(), KnownTypes.ScheduleGroupAttribute) is { } group)
+            {
+                return group;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

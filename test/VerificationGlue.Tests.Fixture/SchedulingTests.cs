@@ -1,6 +1,7 @@
 using System.Reflection;
 using VerificationGlue.Fluent;
 using VerificationGlue.Tests;
+using VerificationGlue.Tests.Benchmarks;
 
 [assembly: Use<Fixture.InFlightMiddleware>]
 
@@ -19,9 +20,19 @@ public sealed class InFlightMiddleware : ITestMiddleware
 
     public static int Started => Volatile.Read(ref s_started);
 
+    /// <summary>
+    /// The <c>[ScheduleGroup]</c> that the generator reads for the test: the method's, an attribute class's, then the
+    /// class's. <see cref="TestContext.Method"/> is null unless the generator needs it, so an attribute class's group is
+    /// read from the attributes of the test.
+    /// </summary>
+    private static ScheduleGroupAttribute? Group(TestContext context) =>
+        context.Method?.GetCustomAttribute<ScheduleGroupAttribute>()
+        ?? context.Attributes.Select(attribute => attribute.GetType().GetCustomAttribute<ScheduleGroupAttribute>()).LastOrDefault(group => group is not null)
+        ?? context.TestClass.GetCustomAttribute<ScheduleGroupAttribute>();
+
     public async ValueTask InvokeAsync(TestContext context, Func<ValueTask> next)
     {
-        if ((context.Method?.GetCustomAttribute<ScheduleGroupAttribute>() ?? context.TestClass.GetCustomAttribute<ScheduleGroupAttribute>())?.Exclusive == true)
+        if (Group(context)?.Exclusive == true)
         {
             await next();
             return;
@@ -116,6 +127,15 @@ public partial class LockdownTests
 
     [VerifyTest]
     public Task Lockdown_second() => Alone.RunAsync("lockdown", nameof(Lockdown_second));
+}
+
+public sealed class ParserBenchmarks;
+
+/// <summary>A test whose attribute's class declares the exclusive group "benchmarks", and whose class names no group.</summary>
+public partial class BenchmarkGroupTests
+{
+    [BenchmarkTest<ParserBenchmarks>]
+    public Task Benchmark_runs_alone() => Alone.RunAsync("benchmarks", nameof(Benchmark_runs_alone));
 }
 
 [Resource("payments")]
