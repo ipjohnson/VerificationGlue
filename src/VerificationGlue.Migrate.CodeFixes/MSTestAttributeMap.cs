@@ -13,9 +13,10 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// become <c>[VerifyTest]</c>, <c>[DataRow]</c> becomes <c>[Row]</c> with <c>DisplayName</c> and with
 /// <c>IgnoreMessage</c> as <c>Skip</c>, <c>[Ignore]</c> becomes <c>[Skip]</c> and <c>[Timeout]</c> becomes
 /// <c>[TimeLimit]</c>. <c>[TestCategory]</c>, <c>[Owner]</c>, <c>[Priority]</c> and <c>[TestProperty]</c> become the
-/// <c>[Trait]</c> that MSTest reports for each. The fix removes <c>[TestClass]</c> once no other member of the class
-/// has an MSTest attribute. Any other MSTest attribute or property on the method, such as <c>[DynamicData]</c> or
-/// <c>[Retry]</c>, or an attribute class derived from an MSTest one, leaves the method without a fix. So does a class
+/// <c>[Trait]</c> that MSTest reports for each. An <c>[OSCondition]</c> that runs the test on Linux, Windows or macOS
+/// alone becomes <c>[RunWhen]</c> with its condition, such as <c>[RunWhen&lt;OnLinux&gt;]</c>. The fix removes <c>[TestClass]</c> once no other member of the class
+/// has an MSTest attribute. Any other MSTest attribute or property on the method, such as <c>[DynamicData]</c>,
+/// <c>[Retry]</c> or an <c>[OSCondition]</c> that excludes systems, or an attribute class derived from an MSTest one, leaves the method without a fix. So does a class
 /// whose setup or <c>TestContext</c> VerificationGlue.Tests would not run or set: a class attribute of MSTest other
 /// than <c>[TestClass]</c>, or a method with <c>[TestInitialize]</c> or another setup or cleanup attribute, or a
 /// <c>TestContext</c> property, field or constructor parameter in the class or a base class.
@@ -44,6 +45,12 @@ internal sealed class MSTestAttributeMap : IAttributeMap
 
     private const string Timeout = UnitTesting + ".TimeoutAttribute";
 
+    private const string OSCondition = UnitTesting + ".OSConditionAttribute";
+
+    private const string OperatingSystems = UnitTesting + ".OperatingSystems";
+
+    private const string ConditionMode = UnitTesting + ".ConditionMode";
+
     private const string TestContext = UnitTesting + ".TestContext";
 
     private static readonly HashSet<string> SetupAndCleanup =
@@ -65,6 +72,8 @@ internal sealed class MSTestAttributeMap : IAttributeMap
     public bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass) => false;
 
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == TestClass;
+
+    public bool DropsArguments(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == OSCondition;
 
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token) =>
         attributes.Select(attribute => (IReadOnlyList<AttributeSyntax>)[attribute]).ToList();
@@ -103,6 +112,7 @@ internal sealed class MSTestAttributeMap : IAttributeMap
                     ? [attribute.WithName(SyntaxFactory.IdentifierName("Trait").WithTriviaFrom(attribute.Name))]
                     : null,
                 Timeout => TimeLimit(attribute, model, token),
+                OSCondition => RunWhen(attribute, model, token),
                 _ => IsMSTest(classes[index]) ? null : [attribute],
             };
             if (replacement is null)
@@ -274,6 +284,56 @@ internal sealed class MSTestAttributeMap : IAttributeMap
         }
 
         return [Attribute("TimeLimit", limit).WithTriviaFrom(attribute)];
+    }
+
+    /// <summary>
+    /// The <c>[RunWhen]</c> of an <c>[OSCondition]</c> in the mode <c>Include</c> of Linux, Windows or macOS alone, with
+    /// its <c>IgnoreMessage</c> as the reason. <c>OperatingSystems</c> is a flags enum, so an <c>[OSCondition]</c> of
+    /// several systems runs on each of them and has no fix, and neither does <c>FreeBSD</c> or <c>Exclude</c>.
+    /// </summary>
+    private static IReadOnlyList<AttributeSyntax>? RunWhen(AttributeSyntax attribute, SemanticModel model, CancellationToken token)
+    {
+        int? systems = null;
+        ExpressionSyntax? reason = null;
+        foreach (var argument in Arguments(attribute))
+        {
+            var value = model.GetConstantValue(argument.Expression, token);
+            if (!value.HasValue)
+            {
+                return null;
+            }
+
+            if (argument.NameEquals is { } name)
+            {
+                if (name.Name.Identifier.ValueText != "IgnoreMessage")
+                {
+                    return null;
+                }
+
+                reason = value.Value is null ? null : argument.Expression;
+                continue;
+            }
+
+            switch (model.GetTypeInfo(argument.Expression, token).ConvertedType?.ToDisplayString())
+            {
+                case ConditionMode when value.Value is 0:
+                    break;
+                case OperatingSystems when value.Value is int os:
+                    systems = os;
+                    break;
+                default:
+                    return null;
+            }
+        }
+
+        var condition = systems switch
+        {
+            1 => "OnLinux",
+            2 => "OnMacOS",
+            4 => "OnWindows",
+            _ => null,
+        };
+        return condition is null ? null : [TestAttributeCodeFix.RunWhen(condition, reason).WithTriviaFrom(attribute)];
     }
 
     private static SeparatedSyntaxList<AttributeArgumentSyntax> Arguments(AttributeSyntax attribute) => attribute.ArgumentList?.Arguments ?? default;

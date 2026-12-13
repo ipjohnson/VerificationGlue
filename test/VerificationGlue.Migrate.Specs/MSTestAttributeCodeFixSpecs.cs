@@ -137,6 +137,14 @@ public class MSTestAttributeCodeFixSpecs
     [Row("[TestMethod]\n[Obsolete(\"Use the new total\")]", "[VerifyTest]\n[Obsolete(\"Use the new total\")]")]
     [Row("[TestMethod] [TestCategory(\"Slow\")]", "[VerifyTest] [Trait(\"TestCategory\", \"Slow\")]")]
     [Row("[TestMethod, TestCategory(\"Slow\"), Ignore]", "[VerifyTest, Trait(\"TestCategory\", \"Slow\"), Skip(\"\")]")]
+    [Row("[TestMethod]\n[OSCondition(OperatingSystems.Linux)]", "[VerifyTest]\n[RunWhen<OnLinux>]")]
+    [Row("[TestMethod]\n[OSCondition(OperatingSystems.Windows)]", "[VerifyTest]\n[RunWhen<OnWindows>]")]
+    [Row("[TestMethod]\n[OSCondition(OperatingSystems.OSX)]", "[VerifyTest]\n[RunWhen<OnMacOS>]")]
+    [Row("[TestMethod]\n[OSCondition(ConditionMode.Include, OperatingSystems.Linux)]", "[VerifyTest]\n[RunWhen<OnLinux>]")]
+    [Row("[TestMethod]\n[OSCondition(operatingSystems: OperatingSystems.Linux, mode: ConditionMode.Include)]", "[VerifyTest]\n[RunWhen<OnLinux>]")]
+    [Row("[TestMethod]\n[OSCondition(OperatingSystems.Windows, IgnoreMessage = \"Needs the registry\")]", "[VerifyTest]\n[RunWhen<OnWindows>(\"Needs the registry\")]")]
+    [Row("[TestMethod]\n[OSCondition(OperatingSystems.Windows, IgnoreMessage = null)]", "[VerifyTest]\n[RunWhen<OnWindows>]")]
+    [Row("[TestMethod, OSCondition(OperatingSystems.Linux)]", "[VerifyTest, RunWhen<OnLinux>]")]
     public async Task The_fix_writes_the_attributes_of_one_test(string attributes, string expected, CancellationToken cancellationToken)
     {
         var fixedSource = await AttributeFix.Fix(Test(attributes), cancellationToken);
@@ -161,6 +169,9 @@ public class MSTestAttributeCodeFixSpecs
     [Row("[TestMethod]\n[Timeout(0)]")]
     [Row("[TestMethod]\n[Timeout(-1)]")]
     [Row("[STATestMethod]")]
+    [Row("[TestMethod]\n[OSCondition(OperatingSystems.Linux | OperatingSystems.OSX)]")]
+    [Row("[TestMethod]\n[OSCondition(OperatingSystems.FreeBSD)]")]
+    [Row("[TestMethod]\n[OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]")]
     public async Task A_test_with_an_attribute_the_map_cannot_rewrite_gets_no_fix(string attributes, CancellationToken cancellationToken)
     {
         var source = Test(attributes);
@@ -187,6 +198,7 @@ public class MSTestAttributeCodeFixSpecs
     [Row("[TestClass]\n[Ignore]", "", "")]
     [Row("[TestClass]\n[TestCategory(\"Slow\")]", "", "")]
     [Row("[TestClass]\n[DoNotParallelize]", "", "")]
+    [Row("[TestClass]\n[OSCondition(OperatingSystems.Linux)]", "", "")]
     [Row("[STATestClass]", "", "")]
     public async Task A_test_whose_class_has_setup_a_TestContext_or_a_class_attribute_of_MSTest_gets_no_fix(
         string classAttributes, string member, string baseMember, CancellationToken cancellationToken)
@@ -251,6 +263,51 @@ public class MSTestAttributeCodeFixSpecs
                 .Replace("[TestMethod]", "[VerifyTest]"),
             fixedSource);
         Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+    }
+
+    /// <summary>
+    /// <c>OperatingSystems</c> in the <c>[OSCondition]</c> that the fix writes as <c>[RunWhen]</c> does not keep the using
+    /// directive of MSTest, and <c>Assert</c> in another file does not either. The test runs on Linux alone, as it did.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_fix_writes_OSCondition_as_RunWhen_and_removes_the_MSTest_using(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+            namespace Shop;
+
+            [TestClass]
+            public class FileTests
+            {
+                [TestMethod]
+                [OSCondition(OperatingSystems.Linux)]
+                [TestCategory("Files")]
+                public void Reads_a_symlink() { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            public class FileTests
+            {
+                [VerifyTest]
+                [RunWhen<OnLinux>]
+                [Trait("TestCategory", "Files")]
+                public void Reads_a_symlink() { }
+            }
+            """,
+            fixedSource);
+        var document = AttributeFix.Document(fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(document, cancellationToken));
+        Assert.Empty(await AttributeFix.TestDiagnostics(document, cancellationToken));
+        Assert.Contains("Runs only when OnLinux is true.", await AttributeFix.Generated(fixedSource, cancellationToken), StringComparison.Ordinal);
     }
 
     [VerifyTest]
@@ -436,6 +493,18 @@ internal static class MSTestStubs
             {
                 public IgnoreAttribute() { }
                 public IgnoreAttribute(string? message) { }
+            }
+
+            public enum ConditionMode { Include, Exclude }
+
+            [Flags]
+            public enum OperatingSystems { Linux = 1, OSX = 2, Windows = 4, FreeBSD = 8 }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, Inherited = false)]
+            public sealed class OSConditionAttribute : ConditionBaseAttribute
+            {
+                public OSConditionAttribute(OperatingSystems operatingSystems) { }
+                public OSConditionAttribute(ConditionMode mode, OperatingSystems operatingSystems) { }
             }
 
             public abstract class TestCategoryBaseAttribute : Attribute { }

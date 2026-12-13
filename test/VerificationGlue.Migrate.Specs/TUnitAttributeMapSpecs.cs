@@ -198,15 +198,21 @@ public class TUnitAttributeMapSpecs
     [Row("[Test]\n[Arguments(null)]", "string? value", "[VerifyTest]\n[Row(null)]")]
     [Row("[Test]\n[Arguments(1, Skip = \"flaky\")]", "int value", "[VerifyTest]\n[Row(1, Skip = \"flaky\")]")]
     [Row("[Test]\n[Arguments(1, DisplayName = \"one\")]", "int value", "[VerifyTest]\n[Row(1, DisplayName = \"one\")]")]
-    [Row("[Test]\n[Arguments(1, Categories = new[] { \"Fast\", \"Pay\" })]", "int value", "[VerifyTest]\n[Row(1, Traits = new[] { \"Category=Fast\", \"Category=Pay\" })]")]
-    [Row("[Test]\n[Arguments(1, Categories = [\"Fast\"])]", "int value", "[VerifyTest]\n[Row(1, Traits = new[] { \"Category=Fast\" })]")]
+    [Row("[Test]\n[Arguments(1, Categories = new[] { \"Fast\", \"Pay\" })]", "int value", "[VerifyTest]\n[Row(1, Categories = new[] { \"Fast\", \"Pay\" })]")]
+    [Row("[Test]\n[Arguments(1, Categories = [\"Fast\"])]", "int value", "[VerifyTest]\n[Row(1, Categories = [\"Fast\"])]")]
+    [Row("[Test]\n[Arguments(1, Categories = [], DisplayName = \"one\")]", "int value", "[VerifyTest]\n[Row(1, DisplayName = \"one\")]")]
     [Row("[Test]\n[Arguments(1, Skip = null, DisplayName = null)]", "int value", "[VerifyTest]\n[Row(1)]")]
     [Row("[Test]\n[Arguments(1)]", "int value, System.Threading.CancellationToken token", "[VerifyTest]\n[Row(1)]")]
     [Row("[Test]\n[Skip(\"later\")]", "", "[VerifyTest]\n[Skip(\"later\")]")]
-    [Row("[Test]\n[Category(\"Fast\")]", "", "[VerifyTest]\n[Trait(\"Category\", \"Fast\")]")]
+    [Row("[Test]\n[Category(\"Fast\")]", "", "[VerifyTest]\n[Category(\"Fast\")]")]
+    [Row("[Test]\n[Category(\"Fast\")]\n[Category(\"Pay\")]", "", "[VerifyTest]\n[Category(\"Fast\")]\n[Category(\"Pay\")]")]
+    [Row("[Test]\n[RunOn(TUnit.Core.Enums.OS.Linux)]", "", "[VerifyTest]\n[RunWhen<OnLinux>]")]
+    [Row("[Test]\n[RunOn(TUnit.Core.Enums.OS.Windows)]", "", "[VerifyTest]\n[RunWhen<OnWindows>]")]
+    [Row("[Test]\n[RunOn(TUnit.Core.Enums.OS.MacOs)]", "", "[VerifyTest]\n[RunWhen<OnMacOS>]")]
+    [Row("[Test, RunOn(TUnit.Core.Enums.OS.Linux)]", "", "[VerifyTest, RunWhen<OnLinux>]")]
     [Row("[Test]\n[Property(\"Owner\", \"Sam\")]", "", "[VerifyTest]\n[Trait(\"Owner\", \"Sam\")]")]
     [Row("[Test]\n[Timeout(2000)]", "System.Threading.CancellationToken token", "[VerifyTest]\n[TimeLimit(2000)]")]
-    [Row("[Test, Category(\"Fast\"), Timeout(500)]", "", "[VerifyTest, Trait(\"Category\", \"Fast\"), TimeLimit(500)]")]
+    [Row("[Test, Category(\"Fast\"), Timeout(500)]", "", "[VerifyTest, Category(\"Fast\"), TimeLimit(500)]")]
     [Row("[Test]\n[NotInParallel]", "", "[VerifyTest]\n[NotInParallel]")]
     [Row("[Test]\n[NotInParallel()]", "", "[VerifyTest]\n[NotInParallel]")]
     [Row("[Test]\n[TUnit.Core.NotInParallelAttribute]", "", "[VerifyTest]\n[NotInParallel]")]
@@ -254,6 +260,8 @@ public class TUnitAttributeMapSpecs
     [Row("[Test]\n[ParallelGroup(\"Database\")]", "")]
     [Row("[Test]\n[MatrixDataSource]", "[Matrix(1, 2)] int value")]
     [Row("[Test]\n[SkipOnLinux]", "")]
+    [Row("[Test]\n[RunOn(TUnit.Core.Enums.OS.Linux | TUnit.Core.Enums.OS.Windows)]", "")]
+    [Row("[Test]\n[RunOn(TUnit.Core.Enums.OS.Browser)]", "")]
     [Row("[SlowTUnitTest]", "")]
     public async Task A_test_with_an_attribute_the_map_cannot_rewrite_gets_no_fix(string attributes, string parameters, CancellationToken cancellationToken)
     {
@@ -261,10 +269,11 @@ public class TUnitAttributeMapSpecs
     }
 
     [VerifyTest]
-    [Row("[Category(\"Pay\")]")]
+    [Row("[Property(\"Owner\", \"Sam\")]")]
     [Row("[Skip(\"later\")]")]
     [Row("[NotInParallel(Order = 1)]")]
-    [Row("[NotInParallel]\n[Category(\"Pay\")]")]
+    [Row("[NotInParallel]\n[Property(\"Owner\", \"Sam\")]")]
+    [Row("[Category(\"Pay\")]\n[RunOn(TUnit.Core.Enums.OS.Linux | TUnit.Core.Enums.OS.Windows)]")]
     [Row("[ParallelGroup(\"Database\")]")]
     [Row("[ClassDataSource<Database>]")]
     public async Task A_test_of_a_class_with_a_TUnit_attribute_gets_no_fix(string classAttributes, CancellationToken cancellationToken)
@@ -407,6 +416,124 @@ public class TUnitAttributeMapSpecs
             await Bound(fixedSource, "Saves", globalUsings, cancellationToken));
         Assert.Equal(
             ["TUnit.Core.TestAttribute", "TUnit.Core.NotInParallelAttribute"],
+            await Bound(fixedSource, "Prints", globalUsings, cancellationToken));
+    }
+
+    /// <summary>
+    /// <c>[Category]</c> and a <c>[RunOn]</c> of one system on the class become <c>[Category]</c> and <c>[RunWhen]</c> on
+    /// the class, so they no longer stop the fix. The using directive of <c>TUnit.Core.Enums</c> stays, because the fix
+    /// removes only the using directive of <c>TUnit.Core</c>.
+    /// </summary>
+    [VerifyTest]
+    public async Task Fix_all_writes_Category_and_RunOn_on_the_class_as_Category_and_RunWhen(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using TUnit.Core;
+            using TUnit.Core.Enums;
+
+            namespace Shop;
+
+            [Category("Pay")]
+            [RunOn(OS.Linux)]
+            public class OrderTests
+            {
+                [Test]
+                public void Saves() { }
+
+                [Test]
+                [Category("Slow")]
+                [RunOn(OS.Linux)]
+                [Arguments(1, Categories = ["Bulk"])]
+                public void Prints(int copies) { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using TUnit.Core.Enums;
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            [Category("Pay")]
+            [RunWhen<OnLinux>]
+            public class OrderTests
+            {
+                [VerifyTest]
+                public void Saves() { }
+
+                [VerifyTest]
+                [Category("Slow")]
+                [RunWhen<OnLinux>]
+                [Row(1, Categories = ["Bulk"])]
+                public void Prints(int copies) { }
+            }
+            """,
+            fixedSource);
+        var document = AttributeFix.Document(fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(document, cancellationToken));
+        Assert.Empty(await AttributeFix.TestDiagnostics(document, cancellationToken));
+        var generated = await AttributeFix.Generated(fixedSource, cancellationToken);
+        Assert.Contains("Runs only when OnLinux is true.", generated, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// TUnit.Core and VerificationGlue.Tests both declare <c>CategoryAttribute</c>. While a global using imports
+    /// <c>TUnit.Core</c>, the fix writes the <c>[Category]</c> it writes in full, and the one of a test it leaves in full
+    /// with <c>TUnit.Core</c>, so that no name reports CS0104.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_fix_writes_Category_in_full_while_TUnit_Core_stays_imported(CancellationToken cancellationToken)
+    {
+        const string globalUsings = "global using TUnit.Core;\n";
+        const string before = """
+            namespace Shop;
+
+            [Category("Pay")]
+            public class OrderTests
+            {
+                [Test]
+                [Category("Slow")]
+                public void Saves() { }
+
+                [Test]
+                [Category("Slow")]
+                [Repeat(3)]
+                public void Prints() { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken, globalUsings);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            [VerificationGlue.Tests.Category("Pay")]
+            public class OrderTests
+            {
+                [VerifyTest]
+                [VerificationGlue.Tests.Category("Slow")]
+                public void Saves() { }
+
+                [Test]
+                [TUnit.Core.Category("Slow")]
+                [TUnit.Core.Repeat(3)]
+                public void Prints() { }
+            }
+            """,
+            fixedSource);
+        var remaining = Assert.Single(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource, globalUsings), cancellationToken));
+        Assert.Equal("Prints", remaining.Location.SourceTree!.GetText(cancellationToken).ToString(remaining.Location.SourceSpan));
+        Assert.Equal(
+            ["VerificationGlue.Tests.VerifyTestAttribute", "VerificationGlue.Tests.CategoryAttribute"],
+            await Bound(fixedSource, "Saves", globalUsings, cancellationToken));
+        Assert.Equal(
+            ["TUnit.Core.TestAttribute", "TUnit.Core.CategoryAttribute", "TUnit.Core.RepeatAttribute"],
             await Bound(fixedSource, "Prints", globalUsings, cancellationToken));
     }
 
@@ -640,6 +767,8 @@ internal static class TUnitStubs
             [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
             public class CategoryAttribute(string category) : Attribute { }
 
+            public sealed class RunOnAttribute(TUnit.Core.Enums.OS OperatingSystem) : SkipAttribute("Test is restricted to run on the following operating systems: " + OperatingSystem) { }
+
             [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
             public class PropertyAttribute(string name, string value) : Attribute { }
 
@@ -715,6 +844,12 @@ internal static class TUnitStubs
             {
                 public static void Test(string reason) => throw new InvalidOperationException(reason);
             }
+        }
+
+        namespace TUnit.Core.Enums
+        {
+            [System.Flags]
+            public enum OS { Linux = 1, Windows = 2, MacOs = 4, Browser = 8 }
         }
 
         namespace TUnit.Core.Interfaces

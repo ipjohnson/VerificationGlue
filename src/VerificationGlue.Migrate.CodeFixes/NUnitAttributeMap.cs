@@ -11,9 +11,10 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// Writes NUnit's test attributes as VerificationGlue.Tests attributes. <c>[Test]</c> becomes <c>[VerifyTest]</c>, and
 /// each <c>[TestCase]</c> becomes a <c>[Row]</c>, with <c>[VerifyTest]</c> before the first when the method has no
 /// <c>[Test]</c>. <c>TestName</c>, <c>Ignore</c>, <c>IgnoreReason</c> and <c>Category</c> of a <c>[TestCase]</c> become
-/// <c>DisplayName</c>, <c>Skip</c> and <c>"Category=Name"</c> traits. <c>[Ignore]</c> becomes <c>[Skip]</c>,
+/// <c>DisplayName</c>, <c>Skip</c> and <c>Categories</c>. <c>[Ignore]</c> becomes <c>[Skip]</c>,
 /// <c>[Timeout]</c> and <c>[CancelAfter]</c> become <c>[TimeLimit]</c>, and <c>[Explicit]</c>, <c>[Repeat]</c> and
-/// <c>[Values]</c> keep their names. <c>[NonParallelizable]</c> on the method or the class becomes <c>[NotInParallel]</c>.
+/// <c>[Values]</c> keep their names. On the method or the class, <c>[Category]</c> becomes the <c>[Category]</c> of
+/// VerificationGlue.Tests and <c>[NonParallelizable]</c> becomes <c>[NotInParallel]</c>.
 /// <c>[TestFixture]</c> without arguments on the class is removed. Any other NUnit attribute or property, an attribute
 /// class derived from an NUnit one, another NUnit attribute on the class, an NUnit attribute on a base class, and a
 /// <c>[SetUp]</c>, <c>[TearDown]</c>, <c>[OneTimeSetUp]</c> or <c>[OneTimeTearDown]</c> method in the
@@ -42,6 +43,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
 
     private const string NonParallelizable = "NUnit.Framework.NonParallelizableAttribute";
 
+    private const string Category = "NUnit.Framework.CategoryAttribute";
+
     private static readonly HashSet<string> Lifecycle =
     [
         "NUnit.Framework.SetUpAttribute",
@@ -58,6 +61,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
 
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
+    public bool DropsArguments(INamedTypeSymbol attributeClass) => false;
+
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
         var written = new List<IReadOnlyList<AttributeSyntax>>();
@@ -68,13 +73,14 @@ internal sealed class NUnitAttributeMap : IAttributeMap
             {
                 written.Add([]);
             }
-            else if (type?.ToDisplayString() == NonParallelizable)
-            {
-                written.Add([NotInParallel(attribute)]);
-            }
             else if (IsNUnit(type))
             {
-                return null;
+                if (ClassAttribute(attribute, type?.ToDisplayString(), model, token) is not { } replacement)
+                {
+                    return null;
+                }
+
+                written.Add([replacement]);
             }
             else
             {
@@ -88,7 +94,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
         MethodDeclarationSyntax method, IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
-        if (model.GetDeclaredSymbol(method, token) is not { IsGenericMethod: false } symbol || HasNUnitContext(symbol.ContainingType, method.Parent as TypeDeclarationSyntax))
+        if (model.GetDeclaredSymbol(method, token) is not { IsGenericMethod: false } symbol ||
+            HasNUnitContext(symbol.ContainingType, method.Parent as TypeDeclarationSyntax, model, token))
         {
             return null;
         }
@@ -141,8 +148,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
                 case Repeat:
                     replacement = RepeatCount(attribute, model, token) is { } repeat ? [repeat] : null;
                     break;
-                case NonParallelizable:
-                    replacement = [NotInParallel(attribute)];
+                case NonParallelizable or Category:
+                    replacement = ClassAttribute(attribute, names[index], model, token) is { } shared ? [shared] : null;
                     break;
                 case Values when attribute.Parent?.Parent is ParameterSyntax parameter && model.GetDeclaredSymbol(parameter, token) is { } target:
                     replacement = ValuesOf(attribute, target, model, token) is { } values ? [values] : null;
@@ -225,9 +232,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
                 case "Category" when value.Value is null:
                     break;
                 case "Category" when value.Value is string categories && categories.Split(',').All(category => category.Length > 0):
-                    var traits = categories.Split(',').Select(category => SyntaxFactory.Literal("Category=" + category).ToString());
-                    var text = "new[] { " + string.Join(", ", traits) + " }";
-                    arguments.Add(Named(argument, "Traits").WithExpression(SyntaxFactory.ParseExpression(text).WithTriviaFrom(argument.Expression)));
+                    var text = "[" + string.Join(", ", categories.Split(',').Select(category => SyntaxFactory.Literal(category).ToString())) + "]";
+                    arguments.Add(Named(argument, "Categories").WithExpression(SyntaxFactory.ParseExpression(text).WithTriviaFrom(argument.Expression)));
                     break;
                 case "Explicit" when value.Value is false:
                     break;
@@ -322,14 +328,26 @@ internal sealed class NUnitAttributeMap : IAttributeMap
         return true;
     }
 
-    private static AttributeSyntax NotInParallel(AttributeSyntax attribute) => Rename(attribute, "NotInParallel").WithArgumentList(null);
+    /// <summary>
+    /// The attribute of VerificationGlue.Tests that the NUnit attribute <paramref name="name"/> becomes on the method or
+    /// the class, or null when it has none. <c>[Category]</c> needs one constant string.
+    /// </summary>
+    private static AttributeSyntax? ClassAttribute(AttributeSyntax attribute, string? name, SemanticModel model, CancellationToken token) => name switch
+    {
+        NonParallelizable => Rename(attribute, "NotInParallel").WithArgumentList(null),
+        Category => Single(attribute) is { } category && model.GetConstantValue(category.Expression, token) is { HasValue: true, Value: string }
+            ? WithArgument(Rename(attribute, "Category"), category)
+            : null,
+        _ => null,
+    };
 
     /// <summary>
     /// True when the class or a base class has an NUnit attribute other than <c>[TestFixture]</c> without arguments, or
-    /// a method that NUnit runs before or after its tests. A <c>[NonParallelizable]</c> of the class in the attribute
-    /// lists of <paramref name="declaration"/>, which the fix writes as <c>[NotInParallel]</c>, does not count.
+    /// a method that NUnit runs before or after its tests. A <c>[NonParallelizable]</c> or <c>[Category]</c> of the class
+    /// in the attribute lists of <paramref name="declaration"/>, which the fix writes as <c>[NotInParallel]</c> and
+    /// <c>[Category]</c>, does not count.
     /// </summary>
-    private static bool HasNUnitContext(INamedTypeSymbol type, TypeDeclarationSyntax? declaration)
+    private static bool HasNUnitContext(INamedTypeSymbol type, TypeDeclarationSyntax? declaration, SemanticModel model, CancellationToken token)
     {
         for (var current = type; current is { SpecialType: not SpecialType.System_Object }; current = current.BaseType)
         {
@@ -338,12 +356,13 @@ internal sealed class NUnitAttributeMap : IAttributeMap
                 var plainFixture = attribute.AttributeClass?.ToDisplayString() == TestFixture &&
                                    attribute.ConstructorArguments.IsEmpty &&
                                    attribute.NamedArguments.IsEmpty;
-                var written = attribute.AttributeClass?.ToDisplayString() == NonParallelizable &&
-                              SymbolEqualityComparer.Default.Equals(current, type) &&
+                var written = SymbolEqualityComparer.Default.Equals(current, type) &&
                               declaration is not null &&
                               attribute.ApplicationSyntaxReference is { } reference &&
                               reference.SyntaxTree == declaration.SyntaxTree &&
-                              declaration.AttributeLists.Any(list => list.Span.Contains(reference.Span));
+                              declaration.AttributeLists.Any(list => list.Span.Contains(reference.Span)) &&
+                              reference.GetSyntax(token) is AttributeSyntax syntax &&
+                              ClassAttribute(syntax, attribute.AttributeClass?.ToDisplayString(), model, token) is not null;
                 if (!plainFixture && !written && IsNUnit(attribute.AttributeClass))
                 {
                     return true;

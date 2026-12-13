@@ -55,7 +55,7 @@ The `NUnit` package can stay. It holds the NUnit attributes and `Assert`, and it
 | `[TestFixture(values)]` | [`[Row(values)]` on the class](data-rows.md#rows-on-a-test-class), which passes the values to the constructor |
 | `[Test]` | `[VerifyTest]` |
 | `[TestCase(values)]` | `[VerifyTest]` with `[Row(values)]` |
-| `TestName`, `Ignore` and `Category = "A,B"` on `[TestCase]` | `DisplayName`, `Skip` and `Traits = new[] { "Category=A", "Category=B" }` on `[Row]` |
+| `TestName`, `Ignore` and `Category = "A,B"` on `[TestCase]` | `DisplayName`, `Skip` and `Categories = ["A", "B"]` on `[Row]` |
 | `ExpectedResult = value` on `[TestCase]` | the value as the last value of the `[Row]`, checked in the test |
 | `[TestCaseSource(nameof(Cases))]` | `[RowSource(nameof(Cases))]` returning tuples |
 | `[TestCaseSource(typeof(X), nameof(X.Cases))]` | `[RowSource(nameof(X.Cases), MemberType = typeof(X))]` |
@@ -70,7 +70,7 @@ The `NUnit` package can stay. It holds the NUnit attributes and `Assert`, and it
 | `TestContext.Out.WriteLine` | an `ITestOutput` parameter |
 | tests run one at a time unless `[Parallelizable]` says otherwise | every test runs in parallel, up to the processor count |
 | `[NonParallelizable]` | `[NotInParallel]` |
-| `[Category(name)]` | `[Trait("Category", name)]` |
+| `[Category(name)]` | `[Category(name)]` |
 | `[Ignore(reason)]` | `[Skip(reason)]` |
 | `Assert.Ignore(reason)` | `Skip.Test(reason)` |
 | `Assume.That(condition, message)` | `Skip.Unless(condition, reason)` |
@@ -147,7 +147,7 @@ public void Discounts(string code, int expected)
 
 Each row is its own test, with its own ID and result. [Data rows](data-rows.md) describes the IDs and the value types a row takes. A value must convert to its parameter without a cast. NUnit converts more, such as `"2030-01-01"` for a `DateTime`, and a `[Row]` with such a value fails the build with [VGT0002](../diagnostics/VGT0002.md).
 
-`TestName`, `Ignore` and `Category` of a `[TestCase]` become `DisplayName`, `Skip` and `Traits` of the `[Row]`:
+`TestName`, `Ignore` and `Category` of a `[TestCase]` become `DisplayName`, `Skip` and `Categories` of the `[Row]`. NUnit's `Category` is one string with the categories split by commas, and `Categories` is an array with one element for each:
 
 <!-- snippet: migrate-from-nunit-test-case-properties-before -->
 <a id='snippet-migrate-from-nunit-test-case-properties-before'></a>
@@ -169,7 +169,7 @@ public void Charges(int qty, int price)
 [VerifyTest]
 [Row(2, 10, DisplayName = "A small order")]
 [Row(0, 10, Skip = "Zero quantity is not decided yet.")]
-[Row(500, 10, Traits = new[] { "Category=Bulk" })]
+[Row(500, 10, Categories = ["Bulk"])]
 public void Charges(int qty, int price)
 {
     Pricing.Total(qty, price).Should().BeGreaterThan(0);
@@ -569,7 +569,7 @@ public void Unknown_code_keeps_the_total()
 <a id='snippet-migrate-from-nunit-category-after'></a>
 ```cs
 [VerifyTest]
-[Trait("Category", "Fast")]
+[Category("Fast")]
 public void Unknown_code_keeps_the_total()
 {
     Pricing.Discounted(100, "NONE").Should().Be(100);
@@ -578,7 +578,7 @@ public void Unknown_code_keeps_the_total()
 <sup><a href='/samples/MigrateFromNUnit/After/CheckoutTests.cs#L71-L78' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-nunit-category-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-VerificationGlue.Tests has no trait with a name and no value, so a category becomes a trait named `Category`. `dotnet test --filter "Category=Fast"` selects the test in both projects. `--vg-filter "trait:Category=Fast"` selects it in the VerificationGlue.Tests project. A `[Category]` on the class becomes a `[Trait]` on the class, and the traits of the class and the method add up. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#select-tests-with---filter) shows both filter syntaxes.
+`[Category(name)]` keeps its name, and it is the trait `[Trait("Category", name)]`. `dotnet test --filter "Category=Fast"` selects the test in both projects. `--vg-filter "trait:Category=Fast"` selects it in the VerificationGlue.Tests project. A `[Category]` on the class stays on the class, and the categories of the class and the method add up. [CI setup with TRX and retries](ci-setup-with-trx-and-retries.md#select-tests-with---filter) shows both filter syntaxes.
 
 ## Explicit tests
 
@@ -617,7 +617,7 @@ public partial class KeptAssertTests
 
 A failed `Assert.That` throws NUnit's `AssertionException`, and the test fails. `ClassicAssert`, in the `NUnit.Framework.Legacy` namespace, is in the same package. [VGT0021](../diagnostics/VGT0021.md) counts a call to NUnit's `Assert` as a check.
 
-`Assert` and `Is` are in the `NUnit.Framework` namespace, so keep `using NUnit.Framework;`. In a file that has both using directives, `TestContext` and the attributes `[Explicit]`, `[Repeat]`, `[Retry]`, `[Values]` and `[Culture]` name a type of both namespaces. Write such a name in full, such as `[VerificationGlue.Tests.Values(10, 100)]`, and take a `CancellationToken` or `ITestOutput` parameter in place of `TestContext`. Once no file uses `NUnit.Framework`, remove the `NUnit` package.
+`Assert` and `Is` are in the `NUnit.Framework` namespace, so keep `using NUnit.Framework;`. In a file that has both using directives, `TestContext` and the attributes `[Category]`, `[Explicit]`, `[Repeat]`, `[Retry]`, `[Values]` and `[Culture]` name a type of both namespaces. Write such a name in full, such as `[VerificationGlue.Tests.Values(10, 100)]`, and take a `CancellationToken` or `ITestOutput` parameter in place of `TestContext`. Once no file uses `NUnit.Framework`, remove the `NUnit` package.
 
 ## Move with VerificationGlue.Migrate
 
@@ -638,24 +638,24 @@ The first two commands swap the runner, as [Change the project](#change-the-proj
 |---|---|
 | `[Test]` | `[VerifyTest]` |
 | `[TestCase(values)]` | `[Row(values)]`, with `[VerifyTest]` before the first when the method has no `[Test]` |
-| `TestName`, `Ignore` or `IgnoreReason`, and `Category = "A,B"` on `[TestCase]` | `DisplayName`, `Skip`, and `Traits = new[] { "Category=A", "Category=B" }` on `[Row]` |
+| `TestName`, `Ignore` or `IgnoreReason`, and `Category = "A,B"` on `[TestCase]` | `DisplayName`, `Skip`, and `Categories = ["A", "B"]` on `[Row]` |
 | `[Values(values)]` on the parameters of a `[Test]` | `[Values(values)]` |
 | `[Ignore(reason)]` | `[Skip(reason)]` |
 | `[Explicit]` | `[Explicit]` |
 | `[Timeout(n)]` and `[CancelAfter(n)]` | `[TimeLimit(n)]` |
 | `[Repeat(n)]` | `[Repeat(n)]` |
+| `[Category(name)]` on the method or the class | `[Category(name)]` |
 | `[NonParallelizable]` on the method or the class | `[NotInParallel]` |
 | `[TestFixture]` without arguments on the class | removed |
 
-The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. It removes `using NUnit.Framework;` only when nothing else in the file binds to it. A file that calls `Assert` or uses `Is` keeps it. In such a file the fix writes `[Explicit]`, `[Repeat]` and `[Values]` in full, such as `[VerificationGlue.Tests.Values(10, 100)]`, because NUnit has attributes of the same names. It also writes in full an NUnit attribute of a shared name on a test it leaves, such as `[NUnit.Framework.Retry(3)]`.
+The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. It removes `using NUnit.Framework;` only when nothing else in the file binds to it. A file that calls `Assert` or uses `Is` keeps it. In such a file the fix writes `[Category]`, `[Explicit]`, `[Repeat]` and `[Values]` in full, such as `[VerificationGlue.Tests.Category("Fast")]`, because NUnit has attributes of the same names. It also writes in full an NUnit attribute of a shared name on a test it leaves, such as `[NUnit.Framework.Retry(3)]` or `[NUnit.Framework.Category("Fast")]`. Write them as `[Category("Fast")]` again once the file no longer imports `NUnit.Framework`.
 
 The fix does not change a test that has an attribute or a property it cannot rewrite. The test keeps its attributes and its VGT0023. These stop the fix:
 
 - `[SetUp]`, `[TearDown]`, `[OneTimeSetUp]` or `[OneTimeTearDown]` on a method of the class or a base class. The fix leaves every test of the class. Move the code as [Setup and teardown](#setup-and-teardown) and [Fixtures](#fixtures) show, and apply the fix again.
-- An NUnit attribute on the class other than `[TestFixture]` without arguments or `[NonParallelizable]`, such as `[TestFixture(values)]` or `[Parallelizable]`. An NUnit attribute on a base class other than `[TestFixture]` without arguments stops it too.
+- An NUnit attribute on the class other than `[TestFixture]` without arguments, `[Category]` or `[NonParallelizable]`, such as `[TestFixture(values)]` or `[Parallelizable]`. An NUnit attribute on a base class other than `[TestFixture]` without arguments stops it too.
 - `[TestCaseSource]`, `[Range]`, `[Random]`, `[ValueSource]`, `[Sequential]` or `[Pairwise]`. [Rows from a source](#rows-from-a-source) shows how to write them.
 - `ExpectedResult` on `[Test]` or `[TestCase]`. [Rows from [TestCase]](#rows-from-testcase) shows how to pass it as a value.
-- `[Category]`. [Categories](#categories) shows the trait to write.
 - NUnit's `[Retry]` and `[Culture]`. VerificationGlue.Tests has attributes of the same names that mean something else.
 - A value that C# does not convert implicitly to its parameter, a `[TestCase]` whose values do not fill every parameter, and a generic test method.
 - Any other NUnit attribute or property on the method, and an attribute class that derives from an NUnit attribute.
