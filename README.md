@@ -85,6 +85,7 @@ Verify and Mocks work with xunit, NUnit, MSTest, and TUnit. The Tests package in
 - [Migrate from Shouldly](docs/guide/migrate-from-shouldly.md), with the code fixes of `VerificationGlue.Migrate`.
 - [Migrate from xunit](docs/guide/migrate-from-xunit.md#move-with-verificationgluemigrate), with the code fix of `VerificationGlue.Migrate` for VGT0023.
 - [Migrate from MSTest](docs/guide/migrate-from-mstest.md#move-with-verificationgluemigrate), with the code fix of `VerificationGlue.Migrate` for VGT0023.
+- [Move NUnit tests](docs/diagnostics/VGT0023.md#nunit) with the code fix of `VerificationGlue.Migrate` for VGT0023.
 - [Migrate from NSubstitute](docs/guide/migrate-from-nsubstitute.md).
 - [Migrate from DependencyModules.xUnit](docs/guide/migrate-from-dependencymodules-xunit.md).
 - [Migrate from WebApplicationFactory](docs/guide/migrate-from-webapplicationfactory.md).

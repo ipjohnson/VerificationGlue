@@ -832,7 +832,7 @@ The fix does not change a test that has an attribute it cannot rewrite. The test
 
 The fix changes only the attributes of a test method. Change `ITestOutputHelper`, `IClassFixture<T>`, `[Collection]` and `IAsyncLifetime` by hand, as the sections above show.
 
-While the project references `xunit.v3.extensibility.core`, `Trait` and `TestContext` name a type of both `Xunit` and `VerificationGlue.Tests`. A file that keeps `using Xunit;` reports CS0104 for each use of them until you remove the package.
+While the project references `xunit.v3.extensibility.core`, `Trait` and `TestContext` name a type of both `Xunit` and `VerificationGlue.Tests`. In a file that keeps `using Xunit;`, the fix writes each `[Trait]` as `[VerificationGlue.Tests.Trait]`. It does not change a use of `TestContext`, so the file reports CS0104 for each one until you remove the package.
 
 Write the tests that still report VGT0023 by hand. When the build reports no VGT0023, remove both packages:
 
