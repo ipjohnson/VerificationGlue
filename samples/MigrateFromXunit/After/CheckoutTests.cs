@@ -165,7 +165,7 @@ public partial class RestockTests
 #endregion
 
 #region migrate-from-xunit-disable-parallelization-after
-[ScheduleGroup("tax-rate", MaxParallel = 1, Exclusive = true)]
+[NotInParallel]
 public partial class TaxTests
 {
     [VerifyTest]

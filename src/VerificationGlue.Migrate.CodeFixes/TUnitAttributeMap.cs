@@ -11,10 +11,12 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// Writes TUnit's test attributes as VerificationGlue.Tests attributes. <c>[Test]</c> becomes <c>[VerifyTest]</c>, each
 /// <c>[Arguments]</c> becomes a <c>[Row]</c> with its <c>Skip</c>, its <c>DisplayName</c> and its <c>Categories</c> as
 /// <c>"Category=Name"</c> traits, <c>[Skip]</c> becomes the <c>[Skip]</c> of VerificationGlue.Tests, <c>[Category]</c>
-/// and <c>[Property]</c> become <c>[Trait]</c>, and <c>[Timeout]</c> becomes <c>[TimeLimit]</c>. Any other TUnit
-/// attribute or property, such as <c>[MethodDataSource]</c>, <c>[Repeat]</c> or <c>[Explicit]</c>, or an attribute
-/// class derived from a TUnit one, leaves the method without a fix. So does a TUnit attribute on the class or a base
-/// class or on one of their properties or fields, a TUnit interface of the class, a <c>[Before]</c>, <c>[After]</c>,
+/// and <c>[Property]</c> become <c>[Trait]</c>, <c>[Timeout]</c> becomes <c>[TimeLimit]</c>, and <c>[NotInParallel]</c>
+/// on the method or the class becomes the <c>[NotInParallel]</c> of VerificationGlue.Tests with the same keys. Any other
+/// TUnit attribute or property, such as <c>[MethodDataSource]</c>, <c>[Repeat]</c>, <c>[Explicit]</c> or <c>Order</c> on
+/// <c>[NotInParallel]</c>, or an attribute class derived from a TUnit one, leaves the method without a fix. So does
+/// another TUnit attribute on the class, a TUnit attribute on a base class or on a property or field of either, a
+/// TUnit interface of the class, a <c>[Before]</c>, <c>[After]</c>,
 /// <c>[BeforeEvery]</c> or <c>[AfterEvery]</c> method in the class or a base class, and a body that uses a TUnit type
 /// such as <c>TestContext</c>. The calls of TUnit.Assertions, such as <c>await Assert.That(total).IsEqualTo(20)</c>,
 /// stay as they are.
@@ -35,6 +37,8 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
     private const string Timeout = Core + ".TimeoutAttribute";
 
+    private const string NotInParallel = Core + ".NotInParallelAttribute";
+
     private static readonly HashSet<string> Hooks =
     [
         Core + ".BeforeAttribute",
@@ -51,16 +55,31 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
-    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token) =>
-        attributes.Any(attribute => IsTUnit(TestAttributeCodeFix.AttributeClass(attribute, model, token)))
-            ? null
-            : attributes.Select(attribute => (IReadOnlyList<AttributeSyntax>)[attribute]).ToList();
+    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
+    {
+        var written = new List<IReadOnlyList<AttributeSyntax>>();
+        foreach (var attribute in attributes)
+        {
+            var type = TestAttributeCodeFix.AttributeClass(attribute, model, token);
+            IReadOnlyList<AttributeSyntax>? replacement = type?.ToDisplayString() == NotInParallel
+                ? NotInParallelOf(attribute, model, token) is { } notInParallel ? [notInParallel] : null
+                : IsTUnit(type) ? null : [attribute];
+            if (replacement is null)
+            {
+                return null;
+            }
+
+            written.Add(replacement);
+        }
+
+        return written;
+    }
 
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
         MethodDeclarationSyntax method, IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
         if (model.GetDeclaredSymbol(method, token) is not { IsGenericMethod: false } symbol ||
-            ClassStopsTheFix(symbol.ContainingType) ||
+            ClassStopsTheFix(symbol.ContainingType, method.Parent as TypeDeclarationSyntax, model, token) ||
             UsesTUnitType(method, model, token))
         {
             return null;
@@ -93,6 +112,7 @@ internal sealed class TUnitAttributeMap : IAttributeMap
                     ? [Rename(attribute, "Trait")]
                     : null,
                 Timeout => TimeLimit(attribute, model, token) is { } limit ? [limit] : null,
+                NotInParallel => NotInParallelOf(attribute, model, token) is { } notInParallel ? [notInParallel] : null,
                 _ => IsTUnit(classes[index]) ? null : [attribute],
             };
             if (replacement is null)
@@ -213,10 +233,49 @@ internal sealed class TUnitAttributeMap : IAttributeMap
             : null;
 
     /// <summary>
-    /// True when the class or a base class has a TUnit attribute, a property or field with one, or a method that TUnit
-    /// runs before or after its tests, or the class implements a TUnit interface.
+    /// The <c>[NotInParallel]</c> of VerificationGlue.Tests for TUnit's <c>[NotInParallel]</c>, with the key or the
+    /// elements of the array of keys as its keys. Null when it sets <c>Order</c>, when a key is not a constant string
+    /// with text, or when the array is empty. VerificationGlue.Tests drops an empty key.
     /// </summary>
-    private static bool ClassStopsTheFix(INamedTypeSymbol type)
+    private static AttributeSyntax? NotInParallelOf(AttributeSyntax attribute, SemanticModel model, CancellationToken token)
+    {
+        if (attribute.ArgumentList is not { Arguments.Count: > 0 })
+        {
+            return Rename(attribute, "NotInParallel").WithArgumentList(null);
+        }
+
+        if (Single(attribute) is not { } argument)
+        {
+            return null;
+        }
+
+        if (model.GetTypeInfo(argument.Expression, token).Type?.SpecialType == SpecialType.System_String)
+        {
+            return IsKey(argument.Expression, model, token) ? WithArgument(Rename(attribute, "NotInParallel"), argument) : null;
+        }
+
+        IReadOnlyList<ExpressionSyntax> keys = argument.Expression switch
+        {
+            CollectionExpressionSyntax collection when collection.Elements.All(element => element is ExpressionElementSyntax) =>
+                collection.Elements.Cast<ExpressionElementSyntax>().Select(element => element.Expression).ToList(),
+            ArrayCreationExpressionSyntax { Initializer: { } initializer } => initializer.Expressions,
+            ImplicitArrayCreationExpressionSyntax implicitArray => implicitArray.Initializer.Expressions,
+            _ => [],
+        };
+        return keys.Count > 0 && keys.All(key => IsKey(key, model, token))
+            ? Attribute("NotInParallel", [.. keys]).WithTriviaFrom(attribute)
+            : null;
+    }
+
+    private static bool IsKey(ExpressionSyntax expression, SemanticModel model, CancellationToken token) =>
+        model.GetConstantValue(expression, token) is { HasValue: true, Value: string { Length: > 0 } };
+
+    /// <summary>
+    /// True when the class or a base class has a TUnit attribute, a property or field with one, or a method that TUnit
+    /// runs before or after its tests, or the class implements a TUnit interface. A <c>[NotInParallel]</c> that the fix
+    /// writes, in the attribute lists of <paramref name="declaration"/>, does not count.
+    /// </summary>
+    private static bool ClassStopsTheFix(INamedTypeSymbol type, TypeDeclarationSyntax? declaration, SemanticModel model, CancellationToken token)
     {
         if (type.AllInterfaces.Any(InTUnit))
         {
@@ -225,7 +284,8 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
         for (var current = type; current is { SpecialType: not SpecialType.System_Object }; current = current.BaseType)
         {
-            if (current.GetAttributes().Any(attribute => IsTUnit(attribute.AttributeClass)))
+            if (current.GetAttributes().Any(attribute => IsTUnit(attribute.AttributeClass) &&
+                                                         !(SymbolEqualityComparer.Default.Equals(current, type) && Written(attribute, declaration, model, token))))
             {
                 return true;
             }
@@ -247,6 +307,16 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
         return false;
     }
+
+    /// <summary>True for a <c>[NotInParallel]</c> in the attribute lists of <paramref name="declaration"/> that <see cref="RewriteType"/> writes.</summary>
+    private static bool Written(AttributeData attribute, TypeDeclarationSyntax? declaration, SemanticModel model, CancellationToken token) =>
+        attribute.AttributeClass?.ToDisplayString() == NotInParallel &&
+        declaration is not null &&
+        attribute.ApplicationSyntaxReference is { } reference &&
+        reference.SyntaxTree == declaration.SyntaxTree &&
+        declaration.AttributeLists.Any(list => list.Span.Contains(reference.Span)) &&
+        reference.GetSyntax(token) is AttributeSyntax syntax &&
+        NotInParallelOf(syntax, model, token) is not null;
 
     /// <summary>
     /// True when a name in the method's body binds to a TUnit type or a member of one, such as <c>TestContext.Current</c>

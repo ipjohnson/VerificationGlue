@@ -68,7 +68,8 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Property(name, value)]` | `[Trait(name, value)]` |
 | `[Timeout(n)]` | [`[TimeLimit(n)]`](test-lifecycle.md#time-limits) |
 | `[DependsOn(nameof(test))]` | `[RunAfter(group)]` between the schedule groups of two classes |
-| `[NotInParallel("key")]` | `[Resource("key")]` |
+| `[NotInParallel]` | `[NotInParallel]` |
+| `[NotInParallel("key")]` and `[NotInParallel(new[] { "a", "b" })]` | `[NotInParallel("key")]` and `[NotInParallel("a", "b")]` |
 | a `CancellationToken` parameter | a `CancellationToken` parameter |
 | `TestContext.Current` | a `TestContext` parameter, or `TestContext.Current` of VerificationGlue.Tests |
 
@@ -666,7 +667,7 @@ public partial class ReadReceiptTests
 
 The `read` group starts after every test of the `print` group has finished. `[RunAfter]` skips nothing, so `Reads_the_printed_receipt` runs and fails its own check when `Prints_the_receipt` failed. A filter that selects only `Reads_the_printed_receipt` runs it without `Prints_the_receipt`, so it fails. TUnit runs the test it depends on in that case. When the second test needs what the first one made, a single test that does both steps, or a fixture that does the first step, does not depend on the order. [Scheduling groups and resources](scheduling-groups-and-resources.md#wait-for-another-group) describes `[RunAfter]`.
 
-`[NotInParallel("key")]` becomes `[Resource("key")]`. Two tests that hold the same key never run at the same time. TUnit's `Order` on `[NotInParallel]` has no equivalent. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes resources and groups that run one test at a time.
+`[NotInParallel]` keeps its name. Without keys, it runs the test with no other test beside it. With keys, two tests that hold the same key never run at the same time. TUnit takes several keys as an array, such as `[NotInParallel(new[] { "a", "b" })]`, and VerificationGlue.Tests takes them as arguments, such as `[NotInParallel("a", "b")]`. TUnit uses the method's `[NotInParallel]` in place of the class's. VerificationGlue.Tests applies both, so a test can wait for more tests than it did on TUnit. TUnit's `Order` on `[NotInParallel]` has no equivalent. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-test-with-nothing-beside-it) describes `[NotInParallel]`.
 
 ## Keep TUnit.Assertions
 
@@ -729,16 +730,17 @@ The first two commands swap the runner, as [Change the project](#change-the-proj
 | `[Category(name)]` | `[Trait("Category", name)]` |
 | `[Property(name, value)]` | `[Trait(name, value)]` |
 | `[Timeout(n)]`, with `n` a constant above 0 | `[TimeLimit(n)]` |
+| `[NotInParallel]` and `[NotInParallel(keys)]` without `Order`, on the method or the class | `[NotInParallel]` with the same keys |
 
-The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. TUnit has no class attribute, so the fix changes no class. It leaves each call of TUnit.Assertions, such as `await Assert.That(total).IsEqualTo(20)`, and its using directives as they are.
+The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. TUnit has no class marker. The fix changes a class only to write its `[NotInParallel]`. It leaves each call of TUnit.Assertions, such as `await Assert.That(total).IsEqualTo(20)`, and its using directives as they are.
 
-`TUnit.Core` adds `global using TUnit.Core;` to every file, and `TUnit.Core` has a `[Skip]` too. So the fix writes the `[Skip]` of a fixed test as `[VerificationGlue.Tests.Skip(reason)]` while the project references `TUnit.Core`. Write it as `[Skip(reason)]` again after you remove the package.
+`TUnit.Core` adds `global using TUnit.Core;` to every file, and `TUnit.Core` has a `[Skip]` and a `[NotInParallel]` too. So the fix writes them as `[VerificationGlue.Tests.Skip(reason)]` and `[VerificationGlue.Tests.NotInParallel]` while the project references `TUnit.Core`. Write them as `[Skip(reason)]` and `[NotInParallel]` again after you remove the package.
 
 The fix does not change a test that has an attribute it cannot rewrite. The test keeps its attributes and its VGT0023. These stop the fix for one test:
 
 - `[MethodDataSource]`, `[ClassDataSource]`, `[MatrixDataSource]` and `[Matrix]`. [Data sources](#data-sources) shows how to write them.
 - `[Repeat]`, `[Retry]` and `[Explicit]`. VerificationGlue.Tests has attributes of the same names, but each counts or selects runs by rules of its own. [VGT0023](../diagnostics/VGT0023.md#tunit-tests) gives the differences.
-- `[DependsOn]`, `[NotInParallel]` and `[ParallelGroup]`. [Dependencies between tests](#dependencies-between-tests) shows how to write them.
+- `[DependsOn]`, `[ParallelGroup]`, and `[NotInParallel]` with `Order`, an empty key or an empty array of keys. [Dependencies between tests](#dependencies-between-tests) shows how to write them.
 - `[DisplayName]`, because `[VerifyTest]` has no display name, and a `DisplayName` with a `$` placeholder on `[Arguments]`.
 - `[Skip]` with an empty reason, and `[Timeout]` of 0 or less or of a value that is not a constant `int`.
 - `[Arguments]` with `SkipIfEmpty` or another property that `[Row]` does not have, the generic `[Arguments<T>]`, and `[Test]` with arguments.
@@ -750,7 +752,7 @@ The fix does not change a test that has an attribute it cannot rewrite. The test
 These stop the fix for every test of a class, because VerificationGlue.Tests would not run the class as TUnit does:
 
 - A method with `[Before]`, `[After]`, `[BeforeEvery]` or `[AfterEvery]` in the class or a base class. Move that code as [Test hooks](#test-hooks) and [Class and assembly hooks](#class-and-assembly-hooks) show, and run the fix again.
-- A TUnit attribute on the class or a base class, such as `[ClassDataSource]`, or on one of their properties or fields.
+- A TUnit attribute on the class other than a `[NotInParallel]` that the fix writes, such as `[ClassDataSource]`. A TUnit attribute on a base class, or on a property or field of either, stops it too.
 - A TUnit interface on the class, such as `TUnit.Core.Interfaces.IAsyncInitializer`.
 
 The fix does not look at other classes or at the assembly. On the Before project, it writes 6 of the 16 test methods:

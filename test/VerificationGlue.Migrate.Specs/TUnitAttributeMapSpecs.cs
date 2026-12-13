@@ -207,6 +207,15 @@ public class TUnitAttributeMapSpecs
     [Row("[Test]\n[Property(\"Owner\", \"Sam\")]", "", "[VerifyTest]\n[Trait(\"Owner\", \"Sam\")]")]
     [Row("[Test]\n[Timeout(2000)]", "System.Threading.CancellationToken token", "[VerifyTest]\n[TimeLimit(2000)]")]
     [Row("[Test, Category(\"Fast\"), Timeout(500)]", "", "[VerifyTest, Trait(\"Category\", \"Fast\"), TimeLimit(500)]")]
+    [Row("[Test]\n[NotInParallel]", "", "[VerifyTest]\n[NotInParallel]")]
+    [Row("[Test]\n[NotInParallel()]", "", "[VerifyTest]\n[NotInParallel]")]
+    [Row("[Test]\n[TUnit.Core.NotInParallelAttribute]", "", "[VerifyTest]\n[NotInParallel]")]
+    [Row("[Test]\n[NotInParallel(\"Database\")]", "", "[VerifyTest]\n[NotInParallel(\"Database\")]")]
+    [Row("[Test]\n[NotInParallel(constraintKey: \"Database\")]", "", "[VerifyTest]\n[NotInParallel(\"Database\")]")]
+    [Row("[Test]\n[NotInParallel(new[] { \"Database\", \"Cache\" })]", "", "[VerifyTest]\n[NotInParallel(\"Database\", \"Cache\")]")]
+    [Row("[Test]\n[NotInParallel(new string[] { \"Database\" })]", "", "[VerifyTest]\n[NotInParallel(\"Database\")]")]
+    [Row("[Test]\n[NotInParallel([\"Database\", \"Cache\"])]", "", "[VerifyTest]\n[NotInParallel(\"Database\", \"Cache\")]")]
+    [Row("[Test, NotInParallel(\"Database\")]", "", "[VerifyTest, NotInParallel(\"Database\")]")]
     public async Task The_fix_writes_the_attributes_of_one_test(string attributes, string parameters, string expected, CancellationToken cancellationToken)
     {
         var fixedSource = await AttributeFix.Fix(Test(attributes, parameters), cancellationToken);
@@ -238,7 +247,10 @@ public class TUnitAttributeMapSpecs
     [Row("[Test]\n[Explicit]", "")]
     [Row("[Test]\n[DependsOn(nameof(OrderTests.Seeds))]", "")]
     [Row("[Test]\n[DisplayName(\"Totals an order\")]", "")]
-    [Row("[Test]\n[NotInParallel]", "")]
+    [Row("[Test]\n[NotInParallel(Order = 1)]", "")]
+    [Row("[Test]\n[NotInParallel(\"Database\", Order = 1)]", "")]
+    [Row("[Test]\n[NotInParallel(\"\")]", "")]
+    [Row("[Test]\n[NotInParallel(new string[0])]", "")]
     [Row("[Test]\n[ParallelGroup(\"Database\")]", "")]
     [Row("[Test]\n[MatrixDataSource]", "[Matrix(1, 2)] int value")]
     [Row("[Test]\n[SkipOnLinux]", "")]
@@ -251,7 +263,8 @@ public class TUnitAttributeMapSpecs
     [VerifyTest]
     [Row("[Category(\"Pay\")]")]
     [Row("[Skip(\"later\")]")]
-    [Row("[NotInParallel]")]
+    [Row("[NotInParallel(Order = 1)]")]
+    [Row("[NotInParallel]\n[Category(\"Pay\")]")]
     [Row("[ParallelGroup(\"Database\")]")]
     [Row("[ClassDataSource<Database>]")]
     public async Task A_test_of_a_class_with_a_TUnit_attribute_gets_no_fix(string classAttributes, CancellationToken cancellationToken)
@@ -269,6 +282,160 @@ public class TUnitAttributeMapSpecs
 
                 public OrderTests(Database database) { }
 
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// <c>[NotInParallel]</c> on the class becomes the <c>[NotInParallel]</c> of VerificationGlue.Tests with the same
+    /// keys, so it no longer stops the fix. The generator puts a test without keys in the exclusive group
+    /// <c>not-in-parallel</c> and gives a test with keys the keys of its class and its method.
+    /// </summary>
+    [VerifyTest]
+    public async Task Fix_all_writes_NotInParallel_on_the_class_with_its_keys(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using TUnit.Core;
+
+            namespace Shop;
+
+            [NotInParallel]
+            public class SettingsTests
+            {
+                [Test]
+                public void Reads_the_currency() { }
+            }
+
+            [NotInParallel(new[] { "Database", "Cache" })]
+            public class OrderTests
+            {
+                [Test]
+                public void Saves() { }
+
+                [Test]
+                [NotInParallel("Printer")]
+                public void Prints() { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            [NotInParallel]
+            public class SettingsTests
+            {
+                [VerifyTest]
+                public void Reads_the_currency() { }
+            }
+
+            [NotInParallel("Database", "Cache")]
+            public class OrderTests
+            {
+                [VerifyTest]
+                public void Saves() { }
+
+                [VerifyTest]
+                [NotInParallel("Printer")]
+                public void Prints() { }
+            }
+            """,
+            fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        var generated = await AttributeFix.Generated(fixedSource, cancellationToken);
+        Assert.Contains("group: \"not-in-parallel\"", generated, StringComparison.Ordinal);
+        Assert.Contains("\"Database\", \"Cache\", \"Printer\"", generated, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// TUnit.Core and VerificationGlue.Tests both declare <c>NotInParallelAttribute</c>. While a global using imports
+    /// <c>TUnit.Core</c>, the fix writes the fixed <c>[NotInParallel]</c> on the class and the method in full, and the
+    /// one of a test it leaves, which sets <c>Order</c>, in full with <c>TUnit.Core</c>, so that no name reports CS0104.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_fix_writes_NotInParallel_in_full_while_TUnit_Core_stays_imported(CancellationToken cancellationToken)
+    {
+        const string globalUsings = "global using TUnit.Core;\n";
+        const string before = """
+            namespace Shop;
+
+            [NotInParallel]
+            public class OrderTests
+            {
+                [Test]
+                [NotInParallel("Database")]
+                public void Saves() { }
+
+                [Test]
+                [NotInParallel("Database", Order = 1)]
+                public void Prints() { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken, globalUsings);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            [VerificationGlue.Tests.NotInParallel]
+            public class OrderTests
+            {
+                [VerifyTest]
+                [VerificationGlue.Tests.NotInParallel("Database")]
+                public void Saves() { }
+
+                [Test]
+                [TUnit.Core.NotInParallel("Database", Order = 1)]
+                public void Prints() { }
+            }
+            """,
+            fixedSource);
+        var remaining = Assert.Single(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource, globalUsings), cancellationToken));
+        Assert.Equal("Prints", remaining.Location.SourceTree!.GetText(cancellationToken).ToString(remaining.Location.SourceSpan));
+        Assert.Equal(
+            ["VerificationGlue.Tests.VerifyTestAttribute", "VerificationGlue.Tests.NotInParallelAttribute"],
+            await Bound(fixedSource, "Saves", globalUsings, cancellationToken));
+        Assert.Equal(
+            ["TUnit.Core.TestAttribute", "TUnit.Core.NotInParallelAttribute"],
+            await Bound(fixedSource, "Prints", globalUsings, cancellationToken));
+    }
+
+    [VerifyTest]
+    public async Task A_test_whose_base_class_or_other_part_has_NotInParallel_gets_no_fix(CancellationToken cancellationToken)
+    {
+        await NoFix(
+            """
+            using TUnit.Core;
+
+            [NotInParallel]
+            public abstract class DatabaseTests { }
+
+            public class OrderTests : DatabaseTests
+            {
+                [Test]
+                public void Totals() { }
+            }
+            """,
+            cancellationToken);
+        await NoFix(
+            """
+            using TUnit.Core;
+
+            [NotInParallel]
+            public partial class OrderTests { }
+
+            public partial class OrderTests
+            {
                 [Test]
                 public void Totals() { }
             }
@@ -513,7 +680,14 @@ internal static class TUnitStubs
             public class MatrixAttribute(params object?[]? objects) : Attribute { }
 
             [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
-            public class NotInParallelAttribute : Attribute { }
+            public class NotInParallelAttribute : Attribute
+            {
+                public NotInParallelAttribute() { }
+                public NotInParallelAttribute(string constraintKey) { }
+                public NotInParallelAttribute(string[] constraintKeys) { }
+                public string[] ConstraintKeys { get; } = [];
+                public int Order { get; init; }
+            }
 
             [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
             public class ParallelGroupAttribute(string group) : Attribute { }

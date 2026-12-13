@@ -69,7 +69,7 @@ The `NUnit` package can stay. It holds the NUnit attributes and `Assert`, and it
 | `TestContext.CurrentContext.CancellationToken` | a `CancellationToken` parameter |
 | `TestContext.Out.WriteLine` | an `ITestOutput` parameter |
 | tests run one at a time unless `[Parallelizable]` says otherwise | every test runs in parallel, up to the processor count |
-| `[NonParallelizable]` | `[ScheduleGroup(name, MaxParallel = 1, Exclusive = true)]` |
+| `[NonParallelizable]` | `[NotInParallel]` |
 | `[Category(name)]` | `[Trait("Category", name)]` |
 | `[Ignore(reason)]` | `[Skip(reason)]` |
 | `Assert.Ignore(reason)` | `Skip.Test(reason)` |
@@ -460,7 +460,7 @@ public partial class CatalogTests
 
 NUnit runs the tests of an assembly one at a time, unless `[Parallelizable]` says otherwise. VerificationGlue.Tests runs every test in parallel, up to the processor count. Tests that pass on NUnit only because they never overlap can fail after the move.
 
-Give tests that share something the same `[Resource]` key, so that they never run at the same time. Put a test that changes process-wide state, such as a `[NonParallelizable]` test, in a schedule group with `Exclusive = true`, so that nothing runs beside it. `[assembly: ScheduleGroup("default", MaxParallel = 1)]` runs every test without a group one at a time, as NUnit does without `[Parallelizable]`. `--vg-max-parallel 1` does the same for one run, which helps to find the tests that overlap. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes each.
+Give tests that share something the same `[Resource]` key, so that they never run at the same time. Give a test that changes process-wide state `[NotInParallel]`, as NUnit's `[NonParallelizable]` does, so that nothing runs beside it. `[assembly: ScheduleGroup("default", MaxParallel = 1)]` runs every test without a group one at a time, as NUnit does without `[Parallelizable]`. `--vg-max-parallel 1` does the same for one run, which helps to find the tests that overlap. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes each.
 
 ## Skipped tests
 
@@ -644,6 +644,7 @@ The first two commands swap the runner, as [Change the project](#change-the-proj
 | `[Explicit]` | `[Explicit]` |
 | `[Timeout(n)]` and `[CancelAfter(n)]` | `[TimeLimit(n)]` |
 | `[Repeat(n)]` | `[Repeat(n)]` |
+| `[NonParallelizable]` on the method or the class | `[NotInParallel]` |
 | `[TestFixture]` without arguments on the class | removed |
 
 The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. It removes `using NUnit.Framework;` only when nothing else in the file binds to it. A file that calls `Assert` or uses `Is` keeps it. In such a file the fix writes `[Explicit]`, `[Repeat]` and `[Values]` in full, such as `[VerificationGlue.Tests.Values(10, 100)]`, because NUnit has attributes of the same names. It also writes in full an NUnit attribute of a shared name on a test it leaves, such as `[NUnit.Framework.Retry(3)]`.
@@ -651,7 +652,7 @@ The fix adds `using VerificationGlue.Tests;` when the file does not have it from
 The fix does not change a test that has an attribute or a property it cannot rewrite. The test keeps its attributes and its VGT0023. These stop the fix:
 
 - `[SetUp]`, `[TearDown]`, `[OneTimeSetUp]` or `[OneTimeTearDown]` on a method of the class or a base class. The fix leaves every test of the class. Move the code as [Setup and teardown](#setup-and-teardown) and [Fixtures](#fixtures) show, and apply the fix again.
-- An NUnit attribute on the class or a base class other than `[TestFixture]` without arguments, such as `[TestFixture(values)]` or `[Parallelizable]`.
+- An NUnit attribute on the class other than `[TestFixture]` without arguments or `[NonParallelizable]`, such as `[TestFixture(values)]` or `[Parallelizable]`. An NUnit attribute on a base class other than `[TestFixture]` without arguments stops it too.
 - `[TestCaseSource]`, `[Range]`, `[Random]`, `[ValueSource]`, `[Sequential]` or `[Pairwise]`. [Rows from a source](#rows-from-a-source) shows how to write them.
 - `ExpectedResult` on `[Test]` or `[TestCase]`. [Rows from [TestCase]](#rows-from-testcase) shows how to pass it as a value.
 - `[Category]`. [Categories](#categories) shows the trait to write.
@@ -659,7 +660,7 @@ The fix does not change a test that has an attribute or a property it cannot rew
 - A value that C# does not convert implicitly to its parameter, a `[TestCase]` whose values do not fill every parameter, and a generic test method.
 - Any other NUnit attribute or property on the method, and an attribute class that derives from an NUnit attribute.
 
-[VGT0023](../diagnostics/VGT0023.md#nunit) lists every case, with the reason for each. The fix changes only attributes. Change `TestContext` by hand. While a file has both using directives, each use of `TestContext` reports CS0104. Assembly attributes such as `[assembly: Parallelizable]` stay as they are.
+[VGT0023](../diagnostics/VGT0023.md#nunit) lists every case, with the reason for each. The fix changes only attributes. Change `TestContext` by hand. While a file has both using directives, each use of `TestContext` reports CS0104. Assembly attributes such as `[assembly: Parallelizable]` and `[assembly: NonParallelizable]` stay as they are.
 
 Write the tests that still report VGT0023 by hand. When the build reports no VGT0023, remove the code fix package:
 

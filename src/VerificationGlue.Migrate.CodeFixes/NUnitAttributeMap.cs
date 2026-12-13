@@ -13,9 +13,10 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// <c>[Test]</c>. <c>TestName</c>, <c>Ignore</c>, <c>IgnoreReason</c> and <c>Category</c> of a <c>[TestCase]</c> become
 /// <c>DisplayName</c>, <c>Skip</c> and <c>"Category=Name"</c> traits. <c>[Ignore]</c> becomes <c>[Skip]</c>,
 /// <c>[Timeout]</c> and <c>[CancelAfter]</c> become <c>[TimeLimit]</c>, and <c>[Explicit]</c>, <c>[Repeat]</c> and
-/// <c>[Values]</c> keep their names. <c>[TestFixture]</c> without arguments on the class is removed. Any other NUnit
-/// attribute or property, an attribute class derived from an NUnit one, an NUnit attribute on the class or a base
-/// class, and a <c>[SetUp]</c>, <c>[TearDown]</c>, <c>[OneTimeSetUp]</c> or <c>[OneTimeTearDown]</c> method in the
+/// <c>[Values]</c> keep their names. <c>[NonParallelizable]</c> on the method or the class becomes <c>[NotInParallel]</c>.
+/// <c>[TestFixture]</c> without arguments on the class is removed. Any other NUnit attribute or property, an attribute
+/// class derived from an NUnit one, another NUnit attribute on the class, an NUnit attribute on a base class, and a
+/// <c>[SetUp]</c>, <c>[TearDown]</c>, <c>[OneTimeSetUp]</c> or <c>[OneTimeTearDown]</c> method in the
 /// class or a base class leave the method without a fix. So does a value that C# does not convert implicitly to its
 /// parameter, because NUnit converts more values than <c>[Row]</c> and <c>[Values]</c> accept.
 /// </summary>
@@ -38,6 +39,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
     private const string Repeat = "NUnit.Framework.RepeatAttribute";
 
     private const string Values = "NUnit.Framework.ValuesAttribute";
+
+    private const string NonParallelizable = "NUnit.Framework.NonParallelizableAttribute";
 
     private static readonly HashSet<string> Lifecycle =
     [
@@ -65,6 +68,10 @@ internal sealed class NUnitAttributeMap : IAttributeMap
             {
                 written.Add([]);
             }
+            else if (type?.ToDisplayString() == NonParallelizable)
+            {
+                written.Add([NotInParallel(attribute)]);
+            }
             else if (IsNUnit(type))
             {
                 return null;
@@ -81,7 +88,7 @@ internal sealed class NUnitAttributeMap : IAttributeMap
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
         MethodDeclarationSyntax method, IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
-        if (model.GetDeclaredSymbol(method, token) is not { IsGenericMethod: false } symbol || HasNUnitContext(symbol.ContainingType))
+        if (model.GetDeclaredSymbol(method, token) is not { IsGenericMethod: false } symbol || HasNUnitContext(symbol.ContainingType, method.Parent as TypeDeclarationSyntax))
         {
             return null;
         }
@@ -133,6 +140,9 @@ internal sealed class NUnitAttributeMap : IAttributeMap
                     break;
                 case Repeat:
                     replacement = RepeatCount(attribute, model, token) is { } repeat ? [repeat] : null;
+                    break;
+                case NonParallelizable:
+                    replacement = [NotInParallel(attribute)];
                     break;
                 case Values when attribute.Parent?.Parent is ParameterSyntax parameter && model.GetDeclaredSymbol(parameter, token) is { } target:
                     replacement = ValuesOf(attribute, target, model, token) is { } values ? [values] : null;
@@ -312,11 +322,14 @@ internal sealed class NUnitAttributeMap : IAttributeMap
         return true;
     }
 
+    private static AttributeSyntax NotInParallel(AttributeSyntax attribute) => Rename(attribute, "NotInParallel").WithArgumentList(null);
+
     /// <summary>
     /// True when the class or a base class has an NUnit attribute other than <c>[TestFixture]</c> without arguments, or
-    /// a method that NUnit runs before or after its tests.
+    /// a method that NUnit runs before or after its tests. A <c>[NonParallelizable]</c> of the class in the attribute
+    /// lists of <paramref name="declaration"/>, which the fix writes as <c>[NotInParallel]</c>, does not count.
     /// </summary>
-    private static bool HasNUnitContext(INamedTypeSymbol type)
+    private static bool HasNUnitContext(INamedTypeSymbol type, TypeDeclarationSyntax? declaration)
     {
         for (var current = type; current is { SpecialType: not SpecialType.System_Object }; current = current.BaseType)
         {
@@ -325,7 +338,13 @@ internal sealed class NUnitAttributeMap : IAttributeMap
                 var plainFixture = attribute.AttributeClass?.ToDisplayString() == TestFixture &&
                                    attribute.ConstructorArguments.IsEmpty &&
                                    attribute.NamedArguments.IsEmpty;
-                if (!plainFixture && IsNUnit(attribute.AttributeClass))
+                var written = attribute.AttributeClass?.ToDisplayString() == NonParallelizable &&
+                              SymbolEqualityComparer.Default.Equals(current, type) &&
+                              declaration is not null &&
+                              attribute.ApplicationSyntaxReference is { } reference &&
+                              reference.SyntaxTree == declaration.SyntaxTree &&
+                              declaration.AttributeLists.Any(list => list.Span.Contains(reference.Span));
+                if (!plainFixture && !written && IsNUnit(attribute.AttributeClass))
                 {
                     return true;
                 }

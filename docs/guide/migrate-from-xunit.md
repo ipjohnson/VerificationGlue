@@ -59,7 +59,7 @@ The package makes the project a test application, so the project needs no `Outpu
 | `ITestOutputHelper` in the constructor | an `ITestOutput` parameter |
 | tests of one class run one at a time | `[assembly: RunClassTestsOneAtATime]` |
 | `[Collection]` | `[Resource]` or `[ScheduleGroup]` |
-| `[Collection]` with `DisableParallelization = true` | `[ScheduleGroup(name, MaxParallel = 1, Exclusive = true)]` |
+| `[Collection]` with `DisableParallelization = true` | `[NotInParallel]` on each class of the collection |
 | `[Trait]` | `[Trait]` |
 | `IClassFixture<T>` | `[Container<T>]` with class scope |
 | `IAsyncLifetime` on a test class | `IAsyncInitializer` and `IAsyncDisposable`, with the same `InitializeAsync` and `DisposeAsync` bodies |
@@ -485,12 +485,12 @@ public class TaxTests
 <sup><a href='/samples/MigrateFromXunit/Before/CheckoutTests.cs#L165-L186' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-before' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-Put the classes in a schedule group with `Exclusive = true`. An exclusive group starts after every other group has finished, and no test of another group starts while it runs. `MaxParallel = 1` also runs its own tests one at a time, as xunit does:
+Put `[NotInParallel]` on each class of the collection. Its tests start after every other test has finished, run one at a time, and no other test starts while they run, as xunit runs the collection:
 
 <!-- snippet: migrate-from-xunit-disable-parallelization-after -->
 <a id='snippet-migrate-from-xunit-disable-parallelization-after'></a>
 ```cs
-[ScheduleGroup("tax-rate", MaxParallel = 1, Exclusive = true)]
+[NotInParallel]
 public partial class TaxTests
 {
     [VerifyTest]
@@ -511,7 +511,7 @@ public partial class TaxTests
 <sup><a href='/samples/MigrateFromXunit/After/CheckoutTests.cs#L167-L185' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-disable-parallelization-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The group needs no `[RunAfter]`, and a group added later does not run beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-group-alone) describes exclusive groups.
+`[NotInParallel]` is the short form of `[ScheduleGroup("not-in-parallel", MaxParallel = 1, Exclusive = true)]`. It needs no `[RunAfter]`, and a group added later does not run beside it. [Scheduling groups and resources](scheduling-groups-and-resources.md#run-a-test-with-nothing-beside-it) describes `[NotInParallel]`, and [Run a group alone](scheduling-groups-and-resources.md#run-a-group-alone) the long form with a name of its own.
 
 ## Traits
 
