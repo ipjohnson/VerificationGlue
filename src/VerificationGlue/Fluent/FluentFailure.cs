@@ -155,12 +155,20 @@ internal static class FluentFailure
         var callers = new StringBuilder();
         VerifyHelperCall.AppendCallers(callers);
         AddLines(lines, callers.Replace("\n  ", "\n").ToString().TrimStart('\n'));
+        return Labelled(text, site.File, site.Line, subjectText, actual, expected, reason, lines, innerException);
+    }
 
+    /// <summary>
+    /// The exception of a failed check whose message has one labelled line for each part: <c>check</c>, <c>at</c>,
+    /// <c>actual</c>, <c>expected</c>, <c>because</c> and <c>detail</c>.
+    /// </summary>
+    internal static VerifyException Labelled(string text, string? file, int line, string? subjectText, string actual, string expected, string? reason, List<string> lines, Exception? innerException)
+    {
         var message = new StringBuilder();
         Append(message, "check", text);
-        if (site.File is not null)
+        if (file is not null)
         {
-            Append(message, "at", VerifyFailure.Shown(site.File) + ":" + site.Line.ToString(CultureInfo.InvariantCulture));
+            Append(message, "at", VerifyFailure.Shown(file) + ":" + line.ToString(CultureInfo.InvariantCulture));
         }
 
         Append(message, "actual", subjectText is null || subjectText == actual ? actual : subjectText + " = " + actual);
@@ -175,7 +183,7 @@ internal static class FluentFailure
             Append(message, "detail", string.Join("\n", lines));
         }
 
-        var check = new CheckFailure(text, site.File, site.File is null ? 0 : site.Line, subjectText, actual, expected, reason, lines);
+        var check = new CheckFailure(text, file, file is null ? 0 : line, subjectText, actual, expected, reason, lines);
         return new VerifyException(message.ToString(), check, innerException);
     }
 

@@ -13,10 +13,10 @@ public class SchedulingSpecs
         return log;
     });
 
-    /// <summary>The fixture's tests that log "start" and "end" lines: four database, two reports, three maintenance, two lockdown, one benchmarks, two allocations, one default and two payments.</summary>
-    private const string TimedFilter = "group:database | group:reports | group:maintenance | group:lockdown | group:benchmarks | name:Fixture.AllocationGroupTests.* | name:Fixture.RefundTests.* | name:Fixture.ChargeTests.*";
+    /// <summary>The fixture's tests that log "start" and "end" lines: four database, two reports, three maintenance, two lockdown, one benchmarks, two allocations, one default, two not-in-parallel and two payments.</summary>
+    private const string TimedFilter = "group:database | group:reports | group:maintenance | group:lockdown | group:benchmarks | name:Fixture.AllocationGroupTests.* | group:not-in-parallel | name:Fixture.RefundTests.* | name:Fixture.ChargeTests.*";
 
-    private const int TimedTests = 17;
+    private const int TimedTests = 19;
 
     private static readonly Lazy<string[]> OneAtATimeLog = new(() =>
     {
@@ -55,7 +55,7 @@ public class SchedulingSpecs
     {
         var lines = Exclusive(FullLog.Value);
 
-        Assert.Equal(16, lines.Length);
+        Assert.Equal(20, lines.Length);
         Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
         Assert.Single(lines.Select(line => line[line.IndexOf(" started=", StringComparison.Ordinal)..]).Distinct());
     }
@@ -97,6 +97,35 @@ public class SchedulingSpecs
         Assert.Equal(1, log.Count(line => line.StartsWith("end default Runs_in_the_default_group", StringComparison.Ordinal)));
         Assert.True(Apart(log, "allocations", "default"), string.Join('\n', log));
         Assert.True(Apart(log, "allocations", "maintenance") && Apart(log, "allocations", "lockdown") && Apart(log, "allocations", "benchmarks"), string.Join('\n', log));
+    }
+
+    [Fact]
+    public void NotInParallel_tests_run_one_at_a_time_with_no_other_test_beside_them()
+    {
+        var log = FullLog.Value;
+        var lines = log.Where(line => line.StartsWith("start not-in-parallel ", StringComparison.Ordinal) || line.StartsWith("end not-in-parallel ", StringComparison.Ordinal)).ToArray();
+        var lastShared = Array.FindLastIndex(log, line => line.StartsWith("end ", StringComparison.Ordinal) && Exclusive([line]).Length == 0);
+
+        Assert.Equal(4, lines.Length);
+        Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
+        Assert.Equal(1, MostAtOnce(log, "not-in-parallel"));
+        Assert.True(Span(log, "not-in-parallel").Start > lastShared, string.Join('\n', log));
+        Assert.True(
+            new[] { "maintenance", "lockdown", "benchmarks", "allocations" }.All(group => Apart(log, "not-in-parallel", group)),
+            string.Join('\n', log));
+    }
+
+    [Fact]
+    public void Tests_with_the_same_NotInParallel_key_never_overlap_and_run_beside_other_tests()
+    {
+        var log = FullLog.Value;
+        var results = TrxReport.Run();
+
+        Assert.Equal(2, log.Count(line => line.StartsWith("end db ", StringComparison.Ordinal)));
+        Assert.Equal(1, MostAtOnce(log, "db"));
+        Assert.True(Span(log, "db").End < Array.IndexOf(log, Exclusive(log)[0]), string.Join('\n', log));
+        Assert.Equal("Passed", results["Meets_a_test_without_the_key"].Outcome);
+        Assert.Equal("Passed", results["Meets_a_test_with_the_key"].Outcome);
     }
 
     [Theory]
@@ -168,9 +197,9 @@ public class SchedulingSpecs
         Assert.Equal("Passed", results["Meets_its_partner_second"].Outcome);
     }
 
-    /// <summary>The start and end lines of the fixture's exclusive groups, maintenance, lockdown, benchmarks and allocations.</summary>
+    /// <summary>The start and end lines of the fixture's exclusive groups, maintenance, lockdown, benchmarks, allocations and not-in-parallel.</summary>
     private static string[] Exclusive(string[] log) =>
-        log.Where(line => new[] { "start maintenance ", "end maintenance ", "start lockdown ", "end lockdown ", "start benchmarks ", "end benchmarks ", "start allocations ", "end allocations " }.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
+        log.Where(line => new[] { "start maintenance ", "end maintenance ", "start lockdown ", "end lockdown ", "start benchmarks ", "end benchmarks ", "start allocations ", "end allocations ", "start not-in-parallel ", "end not-in-parallel " }.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
 
     /// <summary>True when the tests of <paramref name="first"/> and of <paramref name="second"/> did not overlap.</summary>
     private static bool Apart(string[] log, string first, string second) =>

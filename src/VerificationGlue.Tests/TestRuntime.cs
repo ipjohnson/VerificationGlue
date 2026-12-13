@@ -13,10 +13,17 @@ public static class TestRuntime
 {
     private const string BuiltIns = "built-in values (CancellationToken, TestContext, ITestOutput)";
 
-    /// <summary>The value of the test method's parameter at <paramref name="position"/>.</summary>
+    /// <summary>
+    /// The value of the test method's parameter at <paramref name="position"/>. A second call in the same test returns
+    /// the value the first call resolved, so a body the runner calls more than once resolves and boxes nothing again.
+    /// </summary>
     /// <param name="context">The running test.</param>
     /// <param name="position">The zero-based position.</param>
-    public static object? Argument(TestContext context, int position) => Supplied(context, context.Parameters[position]);
+    public static object? Argument(TestContext context, int position)
+    {
+        var parameter = context.Parameters[position];
+        return context.TryGetValue(parameter, out var value) ? value : Supplied(context, parameter);
+    }
 
     /// <summary>The value of the test class constructor's parameter at <paramref name="position"/>.</summary>
     /// <param name="context">The running test.</param>

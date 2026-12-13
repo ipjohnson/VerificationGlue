@@ -11,6 +11,7 @@ internal static class KnownTypes
     public const string ContainerAttribute = "VerificationGlue.Tests.ContainerAttribute";
     public const string ScheduleGroupAttribute = "VerificationGlue.Tests.ScheduleGroupAttribute";
     public const string ResourceAttribute = "VerificationGlue.Tests.ResourceAttribute";
+    public const string NotInParallelAttribute = "VerificationGlue.Tests.NotInParallelAttribute";
     public const string RunAfterAttribute = "VerificationGlue.Tests.RunAfterAttribute";
     public const string RunClassTestsOneAtATimeAttribute = "VerificationGlue.Tests.RunClassTestsOneAtATimeAttribute";
     public const string TraitAttribute = "VerificationGlue.Tests.TraitAttribute";

@@ -42,3 +42,6 @@ VerificationGlue.Fluent.ShouldSite.ShouldSite() -> void
 VerificationGlue.Fluent.ShouldSite.ShouldSite(string? text, string? file, int line) -> void
 VerificationGlue.Fluent.ShouldSite.Text.get -> string?
 VerificationGlue.Fluent.ShouldSite.WithDetail(string? detail) -> VerificationGlue.Fluent.ShouldSite
+VerificationGlue.AllocationRun
+static VerificationGlue.AllocationRun.MeasureAsync(System.Func<System.Threading.Tasks.Task!>! body) -> System.Threading.Tasks.Task<long>!
+static VerificationGlue.VerifyFailure.Labelled(string! check, string? file, int line, string! actual, string! expected, System.Collections.Generic.IReadOnlyList<string!>! detail) -> VerificationGlue.VerifyException!
