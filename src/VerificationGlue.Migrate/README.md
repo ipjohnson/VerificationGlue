@@ -54,7 +54,9 @@ dotnet add package VerificationGlue.Migrate
 dotnet format analyzers --diagnostics VGT0023 --severity info
 ```
 
-The fix for [VGT0023](../../docs/diagnostics/VGT0023.md#mstest-tests) writes `[TestMethod]` as `[VerifyTest]` and `[DataRow]` as `[Row]`, and removes `[TestClass]`. A test with an attribute it cannot rewrite, such as `[DynamicData]`, keeps its attributes and its warning. So does each test of a class with `[TestInitialize]` or another setup method, or with a `TestContext` property. Write those tests by hand, then remove `MSTest.TestFramework` and `VerificationGlue.Migrate`.
+The fix for [VGT0023](../../docs/diagnostics/VGT0023.md#mstest-tests) writes `[TestMethod]` as `[VerifyTest]` and `[DataRow]` as `[Row]`, and removes `[TestClass]`. A test with an attribute it cannot rewrite, such as `[DynamicData]`, keeps its attributes and its warning. So does each test of a class with `[TestInitialize]` or another setup method, or with a `TestContext` property. Write those tests by hand, then remove `VerificationGlue.Migrate`. Remove `MSTest.TestFramework` too once no test calls `Assert`.
+
+[Migrate from MSTest](../../docs/guide/migrate-from-mstest.md#move-with-verificationgluemigrate) shows each command and each rewrite, and how to move setup methods and `TestContext`.
 
 ## Diagnostics
 

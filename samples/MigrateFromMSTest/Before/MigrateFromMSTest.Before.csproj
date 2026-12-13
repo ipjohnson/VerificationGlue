@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The MSTest side of docs/guide/migrate-from-mstest.md. It does not reference VerificationGlue. -->
+  <!-- begin-snippet: migrate-from-mstest-project-before -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableMSTestRunner>true</EnableMSTestRunner>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MSTest" />
+  </ItemGroup>
+  <!-- end-snippet -->
+  <ItemGroup>
+    <ProjectReference Include="../../MigrateFromXunit/Checkout/Checkout.csproj" />
+  </ItemGroup>
+</Project>
