@@ -5,9 +5,13 @@
     eng/DataBlob writes $(DataBlobClass).Blob.g.cs into obj, with the partial class's Blob and BlobLength, and the blob
     is not in the repository. VerificationGlue.Data imports it for EnglishData, and a language pack for its own class.
   -->
+  <!--
+    VerificationGlue.slnx builds DataBlob.csproj with no TargetFramework. The reference removes the importing framework's
+    TargetFramework rather than set one, so it reuses that build and no second build writes the same obj and bin.
+  -->
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)DataBlob.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" OutputItemType="DataBlobTool"
-                      SetTargetFramework="TargetFramework=net10.0" SkipGetTargetFrameworkProperties="true" />
+                      SkipGetTargetFrameworkProperties="true" GlobalPropertiesToRemove="TargetFramework" />
   </ItemGroup>
 
   <PropertyGroup>
