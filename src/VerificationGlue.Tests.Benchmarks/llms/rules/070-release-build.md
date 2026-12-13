@@ -1,0 +1,1 @@
+- Run benchmark tests from a Release build. In a non-optimized build each one skips with a reason that says to build with `-c Release`, unless `RunNonOptimized = true`. Under Native AOT they always skip.

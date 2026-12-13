@@ -1,0 +1,53 @@
+#nullable enable
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Allocated.get -> long
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.DisplayInfo.get -> string!
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Error.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen0.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen1.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Gen2.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Iterations.get -> int
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Mean.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Median.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Method.get -> string!
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Parameters.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object?>!
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.Report.get -> BenchmarkDotNet.Reports.BenchmarkReport!
+VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.StdDev.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkJob
+VerificationGlue.Tests.Benchmarks.BenchmarkJob.Default = 2 -> VerificationGlue.Tests.Benchmarks.BenchmarkJob
+VerificationGlue.Tests.Benchmarks.BenchmarkJob.Short = 1 -> VerificationGlue.Tests.Benchmarks.BenchmarkJob
+VerificationGlue.Tests.Benchmarks.BenchmarkJob.Test = 0 -> VerificationGlue.Tests.Benchmarks.BenchmarkJob
+VerificationGlue.Tests.Benchmarks.BenchmarkResult
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Allocated.get -> long
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.BenchmarkType.get -> System.Type!
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Cases.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult!>!
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Error.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen0.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen1.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Gen2.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.IsBaseline.get -> bool
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Iterations.get -> int
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Mean.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Median.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Method.get -> string!
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.Report.get -> BenchmarkDotNet.Reports.BenchmarkReport!
+VerificationGlue.Tests.Benchmarks.BenchmarkResult.StdDev.get -> double
+VerificationGlue.Tests.Benchmarks.BenchmarkRun
+VerificationGlue.Tests.Benchmarks.BenchmarkRun.Baseline.get -> VerificationGlue.Tests.Benchmarks.BenchmarkResult?
+VerificationGlue.Tests.Benchmarks.BenchmarkRun.BenchmarkType.get -> System.Type!
+VerificationGlue.Tests.Benchmarks.BenchmarkRun.ReportPath.get -> string?
+VerificationGlue.Tests.Benchmarks.BenchmarkRun.Results.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Tests.Benchmarks.BenchmarkResult!>!
+VerificationGlue.Tests.Benchmarks.BenchmarkRun.Summary.get -> BenchmarkDotNet.Reports.Summary!
+VerificationGlue.Tests.Benchmarks.BenchmarkRun.this[string! method].get -> VerificationGlue.Tests.Benchmarks.BenchmarkResult!
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.BenchmarkTestAttribute(params string![]! methods) -> void
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.InvokeAsync(VerificationGlue.Tests.TestContext! context, System.Func<System.Threading.Tasks.ValueTask>! next) -> System.Threading.Tasks.ValueTask
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.Job.get -> VerificationGlue.Tests.Benchmarks.BenchmarkJob
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.Job.set -> void
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.Methods.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.RunNonOptimized.get -> bool
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.RunNonOptimized.set -> void
+VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute<T>.TryProvide(VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.TestParameter! parameter, out object? value) -> bool
+override VerificationGlue.Tests.Benchmarks.BenchmarkCaseResult.ToString() -> string!
+override VerificationGlue.Tests.Benchmarks.BenchmarkResult.ToString() -> string!
+override VerificationGlue.Tests.Benchmarks.BenchmarkRun.ToString() -> string!

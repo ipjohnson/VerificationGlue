@@ -1,0 +1,1 @@
+- Mark the test method `[BenchmarkTest<T>]` alone, without `[VerifyTest]`. The strings of the attribute name the `[Benchmark]` methods that run, such as `[BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse))]`. With none, every method runs.

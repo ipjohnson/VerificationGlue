@@ -1,5 +1,9 @@
 <Project>
   <ItemGroup>
+    <!--
+      VerificationGlue.Tests.Benchmarks depends on it, and test/Generator.Benchmarks references it.
+      docs/design/benchmarks.md, Package, says why 0.15.8 is the lowest version.
+    -->
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="CSharpAuthor" Version="2.0.0" />
     <!-- Only the samples and specs reference DependencyModules. No VerificationGlue package does. -->
