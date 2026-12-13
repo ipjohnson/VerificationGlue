@@ -75,6 +75,20 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         };
     }
 
+    /// <summary>
+    /// <c>[RunWhen&lt;T&gt;]</c> with the shipped condition <paramref name="condition"/>, such as <c>OnLinux</c>, and the
+    /// reason when there is one.
+    /// </summary>
+    internal static AttributeSyntax RunWhen(string condition, ExpressionSyntax? reason)
+    {
+        var name = SyntaxFactory.GenericName(
+            SyntaxFactory.Identifier("RunWhen"),
+            SyntaxFactory.TypeArgumentList(SyntaxFactory.SingletonSeparatedList<TypeSyntax>(SyntaxFactory.IdentifierName(condition))));
+        return reason is null
+            ? SyntaxFactory.Attribute(name)
+            : SyntaxFactory.Attribute(name, SyntaxFactory.AttributeArgumentList(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.AttributeArgument(reason.WithoutTrivia()))));
+    }
+
     private static Fix? Fixable(SyntaxNode root, SemanticModel model, Diagnostic diagnostic, CancellationToken token)
     {
         if (!diagnostic.Properties.TryGetValue("Framework", out var framework) ||
@@ -419,7 +433,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
                 continue;
             }
 
-            if (Qualified(name))
+            if (Qualified(name) || InDroppedArguments(name, model, map, rewritten, token))
             {
                 continue;
             }
@@ -445,6 +459,13 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
 
         return false;
     }
+
+    /// <summary>True for a name in the arguments of a rewritten attribute whose arguments the map does not write.</summary>
+    private static bool InDroppedArguments(SimpleNameSyntax name, SemanticModel model, IAttributeMap map, HashSet<AttributeSyntax> rewritten, CancellationToken token) =>
+        name.FirstAncestorOrSelf<AttributeArgumentSyntax>()?.Parent?.Parent is AttributeSyntax attribute &&
+        rewritten.Contains(attribute) &&
+        AttributeClass(attribute, model, token) is { } type &&
+        map.DropsArguments(type);
 
     private static bool InNamespace(INamedTypeSymbol type, string name) => type.ContainingNamespace?.ToDisplayString() == name;
 

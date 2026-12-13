@@ -9,11 +9,13 @@ namespace VerificationGlue.Migrate.CodeFixes;
 
 /// <summary>
 /// Writes TUnit's test attributes as VerificationGlue.Tests attributes. <c>[Test]</c> becomes <c>[VerifyTest]</c>, each
-/// <c>[Arguments]</c> becomes a <c>[Row]</c> with its <c>Skip</c>, its <c>DisplayName</c> and its <c>Categories</c> as
-/// <c>"Category=Name"</c> traits, <c>[Skip]</c> becomes the <c>[Skip]</c> of VerificationGlue.Tests, <c>[Category]</c>
-/// and <c>[Property]</c> become <c>[Trait]</c>, <c>[Timeout]</c> becomes <c>[TimeLimit]</c>, and <c>[NotInParallel]</c>
-/// on the method or the class becomes the <c>[NotInParallel]</c> of VerificationGlue.Tests with the same keys. Any other
-/// TUnit attribute or property, such as <c>[MethodDataSource]</c>, <c>[Repeat]</c>, <c>[Explicit]</c> or <c>Order</c> on
+/// <c>[Arguments]</c> becomes a <c>[Row]</c> with its <c>Skip</c>, its <c>DisplayName</c> and its <c>Categories</c>,
+/// <c>[Skip]</c> becomes the <c>[Skip]</c> of VerificationGlue.Tests, <c>[Property]</c> becomes <c>[Trait]</c> and
+/// <c>[Timeout]</c> becomes <c>[TimeLimit]</c>. On the method or the class, <c>[Category]</c> becomes the
+/// <c>[Category]</c> of VerificationGlue.Tests, a <c>[RunOn]</c> of one operating system becomes <c>[RunWhen]</c> with
+/// its condition, such as <c>[RunWhen&lt;OnLinux&gt;]</c>, and <c>[NotInParallel]</c> becomes the <c>[NotInParallel]</c>
+/// of VerificationGlue.Tests with the same keys. Any other TUnit attribute or property, such as
+/// <c>[MethodDataSource]</c>, <c>[Repeat]</c>, <c>[Explicit]</c>, a <c>[RunOn]</c> of several systems or <c>Order</c> on
 /// <c>[NotInParallel]</c>, or an attribute class derived from a TUnit one, leaves the method without a fix. So does
 /// another TUnit attribute on the class, a TUnit attribute on a base class or on a property or field of either, a
 /// TUnit interface of the class, a <c>[Before]</c>, <c>[After]</c>,
@@ -39,6 +41,8 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
     private const string NotInParallel = Core + ".NotInParallelAttribute";
 
+    private const string RunOn = Core + ".RunOnAttribute";
+
     private static readonly HashSet<string> Hooks =
     [
         Core + ".BeforeAttribute",
@@ -55,24 +59,26 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
+    public bool DropsArguments(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == RunOn;
+
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
-        var written = new List<IReadOnlyList<AttributeSyntax>>();
+        var rewritten = new List<IReadOnlyList<AttributeSyntax>>();
         foreach (var attribute in attributes)
         {
             var type = TestAttributeCodeFix.AttributeClass(attribute, model, token);
-            IReadOnlyList<AttributeSyntax>? replacement = type?.ToDisplayString() == NotInParallel
-                ? NotInParallelOf(attribute, model, token) is { } notInParallel ? [notInParallel] : null
-                : IsTUnit(type) ? null : [attribute];
+            IReadOnlyList<AttributeSyntax>? replacement = !IsTUnit(type)
+                ? [attribute]
+                : ClassAttribute(attribute, type?.ToDisplayString(), model, token) is { } written ? [written] : null;
             if (replacement is null)
             {
                 return null;
             }
 
-            written.Add(replacement);
+            rewritten.Add(replacement);
         }
 
-        return written;
+        return rewritten;
     }
 
     public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
@@ -104,15 +110,12 @@ internal sealed class TUnitAttributeMap : IAttributeMap
                     : [SyntaxFactory.Attribute(SyntaxFactory.IdentifierName("VerifyTest")).WithTriviaFrom(attribute)],
                 Arguments => Row(attribute, symbol, data, model, token) is { } row ? [row] : null,
                 Skip => SkipOf(attribute, model, token) is { } skip ? [skip] : null,
-                Category => Single(attribute) is { } name && IsString(name.Expression, model, token)
-                    ? [Attribute("Trait", Literal("Category"), name.Expression).WithTriviaFrom(attribute)]
-                    : null,
+                Category or RunOn or NotInParallel => ClassAttribute(attribute, names[index], model, token) is { } shared ? [shared] : null,
                 Property => attribute.ArgumentList is { Arguments: { Count: 2 } pair } &&
                             pair.All(argument => argument.NameEquals is null && argument.NameColon is null && IsString(argument.Expression, model, token))
                     ? [Rename(attribute, "Trait")]
                     : null,
                 Timeout => TimeLimit(attribute, model, token) is { } limit ? [limit] : null,
-                NotInParallel => NotInParallelOf(attribute, model, token) is { } notInParallel ? [notInParallel] : null,
                 _ => IsTUnit(classes[index]) ? null : [attribute],
             };
             if (replacement is null)
@@ -168,10 +171,7 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
                     if (categories.Count > 0)
                     {
-                        var text = "new[] { " + string.Join(", ", categories.Select(category => SyntaxFactory.Literal("Category=" + category).ToString())) + " }";
-                        arguments.Add(argument
-                            .WithNameEquals(argument.NameEquals.WithName(SyntaxFactory.IdentifierName("Traits").WithTriviaFrom(argument.NameEquals.Name)))
-                            .WithExpression(SyntaxFactory.ParseExpression(text).WithTriviaFrom(argument.Expression)));
+                        arguments.Add(argument);
                     }
 
                     break;
@@ -212,6 +212,36 @@ internal sealed class TUnitAttributeMap : IAttributeMap
         }
 
         return categories;
+    }
+
+    /// <summary>
+    /// The attribute of VerificationGlue.Tests that the TUnit attribute <paramref name="name"/> becomes on the method or
+    /// the class, or null when it has none.
+    /// </summary>
+    private static AttributeSyntax? ClassAttribute(AttributeSyntax attribute, string? name, SemanticModel model, CancellationToken token) => name switch
+    {
+        Category => Single(attribute) is { } category && IsString(category.Expression, model, token) ? WithArgument(Rename(attribute, "Category"), category) : null,
+        RunOn => RunWhenOf(attribute, model, token),
+        NotInParallel => NotInParallelOf(attribute, model, token),
+        _ => null,
+    };
+
+    /// <summary>
+    /// The <c>[RunWhen]</c> of a <c>[RunOn]</c> of Linux, Windows or macOS alone. TUnit's <c>OS</c> is a flags enum, so a
+    /// <c>[RunOn]</c> of several systems runs on each of them and has no fix, and neither does <c>OS.Browser</c>.
+    /// </summary>
+    private static AttributeSyntax? RunWhenOf(AttributeSyntax attribute, SemanticModel model, CancellationToken token)
+    {
+        var condition = Single(attribute) is { } os && model.GetConstantValue(os.Expression, token) is { HasValue: true, Value: int value }
+            ? value switch
+            {
+                1 => "OnLinux",
+                2 => "OnWindows",
+                4 => "OnMacOS",
+                _ => null,
+            }
+            : null;
+        return condition is null ? null : TestAttributeCodeFix.RunWhen(condition, null).WithTriviaFrom(attribute);
     }
 
     /// <summary>
@@ -272,8 +302,8 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
     /// <summary>
     /// True when the class or a base class has a TUnit attribute, a property or field with one, or a method that TUnit
-    /// runs before or after its tests, or the class implements a TUnit interface. A <c>[NotInParallel]</c> that the fix
-    /// writes, in the attribute lists of <paramref name="declaration"/>, does not count.
+    /// runs before or after its tests, or the class implements a TUnit interface. A <c>[Category]</c>, <c>[RunOn]</c> or
+    /// <c>[NotInParallel]</c> that the fix writes, in the attribute lists of <paramref name="declaration"/>, does not count.
     /// </summary>
     private static bool ClassStopsTheFix(INamedTypeSymbol type, TypeDeclarationSyntax? declaration, SemanticModel model, CancellationToken token)
     {
@@ -308,15 +338,14 @@ internal sealed class TUnitAttributeMap : IAttributeMap
         return false;
     }
 
-    /// <summary>True for a <c>[NotInParallel]</c> in the attribute lists of <paramref name="declaration"/> that <see cref="RewriteType"/> writes.</summary>
+    /// <summary>True for an attribute in the attribute lists of <paramref name="declaration"/> that <see cref="RewriteType"/> writes.</summary>
     private static bool Written(AttributeData attribute, TypeDeclarationSyntax? declaration, SemanticModel model, CancellationToken token) =>
-        attribute.AttributeClass?.ToDisplayString() == NotInParallel &&
         declaration is not null &&
         attribute.ApplicationSyntaxReference is { } reference &&
         reference.SyntaxTree == declaration.SyntaxTree &&
         declaration.AttributeLists.Any(list => list.Span.Contains(reference.Span)) &&
         reference.GetSyntax(token) is AttributeSyntax syntax &&
-        NotInParallelOf(syntax, model, token) is not null;
+        ClassAttribute(syntax, attribute.AttributeClass?.ToDisplayString(), model, token) is not null;
 
     /// <summary>
     /// True when a name in the method's body binds to a TUnit type or a member of one, such as <c>TestContext.Current</c>
@@ -356,9 +385,6 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
     private static AttributeSyntax Rename(AttributeSyntax attribute, string name) =>
         attribute.WithName(SyntaxFactory.IdentifierName(name).WithTriviaFrom(attribute.Name));
-
-    private static LiteralExpressionSyntax Literal(string text) =>
-        SyntaxFactory.LiteralExpression(SyntaxKind.StringLiteralExpression, SyntaxFactory.Literal(text));
 
     private static AttributeSyntax Attribute(string name, params ExpressionSyntax[] arguments) =>
         SyntaxFactory.Attribute(
