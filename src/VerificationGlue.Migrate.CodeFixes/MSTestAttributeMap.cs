@@ -66,11 +66,13 @@ internal sealed class MSTestAttributeMap : IAttributeMap
 
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == TestClass;
 
-    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
+    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token) =>
+        attributes.Select(attribute => (IReadOnlyList<AttributeSyntax>)[attribute]).ToList();
+
+    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
+        MethodDeclarationSyntax declaration, IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
-        if (attributes.Count == 0 ||
-            attributes[0].FirstAncestorOrSelf<MethodDeclarationSyntax>() is not { } declaration ||
-            model.GetDeclaredSymbol(declaration, token) is not { } method ||
+        if (model.GetDeclaredSymbol(declaration, token) is not { } method ||
             ClassStopsTheFix(method.ContainingType))
         {
             return null;

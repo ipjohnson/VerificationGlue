@@ -33,7 +33,11 @@ internal sealed class XunitAttributeMap : IAttributeMap
 
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
-    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
+    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token) =>
+        attributes.Select(attribute => (IReadOnlyList<AttributeSyntax>)[attribute]).ToList();
+
+    public IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
+        MethodDeclarationSyntax method, IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token)
     {
         var classes = attributes.Select(attribute => TestAttributeCodeFix.AttributeClass(attribute, model, token)).ToList();
         var names = classes.Select(type => type?.ToDisplayString()).ToList();
