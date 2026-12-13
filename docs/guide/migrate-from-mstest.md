@@ -602,7 +602,7 @@ To keep it, limit the default schedule group to one test at a time:
 <sup><a href='/samples/MigrateFromMSTest/After/CheckoutTests.cs#L5-L7' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-mstest-schedule-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-A test whose method or class has its own `[ScheduleGroup]` follows that group's `MaxParallel` instead. `[Parallelize(Scope = ExecutionScope.ClassLevel)]` becomes `[assembly: RunClassTestsOneAtATime]`, and `ExecutionScope.MethodLevel` needs no attribute. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes both, and `[Resource]` for tests that share state.
+A test whose method or class has its own `[ScheduleGroup]` follows that group's `MaxParallel` instead. `[assembly: NotInParallel]` also runs the tests one at a time, but its group `not-in-parallel` has a `MaxParallel` limit, so `--partition` puts every class in one partition. `[Parallelize(Scope = ExecutionScope.ClassLevel)]` becomes `[assembly: RunClassTestsOneAtATime]`, and `ExecutionScope.MethodLevel` needs no attribute. [Scheduling groups and resources](scheduling-groups-and-resources.md) describes both, and `[Resource]` for tests that share state.
 
 ## Keep MSTest's Assert
 

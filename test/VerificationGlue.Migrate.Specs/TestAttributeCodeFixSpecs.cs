@@ -557,8 +557,11 @@ internal static class AttributeFix
             [AttributeUsage(AttributeTargets.Method)]
             public class SequentialAttribute : Attribute { }
 
-            [AttributeUsage(AttributeTargets.Class)]
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
             public class ParallelizableAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = false, Inherited = true)]
+            public sealed class NonParallelizableAttribute : ParallelizableAttribute { }
 
             [AttributeUsage(AttributeTargets.Method)]
             public class SetUpAttribute : Attribute { }
@@ -648,6 +651,16 @@ internal static class AttributeFix
     {
         var compilation = (await document.Project.GetCompilationAsync(cancellationToken))!;
         return await compilation.WithAnalyzers([new TestAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+    }
+
+    /// <summary>The sources that VerificationGlue.Tests' TestGenerator writes for the source, after checking that it reports no error.</summary>
+    public static async Task<string> Generated(string source, CancellationToken cancellationToken, string? globalUsings = null)
+    {
+        var compilation = (await Document(source, globalUsings).Project.GetCompilationAsync(cancellationToken))!;
+        var driver = CSharpGeneratorDriver.Create([new TestGenerator().AsSourceGenerator()], parseOptions: MigrateHarness.ParseOptions);
+        var result = driver.RunGenerators(compilation, cancellationToken).GetRunResult();
+        Assert.Empty(result.Diagnostics.Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).Select(diagnostic => diagnostic.ToString()));
+        return string.Concat(result.GeneratedTrees.Select(tree => tree.GetText(cancellationToken).ToString()));
     }
 
     public static Document Document(string source, string? globalUsings = null)

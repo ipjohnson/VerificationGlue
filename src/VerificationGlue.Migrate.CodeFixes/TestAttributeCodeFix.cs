@@ -133,7 +133,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         var root = (CompilationUnitSyntax)(await document.GetSyntaxRootAsync(token).ConfigureAwait(false))!;
         var model = (await document.GetSemanticModelAsync(token).ConfigureAwait(false))!;
         var fixes = new Dictionary<MethodDeclarationSyntax, Fix>();
-        var types = new Dictionary<TypeDeclarationSyntax, SyntaxList<AttributeListSyntax>>();
+        var types = new Dictionary<TypeDeclarationSyntax, Fix>();
         foreach (var diagnostic in diagnostics)
         {
             if (Fixable(root, model, diagnostic, token) is { } fix)
@@ -141,7 +141,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
                 fixes[fix.Method] = fix;
                 if (fix.Type is not null)
                 {
-                    types[fix.Type] = fix.TypeLists;
+                    types[fix.Type] = fix;
                 }
             }
         }
@@ -168,7 +168,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
             (original, current) => original switch
             {
                 MethodDeclarationSyntax method => Apply(fixes[method], (MethodDeclarationSyntax)current, imported, model.Compilation),
-                TypeDeclarationSyntax type when types.ContainsKey(type) => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type]),
+                TypeDeclarationSyntax type when types.ContainsKey(type) => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type], imported, model.Compilation),
                 TypeDeclarationSyntax type when classes[type].Count == 0 => ((TypeDeclarationSyntax)current).WithAttributeLists(default).WithLeadingTrivia(original.GetLeadingTrivia()),
                 TypeDeclarationSyntax type => ((TypeDeclarationSyntax)current).WithAttributeLists(classes[type]),
                 AttributeSyntax attribute => others[attribute],
@@ -244,9 +244,19 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         return shadowed;
     }
 
-    /// <summary>The type with its written attribute lists. When none is left, the type keeps the leading trivia of the first.</summary>
-    private static TypeDeclarationSyntax WithAttributeLists(TypeDeclarationSyntax current, TypeDeclarationSyntax original, SyntaxList<AttributeListSyntax> lists)
+    /// <summary>
+    /// The type with its written attribute lists, qualified as <see cref="Apply"/> qualifies the method's. When none is
+    /// left, the type keeps the leading trivia of the first.
+    /// </summary>
+    private static TypeDeclarationSyntax WithAttributeLists(
+        TypeDeclarationSyntax current, TypeDeclarationSyntax original, Fix fix, List<IAttributeMap> imported, Compilation compilation)
     {
+        var lists = fix.TypeLists;
+        if (imported.Contains(fix.Map))
+        {
+            lists = SyntaxFactory.List(lists.Select(list => list.ReplaceNodes(list.Attributes, (_, attribute) => Qualify(attribute, fix.Map, compilation))));
+        }
+
         var type = current.WithAttributeLists(lists);
         return lists.Count == 0 ? type.WithLeadingTrivia(original.AttributeLists[0].GetLeadingTrivia()) : type;
     }
