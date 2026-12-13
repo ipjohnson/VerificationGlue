@@ -1,0 +1,21 @@
+BenchmarkRunner.Run<ParserBenchmarks>: 2.44 s wall, Summary.TotalTime 2.43 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+BenchmarkRunner.Run<SameBenchmarks>: 2.57 s wall, Summary.TotalTime 2.56 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+StatisticalTestColumn.CreateDefault(): Threshold 10%, SignificanceLevel 1E-05
+Parse (n 5, mean 137.08 ns) against ParseLegacy (n 4, mean 113.68 ns), mean ratio 1.206
+  SimpleEquivalenceTest, threshold 10%, alpha 0.05: MannWhitneyTest Indistinguishable, WelchTest Indistinguishable
+  SimpleEquivalenceTest, threshold 10%, alpha 0.001: MannWhitneyTest Indistinguishable, WelchTest Indistinguishable
+  p-value that x is less than y: MannWhitneyTest 0.7937, WelchTest 0.8280
+ParseLegacy (n 4, mean 113.68 ns) against Parse (n 5, mean 137.08 ns), mean ratio 0.829
+  SimpleEquivalenceTest, threshold 10%, alpha 0.05: MannWhitneyTest Indistinguishable, WelchTest Indistinguishable
+  SimpleEquivalenceTest, threshold 10%, alpha 0.001: MannWhitneyTest Indistinguishable, WelchTest Indistinguishable
+  p-value that x is less than y: MannWhitneyTest 0.2778, WelchTest 0.1720
+SumA (n 5, mean 221.49 ns) against SumB (n 5, mean 332.26 ns), mean ratio 0.667
+  SimpleEquivalenceTest, threshold 10%, alpha 0.05: MannWhitneyTest Indistinguishable, WelchTest Indistinguishable
+  SimpleEquivalenceTest, threshold 10%, alpha 0.001: MannWhitneyTest Indistinguishable, WelchTest Indistinguishable
+  p-value that x is less than y: MannWhitneyTest 0.1111, WelchTest 0.0736
+StatisticalTestColumn on Parse in its summary: "Same"
+StatisticalTestColumn on ParseLegacy in its summary: "Baseline"
+StatisticalTestColumn on SumA, a summary with no baseline: "?"
+StatisticalTestColumn on SumB, a summary with no baseline: "?"

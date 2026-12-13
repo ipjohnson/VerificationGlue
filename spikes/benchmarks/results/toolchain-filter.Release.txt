@@ -1,0 +1,3 @@
+BenchmarkRunner.Run<ParserBenchmarks>: 1.30 s wall, Summary.TotalTime 1.29 s, 1 reports, 1 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+Methods run: Parse

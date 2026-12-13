@@ -1,0 +1,239 @@
+Perfolizer 0.6.1.0, public: True
+type Perfolizer.Metrology.Threshold
+  ctor(Measurement[] thresholdValues)
+  field static Threshold Zero
+  prop MeasurementUnit Unit
+  static Sample Apply(Sample sample, Measurement measurement)
+  Sample ApplyMax(Sample sample)
+  Double EffectiveShift(Sample sample)
+  String ToString()
+  String ToString(String format, IFormatProvider formatProvider, UnitPresentation unitPresentation)
+  static Boolean TryParse(String s, Threshold& threshold)
+  static Threshold Parse(String s)
+  Boolean Equals(Threshold other)
+  Boolean Equals(Object obj)
+  Int32 GetHashCode()
+type Perfolizer.Mathematics.SignificanceTesting.SimpleEquivalenceTest
+  ctor(ISignificanceTwoSampleTest oneSidedTest)
+  ComparisonResult Perform(Sample x, Sample y, Threshold threshold, SignificanceLevel alpha)
+type Perfolizer.Mathematics.SignificanceTesting.WelchTest
+  ctor()
+  field static WelchTest Instance
+  WelchTResult Perform(Sample x, Sample y, AlternativeHypothesis alternative, Threshold threshold)
+type Perfolizer.Mathematics.SignificanceTesting.WelchTResult
+  ctor(Sample x, Sample y, Threshold threshold, AlternativeHypothesis alternativeHypothesis, Probability pValue, Double t, Double df)
+  prop Double T
+  prop Double Df
+type Perfolizer.Mathematics.SignificanceTesting.MannWhitney.MannWhitneyResult
+  ctor(Sample x, Sample y, Threshold threshold, AlternativeHypothesis alternativeHypothesis, Probability pValue, Double ux, Double uy)
+  prop Double Ux
+  prop Double Uy
+  String ToString()
+type Perfolizer.Mathematics.SignificanceTesting.MannWhitney.MannWhitneyTest
+  ctor()
+  field static MannWhitneyTest Instance
+  MannWhitneyResult Perform(Sample x, Sample y, AlternativeHypothesis alternative, Threshold threshold)
+  MannWhitneyResult PerformStrategy(Sample x, Sample y, AlternativeHypothesis alternative, Threshold threshold, MannWhitneyStrategy mannWhitneyStrategy)
+enum Perfolizer.Mathematics.SignificanceTesting.Base.AlternativeHypothesis
+  TwoSides, Less, Greater
+interface Perfolizer.Mathematics.SignificanceTesting.Base.IEquivalenceTest
+  ComparisonResult Perform(Sample x, Sample y, Threshold threshold, SignificanceLevel alpha)
+interface Perfolizer.Mathematics.SignificanceTesting.Base.ISignificanceTwoSampleTest
+  Probability GetPValue(Sample x, Sample y, AlternativeHypothesis alternative, Threshold threshold)
+type Perfolizer.Mathematics.SignificanceTesting.Base.SignificanceTwoSampleResult
+  ctor(Sample x, Sample y, Threshold threshold, AlternativeHypothesis alternativeHypothesis, Probability pValue)
+  prop Sample X
+  prop Sample Y
+  prop Threshold Threshold
+  prop AlternativeHypothesis AlternativeHypothesis
+  prop Probability PValue
+  prop String PValueString
+  String ToString()
+enum Perfolizer.Mathematics.Common.ComparisonResult
+  Greater, Indistinguishable, Lesser, Unknown
+type Perfolizer.Mathematics.Common.ConfidenceInterval
+  ctor(Double estimation, Double lower, Double upper, ConfidenceLevel confidenceLevel)
+  prop Double Estimation
+  prop Double Lower
+  prop Double Upper
+  prop ConfidenceLevel ConfidenceLevel
+  prop Double Margin
+  Boolean Contains(Double value, Double eps)
+  String ToString()
+  String ToString(IFormatProvider formatProvider)
+  String ToString(String format, IFormatProvider formatProvider, Boolean showLevel)
+  Boolean Equals(ConfidenceInterval other)
+  Boolean Equals(ConfidenceInterval other, IEqualityComparer`1 comparer)
+  Boolean Equals(Object obj)
+  Int32 GetHashCode()
+type Perfolizer.Mathematics.Common.SignificanceLevel
+  ctor(Double value)
+  field Double Value
+  field static SignificanceLevel P05
+  field static SignificanceLevel P01
+  field static SignificanceLevel P005
+  field static SignificanceLevel P001
+  field static SignificanceLevel P0005
+  field static SignificanceLevel P0001
+  field static SignificanceLevel P1E5
+  field static SignificanceLevel P1E6
+  field static SignificanceLevel P1E7
+  field static SignificanceLevel P1E8
+  field static SignificanceLevel P1E9
+  String ToString()
+  String ToString(String format, IFormatProvider formatProvider)
+type BenchmarkDotNet.Reports.BenchmarkReport
+  ctor(Boolean success, BenchmarkCase benchmarkCase, GenerateResult generateResult, BuildResult buildResult, IReadOnlyList`1 executeResults, IReadOnlyList`1 metrics)
+  prop BenchmarkCase BenchmarkCase
+  prop IReadOnlyList`1 AllMeasurements
+  prop GcStats GcStats
+  prop Boolean Success
+  prop GenerateResult GenerateResult
+  prop BuildResult BuildResult
+  prop IReadOnlyDictionary`2 Metrics
+  prop IReadOnlyList`1 ExecuteResults
+  prop Statistics ResultStatistics
+  String ToString()
+  IReadOnlyList`1 GetResultRuns()
+type BenchmarkDotNet.Reports.Measurement
+  ctor(Int32 launchIndex, IterationMode iterationMode, IterationStage iterationStage, Int32 iterationIndex, Int64 operations, Double nanoseconds)
+  prop IterationMode IterationMode
+  prop IterationStage IterationStage
+  prop Int32 LaunchIndex
+  prop Int32 IterationIndex
+  prop Int64 Operations
+  prop Double Nanoseconds
+  TimeInterval GetAverageTime()
+  Int32 CompareTo(Measurement other)
+  String ToString()
+  static Measurement Parse(String line, Int32 processIndex)
+type BenchmarkDotNet.Reports.Summary
+  ctor(String title, ImmutableArray`1 reports, HostEnvironmentInfo hostEnvironmentInfo, String resultsDirectoryPath, String logFilePath, TimeSpan totalTime, CultureInfo cultureInfo, ImmutableArray`1 validationErrors, ImmutableArray`1 columnHidingRules, SummaryStyle summaryStyle)
+  prop String Title
+  prop String ResultsDirectoryPath
+  prop String LogFilePath
+  prop HostEnvironmentInfo HostEnvironmentInfo
+  prop TimeSpan TotalTime
+  prop SummaryStyle Style
+  prop IOrderer Orderer
+  prop SummaryTable Table
+  prop String AllRuntimes
+  prop ImmutableArray`1 ValidationErrors
+  prop ImmutableArray`1 ColumnHidingRules
+  prop ImmutableArray`1 BenchmarksCases
+  prop ImmutableArray`1 Reports
+  prop BenchmarkReport Item
+  prop Boolean HasCriticalValidationErrors
+  prop Boolean IsMultipleRuntimes
+  Boolean HasReport(BenchmarkCase benchmarkCase)
+  Int32 GetNumberOfExecutedBenchmarks()
+  String GetLogicalGroupKey(BenchmarkCase benchmarkCase)
+  Boolean IsBaseline(BenchmarkCase benchmarkCase)
+  BenchmarkCase GetBaseline(String logicalGroupKey)
+  IEnumerable`1 GetNonBaselines(String logicalGroupKey)
+  Boolean HasBaselines()
+type BenchmarkDotNet.Mathematics.PercentileValues
+  prop Double P0
+  prop Double P25
+  prop Double P50
+  prop Double P67
+  prop Double P80
+  prop Double P85
+  prop Double P90
+  prop Double P95
+  prop Double P100
+  Double Percentile(Int32 percentile)
+  String ToString()
+  String ToString(Func`2 formatter)
+  String ToString(CultureInfo cultureInfo, String format)
+type BenchmarkDotNet.Mathematics.Statistics
+  ctor(Double[] values)
+  ctor(IEnumerable`1 values)
+  ctor(IEnumerable`1 values)
+  ctor(Sample sample)
+  prop IReadOnlyList`1 OriginalValues
+  prop Int32 N
+  prop Double Min
+  prop Double LowerFence
+  prop Double Q1
+  prop Double Median
+  prop Double Mean
+  prop Double Q3
+  prop Double UpperFence
+  prop Double Max
+  prop Double InterquartileRange
+  prop Double[] LowerOutliers
+  prop Double[] UpperOutliers
+  prop Double[] AllOutliers
+  prop Double StandardError
+  prop Double Variance
+  prop Double StandardDeviation
+  prop Double Skewness
+  prop Double Kurtosis
+  prop LegacyConfidenceInterval ConfidenceInterval
+  prop PercentileValues Percentiles
+  ConfidenceInterval GetConfidenceInterval(ConfidenceLevel level)
+  Boolean IsLowerOutlier(Double value)
+  Boolean IsUpperOutlier(Double value)
+  Boolean IsOutlier(Double value)
+  Double[] WithoutOutliers()
+  Double CalcCentralMoment(Int32 k)
+  Boolean IsActualOutlier(Double value, OutlierMode outlierMode)
+  Double[] GetActualOutliers(OutlierMode outlierMode)
+  String ToString()
+  Boolean CanBeInverted()
+  Statistics Invert()
+  static Double MulMean(Statistics x, Statistics y)
+  static Double DivMean(Statistics x, Statistics y)
+  static Statistics Divide(Statistics x, Statistics y)
+type BenchmarkDotNet.Environments.HostEnvironmentInfo
+  field static String BenchmarkDotNetCaption
+  prop ILogger FallbackLogger
+  prop String BenchmarkDotNetVersion
+  prop Lazy`1 Cpu
+  prop Lazy`1 Os
+  prop Lazy`1 DotNetSdkVersion
+  prop Lazy`1 IsMonoInstalled
+  prop Frequency ChronometerFrequency
+  prop TimeInterval ChronometerResolution
+  prop HardwareTimerKind HardwareTimerKind
+  prop Lazy`1 AntivirusProducts
+  prop Lazy`1 VirtualMachineHypervisor
+  static HostEnvironmentInfo GetCurrent()
+  IEnumerable`1 ToFormattedString()
+  Boolean IsDotNetCliInstalled()
+  static String GetInformation()
+type BenchmarkDotNet.Engines.GcStats
+  field static Int64 AllocationQuantum
+  field static GcStats Empty
+  prop Int32 Gen0Collections
+  prop Int32 Gen1Collections
+  prop Int32 Gen2Collections
+  prop Int64 TotalOperations
+  Nullable`1 GetBytesAllocatedPerOperation(BenchmarkCase benchmarkCase)
+  GcStats WithTotalOperations(Int64 totalOperationsCount)
+  Int32 GetCollectionsCount(Int32 generation)
+  Nullable`1 GetTotalAllocatedBytes(Boolean excludeAllocationQuantumSideEffects)
+  static GcStats ReadInitial()
+  static GcStats ReadFinal()
+  static GcStats FromForced(Int32 forcedFullGarbageCollections)
+  String ToOutputLine()
+  static GcStats Parse(String line)
+  String ToString()
+  Boolean Equals(GcStats other)
+  Boolean Equals(Object obj)
+  Int32 GetHashCode()
+type BenchmarkDotNet.Columns.StatisticalTestColumn
+  ctor(Threshold threshold, Nullable`1 significanceLevel)
+  prop Threshold Threshold
+  prop SignificanceLevel SignificanceLevel
+  prop String Id
+  prop String ColumnName
+  prop Int32 PriorityInCategory
+  prop Boolean IsNumeric
+  prop UnitType UnitType
+  prop String Legend
+  static StatisticalTestColumn CreateDefault()
+  static StatisticalTestColumn Create(Threshold threshold, Nullable`1 significanceLevel)
+  static StatisticalTestColumn Create(String threshold, Nullable`1 significanceLevel)
+  String GetValue(Summary summary, BenchmarkCase benchmarkCase, Statistics baseline, IReadOnlyDictionary`2 baselineMetrics, Statistics current, IReadOnlyDictionary`2 currentMetrics, Boolean isBaseline)

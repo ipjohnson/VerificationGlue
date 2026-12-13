@@ -1,0 +1,101 @@
+BenchmarkRunner.Run<CaseBenchmarks>: 18.45 s wall, Summary.TotalTime 16.46 s, 6 reports, 6 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+BenchmarkRunner.Run<ParserBenchmarks>: 2.71 s wall, Summary.TotalTime 2.68 s, 2 reports, 2 succeeded
+  HasCriticalValidationErrors False, ValidationErrors 0
+Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16, count=10]"
+  Parameters: Size = 16 (IsArgument False), count = 10 (IsArgument True)
+  Descriptor.Baseline False, Summary.IsBaseline False
+  ResultStatistics: N 5, Mean 55.985, Median 46.566, StandardError 19.707, StandardDeviation 44.067, Min 0.000, Max 114.003
+  ResultStatistics.ConfidenceInterval (legacy): Margin 169.686, Level L999
+  GetConfidenceInterval(L999): Lower -113.701, Upper 225.671, Margin 169.686
+  Percentiles: P0 0.000, P50 46.566, P90 101.869, P95 107.936, P100 114.003, Percentile(99) 112.790
+  OriginalValues: 0.00, 114.00, 35.69, 83.67, 46.57
+  GcStats: Gen0Collections 5, Gen1Collections 0, Gen2Collections 0, TotalOperations 1001488, GetBytesAllocatedPerOperation 48
+  Metrics: Gen0Collects = 0.004992571054271244 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 48 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 8, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+  Columns: Mean "55.98 ns", Error "169.69 ns", Ratio "?"
+Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16, count=100]"
+  Parameters: Size = 16 (IsArgument False), count = 100 (IsArgument True)
+  Descriptor.Baseline False, Summary.IsBaseline False
+  ResultStatistics: N 5, Mean 88.980, Median 85.313, StandardError 26.326, StandardDeviation 58.867, Min 8.074, Max 154.320
+  ResultStatistics.ConfidenceInterval (legacy): Margin 226.677, Level L999
+  GetConfidenceInterval(L999): Lower -137.697, Upper 315.657, Margin 226.677
+  Percentiles: P0 8.074, P50 85.313, P90 147.125, P95 150.722, P100 154.320, Percentile(99) 153.601
+  OriginalValues: 85.31, 136.33, 60.86, 154.32, 8.07
+  GcStats: Gen0Collections 38, Gen1Collections 0, Gen2Collections 0, TotalOperations 1424464, GetBytesAllocatedPerOperation 224
+  Metrics: Gen0Collects = 0.02667670085028474 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 224 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 6, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+  Columns: Mean "88.98 ns", Error "226.68 ns", Ratio "?"
+Allocate: DisplayInfo "CaseBenchmarks.Allocate: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=16]"
+  Parameters: Size = 16 (IsArgument False)
+  Descriptor.Baseline False, Summary.IsBaseline False
+  ResultStatistics: N 5, Mean 65.246, Median 49.217, StandardError 25.340, StandardDeviation 56.662, Min 11.630, Max 125.373
+  ResultStatistics.ConfidenceInterval (legacy): Margin 218.185, Level L999
+  GetConfidenceInterval(L999): Lower -152.940, Upper 283.431, Margin 218.185
+  Percentiles: P0 11.630, P50 49.217, P90 125.226, P95 125.299, P100 125.373, Percentile(99) 125.358
+  OriginalValues: 11.63, 15.00, 125.01, 125.37, 49.22
+  GcStats: Gen0Collections 25, Gen1Collections 0, Gen2Collections 0, TotalOperations 2463232, GetBytesAllocatedPerOperation 88
+  Metrics: Gen0Collects = 0.010149267304094784 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 88 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 6, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+  Columns: Mean "65.25 ns", Error "218.19 ns", Ratio "?"
+Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024, count=10]"
+  Parameters: Size = 1024 (IsArgument False), count = 10 (IsArgument True)
+  Descriptor.Baseline False, Summary.IsBaseline False
+  ResultStatistics: N 5, Mean 107.432, Median 120.957, StandardError 23.987, StandardDeviation 53.637, Min 47.161, Max 181.572
+  ResultStatistics.ConfidenceInterval (legacy): Margin 206.538, Level L999
+  GetConfidenceInterval(L999): Lower -99.106, Upper 313.971, Margin 206.538
+  Percentiles: P0 47.161, P50 120.957, P90 158.506, P95 170.039, P100 181.572, Percentile(99) 179.265
+  OriginalValues: 181.57, 120.96, 63.57, 123.91, 47.16
+  GcStats: Gen0Collections 7, Gen1Collections 0, Gen2Collections 0, TotalOperations 1270416, GetBytesAllocatedPerOperation 48
+  Metrics: Gen0Collects = 0.005510006171206912 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 48 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 7, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+  Columns: Mean "107.43 ns", Error "206.54 ns", Ratio "?"
+Repeat: DisplayInfo "CaseBenchmarks.Repeat: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024, count=100]"
+  Parameters: Size = 1024 (IsArgument False), count = 100 (IsArgument True)
+  Descriptor.Baseline False, Summary.IsBaseline False
+  ResultStatistics: N 5, Mean 146.580, Median 203.260, StandardError 57.575, StandardDeviation 128.742, Min 9.846, Max 296.502
+  ResultStatistics.ConfidenceInterval (legacy): Margin 495.738, Level L999
+  GetConfidenceInterval(L999): Lower -349.159, Upper 642.318, Margin 495.738
+  Percentiles: P0 9.846, P50 203.260, P90 262.027, P95 279.264, P100 296.502, Percentile(99) 293.054
+  OriginalValues: 203.26, 12.98, 210.31, 9.85, 296.50
+  GcStats: Gen0Collections 6, Gen1Collections 0, Gen2Collections 0, TotalOperations 250832, GetBytesAllocatedPerOperation 224
+  Metrics: Gen0Collects = 0.023920392932321233 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 224 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 5, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+  Columns: Mean "146.58 ns", Error "495.74 ns", Ratio "?"
+Allocate: DisplayInfo "CaseBenchmarks.Allocate: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1) [Size=1024]"
+  Parameters: Size = 1024 (IsArgument False)
+  Descriptor.Baseline False, Summary.IsBaseline False
+  ResultStatistics: N 4, Mean 1017.575, Median 895.118, StandardError 440.118, StandardDeviation 880.236, Min 242.935, Max 2037.128
+  ResultStatistics.ConfidenceInterval (legacy): Margin 5688.078, Level L999
+  GetConfidenceInterval(L999): Lower -4670.503, Upper 6705.653, Margin 5688.078
+  Percentiles: P0 242.935, P50 895.118, P90 1866.195, P95 1951.662, P100 2037.128, Percentile(99) 2020.035
+  OriginalValues: 2037.13, 1467.35, 322.88, 242.94
+  GcStats: Gen0Collections 12, Gen1Collections 0, Gen2Collections 0, TotalOperations 26128, GetBytesAllocatedPerOperation 4120
+  Metrics: Gen0Collects = 0.45927740355174523 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 4120 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 4, Warmup 1, Actual 5, Result 4; GetResultRuns() 4
+  Columns: Mean "1.02 μs", Error "5.69 μs", Ratio "?"
+Parse: DisplayInfo "ParserBenchmarks.Parse: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1)"
+  Parameters: 
+  Descriptor.Baseline False, Summary.IsBaseline False
+  ResultStatistics: N 4, Mean 945.810, Median 906.959, StandardError 172.823, StandardDeviation 345.645, Min 564.918, Max 1404.405
+  ResultStatistics.ConfidenceInterval (legacy): Margin 2233.555, Level L999
+  GetConfidenceInterval(L999): Lower -1287.745, Upper 3179.365, Margin 2233.555
+  Percentiles: P0 564.918, P50 906.959, P90 1255.635, P95 1330.020, P100 1404.405, Percentile(99) 1389.528
+  OriginalValues: 905.41, 908.51, 1404.40, 564.92
+  GcStats: Gen0Collections 0, Gen1Collections 0, Gen2Collections 0, TotalOperations 50032, GetBytesAllocatedPerOperation 0
+  Metrics: Gen0Collects = 0 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 0 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 5, Warmup 1, Actual 5, Result 4; GetResultRuns() 4
+  Columns: Mean "945.8 ns", Error "2.2 μs", Ratio "1.76"
+ParseLegacy: DisplayInfo "ParserBenchmarks.ParseLegacy: Test5(Toolchain=InProcessEmitToolchain, IterationCount=5, IterationTime=50ms, WarmupCount=1)"
+  Parameters: 
+  Descriptor.Baseline True, Summary.IsBaseline True
+  ResultStatistics: N 5, Mean 637.598, Median 654.535, StandardError 127.659, StandardDeviation 285.454, Min 331.445, Max 1035.581
+  ResultStatistics.ConfidenceInterval (legacy): Margin 1099.180, Level L999
+  GetConfidenceInterval(L999): Lower -461.582, Upper 1736.778, Margin 1099.180
+  Percentiles: P0 331.445, P50 654.535, P90 928.181, P95 981.881, P100 1035.581, Percentile(99) 1024.841
+  OriginalValues: 1035.58, 767.08, 331.45, 654.54, 399.35
+  GcStats: Gen0Collections 2, Gen1Collections 0, Gen2Collections 0, TotalOperations 98048, GetBytesAllocatedPerOperation 184
+  Metrics: Gen0Collects = 0.020398172323759792 (GC Generation 0 collects per 1000 operations), Gen1Collects = 0 (GC Generation 1 collects per 1000 operations), Gen2Collects = 0 (GC Generation 2 collects per 1000 operations), Allocated Memory = 184 (Allocated memory per single operation (managed only, inclusive, 1KB = 1024B))
+  AllMeasurements of the workload: Jitting 1, Pilot 8, Warmup 1, Actual 5, Result 5; GetResultRuns() 5
+  Columns: Mean "637.6 ns", Error "1.1 μs", Ratio "1.19"
+Files in Summary.ResultsDirectoryPath: BenchmarkSpike.ParserBenchmarks-report-github.md, BenchmarkSpike.ParserBenchmarks-report.csv, BenchmarkSpike.ParserBenchmarks-report.html, BenchmarkSpike.CaseBenchmarks-report-github.md, BenchmarkSpike.SameBenchmarks-report-github.md

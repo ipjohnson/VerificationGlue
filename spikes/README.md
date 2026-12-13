@@ -197,3 +197,17 @@ It proved, on macOS arm64 and in Docker on Linux arm64 and x64:
 - Our source and CsCheck publish under Native AOT with no warning. Hegel reports IL2026 and IL2075 and needs its native library beside the binary.
 - A draw costs 8.5 to 9.6 ns on our source, 4.6 to 7.2 ns on CsCheck and 204 ns on Hegel.
 - The `Where(t => t.Member)` chain read through `[CallerArgumentExpression]` and a Brotli blob in a `ReadOnlySpan<byte>` publish under Native AOT with no warning, and print the same as the JIT.
+
+## `benchmarks/`
+
+The spike behind [VerificationGlue.Tests.Benchmarks](../docs/design/benchmarks.md#the-spike). It is a `VerificationGlue.Tests` test project that runs BenchmarkDotNet 0.15.8 with the in-process toolchain from inside its tests. Like `aspnet/`, it references the projects under `src/`. `Benchmarks.cs` holds the BenchmarkDotNet classes, and each test writes its answers to `results/<name>.<configuration>.txt`.
+
+Run `./run.sh` for every test in Release and the Debug tests in Debug. It writes `results/run.log`.
+
+It proved, on 2026-12-13 on a loaded 11-core machine:
+
+- `BenchmarkRunner.Run<T>` with `InProcessEmitToolchain` or `InProcessNoEmitToolchain` works inside a test under Microsoft.Testing.Platform 2.5.3, in the test's process.
+- Two methods take 12.88 s to 14.51 s with `Job.ShortRun`, 4.50 s to 10.41 s with one warmup and 15 iterations of 50 ms, and 219.93 s with `Job.Default`.
+- `DebuggableAttribute.IsJITOptimizerDisabled` is true for the test assembly and its project references in Debug, and false in Release. In Debug, BenchmarkDotNet's `JitOptimizationsValidator` lets a run go on with `ManualConfig.CreateEmpty()` and stops it with `DefaultConfig`.
+- Our code can run BenchmarkDotNet's statistical test, `new SimpleEquivalenceTest(MannWhitneyTest.Instance).Perform(...)` from Perfolizer 0.6.1, on `new Sample(report.ResultStatistics.OriginalValues)`. At its default significance level of 1E-05 it needs 10 iterations on each side, unless the shift between the samples is larger than the faster sample's median.
+- A report exposes the mean, median, error, percentiles, iterations, allocated bytes, Gen0, Gen1 and Gen2 collections and the parameters of each case through public members. A `[Params]` on the class multiplies the `[Arguments]` cases of every method.
