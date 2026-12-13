@@ -80,6 +80,7 @@ Tests run in parallel, including the tests of one class. `[Resource]` keeps test
 
 - [Getting started with VerificationGlue.Tests](../../docs/guide/getting-started-tests.md)
 - [Migrate from xunit](../../docs/guide/migrate-from-xunit.md)
+- [Migrate from NUnit](../../docs/guide/migrate-from-nunit.md)
 - [Test a DependencyModules application](../../docs/guide/dependency-modules.md)
 - [Migrate from DependencyModules.xUnit](../../docs/guide/migrate-from-dependencymodules-xunit.md)
 - [Containers and scopes](../../docs/guide/containers-and-scopes.md)

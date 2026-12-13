@@ -56,7 +56,7 @@ dotnet format analyzers --diagnostics VGT0023 --severity info
 
 The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Test]` as `[VerifyTest]` and `[TestCase]` as `[Row]`, and removes `[TestFixture]`. A test with an attribute it cannot rewrite, such as `[TestCaseSource]`, or a class with a `[SetUp]` method, keeps its attributes and its warning. Write those tests by hand, then remove `VerificationGlue.Migrate`. Keep `NUnit` while the tests call its `Assert`.
 
-[VGT0023](../../docs/diagnostics/VGT0023.md#nunit) lists each rewrite and each attribute the fix leaves.
+[Migrate from NUnit](../../docs/guide/migrate-from-nunit.md#move-with-verificationgluemigrate) shows each command and each rewrite. [VGT0023](../../docs/diagnostics/VGT0023.md#nunit) lists each attribute the fix leaves.
 
 ## Move from MSTest
 

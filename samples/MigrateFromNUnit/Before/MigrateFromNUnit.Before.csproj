@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The NUnit side of docs/guide/migrate-from-nunit.md. It does not reference VerificationGlue. -->
+  <!-- begin-snippet: migrate-from-nunit-project-before -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableNUnitRunner>true</EnableNUnitRunner>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+  </ItemGroup>
+  <!-- end-snippet -->
+  <ItemGroup>
+    <ProjectReference Include="../../MigrateFromXunit/Checkout/Checkout.csproj" />
+  </ItemGroup>
+</Project>
