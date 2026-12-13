@@ -138,6 +138,38 @@ public partial class BenchmarkGroupTests
     public Task Benchmark_runs_alone() => Alone.RunAsync("benchmarks", nameof(Benchmark_runs_alone));
 }
 
+/// <summary>
+/// Logs the lines of <see cref="Alone"/> before the test's body runs. Middleware runs outside the body, so a test
+/// with an empty body can still log when it ran.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class LogsAloneAttribute(string group, string test) : Attribute, ITestMiddleware
+{
+    public async ValueTask InvokeAsync(TestContext context, Func<ValueTask> next)
+    {
+        await Alone.RunAsync(group, test);
+        await next();
+    }
+}
+
+/// <summary>
+/// Two <c>[AllocationTest]</c> tests, whose attribute's class declares the exclusive group "allocations", and a
+/// test of the default group in the same class. The allocation tests have empty bodies, so they allocate 0 bytes.
+/// </summary>
+public partial class AllocationGroupTests
+{
+    [AllocationTest(0)]
+    [LogsAlone("allocations", nameof(Allocation_first))]
+    public void Allocation_first() { }
+
+    [AllocationTest(0)]
+    [LogsAlone("allocations", nameof(Allocation_second))]
+    public Task Allocation_second() => Task.CompletedTask;
+
+    [VerifyTest]
+    public Task Runs_in_the_default_group() => Timed.RunAsync("default", nameof(Runs_in_the_default_group));
+}
+
 [Resource("payments")]
 public partial class RefundTests
 {

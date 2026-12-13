@@ -13,10 +13,10 @@ public class SchedulingSpecs
         return log;
     });
 
-    /// <summary>The fixture's tests that log "start" and "end" lines: four database, two reports, three maintenance, two lockdown, one benchmarks and two payments.</summary>
-    private const string TimedFilter = "group:database | group:reports | group:maintenance | group:lockdown | group:benchmarks | name:Fixture.RefundTests.* | name:Fixture.ChargeTests.*";
+    /// <summary>The fixture's tests that log "start" and "end" lines: four database, two reports, three maintenance, two lockdown, one benchmarks, two allocations, one default and two payments.</summary>
+    private const string TimedFilter = "group:database | group:reports | group:maintenance | group:lockdown | group:benchmarks | name:Fixture.AllocationGroupTests.* | name:Fixture.RefundTests.* | name:Fixture.ChargeTests.*";
 
-    private const int TimedTests = 14;
+    private const int TimedTests = 17;
 
     private static readonly Lazy<string[]> OneAtATimeLog = new(() =>
     {
@@ -55,7 +55,7 @@ public class SchedulingSpecs
     {
         var lines = Exclusive(FullLog.Value);
 
-        Assert.Equal(12, lines.Length);
+        Assert.Equal(16, lines.Length);
         Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
         Assert.Single(lines.Select(line => line[line.IndexOf(" started=", StringComparison.Ordinal)..]).Distinct());
     }
@@ -83,6 +83,20 @@ public class SchedulingSpecs
         Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
         Assert.True(Span(log, "benchmarks").Start > lastShared, string.Join('\n', log));
         Assert.True(Apart(log, "benchmarks", "maintenance") && Apart(log, "benchmarks", "lockdown"), string.Join('\n', log));
+    }
+
+    [Fact]
+    public void AllocationTest_tests_run_one_at_a_time_with_no_other_test_beside_them()
+    {
+        var log = FullLog.Value;
+        var lines = log.Where(line => line.StartsWith("start allocations ", StringComparison.Ordinal) || line.StartsWith("end allocations ", StringComparison.Ordinal)).ToArray();
+
+        Assert.Equal(4, lines.Length);
+        Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
+        Assert.Equal(1, MostAtOnce(log, "allocations"));
+        Assert.Equal(1, log.Count(line => line.StartsWith("end default Runs_in_the_default_group", StringComparison.Ordinal)));
+        Assert.True(Apart(log, "allocations", "default"), string.Join('\n', log));
+        Assert.True(Apart(log, "allocations", "maintenance") && Apart(log, "allocations", "lockdown") && Apart(log, "allocations", "benchmarks"), string.Join('\n', log));
     }
 
     [Theory]
@@ -154,9 +168,9 @@ public class SchedulingSpecs
         Assert.Equal("Passed", results["Meets_its_partner_second"].Outcome);
     }
 
-    /// <summary>The start and end lines of the fixture's exclusive groups, maintenance, lockdown and benchmarks.</summary>
+    /// <summary>The start and end lines of the fixture's exclusive groups, maintenance, lockdown, benchmarks and allocations.</summary>
     private static string[] Exclusive(string[] log) =>
-        log.Where(line => new[] { "start maintenance ", "end maintenance ", "start lockdown ", "end lockdown ", "start benchmarks ", "end benchmarks " }.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
+        log.Where(line => new[] { "start maintenance ", "end maintenance ", "start lockdown ", "end lockdown ", "start benchmarks ", "end benchmarks ", "start allocations ", "end allocations " }.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
 
     /// <summary>True when the tests of <paramref name="first"/> and of <paramref name="second"/> did not overlap.</summary>
     private static bool Apart(string[] log, string first, string second) =>
