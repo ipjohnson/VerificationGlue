@@ -210,6 +210,15 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0023.md");
 
+    public static readonly DiagnosticDescriptor TestAttributeName = new(
+        id: "VGT0024",
+        title: "A test attribute's name does not end in Test",
+        messageFormat: "'{0}' has [{1}], whose class implements ITestAttribute, but the generator does not discover '{0}' as a test, because the name of a test attribute must end in Test. Name the attribute class so that it ends in Test, and write the attribute with that name.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0024.md");
+
     public static readonly DiagnosticDescriptor VersionMismatch = new(
         id: "VGT0007",
         title: "VerificationGlue version does not match VerificationGlue.Tests",

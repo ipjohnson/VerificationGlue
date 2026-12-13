@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
-/// Reports a <c>[VerifyTest]</c> method that makes no check (VGT0021). It reads the body of each method of the
+/// Reports a test method, such as a <c>[VerifyTest]</c> method, that makes no check (VGT0021). It reads the body of each method of the
 /// compilation once, records whether the body calls a check that <see cref="CheckLibraries.IsCheck"/> knows and which
 /// methods of the compilation it calls, and decides each test at the end of the compilation. A call through a
 /// delegate, an interface, or an abstract, virtual or override member is not followed. A test that never passes,
@@ -27,7 +27,7 @@ public sealed class NoCheckAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(static start =>
         {
-            if (start.Compilation.GetTypeByMetadataName(KnownTypes.VerifyTestAttribute) is not { } verifyTest)
+            if (start.Compilation.GetTypeByMetadataName(KnownTypes.VerifyTestAttribute) is null)
             {
                 return;
             }
@@ -66,7 +66,7 @@ public sealed class NoCheckAnalyzer : DiagnosticAnalyzer
                 block.RegisterOperationBlockEndAction(_ =>
                 {
                     bodies[owner.OriginalDefinition] = body;
-                    if (!owner.IsAbstract && owner.GetAttributes().Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, verifyTest)))
+                    if (!owner.IsAbstract && TestDiscovery.IsTest(owner))
                     {
                         tests.Add(owner);
                     }

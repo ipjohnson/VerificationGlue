@@ -1,12 +1,12 @@
 # Scheduling groups and resources
 
-At the end of this page you can choose how many tests run at once, keep tests that share something from overlapping, make one set of tests wait for another, and run a set of tests with nothing else beside it. You can also run fewer tests at once for one run from the command line.
+At the end of this page you can choose how many tests run at once, keep tests that share something from overlapping, make one set of tests wait for another, run a set of tests with nothing else beside it, and give an attribute's tests a group. You can also run fewer tests at once for one run from the command line.
 
 ## Tests run in parallel by group
 
 Each test belongs to one schedule group. Tests of the same group run up to the group's limit at once, and different groups run side by side. A test that names no group is in the group `default`, whose limit is the processor count.
 
-`[ScheduleGroup]` sets the group on a method, a class or the assembly. The generator reads the method's first, then the class's, then the assembly's, and the narrowest one wins. Its `MaxParallel` sets the limit, and 0, the default, means the processor count.
+`[ScheduleGroup]` sets the group on a method, a class or the assembly. The generator reads the method's first, then the class's, then the assembly's, and the narrowest one wins. [Declare a group on an attribute class](#declare-a-group-on-an-attribute-class) adds a source between the method and the class. Its `MaxParallel` sets the limit, and 0, the default, means the processor count.
 
 This line on the assembly states the default and can change it:
 
@@ -86,7 +86,7 @@ This line on the assembly runs the tests of each class one at a time and differe
 
 The generator gives each test the resource key `class:` followed by the full name of its class, such as `class:Shop.OrderTests`. A custom scheduler sees that key in `ScheduledTest.Resources`. The tests stay in their group, so the group's limit still applies across classes.
 
-A test whose method or class has its own `[ScheduleGroup]` gets no class key, so that group's `MaxParallel` decides how many of its tests run at once. A `[ScheduleGroup]` on the assembly does not count, because it is the group of every test. `[Resource]` keys on the class or the method still apply beside the class key.
+A test whose method, method attribute class or class has its own `[ScheduleGroup]` gets no class key, so that group's `MaxParallel` decides how many of its tests run at once. A `[ScheduleGroup]` on the assembly does not count, because it is the group of every test. `[Resource]` keys on the class or the method still apply beside the class key.
 
 ## Wait for another group
 
@@ -155,6 +155,53 @@ The scheduler starts an exclusive group after every selected group that is not e
 `Exclusive` and `MaxParallel` are separate. `MaxParallel` still limits how many of the exclusive group's own tests run at once, so `MaxParallel = 1` also runs them one at a time. When one group name is declared both with and without `Exclusive`, the group is exclusive, as the smallest `MaxParallel` applies.
 
 A group that is not exclusive cannot run after an exclusive group, because the exclusive group waits for it. The build fails with [VGT0003](../diagnostics/VGT0003.md). A run that selects only the exclusive group, or none of it, runs as usual.
+
+## Declare a group on an attribute class
+
+`[ScheduleGroup]` on the class of an attribute puts each test whose method has that attribute in the group. Use it for an attribute that needs its tests in one group, such as an attribute that changes process-wide state around the test. This attribute sets an environment variable, so its tests run in the exclusive group `process-settings`:
+
+<!-- snippet: tests-attribute-group -->
+<a id='snippet-tests-attribute-group'></a>
+```cs
+/// <summary>Sets <c>ORDERS_REGION</c> around each test it marks, so its tests run in the exclusive group below.</summary>
+[ScheduleGroup("process-settings", MaxParallel = 1, Exclusive = true)]
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class RegionAttribute(string region) : Attribute, ITestMiddleware
+{
+    public async ValueTask InvokeAsync(TestContext context, Func<ValueTask> next)
+    {
+        Environment.SetEnvironmentVariable("ORDERS_REGION", region);
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("ORDERS_REGION", null);
+        }
+    }
+}
+
+public partial class RegionAttributeTests
+{
+    [VerifyTest]
+    [Region("us")]
+    public void Reads_the_region_that_its_attribute_sets()
+    {
+        Environment.GetEnvironmentVariable("ORDERS_REGION").Should().Be("us");
+        OrderDatabase.Open.Should().Be(0);
+        PaymentsSandbox.Users.Should().Be(0);
+    }
+}
+```
+<sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L128-L159' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-attribute-group' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+The test names no group, and it runs in `process-settings` with `MaxParallel = 1` and `Exclusive = true`. `[BenchmarkTest<T>]` of VerificationGlue.Tests.Benchmarks declares the exclusive group `benchmarks` in the same way.
+
+The generator reads the method's own `[ScheduleGroup]` first. When the method has none, it reads the group on the class of each of the method's attributes, and the last attribute with one wins. Then it reads the class's `[ScheduleGroup]`, then the assembly's. So a method's own `[ScheduleGroup]` replaces the attribute's group, and the attribute's group replaces the class's. For a generic attribute, the generator reads the group on its generic class. It does not read a group on a base class of the attribute class.
+
+A test that takes its group from an attribute class gets no class key under `[assembly: RunClassTestsOneAtATime]`, as a test with its own `[ScheduleGroup]` does. `[RunAfter]` and [VGT0003](../diagnostics/VGT0003.md) treat the group as any other.
 
 ## Run fewer tests at once for one run
 

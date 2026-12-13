@@ -131,3 +131,4 @@ VerificationGlue.Tests.InvalidDataDefaultsAttribute
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.InvalidDataDefaultsAttribute() -> void
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.get -> int
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.set -> void
+VerificationGlue.Tests.ITestAttribute

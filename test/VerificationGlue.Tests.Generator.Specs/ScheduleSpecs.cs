@@ -300,7 +300,7 @@ public class ScheduleSpecs
         Descriptors(source, read => (read("ScheduleGroup"), int.Parse(read("MaxParallel")), read("RunAfter"), read("Resources")));
 
     /// <summary>Runs the generator on <paramref name="source"/> and projects each registered descriptor by its ID.</summary>
-    private static Dictionary<string, T> Descriptors<T>(string source, Func<Func<string, string>, T> project)
+    internal static Dictionary<string, T> Descriptors<T>(string source, Func<Func<string, string>, T> project)
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)]);
         GeneratorHarness.Driver(new TestGenerator())

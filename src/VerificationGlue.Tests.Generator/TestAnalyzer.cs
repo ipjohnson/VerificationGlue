@@ -43,7 +43,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
         context.RegisterCompilationStartAction(static start =>
         {
-            if (start.Compilation.GetTypeByMetadataName(KnownTypes.VerifyTestAttribute) is not { } verifyTest)
+            if (start.Compilation.GetTypeByMetadataName(KnownTypes.VerifyTestAttribute) is null)
             {
                 return;
             }
@@ -65,7 +65,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
             start.RegisterSymbolAction(symbol =>
             {
                 var method = (IMethodSymbol)symbol.Symbol;
-                if (!method.GetAttributes().Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, verifyTest)))
+                if (!TestDiscovery.IsTest(method))
                 {
                     return;
                 }
@@ -292,7 +292,7 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
                 var hint = start.Compilation.GetTypeByMetadataName(MockAttributeNames.DependencyModules) is null
                     ? ". Remove the [Mock], or take the mock as a parameter of the test"
                     : ". DependencyModules.Testing.Attributes.MockAttribute is the likely intent. The global alias binds the bare [Mock], so add 'using DependencyModulesMock = DependencyModules.Testing.Attributes.MockAttribute;' and write [DependencyModulesMock]";
-                start.RegisterSyntaxNodeAction(node => ReportUnreadMocks(node, verifyTest, mock, hint), SyntaxKind.Parameter);
+                start.RegisterSyntaxNodeAction(node => ReportUnreadMocks(node, mock, hint), SyntaxKind.Parameter);
             }
 
             start.RegisterCompilationEndAction(end =>
@@ -520,15 +520,14 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
 
     /// <summary>
     /// Reports each VerificationGlue <c>[Mock]</c> written on <paramref name="node"/> when the runner does
-    /// not supply the parameter (VGT0012). The runner supplies the parameters of a <c>[VerifyTest]</c>
-    /// method and of an instance constructor of a type that declares or inherits one.
+    /// not supply the parameter (VGT0012). The runner supplies the parameters of a test method and of an instance constructor of a type that declares or inherits one.
     /// </summary>
-    private static void ReportUnreadMocks(SyntaxNodeAnalysisContext node, INamedTypeSymbol verifyTest, INamedTypeSymbol mock, string hint)
+    private static void ReportUnreadMocks(SyntaxNodeAnalysisContext node, INamedTypeSymbol mock, string hint)
     {
         var syntax = (ParameterSyntax)node.Node;
         if (syntax.AttributeLists.Count == 0 ||
             node.SemanticModel.GetDeclaredSymbol(syntax, node.CancellationToken) is not { } parameter ||
-            IsSuppliedByRunner(parameter.ContainingSymbol, verifyTest, node.SemanticModel.Compilation))
+            IsSuppliedByRunner(parameter.ContainingSymbol, node.SemanticModel.Compilation))
         {
             return;
         }
@@ -548,19 +547,16 @@ public sealed class TestAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static bool IsSuppliedByRunner(ISymbol owner, INamedTypeSymbol verifyTest, Compilation compilation)
+    private static bool IsSuppliedByRunner(ISymbol owner, Compilation compilation)
     {
         if (owner is not IMethodSymbol method)
         {
             return false;
         }
 
-        bool IsTest(IMethodSymbol candidate) =>
-            candidate.GetAttributes().Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, verifyTest));
-
-        return IsTest(method) ||
+        return TestDiscovery.IsTest(method) ||
             (method is { MethodKind: MethodKind.Constructor, IsStatic: false } &&
-             (method.ContainingType.GetMembers().OfType<IMethodSymbol>().Any(IsTest) || TestDiscovery.Inherited(method.ContainingType, compilation).Count > 0));
+             (method.ContainingType.GetMembers().OfType<IMethodSymbol>().Any(TestDiscovery.IsTest) || TestDiscovery.Inherited(method.ContainingType, compilation).Count > 0));
     }
 
     /// <summary>

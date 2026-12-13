@@ -13,10 +13,10 @@ public class SchedulingSpecs
         return log;
     });
 
-    /// <summary>The fixture's tests that log "start" and "end" lines: four database, two reports, three maintenance, two lockdown and two payments.</summary>
-    private const string TimedFilter = "group:database | group:reports | group:maintenance | group:lockdown | name:Fixture.RefundTests.* | name:Fixture.ChargeTests.*";
+    /// <summary>The fixture's tests that log "start" and "end" lines: four database, two reports, three maintenance, two lockdown, one benchmarks and two payments.</summary>
+    private const string TimedFilter = "group:database | group:reports | group:maintenance | group:lockdown | group:benchmarks | name:Fixture.RefundTests.* | name:Fixture.ChargeTests.*";
 
-    private const int TimedTests = 13;
+    private const int TimedTests = 14;
 
     private static readonly Lazy<string[]> OneAtATimeLog = new(() =>
     {
@@ -55,7 +55,7 @@ public class SchedulingSpecs
     {
         var lines = Exclusive(FullLog.Value);
 
-        Assert.Equal(10, lines.Length);
+        Assert.Equal(12, lines.Length);
         Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
         Assert.Single(lines.Select(line => line[line.IndexOf(" started=", StringComparison.Ordinal)..]).Distinct());
     }
@@ -68,8 +68,21 @@ public class SchedulingSpecs
         var firstExclusive = Array.IndexOf(log, Exclusive(log)[0]);
 
         Assert.True(lastShared >= 0 && firstExclusive > lastShared, string.Join('\n', log));
-        Assert.True(Span(log, "maintenance").End < Span(log, "lockdown").Start || Span(log, "lockdown").End < Span(log, "maintenance").Start, string.Join('\n', log));
+        Assert.True(Apart(log, "maintenance", "lockdown"), string.Join('\n', log));
         Assert.Equal(2, MostAtOnce(log, "maintenance"));
+    }
+
+    [Fact]
+    public void A_test_whose_attribute_class_declares_an_exclusive_group_runs_alone()
+    {
+        var log = FullLog.Value;
+        var lines = log.Where(line => line.StartsWith("start benchmarks ", StringComparison.Ordinal) || line.StartsWith("end benchmarks ", StringComparison.Ordinal)).ToArray();
+        var lastShared = Array.FindLastIndex(log, line => line.StartsWith("end ", StringComparison.Ordinal) && Exclusive([line]).Length == 0);
+
+        Assert.Equal(["start benchmarks Benchmark_runs_alone", "end benchmarks Benchmark_runs_alone"], lines.Select(line => line[..line.IndexOf(" running=", StringComparison.Ordinal)]));
+        Assert.All(lines, line => Assert.Contains(" running=0 ", line, StringComparison.Ordinal));
+        Assert.True(Span(log, "benchmarks").Start > lastShared, string.Join('\n', log));
+        Assert.True(Apart(log, "benchmarks", "maintenance") && Apart(log, "benchmarks", "lockdown"), string.Join('\n', log));
     }
 
     [Theory]
@@ -141,9 +154,13 @@ public class SchedulingSpecs
         Assert.Equal("Passed", results["Meets_its_partner_second"].Outcome);
     }
 
-    /// <summary>The start and end lines of the fixture's exclusive groups, maintenance and lockdown.</summary>
+    /// <summary>The start and end lines of the fixture's exclusive groups, maintenance, lockdown and benchmarks.</summary>
     private static string[] Exclusive(string[] log) =>
-        log.Where(line => new[] { "start maintenance ", "end maintenance ", "start lockdown ", "end lockdown " }.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
+        log.Where(line => new[] { "start maintenance ", "end maintenance ", "start lockdown ", "end lockdown ", "start benchmarks ", "end benchmarks " }.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal))).ToArray();
+
+    /// <summary>True when the tests of <paramref name="first"/> and of <paramref name="second"/> did not overlap.</summary>
+    private static bool Apart(string[] log, string first, string second) =>
+        Span(log, first).End < Span(log, second).Start || Span(log, second).End < Span(log, first).Start;
 
     /// <summary>The index of the first start line and of the last end line of <paramref name="group"/>.</summary>
     private static (int Start, int End) Span(string[] log, string group) =>

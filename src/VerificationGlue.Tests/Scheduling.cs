@@ -7,8 +7,9 @@ using System.Threading.Tasks;
 namespace VerificationGlue.Tests;
 
 /// <summary>
-/// Puts tests in a schedule group. The generator reads the method's attribute, then the class's, then
-/// the assembly's. A test with none is in the group <see cref="DefaultName"/>.
+/// Puts tests in a schedule group. The generator reads the method's attribute, then the one on the class
+/// of an attribute on the method, then the class's, then the assembly's. A test with none is in the group
+/// <see cref="DefaultName"/>.
 /// </summary>
 [AttributeUsage(AttributeTargets.Assembly | AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class ScheduleGroupAttribute(string name) : Attribute
@@ -45,7 +46,7 @@ public sealed class ResourceAttribute(string key) : Attribute
 /// <summary>
 /// Runs the tests of one class one at a time, and the tests of different classes in parallel, as xunit does
 /// by default. The generator gives each test the resource key <c>class:</c> followed by the full name of
-/// its class. A test whose method or class names a <see cref="ScheduleGroupAttribute"/> gets no key, so
+/// its class. A test whose method, method attribute class or class names a <see cref="ScheduleGroupAttribute"/> gets no key, so
 /// that group's <see cref="ScheduleGroupAttribute.MaxParallel"/> applies. <see cref="ResourceAttribute"/>
 /// keys still apply beside the class key.
 /// </summary>

@@ -8,7 +8,7 @@ namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
 /// Reports a method that has a test attribute of xunit, NUnit, MSTest or TUnit, or of a class derived from one, and no
-/// <c>[VerifyTest]</c> (VGT0023), because VerificationGlue.Tests does not run it. The diagnostic's properties hold <see cref="FrameworkProperty"/>, the name of the
+/// <c>[VerifyTest]</c> or another test attribute that <see cref="TestDiscovery.IsTestAttribute"/> accepts (VGT0023), because VerificationGlue.Tests does not run it. The diagnostic's properties hold <see cref="FrameworkProperty"/>, the name of the
 /// framework, and <see cref="AttributeProperty"/>, the metadata name of the framework attribute the method's attribute
 /// is or derives from, for the code fixes of VerificationGlue.Migrate. Its additional location is the attribute. A
 /// compilation in which none of the framework attributes resolves registers no action.
@@ -51,7 +51,7 @@ public sealed class OtherFrameworkAnalyzer : DiagnosticAnalyzer
                 }
             }
 
-            if (known.Count == 0 || start.Compilation.GetTypeByMetadataName(KnownTypes.VerifyTestAttribute) is not { } verifyTest)
+            if (known.Count == 0 || start.Compilation.GetTypeByMetadataName(KnownTypes.VerifyTestAttribute) is null)
             {
                 return;
             }
@@ -59,13 +59,12 @@ public sealed class OtherFrameworkAnalyzer : DiagnosticAnalyzer
             start.RegisterSymbolAction(symbol =>
             {
                 var method = (IMethodSymbol)symbol.Symbol;
-                var attributes = method.GetAttributes();
-                if (attributes.Any(attribute => SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, verifyTest)))
+                if (TestDiscovery.IsTest(method))
                 {
                     return;
                 }
 
-                foreach (var attribute in attributes)
+                foreach (var attribute in method.GetAttributes())
                 {
                     if (Match(attribute.AttributeClass, known) is not { } properties)
                     {
