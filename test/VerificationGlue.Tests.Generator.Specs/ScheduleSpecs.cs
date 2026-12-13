@@ -351,6 +351,7 @@ public class ScheduleSpecs
         var descriptorType = assembly.GetType("VerificationGlue.Tests.TestDescriptor", throwOnError: true)!;
         string Read(object descriptor, string property) => descriptorType.GetProperty(property)!.GetValue(descriptor) switch
         {
+            Func<IReadOnlyList<Attribute>> create => DescriptorFields.Text(create, 0),
             IEnumerable<string> values => string.Join(",", values),
             IEnumerable<KeyValuePair<string, string>> pairs => string.Join(",", pairs.Select(pair => pair.Key + "=" + pair.Value)),
             var value => value!.ToString()!,

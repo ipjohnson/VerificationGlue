@@ -18,17 +18,11 @@ internal interface ITestBodyRunner
     ValueTask RunBodyAsync(TestContext context, Func<ValueTask> body);
 }
 
-/// <summary>How an allocation test warms up its body and how many calls one measured run makes.</summary>
-/// <param name="WarmUp">The calls of the body before the first measured run. Ignored when <paramref name="UntilStable"/> is true.</param>
-/// <param name="UntilStable">True to warm up in batches until two batches in a row measure the same bytes.</param>
-/// <param name="Operations">The calls of the body in one measured run, 1 or more.</param>
-internal readonly record struct AllocationSettings(int WarmUp, bool UntilStable, int Operations);
-
 /// <summary>
-/// The bytes that the body of an allocation test allocates in each measured run, and what the runner saw while it
-/// measured them. <see cref="MeasureAsync"/> makes one.
+/// The bytes that the body of an allocation test allocated in each measured run, and what the runner saw while it
+/// measured them. <see cref="IAllocationPolicy.Check"/> reads it to decide whether the bytes pass.
 /// </summary>
-internal sealed class AllocationMeasurement
+public sealed class AllocationMeasurement
 {
     /// <summary>The calls of the body in one batch of <see cref="AllocationSettings.UntilStable"/>.</summary>
     internal const int BatchCalls = 50;
@@ -45,7 +39,11 @@ internal sealed class AllocationMeasurement
     private readonly List<long> _runs = [];
     private readonly List<long?> _batches = [];
 
-    private AllocationMeasurement(AllocationSettings settings) => Settings = settings;
+    private AllocationMeasurement(AllocationSettings settings, bool optimized)
+    {
+        Settings = settings;
+        Optimized = optimized;
+    }
 
     /// <summary>The settings the body was measured with.</summary>
     public AllocationSettings Settings { get; }
@@ -56,11 +54,21 @@ internal sealed class AllocationMeasurement
     /// </summary>
     public IReadOnlyList<long> Runs => _runs;
 
-    /// <summary>True when every one of the <see cref="VerifySyntax.AllocatedRuns"/> runs has a count.</summary>
-    public bool IsMeasured => _runs.Count == VerifySyntax.AllocatedRuns;
+    /// <summary>
+    /// True when each of the <see cref="AllocationSettings.Runs"/> has a count, and so does the run after a gen0
+    /// collection when <see cref="AllocationSettings.MeasureAfterGen0"/> is true.
+    /// </summary>
+    public bool IsMeasured =>
+        _runs.Count == Settings.Runs && (!Settings.MeasureAfterGen0 || AfterGen0 is not null);
 
     /// <summary>The fewest bytes of <see cref="Runs"/>. Read it only when <see cref="IsMeasured"/> is true.</summary>
     public long Least { get; private set; } = long.MaxValue;
+
+    /// <summary>
+    /// The bytes of the run right after <c>GC.Collect(0)</c>, for one operation as <see cref="Runs"/> gives them. Null
+    /// when <see cref="AllocationSettings.MeasureAfterGen0"/> is false, or when a gen2 collection discarded each try.
+    /// </summary>
+    public long? AfterGen0 { get; private set; }
 
     /// <summary>
     /// The bytes measured after each batch of <see cref="AllocationSettings.UntilStable"/>, in order, or null for a
@@ -87,18 +95,57 @@ internal sealed class AllocationMeasurement
     public int Gen2 { get; private set; }
 
     /// <summary>
+    /// True when the body ran as optimized code could: the test assembly was built with the JIT optimizer enabled, or
+    /// Native AOT compiled it. A Debug build gives false.
+    /// </summary>
+    public bool Optimized { get; }
+
+    /// <summary>
+    /// Measures <paramref name="body"/> with <paramref name="settings"/> and fails the test when a gen2 collection
+    /// discarded each try of a run, or when <paramref name="check"/> does not pass the measurement. A failure counts
+    /// as a check. Returns without a check when a call of the body recorded a failed check in the test's scope.
+    /// </summary>
+    /// <param name="context">The test's context.</param>
+    /// <param name="body">The test method's body.</param>
+    /// <param name="settings">The settings to measure with.</param>
+    /// <param name="text">The check's text in the failure, such as <c>[AllocationTest(0)]</c>.</param>
+    /// <param name="expected">The failure's <c>expected</c> line when the measurement has no count.</param>
+    /// <param name="check">Decides whether a measurement with a count passes.</param>
+    internal static async ValueTask CheckAsync(
+        TestContext context, Func<ValueTask> body, AllocationSettings settings, string text, string expected, Func<AllocationMeasurement, AllocationVerdict> check)
+    {
+        if (await MeasureAsync(context, body, settings) is not { } measurement)
+        {
+            return;
+        }
+
+        var test = context.Test;
+        CheckReports.Listener?.CheckRan(test.FilePath, test.Line);
+        if (!measurement.IsMeasured)
+        {
+            throw measurement.Failure(test, text, expected, null);
+        }
+
+        if (check(measurement) is { Passed: false } verdict)
+        {
+            throw measurement.Failure(test, text, verdict.Expected!, verdict);
+        }
+    }
+
+    /// <summary>
     /// Measures <paramref name="body"/> through <see cref="AllocationRun.MeasureAsync"/>, which counts every thread its
     /// flow runs on. It collects garbage and waits for finalizers, and warms up: it calls the body
     /// <see cref="AllocationSettings.WarmUp"/> times, or runs batches until two in a row measure the same bytes when
-    /// <see cref="AllocationSettings.UntilStable"/> is true. Then it measures <see cref="VerifySyntax.AllocatedRuns"/>
-    /// runs of <see cref="AllocationSettings.Operations"/> calls each. It discards a run in which the gen2 collection
+    /// <see cref="AllocationSettings.UntilStable"/> is true. Then it measures <see cref="AllocationSettings.Runs"/>
+    /// runs of <see cref="AllocationSettings.Operations"/> calls each, and one more right after <c>GC.Collect(0)</c>
+    /// when <see cref="AllocationSettings.MeasureAfterGen0"/> is true. It discards a run in which the gen2 collection
     /// count changed and tries it again, up to <see cref="AllocationTestAttribute.Tries"/> tries a run. A gen0 or gen1
     /// collection does not discard a run. Returns null when a call of the body recorded a failed check in the
     /// test's scope, because each further call would record it again.
     /// </summary>
-    public static async ValueTask<AllocationMeasurement?> MeasureAsync(TestContext context, Func<ValueTask> body, AllocationSettings settings)
+    internal static async ValueTask<AllocationMeasurement?> MeasureAsync(TestContext context, Func<ValueTask> body, AllocationSettings settings)
     {
-        var measurement = new AllocationMeasurement(settings);
+        var measurement = new AllocationMeasurement(settings, IsOptimized(context.Test.TestClass.Assembly));
         var failures = VerifyScope.Current?.Failures.Count ?? 0;
         Func<Task> call = settings.Operations == 1
             ? () => body().AsTask()
@@ -152,39 +199,32 @@ internal sealed class AllocationMeasurement
             }
         }
 
-        for (var run = 0; run < VerifySyntax.AllocatedRuns; run++)
+        for (var run = 0; run < settings.Runs; run++)
         {
-            var kept = false;
-            for (var attempt = 0; attempt < AllocationTestAttribute.Tries && !kept; attempt++)
+            var (failed, bytes) = await measurement.TryRunAsync(context, call, afterGen0: false, Failed);
+            if (failed)
             {
-                ThrowIfCancelled(context);
-                var (bytes, gen0, gen1, gen2) = await measurement.RunAsync(call);
-                measurement.Tries++;
-                measurement.Gen0 += gen0;
-                measurement.Gen1 += gen1;
-                measurement.Gen2 += gen2;
-                if (Failed())
-                {
-                    return null;
-                }
-
-                if (gen2 != 0)
-                {
-                    // A gen2 collection queues the callbacks that trim ArrayPool<T>.Shared, so let them finish first.
-                    measurement.Discarded++;
-                    GC.WaitForPendingFinalizers();
-                    continue;
-                }
-
-                measurement._runs.Add(bytes);
-                measurement.Least = Math.Min(measurement.Least, bytes);
-                kept = true;
+                return null;
             }
 
-            if (!kept)
+            if (bytes is not { } kept)
             {
-                break;
+                return measurement;
             }
+
+            measurement._runs.Add(kept);
+            measurement.Least = Math.Min(measurement.Least, kept);
+        }
+
+        if (settings.MeasureAfterGen0)
+        {
+            var (failed, bytes) = await measurement.TryRunAsync(context, call, afterGen0: true, Failed);
+            if (failed)
+            {
+                return null;
+            }
+
+            measurement.AfterGen0 = bytes;
         }
 
         return measurement;
@@ -193,28 +233,32 @@ internal sealed class AllocationMeasurement
     }
 
     /// <summary>
-    /// The failure of <paramref name="check"/> on <paramref name="test"/>, which expected <paramref name="expected"/>.
-    /// Its detail gives each run, the tries, the collections, the warm-up, the operations and how the test assembly
-    /// was compiled.
+    /// The failure of <paramref name="check"/> on <paramref name="test"/>. Its detail gives the reason of
+    /// <paramref name="verdict"/>, or why the measurement has no count when it is null, then each run, the tries, the
+    /// collections, the warm-up, the operations and how the test assembly was compiled.
     /// </summary>
-    public VerifyException Failure(TestDescriptor test, string check, long expected)
+    internal VerifyException Failure(TestDescriptor test, string check, string expected, AllocationVerdict? verdict)
     {
         var detail = new List<string>();
         string actual;
-        if (IsMeasured)
+        if (verdict is not null)
         {
-            actual = Bytes(Least);
-            detail.Add(Least > expected
-                ? Number(Least - expected) + " more than expected"
-                : Number(expected - Least) + " less than expected");
+            actual = Bytes(verdict.Actual ?? Least);
+            detail.Add(verdict.Reason!);
         }
         else
         {
             actual = "no count";
-            detail.Add($"each of the {AllocationTestAttribute.Tries} tries of run {_runs.Count + 1} saw a gen2 collection, so the runner gives no count");
+            var run = _runs.Count < Settings.Runs ? "run " + (_runs.Count + 1) : "the run after a gen0 collection";
+            detail.Add($"each of the {AllocationTestAttribute.Tries} tries of {run} saw a gen2 collection, so the runner gives no count");
         }
 
         detail.Add("runs: " + (_runs.Count == 0 ? "none" : string.Join(", ", _runs.ConvertAll(Number)) + " bytes"));
+        if (Settings.MeasureAfterGen0)
+        {
+            detail.Add("after a gen0 collection: " + (AfterGen0 is { } afterGen0 ? Bytes(afterGen0) : "no count"));
+        }
+
         detail.Add($"tries: {Tries}, {Discarded} discarded because a gen2 collection ran, at most {AllocationTestAttribute.Tries} a run");
         detail.Add($"collections during the tries: gen0 {Gen0}, gen1 {Gen1}, gen2 {Gen2}");
         if (Settings.UntilStable)
@@ -234,7 +278,7 @@ internal sealed class AllocationMeasurement
             ? "Operations: 1 call a run"
             : $"Operations: {Number(Settings.Operations)} calls a run, so each run is its bytes divided by {Number(Settings.Operations)} and rounded to even");
         detail.Add("build: " + Build(test.TestClass.Assembly));
-        return VerifyFailure.Labelled(check, test.FilePath, test.Line, actual, Bytes(expected), detail);
+        return VerifyFailure.Labelled(check, test.FilePath, test.Line, actual, expected, detail);
     }
 
     /// <summary>Whether the JIT optimized <paramref name="assembly"/>, from its <see cref="DebuggableAttribute"/>.</summary>
@@ -246,9 +290,54 @@ internal sealed class AllocationMeasurement
         }
 
         var name = assembly.GetName().Name;
-        return assembly.GetCustomAttribute<DebuggableAttribute>() is { IsJITOptimizerDisabled: true }
-            ? $"{name} was built with the JIT optimizer disabled, so the body ran without optimization"
-            : $"{name} was built with the JIT optimizer enabled";
+        return IsOptimized(assembly)
+            ? $"{name} was built with the JIT optimizer enabled"
+            : $"{name} was built with the JIT optimizer disabled, so the body ran without optimization";
+    }
+
+    /// <summary><paramref name="bytes"/> as a failure writes them, such as <c>1024 bytes</c>.</summary>
+    internal static string Bytes(long bytes) => Number(bytes) + (bytes == 1 ? " byte" : " bytes");
+
+    private static bool IsOptimized(Assembly assembly) =>
+        NativeAot.Skip || assembly.GetCustomAttribute<DebuggableAttribute>() is not { IsJITOptimizerDisabled: true };
+
+    /// <summary>
+    /// Measures one run of <paramref name="call"/>, right after <c>GC.Collect(0)</c> when <paramref name="afterGen0"/>
+    /// is true, and tries again after a gen2 collection, up to <see cref="AllocationTestAttribute.Tries"/> tries.
+    /// Returns its bytes for one operation, or null when each try saw a gen2 collection. Failed is true when a call
+    /// recorded a failed check.
+    /// </summary>
+    private async ValueTask<(bool Failed, long? Bytes)> TryRunAsync(TestContext context, Func<Task> call, bool afterGen0, Func<bool> failed)
+    {
+        for (var attempt = 0; attempt < AllocationTestAttribute.Tries; attempt++)
+        {
+            ThrowIfCancelled(context);
+            if (afterGen0)
+            {
+                GC.Collect(0);
+            }
+
+            var (bytes, gen0, gen1, gen2) = await RunAsync(call);
+            Tries++;
+            Gen0 += gen0;
+            Gen1 += gen1;
+            Gen2 += gen2;
+            if (failed())
+            {
+                return (true, null);
+            }
+
+            if (gen2 == 0)
+            {
+                return (false, bytes);
+            }
+
+            // A gen2 collection queues the callbacks that trim ArrayPool<T>.Shared, so let them finish first.
+            Discarded++;
+            GC.WaitForPendingFinalizers();
+        }
+
+        return (false, null);
     }
 
     /// <summary>
@@ -306,8 +395,6 @@ internal sealed class AllocationMeasurement
     private static string Counted(int count, string one, string many) => Number(count) + " " + (count == 1 ? one : many);
 
     private static void ThrowIfCancelled(TestContext context) => context.CancellationToken.ThrowIfCancellationRequested();
-
-    private static string Bytes(long bytes) => Number(bytes) + (bytes == 1 ? " byte" : " bytes");
 
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
 }

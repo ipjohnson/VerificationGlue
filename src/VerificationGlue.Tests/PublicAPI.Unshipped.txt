@@ -142,6 +142,58 @@ VerificationGlue.Tests.AllocationTestAttribute.UntilStable.get -> bool
 VerificationGlue.Tests.AllocationTestAttribute.UntilStable.set -> void
 VerificationGlue.Tests.AllocationTestAttribute.WarmUp.get -> int
 VerificationGlue.Tests.AllocationTestAttribute.WarmUp.set -> void
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.AllocationTestAttribute(params string![]! args) -> void
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Args.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Operations.get -> int
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Operations.set -> void
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.UntilStable.get -> bool
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.UntilStable.set -> void
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.WarmUp.get -> int
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.WarmUp.set -> void
+VerificationGlue.Tests.AllocationMeasurement
+VerificationGlue.Tests.AllocationMeasurement.AfterGen0.get -> long?
+VerificationGlue.Tests.AllocationMeasurement.Batches.get -> System.Collections.Generic.IReadOnlyList<long?>!
+VerificationGlue.Tests.AllocationMeasurement.Discarded.get -> int
+VerificationGlue.Tests.AllocationMeasurement.Gen0.get -> int
+VerificationGlue.Tests.AllocationMeasurement.Gen1.get -> int
+VerificationGlue.Tests.AllocationMeasurement.Gen2.get -> int
+VerificationGlue.Tests.AllocationMeasurement.IsMeasured.get -> bool
+VerificationGlue.Tests.AllocationMeasurement.Least.get -> long
+VerificationGlue.Tests.AllocationMeasurement.Optimized.get -> bool
+VerificationGlue.Tests.AllocationMeasurement.Runs.get -> System.Collections.Generic.IReadOnlyList<long>!
+VerificationGlue.Tests.AllocationMeasurement.Settings.get -> VerificationGlue.Tests.AllocationSettings!
+VerificationGlue.Tests.AllocationMeasurement.Settled.get -> bool
+VerificationGlue.Tests.AllocationMeasurement.Tries.get -> int
+VerificationGlue.Tests.AllocationSettings
+VerificationGlue.Tests.AllocationSettings.<Clone>$() -> VerificationGlue.Tests.AllocationSettings!
+VerificationGlue.Tests.AllocationSettings.AllocationSettings() -> void
+VerificationGlue.Tests.AllocationSettings.Equals(VerificationGlue.Tests.AllocationSettings? other) -> bool
+VerificationGlue.Tests.AllocationSettings.MeasureAfterGen0.get -> bool
+VerificationGlue.Tests.AllocationSettings.MeasureAfterGen0.init -> void
+VerificationGlue.Tests.AllocationSettings.Operations.get -> int
+VerificationGlue.Tests.AllocationSettings.Operations.init -> void
+VerificationGlue.Tests.AllocationSettings.Runs.get -> int
+VerificationGlue.Tests.AllocationSettings.Runs.init -> void
+VerificationGlue.Tests.AllocationSettings.UntilStable.get -> bool
+VerificationGlue.Tests.AllocationSettings.UntilStable.init -> void
+VerificationGlue.Tests.AllocationSettings.WarmUp.get -> int
+VerificationGlue.Tests.AllocationSettings.WarmUp.init -> void
+override VerificationGlue.Tests.AllocationSettings.Equals(object? obj) -> bool
+override VerificationGlue.Tests.AllocationSettings.GetHashCode() -> int
+override VerificationGlue.Tests.AllocationSettings.ToString() -> string!
+static VerificationGlue.Tests.AllocationSettings.operator !=(VerificationGlue.Tests.AllocationSettings? left, VerificationGlue.Tests.AllocationSettings? right) -> bool
+static VerificationGlue.Tests.AllocationSettings.operator ==(VerificationGlue.Tests.AllocationSettings? left, VerificationGlue.Tests.AllocationSettings? right) -> bool
+VerificationGlue.Tests.AllocationVerdict
+VerificationGlue.Tests.AllocationVerdict.Actual.get -> long?
+VerificationGlue.Tests.AllocationVerdict.Expected.get -> string?
+VerificationGlue.Tests.AllocationVerdict.Passed.get -> bool
+VerificationGlue.Tests.AllocationVerdict.Reason.get -> string?
+static VerificationGlue.Tests.AllocationVerdict.Fail(string! expected, string! reason, long? actual = null) -> VerificationGlue.Tests.AllocationVerdict!
+static VerificationGlue.Tests.AllocationVerdict.Pass.get -> VerificationGlue.Tests.AllocationVerdict!
+VerificationGlue.Tests.IAllocationPolicy
+VerificationGlue.Tests.IAllocationPolicy.Check(System.Collections.Generic.IReadOnlyList<string!>! args, VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.AllocationMeasurement! measurement) -> VerificationGlue.Tests.AllocationVerdict!
+VerificationGlue.Tests.IAllocationPolicy.Configure(System.Collections.Generic.IReadOnlyList<string!>! args, VerificationGlue.Tests.TestContext! context, VerificationGlue.Tests.AllocationSettings! settings) -> VerificationGlue.Tests.AllocationSettings!
 VerificationGlue.Tests.CategoryAttribute
 VerificationGlue.Tests.CategoryAttribute.CategoryAttribute(string! name) -> void
 VerificationGlue.Tests.CategoryAttribute.Name.get -> string!
