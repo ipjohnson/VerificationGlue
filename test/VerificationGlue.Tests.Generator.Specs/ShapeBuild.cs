@@ -45,6 +45,7 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
         new("samples/MigrateFromDependencyModulesXunit/After", ["ModulesShop", "DependencyModules.Testing"]),
         new("samples/MigrateFromMSTest/After", ["Checkout", "MSTest.TestFramework"]),
         new("samples/MigrateFromNUnit/After", ["Checkout", "nunit.framework"]),
+        new("samples/MigrateFromTUnit/After", ["Checkout", "TUnit.Assertions"]),
         new("samples/MigrateFromWebApplicationFactory/After", [AspNetCore, "ShopApi"], ProjectGenerators.AspNetCore),
         new("samples/MigrateFromXunit/After", ["Checkout"]),
         new("samples/ModulesConsumer", [DependencyInjection, "DependencyModules.Runtime"], ProjectGenerators.DependencyInjection | ProjectGenerators.DependencyModules),

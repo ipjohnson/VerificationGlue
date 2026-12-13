@@ -1,0 +1,1 @@
+- [Migrate from TUnit](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/migrate-from-tunit.md): move a TUnit project, attribute by attribute, with data sources, hooks, `[DependsOn]`, `Assert.That` and the code fix for VGT0023.
