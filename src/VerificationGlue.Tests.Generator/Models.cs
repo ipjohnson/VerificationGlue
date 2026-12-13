@@ -180,12 +180,15 @@ internal sealed record LeaseModel(string Type, int Count);
 internal sealed record TraitModel(string Name, string Value);
 
 /// <summary>
-/// The schedule group of a test, from the narrowest <c>[ScheduleGroup]</c> with its limit and whether it
-/// runs alone, the groups its class runs after, and its resource keys.
+/// The schedule group of a test, from the narrowest <c>[ScheduleGroup]</c> or <c>[NotInParallel]</c> with its limit and
+/// whether it runs alone, the groups its class runs after, and its resource keys.
 /// </summary>
 internal sealed record ScheduleModel(string Group, int MaxParallel, bool Exclusive, EquatableArray<string> RunAfter, EquatableArray<string> Resources)
 {
     public const string DefaultGroup = "default";
+
+    /// <summary>The group of a <c>[NotInParallel]</c> without keys, as <c>NotInParallelAttribute.GroupName</c> names it.</summary>
+    public const string NotInParallelGroup = "not-in-parallel";
 }
 
 /// <summary>

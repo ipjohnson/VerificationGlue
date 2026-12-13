@@ -30,9 +30,17 @@ public sealed class InFlightMiddleware : ITestMiddleware
         ?? context.Attributes.Select(attribute => attribute.GetType().GetCustomAttribute<ScheduleGroupAttribute>()).LastOrDefault(group => group is not null)
         ?? context.TestClass.GetCustomAttribute<ScheduleGroupAttribute>();
 
+    /// <summary>
+    /// True when the narrowest group declaration in <see cref="TestContext.Attributes"/>, which ends with the method's,
+    /// is a <c>[NotInParallel]</c> without keys.
+    /// </summary>
+    private static bool NotInParallel(TestContext context) =>
+        context.Attributes.LastOrDefault(attribute => attribute is ScheduleGroupAttribute or NotInParallelAttribute { Keys.Count: 0 })
+            is NotInParallelAttribute;
+
     public async ValueTask InvokeAsync(TestContext context, Func<ValueTask> next)
     {
-        if (Group(context)?.Exclusive == true)
+        if (Group(context)?.Exclusive == true || NotInParallel(context))
         {
             await next();
             return;
@@ -170,6 +178,43 @@ public partial class AllocationGroupTests
     public Task Runs_in_the_default_group() => Timed.RunAsync("default", nameof(Runs_in_the_default_group));
 }
 
+/// <summary>Two tests with <c>[NotInParallel]</c>, which run one at a time with no test of another group beside them.</summary>
+public partial class NotInParallelTests
+{
+    [VerifyTest]
+    [NotInParallel]
+    public Task Not_in_parallel_first() => Alone.RunAsync("not-in-parallel", nameof(Not_in_parallel_first));
+
+    [VerifyTest]
+    [NotInParallel]
+    public Task Not_in_parallel_second() => Alone.RunAsync("not-in-parallel", nameof(Not_in_parallel_second));
+}
+
+/// <summary>
+/// Three tests with <c>[NotInParallel("db")]</c>, which never overlap, and a test without the key that passes only when
+/// it runs at the same time as one of them.
+/// </summary>
+public partial class SharedDatabaseTests
+{
+    private static readonly TaskCompletionSource s_keyed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private static readonly TaskCompletionSource s_unkeyed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    [VerifyTest]
+    [NotInParallel("db")]
+    public Task Uses_the_database_first() => Timed.RunAsync("db", nameof(Uses_the_database_first));
+
+    [VerifyTest]
+    [NotInParallel("db")]
+    public Task Uses_the_database_second() => Timed.RunAsync("db", nameof(Uses_the_database_second));
+
+    [VerifyTest]
+    [NotInParallel("db")]
+    public Task Meets_a_test_without_the_key() => PartnerTests.MeetAsync(s_keyed, s_unkeyed);
+
+    [VerifyTest]
+    public Task Meets_a_test_with_the_key() => PartnerTests.MeetAsync(s_unkeyed, s_keyed);
+}
+
 [Resource("payments")]
 public partial class RefundTests
 {
@@ -199,7 +244,7 @@ public partial class PartnerTests
     [VerifyTest]
     public Task Meets_its_partner_second() => MeetAsync(s_second, s_first);
 
-    private static async Task MeetAsync(TaskCompletionSource mine, TaskCompletionSource partner)
+    internal static async Task MeetAsync(TaskCompletionSource mine, TaskCompletionSource partner)
     {
         mine.SetResult();
         if (Environment.ProcessorCount == 1)
