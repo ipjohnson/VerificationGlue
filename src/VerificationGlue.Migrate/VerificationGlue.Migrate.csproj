@@ -12,8 +12,8 @@
     <!-- No lib folder means no PDB for a .snupkg. -->
     <IncludeSymbols>false</IncludeSymbols>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Description>Analyzers and code fixes that rewrite Shouldly and xunit Assert calls as VerificationGlue checks, and xunit test attributes as VerificationGlue.Tests attributes. Add it for the move, run the fixes and remove it.</Description>
-    <PackageTags>testing migration shouldly xunit analyzers code-fix</PackageTags>
+    <Description>Analyzers and code fixes that rewrite Shouldly and xunit Assert calls as VerificationGlue checks, and xunit and NUnit test attributes as VerificationGlue.Tests attributes. Add it for the move, run the fixes and remove it.</Description>
+    <PackageTags>testing migration shouldly xunit nunit analyzers code-fix</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../VerificationGlue.Migrate.Analyzers/VerificationGlue.Migrate.Analyzers.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" PackAsAnalyzer="true" />

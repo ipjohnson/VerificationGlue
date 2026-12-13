@@ -28,8 +28,17 @@ internal interface IAttributeMap
     bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass);
 
     /// <summary>
-    /// The attributes that replace each of the method's <paramref name="attributes"/>, in the same order, or null
-    /// when one of them is an attribute the map cannot rewrite. An attribute of another library replaces itself.
+    /// The attributes that replace each of the <paramref name="attributes"/> of <paramref name="method"/>, in the same
+    /// order, or null when one of them is an attribute the map cannot rewrite. The attributes are those of the method
+    /// and then those of its parameters. A parameter attribute has exactly one replacement. An attribute of another
+    /// library replaces itself.
     /// </summary>
-    IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token);
+    IReadOnlyList<IReadOnlyList<AttributeSyntax>>? Rewrite(
+        MethodDeclarationSyntax method, IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token);
+
+    /// <summary>
+    /// The attributes that replace each attribute of the type that declares a method the map rewrites, in the same
+    /// order, or null when the type has an attribute that leaves its methods without a fix.
+    /// </summary>
+    IReadOnlyList<IReadOnlyList<AttributeSyntax>>? RewriteType(IReadOnlyList<AttributeSyntax> attributes, SemanticModel model, CancellationToken token);
 }

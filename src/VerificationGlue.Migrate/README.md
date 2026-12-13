@@ -45,6 +45,19 @@ The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Fact]` as `[Ve
 
 [Migrate from xunit](../../docs/guide/migrate-from-xunit.md#move-with-verificationgluemigrate) shows each command and each rewrite.
 
+## Move from NUnit
+
+Add `VerificationGlue.Tests` and remove the NUnit runner, `NUnit3TestAdapter`. Keep the `NUnit` package while you convert, so the NUnit attributes and `Assert` still build. It does not depend on Microsoft.Testing.Platform. Then run:
+
+```shell
+dotnet add package VerificationGlue.Migrate
+dotnet format analyzers --diagnostics VGT0023 --severity info
+```
+
+The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Test]` as `[VerifyTest]` and `[TestCase]` as `[Row]`, and removes `[TestFixture]`. A test with an attribute it cannot rewrite, such as `[TestCaseSource]`, or a class with a `[SetUp]` method, keeps its attributes and its warning. Write those tests by hand, then remove `VerificationGlue.Migrate`. Keep `NUnit` while the tests call its `Assert`.
+
+[VGT0023](../../docs/diagnostics/VGT0023.md#nunit) lists each rewrite and each attribute the fix leaves.
+
 ## Diagnostics
 
 | ID | What it reports |

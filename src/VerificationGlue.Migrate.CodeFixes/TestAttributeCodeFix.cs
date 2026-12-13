@@ -15,9 +15,12 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// <summary>
 /// Fixes VGT0023 by writing the test attributes of another framework as VerificationGlue.Tests attributes, such as
 /// xunit's <c>[Fact]</c> as <c>[VerifyTest]</c>. The <see cref="IAttributeMap"/> of the diagnostic's <c>Framework</c>
-/// property writes each attribute. A method with an attribute the map cannot rewrite gets no fix. The fix adds
-/// <c>using VerificationGlue.Tests;</c> when the file needs it, and removes the using directive of the framework's
-/// namespace when nothing else in the file binds to it.
+/// property writes the attributes of the method, of its parameters and of the type that declares it. A method with an
+/// attribute the map cannot rewrite gets no fix. The fix adds <c>using VerificationGlue.Tests;</c> when the file needs
+/// it, and removes the using directive of the framework's namespace when nothing else in the file binds to it. While
+/// the namespace stays imported, a written attribute whose name the namespace also has, such as NUnit's
+/// <c>[Explicit]</c>, is written as <c>[VerificationGlue.Tests.Explicit]</c> so that it does not bind to both. When the
+/// fix adds the using directive of VerificationGlue.Tests, the other uses of such a name are written in full as well.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TestAttributeCodeFix))]
 [Shared]
@@ -32,6 +35,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
     private static readonly ImmutableDictionary<string, IAttributeMap> Maps = new IAttributeMap[]
     {
         new XunitAttributeMap(),
+        new NUnitAttributeMap(),
     }.ToImmutableDictionary(map => map.Framework);
 
     public override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create("VGT0023");
@@ -67,8 +71,7 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         };
     }
 
-    private static (MethodDeclarationSyntax Method, IAttributeMap Map, SyntaxList<AttributeListSyntax> Lists)? Fixable(
-        SyntaxNode root, SemanticModel model, Diagnostic diagnostic, CancellationToken token)
+    private static Fix? Fixable(SyntaxNode root, SemanticModel model, Diagnostic diagnostic, CancellationToken token)
     {
         if (!diagnostic.Properties.TryGetValue("Framework", out var framework) ||
             framework is null ||
@@ -78,31 +81,64 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
             return null;
         }
 
-        var attributes = method.AttributeLists.SelectMany(list => list.Attributes).ToList();
-        if (map.Rewrite(attributes, model, token) is not { } replacements)
+        var own = method.AttributeLists.SelectMany(list => list.Attributes).ToList();
+        var parameters = method.ParameterList.Parameters.SelectMany(parameter => parameter.AttributeLists.SelectMany(list => list.Attributes)).ToList();
+        if (map.Rewrite(method, [.. own, .. parameters], model, token) is not { } replacements ||
+            replacements.Skip(own.Count).Any(replacement => replacement.Count != 1))
         {
             return null;
         }
 
         var replacement = new Dictionary<AttributeSyntax, IReadOnlyList<AttributeSyntax>>();
-        for (var index = 0; index < attributes.Count; index++)
+        for (var index = 0; index < own.Count; index++)
         {
-            replacement[attributes[index]] = replacements[index];
+            replacement[own[index]] = replacements[index];
         }
 
-        return (method, map, Layout(method.AttributeLists, replacement));
+        var parameterList = method.ParameterList.ReplaceNodes(
+            parameters,
+            (original, _) => replacements[own.Count + parameters.IndexOf(original)][0]);
+
+        var type = method.Parent as TypeDeclarationSyntax;
+        var typeAttributes = type?.AttributeLists.SelectMany(list => list.Attributes).ToList() ?? [];
+        SyntaxList<AttributeListSyntax>? typeLists = null;
+        if (typeAttributes.Count > 0)
+        {
+            if (map.RewriteType(typeAttributes, model, token) is not { } typeReplacements)
+            {
+                return null;
+            }
+
+            if (typeReplacements.Select((written, index) => written.Count != 1 || written[0] != typeAttributes[index]).Any(changed => changed))
+            {
+                var typeReplacement = new Dictionary<AttributeSyntax, IReadOnlyList<AttributeSyntax>>();
+                for (var index = 0; index < typeAttributes.Count; index++)
+                {
+                    typeReplacement[typeAttributes[index]] = typeReplacements[index];
+                }
+
+                typeLists = Layout(type!.AttributeLists, typeReplacement);
+            }
+        }
+
+        return new Fix(method, map, Layout(method.AttributeLists, replacement), parameterList, typeLists is null ? null : type, typeLists ?? default);
     }
 
     private static async Task<Document> Rewrite(Document document, ImmutableArray<Diagnostic> diagnostics, CancellationToken token)
     {
         var root = (CompilationUnitSyntax)(await document.GetSyntaxRootAsync(token).ConfigureAwait(false))!;
         var model = (await document.GetSemanticModelAsync(token).ConfigureAwait(false))!;
-        var fixes = new Dictionary<MethodDeclarationSyntax, (IAttributeMap Map, SyntaxList<AttributeListSyntax> Lists)>();
+        var fixes = new Dictionary<MethodDeclarationSyntax, Fix>();
+        var types = new Dictionary<TypeDeclarationSyntax, SyntaxList<AttributeListSyntax>>();
         foreach (var diagnostic in diagnostics)
         {
             if (Fixable(root, model, diagnostic, token) is { } fix)
             {
-                fixes[fix.Method] = (fix.Map, fix.Lists);
+                fixes[fix.Method] = fix;
+                if (fix.Type is not null)
+                {
+                    types[fix.Type] = fix.TypeLists;
+                }
             }
         }
 
@@ -112,27 +148,108 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         }
 
         var addUsing = fixes.Keys.Any(method => !VerifyTestResolves(model, method.SpanStart));
-        var rewritten = new HashSet<AttributeSyntax>(fixes.Keys.SelectMany(method => method.AttributeLists.SelectMany(list => list.Attributes)));
-        var unused = fixes.Values
-            .Select(fix => fix.Map)
-            .Distinct()
-            .Where(map => !BindsToNamespace(root, model, map, rewritten, token))
-            .Select(map => map.Namespace)
-            .ToList();
+        var rewritten = new HashSet<AttributeSyntax>(fixes.Keys
+            .SelectMany(method => method.AttributeLists.Concat(method.ParameterList.Parameters.SelectMany(parameter => parameter.AttributeLists)))
+            .Concat(types.Keys.SelectMany(type => type.AttributeLists))
+            .SelectMany(list => list.Attributes));
+        var maps = fixes.Values.Select(fix => fix.Map).Distinct().ToList();
+        var unused = maps.Where(map => !BindsToNamespace(root, model, map, rewritten, token)).ToList();
+        var imported = maps.Where(map => !unused.Contains(map) || HasGlobalUsing(model.Compilation, map.Namespace)).ToList();
 
-        root = root.ReplaceNodes(fixes.Keys, (original, current) => current.WithAttributeLists(fixes[original].Lists));
+        var others = addUsing ? Shadowed(root, model, imported, rewritten, token) : new Dictionary<AttributeSyntax, AttributeSyntax>();
+
+        root = root.ReplaceNodes(
+            fixes.Keys.Cast<SyntaxNode>().Concat(types.Keys).Concat(others.Keys),
+            (original, current) => original switch
+            {
+                MethodDeclarationSyntax method => Apply(fixes[method], (MethodDeclarationSyntax)current, imported, model.Compilation),
+                TypeDeclarationSyntax type => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type]),
+                AttributeSyntax attribute => others[attribute],
+                _ => current,
+            });
         if (addUsing)
         {
             root = AddUsing(root);
         }
 
-        foreach (var name in unused)
+        foreach (var map in unused)
         {
-            root = RemoveUsings(root, name);
+            root = RemoveUsings(root, map.Namespace);
         }
 
         return document.WithSyntaxRoot(root);
     }
+
+    /// <summary>
+    /// The method with its written attributes. While the framework's namespace stays imported, an attribute whose
+    /// name is also an attribute of that namespace is written with <c>VerificationGlue.Tests.</c> before it.
+    /// </summary>
+    private static MethodDeclarationSyntax Apply(Fix fix, MethodDeclarationSyntax current, List<IAttributeMap> imported, Compilation compilation)
+    {
+        var method = current.WithAttributeLists(fix.Lists).WithParameterList(fix.Parameters);
+        if (!imported.Contains(fix.Map))
+        {
+            return method;
+        }
+
+        var attributes = method.AttributeLists.Concat(method.ParameterList.Parameters.SelectMany(parameter => parameter.AttributeLists)).SelectMany(list => list.Attributes);
+        return method.ReplaceNodes(attributes, (_, attribute) => Qualify(attribute, fix.Map, compilation));
+    }
+
+    private static AttributeSyntax Qualify(AttributeSyntax attribute, IAttributeMap map, Compilation compilation)
+    {
+        if (attribute.Name is not IdentifierNameSyntax { Identifier.ValueText: var name } ||
+            compilation.GetTypeByMetadataName(map.Namespace + "." + name + "Attribute") is null ||
+            compilation.GetTypeByMetadataName(TestsNamespace + "." + name + "Attribute") is null)
+        {
+            return attribute;
+        }
+
+        return attribute.WithName(SyntaxFactory.ParseName(TestsNamespace + "." + name).WithTriviaFrom(attribute.Name));
+    }
+
+    /// <summary>
+    /// The attributes outside the rewritten ones whose name would bind to both the framework and VerificationGlue.Tests
+    /// once the fix adds <c>using VerificationGlue.Tests;</c> and the framework's namespace stays imported, such as
+    /// NUnit's <c>[Retry]</c> on a test the map cannot rewrite. Each is written in full, with the namespace of
+    /// VerificationGlue.Tests when <see cref="IAttributeMap.HasSameNameInVerificationGlue"/> says that its attribute
+    /// replaces the framework's, and with the framework's otherwise.
+    /// </summary>
+    private static Dictionary<AttributeSyntax, AttributeSyntax> Shadowed(
+        SyntaxNode root, SemanticModel model, List<IAttributeMap> imported, HashSet<AttributeSyntax> rewritten, CancellationToken token)
+    {
+        var shadowed = new Dictionary<AttributeSyntax, AttributeSyntax>();
+        foreach (var attribute in root.DescendantNodes().OfType<AttributeSyntax>())
+        {
+            if (rewritten.Contains(attribute) ||
+                attribute.Name is not IdentifierNameSyntax name ||
+                AttributeClass(attribute, model, token) is not { ContainingType: null } type ||
+                imported.FirstOrDefault(map => InNamespace(type, map.Namespace)) is not { } map ||
+                model.Compilation.GetTypeByMetadataName(TestsNamespace + "." + type.MetadataName) is null)
+            {
+                continue;
+            }
+
+            var space = map.HasSameNameInVerificationGlue(type) ? TestsNamespace : map.Namespace;
+            shadowed[attribute] = attribute.WithName(SyntaxFactory.ParseName(space + "." + name.Identifier.ValueText).WithTriviaFrom(name));
+        }
+
+        return shadowed;
+    }
+
+    /// <summary>The type with its written attribute lists. When none is left, the type keeps the leading trivia of the first.</summary>
+    private static TypeDeclarationSyntax WithAttributeLists(TypeDeclarationSyntax current, TypeDeclarationSyntax original, SyntaxList<AttributeListSyntax> lists)
+    {
+        var type = current.WithAttributeLists(lists);
+        return lists.Count == 0 ? type.WithLeadingTrivia(original.AttributeLists[0].GetLeadingTrivia()) : type;
+    }
+
+    private static bool HasGlobalUsing(Compilation compilation, string name) =>
+        compilation.SyntaxTrees.Any(tree => tree.GetCompilationUnitRoot().Usings.Any(directive =>
+            directive.GlobalKeyword.RawKind != 0 &&
+            directive.Alias is null &&
+            directive.StaticKeyword.RawKind == 0 &&
+            directive.Name?.ToString().Replace("global::", "") == name));
 
     /// <summary>
     /// Writes the method's attribute lists with each attribute replaced. An attribute alone in its list that becomes
@@ -320,5 +437,29 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         }
 
         return root.WithUsings(usings.Insert(index, directive));
+    }
+
+    /// <summary>
+    /// The written attribute lists of a method and its parameters, and of the type that declares it when they change.
+    /// </summary>
+    private sealed class Fix(
+        MethodDeclarationSyntax method,
+        IAttributeMap map,
+        SyntaxList<AttributeListSyntax> lists,
+        ParameterListSyntax parameters,
+        TypeDeclarationSyntax? type,
+        SyntaxList<AttributeListSyntax> typeLists)
+    {
+        public MethodDeclarationSyntax Method { get; } = method;
+
+        public IAttributeMap Map { get; } = map;
+
+        public SyntaxList<AttributeListSyntax> Lists { get; } = lists;
+
+        public ParameterListSyntax Parameters { get; } = parameters;
+
+        public TypeDeclarationSyntax? Type { get; } = type;
+
+        public SyntaxList<AttributeListSyntax> TypeLists { get; } = typeLists;
     }
 }

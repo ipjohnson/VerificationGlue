@@ -12,7 +12,7 @@ namespace VerificationGlue.Migrate.Specs;
 
 /// <summary>
 /// TestAttributeCodeFix writes the xunit attributes of a method that VGT0023 reports as VerificationGlue.Tests attributes.
-/// The xunit types are stubs with xunit's names and properties, in a file of their own.
+/// The xunit types are stubs with xunit's names and properties, in a file of their own. NUnitAttributeMapSpecs cover NUnit.
 /// </summary>
 public class TestAttributeCodeFixSpecs
 {
@@ -148,7 +148,6 @@ public class TestAttributeCodeFixSpecs
     [Row("[Theory]\n[InlineData(1, Traits = [\"Speed\", null])]")]
     [Row("[SlowFact]")]
     [Row("[Fact]\n[Fast]")]
-    [Row("[NUnit.Framework.Test]")]
     public async Task A_test_with_an_attribute_the_map_cannot_rewrite_gets_no_fix(string attributes, CancellationToken cancellationToken)
     {
         var source = Test(attributes);
@@ -288,6 +287,70 @@ public class TestAttributeCodeFixSpecs
     }
 
     [VerifyTest]
+    public async Task The_fix_writes_Trait_in_full_when_the_file_keeps_using_Xunit(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using Xunit;
+
+            public class OrderTests
+            {
+                [Fact]
+                [Trait("Speed", "Fast")]
+                public void Totals() => Assert.True(true);
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+            using Xunit;
+
+            public class OrderTests
+            {
+                [VerifyTest]
+                [VerificationGlue.Tests.Trait("Speed", "Fast")]
+                public void Totals() => Assert.True(true);
+            }
+            """,
+            fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+    }
+
+    [VerifyTest]
+    public async Task The_fix_writes_a_Trait_of_the_class_as_the_VerificationGlue_Trait_when_the_file_keeps_using_Xunit(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using Xunit;
+
+            [Trait("Area", "Pay")]
+            public class OrderTests
+            {
+                [Fact]
+                public void Totals() => Assert.True(true);
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using VerificationGlue.Tests;
+            using Xunit;
+
+            [VerificationGlue.Tests.Trait("Area", "Pay")]
+            public class OrderTests
+            {
+                [VerifyTest]
+                public void Totals() => Assert.True(true);
+            }
+            """,
+            fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+    }
+
+    [VerifyTest]
     public void The_fix_fixes_VGT0023_with_Fix_all()
     {
         var fix = new TestAttributeCodeFix();
@@ -323,7 +386,7 @@ public class TestAttributeCodeFixSpecs
 
 internal static class AttributeFix
 {
-    private const string Xunit = """
+    private const string Stubs = """
         #nullable enable
         namespace Xunit
         {
@@ -392,7 +455,128 @@ internal static class AttributeFix
 
         namespace NUnit.Framework
         {
-            public class TestAttribute : System.Attribute { }
+            using System;
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class TestAttribute : Attribute
+            {
+                public string? Author { get; set; }
+                public string? Description { get; set; }
+                public object? ExpectedResult { get; set; }
+                public Type? TestOf { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+            public class TestCaseAttribute : Attribute
+            {
+                public TestCaseAttribute(params object?[]? arguments) { }
+                public TestCaseAttribute(object? arg) { }
+                public TestCaseAttribute(object? arg1, object? arg2) { }
+                public TestCaseAttribute(object? arg1, object? arg2, object? arg3) { }
+                public string? Author { get; set; }
+                public string? Category { get; set; }
+                public string? Description { get; set; }
+                public string? ExcludePlatform { get; set; }
+                public object? ExpectedResult { get; set; }
+                public bool Explicit { get; set; }
+                public string? Ignore { get; set; }
+                public string? IgnoreReason { get; set; }
+                public string? IncludePlatform { get; set; }
+                public string? Reason { get; set; }
+                public string? TestName { get; set; }
+                public Type? TestOf { get; set; }
+                public Type[]? TypeArgs { get; set; }
+                public string? Until { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+            public class TestCaseSourceAttribute(string sourceName) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+            public class TestFixtureAttribute : Attribute
+            {
+                public TestFixtureAttribute() { }
+                public TestFixtureAttribute(params object?[]? arguments) { }
+                public string? Category { get; set; }
+                public string? Description { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public class IgnoreAttribute(string reason) : Attribute
+            {
+                public string? Until { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public class ExplicitAttribute : Attribute
+            {
+                public ExplicitAttribute() { }
+                public ExplicitAttribute(string reason) { }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+            public class CategoryAttribute(string name) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public class TimeoutAttribute(int timeout) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public class CancelAfterAttribute(int timeout) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class RepeatAttribute : Attribute
+            {
+                public RepeatAttribute(int count) { }
+                public RepeatAttribute(int count, bool stopOnFailure) { }
+                public bool StopOnFailure { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class RetryAttribute(int tryCount) : Attribute
+            {
+                public Type[]? RetryExceptions { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+            public class CultureAttribute(string cultures) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Parameter)]
+            public class ValuesAttribute : Attribute
+            {
+                public ValuesAttribute() { }
+                public ValuesAttribute(object? arg1) { }
+                public ValuesAttribute(object? arg1, object? arg2) { }
+                public ValuesAttribute(object? arg1, object? arg2, object? arg3) { }
+                public ValuesAttribute(params object?[]? args) { }
+            }
+
+            [AttributeUsage(AttributeTargets.Parameter)]
+            public class RangeAttribute(int from, int to) : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class SequentialAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Class)]
+            public class ParallelizableAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class SetUpAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class TearDownAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class OneTimeSetUpAttribute : Attribute { }
+
+            [AttributeUsage(AttributeTargets.Method)]
+            public class OneTimeTearDownAttribute : Attribute { }
+
+            public static class Assert
+            {
+                public static void That(bool condition) { }
+                public static void AreEqual(object? expected, object? actual) { }
+                public static void Ignore(string message) { }
+            }
         }
 
         namespace Shop
@@ -400,6 +584,8 @@ internal static class AttributeFix
             public sealed class SlowFactAttribute : Xunit.FactAttribute { }
 
             public sealed class FastAttribute : System.Attribute, Xunit.v3.ITraitAttribute { }
+
+            public sealed class SlowTestAttribute : NUnit.Framework.TestAttribute { }
         }
         """;
 
@@ -456,6 +642,13 @@ internal static class AttributeFix
         return await compilation.WithAnalyzers([new OtherFrameworkAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
     }
 
+    /// <summary>The diagnostics of VerificationGlue.Tests' TestAnalyzer for the document's project, such as VGT0002 for a row that does not match.</summary>
+    public static async Task<ImmutableArray<Diagnostic>> TestDiagnostics(Document document, CancellationToken cancellationToken)
+    {
+        var compilation = (await document.Project.GetCompilationAsync(cancellationToken))!;
+        return await compilation.WithAnalyzers([new TestAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+    }
+
     public static Document Document(string source, string? globalUsings = null)
     {
         var workspace = new AdhocWorkspace();
@@ -468,7 +661,7 @@ internal static class AttributeFix
             compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),
             parseOptions: MigrateHarness.ParseOptions,
             metadataReferences: References));
-        project = workspace.AddDocument(project.Id, "Xunit.cs", Microsoft.CodeAnalysis.Text.SourceText.From(Xunit)).Project;
+        project = workspace.AddDocument(project.Id, "Stubs.cs", Microsoft.CodeAnalysis.Text.SourceText.From(Stubs)).Project;
         if (globalUsings is not null)
         {
             project = workspace.AddDocument(project.Id, "GlobalUsings.cs", Microsoft.CodeAnalysis.Text.SourceText.From(globalUsings)).Project;
