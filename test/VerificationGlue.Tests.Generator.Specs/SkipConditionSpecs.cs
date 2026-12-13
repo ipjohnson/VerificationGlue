@@ -5,8 +5,8 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
-/// <c>[SkipWhen&lt;T&gt;]</c> and <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c>: each shape of <c>T</c> the generator accepts, the level
-/// the registration asks it at, the invoker it shares, and each reason a shape is VGT0013.
+/// <c>[SkipWhen&lt;T&gt;]</c>, <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c> and <c>[RunWhen&lt;T&gt;]</c>: each shape of <c>T</c> the generator
+/// accepts, the level the registration asks it at, the invoker it shares, and each reason a shape is VGT0013.
 /// </summary>
 public class SkipConditionSpecs
 {
@@ -94,6 +94,100 @@ public class SkipConditionSpecs
     }
 
     [VerifyTest]
+    [RowSource(nameof(Shapes))]
+    public async Task RunWhen_skips_each_shape_that_answers_false_with_a_sentence_that_says_when_it_runs(string shape, string condition, string reason)
+    {
+        var (failures, skipped) = await Registrations.LoadSkips(Source(condition, "[RunWhen<C>]", answer: false))[Uid]();
+        var (_, withReason) = await Registrations.LoadSkips(Source(condition, "[RunWhen<C>(\"C is needed.\")]", answer: false))[Uid]();
+        var (ranFailures, ran) = await Registrations.LoadSkips(Source(condition, "[RunWhen<C>]", answer: true))[Uid]();
+
+        Assert.Empty(failures);
+        Assert.Equal("Runs only when C is true.", skipped);
+        Assert.Equal("C is needed.", withReason);
+        Assert.Equal("The test body ran.", Assert.Single(ranFailures).Message);
+        Assert.Null(ran);
+        _ = (shape, reason);
+    }
+
+    [VerifyTest]
+    [Row("[RunWhen<Yes>] [SkipWhen<No>]", null)]
+    [Row("[RunWhen<Yes>] [RunWhen<No>]", "Runs only when No is true.")]
+    [Row("[RunWhen<Yes>] [SkipWhen<Yes>(\"Yes skips.\")]", "Yes skips.")]
+    [Row("[SkipWhen<Not<No>>(\"Not no.\")] [RunWhen<Yes>]", "Not no.")]
+    public async Task A_test_runs_only_when_each_RunWhen_holds_and_no_SkipWhen_does(string attributes, string? reason)
+    {
+        var (failures, skipped) = await Registrations.LoadSkips($$"""
+            using VerificationGlue.Tests;
+
+            public sealed class Yes { public static bool Skip => true; }
+            public sealed class No { public static bool Skip => false; }
+
+            [RunWhen<Yes>]
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                {{attributes}}
+                public void M() => throw new InvalidOperationException("The test body ran.");
+            }
+            """)[Uid]();
+
+        Assert.Equal(reason, skipped);
+        if (reason is null)
+        {
+            Assert.Equal("The test body ran.", Assert.Single(failures).Message);
+        }
+        else
+        {
+            Assert.Empty(failures);
+        }
+    }
+
+    [VerifyTest]
+    public async Task A_class_RunWhen_skips_each_test_of_the_class()
+    {
+        var tests = Registrations.LoadSkips("""
+            using VerificationGlue.Tests;
+
+            public sealed class No { public static bool Skip => false; }
+
+            [RunWhen<No>]
+            public partial class OrderTests
+            {
+                [VerifyTest] public void A() { }
+                [VerifyTest] [RunWhen<No>("Method reason.")] public void B() { }
+            }
+            """);
+
+        Assert.Equal("Runs only when No is true.", (await tests["OrderTests.A()"]()).SkipReason);
+        Assert.Equal("Runs only when No is true.", (await tests["OrderTests.B()"]()).SkipReason);
+    }
+
+    [VerifyTest]
+    public void RunWhen_shares_the_Unless_invoker_of_SkipWhen_Not_and_passes_its_sentence_as_the_reason()
+    {
+        var generated = Generated("""
+            using VerificationGlue.Tests;
+
+            public sealed class C { public static bool Skip => true; }
+
+            public partial class OrderTests
+            {
+                [VerifyTest] [RunWhen<C>] public void A() { }
+                [VerifyTest] [SkipWhen<Not<C>>] public void B() { }
+                [VerifyTest] [RunWhen<C>("The reason.")] public void D() { }
+            }
+            """);
+
+        var invoker = Assert.Single(generated, file => file.Key.StartsWith("SkipCondition_C_", StringComparison.Ordinal)).Value;
+        Assert.Contains(" Unless(", invoker);
+        Assert.DoesNotContain(" When(", invoker);
+        var registration = generated["OrderTests.Tests.g.cs"];
+        Assert.Contains(".Unless(context, \"Runs only when C is true.\")", registration);
+        Assert.Contains(".Unless(context, null)", registration);
+        Assert.Contains(".Unless(context, \"The reason.\")", registration);
+    }
+
+    [VerifyTest]
     public async Task The_attribute_reason_comes_first_and_Skip_always_skips()
     {
         var withReason = await Registrations.LoadSkips(Source("public sealed class C { public static bool Skip => true; public static string Description => \"described\"; }", "[SkipWhen<C>(\"The reason.\")]", true))[Uid]();
@@ -113,6 +207,8 @@ public class SkipConditionSpecs
     [Row("public sealed class C(ITestOutput output) { public bool Skip => output is not null; }", "[SkipWhen<C>]", "Context")]
     [Row("public sealed class C { public static bool Skip => true; public static string Description(TestContext context) => \"\"; }", "[SkipWhen<C>]", "Context")]
     [Row("public sealed class C { public static bool Skip => true; public static string Description(TestContext context) => \"\"; }", "[SkipWhen<Not<C>>]", "None")]
+    [Row("public sealed class C { public static bool Skip => true; public static string Description(TestContext context) => \"\"; }", "[RunWhen<C>]", "None")]
+    [Row("public sealed class C { public static bool Skip(CancellationToken token) => true; }", "[RunWhen<C>]", "Context")]
     [Row("public sealed class C : ISkipCondition;", "[SkipWhen<C>]", "Context")]
     [Row("public sealed class C : ISkipCondition { public static bool Skip => true; public static string Description => \"\"; bool ISkipCondition.Skip(TestContext c) => Skip; }", "[SkipWhen<C>]", "None")]
     public void The_registration_asks_a_condition_at_the_level_of_what_it_takes(string condition, string attribute, string level)
@@ -175,6 +271,8 @@ public class SkipConditionSpecs
     [Row("public partial class OrderTests { private sealed class Hidden { public static bool Skip => true; } }", "[SkipWhen<Hidden>]", "is not accessible to the generated code")]
     [Row("public sealed class C { public static bool Skip => true; }", "[SkipWhen<Not<Not<C>>>]", "is Not<Not<T>>, which asks T. Write [SkipWhen<T>] instead")]
     [Row("public sealed class C;", "[SkipWhen<Not<C>>]", "has no member named Skip or SkipAsync")]
+    [Row("public sealed class C;", "[RunWhen<C>]", "has no member named Skip or SkipAsync")]
+    [Row("public sealed class C { public static bool Skip => true; }", "[RunWhen<Not<C>>]", "is Not<T>, so [RunWhen<Not<T>>] runs only when T answers false. Write [SkipWhen<T>] instead")]
     public async Task A_condition_that_does_not_fit_the_shape_reports_VGT0013_at_the_attribute(string condition, string attribute, string reason, CancellationToken cancellationToken)
     {
         var source = Source(condition, attribute, true);
@@ -210,6 +308,17 @@ public class SkipConditionSpecs
     }
 
     [VerifyTest]
+    [Row("public sealed class C;", "[RunWhen<C>]", "The skip condition 'C' has no member named Skip or SkipAsync")]
+    [Row("public sealed class C { public static bool Skip => true; }", "[RunWhen<Not<C>>]", "The skip condition 'Not<C>' is Not<T>, so [RunWhen<Not<T>>] runs only when T answers false. Write [SkipWhen<T>] instead")]
+    public async Task VGT0013_on_RunWhen_names_the_condition_as_written(string condition, string attribute, string message, CancellationToken cancellationToken)
+    {
+        var compilation = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", Source(condition, attribute, true))]);
+        var diagnostics = await compilation.WithAnalyzers([new TestAnalyzer()]).GetAnalyzerDiagnosticsAsync(cancellationToken);
+
+        Assert.Equal(message, Assert.Single(diagnostics).GetMessage());
+    }
+
+    [VerifyTest]
     public void A_suppressed_VGT0013_fails_the_test_with_the_reason()
     {
         var input = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", Source("public sealed class C;", "[SkipWhen<C>]", true))]);
@@ -239,7 +348,7 @@ public class SkipConditionSpecs
     public async Task Skip_conditions_that_fit_report_nothing(CancellationToken cancellationToken)
     {
         var shapes = Shapes().Select((row, i) => Regex.Replace(Regex.Replace(row.Condition.Replace("ANSWER", "true", StringComparison.Ordinal), @"\bC\b", "C" + i), @"\bBase\b", "Base" + i));
-        var attributes = Shapes().Select((_, i) => $"[SkipWhen<C{i}>] [SkipWhen<Not<C{i}>>]");
+        var attributes = Shapes().Select((_, i) => $"[SkipWhen<C{i}>] [SkipWhen<Not<C{i}>>] [RunWhen<C{i}>]");
         var source = $$"""
             using VerificationGlue.Tests;
 
@@ -250,7 +359,7 @@ public class SkipConditionSpecs
             {
                 [VerifyTest]
                 {{string.Join(" ", attributes)}}
-                [SkipWhen<OnWindows>] [SkipWhen<Not<OnLinux>>] [SkipWhen<OnMacOS>] [SkipWhen<NativeAot>]
+                [SkipWhen<OnWindows>] [SkipWhen<Not<OnLinux>>] [RunWhen<OnLinux>] [SkipWhen<OnMacOS>] [SkipWhen<NativeAot>]
                 public void M() { }
             }
             """;

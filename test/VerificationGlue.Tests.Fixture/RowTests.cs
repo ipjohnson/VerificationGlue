@@ -16,13 +16,13 @@ public partial class RowTests
     }
 }
 
-/// <summary>Rows with their own display name, skip reason and traits. Each row that runs logs "{method}({values}) ran".</summary>
+/// <summary>Rows with their own display name, skip reason, traits and categories. Each row that runs logs "{method}({values}) ran".</summary>
 public partial class RowMetadataTests
 {
     [VerifyTest]
     [Row(2, 10, DisplayName = "a small order", Traits = new[] { "Size=Small" })]
     [Row(0, 10, Skip = "zero quantity is not decided yet")]
-    [Row(5, 10, Traits = new[] { "Size=Large" })]
+    [Row(5, 10, Traits = new[] { "Size=Large" }, Categories = ["Bulk"])]
     public void Prices(int quantity, int price)
     {
         Log.Write($"Prices({quantity}, {price}) ran");

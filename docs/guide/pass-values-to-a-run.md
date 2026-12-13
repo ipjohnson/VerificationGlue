@@ -85,14 +85,14 @@ public sealed class InEurope() : RunParameterCondition("region", "eu");
 public partial class VatTests
 {
     [VerifyTest]
-    [SkipWhen<Not<InEurope>>("VAT applies only in the eu region.")]
+    [RunWhen<InEurope>("VAT applies only in the eu region.")]
     public void Adds_vat() => Prices.WithVat(100m).Should().Be(120m);
 }
 ```
 <sup><a href='/samples/TestsRunParameters/RegionTests.cs#L39-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-run-parameters-condition' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Adds_vat` runs with `--test-parameter region=eu`. Without it, or with another region, the test is skipped with `VAT applies only in the eu region.` A condition without a reason of its own reports `Skipped because the run parameter region is 'eu'.` [Skip a test](skip-a-test.md) shows every other form of `[SkipWhen<T>]`, and `Skip.When<InEurope>()` works in a test body.
+`Adds_vat` runs with `--test-parameter region=eu`. Without it, or with another region, the test is skipped with `VAT applies only in the eu region.` Without a reason, `[RunWhen<InEurope>]` reports `Runs only when InEurope is true.`, and `[SkipWhen<InEurope>]` reports the condition's description, `Skipped because the run parameter region is 'eu'.` [Skip a test](skip-a-test.md) shows every other form of `[RunWhen<T>]` and `[SkipWhen<T>]`, and `Skip.When<InEurope>()` works in a test body.
 
 ## Read the values outside a test
 

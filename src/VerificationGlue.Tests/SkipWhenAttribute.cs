@@ -9,7 +9,7 @@ namespace VerificationGlue.Tests;
 /// generator finds the member of <typeparamref name="T"/> named <c>Skip</c> or <c>SkipAsync</c>, and
 /// optionally <c>Description</c> or <c>DescriptionAsync</c>, and calls it without reflection. Each may be
 /// a method or a property, static or instance. A type that does not fit is build error VGT0013.
-/// <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c> skips when <typeparamref name="T"/> answers false.
+/// <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c> and <see cref="RunWhenAttribute{T}"/> skip when <typeparamref name="T"/> answers false.
 /// </summary>
 /// <typeparam name="T">The condition type.</typeparam>
 /// <param name="reason">
@@ -23,6 +23,20 @@ public class SkipWhenAttribute<T>(string? reason = null) : Attribute
     public string? Reason { get; } = reason;
 }
 
+/// <summary>
+/// Runs the test, or every test of the class, only when the condition <typeparamref name="T"/> answers true, and
+/// skips it otherwise. It is <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c>, so <typeparamref name="T"/> takes the shapes that
+/// <see cref="SkipWhenAttribute{T}"/> accepts. A test with several <c>[RunWhen]</c> and <c>[SkipWhen]</c> attributes
+/// runs only when each <c>[RunWhen]</c> holds and no <c>[SkipWhen]</c> does.
+/// </summary>
+/// <typeparam name="T">The condition type.</typeparam>
+/// <param name="reason">
+/// Why the test is skipped when <typeparamref name="T"/> answers false. Without it the result shows a sentence such
+/// as <c>Runs only when OnLinux is true.</c>
+/// </param>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+public sealed class RunWhenAttribute<T>(string? reason = null) : SkipWhenAttribute<Not<T>>(reason);
+
 /// <summary>Always skips the test, or every test of the class, with <see cref="Reason"/>. The runner creates no scope for it.</summary>
 /// <param name="reason">Why the test is skipped. The test result shows it.</param>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
@@ -35,7 +49,8 @@ public sealed class SkipAttribute(string reason) : Attribute
 /// <summary>
 /// The negation of the condition <typeparamref name="T"/> in <c>[SkipWhen&lt;Not&lt;T&gt;&gt;]</c>, which
 /// skips when <typeparamref name="T"/> answers false. It has no members, because the generator calls
-/// <typeparamref name="T"/> and negates the answer. In a test body, call <see cref="Skip.Unless{T}"/>.
+/// <typeparamref name="T"/> and negates the answer. <see cref="RunWhenAttribute{T}"/> is the short form. In a
+/// test body, call <see cref="Skip.Unless{T}"/>.
 /// </summary>
 /// <typeparam name="T">The condition to negate.</typeparam>
 public sealed class Not<T>;
