@@ -1,0 +1,1 @@
+- [The design](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/design/benchmarks.md): `[BenchmarkTest<T>]`, the parameters, the job and the skips.

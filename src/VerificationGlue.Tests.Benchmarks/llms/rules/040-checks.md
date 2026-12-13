@@ -1,0 +1,1 @@
+- Check allocations with `parse.Allocated.Should().Be(0)`, in bytes for each operation, and collections with `parse.Gen0.Should().Be(0)`, for each 1,000 operations. These do not depend on the machine. `Mean`, `Median`, `StdDev` and `Error` are nanoseconds and depend on the machine.

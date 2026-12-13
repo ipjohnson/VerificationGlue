@@ -1,0 +1,1 @@
+- A `BenchmarkResult` parameter binds to the `[Benchmark]` method of its name, ignoring case: `parse` binds to `Parse`. A name that matches no method of the run fails the test with the list of the methods that ran. A `BenchmarkRun` parameter binds to the whole run.

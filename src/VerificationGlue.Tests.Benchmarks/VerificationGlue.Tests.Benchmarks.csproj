@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net8.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <!-- BenchmarkDotNet's in-process emit toolchain needs Reflection.Emit, so benchmark tests run on the JIT. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>Runs a BenchmarkDotNet class once from a VerificationGlue.Tests test marked [BenchmarkTest&lt;T&gt;] and gives the test each method's results as parameters, such as the bytes it allocated for each operation.</Description>
+    <PackageTags>testing benchmark benchmarkdotnet performance allocations</PackageTags>
+    <!-- Microsoft.Testing.Platform comes in through VerificationGlue.Tests. This library is not a test application. -->
+    <IsTestingPlatformApplication>false</IsTestingPlatformApplication>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../VerificationGlue.Tests/VerificationGlue.Tests.csproj" PrivateAssets="none" />
+    <!-- A test project writes its benchmark classes with BenchmarkDotNet's attributes, so the reference flows to it. -->
+    <PackageReference Include="BenchmarkDotNet" PrivateAssets="none" />
+    <None Include="$(LlmsTxtFile)" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Runs test/VerificationGlue.Tests.Benchmarks.Fixture as a process, built in Release and in Debug, and reads its
+    TRX reports, because some of the fixture's tests fail on purpose and every one skips in Debug.
+  -->
+  <ItemGroup>
+    <AssemblyMetadata Include="VerificationGlue.TargetFramework" Value="$(TargetFramework)" />
+    <Compile Include="../VerificationGlue.Tests.Specs/Record.cs" Link="Record.cs" />
+  </ItemGroup>
+</Project>

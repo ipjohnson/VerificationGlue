@@ -1,0 +1,1 @@
+- Reference `VerificationGlue.Tests` and `VerificationGlue.Tests.Benchmarks` at one version. Write the benchmark class with BenchmarkDotNet's `[Benchmark]`, `[Params]` and `[Arguments]`, which come with the package.

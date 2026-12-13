@@ -1,6 +1,6 @@
 # VerificationGlue.Tests.Benchmarks: run a BenchmarkDotNet benchmark in a test
 
-Status: design, 2026-12-13. Nothing on this page is built. Parent: [tests.md](tests.md). Companion: [fluent-checks.md](fluent-checks.md), whose failure format the checks use. Evidence: `spikes/benchmarks`, whose results are in [The spike](#the-spike).
+Status: design, 2026-12-13. The package core of [Rollout](#rollout) step 1 is built in `src/VerificationGlue.Tests.Benchmarks`, with its specs in `test/VerificationGlue.Tests.Benchmarks.Specs`. Its guide page, its sample and steps 2 to 4 are not built. Parent: [tests.md](tests.md). Companion: [fluent-checks.md](fluent-checks.md), whose failure format the checks use. Evidence: `spikes/benchmarks`, whose results are in [The spike](#the-spike).
 
 A test marked `[BenchmarkTest<T>]` runs the BenchmarkDotNet class `T` once, with no other test beside it, and takes the results as parameters. The test checks allocations, GC collections and relative speed with fluent checks. A failed check shows the numbers BenchmarkDotNet measured. BenchmarkDotNet measures, and VerificationGlue runs it from a test and checks what it measured.
 
@@ -154,7 +154,7 @@ The run is a value of the assembly scope, started with `TestScope.GetOrStartAsyn
 
 Each test that uses the run writes BenchmarkDotNet's summary table to its own output and attaches the run's files with `TestContext.AddFile`. That covers the GitHub Markdown report and BenchmarkDotNet's log, so each test's results hold the numbers its checks read. The run writes its artifacts to a new temporary folder, set with `ManualConfig.WithArtifactsPath`. `TestContext.AddFile` copies each file into the test results folder. In the spike a run wrote its report to `<artifacts>/results/<namespace>.<class>-report-github.md` and its log to `<artifacts>/<namespace>.<class>-<time>.log`, which `Summary.ResultsDirectoryPath` and `Summary.LogFilePath` give.
 
-A run whose summary has a critical validation error, or a report that did not succeed, fails each test of its key. The message gives BenchmarkDotNet's validation messages and the methods whose reports failed.
+A run whose summary has a validation error, critical or not, or a report that did not succeed, fails each test of its key. The message gives BenchmarkDotNet's validation messages, or the cases whose reports failed and the exceptions and errors of BenchmarkDotNet's log. The in-process toolchain writes a benchmark's exception to the log and leaves `ExecuteResult` empty, so the log is the only place that holds it.
 
 ## The job
 

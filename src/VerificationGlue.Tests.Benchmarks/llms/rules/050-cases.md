@@ -1,0 +1,1 @@
+- A method with `[Params]` or `[Arguments]` values has one case for each, in `Cases`. Read the values on each case, such as `allocate.Cases[0].Allocated`. The single values of such a method throw.

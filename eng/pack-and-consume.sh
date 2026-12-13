@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Packs the ten packages into a local feed and checks them as a user would see them:
-#   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg of the nine
-#      packages with a lib folder, the package layout, one version for all ten, the license, authors, copyright, icon, tags, release notes and a
+# Packs the eleven packages into a local feed and checks them as a user would see them:
+#   1. a pack with no warning, a .snupkg with the PDB of each framework next to each .nupkg of the ten
+#      packages with a lib folder, the package layout, one version for all eleven, the license, authors, copyright, icon, tags, release notes and a
 #      repository element with the commit in each nuspec, a README with no snippet HTML, version placeholder or relative link,
 #      exact dependencies from VerificationGlue.Tests, VerificationGlue.Tests.AspNetCore,
-#      VerificationGlue.Tests.DependencyInjection and VerificationGlue.Tests.Playwright, a dependency of
-#      VerificationGlue.Tests.Playwright on Microsoft.Playwright, a dependency of VerificationGlue.Generators.Testing on
+#      VerificationGlue.Tests.DependencyInjection, VerificationGlue.Tests.Playwright and VerificationGlue.Tests.Benchmarks,
+#      a dependency of VerificationGlue.Tests.Playwright on Microsoft.Playwright, a dependency of
+#      VerificationGlue.Tests.Benchmarks on BenchmarkDotNet, a dependency of VerificationGlue.Generators.Testing on
 #      Microsoft.CodeAnalysis.CSharp only, no dependency of VerificationGlue.Data on another VerificationGlue
 #      package, an exact dependency of VerificationGlue.Data.Locale.De on VerificationGlue.Data alone that brings
 #      its generator and no generator in the pack itself, no dependency on a DependencyModules package, and a
@@ -62,7 +63,7 @@
 #      A changed verified file fails the snapshot spec and writes the received file.
 #      VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1 writes nothing while CI is set, and writes the output back
 #      as the verified file once the CI variables are removed;
-#   9. the nine packages with a lib folder have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
+#   9. the ten packages with a lib folder have net10.0 and net8.0 assets, VerificationGlue.Tests.AspNetCore depends on the
 #      TestHost of each framework, and the nine samples above build with warnings as errors and run on
 #      net8.0 with C# 12. samples/AppTestsAot and samples/DataLibrariesAot also publish and run under Native AOT
 #      on net8.0;
@@ -99,7 +100,7 @@ if grep -E ': warning ' "$work/pack.log"; then fail "the pack has a warning"; fi
 commit="$(git -C "$root" rev-parse HEAD)"
 
 # VerificationGlue.Migrate holds analyzers only, so it has no lib folder and no .snupkg.
-lib_packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Data.Locale.De VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Generators.Testing"
+lib_packages="VerificationGlue VerificationGlue.Mocks VerificationGlue.Data VerificationGlue.Data.Locale.De VerificationGlue.Tests VerificationGlue.Tests.AspNetCore VerificationGlue.Tests.DependencyInjection VerificationGlue.Tests.Playwright VerificationGlue.Tests.Benchmarks VerificationGlue.Generators.Testing"
 packages="$lib_packages VerificationGlue.Migrate"
 version=""
 for package in $packages; do
@@ -113,7 +114,7 @@ done
 for package in $lib_packages; do
   [ -f "$feed/$package.$version.snupkg" ] || fail "$package $version has no .snupkg"
 done
-echo "All ten packages have version $version"
+echo "All eleven packages have version $version"
 
 echo "== Package layout"
 expect_entry() {
@@ -132,6 +133,8 @@ for framework in net10.0 net8.0; do
   expect_entry VerificationGlue.Tests.AspNetCore "lib/$framework/VerificationGlue.Tests.AspNetCore.dll"
   expect_entry VerificationGlue.Tests.Playwright "lib/$framework/VerificationGlue.Tests.Playwright.dll"
   expect_entry VerificationGlue.Tests.Playwright "lib/$framework/VerificationGlue.Tests.Playwright.xml"
+  expect_entry VerificationGlue.Tests.Benchmarks "lib/$framework/VerificationGlue.Tests.Benchmarks.dll"
+  expect_entry VerificationGlue.Tests.Benchmarks "lib/$framework/VerificationGlue.Tests.Benchmarks.xml"
   expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.dll"
   expect_entry VerificationGlue.Generators.Testing "lib/$framework/VerificationGlue.Generators.Testing.xml"
   for package in $lib_packages; do
@@ -169,6 +172,8 @@ expect_entry VerificationGlue.Tests.DependencyInjection "README.md"
 expect_entry VerificationGlue.Tests.DependencyInjection "llms.txt"
 expect_entry VerificationGlue.Tests.Playwright "README.md"
 expect_entry VerificationGlue.Tests.Playwright "llms.txt"
+expect_entry VerificationGlue.Tests.Benchmarks "README.md"
+expect_entry VerificationGlue.Tests.Benchmarks "llms.txt"
 expect_entry VerificationGlue.Generators.Testing "build/VerificationGlue.Generators.Testing.props"
 expect_entry VerificationGlue.Generators.Testing "README.md"
 expect_entry VerificationGlue.Migrate "analyzers/dotnet/cs/VerificationGlue.Migrate.Analyzers.dll"
@@ -217,6 +222,8 @@ expect_dependency VerificationGlue.Tests.DependencyInjection VerificationGlue.Te
 expect_dependency VerificationGlue.Tests.DependencyInjection Microsoft.Extensions.DependencyInjection '[^"]*'
 expect_dependency VerificationGlue.Tests.Playwright VerificationGlue.Tests.AspNetCore "\[$version\]"
 expect_dependency VerificationGlue.Tests.Playwright Microsoft.Playwright '[^"]*" include="All'
+expect_dependency VerificationGlue.Tests.Benchmarks VerificationGlue.Tests "\[$version\]"
+expect_dependency VerificationGlue.Tests.Benchmarks BenchmarkDotNet '[^"]*" include="All'
 expect_dependency VerificationGlue.Generators.Testing Microsoft.CodeAnalysis.CSharp '[^"]*'
 if unzip -p "$feed/VerificationGlue.Generators.Testing.$version.nupkg" VerificationGlue.Generators.Testing.nuspec \
   | grep '<dependency id=' | grep -v '<dependency id="Microsoft.CodeAnalysis.CSharp"' > /dev/null; then

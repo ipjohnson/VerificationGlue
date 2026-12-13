@@ -1,0 +1,1 @@
+- Tests that run the same methods of one class with the same `Job` share one BenchmarkDotNet run in a test session. Only the first test's output has BenchmarkDotNet's log. Every test has the report in its output and the report and the log as files.

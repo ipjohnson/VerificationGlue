@@ -18,6 +18,7 @@
     <Project Path="src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" />
     <Project Path="src/VerificationGlue.Tests.AspNetCore/VerificationGlue.Tests.AspNetCore.csproj" />
     <Project Path="src/VerificationGlue.Tests.AspNetCore.Generator/VerificationGlue.Tests.AspNetCore.Generator.csproj" />
+    <Project Path="src/VerificationGlue.Tests.Benchmarks/VerificationGlue.Tests.Benchmarks.csproj" />
     <Project Path="src/VerificationGlue.Tests.DependencyInjection/VerificationGlue.Tests.DependencyInjection.csproj" />
     <Project Path="src/VerificationGlue.Tests.DependencyInjection.Generator/VerificationGlue.Tests.DependencyInjection.Generator.csproj" />
     <Project Path="src/VerificationGlue.Tests.Playwright/VerificationGlue.Tests.Playwright.csproj" />
@@ -122,6 +123,7 @@
     <Project Path="test/VerificationGlue.Specs/VerificationGlue.Specs.csproj" />
     <Project Path="test/VerificationGlue.Tests.AspNetCore.Generator.Specs/VerificationGlue.Tests.AspNetCore.Generator.Specs.csproj" />
     <Project Path="test/VerificationGlue.Tests.AspNetCore.Specs/VerificationGlue.Tests.AspNetCore.Specs.csproj" />
+    <Project Path="test/VerificationGlue.Tests.Benchmarks.Specs/VerificationGlue.Tests.Benchmarks.Specs.csproj" />
     <Project Path="test/VerificationGlue.Tests.DependencyInjection.Generator.Specs/VerificationGlue.Tests.DependencyInjection.Generator.Specs.csproj" />
     <Project Path="test/VerificationGlue.Tests.Generator.Specs/VerificationGlue.Tests.Generator.Specs.csproj" />
     <Project Path="test/VerificationGlue.Tests.Playwright.Specs/VerificationGlue.Tests.Playwright.Specs.csproj" />
