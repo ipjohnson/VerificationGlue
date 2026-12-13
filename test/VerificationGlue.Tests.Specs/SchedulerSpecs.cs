@@ -14,6 +14,7 @@ public class SchedulerSpecs
         "Deletes_an_order",
         "Has_a_processor_to_run_on",
         "Loads_an_order",
+        "Reads_the_currency_from_the_environment",
         "Reads_the_region_from_the_environment",
         "Reads_the_region_that_its_attribute_sets",
         "Refunds_a_card",
@@ -47,7 +48,7 @@ public class SchedulerSpecs
 
         var ranFirst = first.Where(result => result.Value.Outcome == "Passed").Select(result => result.Key).ToHashSet();
         var ranSecond = second.Where(result => result.Value.Outcome == "Passed").Select(result => result.Key).ToHashSet();
-        Assert.Equal(5, ranFirst.Count);
+        Assert.Equal(6, ranFirst.Count);
         Assert.Equal(5, ranSecond.Count);
         Assert.Empty(ranFirst.Intersect(ranSecond));
         Assert.All(Tests.Except(ranFirst), name => Assert.Equal(("NotExecuted", "The test scheduler did not run this test."), first[name]));
