@@ -327,6 +327,53 @@ detail    40 more than expected
 ```
 <!-- endMessage -->
 
+## Benchmark checks
+
+A check on a value that BenchmarkDotNet measured, such as `parse.Allocated`, gives the message of a fluent check and adds one `detail` line. The line gives the case, the mean and its error, the Gen0 collections for each 1,000 operations, the iterations BenchmarkDotNet kept, and the file name of BenchmarkDotNet's report, which the test attaches to its result. [Check a benchmark in a test](benchmark-tests.md) shows the tests.
+
+These messages come from `test/VerificationGlue.Tests.Benchmarks.Fixture/CheckTests.cs`, whose tests fail on purpose. Their numbers change from run to run, so `test/VerificationGlue.Tests.Benchmarks.Specs/BenchmarkCheckSpecs.cs` compares each message here with a fresh run with every number left out.
+
+### A value
+
+<!-- benchmark-message: allocated -->
+```text
+check     parseLegacy.Allocated.Should().Be(0)
+at        CheckTests.cs:63
+actual    parseLegacy.Allocated = 104
+expected  0
+detail    104 more than expected
+          ParserBenchmarks.ParseLegacy: 90.38 ns ± 48.21 ns, Gen0 0.0121 per 1,000 operations, 15 iterations; report Fixture.ParserBenchmarks-report-github.md
+```
+<!-- endBenchmarkMessage -->
+
+### Two cases compared
+
+A check that compares two cases gives a `detail` line for each. `NotAllocateMoreThan` gives the bytes of both:
+
+<!-- benchmark-message: allocates-more -->
+```text
+check     parseLegacy.Should().NotAllocateMoreThan(parse)
+at        CheckTests.cs:69
+actual    parseLegacy = 104 bytes for each operation
+expected  at most the 0 bytes of parse
+detail    ParserBenchmarks.ParseLegacy: 90.38 ns ± 48.21 ns, Gen0 0.0121 per 1,000 operations, 15 iterations; report Fixture.ParserBenchmarks-report-github.md
+          ParserBenchmarks.Parse: 20.44 ns ± 11.25 ns, Gen0 0 per 1,000 operations, 12 iterations; report Fixture.ParserBenchmarks-report-github.md
+```
+<!-- endBenchmarkMessage -->
+
+`BeFasterThan`, `BeSlowerThan` and `NotBeSlowerThan` give what BenchmarkDotNet's statistical test found and both means with their errors. A difference the test cannot tell from noise is `not significantly different`:
+
+<!-- benchmark-message: not-significant -->
+```text
+check     fast.Should().BeFasterThan(run["Fast"])
+at        CheckTests.cs:40
+actual    fast = not significantly different from run["Fast"]: 31.36 ns ± 16.05 ns against 31.36 ns ± 16.05 ns
+expected  faster than run["Fast"] by more than 10%, Mann-Whitney at 1E-05
+detail    SpeedBenchmarks.Fast: 31.36 ns ± 16.05 ns, Gen0 0 per 1,000 operations, 15 iterations; report Fixture.SpeedBenchmarks-report-github.md
+          SpeedBenchmarks.Fast: 31.36 ns ± 16.05 ns, Gen0 0 per 1,000 operations, 15 iterations; report Fixture.SpeedBenchmarks-report-github.md
+```
+<!-- endBenchmarkMessage -->
+
 ## Events
 
 `MonitorEvent` records each raise of an event of a real object. The checks of the monitor name the event by the text before `+=` in the subscribe lambda, and list each raise with its arguments and its sender. [Observe the events of a real object](observe-events.md) shows the monitor and each check.

@@ -71,7 +71,7 @@ public partial class OrderTests
 | `VerificationGlue.Tests.AspNetCore` | An ASP.NET Core app started for each test, with an `HttpClient` and the test's mocks | [Test an app](docs/guide/getting-started-aspnetcore.md) |
 | `VerificationGlue.Tests.DependencyInjection` | A Microsoft.Extensions.DependencyInjection container for each test, with the test's mocks | [Give tests a service collection](docs/guide/service-collection.md) |
 | `VerificationGlue.Tests.Playwright` | A Playwright page that opens the test's app, with a trace and a screenshot kept when the test fails | [Test an app in a browser](docs/guide/test-an-app-in-a-browser.md) |
-| `VerificationGlue.Tests.Benchmarks` | A BenchmarkDotNet class run once from a test marked `[BenchmarkTest<T>]`, with each method's results as parameters | [Run a benchmark in a test](src/VerificationGlue.Tests.Benchmarks/README.md) |
+| `VerificationGlue.Tests.Benchmarks` | A BenchmarkDotNet class run once from a test marked `[BenchmarkTest<T>]`, with checks on what each method allocates and whether one is faster than another | [Check a benchmark in a test](docs/guide/benchmark-tests.md) |
 | `VerificationGlue.Generators.Testing` | An incremental source generator run over in-memory sources, the reason each tracked step ran again, and snapshots of its output | [Test a source generator](docs/guide/test-a-source-generator.md) |
 | `VerificationGlue.Migrate` | Code fixes that move a test project to VerificationGlue, in a package you add for the move and remove after it | [Migrate from Shouldly](docs/guide/migrate-from-shouldly.md#move-a-project-in-three-commands) |
 
@@ -140,6 +140,7 @@ The samples under `samples/VerifyIn*` and `samples/MocksIn*` are test projects i
 - `GeneratorDriverHarness` runs a generator over in-memory sources and keeps its driver between runs. After an edit and a second run, `StepReasons` returns the `IncrementalStepRunReason` of each output of a tracked step.
 - `GeneratorSnapshot.Match` compares the diagnostics and generated files of a run with `Snapshots/{Specs}.{Spec}.verified.txt` in the specs project. On a difference it writes a `.received.txt` file next to it and fails. Run the specs with `VERIFICATIONGLUE_ACCEPT_SNAPSHOTS=1` to accept the received output.
 - `test/Generator.Benchmarks` uses BenchmarkDotNet to time a cold generator run and a run after an unrelated edit. For the entry generator it also times a run after an edit to the app. CI uploads the reports as the `generator-benchmarks` artifact.
+- `test/Generator.Budgets` holds benchmark tests that fail when the median time of a mock generator scenario is over its budget. It is not in the solution, so run it with `dotnet test --project test/Generator.Budgets -c Release`.
 
 
 </details>

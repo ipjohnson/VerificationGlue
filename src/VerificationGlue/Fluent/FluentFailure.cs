@@ -5,33 +5,87 @@ using System.Text;
 
 namespace VerificationGlue.Fluent;
 
-/// <summary>The caller info that a <c>Should()</c> call took, which each check on its result reports.</summary>
-internal readonly struct ShouldSite
+/// <summary>
+/// The caller info that a <c>Should()</c> call took, which each check on its result reports. A check of another
+/// package, such as the benchmark checks of <c>VerificationGlue.Tests.Benchmarks</c>, takes the caller info in its
+/// own <c>Should()</c>, keeps a site, and calls <see cref="Fail"/> when its check fails.
+/// </summary>
+public readonly struct ShouldSite
 {
+    /// <summary>Creates the site of a <c>Should()</c> call and reports the check to the runner's check listener.</summary>
+    /// <param name="text">The subject's source text, from <see cref="System.Runtime.CompilerServices.CallerArgumentExpressionAttribute"/>.</param>
+    /// <param name="file">The file of the call, from <see cref="System.Runtime.CompilerServices.CallerFilePathAttribute"/>.</param>
+    /// <param name="line">The line of the call, from <see cref="System.Runtime.CompilerServices.CallerLineNumberAttribute"/>.</param>
+    public ShouldSite(string? text, string? file, int line)
+        : this(text, file, line, report: true)
+    {
+    }
+
     /// <summary>
     /// Creates the site and reports the check to <see cref="CheckReports"/>, unless <paramref name="report"/>
     /// is false for a subject that runs code, which reports after the code ran.
     /// </summary>
-    public ShouldSite(string? text, string? file, int line, bool report = true)
+    internal ShouldSite(string? text, string? file, int line, bool report)
     {
         Text = text;
         File = string.IsNullOrEmpty(file) ? null : file;
         Line = line;
+        Detail = null;
         if (report)
         {
             CheckReports.Ran(File, line);
         }
     }
 
+    private ShouldSite(ShouldSite site, string? detail)
+    {
+        Text = site.Text;
+        File = site.File;
+        Line = site.Line;
+        Detail = string.IsNullOrEmpty(detail) ? null : detail;
+    }
+
     /// <summary>Reports the check to <see cref="CheckReports"/>.</summary>
-    public void Report() => CheckReports.Ran(File, Line);
+    internal void Report() => CheckReports.Ran(File, Line);
 
     /// <summary>The subject's source text, or null when the compiler gave none.</summary>
     public string? Text { get; }
 
+    /// <summary>The file of the <c>Should()</c> call, or null when the compiler gave none.</summary>
     public string? File { get; }
 
+    /// <summary>The line of the <c>Should()</c> call.</summary>
     public int Line { get; }
+
+    /// <summary>The lines that each failure at this site adds to its <c>detail</c>, after the check's own, or null.</summary>
+    public string? Detail { get; }
+
+    /// <summary>
+    /// The same site with <paramref name="detail"/> as the lines that each failure at it adds to its <c>detail</c>.
+    /// The built-in checks of a value created with the site, such as <see cref="NumericShould{T}"/>, add them too.
+    /// </summary>
+    /// <param name="detail">The lines to add, or null for none.</param>
+    public ShouldSite WithDetail(string? detail) => new(this, detail);
+
+    /// <summary>
+    /// Fails the check. Inside a <see cref="VerifyScope"/> that records fluent failures, the failure is recorded and
+    /// the method returns. Otherwise it throws the <see cref="VerifyException"/>. Its message is the <c>check</c>
+    /// section of the failure record, and its <see cref="VerifyException.Check"/> holds each part.
+    /// </summary>
+    /// <param name="call">The check after <c>Should().</c>, as the test wrote it, such as <c>BeFasterThan(parseLegacy)</c>.</param>
+    /// <param name="actual">What the check found. The <c>actual</c> line shows it after the subject's text and <c>=</c>.</param>
+    /// <param name="expected">What the check expected, such as <c>less than 0.8</c>.</param>
+    /// <param name="because">Why the check must pass. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    /// <param name="detail">Lines that explain the difference, shown before <see cref="Detail"/>, or null.</param>
+    /// <exception cref="VerifyException">No scope records the failure.</exception>
+    public void Fail(string call, string actual, string expected, string because = "", object[]? becauseArgs = null, string? detail = null)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(actual);
+        ArgumentNullException.ThrowIfNull(expected);
+        FluentFailure.Fail(this, call, actual, expected, because, becauseArgs, detail);
+    }
 }
 
 /// <summary>
@@ -97,6 +151,7 @@ internal static class FluentFailure
         var reason = Reason(because, becauseArgs);
         var lines = new List<string>();
         AddLines(lines, detail);
+        AddLines(lines, site.Detail);
         var callers = new StringBuilder();
         VerifyHelperCall.AppendCallers(callers);
         AddLines(lines, callers.Replace("\n  ", "\n").ToString().TrimStart('\n'));

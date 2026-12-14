@@ -38,17 +38,20 @@ public void Has_a_case_for_each_value_of_Params_and_Arguments(BenchmarkResult al
         .Should().Equal(["16/10", "16/20", "32/10", "32/20"]);
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Benchmarks.Fixture/BenchmarkTests.cs#L73-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-benchmark-cases' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Benchmarks.Fixture/BenchmarkTests.cs#L76-L89' title='Snippet source file'>snippet source</a> | <a href='#snippet-benchmark-cases' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Each test writes BenchmarkDotNet's report to its output and attaches the report and BenchmarkDotNet's log to its result. The run uses BenchmarkDotNet's in-process emit toolchain and a job of 15 iterations of 50 ms. `Job = BenchmarkJob.Short` or `BenchmarkJob.Default` picks BenchmarkDotNet's own jobs.
 
-A parameter that names no method of the run fails the test before anything runs, and the message lists the methods that ran. A run with a validation error, or a case that throws, fails each test that shares it with BenchmarkDotNet's messages.
+A `BenchmarkResult` parameter that names no method of the run fails the build with [VGT0025](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/VGT0025.md), and the message lists the `[Benchmark]` methods of `T`. A run with a validation error, or a case that throws, fails each test that shares it with BenchmarkDotNet's messages.
 
 A benchmark measures nothing useful in a non-optimized build, so the test skips in a Debug build and says to build with `-c Release`. `RunNonOptimized = true` runs it anyway. The test also skips in a Native AOT binary, because the in-process toolchain needs the JIT.
+
+Each value, such as `parse.Allocated` or `parse.Ratio`, gets the checks of a number. `parse.Should()` compares the method with another: `BeFasterThan`, `BeSlowerThan` and `NotBeSlowerThan` run BenchmarkDotNet's statistical test, and `NotAllocateMoreThan` compares the bytes. A failed check adds a `detail` line with the case's mean and error, Gen0, iterations and report.
 
 The test project references this package and `VerificationGlue.Tests` at one version.
 
 ## Docs
 
+- [Check a benchmark in a test](../../docs/guide/benchmark-tests.md)
 - [The design](../../docs/design/benchmarks.md)

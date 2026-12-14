@@ -139,9 +139,9 @@ The other open issues are outside the declared contracts. `#139` is about the pa
 | Step 5 cases | 30 s | `STEP5_BUDGET_SECONDS` |
 | Case budget in all | 3.5 minutes | The user approved 5 minutes at the step 1 gate and kept the 30 s of step 5. The 2 minutes of step 2 went with it on 2026-12-06. |
 | Cold build | The budget of each build configuration | `test/ColdBuild/budgets.json` |
-| Mock generator, cold run | 2,500 ms | `test/Generator.Benchmarks/mock-budgets.json` |
-| Mock generator, run after an unrelated edit | 1,000 ms | `test/Generator.Benchmarks/mock-budgets.json` |
-| Mock generator, compile of the generated code | 4,500 ms | `test/Generator.Benchmarks/mock-budgets.json` |
+| Mock generator, cold run | 2,500 ms | `test/Generator.Budgets/MockGeneratorBudgetTests.cs` |
+| Mock generator, run after an unrelated edit | 1,000 ms | `test/Generator.Budgets/MockGeneratorBudgetTests.cs` |
+| Mock generator, compile of the generated code | 4,500 ms | `test/Generator.Budgets/MockGeneratorBudgetTests.cs` |
 
 A step over its budget still runs every case, then fails and reports the overrun.
 

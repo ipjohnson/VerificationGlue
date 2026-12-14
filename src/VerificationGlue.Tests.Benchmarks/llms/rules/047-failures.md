@@ -1,0 +1,1 @@
+- A failed benchmark check adds a `detail` line with the case, its mean and error, Gen0, the iterations and the file name of BenchmarkDotNet's report, which the test attaches to its result. Read that line before rerunning.

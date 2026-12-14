@@ -32,6 +32,16 @@ static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThan<T>(this Ver
 static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThan<T>(this VerificationGlue.Fluent.ObjectShould<T?> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T?>>
 static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThanOrEqualTo<T>(this VerificationGlue.Fluent.ObjectShould<T> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T>>
 static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThanOrEqualTo<T>(this VerificationGlue.Fluent.ObjectShould<T?> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T?>>
+VerificationGlue.Fluent.NumericShould<T>.NumericShould(T subject, VerificationGlue.Fluent.ShouldSite site) -> void
+VerificationGlue.Fluent.ShouldSite
+VerificationGlue.Fluent.ShouldSite.Detail.get -> string?
+VerificationGlue.Fluent.ShouldSite.Fail(string! call, string! actual, string! expected, string! because = "", object![]? becauseArgs = null, string? detail = null) -> void
+VerificationGlue.Fluent.ShouldSite.File.get -> string?
+VerificationGlue.Fluent.ShouldSite.Line.get -> int
+VerificationGlue.Fluent.ShouldSite.ShouldSite() -> void
+VerificationGlue.Fluent.ShouldSite.ShouldSite(string? text, string? file, int line) -> void
+VerificationGlue.Fluent.ShouldSite.Text.get -> string?
+VerificationGlue.Fluent.ShouldSite.WithDetail(string? detail) -> VerificationGlue.Fluent.ShouldSite
 VerificationGlue.AllocationRun
 static VerificationGlue.AllocationRun.MeasureAsync(System.Func<System.Threading.Tasks.Task!>! body) -> System.Threading.Tasks.Task<long>!
 static VerificationGlue.VerifyFailure.Labelled(string! check, string? file, int line, string! actual, string! expected, System.Collections.Generic.IReadOnlyList<string!>! detail) -> VerificationGlue.VerifyException!
