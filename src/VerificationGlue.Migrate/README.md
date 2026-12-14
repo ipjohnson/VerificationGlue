@@ -80,7 +80,7 @@ dotnet add package VerificationGlue.Migrate
 dotnet format analyzers --diagnostics VGT0023 --severity info
 ```
 
-The fix for [VGT0023](../../docs/diagnostics/VGT0023.md#tunit-tests) writes `[Test]` as `[VerifyTest]`, `[Arguments]` as `[Row]` and `[Skip]` as the `[Skip]` of VerificationGlue.Tests. It leaves `await Assert.That(...)` calls as they are. A test with an attribute it cannot rewrite, such as `[MethodDataSource]`, keeps its attributes and its warning. So does each test of a class with a `[Before]` or `[After]` method or a TUnit attribute. Write those tests by hand, then remove `TUnit.Core` and `VerificationGlue.Migrate`. Keep `TUnit.Assertions` while the tests call `Assert.That`.
+The fix for [VGT0023](../../docs/diagnostics/VGT0023.md#tunit-tests) writes `[Test]` as `[VerifyTest]`, `[Arguments]` as `[Row]`, `[MethodDataSource]` as `[RowSource]` when the member's rows fit, and `[Skip]` as the `[Skip]` of VerificationGlue.Tests. It leaves `await Assert.That(...)` calls as they are. A test with an attribute it cannot rewrite, such as `[ClassDataSource]` or a `[MethodDataSource]` of `Func<T>` rows, keeps its attributes and its warning. So does each test of a class with a `[Before]` or `[After]` method or a TUnit attribute. Write those tests by hand, then remove `TUnit.Core` and `VerificationGlue.Migrate`. Keep `TUnit.Assertions` while the tests call `Assert.That`.
 
 [Migrate from TUnit](../../docs/guide/migrate-from-tunit.md#move-with-verificationgluemigrate) shows each command and each rewrite, and how to move hooks and data sources. [VGT0023](../../docs/diagnostics/VGT0023.md#tunit-tests) lists each rewrite and each attribute the fix leaves.
 
