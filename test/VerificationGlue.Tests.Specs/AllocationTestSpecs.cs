@@ -110,6 +110,31 @@ public class AllocationTestSpecs
     }
 
     [Fact]
+    public void An_exact_failure_with_no_properties_gives_the_same_text_as_before_Mode_and_Tolerance()
+    {
+        var result = Run.Value.Results["Sync_body_fails_with_the_bytes"];
+        var lines = result.Message.Replace("\r\n", "\n").Split('\n').Select(line => line.Trim()).ToList();
+        var check = lines.FindIndex(line => line.StartsWith("check ", StringComparison.Ordinal));
+        var text = lines.Skip(check).Take(11).Where(line => !line.StartsWith("at ", StringComparison.Ordinal))
+            .Select(line => Regex.Replace(line, @"gen0 \d+, gen1 \d+", "gen0 N, gen1 N"));
+
+        Assert.Equal(
+            [
+                "check     [AllocationTest(0)]",
+                "actual    1024 bytes",
+                "expected  0 bytes",
+                "detail    1024 more than expected",
+                "runs: 1024, 1024, 1024 bytes",
+                "tries: 3, 0 discarded because a gen2 collection ran, at most 5 a run",
+                "collections during the tries: gen0 N, gen1 N, gen2 0",
+                "warm-up: 1 call",
+                "Operations: 1 call a run",
+                Build,
+            ],
+            text);
+    }
+
+    [Fact]
     public void A_Task_body_fails_with_its_warm_up()
     {
         var result = Run.Value.Results["Task_body_fails_with_the_bytes"];
@@ -117,7 +142,7 @@ public class AllocationTestSpecs
         Assert.Equal("Failed", result.Outcome);
         AssertLinesInOrder(
             result.Message,
-            "check     [AllocationTest(0)]",
+            "check     [AllocationTest(0, WarmUp = 3)]",
             "actual    1024 bytes",
             "expected  0 bytes",
             "detail    1024 more than expected",
@@ -244,7 +269,7 @@ public class AllocationTestSpecs
         Assert.Equal("Failed", result.Outcome);
         AssertLinesInOrder(
             result.Message,
-            "check     [AllocationTest(0)]",
+            "check     [AllocationTest(0, UntilStable = true, Operations = 1000)]",
             "actual    8 bytes",
             "expected  0 bytes",
             "detail    8 more than expected",
@@ -274,7 +299,7 @@ public class AllocationTestSpecs
         Assert.Equal("Failed", result.Outcome);
         AssertLinesInOrder(
             result.Message,
-            "check     [AllocationTest(1024)]",
+            "check     [AllocationTest(1024, UntilStable = true)]",
             "actual    0 bytes",
             "runs: 0, 0, 0 bytes",
             "warm-up: UntilStable, the bytes settled after 3 batches of 50 calls with a 200 ms pause after each",
@@ -294,7 +319,7 @@ public class AllocationTestSpecs
         Assert.Equal("Failed", result.Outcome);
         AssertLinesInOrder(
             result.Message,
-            "check     [AllocationTest(0)]",
+            "check     [AllocationTest(0, UntilStable = true)]",
             "warm-up: UntilStable, the bytes did not settle in 10 batches of 50 calls with a 200 ms pause after each",
             "batches: ",
             "Operations: 1 call a run",

@@ -133,11 +133,23 @@ VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.get -> int
 VerificationGlue.Tests.InvalidDataDefaultsAttribute.MaxRows.set -> void
 VerificationGlue.Tests.ITestAttribute
 const VerificationGlue.Tests.AllocationTestAttribute.Tries = 5 -> int
+VerificationGlue.Tests.AllocationMode
+VerificationGlue.Tests.AllocationMode.AtLeast = 2 -> VerificationGlue.Tests.AllocationMode
+VerificationGlue.Tests.AllocationMode.AtMost = 1 -> VerificationGlue.Tests.AllocationMode
+VerificationGlue.Tests.AllocationMode.Exact = 0 -> VerificationGlue.Tests.AllocationMode
 VerificationGlue.Tests.AllocationTestAttribute
 VerificationGlue.Tests.AllocationTestAttribute.AllocationTestAttribute(long bytes) -> void
 VerificationGlue.Tests.AllocationTestAttribute.Bytes.get -> long
+VerificationGlue.Tests.AllocationTestAttribute.MeasureAfterGen0.get -> bool
+VerificationGlue.Tests.AllocationTestAttribute.MeasureAfterGen0.set -> void
+VerificationGlue.Tests.AllocationTestAttribute.Mode.get -> VerificationGlue.Tests.AllocationMode
+VerificationGlue.Tests.AllocationTestAttribute.Mode.set -> void
 VerificationGlue.Tests.AllocationTestAttribute.Operations.get -> int
 VerificationGlue.Tests.AllocationTestAttribute.Operations.set -> void
+VerificationGlue.Tests.AllocationTestAttribute.Runs.get -> int
+VerificationGlue.Tests.AllocationTestAttribute.Runs.set -> void
+VerificationGlue.Tests.AllocationTestAttribute.Tolerance.get -> long
+VerificationGlue.Tests.AllocationTestAttribute.Tolerance.set -> void
 VerificationGlue.Tests.AllocationTestAttribute.UntilStable.get -> bool
 VerificationGlue.Tests.AllocationTestAttribute.UntilStable.set -> void
 VerificationGlue.Tests.AllocationTestAttribute.WarmUp.get -> int
@@ -145,8 +157,12 @@ VerificationGlue.Tests.AllocationTestAttribute.WarmUp.set -> void
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.AllocationTestAttribute(params string![]! args) -> void
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Args.get -> System.Collections.Generic.IReadOnlyList<string!>!
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.MeasureAfterGen0.get -> bool
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.MeasureAfterGen0.set -> void
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Operations.get -> int
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Operations.set -> void
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Runs.get -> int
+VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.Runs.set -> void
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.UntilStable.get -> bool
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.UntilStable.set -> void
 VerificationGlue.Tests.AllocationTestAttribute<TPolicy>.WarmUp.get -> int
