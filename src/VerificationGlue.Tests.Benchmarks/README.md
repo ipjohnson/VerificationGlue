@@ -38,12 +38,12 @@ public void Has_a_case_for_each_value_of_Params_and_Arguments(BenchmarkResult al
         .Should().Equal(["16/10", "16/20", "32/10", "32/20"]);
 }
 ```
-<sup><a href='/test/VerificationGlue.Tests.Benchmarks.Fixture/BenchmarkTests.cs#L73-L86' title='Snippet source file'>snippet source</a> | <a href='#snippet-benchmark-cases' title='Start of snippet'>anchor</a></sup>
+<sup><a href='/test/VerificationGlue.Tests.Benchmarks.Fixture/BenchmarkTests.cs#L76-L89' title='Snippet source file'>snippet source</a> | <a href='#snippet-benchmark-cases' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
 Each test writes BenchmarkDotNet's report to its output and attaches the report and BenchmarkDotNet's log to its result. The run uses BenchmarkDotNet's in-process emit toolchain and a job of 15 iterations of 50 ms. `Job = BenchmarkJob.Short` or `BenchmarkJob.Default` picks BenchmarkDotNet's own jobs.
 
-A parameter that names no method of the run fails the test before anything runs, and the message lists the methods that ran. A run with a validation error, or a case that throws, fails each test that shares it with BenchmarkDotNet's messages.
+A `BenchmarkResult` parameter that names no method of the run fails the build with [VGT0025](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/VGT0025.md), and the message lists the `[Benchmark]` methods of `T`. A run with a validation error, or a case that throws, fails each test that shares it with BenchmarkDotNet's messages.
 
 A benchmark measures nothing useful in a non-optimized build, so the test skips in a Debug build and says to build with `-c Release`. `RunNonOptimized = true` runs it anyway. The test also skips in a Native AOT binary, because the in-process toolchain needs the JIT.
 

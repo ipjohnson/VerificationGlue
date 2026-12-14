@@ -8,7 +8,9 @@ namespace VerificationGlue.Tests.Generator.Specs;
 /// A method with only <c>[BenchmarkTest&lt;T&gt;]</c> of VerificationGlue.Tests.Benchmarks is a test, because its class implements
 /// <c>ITestAttribute</c>, and a test takes
 /// its schedule group from a <c>[ScheduleGroup]</c> on the class of one of its method attributes. The package is
-/// not referenced, so <see cref="BenchmarkTest"/> declares a stand-in with its namespace, name and group.
+/// not referenced, so <see cref="BenchmarkTest"/> declares a stand-in with its namespace, name and group, and a
+/// stand-in for BenchmarkDotNet's <c>[Benchmark]</c>. <c>BenchmarkTestAnalyzer</c> reports a name that matches no
+/// <c>[Benchmark]</c> method that runs (VGT0025).
 /// </summary>
 public class BenchmarkTestSpecs
 {
@@ -18,10 +20,38 @@ public class BenchmarkTestSpecs
         {
             [VerificationGlue.Tests.ScheduleGroup("benchmarks", Exclusive = true, MaxParallel = 1)]
             [System.AttributeUsage(System.AttributeTargets.Method)]
-            public sealed class BenchmarkTestAttribute<T> : System.Attribute, VerificationGlue.Tests.ITestAttribute;
+            public sealed class BenchmarkTestAttribute<T>(params string[] methods) : System.Attribute, VerificationGlue.Tests.ITestAttribute
+                where T : class
+            {
+                public System.Collections.Generic.IReadOnlyList<string> Methods { get; } = methods;
+            }
+
+            public sealed class BenchmarkResult;
+
+            public sealed class BenchmarkRun;
         }
 
-        public sealed class ParserBenchmarks;
+        namespace BenchmarkDotNet.Attributes
+        {
+            [System.AttributeUsage(System.AttributeTargets.Method)]
+            public class BenchmarkAttribute : System.Attribute
+            {
+                public bool Baseline { get; set; }
+            }
+        }
+
+        public class ParserBenchmarks
+        {
+            [BenchmarkDotNet.Attributes.Benchmark]
+            public void Parse() { }
+
+            [BenchmarkDotNet.Attributes.Benchmark(Baseline = true)]
+            public void ParseLegacy() { }
+
+            public void Setup() { }
+        }
+
+        public sealed class EmptyBenchmarks;
         """;
 
     [VerifyTest]
@@ -270,6 +300,139 @@ public class BenchmarkTestSpecs
 
         Assert.Equal(expected, string.Join(",", diagnostics.Select(diagnostic => diagnostic.Id)));
     }
+
+    [VerifyTest]
+    [Row("[BenchmarkTest<ParserBenchmarks>]", "BenchmarkResult parse, BenchmarkResult parseLegacy")]
+    [Row("[BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse))]", "BenchmarkResult parse")]
+    [Row("[BenchmarkTest<ParserBenchmarks>(\"ParseLegacy\", \"Parse\")]", "BenchmarkResult PARSE, BenchmarkResult parselegacy")]
+    [Row("[BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse))]", "BenchmarkResult parse, string setup, int count")]
+    public async Task A_BenchmarkResult_parameter_that_names_a_method_of_the_run_reports_no_VGT0025(string attribute, string parameters)
+    {
+        var diagnostics = await Analyze([new BenchmarkTestAnalyzer()], Test(attribute, $"public void Parses({parameters}) {{ }}"));
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public async Task A_BenchmarkResult_parameter_that_names_no_method_reports_VGT0025_with_the_methods_of_the_class()
+    {
+        var diagnostics = await Analyze([new BenchmarkTestAnalyzer()], Test("[BenchmarkTest<ParserBenchmarks>]", "public void Parses(BenchmarkResult parse, BenchmarkResult pasre) { }"));
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0025", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(
+            "The parameter pasre of 'Parses' names no [Benchmark] method of ParserBenchmarks. A BenchmarkResult parameter binds to the method of its name, " +
+            "ignoring case. The [Benchmark] methods of ParserBenchmarks are Parse, ParseLegacy.",
+            diagnostic.GetMessage());
+        Assert.Equal("pasre", Text(diagnostic));
+        Assert.Equal("https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/VGT0025.md", diagnostic.Descriptor.HelpLinkUri);
+    }
+
+    [VerifyTest]
+    public async Task A_BenchmarkResult_parameter_for_a_method_that_the_filter_leaves_out_reports_VGT0025()
+    {
+        var diagnostics = await Analyze(
+            [new BenchmarkTestAnalyzer()],
+            Test("[BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse))]", "public void Parses(BenchmarkResult parse, BenchmarkResult parseLegacy) { }"));
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0025", diagnostic.Id);
+        Assert.Equal(
+            "The parameter parseLegacy of 'Parses' names ParserBenchmarks.ParseLegacy, but the filter of [BenchmarkTest<ParserBenchmarks>] leaves it out, " +
+            "so the run holds Parse. The [Benchmark] methods of ParserBenchmarks are Parse, ParseLegacy. Add ParseLegacy to the filter or remove the parameter.",
+            diagnostic.GetMessage());
+        Assert.Equal("parseLegacy", Text(diagnostic));
+    }
+
+    [VerifyTest]
+    public async Task A_filter_string_that_is_no_method_reports_VGT0025_on_the_string()
+    {
+        var diagnostics = await Analyze(
+            [new BenchmarkTestAnalyzer()],
+            Test("[BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse), \"Format\", \"parse\")]", "public void Parses(BenchmarkRun run) { }"));
+
+        Assert.Equal(
+            [
+                ("\"Format\"", "[BenchmarkTest<ParserBenchmarks>] on 'Parses' names Format, which is not a [Benchmark] method of ParserBenchmarks. The [Benchmark] methods of ParserBenchmarks are Parse, ParseLegacy."),
+                ("\"parse\"", "[BenchmarkTest<ParserBenchmarks>] on 'Parses' names parse, which is not a [Benchmark] method of ParserBenchmarks. The [Benchmark] methods of ParserBenchmarks are Parse, ParseLegacy."),
+            ],
+            diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).Select(diagnostic => (Text(diagnostic), diagnostic.GetMessage())));
+    }
+
+    [VerifyTest]
+    [Row("[BenchmarkTest<ParserBenchmarks>]")]
+    [Row("[BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse))]")]
+    [Row("[BenchmarkTest<EmptyBenchmarks>]")]
+    public async Task A_BenchmarkRun_parameter_reports_no_VGT0025_whatever_its_name(string attribute)
+    {
+        var diagnostics = await Analyze([new BenchmarkTestAnalyzer()], Test(attribute, "public void Parses(BenchmarkRun parseLegacy, BenchmarkRun anyName) { }"));
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public async Task A_BenchmarkResult_parameter_of_a_class_with_no_Benchmark_method_reports_VGT0025()
+    {
+        var diagnostics = await Analyze([new BenchmarkTestAnalyzer()], Test("[BenchmarkTest<EmptyBenchmarks>]", "public void Parses(BenchmarkResult parse) { }"));
+
+        Assert.Equal(
+            "The parameter parse of 'Parses' names no [Benchmark] method of EmptyBenchmarks. A BenchmarkResult parameter binds to the method of its name, " +
+            "ignoring case. EmptyBenchmarks has no [Benchmark] method.",
+            Assert.Single(diagnostics).GetMessage());
+    }
+
+    [VerifyTest]
+    public async Task An_inherited_Benchmark_method_binds_and_is_listed()
+    {
+        var source = Test(
+            "[BenchmarkTest<FastParserBenchmarks>]",
+            "public void Parses(BenchmarkResult parseFast, BenchmarkResult parse, BenchmarkResult parseLegacy, BenchmarkResult parseSlow, BenchmarkResult parsee) { }") + """
+
+            public abstract class ParserBenchmarksBase : ParserBenchmarks
+            {
+                [BenchmarkDotNet.Attributes.Benchmark]
+                public virtual void ParseSlow() { }
+
+                [BenchmarkDotNet.Attributes.Benchmark]
+                private void ParseHidden() { }
+
+                [BenchmarkDotNet.Attributes.Benchmark]
+                public static void ParseStatic() { }
+            }
+
+            public sealed class FastParserBenchmarks : ParserBenchmarksBase
+            {
+                [BenchmarkDotNet.Attributes.Benchmark]
+                public void ParseFast() { }
+
+                public override void ParseSlow() { }
+            }
+            """;
+
+        var diagnostics = await Analyze([new BenchmarkTestAnalyzer()], source);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("parsee", Text(diagnostic));
+        Assert.EndsWith("The [Benchmark] methods of FastParserBenchmarks are ParseFast, ParseSlow, Parse, ParseLegacy.", diagnostic.GetMessage());
+    }
+
+    [VerifyTest]
+    public async Task A_BenchmarkTest_method_of_an_abstract_base_class_reports_VGT0025_once()
+    {
+        var source = Test("[BenchmarkTest<ParserBenchmarks>]", "public void Parses(BenchmarkResult pasre) { }").Replace("public partial class ParserTests", "public abstract class ParserTestsBase", StringComparison.Ordinal) + """
+
+            public partial class JsonParserTests : ParserTestsBase;
+
+            public partial class XmlParserTests : ParserTestsBase;
+            """;
+
+        var diagnostics = await Analyze([new BenchmarkTestAnalyzer()], source);
+
+        Assert.Equal("pasre", Text(Assert.Single(diagnostics)));
+    }
+
+    private static string Text(Diagnostic diagnostic) => diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan);
 
     private static string Test(string attribute, string method) => $$"""
         using VerificationGlue.Tests;

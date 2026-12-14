@@ -553,6 +553,7 @@ Every interface is public and versioned with the package. A breaking change to a
 | VGT0012 | Warning | A `VerificationGlue.Mocks.MockAttribute` on a parameter that the runner does not supply, which is a parameter of neither a `[VerifyTest]` method nor the constructor of its class |
 | VGT0013 | Error | A `[SkipWhen<T>]` whose `T` does not fit the shape the generated code calls, with the reason |
 | VGT0024 | Warning | An attribute whose class implements `ITestAttribute` and whose written name does not end in `Test`, so the generator does not discover its method |
+| VGT0025 | Error | A `[BenchmarkTest<T>]` whose `BenchmarkResult` parameter or filter string names no `[Benchmark]` method of `T` that the run holds |
 | VGT1001 | Error, under `dotnet test` only | `global.json` lacks the MTP test runner setting |
 
 ## Versioning
