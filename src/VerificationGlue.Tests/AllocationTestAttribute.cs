@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace VerificationGlue.Tests;
@@ -27,8 +29,7 @@ public sealed class AllocationTestAttribute : Attribute, ITestAttribute, ITestBo
     /// </summary>
     public const int Tries = 5;
 
-    private int _warmUp = 1;
-    private int _operations = 1;
+    private AllocationSettings _settings = new();
 
     /// <param name="bytes">The bytes that one warm call of the test's body allocates.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is negative.</exception>
@@ -44,80 +45,113 @@ public sealed class AllocationTestAttribute : Attribute, ITestAttribute, ITestBo
     /// </summary>
     public long Bytes { get; }
 
-    /// <summary>
-    /// The calls of the test's body before the measured calls. The default is 1. The runner ignores it when
-    /// <see cref="UntilStable"/> is true. A Debug build is not optimized however many calls it makes.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    /// <inheritdoc cref="AllocationSettings.WarmUp"/>
     public int WarmUp
     {
-        get => _warmUp;
-        set
-        {
-            if (value < 0)
-            {
-                throw new ArgumentOutOfRangeException(nameof(WarmUp), "WarmUp is the calls of the body before the measured runs, 0 or more.");
-            }
-
-            _warmUp = value;
-        }
+        get => _settings.WarmUp;
+        set => _settings = _settings with { WarmUp = value };
     }
 
-    /// <summary>
-    /// True to warm up the test's body until its bytes settle, in place of the <see cref="WarmUp"/> calls, so the
-    /// runner measures the code that the JIT optimized. The default is false. The runner calls the body 50 times,
-    /// pauses for 200 ms and measures one run. It repeats that batch until two batches in a row measure the same
-    /// bytes, from the second batch on, up to 10 batches. When the bytes do not settle in 10 batches, the runner
-    /// measures anyway. A failure gives the bytes of each batch, and says whether they settled.
-    /// </summary>
-    /// <remarks>
-    /// A count of calls alone does not reach optimized code. Tiered compilation promotes a method after 30 calls. It
-    /// starts counting calls and compiles the promoted method on a background thread only after about 100 ms in which
-    /// the runtime compiled no new code. Tiered PGO adds an instrumented tier between the first tier and the optimized
-    /// one. So a batch makes 50 calls, which is more than 30, and its pause of 200 ms is twice the delay. Each batch
-    /// and its pause leave time for one promotion. The bytes after the first batch are those of the first tier, so the
-    /// runner does not compare them, and an instrumented batch that measures the same bytes does not end the warm-up
-    /// before the optimized code runs. Ten batches leave room for both promotions and for a body whose bytes change in
-    /// its first calls, and their pauses take at most 2 seconds. A Debug build is not optimized however many batches it
-    /// runs. Under Native AOT, a body whose bytes do not change settles after 3 batches.
-    /// </remarks>
-    public bool UntilStable { get; set; }
+    /// <inheritdoc cref="AllocationSettings.UntilStable"/>
+    public bool UntilStable
+    {
+        get => _settings.UntilStable;
+        set => _settings = _settings with { UntilStable = value };
+    }
 
-    /// <summary>
-    /// The calls of the test's body in one measured run. The default is 1, the exact bytes of one call. The runner
-    /// divides the bytes of a run by <see cref="Operations"/> and rounds to even, and keeps the fewest of the
-    /// <see cref="VerifySyntax.AllocatedRuns"/> runs. A gen2 collection during a run discards the whole run. A larger
-    /// value suits a body that allocates now and then, such as a cache that refills or a list that grows: a body that
-    /// allocates 8,216 bytes once in 1,000 calls measures 8 bytes with <c>Operations = 1000</c>. With 1, it measures
-    /// 0 bytes, because at most one of the single-call runs allocates.
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is less than 1.</exception>
+    /// <inheritdoc cref="AllocationSettings.Operations"/>
     public int Operations
     {
-        get => _operations;
-        set
-        {
-            if (value < 1)
-            {
-                throw new ArgumentOutOfRangeException(nameof(Operations), "Operations is the calls of the body in one measured run, 1 or more.");
-            }
-
-            _operations = value;
-        }
+        get => _settings.Operations;
+        set => _settings = _settings with { Operations = value };
     }
 
-    async ValueTask ITestBodyRunner.RunBodyAsync(TestContext context, Func<ValueTask> body)
+    ValueTask ITestBodyRunner.RunBodyAsync(TestContext context, Func<ValueTask> body)
     {
-        if (await AllocationMeasurement.MeasureAsync(context, body, new AllocationSettings(WarmUp, UntilStable, Operations)) is not { } measurement)
-        {
-            return;
-        }
-
-        var test = context.Test;
-        CheckReports.Listener?.CheckRan(test.FilePath, test.Line);
-        if (!measurement.IsMeasured || measurement.Least != Bytes)
-        {
-            throw measurement.Failure(test, "[AllocationTest(" + Bytes.ToString(CultureInfo.InvariantCulture) + ")]", Bytes);
-        }
+        var expected = AllocationMeasurement.Bytes(Bytes);
+        return AllocationMeasurement.CheckAsync(
+            context,
+            body,
+            _settings,
+            "[AllocationTest(" + Bytes.ToString(CultureInfo.InvariantCulture) + ")]",
+            expected,
+            measurement => measurement.Least == Bytes
+                ? AllocationVerdict.Pass
+                : AllocationVerdict.Fail(expected, measurement.Least > Bytes
+                    ? (measurement.Least - Bytes).ToString(CultureInfo.InvariantCulture) + " more than expected"
+                    : (Bytes - measurement.Least).ToString(CultureInfo.InvariantCulture) + " less than expected"));
     }
+}
+
+/// <summary>
+/// Marks a test whose allocations the policy <typeparamref name="TPolicy"/> checks, such as
+/// <c>[AllocationTest&lt;Ceiling&gt;("1024")]</c>. A method with only this attribute is a test. Like
+/// <see cref="AllocationTestAttribute"/>, the test runs in the exclusive schedule group <c>allocations</c> with
+/// <see cref="ScheduleGroupAttribute.MaxParallel"/> 1, so no other test runs beside it. For each run of the test, the
+/// attribute creates the policy with <c>new TPolicy()</c>, so no reflection runs under Native AOT.
+/// <see cref="IAllocationPolicy.Configure"/> receives <see cref="Args"/>, the test's context and the settings of
+/// <see cref="WarmUp"/>, <see cref="UntilStable"/> and <see cref="Operations"/>, and returns the settings to measure
+/// with. The runner measures the body as <see cref="AllocationTestAttribute"/> describes, and
+/// <see cref="IAllocationPolicy.Check"/> decides whether the measurement passes. A failure's check is the attribute
+/// with the policy's name and its args, such as <c>[AllocationTest&lt;Ceiling&gt;("1024")]</c>, and its detail gives
+/// the policy's reason, each run, the collections, the tries, the settings and whether the build was optimized.
+/// </summary>
+/// <typeparam name="TPolicy">The policy that sets how the body is measured and decides whether its bytes pass.</typeparam>
+[ScheduleGroup("allocations", Exclusive = true, MaxParallel = 1)]
+[AttributeUsage(AttributeTargets.Method, Inherited = false)]
+public sealed class AllocationTestAttribute<TPolicy> : Attribute, ITestAttribute, ITestBodyRunner
+    where TPolicy : IAllocationPolicy, new()
+{
+    private AllocationSettings _settings = new();
+
+    /// <param name="args">The arguments that the policy receives, such as a limit or the key of one in a file.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="args"/> is null.</exception>
+    public AllocationTestAttribute(params string[] args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        Args = Array.AsReadOnly(args);
+    }
+
+    /// <summary>The arguments that the policy receives.</summary>
+    public IReadOnlyList<string> Args { get; }
+
+    /// <inheritdoc cref="AllocationSettings.WarmUp"/>
+    public int WarmUp
+    {
+        get => _settings.WarmUp;
+        set => _settings = _settings with { WarmUp = value };
+    }
+
+    /// <inheritdoc cref="AllocationSettings.UntilStable"/>
+    public bool UntilStable
+    {
+        get => _settings.UntilStable;
+        set => _settings = _settings with { UntilStable = value };
+    }
+
+    /// <inheritdoc cref="AllocationSettings.Operations"/>
+    public int Operations
+    {
+        get => _settings.Operations;
+        set => _settings = _settings with { Operations = value };
+    }
+
+    ValueTask ITestBodyRunner.RunBodyAsync(TestContext context, Func<ValueTask> body)
+    {
+        var name = CaptureKey.CSharpName(typeof(TPolicy));
+        var policy = new TPolicy();
+        var settings = policy.Configure(Args, context, _settings)
+            ?? throw new InvalidOperationException(name + ".Configure returned null in place of the settings.");
+        return AllocationMeasurement.CheckAsync(
+            context,
+            body,
+            settings,
+            "[AllocationTest<" + name + ">" + (Args.Count == 0 ? "" : "(" + string.Join(", ", Args.Select(Literal)) + ")") + "]",
+            "a count for " + name + " to check",
+            measurement => policy.Check(Args, context, measurement)
+                ?? throw new InvalidOperationException(name + ".Check returned null in place of a verdict."));
+    }
+
+    private static string Literal(string? text) =>
+        text is null ? "null" : "\"" + text.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 }
