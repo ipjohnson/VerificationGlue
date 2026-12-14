@@ -617,6 +617,8 @@ public partial class KeptAssertTests
 
 A failed `Assert.That` throws NUnit's `AssertionException`, and the test fails. `ClassicAssert`, in the `NUnit.Framework.Legacy` namespace, is in the same package. [VGT0021](../diagnostics/VGT0021.md) counts a call to NUnit's `Assert` as a check.
 
+A shared helper that throws when its check fails, such as `AssertRoundTrips(value)`, is a check that VerificationGlue.Tests cannot see inside. Add `[CountsAsCheck]` to the helper rather than `[AllowNoChecks]` to its tests. [VGT0021](../diagnostics/VGT0021.md) then counts a call to it as a check, and the runner does not mark a test whose only check is that call. A CsCheck property whose predicate returns `bool`, such as `Gen.Int.Sample(x => x >= 0)`, counts with no attribute.
+
 `Assert` and `Is` are in the `NUnit.Framework` namespace, so keep `using NUnit.Framework;`. In a file that has both using directives, `TestContext` and the attributes `[Category]`, `[Explicit]`, `[Repeat]`, `[Retry]`, `[Values]` and `[Culture]` name a type of both namespaces. Write such a name in full, such as `[VerificationGlue.Tests.Values(10, 100)]`, and take a `CancellationToken` or `ITestOutput` parameter in place of `TestContext`. Once no file uses `NUnit.Framework`, remove the `NUnit` package.
 
 ## Move with VerificationGlue.Migrate

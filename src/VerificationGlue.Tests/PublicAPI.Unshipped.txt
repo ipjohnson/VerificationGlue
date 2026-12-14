@@ -9,6 +9,8 @@ static VerificationGlue.Tests.TestRuntime.Generate<T>(VerificationGlue.Tests.Tes
 VerificationGlue.Tests.AllowNoChecksAttribute
 VerificationGlue.Tests.AllowNoChecksAttribute.Allow.get -> bool
 VerificationGlue.Tests.AllowNoChecksAttribute.AllowNoChecksAttribute(bool allow = true) -> void
+VerificationGlue.Tests.CountsAsCheckAttribute
+VerificationGlue.Tests.CountsAsCheckAttribute.CountsAsCheckAttribute() -> void
 VerificationGlue.Tests.SeedAttribute
 VerificationGlue.Tests.SeedAttribute.Seed.get -> long
 VerificationGlue.Tests.SeedAttribute.SeedAttribute(long seed) -> void

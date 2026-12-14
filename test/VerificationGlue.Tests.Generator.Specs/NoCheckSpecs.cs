@@ -1,13 +1,16 @@
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace VerificationGlue.Tests.Generator.Specs;
 
 /// <summary>
 /// VGT0021 reports a <c>[VerifyTest]</c> method whose body, and the methods of its project that the body calls,
-/// make no check. <c>[AllowNoChecks]</c> turns it off, and the generator writes the nearest value into the
-/// descriptor, or true when the project references another check library.
+/// make no check. A call to a <c>[CountsAsCheck]</c> method or to CsCheck's <c>Sample</c> with a <c>bool</c> predicate
+/// is a check. <c>[AllowNoChecks]</c> turns it off, and the generator writes the nearest value into the descriptor,
+/// or true when the project references another check library. It also writes true when the test checks only through
+/// a call that the runner cannot count.
 /// </summary>
 public class NoCheckSpecs
 {
@@ -35,6 +38,13 @@ public class NoCheckSpecs
     [Row("void Local() => 3.Should().Be(3); Local();")]
     [Row("Helper();")]
     [Row("Skip.Test(\"Gift cards are not supported yet.\");")]
+    [Row("RoundTrips(3);")]
+    [Row("Shop.Library.Steps.RoundTrips(3);")]
+    [Row("RoundTripHelper();")]
+    [Row("CsCheck.Gen.Int.Sample(value => value >= 0);")]
+    [Row("CsCheck.Gen.Int.Sample(value => { var doubled = value * 2; return doubled % 2 == 0; });")]
+    [Row("CsCheck.Gen.Int.SampleOne(value => value >= 0);")]
+    [Row("CsCheck.Check.Sample(CsCheck.Gen.Int, value => value >= 0);")]
     public async Task A_test_whose_body_or_project_helper_makes_a_check_reports_nothing(string body)
     {
         var diagnostics = await Analyze(Test(body));
@@ -49,6 +59,8 @@ public class NoCheckSpecs
     [Row("Shop.Library.Steps.Total(3);")]
     [Row("s_check();")]
     [Row("NoCheckHelper();")]
+    [Row("CsCheck.Gen.Int.Sample(value => { });")]
+    [Row("Shop.Properties.Check.Sample(Shop.Properties.Gen.Int, value => value >= 0);")]
     public async Task A_test_that_makes_no_check_reports_VGT0021(string body)
     {
         var diagnostics = await Analyze(Test(body));
@@ -198,8 +210,104 @@ public class NoCheckSpecs
             Registrations.AllowNoChecks(source, assert).OrderBy(test => test.Uid, StringComparer.Ordinal));
     }
 
+    [VerifyTest]
+    public void A_test_that_checks_only_through_a_call_the_runner_cannot_count_allows_no_checks_in_its_descriptor()
+    {
+        const string source = $$"""
+            using System;
+            using CsCheck;
+            using VerificationGlue.Fluent;
+            using VerificationGlue.Tests;
+
+            namespace Shop
+            {
+                public partial class OrderTests
+                {
+                    [VerifyTest]
+                    public void Samples() => CsCheck.Gen.Int.Sample(value => value >= 0);
+
+                    [VerifyTest]
+                    public void Samples_one() => CsCheck.Gen.Int.SampleOne(value => value >= 0);
+
+                    [VerifyTest]
+                    public void Round_trips() => RoundTrips(3);
+
+                    [VerifyTest]
+                    public void Round_trips_through_a_helper() => RoundTripHelper();
+
+                    [VerifyTest]
+                    public void Asserts_by_name() => AssertTotal(3);
+
+                    [VerifyTest]
+                    [AllowNoChecks(false)]
+                    public void Round_trips_below_AllowNoChecks_false() => RoundTrips(3);
+
+                    [VerifyTest]
+                    public void Samples_and_checks()
+                    {
+                        CsCheck.Gen.Int.Sample(value => value >= 0);
+                        3.Should().Be(3);
+                    }
+
+                    [VerifyTest]
+                    public void Round_trips_and_checks_in_a_helper()
+                    {
+                        RoundTrips(3);
+                        Steps();
+                    }
+
+                    [VerifyTest]
+                    public void Samples_with_an_action() => CsCheck.Gen.Int.Sample(value => { });
+
+                    [VerifyTest]
+                    public void Totals() => Console.WriteLine("total");
+
+                    [CountsAsCheck]
+                    private static void RoundTrips(int value)
+                    {
+                        if (int.Parse(value.ToString()) != value)
+                        {
+                            throw new InvalidOperationException("Did not round-trip.");
+                        }
+                    }
+
+                    private static void AssertTotal(int value)
+                    {
+                        if (value < 0)
+                        {
+                            throw new InvalidOperationException("Negative total.");
+                        }
+                    }
+
+                    private static void RoundTripHelper() => RoundTrips(3);
+
+                    private static void Steps() => 3.Should().Be(3);
+                }
+            }
+
+            {{CsCheck}}
+            """;
+
+        Assert.Equal(
+            [
+                ("Shop.OrderTests.Asserts_by_name()", true),
+                ("Shop.OrderTests.Round_trips()", true),
+                ("Shop.OrderTests.Round_trips_and_checks_in_a_helper()", false),
+                ("Shop.OrderTests.Round_trips_below_AllowNoChecks_false()", true),
+                ("Shop.OrderTests.Round_trips_through_a_helper()", true),
+                ("Shop.OrderTests.Samples()", true),
+                ("Shop.OrderTests.Samples_and_checks()", false),
+                ("Shop.OrderTests.Samples_one()", true),
+                ("Shop.OrderTests.Samples_with_an_action()", false),
+                ("Shop.OrderTests.Totals()", false),
+            ],
+            Registrations.AllowNoChecks(source).OrderBy(test => test.Uid, StringComparer.Ordinal));
+    }
+
     private static string Test(string body) => $$"""
         {{Usings}}
+        using CsCheck;
+
         namespace Shop
         {
             public partial class OrderTests
@@ -219,6 +327,34 @@ public class NoCheckSpecs
                 private static void NoCheckHelper() => Write();
 
                 private static void Write() => Console.WriteLine("total");
+
+                [CountsAsCheck]
+                private static void RoundTrips(int value)
+                {
+                    if (int.Parse(value.ToString()) != value)
+                    {
+                        throw new InvalidOperationException("Did not round-trip.");
+                    }
+                }
+
+                private static void RoundTripHelper() => RoundTrips(3);
+            }
+        }
+
+        namespace Shop.Properties
+        {
+            public sealed class Gen<T>
+            {
+            }
+
+            public static class Gen
+            {
+                public static readonly Gen<int> Int = new();
+            }
+
+            public static class Check
+            {
+                public static void Sample<T>(Gen<T> gen, Func<T, bool> predicate) { }
             }
         }
 
@@ -237,12 +373,65 @@ public class NoCheckSpecs
                 public static void Positive(int value) { }
             }
         }
+
+        {{CsCheck}}
+        """;
+
+    /// <summary>The shape of CsCheck's <c>Gen</c> and of the overloads of <c>Check.Sample</c> and <c>Check.SampleOne</c> that the specs call.</summary>
+    private const string CsCheck = """
+        namespace CsCheck
+        {
+            public sealed class Gen<T>
+            {
+            }
+
+            public static class Gen
+            {
+                public static readonly Gen<int> Int = new();
+            }
+
+            public static class Check
+            {
+                public static void Sample<T>(this Gen<T> gen, System.Action<T> assert, System.Action<string>? writeLine = null, string? seed = null, long iter = -1) { }
+
+                public static void Sample<T>(this Gen<T> gen, System.Func<T, bool> predicate, System.Action<string>? writeLine = null, string? seed = null, long iter = -1) { }
+
+                public static void SampleOne<T>(this Gen<T> gen, System.Action<T> assert, string? seed = null) { }
+
+                public static void SampleOne<T>(this Gen<T> gen, System.Func<T, bool> predicate, string? seed = null) { }
+            }
+        }
         """;
 
     private static async Task<ImmutableArray<Diagnostic>> Analyze(string source)
     {
-        var library = Library.Compile("Shop.Library", "namespace Shop.Library; public static class Steps { public static void Total(int value) { } public static void AssertTotal(int value) { } }");
-        var compilation = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)], library.Reference);
+        var compilation = GeneratorHarness.Compilation([("/repo/Tests/OrderTests.cs", source)], StepsLibrary().Reference);
         return await compilation.WithAnalyzers([new NoCheckAnalyzer()]).GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+    }
+
+    /// <summary>A project of helpers that the test project references, with one <c>[CountsAsCheck]</c> helper.</summary>
+    private static Library StepsLibrary()
+    {
+        var compilation = CSharpCompilation.Create(
+            "Shop.Library",
+            [CSharpSyntaxTree.ParseText("""
+                namespace Shop.Library;
+
+                public static class Steps
+                {
+                    public static void Total(int value) { }
+
+                    public static void AssertTotal(int value) { }
+
+                    [VerificationGlue.Tests.CountsAsCheck]
+                    public static void RoundTrips(int value) { }
+                }
+                """)],
+            [.. VerificationGlue.Generators.Testing.PlatformReferences.All, MetadataReference.CreateFromFile(typeof(CountsAsCheckAttribute).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        using var stream = new MemoryStream();
+        var emitted = compilation.Emit(stream);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
+        return new Library("Shop.Library", stream.ToArray(), null);
     }
 }

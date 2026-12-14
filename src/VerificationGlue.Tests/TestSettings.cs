@@ -27,7 +27,8 @@ public sealed class TestSettings
     /// <param name="attempts">The time limit, <c>[Retry]</c> and <c>[Repeat]</c>, or null for none of them.</param>
     /// <param name="allowNoChecks">
     /// The <c>Allow</c> of the nearest <c>[AllowNoChecks]</c>, or true with none when the assembly references another
-    /// check library.
+    /// check library. It is also true when the test checks only through calls that the runner cannot count, such as a
+    /// <c>[CountsAsCheck]</c> method.
     /// </param>
     public TestSettings(
         KeyValuePair<string, string>[]? traits = null,

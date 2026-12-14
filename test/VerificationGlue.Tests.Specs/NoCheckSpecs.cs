@@ -4,7 +4,8 @@ namespace VerificationGlue.Tests.Specs;
 /// The mark of docs/design/empty-and-flaky-tests.md, run on the fixture's NoCheckTests.cs: a test that passed and
 /// whose test method ran no check starts its output with <c>Ran no check.</c>, and the run ends with a warning that
 /// names it. A check in the constructor or <c>IAsyncInitializer</c> does not count, and a check in an awaited helper,
-/// a started task, a call check and a child process does.
+/// a started task, a call check and a child process does. A test that checks only through a <c>[CountsAsCheck]</c>
+/// helper or a CsCheck property is not marked.
 /// </summary>
 public class NoCheckSpecs
 {
@@ -18,6 +19,8 @@ public class NoCheckSpecs
         "Checks_in_a_started_task",
         "Makes_a_call_check",
         "Makes_an_order_check",
+        "Checks_through_a_CountsAsCheck_helper",
+        "Checks_through_a_CsCheck_property",
         "Fails_with_no_check",
         "Passes_its_second_attempt_with_no_check",
         "Makes_no_check_in_its_own_process",
@@ -48,6 +51,8 @@ public class NoCheckSpecs
     [InlineData("Makes_a_call_check")]
     [InlineData("Makes_an_order_check")]
     [InlineData("Makes_a_check_in_its_own_process")]
+    [InlineData("Checks_through_a_CountsAsCheck_helper")]
+    [InlineData("Checks_through_a_CsCheck_property")]
     public void A_test_that_ran_a_check_or_allows_none_is_not_marked(string name)
     {
         var result = Run.Value.Results[name];
@@ -91,7 +96,7 @@ public class NoCheckSpecs
         var result = Fixture.Run(new Dictionary<string, string> { ["VERIFICATIONGLUE_AGENT"] = "1" }, "--filter", Filter);
         var output = result.Output.Replace("\r\n", "\n");
 
-        Assert.Contains("SUMMARY 12 tests: 1 failed, 1 flaky, 10 passed, 0 skipped, 4 ran no check\n", output);
+        Assert.Contains("SUMMARY 14 tests: 1 failed, 1 flaky, 12 passed, 0 skipped, 4 ran no check\n", output);
         Assert.DoesNotContain("passed and ran no check:", output);
     }
 }

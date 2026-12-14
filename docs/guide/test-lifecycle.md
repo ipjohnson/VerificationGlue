@@ -245,7 +245,7 @@ public partial class StartupTests
 }
 ```
 
-The build reports `warning VGT0021: Starts makes no check.` for the first test. The warning reads the test's body and the methods of its project that the body calls. A call to a fluent check, a `Received()` check, an `Assert` of another library, or a helper whose name starts with `Assert`, `Verify`, `Check`, `Expect` or `Should` counts. The diagnostics page lists what it cannot see.
+The build reports `warning VGT0021: Starts makes no check.` for the first test. The warning reads the test's body and the methods of its project that the body calls. A call to a fluent check, a `Received()` check, an `Assert` of another library, a helper whose name starts with `Assert`, `Verify`, `Check`, `Expect` or `Should`, a method with `[CountsAsCheck]`, or CsCheck's `Sample` with a `bool` predicate counts. The diagnostics page lists what it cannot see.
 
 When the run passes, the output of `Starts` starts with the line `Ran no check.`, and the run ends with this warning:
 
@@ -260,6 +260,7 @@ When the run passes, the output of `Starts` starts with the line `Ran no check.`
 - The warning names up to 20 tests. In the output for a coding agent, the summary line ends with `, 1 ran no check` instead.
 - The mark does not fail the test.
 - The runner cannot count the checks of FluentAssertions, Shouldly, xunit, NUnit, MSTest, NSubstitute, Moq or Playwright's `Expect`. So a test assembly that references one of them gets no mark. The build warning still runs there.
+- The runner cannot count a call to a `[CountsAsCheck]` helper, to CsCheck's `Sample` with a `bool` predicate, or to a helper that the warning counts by its name. A test that checks only through such calls gets no mark. A test that also makes a check of `VerificationGlue` or `VerificationGlue.Mocks` is marked by its count.
 - A check on a flow that drops the execution context, such as under `ExecutionContext.SuppressFlow()`, does not reach the count, and the test is marked although it checked.
 
 `[AllowNoChecks]` turns off both the warning and the mark for a test that checks only that the code does not throw. It applies to a test, a class or an assembly, and the attribute nearest the test wins. `[AllowNoChecks(false)]` turns them back on below a wider attribute. Setting VGT0021 to `none` in `.editorconfig` turns off the warning and leaves the mark.

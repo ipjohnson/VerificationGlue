@@ -1060,7 +1060,7 @@ internal static class TestDiscovery
             method.TypeArguments.Select(DisplayTypeName).ToArray(),
             SymbolEqualityComparer.Default.Equals(method.ContainingType, type) ? null : method.ContainingType.GetTypeDefinition(),
             OwnProcess(method, type),
-            AllowNoChecks(method, type, compilation) ?? CheckLibraries.Referenced(compilation),
+            (AllowNoChecks(method, type, compilation) ?? CheckLibraries.Referenced(compilation)) || CheckLibraries.ChecksOnlyWhereNotCounted(method, compilation),
             invalidData is not null,
             invalidData?.Source);
 
