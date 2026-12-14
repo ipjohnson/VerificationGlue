@@ -10,23 +10,27 @@ namespace VerificationGlue.Tests;
 /// <see cref="TestContext"/>.
 /// </summary>
 /// <example>
-/// A policy that passes when the fewest bytes are at most the limit in <c>args[0]</c>, over 5 runs:
+/// A policy that passes when the fewest bytes are at most the limit that limits.json gives for the key in
+/// <c>args[0]</c>. A fixed ceiling needs no policy: <c>[AllocationTest(1024, Mode = AllocationMode.AtMost)]</c>.
 /// <code>
-/// public sealed class Ceiling : IAllocationPolicy
+/// public sealed class FileLimit : IAllocationPolicy
 /// {
-///     public AllocationSettings Configure(IReadOnlyList&lt;string&gt; args, TestContext context, AllocationSettings settings) =&gt;
-///         settings with { Runs = 5 };
+///     private long _limit;
 ///
-///     public AllocationVerdict Check(IReadOnlyList&lt;string&gt; args, TestContext context, AllocationMeasurement measurement)
+///     public AllocationSettings Configure(IReadOnlyList&lt;string&gt; args, TestContext context, AllocationSettings settings)
 ///     {
-///         var limit = long.Parse(args[0], CultureInfo.InvariantCulture);
-///         return measurement.Least &lt;= limit
-///             ? AllocationVerdict.Pass
-///             : AllocationVerdict.Fail($"at most {limit} bytes", $"{measurement.Least - limit} more than the ceiling");
+///         using var limits = JsonDocument.Parse(File.ReadAllText("limits.json"));
+///         _limit = limits.RootElement.GetProperty(args[0]).GetInt64();
+///         return settings;
 ///     }
+///
+///     public AllocationVerdict Check(IReadOnlyList&lt;string&gt; args, TestContext context, AllocationMeasurement measurement) =&gt;
+///         measurement.Least &lt;= _limit
+///             ? AllocationVerdict.Pass
+///             : AllocationVerdict.Fail($"at most {_limit} bytes", $"{measurement.Least - _limit} more than the limit");
 /// }
 ///
-/// [AllocationTest&lt;Ceiling&gt;("1024")]
+/// [AllocationTest&lt;FileLimit&gt;("parse-order")]
 /// public void Parses() =&gt; Parser.Parse("{}");
 /// </code>
 /// </example>
@@ -40,8 +44,9 @@ public interface IAllocationPolicy
     /// <param name="context">The test's context.</param>
     /// <param name="settings">
     /// The settings that the attribute's <see cref="AllocationTestAttribute{TPolicy}.WarmUp"/>,
-    /// <see cref="AllocationTestAttribute{TPolicy}.UntilStable"/> and
-    /// <see cref="AllocationTestAttribute{TPolicy}.Operations"/> set.
+    /// <see cref="AllocationTestAttribute{TPolicy}.UntilStable"/>, <see cref="AllocationTestAttribute{TPolicy}.Operations"/>,
+    /// <see cref="AllocationTestAttribute{TPolicy}.Runs"/> and <see cref="AllocationTestAttribute{TPolicy}.MeasureAfterGen0"/>
+    /// set.
     /// </param>
     AllocationSettings Configure(IReadOnlyList<string> args, TestContext context, AllocationSettings settings) => settings;
 

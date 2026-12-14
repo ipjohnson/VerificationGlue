@@ -181,7 +181,7 @@ public class AllocationTestSpecs
         var generated = string.Concat(GeneratorHarness.Driver(new TestGenerator()).RunGenerators(input, CancellationToken.None).GetRunResult().GeneratedTrees.Select(tree => tree.ToString()));
 
         Assert.StartsWith("[VerificationGlue.Tests.AllocationTestAttribute`1[[Ceiling, ", attributes);
-        Assert.EndsWith("{ Args = [\"parse\", \"small\"], Operations = 1, UntilStable = False, WarmUp = 3 }]", attributes);
+        Assert.EndsWith("{ Args = [\"parse\", \"small\"], MeasureAfterGen0 = False, Operations = 1, Runs = 3, UntilStable = False, WarmUp = 3 }]", attributes);
         Assert.Contains("new global::VerificationGlue.Tests.AllocationTestAttribute<global::Ceiling>(", generated);
         Assert.DoesNotContain("Activator", generated);
     }

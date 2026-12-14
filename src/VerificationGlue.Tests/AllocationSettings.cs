@@ -1,13 +1,15 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 
 namespace VerificationGlue.Tests;
 
 /// <summary>
 /// How an allocation test measures its body: the calls before the measurement, the calls in one measured run, the
 /// measured runs, and whether one more run follows a gen0 collection. <see cref="AllocationTestAttribute"/> and
-/// <see cref="AllocationTestAttribute{TPolicy}"/> set <see cref="WarmUp"/>, <see cref="UntilStable"/> and
-/// <see cref="Operations"/>. <see cref="IAllocationPolicy.Configure"/> can change any of them with <c>with</c>, such
-/// as <c>settings with { Runs = 5 }</c>.
+/// <see cref="AllocationTestAttribute{TPolicy}"/> set each of them with a property of the same name, such as
+/// <c>[AllocationTest(0, Runs = 5)]</c>. <see cref="IAllocationPolicy.Configure"/> can change any of them with
+/// <c>with</c>, such as <c>settings with { Runs = 5 }</c>.
 /// </summary>
 public sealed record AllocationSettings
 {
@@ -100,6 +102,40 @@ public sealed record AllocationSettings
     /// True to measure one more run right after <c>GC.Collect(0)</c>, after the <see cref="Runs"/>, and keep its bytes
     /// as <see cref="AllocationMeasurement.AfterGen0"/>. The default is false. The run shows code that rebuilds a cache
     /// the collector dropped, such as one held by a <see cref="WeakReference{T}"/>, which the warm runs do not show.
+    /// <see cref="AllocationTestAttribute"/> compares that run with its bytes as it compares the fewest bytes, and a
+    /// policy reads <see cref="AllocationMeasurement.AfterGen0"/>.
     /// </summary>
     public bool MeasureAfterGen0 { get; init; }
+
+    /// <summary>
+    /// The settings that differ from their defaults, as the named arguments of an attribute, such as
+    /// <c>WarmUp = 3</c>, in the order of the properties.
+    /// </summary>
+    internal IEnumerable<string> NamedArguments()
+    {
+        if (WarmUp != 1)
+        {
+            yield return "WarmUp = " + WarmUp.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (UntilStable)
+        {
+            yield return "UntilStable = true";
+        }
+
+        if (Operations != 1)
+        {
+            yield return "Operations = " + Operations.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (Runs != VerifySyntax.AllocatedRuns)
+        {
+            yield return "Runs = " + Runs.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (MeasureAfterGen0)
+        {
+            yield return "MeasureAfterGen0 = true";
+        }
+    }
 }

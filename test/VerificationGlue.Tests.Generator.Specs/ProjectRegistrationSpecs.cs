@@ -14,6 +14,7 @@ public class ProjectRegistrationSpecs
     {
         ["test/VerificationGlue.Tests.Fixture"] =
         [
+            "\"Fixture.AllocationModeTests.Refuses_a_negative_tolerance()\": CreateMethodAttributes throws System.ArgumentOutOfRangeException(\"Tolerance is the bytes that the count may differ from Bytes by, 0 or more. (Parameter 'Tolerance')\")",
             "\"Fixture.AllocationTests.Refuses_0_operations()\": CreateMethodAttributes throws System.ArgumentOutOfRangeException(\"Operations is the calls of the body in one measured run, 1 or more. (Parameter 'Operations')\")",
             "\"Fixture.BrokenClassTests.Broken_class_first()\": CreateClassAttributes throws System.InvalidOperationException(\"The class attribute constructor failed.\")",
             "\"Fixture.BrokenClassTests.Broken_class_second()\": CreateClassAttributes throws System.InvalidOperationException(\"The class attribute constructor failed.\")",

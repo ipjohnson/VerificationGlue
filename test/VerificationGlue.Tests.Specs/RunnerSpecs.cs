@@ -200,6 +200,7 @@ public class RunnerSpecs
         .. QuarantineSpecs.Explicit,
         .. AllocationTestSpecs.Explicit,
         .. AllocationPolicySpecs.Explicit,
+        .. AllocationModeSpecs.Explicit,
     ];
 
     [Fact]
