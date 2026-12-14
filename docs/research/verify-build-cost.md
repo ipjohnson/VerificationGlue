@@ -195,7 +195,7 @@ What these figures leave out:
 - Tests with rows, containers, mocks or data sources. The benchmark's tests take no parameter and have no setting.
 - An earlier run of this mode, on 2026-12-08, stopped with the first Descriptors build at 2 seconds of CPU and no compiler process for three hours. Its folder was in the session's temporary directory, which was removed while it ran. That removal is the likely cause and was not proved. Each build and each `--list-tests` now has a time limit, of 15 and 2 minutes, after which the run stops the process tree and fails with the last lines of its output.
 
-Mocks were not measured. They generate code for each mocked type and not for each call, and `test/Generator.Benchmarks/mock-budgets.json` holds their budgets.
+Mocks were not measured. They generate code for each mocked type and not for each call, and the benchmark tests in `test/Generator.Budgets` hold their budgets.
 
 ## 7. Alternatives that were probed
 
