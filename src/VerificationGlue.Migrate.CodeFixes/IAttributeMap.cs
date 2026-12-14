@@ -28,6 +28,15 @@ internal interface IAttributeMap
     bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass);
 
     /// <summary>
+    /// True when the map gives no fix to a method whose body uses a type of <see cref="Namespace"/>, such as TUnit's
+    /// <c>TestContext</c>. Then each use of such a type outside the attributes the fix writes belongs to code that the
+    /// framework still runs. When the fix adds <c>using VerificationGlue.Tests;</c> and <see cref="Namespace"/> stays
+    /// imported, it writes each use whose name VerificationGlue.Tests also declares in full with
+    /// <see cref="Namespace"/>, so that the use keeps the framework's type.
+    /// </summary>
+    bool LeavesUsesOfItsTypes { get; }
+
+    /// <summary>
     /// True for a class attribute of the framework that only marks a test class, such as MSTest's
     /// <c>TestClassAttribute</c>. The fix removes it from the class once no other member of the class has an attribute
     /// of <see cref="Namespace"/>.

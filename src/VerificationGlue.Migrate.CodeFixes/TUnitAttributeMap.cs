@@ -57,6 +57,8 @@ internal sealed class TUnitAttributeMap : IAttributeMap
 
     public bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass) => false;
 
+    public bool LeavesUsesOfItsTypes => true;
+
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
     public bool DropsArguments(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == RunOn;

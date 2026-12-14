@@ -22,7 +22,9 @@ namespace VerificationGlue.Migrate.CodeFixes;
 /// namespace when nothing else in the file binds to it. While the namespace stays imported, a written attribute whose
 /// name the namespace also has, such as NUnit's <c>[Explicit]</c>, is written as <c>[VerificationGlue.Tests.Explicit]</c>
 /// so that it does not bind to both. When the fix adds the using directive of VerificationGlue.Tests, the other uses of
-/// such a name are written in full as well.
+/// such a name are written in full as well. For a map whose <see cref="IAttributeMap.LeavesUsesOfItsTypes"/> is true,
+/// such as TUnit's, so are the other names of a framework type that VerificationGlue.Tests also declares, such as
+/// <c>Skip</c> in <c>Skip.Unless(...)</c>, which become <c>TUnit.Core.Skip</c>.
 /// </summary>
 [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(TestAttributeCodeFix))]
 [Shared]
@@ -175,7 +177,10 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
         var unused = maps.Where(map => !BindsToNamespace(root, model, map, rewritten, token)).ToList();
         var imported = maps.Where(map => !unused.Contains(map) || HasGlobalUsing(model.Compilation, map.Namespace)).ToList();
 
-        var others = addUsing ? Shadowed(root, model, imported, rewritten, token) : new Dictionary<AttributeSyntax, AttributeSyntax>();
+        var writtenLists = new HashSet<AttributeListSyntax>(fixes.Keys
+            .SelectMany(method => method.AttributeLists.Concat(method.ParameterList.Parameters.SelectMany(parameter => parameter.AttributeLists)))
+            .Concat(types.Keys.Concat(classes.Keys).SelectMany(type => type.AttributeLists)));
+        var others = addUsing ? Shadowed(root, model, imported, rewritten, writtenLists, token) : new Dictionary<SyntaxNode, string>();
 
         root = root.ReplaceNodes(
             fixes.Keys.Cast<SyntaxNode>().Concat(types.Keys).Concat(classes.Keys.Where(type => !types.ContainsKey(type))).Concat(others.Keys),
@@ -185,7 +190,8 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
                 TypeDeclarationSyntax type when types.ContainsKey(type) => WithAttributeLists((TypeDeclarationSyntax)current, type, types[type], imported, model.Compilation),
                 TypeDeclarationSyntax type when classes[type].Count == 0 => ((TypeDeclarationSyntax)current).WithAttributeLists(default).WithLeadingTrivia(original.GetLeadingTrivia()),
                 TypeDeclarationSyntax type => ((TypeDeclarationSyntax)current).WithAttributeLists(classes[type]),
-                AttributeSyntax attribute => others[attribute],
+                AttributeSyntax attribute => ((AttributeSyntax)current).WithName(InFull(others[attribute], (SimpleNameSyntax)((AttributeSyntax)current).Name)),
+                SimpleNameSyntax name => InFull(others[name], (SimpleNameSyntax)current),
                 _ => current,
             });
         if (addUsing)
@@ -232,31 +238,71 @@ public sealed class TestAttributeCodeFix : CodeFixProvider
     /// <summary>
     /// The attributes outside the rewritten ones whose name would bind to both the framework and VerificationGlue.Tests
     /// once the fix adds <c>using VerificationGlue.Tests;</c> and the framework's namespace stays imported, such as
-    /// NUnit's <c>[Retry]</c> on a test the map cannot rewrite. Each is written in full, with the namespace of
-    /// VerificationGlue.Tests when <see cref="IAttributeMap.HasSameNameInVerificationGlue"/> says that its attribute
-    /// replaces the framework's, and with the framework's otherwise.
+    /// NUnit's <c>[Retry]</c> on a test the map cannot rewrite, with the namespace to write each in full. That is the
+    /// namespace of VerificationGlue.Tests when <see cref="IAttributeMap.HasSameNameInVerificationGlue"/> says that its
+    /// attribute replaces the framework's, and the framework's otherwise. For a map whose
+    /// <see cref="IAttributeMap.LeavesUsesOfItsTypes"/> is true, it holds the other names of such a type outside
+    /// <paramref name="writtenLists"/> as well, such as TUnit's <c>Skip</c> in <c>Skip.Unless(...)</c>, with the
+    /// framework's namespace.
     /// </summary>
-    private static Dictionary<AttributeSyntax, AttributeSyntax> Shadowed(
-        SyntaxNode root, SemanticModel model, List<IAttributeMap> imported, HashSet<AttributeSyntax> rewritten, CancellationToken token)
+    private static Dictionary<SyntaxNode, string> Shadowed(
+        SyntaxNode root,
+        SemanticModel model,
+        List<IAttributeMap> imported,
+        HashSet<AttributeSyntax> rewritten,
+        HashSet<AttributeListSyntax> writtenLists,
+        CancellationToken token)
     {
-        var shadowed = new Dictionary<AttributeSyntax, AttributeSyntax>();
+        var shadowed = new Dictionary<SyntaxNode, string>();
         foreach (var attribute in root.DescendantNodes().OfType<AttributeSyntax>())
         {
             if (rewritten.Contains(attribute) ||
-                attribute.Name is not IdentifierNameSyntax name ||
+                attribute.Name is not IdentifierNameSyntax ||
                 AttributeClass(attribute, model, token) is not { ContainingType: null } type ||
                 imported.FirstOrDefault(map => InNamespace(type, map.Namespace)) is not { } map ||
-                model.Compilation.GetTypeByMetadataName(TestsNamespace + "." + type.MetadataName) is null)
+                !InVerificationGlue(model.Compilation, type))
             {
                 continue;
             }
 
-            var space = map.HasSameNameInVerificationGlue(type) ? TestsNamespace : map.Namespace;
-            shadowed[attribute] = attribute.WithName(SyntaxFactory.ParseName(space + "." + name.Identifier.ValueText).WithTriviaFrom(name));
+            shadowed[attribute] = map.HasSameNameInVerificationGlue(type) ? TestsNamespace : map.Namespace;
+        }
+
+        var leaving = imported.Where(map => map.LeavesUsesOfItsTypes).ToList();
+        if (leaving.Count == 0)
+        {
+            return shadowed;
+        }
+
+        foreach (var name in root.DescendantNodes(node => node is not UsingDirectiveSyntax).OfType<SimpleNameSyntax>())
+        {
+            if (name.Parent is AttributeSyntax || Qualified(name))
+            {
+                continue;
+            }
+
+            var info = model.GetSymbolInfo(name, token);
+            if ((info.Symbol ?? info.CandidateSymbols.FirstOrDefault()) is not INamedTypeSymbol { ContainingType: null } type ||
+                name.Identifier.ValueText != type.Name ||
+                leaving.FirstOrDefault(map => InNamespace(type, map.Namespace)) is not { } map ||
+                !InVerificationGlue(model.Compilation, type) ||
+                name.Ancestors().OfType<AttributeListSyntax>().Any(writtenLists.Contains))
+            {
+                continue;
+            }
+
+            shadowed[name] = map.Namespace;
         }
 
         return shadowed;
     }
+
+    /// <summary>True when VerificationGlue.Tests declares a public type with the metadata name of <paramref name="type"/>.</summary>
+    private static bool InVerificationGlue(Compilation compilation, INamedTypeSymbol type) =>
+        compilation.GetTypeByMetadataName(TestsNamespace + "." + type.MetadataName) is { DeclaredAccessibility: Accessibility.Public };
+
+    private static QualifiedNameSyntax InFull(string space, SimpleNameSyntax name) =>
+        SyntaxFactory.QualifiedName(SyntaxFactory.ParseName(space), name.WithoutTrivia()).WithTriviaFrom(name);
 
     /// <summary>
     /// The type with its written attribute lists, qualified as <see cref="Apply"/> qualifies the method's. When none is

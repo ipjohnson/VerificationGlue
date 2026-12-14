@@ -35,6 +35,8 @@ internal sealed class XunitAttributeMap : IAttributeMap
 
     public bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == Trait;
 
+    public bool LeavesUsesOfItsTypes => false;
+
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
     public bool DropsArguments(INamedTypeSymbol attributeClass) => false;
