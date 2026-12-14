@@ -355,7 +355,7 @@ Phase 1 figures, the median of 5 runs on an Apple silicon Mac, for 500 interface
 
 The budgets are about four times the local figures, because CI runners are slower. On CI the compile median before Preview B was 2,629 ms.
 
-The typed surface of Preview B adds about a third to the compile time. In alternating runs on the same Mac, the compile median was 1,170 to 1,445 ms without it and 1,715 to 1,764 ms with it. The generator run times did not change beyond the noise. The `Check generator budgets` step in CI runs `test/Generator.Benchmarks` with `budget test/Generator.Benchmarks/mock-budgets.json` and fails when a median is over its budget. `MockGeneratorBenchmarks` gives the same scenarios through BenchmarkDotNet.
+The typed surface of Preview B adds about a third to the compile time. In alternating runs on the same Mac, the compile median was 1,170 to 1,445 ms without it and 1,715 to 1,764 ms with it. The generator run times did not change beyond the noise. The `Check generator budgets` step in CI runs the benchmark tests of `test/Generator.Budgets` in Release. Each test runs the methods of `MockGeneratorBenchmarks` with `[BenchmarkTest<MockGeneratorBenchmarks>]` and fails when the median of its method is over its budget.
 
 Every mock call allocates an argument array and boxes value types. That is acceptable for tests. A typed fast path for calls with no matchers can come later if the benchmark shows a need.
 
