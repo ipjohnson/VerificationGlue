@@ -69,6 +69,21 @@ public readonly struct CollectionShould<T>
 
     /// <summary>Checks that an item of the subject equals <paramref name="expected"/> by <see cref="EqualityComparer{T}.Default"/>.</summary>
     /// <param name="expected">The item the subject must hold.</param>
+    /// <remarks>
+    /// This overload and <see cref="Contain(T, string)"/> take no <c>params</c> array, so a call that
+    /// passes <c>null</c> on a collection of a nullable type, such as <c>Contain(null)</c>, binds to them
+    /// and not to <see cref="Contain(Func{T, bool}, string, string)"/>. On a collection of a delegate
+    /// type, a lambda that converts to the item type binds here too.
+    /// </remarks>
+    public ShouldResult<CollectionShould<T>> Contain(T expected) => Contain(expected, "", []);
+
+    /// <inheritdoc cref="Contain(T)"/>
+    /// <param name="expected">The item the subject must hold.</param>
+    /// <param name="because">Why the check must pass, shown in the failure.</param>
+    public ShouldResult<CollectionShould<T>> Contain(T expected, string because) => Contain(expected, because, []);
+
+    /// <inheritdoc cref="Contain(T)"/>
+    /// <param name="expected">The item the subject must hold.</param>
     /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
     /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
     public ShouldResult<CollectionShould<T>> Contain(T expected, string because = "", params object[] becauseArgs)

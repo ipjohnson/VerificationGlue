@@ -879,6 +879,51 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
+    public void Contain_null_checks_for_a_null_item()
+    {
+        List<int?> lengths = [1, null];
+        List<string?> names = ["a", null];
+        List<Func<int, bool>?> rules = [null];
+
+        lengths.Should().Contain(1).And.Contain(null).And.Contain(null, "a line has no length");
+        names.Should().Contain(null).And.Contain(null, "a name is missing");
+        rules.Should().Contain(null);
+    }
+
+    [VerifyTest]
+    public void Contain_null_fails_on_a_collection_without_a_null_item()
+    {
+        List<int?> lengths = [1, 2];
+        List<string?> names = ["a"];
+
+        var length = Fails(() => lengths.Should().Contain(null));
+        var name = Fails(() => names.Should().Contain(null, "a name is missing"));
+
+        Assert.Equal("lengths.Should().Contain(null)", length.Text);
+        Assert.Equal(("[1, 2]", "contains null"), Values(length));
+        Assert.Equal(("[\"a\"]", "contains null"), Values(name));
+        Assert.Equal("a name is missing", name.Because);
+    }
+
+    [VerifyTest]
+    public void Contain_with_a_lambda_binds_to_the_predicate_on_a_collection_of_a_nullable_type()
+    {
+        List<int?> lengths = [1, 2];
+        List<object?> items = [1, "a"];
+
+        lengths.Should().Contain(length => length > 1).And.Contain(length => length != null);
+        var greater = Fails(() => lengths.Should().Contain(length => length > 2));
+        var nullLength = Fails(() => lengths.Should().Contain(length => length == null));
+        var nullItem = Fails(() => items.Should().Contain(item => item == null));
+        var typed = Fails(() => items.Should().Contain((object? item) => item == null));
+
+        Assert.Equal(("[1, 2]", "an item matching length => length > 2"), Values(greater));
+        Assert.Equal(("[1, 2]", "an item matching length => length == null"), Values(nullLength));
+        Assert.Equal(("[1, \"a\"]", "an item matching item => item == null"), Values(nullItem));
+        Assert.Equal(("[1, \"a\"]", "an item matching (object? item) => item == null"), Values(typed));
+    }
+
+    [VerifyTest]
     public void OnlyContain_and_Contain_with_a_predicate_fail_on_null_and_empty()
     {
         List<string>? none = null;
