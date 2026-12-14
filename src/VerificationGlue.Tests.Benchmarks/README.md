@@ -47,8 +47,11 @@ A parameter that names no method of the run fails the test before anything runs,
 
 A benchmark measures nothing useful in a non-optimized build, so the test skips in a Debug build and says to build with `-c Release`. `RunNonOptimized = true` runs it anyway. The test also skips in a Native AOT binary, because the in-process toolchain needs the JIT.
 
+Each value, such as `parse.Allocated` or `parse.Ratio`, gets the checks of a number. `parse.Should()` compares the method with another: `BeFasterThan`, `BeSlowerThan` and `NotBeSlowerThan` run BenchmarkDotNet's statistical test, and `NotAllocateMoreThan` compares the bytes. A failed check adds a `detail` line with the case's mean and error, Gen0, iterations and report.
+
 The test project references this package and `VerificationGlue.Tests` at one version.
 
 ## Docs
 
+- [Check a benchmark in a test](../../docs/guide/benchmark-tests.md)
 - [The design](../../docs/design/benchmarks.md)

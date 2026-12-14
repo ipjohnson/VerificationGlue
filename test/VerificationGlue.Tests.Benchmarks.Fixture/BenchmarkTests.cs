@@ -20,7 +20,7 @@ public class ParserTests
     {
         anyName.Results.Select(result => result.Method).Should().Equal(["Parse", "ParseLegacy"]);
         anyName.Baseline!.Method.Should().Be("ParseLegacy");
-        anyName["parse"].Should().BeSameAs(anyName.Results[0]);
+        ReferenceEquals(anyName["parse"], anyName.Results[0]).Should().BeTrue();
         anyName.Summary.BenchmarksCases.Single(benchmarkCase => benchmarkCase.Descriptor.WorkloadMethod.Name == "Parse")
             .Job.Run.IterationCount.Should().Be(15);
         File.Exists(anyName.ReportPath).Should().BeTrue();
@@ -30,7 +30,7 @@ public class ParserTests
     public void Runs_every_method_with_an_empty_filter(BenchmarkResult parse, BenchmarkRun run)
     {
         run.Results.Should().HaveCount(2);
-        parse.Should().BeSameAs(run["Parse"]);
+        ReferenceEquals(parse, run["Parse"]).Should().BeTrue();
         parse.Cases.Should().HaveCount(1);
         parse.Report.Should().BeSameAs(parse.Cases[0].Report);
         parse.Mean.Should().BeGreaterThan(0);
@@ -43,7 +43,7 @@ public class ParserTests
     public void Runs_only_the_methods_of_its_filter(BenchmarkRun run)
     {
         run.Results.Select(result => result.Method).Should().Equal(["Parse"]);
-        run.Baseline.Should().BeNull();
+        (run.Baseline is null).Should().BeTrue();
     }
 
     [BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse))]

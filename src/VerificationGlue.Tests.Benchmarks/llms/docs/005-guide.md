@@ -1,0 +1,1 @@
+- [Check a benchmark in a test](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/benchmark-tests.md): one test with two checks, a shared run, `[Params]` cases, the baseline ratio, Debug and Native AOT, and the full report.

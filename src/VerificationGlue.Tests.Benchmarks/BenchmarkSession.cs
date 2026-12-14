@@ -239,7 +239,7 @@ internal sealed partial class BenchmarkSession : IDisposable
         var message = FailureOf(type, summary, logger.Problems);
         return message is not null
             ? new BenchmarkSession(folder, null, message, null, reportPath, logPath)
-            : new BenchmarkSession(folder, BenchmarkRun.From(type, summary, selected, reportPath), null, null, reportPath, logPath);
+            : new BenchmarkSession(folder, BenchmarkRun.From(type, summary, selected, reportPath, runNonOptimized && NonOptimizedReason(type) is not null), null, null, reportPath, logPath);
     }
 
     /// <summary>

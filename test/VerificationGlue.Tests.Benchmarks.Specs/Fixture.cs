@@ -18,7 +18,7 @@ internal static class Fixture
         .Single(attribute => attribute.Key == "VerificationGlue.TargetFramework").Value!;
 
     private static readonly Lazy<(IReadOnlyDictionary<string, TrxResult> Release, IReadOnlyDictionary<string, TrxResult> Debug)> s_results =
-        new(() => (Run("Release", expectedExitCode: 2), Run("Debug", expectedExitCode: 0)), LazyThreadSafetyMode.ExecutionAndPublication);
+        new(() => (Run("Release", expectedExitCode: 2), Run("Debug", expectedExitCode: 2)), LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>The results of the Release build, where the benchmark tests run.</summary>
     public static IReadOnlyDictionary<string, TrxResult> Release => s_results.Value.Release;
@@ -26,9 +26,12 @@ internal static class Fixture
     /// <summary>The results of the Debug build, where the benchmark tests skip.</summary>
     public static IReadOnlyDictionary<string, TrxResult> Debug => s_results.Value.Debug;
 
+    /// <summary>The folder of VerificationGlue.slnx.</summary>
+    public static string Root { get; } = FindRoot();
+
     private static IReadOnlyDictionary<string, TrxResult> Run(string configuration, int expectedExitCode)
     {
-        var project = Path.Combine(FindRoot(), "test", "VerificationGlue.Tests.Benchmarks.Fixture");
+        var project = Path.Combine(Root, "test", "VerificationGlue.Tests.Benchmarks.Fixture");
         var build = Process("dotnet", project, ["build", "-c", configuration]);
         Assert.True(build.ExitCode == 0, $"dotnet build -c {configuration} of the fixture failed:\n" + build.Output);
 

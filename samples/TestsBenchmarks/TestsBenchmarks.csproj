@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The sample in docs/guide/benchmark-tests.md. CI builds it in Release and runs its benchmark tests with the
+    solution. In a Debug build each test but the one with RunNonOptimized skips.
+  -->
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Benchmarks/VerificationGlue.Tests.Benchmarks.csproj" />
+    <ProjectReference Include="../../src/VerificationGlue.Tests.Generator/VerificationGlue.Tests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+  </ItemGroup>
+
+  <Import Project="../../src/VerificationGlue.Tests/build/VerificationGlue.Tests.targets" />
+</Project>

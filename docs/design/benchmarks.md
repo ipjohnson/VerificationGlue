@@ -1,6 +1,6 @@
 # VerificationGlue.Tests.Benchmarks: run a BenchmarkDotNet benchmark in a test
 
-Status: design, 2026-12-13. The package core of [Rollout](#rollout) step 1 is built in `src/VerificationGlue.Tests.Benchmarks`, with its specs in `test/VerificationGlue.Tests.Benchmarks.Specs`. Its guide page, its sample and steps 2 to 4 are not built. Parent: [tests.md](tests.md). Companion: [fluent-checks.md](fluent-checks.md), whose failure format the checks use. Evidence: `spikes/benchmarks`, whose results are in [The spike](#the-spike).
+Status: design, 2026-12-13. [Rollout](#rollout) steps 1 and 2 are built in `src/VerificationGlue.Tests.Benchmarks`, with their specs in `test/VerificationGlue.Tests.Benchmarks.Specs`, the guide [Check a benchmark in a test](../guide/benchmark-tests.md) and its sample `samples/TestsBenchmarks`. Steps 3 and 4 are not built. Parent: [tests.md](tests.md). Companion: [fluent-checks.md](fluent-checks.md), whose failure format the checks use. Evidence: `spikes/benchmarks`, whose results are in [The spike](#the-spike).
 
 A test marked `[BenchmarkTest<T>]` runs the BenchmarkDotNet class `T` once, with no other test beside it, and takes the results as parameters. The test checks allocations, GC collections and relative speed with fluent checks. A failed check shows the numbers BenchmarkDotNet measured. BenchmarkDotNet measures, and VerificationGlue runs it from a test and checks what it measured.
 
@@ -67,10 +67,11 @@ check     parse.Allocated.Should().Be(0)
 at        ParserTests.cs:9
 actual    parse.Allocated = 184
 expected  0
-detail    ParserBenchmarks.Parse: 137.7 ns ± 2.1 ns, Gen0 0.0219, 15 iterations; report BenchmarkSpike.ParserBenchmarks-report-github.md
+detail    184 more than expected
+          ParserBenchmarks.Parse: 137.7 ns ± 2.1 ns, Gen0 0.0219 per 1,000 operations, 15 iterations; report BenchmarkSpike.ParserBenchmarks-report-github.md
 ```
 
-This message is a sketch. The checks step writes it into `docs/guide/messages.md` from a sample that fails on purpose.
+[Failure messages](../guide/messages.md#benchmark-checks) shows the real messages, from tests of `test/VerificationGlue.Tests.Benchmarks.Fixture` that fail on purpose.
 
 ## Package
 
@@ -194,7 +195,7 @@ When a debugger is attached, the test runs as usual. The runner already lifts it
 
 ## The first checks
 
-The values below are on `BenchmarkResult` for a method with one case, and on each `BenchmarkCaseResult`. Each is a `BenchmarkValue`, a struct that holds the number and the case it came from, so its check can write the `detail` line. It converts to its number, so a test can also compare it by hand.
+The values below are on `BenchmarkResult` for a method with one case, and on each `BenchmarkCaseResult`. Each is a `BenchmarkValue<T>`, a struct that holds the number and the case it came from, so its check can write the `detail` line. `Allocated` is a `BenchmarkValue<long>`, `Iterations` a `BenchmarkValue<int>`, and the others `BenchmarkValue<double>`. It converts to its number, so a test can also compare it by hand.
 
 | Value | Unit | From the report |
 |---|---|---|
@@ -209,18 +210,22 @@ The proposal counted GC collections for each operation. The spike changed that t
 
 `Ratio` is not the mean over the baseline's mean. BenchmarkDotNet divides the two distributions. In the first run of `ReportTests` the baseline's ratio to itself was 1.16, and `Parse` had a ratio of 0.85 where its mean over the baseline's mean was 0.73.
 
-A `BenchmarkValue` gets the numeric checks of [fluent-checks.md](fluent-checks.md#the-first-set-of-calls): `Be`, `NotBe`, `BeLessThan`, `BeLessThanOrEqualTo`, `BeGreaterThan`, `BeGreaterThanOrEqualTo` and `BeInRange`.
+`Should()` on a `BenchmarkValue<T>` returns the `NumericShould<T>` of [fluent-checks.md](fluent-checks.md#the-first-set-of-calls), so the value gets every numeric check, such as `Be`, `BeLessThan` and `BeInRange`. Its `ShouldSite` carries the case's `detail` line, which each failure adds after the check's own.
 
 `BenchmarkResult.Should()` and `BenchmarkCaseResult.Should()` add the checks that compare two results:
 
 | Check | Passes when |
 |---|---|
-| `BeFasterThan(other, threshold = "10%")` | BenchmarkDotNet's statistical test finds the subject faster than `other` by more than the threshold |
-| `NotBeSlowerThan(other, threshold = "10%")` | The test does not find the subject slower than `other` by more than the threshold |
+| `BeFasterThan(other, because = "", threshold = "10%")` | BenchmarkDotNet's statistical test finds the subject faster than `other` by more than the threshold |
+| `BeSlowerThan(other, because = "", threshold = "10%")` | The test finds the subject slower than `other` by more than the threshold |
+| `NotBeSlowerThan(other, because = "", threshold = "10%")` | The test does not find the subject slower than `other` by more than the threshold |
+| `NotAllocateMoreThan(other, because = "")` | The subject allocates no more bytes for each operation than `other` |
 
-Both checks run the test that BenchmarkDotNet's `StatisticalTestColumn` runs: `new SimpleEquivalenceTest(MannWhitneyTest.Instance).Perform(subject, other, threshold, SignificanceLevel.P1E5)`, where `Lesser` means faster and `Greater` means slower. The threshold of 10% and the significance level of 1E-05 are the defaults of `StatisticalTestColumn.CreateDefault()`. So a check and the report's column give the same answer. The proposal to decide by the statistical test and not by comparing means holds.
+`other` is a `BenchmarkResult` with one case or a `BenchmarkCaseResult`. Each check ends with a `[CallerArgumentExpression]` parameter for the text of `other`, so `because` is shown as written and there is no `becauseArgs`, as for `OnlyContain` in [fluent-checks.md](fluent-checks.md#checks-that-take-a-predicate). The threshold is a string that `Threshold.Parse` reads, such as `"25%"` or `"5ns"`, and comes after `because`, so `BeFasterThan(parseLegacy, "the reason")` cannot pass a reason as the threshold. A test names it, as in `threshold: "25%"`.
 
-Both checks first count the iterations of each side. With fewer than 10, the check fails and says the job has too few iterations to decide at 1E-05, and names `BenchmarkJob.Test`. It does not take the answer that `SimpleEquivalenceTest` gives from the shift alone, because that answer ignores the iterations. In the spike it called two identical methods different on a loaded machine.
+The speed checks run the test that BenchmarkDotNet's `StatisticalTestColumn` runs: `new SimpleEquivalenceTest(MannWhitneyTest.Instance).Perform(subject, other, threshold, SignificanceLevel.P1E5)`, where `Lesser` means faster and `Greater` means slower. The threshold of 10% and the significance level of 1E-05 are the defaults of `StatisticalTestColumn.CreateDefault()`. So a check and the report's column give the same answer. The proposal to decide by the statistical test and not by comparing means holds.
+
+The speed checks first count the iterations of each side. With fewer than 10, the check fails and says the job has too few iterations to decide at 1E-05, and names `BenchmarkJob.Test`. It does not take the answer that `SimpleEquivalenceTest` gives from the shift alone, because that answer ignores the iterations. In the spike it called two identical methods different on a loaded machine.
 
 Absolute time is opt-in. No check reads `Mean` or `Median` unless the test writes it, as in `parse.Mean.Should().BeLessThan(50)`.
 
@@ -228,17 +233,20 @@ Allocation and GC checks are exact and do not depend on the machine. `Parse` all
 
 ### What a failure shows
 
-A failed check gives the fluent failure of [messages.md](../guide/messages.md#fluent-checks): `check`, `at`, `actual` and `expected`. It adds one `detail` line with the case's name, the mean and its error, Gen0, the iteration count and the file name of the report. For `BeFasterThan`, the `actual` line gives the result of the test and both means, and the `expected` line gives the test, its threshold and its significance level:
+A failed check gives the fluent failure of [messages.md](../guide/messages.md#fluent-checks): `check`, `at`, `actual` and `expected`. It adds one `detail` line with the case's name, the mean and its error, Gen0 for each 1,000 operations, the iteration count and the file name of the report. A check that compares two cases adds a line for each. For `BeFasterThan`, the `actual` line gives the result of the test and both means with their errors, and the `expected` line gives the test, its threshold and its significance level:
 
 ```text
 check     parse.Should().BeFasterThan(parseLegacy)
 at        ParserTests.cs:10
-actual    parse = Indistinguishable from parseLegacy: 137.7 ns against 141.2 ns
+actual    parse = not significantly different from parseLegacy: 137.7 ns ± 2.1 ns against 141.2 ns ± 3.0 ns
 expected  faster than parseLegacy by more than 10%, Mann-Whitney at 1E-05
-detail    ParserBenchmarks.Parse: 137.7 ns ± 2.1 ns, Gen0 0, 15 iterations; report BenchmarkSpike.ParserBenchmarks-report-github.md
+detail    ParserBenchmarks.Parse: 137.7 ns ± 2.1 ns, Gen0 0 per 1,000 operations, 15 iterations; report BenchmarkSpike.ParserBenchmarks-report-github.md
+          ParserBenchmarks.ParseLegacy: 141.2 ns ± 3.0 ns, Gen0 0.0219 per 1,000 operations, 15 iterations; report BenchmarkSpike.ParserBenchmarks-report-github.md
 ```
 
-The checks need a public way to raise a fluent failure with a `detail` line from another package. [Custom checks](fluent-checks.md#custom-checks) designs a `Fail` member on each struct that `Should()` returns. It is not built: `FluentFailure` and `ShouldSite` are internal in `VerificationGlue` today. [Rollout](#rollout) step 2 builds it first.
+The report part names the file and not its path. The run's folder is a temporary one that the session deletes, and the test attaches a copy of the report with the same name to its result.
+
+The checks raise their failures through `ShouldSite`, which `VerificationGlue.Fluent` makes public for a check of another package, as [Custom checks](fluent-checks.md#custom-checks) says. `ShouldSite.WithDetail` gives the `detail` line of a value, and `ShouldSite.Fail` raises the failure of a comparison. The `Fail` member on each struct that `Should()` returns, which that section also designs, is not built.
 
 ## The spike
 
@@ -337,12 +345,11 @@ Every value of the first checks comes from a public member, and a column object 
 The generator change of decision 4 comes first, in this phase: the generator registers a method whose attribute ends in `Test` and implements `ITestAttribute`, and honors a `[ScheduleGroup]` on an attribute's class. Then, in order:
 
 1. **The package core.** `src/VerificationGlue.Tests.Benchmarks` with `BenchmarkTestAttribute<T>`, `BenchmarkJob`, `BenchmarkRun`, `BenchmarkResult`, `BenchmarkCaseResult` and the values as plain numbers. The middleware runs `T` once for each key with the in-process emit toolchain and the test job, skips in a non-optimized build and under Native AOT, writes the summary table to the output and attaches the report and the log. Parameter binding with its failure messages. Specs for the run-once rule, a failed run shared by two tests, the filter, cases from `[Params]` and `[Arguments]`, a parameter outside the filter, the skips and `RunNonOptimized`. A guide page and a sample.
-2. **The checks and failure messages.** The public `Fail` member of [Custom checks](fluent-checks.md#custom-checks) in `VerificationGlue`. `BenchmarkValue` and its numeric checks, `BeFasterThan` and `NotBeSlowerThan` with their iteration count rule, and the `detail` line. A failing sample for each check in `samples/Messages`, and its message in `docs/guide/messages.md`.
+2. **The checks and failure messages.** Built. The public `ShouldSite` of [Custom checks](fluent-checks.md#custom-checks) in `VerificationGlue`. `BenchmarkValue<T>` and its numeric checks, `Ratio`, `BeFasterThan`, `BeSlowerThan` and `NotBeSlowerThan` with their iteration count rule, `NotAllocateMoreThan`, and the `detail` line. A failing test for each check in `test/VerificationGlue.Tests.Benchmarks.Fixture`, because a benchmark needs the runner, and their messages in `docs/guide/messages.md`, compared with a fresh run with the numbers left out. The guide and `samples/TestsBenchmarks`, which step 1 left.
 3. **An analyzer** that reports a `BenchmarkResult` parameter whose name is no `[Benchmark]` method of `T`, and a name in the attribute's filter that is no `[Benchmark]` method of `T`. It takes the next free VGT ID, with a page under `docs/diagnostics`.
 4. **Move `test/Generator.Benchmarks/Budgets.cs` onto benchmark tests.** Each budget of `mock-budgets.json` becomes a check on the `Median` of a `MockGeneratorBenchmarks` method, in a test project that CI runs in Release. `Budgets.cs`, the `budget` argument of `Program.cs` and the "Check generator budgets" step of `.github/workflows/ci.yml` go. The budgets are absolute times, so they use the opt-in `Median` check. The `[IterationSetup]` of `ColdRun` makes each iteration one operation, so this test picks a job whose iterations fit that.
 
 ## Open questions
 
-- Whether `BeFasterThan` takes a `Threshold` from Perfolizer or a string such as `"10%"`. A string keeps Perfolizer out of the test's `using` lines, and `Threshold.Parse` reads it.
 - How a `[Config]` on `T` combines with the job the attribute picks. The spike did not try it.
 - Whether a test run that selects one benchmark test with `--vg-filter` should run only the methods that test's parameters read. Today's rule runs the whole filter of its attribute, so an empty filter runs every method of `T`.
