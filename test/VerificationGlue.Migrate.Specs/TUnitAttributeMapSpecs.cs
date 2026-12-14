@@ -10,9 +10,10 @@ namespace VerificationGlue.Migrate.Specs;
 public class TUnitAttributeMapSpecs
 {
     [VerifyTest]
-    public async Task Fix_all_writes_Test_Arguments_and_Skip_tests_bound_to_VerificationGlue_Tests_and_leaves_a_MethodDataSource_test(CancellationToken cancellationToken)
+    public async Task Fix_all_writes_Test_Arguments_and_Skip_tests_bound_to_VerificationGlue_Tests_and_leaves_a_MethodDataSource_test_of_Func_rows(CancellationToken cancellationToken)
     {
         const string before = """
+            using System;
             using System.Collections.Generic;
             using System.Threading.Tasks;
             using TUnit.Assertions;
@@ -24,7 +25,7 @@ public class TUnitAttributeMapSpecs
             /// <summary>Checkout totals.</summary>
             public class CheckoutTests
             {
-                public static IEnumerable<int> Quantities() => [1, 2];
+                public static IEnumerable<Func<int>> Quantities() => [() => 1, () => 2];
 
                 [Test]
                 public async Task Total_multiplies_quantity_and_price() => await Assert.That(2 * 10).IsEqualTo(20);
@@ -49,6 +50,7 @@ public class TUnitAttributeMapSpecs
 
         Assert.Equal(
             """
+            using System;
             using System.Collections.Generic;
             using System.Threading.Tasks;
             using TUnit.Assertions;
@@ -61,7 +63,7 @@ public class TUnitAttributeMapSpecs
             /// <summary>Checkout totals.</summary>
             public class CheckoutTests
             {
-                public static IEnumerable<int> Quantities() => [1, 2];
+                public static IEnumerable<Func<int>> Quantities() => [() => 1, () => 2];
 
                 [VerifyTest]
                 public async Task Total_multiplies_quantity_and_price() => await Assert.That(2 * 10).IsEqualTo(20);
@@ -203,6 +205,17 @@ public class TUnitAttributeMapSpecs
     [Row("[Test]\n[Arguments(1, Categories = [], DisplayName = \"one\")]", "int value", "[VerifyTest]\n[Row(1, DisplayName = \"one\")]")]
     [Row("[Test]\n[Arguments(1, Skip = null, DisplayName = null)]", "int value", "[VerifyTest]\n[Row(1)]")]
     [Row("[Test]\n[Arguments(1)]", "int value, System.Threading.CancellationToken token", "[VerifyTest]\n[Row(1)]")]
+    [Row("[Test]\n[Arguments(\"--animated\", \"-o\", \"-\")]", "params string[] options", "[VerifyTest]\n[Row(new object[] { new string[] { \"--animated\", \"-o\", \"-\" } })]")]
+    [Row("[Test]\n[Arguments(\"--animated\")]", "params string[] options", "[VerifyTest]\n[Row(new object[] { new string[] { \"--animated\" } })]")]
+    [Row("[Test]\n[Arguments]", "params string[] options", "[VerifyTest]\n[Row(new object[] { new string[0] })]")]
+    [Row("[Test]\n[Arguments()]", "params string[] options", "[VerifyTest]\n[Row(new object[] { new string[0] })]")]
+    [Row("[Test]\n[Arguments(\"a\", \"b\", Skip = \"flaky\")]", "params string[] options", "[VerifyTest]\n[Row(new object[] { new string[] { \"a\", \"b\" } }, Skip = \"flaky\")]")]
+    [Row("[Test]\n[Arguments(\"a\", 1)]", "params object[] values", "[VerifyTest]\n[Row(new object[] { new object[] { \"a\", 1 } })]")]
+    [Row("[Test]\n[Arguments(1, 2, 3)]", "int first, params long[] rest", "[VerifyTest]\n[Row(1, new long[] { 2, 3 })]")]
+    [Row("[Test]\n[Arguments(1)]", "int first, params long[] rest", "[VerifyTest]\n[Row(1, new long[0])]")]
+    [Row("[Test]\n[Arguments(1, 2)]", "int first, params int[] rest", "[VerifyTest]\n[Row(1, new int[] { 2 })]")]
+    [Row("[Test]\n[Arguments(1, System.DayOfWeek.Monday)]", "int first, params System.DayOfWeek[] days", "[VerifyTest]\n[Row(1, new DayOfWeek[] { System.DayOfWeek.Monday })]")]
+    [Row("[Test]\n[MethodDataSource(nameof(OrderTests.Cases))]", "int value", "[VerifyTest]\n[RowSource(nameof(OrderTests.Cases))]")]
     [Row("[Test]\n[Skip(\"later\")]", "", "[VerifyTest]\n[Skip(\"later\")]")]
     [Row("[Test]\n[Category(\"Fast\")]", "", "[VerifyTest]\n[Category(\"Fast\")]")]
     [Row("[Test]\n[Category(\"Fast\")]\n[Category(\"Pay\")]", "", "[VerifyTest]\n[Category(\"Fast\")]\n[Category(\"Pay\")]")]
@@ -233,12 +246,16 @@ public class TUnitAttributeMapSpecs
     }
 
     [VerifyTest]
-    [Row("[Test]\n[MethodDataSource(nameof(OrderTests.Cases))]", "int value")]
     [Row("[Test]", "int value")]
     [Row("[Test]\n[Arguments(1, 2)]", "int value")]
     [Row("[Test]\n[Arguments(1)]", "int value, int other")]
     [Row("[Test]\n[Arguments(\"a\", \"b\")]", "string[] names")]
     [Row("[Test]\n[Arguments(new object[] { \"a\", \"b\" })]", "object[] values")]
+    [Row("[Test]\n[Arguments(\"a\", null)]", "params string[] options")]
+    [Row("[Test]\n[Arguments(new[] { \"a\" }, \"b\")]", "params object[] options")]
+    [Row("[Test]\n[Arguments(0)]", "params System.DayOfWeek[] days")]
+    [Row("[Test]\n[Arguments(1.5)]", "params int[] values")]
+    [Row("[Test]\n[Arguments]", "int first, params int[] rest")]
     [Row("[Test]\n[Arguments(1.5)]", "decimal value")]
     [Row("[Test]\n[Arguments(1, DisplayName = \"Total of $value\")]", "int value")]
     [Row("[Test]\n[Arguments(1, Skip = \"\")]", "int value")]
@@ -296,6 +313,208 @@ public class TUnitAttributeMapSpecs
             }
             """,
             cancellationToken);
+    }
+
+    [VerifyTest]
+    [Row("[MethodDataSource(nameof(Names))]", "string name", "[RowSource(nameof(Names))]")]
+    [Row("[MethodDataSource(nameof(Diagrams))]", "string name, string source", "[RowSource(nameof(Diagrams))]")]
+    [Row("[MethodDataSource(\"Names\")]", "string name", "[RowSource(\"Names\")]")]
+    [Row("[MethodDataSource(nameof(Names))]", "object name", "[RowSource(nameof(Names))]")]
+    [Row("[MethodDataSource(nameof(Names))]", "string name, System.Threading.CancellationToken token", "[RowSource(nameof(Names))]")]
+    [Row("[MethodDataSource(nameof(Field))]", "int qty", "[RowSource(nameof(Field))]")]
+    [Row("[MethodDataSource(nameof(Maybe))]", "int? qty", "[RowSource(nameof(Maybe))]")]
+    [Row("[MethodDataSource(nameof(Days))]", "DayOfWeek day", "[RowSource(nameof(Days))]")]
+    [Row("[MethodDataSource(nameof(Streamed))]", "int qty", "[RowSource(nameof(Streamed))]")]
+    [Row("[MethodDataSource(nameof(Shared))]", "int qty", "[RowSource(nameof(Shared))]")]
+    [Row("[MethodDataSource(nameof(Pairs))]", "int qty, long other", "[RowSource(nameof(Pairs))]")]
+    [Row("[MethodDataSource(nameof(Inherited))]", "int qty", "[RowSource(nameof(Inherited))]")]
+    [Row("[MethodDataSource(typeof(OrderCases), nameof(OrderCases.Quantities))]", "int qty", "[RowSource(nameof(OrderCases.Quantities), MemberType = typeof(OrderCases))]")]
+    [Row("[MethodDataSource<OrderCases>(nameof(OrderCases.Quantities))]", "int qty", "[RowSource(nameof(OrderCases.Quantities), MemberType = typeof(OrderCases))]")]
+    [Row("[TUnit.Core.MethodDataSource<OrderCases>(nameof(OrderCases.Quantities))]", "int qty", "[RowSource(nameof(OrderCases.Quantities), MemberType = typeof(OrderCases))]")]
+    [Row("[MethodDataSource(typeof(OrderCases), nameof(OrderCases.Above), Arguments = [5])]", "int qty", "[RowSource(nameof(OrderCases.Above), 5, MemberType = typeof(OrderCases))]")]
+    [Row("[MethodDataSource(typeof(OrderCases), nameof(OrderCases.Above), Arguments = new object[] { 5, 3 })]", "int qty", "[RowSource(nameof(OrderCases.Above), 5, 3, MemberType = typeof(OrderCases))]")]
+    [Row("[MethodDataSource(nameof(Scaled), Arguments = [2])]", "int qty", "[RowSource(nameof(Scaled), 2)]")]
+    [Row("[MethodDataSource(nameof(Labelled), Arguments = [\"x\", DayOfWeek.Friday])]", "string name", "[RowSource(nameof(Labelled), \"x\", DayOfWeek.Friday)]")]
+    [Row("[MethodDataSource(nameof(Labelled), Arguments = [null, DayOfWeek.Friday])]", "string name", "[RowSource(nameof(Labelled), null, DayOfWeek.Friday)]")]
+    [Row("[MethodDataSource(nameof(Names))]\n[MethodDataSource(nameof(OtherNames))]", "string name", "[RowSource(nameof(Names))]\n[RowSource(nameof(OtherNames))]")]
+    [Row("[Arguments(\"x\")]\n[MethodDataSource(nameof(Names))]", "string name", "[Row(\"x\")]\n[RowSource(nameof(Names))]")]
+    public async Task The_fix_writes_MethodDataSource_as_RowSource(string attributes, string parameters, string expected, CancellationToken cancellationToken)
+    {
+        var fixedSource = await AttributeFix.Fix(DataSourceTest("[Test]\n" + attributes, parameters), cancellationToken);
+
+        Assert.Equal(DataSourceTest("[VerifyTest]\n" + expected, parameters).Replace("using TUnit.Core;\n", "using VerificationGlue.Tests;\n"), fixedSource);
+        var document = AttributeFix.Document(fixedSource);
+        Assert.Empty(await AttributeFix.Diagnostics(document, cancellationToken));
+        Assert.Empty(await AttributeFix.TestDiagnostics(document, cancellationToken));
+    }
+
+    /// <summary>
+    /// A member that <c>[RowSource]</c> reads differently from TUnit, or that fails the build with VGT0005, leaves the
+    /// test. TUnit calls each <c>Func&lt;T&gt;</c> row and reads a <c>string</c> as one row. A row whose values are not
+    /// null, primitives, decimals, strings or enums needs <c>DeterministicReplay</c> or a key on VerificationGlue.Tests.
+    /// </summary>
+    [VerifyTest]
+    [Row("[MethodDataSource(nameof(Factories))]", "string name")]
+    [Row("[MethodDataSource(nameof(Orders))]", "Order order")]
+    [Row("[MethodDataSource(nameof(Values))]", "object value")]
+    [Row("[MethodDataSource(nameof(Arrays))]", "object[] values")]
+    [Row("[MethodDataSource(nameof(Letters))]", "char letter")]
+    [Row("[MethodDataSource(nameof(Letters))]", "string letters")]
+    [Row("[MethodDataSource(nameof(Single))]", "int qty")]
+    [Row("[MethodDataSource(nameof(Hidden))]", "int qty")]
+    [Row("[MethodDataSource(nameof(Instance))]", "int qty")]
+    [Row("[MethodDataSource(nameof(WriteOnly))]", "int qty")]
+    [Row("[MethodDataSource(nameof(Diagrams))]", "string name")]
+    [Row("[MethodDataSource(nameof(Names))]", "string name, int other")]
+    [Row("[MethodDataSource(nameof(Names))]", "")]
+    [Row("[MethodDataSource(nameof(Days))]", "int day")]
+    [Row("[MethodDataSource(nameof(Pairs))]", "(int, int) pair")]
+    [Row("[MethodDataSource(nameof(WithToken))]", "int qty")]
+    [Row("[MethodDataSource(nameof(Generic))]", "int qty")]
+    [Row("[MethodDataSource(\"Missing\")]", "int qty")]
+    [Row("[MethodDataSource(\"\")]", "int qty")]
+    [Row("[MethodDataSource(nameof(Names), SkipIfEmpty = true)]", "string name")]
+    [Row("[MethodDataSource(nameof(Names), DeferEnumeration = true)]", "string name")]
+    [Row("[MethodDataSource(methodNameProvidingDataSource: nameof(Names))]", "string name")]
+    [Row("[MethodDataSource(nameof(Scaled), Arguments = [2.5])]", "int qty")]
+    [Row("[MethodDataSource(nameof(Scaled))]", "int qty")]
+    [Row("[MethodDataSource(nameof(Labelled), Arguments = [\"x\", 0])]", "string name")]
+    [Row("[MethodDataSource(nameof(Joined), Arguments = [new[] { \"a\", \"b\" }])]", "string name")]
+    [Row("[MethodDataSource(typeof(OrderCases), nameof(OrderCases.Many), Arguments = [1, 2])]", "int qty")]
+    [Row("[MethodDataSource(typeof(int[]), nameof(Names))]", "string name")]
+    [Row("[MethodDataSource(typeof(OrderSource<>), nameof(Names))]", "string name")]
+    [Row("[MethodDataSource(typeof(HiddenCases), nameof(HiddenCases.Quantities))]", "int qty")]
+    public async Task A_MethodDataSource_test_that_RowSource_does_not_read_as_TUnit_gets_no_fix(string attributes, string parameters, CancellationToken cancellationToken)
+    {
+        await NoFix(DataSourceTest("[Test]\n" + attributes, parameters), cancellationToken);
+    }
+
+    /// <summary>
+    /// Fix all writes each <c>[MethodDataSource]</c> whose member fits as <c>[RowSource]</c> and each <c>[Arguments]</c> of
+    /// a <c>params</c> parameter as a <c>[Row]</c> of one array, and leaves the test whose rows are <c>Func&lt;string&gt;</c>.
+    /// The generator registers the same members and arrays.
+    /// </summary>
+    [VerifyTest]
+    public async Task Fix_all_writes_MethodDataSource_as_RowSource_and_params_rows_as_one_array(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using System;
+            using System.Collections.Generic;
+            using TUnit.Core;
+
+            namespace Shop;
+
+            public static class Folders
+            {
+                public static IEnumerable<string> Under(string root) => [root + "/a", root + "/b"];
+            }
+
+            public class DiagramTests
+            {
+                public static IEnumerable<string> UnwritableCases() => ["/dev/null/a.svg", "/proc/a.svg"];
+
+                public static IEnumerable<(string Name, string Source)> Diagrams() => [("flowchart", "graph TD"), ("state", "stateDiagram")];
+
+                public static IEnumerable<Func<string>> Sources() => [() => "graph TD", () => "stateDiagram"];
+
+                [Test]
+                [MethodDataSource(nameof(UnwritableCases))]
+                public void Rejects(string path) { }
+
+                [Test]
+                [MethodDataSource(nameof(Diagrams))]
+                public void Renders(string name, string source) { }
+
+                [Test]
+                [MethodDataSource(typeof(Folders), nameof(Folders.Under), Arguments = ["out"])]
+                public void Writes(string folder) { }
+
+                [Test]
+                [MethodDataSource(nameof(Sources))]
+                public void Parses(string source) { }
+
+                [Test]
+                [Arguments("--animated")]
+                [Arguments("--animated", "-o", "-")]
+                [Arguments("--bundle", "--bundle")]
+                [Arguments]
+                public void NeedsAFolder(params string[] options) { }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using System;
+            using System.Collections.Generic;
+            using TUnit.Core;
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            public static class Folders
+            {
+                public static IEnumerable<string> Under(string root) => [root + "/a", root + "/b"];
+            }
+
+            public class DiagramTests
+            {
+                public static IEnumerable<string> UnwritableCases() => ["/dev/null/a.svg", "/proc/a.svg"];
+
+                public static IEnumerable<(string Name, string Source)> Diagrams() => [("flowchart", "graph TD"), ("state", "stateDiagram")];
+
+                public static IEnumerable<Func<string>> Sources() => [() => "graph TD", () => "stateDiagram"];
+
+                [VerifyTest]
+                [RowSource(nameof(UnwritableCases))]
+                public void Rejects(string path) { }
+
+                [VerifyTest]
+                [RowSource(nameof(Diagrams))]
+                public void Renders(string name, string source) { }
+
+                [VerifyTest]
+                [RowSource(nameof(Folders.Under), "out", MemberType = typeof(Folders))]
+                public void Writes(string folder) { }
+
+                [Test]
+                [MethodDataSource(nameof(Sources))]
+                public void Parses(string source) { }
+
+                [VerifyTest]
+                [Row(new object[] { new string[] { "--animated" } })]
+                [Row(new object[] { new string[] { "--animated", "-o", "-" } })]
+                [Row(new object[] { new string[] { "--bundle", "--bundle" } })]
+                [Row(new object[] { new string[0] })]
+                public void NeedsAFolder(params string[] options) { }
+            }
+            """,
+            fixedSource);
+        var remaining = Assert.Single(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        Assert.Equal("Parses", remaining.Location.SourceTree!.GetText(cancellationToken).ToString(remaining.Location.SourceSpan));
+        Assert.Empty(await AttributeFix.TestDiagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        var generated = await AttributeFix.Generated(fixedSource, cancellationToken);
+        Assert.Contains(
+            "Member<string>(\"[RowSource(\\\"UnwritableCases\\\")]\", static () => global::Shop.DiagramTests.UnwritableCases(), static row => new object?[] { (object?)(string)row }, false)",
+            generated,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Member<(string Name, string Source)>(\"[RowSource(\\\"Diagrams\\\")]\", static () => global::Shop.DiagramTests.Diagrams(), " +
+            "static row => new object?[] { (object?)(string)row.Item1, (object?)(string)row.Item2 }, false)",
+            generated,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Member<string>(\"[RowSource(\\\"Under\\\", \\\"out\\\", MemberType = typeof(Shop.Folders))]\", static () => global::Shop.Folders.Under((string)(\"out\")), " +
+            "static row => new object?[] { (object?)(string)row }, false)",
+            generated,
+            StringComparison.Ordinal);
+        Assert.Contains("new(\"#row(System.String[]:[System.String:\\\"--animated\\\"])\")", generated, StringComparison.Ordinal);
+        Assert.Contains(
+            "new(\"#row(System.String[]:[System.String:\\\"--animated\\\",System.String:\\\"-o\\\",System.String:\\\"-\\\"])\")", generated, StringComparison.Ordinal);
+        Assert.Contains("new(\"#row(System.String[]:[System.String:\\\"--bundle\\\",System.String:\\\"--bundle\\\"])\")", generated, StringComparison.Ordinal);
+        Assert.Contains("new(\"#row(System.String[]:[])\")", generated, StringComparison.Ordinal);
+        Assert.Contains("NeedsAFolder((string[])global::VerificationGlue.Tests.TestRuntime.Argument(context, 0)!)", generated, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -878,6 +1097,98 @@ public class TUnitAttributeMapSpecs
         }
         """;
 
+    /// <summary>A test class with a data member of each shape that the specs of <c>[MethodDataSource]</c> name.</summary>
+    private static string DataSourceTest(string attributes, string parameters) => $$"""
+        using System;
+        using System.Collections.Generic;
+        using System.Threading.Tasks;
+        using TUnit.Core;
+
+        namespace Shop;
+
+        public record Order(int Qty);
+
+        public sealed class OrderCases
+        {
+            public static IEnumerable<int> Quantities() => [1, 2];
+
+            public static IEnumerable<int> Above(int minimum, int count = 2) => [minimum + 1, minimum + count];
+
+            public static IEnumerable<int> Many(params int[] values) => values;
+        }
+
+        public class OrderSource<T>
+        {
+            public static IEnumerable<string> Names() => ["a"];
+        }
+
+        public class OrderBase
+        {
+            public static IEnumerable<int> Inherited() => [1, 2];
+        }
+
+        public class OrderTests : OrderBase
+        {
+            public static IEnumerable<string> Names() => ["a", "b"];
+
+            public static IEnumerable<string> OtherNames() => ["c"];
+
+            public static IEnumerable<(string Name, string Source)> Diagrams() => [("flowchart", "graph TD")];
+
+            public static IEnumerable<Func<string>> Factories() => [() => "a"];
+
+            public static IEnumerable<Order> Orders => [new(1)];
+
+            public static IEnumerable<object> Values => [1];
+
+            public static IEnumerable<object[]> Arrays => [[1]];
+
+            public static string Letters => "ab";
+
+            public static int Single() => 1;
+
+            public static readonly int[] Field = [1, 2];
+
+            public static IEnumerable<int?> Maybe => [null, 1];
+
+            public static IEnumerable<DayOfWeek> Days => [DayOfWeek.Monday];
+
+            public static IEnumerable<(int, int)> Pairs() => [(1, 2)];
+
+            public static IEnumerable<int> Scaled(long factor) => [(int)factor];
+
+            public static IEnumerable<string> Labelled(string? prefix, DayOfWeek day) => [prefix + day];
+
+            public static IEnumerable<string> Joined(string[] parts) => parts;
+
+            public static IEnumerable<int> WithToken(System.Threading.CancellationToken token) => [1];
+
+            public static IEnumerable<int> Generic<T>() => [1];
+
+            internal static IEnumerable<int> Shared() => [1];
+
+            private static IEnumerable<int> Hidden() => [1];
+
+            private static class HiddenCases
+            {
+                public static IEnumerable<int> Quantities() => [1];
+            }
+
+            public IEnumerable<int> Instance() => [1];
+
+            public static IEnumerable<int> WriteOnly { set { } }
+
+            public static async IAsyncEnumerable<int> Streamed()
+            {
+                await Task.Yield();
+                yield return 1;
+            }
+
+            {{attributes.Replace("\n", "\n    ")}}
+            public void Totals({{parameters}}) { }
+        }
+        """;
+
     private static string Fixed(string attributes, string parameters) =>
         Test(attributes, parameters).Replace("using TUnit.Core;\n", "using VerificationGlue.Tests;\n");
 }
@@ -953,8 +1264,18 @@ internal static class TUnitStubs
             [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
             public sealed class DisplayNameAttribute(string displayName) : Attribute { }
 
-            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property, AllowMultiple = true)]
-            public class MethodDataSourceAttribute(string methodNameProvidingDataSource) : Attribute { }
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Parameter, AllowMultiple = true)]
+            public class MethodDataSourceAttribute : Attribute
+            {
+                public MethodDataSourceAttribute(string methodNameProvidingDataSource) { }
+                public MethodDataSourceAttribute(Type classProvidingDataSource, string methodNameProvidingDataSource) { }
+                public object?[] Arguments { get; set; } = [];
+                public bool SkipIfEmpty { get; set; }
+                public bool DeferEnumeration { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Parameter, AllowMultiple = true)]
+            public class MethodDataSourceAttribute<T>(string methodNameProvidingDataSource) : MethodDataSourceAttribute(typeof(T), methodNameProvidingDataSource) { }
 
             [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Parameter, AllowMultiple = true)]
             public sealed class ClassDataSourceAttribute<T> : Attribute { }

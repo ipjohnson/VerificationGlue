@@ -51,7 +51,10 @@ The package makes the project a test application, so the project needs no `Outpu
 | `[Test]` with `[Arguments]` | `[VerifyTest]` with `[Row]` |
 | `[Arguments(..., DisplayName = name, Skip = reason)]` | `[Row(..., DisplayName = name, Skip = reason)]` |
 | `Categories = ["A"]` on `[Arguments]` | `Categories = ["A"]` on `[Row]` |
+| `[Arguments("a", "b")]` for a `params string[]` parameter | `[Row(new object[] { new string[] { "a", "b" } })]` |
 | `[MethodDataSource(nameof(member))]` | `[RowSource(nameof(member))]` |
+| `[MethodDataSource(typeof(T), nameof(member), Arguments = [values])]` | `[RowSource(nameof(member), values, MemberType = typeof(T))]` |
+| a member that returns `IEnumerable<Func<T>>` | a member that returns `IEnumerable<T>` |
 | `[MatrixDataSource]` with `[Matrix(values)]` on each parameter | `[Values(values)]` on each parameter |
 | `[ClassDataSource<T>(Shared = SharedType.PerClass)]` | `[Fixture<T>]` on the class, where `T` implements `ITestFixture<T>` |
 | `[ClassDataSource<T>(Shared = SharedType.PerTestSession)]` | `[assembly: Fixture<T>]` |
@@ -137,7 +140,7 @@ public void Totals(int qty, int price, int expected)
 
 Each row is its own test, with its own ID and result. `DisplayName` keeps its meaning, so both runners show the second row as `Three at five`. A row without a `DisplayName` gets a different name in each runner. TUnit shows `Totals(2, 10, 20)`, and VerificationGlue.Tests shows `Totals(qty: 2, price: 10, expected: 20)`. `Skip` on an `[Arguments]` stays `Skip` on the `[Row]`. [Data rows](data-rows.md) describes the IDs and the value types a row takes.
 
-TUnit collects several values into a last array parameter, such as `[Arguments("a", "b")]` for a `params string[]` parameter. `[Row]` passes one value to each parameter, so write such a test with a `[RowSource]`.
+TUnit collects the last values into a `params` array parameter, such as `[Arguments("a", "b")]` for a `params string[] options` parameter. `[Row]` passes one value to each parameter, so write the array as one value. `[Row(new object[] { new string[] { "a", "b" } })]` passes `["a", "b"]` to `options`, and `[Row(new object[] { new string[0] })]` passes an empty array. The `new object[] { ... }` holds the row's values, so the array is the one value. With a value before the array, write `[Row(1, new string[] { "a", "b" })]`.
 
 ## Data sources
 
@@ -181,7 +184,19 @@ public void Discounts(string code, int expected)
 <sup><a href='/samples/MigrateFromTUnit/After/CheckoutTests.cs#L27-L40' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-tunit-method-data-source-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`[RowSource]` takes a static method, property or field. It returns `IEnumerable<T>` where `T` is a tuple of the row's values, or a single value when the method takes one. VerificationGlue.Tests writes a typed call to it, so a missing member or rows of the wrong shape fail the build with [VGT0005](../diagnostics/VGT0005.md). [Rows from a member](data-rows.md#rows-from-a-member) gives the rules, including `MemberType` for a member of another type.
+`[RowSource]` takes a static method, property or field. It returns `IEnumerable<T>` where `T` is a tuple of the row's values, or a single value when the method takes one. VerificationGlue.Tests writes a typed call to it, so a missing member or rows of the wrong shape fail the build with [VGT0005](../diagnostics/VGT0005.md). [Rows from a member](data-rows.md#rows-from-a-member) gives the rules, including `MemberType` for a member of another type. `[MethodDataSource(typeof(T), nameof(member))]` becomes `[RowSource(nameof(member), MemberType = typeof(T))]`, and TUnit's `Arguments = [values]` become the arguments after the member name.
+
+TUnit recommends a member that returns `IEnumerable<Func<T>>`, so that each test gets an object of its own. `[RowSource]` takes the rows themselves, and a member of functions fails the build with VGT0005. Return the values instead:
+
+```cs
+// TUnit
+public static IEnumerable<Func<string>> Diagrams() => [() => Flowchart, () => State];
+
+// VerificationGlue.Tests
+public static IEnumerable<string> Diagrams() => [Flowchart, State];
+```
+
+The runner reads the member when it lists the tests, and each row is its own test. A row of strings, primitives or enums needs nothing more. When a row holds another object, such as a record, set `DeterministicReplay = true` on `[RowSource]` if the member returns the same rows in the same order in every process. Otherwise give each row a key, as [Test IDs of runtime rows](data-rows.md#test-ids-of-runtime-rows) shows.
 
 `[MatrixDataSource]` with `[Matrix]` on the parameters becomes `[Values]` on the same parameters:
 
@@ -726,6 +741,10 @@ The first two commands swap the runner, as [Change the project](#change-the-proj
 | `[Arguments(values)]` | `[Row(values)]` |
 | `Skip` and `DisplayName` without `$` on `[Arguments]` | `Skip` and `DisplayName` on `[Row]` |
 | `Categories = ["A", "B"]` on `[Arguments]` | `Categories = ["A", "B"]` on `[Row]` |
+| `[Arguments("a", "b")]` for a last `params string[]` parameter | `[Row(new object[] { new string[] { "a", "b" } })]`, or `[Row(1, new string[] { "a", "b" })]` after another value |
+| `[MethodDataSource(nameof(member))]`, when `[RowSource]` reads the member as TUnit does | `[RowSource(nameof(member))]` |
+| `[MethodDataSource(typeof(T), nameof(member))]` and `[MethodDataSource<T>(nameof(member))]` | `[RowSource(nameof(member), MemberType = typeof(T))]` |
+| `Arguments = [values]` on `[MethodDataSource]` | `[RowSource(nameof(member), values)]` |
 | `[Skip(reason)]`, with a reason that has text | `[Skip(reason)]` |
 | `[Category(name)]` on the method or the class | `[Category(name)]` |
 | `[RunOn(OS.Linux)]`, `[RunOn(OS.Windows)]` and `[RunOn(OS.MacOs)]` on the method or the class | `[RunWhen<OnLinux>]`, `[RunWhen<OnWindows>]` and `[RunWhen<OnMacOS>]` |
@@ -749,13 +768,14 @@ Remove the line when you remove `TUnit.Core`.
 
 The fix does not change a test that has an attribute it cannot rewrite. The test keeps its attributes and its VGT0023. These stop the fix for one test:
 
-- `[MethodDataSource]`, `[ClassDataSource]`, `[MatrixDataSource]` and `[Matrix]`. [Data sources](#data-sources) shows how to write them.
+- `[ClassDataSource]`, `[MatrixDataSource]` and `[Matrix]`. [Data sources](#data-sources) shows how to write them.
+- A `[MethodDataSource]` whose member returns `IEnumerable<Func<T>>`, or rows with a value that is not null, a primitive, a decimal, a string or an enum. Such a row needs `DeterministicReplay` or a key, which only you can choose. [Data sources](#data-sources) shows how to move it. A member that is private, is not static, returns a `string`, or gives rows that do not fill the parameters one for one stops the fix too, and so do `SkipIfEmpty` and `DeferEnumeration`. [VGT0023](../diagnostics/VGT0023.md#tunit-tests) gives the full list.
 - `[Repeat]`, `[Retry]` and `[Explicit]`. VerificationGlue.Tests has attributes of the same names, but each counts or selects runs by rules of its own. [VGT0023](../diagnostics/VGT0023.md#tunit-tests) gives the differences.
 - `[DependsOn]`, `[ParallelGroup]`, and `[NotInParallel]` with `Order`, an empty key or an empty array of keys. [Dependencies between tests](#dependencies-between-tests) shows how to write them.
 - `[DisplayName]`, because `[VerifyTest]` has no display name, and a `DisplayName` with a `$` placeholder on `[Arguments]`.
 - `[Skip]` with an empty reason, and `[Timeout]` of 0 or less or of a value that is not a constant `int`.
 - `[Arguments]` with `SkipIfEmpty` or another property that `[Row]` does not have, the generic `[Arguments<T>]`, and `[Test]` with arguments.
-- An `[Arguments]` whose values do not fill every parameter one for one, or a value that C# does not convert implicitly to its parameter.
+- An `[Arguments]` whose values do not fill every parameter one for one, other than the values of a last `params` array parameter, or a value that C# does not convert implicitly to its parameter. A `null` or an array among the values of a `params` parameter stops the fix too.
 - A generic test method.
 - A body that uses a TUnit type, such as `TestContext.Current` or `Skip.Unless`.
 - A `[RunOn]` of several systems, such as `[RunOn(OS.Linux | OS.MacOs)]`, or of `OS.Browser`. VerificationGlue.Tests has no condition for either. Write a condition of your own, as [Skip a test](skip-a-test.md) shows.
@@ -767,7 +787,7 @@ These stop the fix for every test of a class, because VerificationGlue.Tests wou
 - A TUnit attribute on the class other than a `[Category]`, `[RunOn]` or `[NotInParallel]` that the fix writes, such as `[ClassDataSource]`. A TUnit attribute on a base class, or on a property or field of either, stops it too.
 - A TUnit interface on the class, such as `TUnit.Core.Interfaces.IAsyncInitializer`.
 
-The fix does not look at other classes or at the assembly. On the Before project, it writes 6 of the 16 test methods:
+The fix does not look at other classes or at the assembly. On the Before project, it writes 7 of the 16 test methods:
 
 - `TaxTests` gets `[VerifyTest]` while the `[Before(Assembly)]` method of `TaxSetup` stays. VerificationGlue.Tests does not call that method, so `Adds_the_tax_rate` fails until you move it to a fixture.
 - `Prints_the_receipt` gets `[VerifyTest]`, and `Reads_the_printed_receipt` keeps `[Test]` and `[DependsOn]`. Write the second test by hand, as [Dependencies between tests](#dependencies-between-tests) shows.
