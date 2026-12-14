@@ -213,7 +213,8 @@ public partial class AllocationNoiseTests : IAsyncInitializer, IDisposable
 [Explicit]
 public partial class AllocationAcrossAnAwaitTests
 {
-    [AllocationTest(Allocation.YieldBytes)]
+    // The continuation lands on pool threads that set up an ArrayPool cache on first use, which WarmUp calls can miss.
+    [AllocationTest(Allocation.YieldBytes, UntilStable = true)]
     [Repeat(20)]
     public async Task Rents_and_returns_across_an_await()
     {
