@@ -797,6 +797,8 @@ The `xunit.v3.assert` package holds `Assert` without the xunit runner. Reference
 
 `Assert` is in the `Xunit` namespace, so keep `using Xunit;`. A failed `Assert` fails the test as it did on xunit. To move the checks to fluent checks later, follow [Migrate from xunit Assert](migrate-from-xunit-assert.md).
 
+A shared helper that throws when its check fails, such as `AssertRoundTrips(value)`, is a check that VerificationGlue.Tests cannot see inside. Add `[CountsAsCheck]` to the helper rather than `[AllowNoChecks]` to its tests. [VGT0021](../diagnostics/VGT0021.md) then counts a call to it as a check, and the runner does not mark a test whose only check is that call. A CsCheck property whose predicate returns `bool`, such as `Gen.Int.Sample(x => x >= 0)`, counts with no attribute.
+
 ## Move with VerificationGlue.Migrate
 
 The `VerificationGlue.Migrate` package has a code fix for [VGT0023](../diagnostics/VGT0023.md) that writes the attributes of each test as the table in [What changes](#what-changes) shows. Run these commands in the directory of the test project:

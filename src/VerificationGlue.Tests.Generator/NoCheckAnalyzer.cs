@@ -10,8 +10,9 @@ namespace VerificationGlue.Tests.Generator;
 
 /// <summary>
 /// Reports a test method, such as a <c>[VerifyTest]</c> method, that makes no check (VGT0021). It reads the body of each method of the
-/// compilation once, records whether the body calls a check that <see cref="CheckLibraries.IsCheck"/> knows and which
-/// methods of the compilation it calls, and decides each test at the end of the compilation. A call through a
+/// compilation once, records whether the body calls a check that <see cref="CheckLibraries.IsCheck"/> knows, such as a
+/// <c>[CountsAsCheck]</c> method or CsCheck's <c>Sample</c> with a <c>bool</c> predicate, and which methods of the
+/// compilation it calls, and decides each test at the end of the compilation. A call through a
 /// delegate, an interface, or an abstract, virtual or override member is not followed. A test that never passes,
 /// because <c>[Skip]</c> is on it or its class or its body calls <c>Skip.Test</c>, is not reported. An
 /// <c>[AllocationTest]</c> is not reported, because the runner counts its measurement as a check. A project that sets
@@ -56,7 +57,7 @@ public sealed class NoCheckAnalyzer : DiagnosticAnalyzer
                     {
                         body.SkipsAlways = true;
                     }
-                    else if (Followed(target, assembly))
+                    else if (CheckLibraries.Followed(target, assembly))
                     {
                         lock (body)
                         {
@@ -106,12 +107,6 @@ public sealed class NoCheckAnalyzer : DiagnosticAnalyzer
     private static bool IsAllocationTest(IMethodSymbol test) =>
         test.GetAttributes().Any(attribute => attribute.AttributeClass?.OriginalDefinition.ToDisplayString() is
             KnownTypes.AllocationTestAttribute or KnownTypes.AllocationTestOfPolicyAttribute);
-
-    /// <summary>True when a call to <paramref name="target"/> goes to one body of this compilation that the analyzer can read.</summary>
-    private static bool Followed(IMethodSymbol target, IAssemblySymbol assembly) =>
-        SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, assembly) &&
-        !target.IsAbstract && !target.IsVirtual && !target.IsOverride &&
-        target.ContainingType?.TypeKind != TypeKind.Interface;
 
     /// <summary>True when the body of <paramref name="method"/>, or of a method it calls at any depth, makes a check.</summary>
     private static bool Checks(IMethodSymbol method, ConcurrentDictionary<IMethodSymbol, Body> bodies, Dictionary<IMethodSymbol, bool> decided)

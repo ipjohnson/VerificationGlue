@@ -718,6 +718,8 @@ A failed `Assert.That` throws `TUnit.Assertions.Exceptions.AssertionException`, 
 
 VerificationGlue.Tests does not count a TUnit check. The build reports [VGT0021](../diagnostics/VGT0021.md) for a test whose only checks are `Assert.That` calls, and the runner marks it `Ran no check.` when it passes. `[AllowNoChecks]` turns off both, as the class above shows. It also goes on the assembly, as `[assembly: AllowNoChecks]`, while most tests keep `Assert.That`. Remove it when the checks have moved to `Should()`.
 
+A shared helper that throws when its check fails, such as `AssertRoundTrips(value)`, is a check that VerificationGlue.Tests cannot see inside. Add `[CountsAsCheck]` to the helper rather than `[AllowNoChecks]` to its tests. [VGT0021](../diagnostics/VGT0021.md) then counts a call to it as a check, and the runner does not mark a test whose only check is that call. A CsCheck property whose predicate returns `bool`, such as `Gen.Int.Sample(x => x >= 0)`, counts with no attribute.
+
 ## Move with VerificationGlue.Migrate
 
 The `VerificationGlue.Migrate` package has a code fix for [VGT0023](../diagnostics/VGT0023.md) that writes the attributes of each test. Run these commands in the directory of the test project:

@@ -98,7 +98,8 @@ public sealed class TestDescriptor
     /// <param name="ownProcess">True when <c>[OwnProcess]</c> is on the method or the class, so the test runs in a child process.</param>
     /// <param name="allowNoChecks">
     /// The <c>Allow</c> of the nearest <c>[AllowNoChecks]</c>, or true with none when the assembly references another
-    /// check library, so the runner does not mark a test that passed with no check.
+    /// check library, so the runner does not mark a test that passed with no check. It is also true when the test
+    /// checks only through calls that the runner cannot count, such as a <c>[CountsAsCheck]</c> method.
     /// </param>
     internal TestDescriptor(
         string uid,

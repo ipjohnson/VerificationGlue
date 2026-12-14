@@ -636,6 +636,8 @@ public partial class KeptAssertTests
 
 `Assert` is in `Microsoft.VisualStudio.TestTools.UnitTesting`. When `ImplicitUsings` is on, `MSTest.TestFramework` adds a global using of that namespace to every file of the project. `TestContext`, `Retry`, `TestRun` and `ITestDataSource` name a type of both that namespace and `VerificationGlue.Tests`, so each use of them reports CS0104. The `Using` item with `Alias="TestContext"` makes `TestContext` mean the VerificationGlue.Tests type in every file. Write the others with an alias or their full name in the same way.
 
+A shared helper that throws when its check fails, such as `AssertRoundTrips(value)`, is a check that VerificationGlue.Tests cannot see inside. Add `[CountsAsCheck]` to the helper rather than `[AllowNoChecks]` to its tests. [VGT0021](../diagnostics/VGT0021.md) then counts a call to it as a check, and the runner does not mark a test whose only check is that call. A CsCheck property whose predicate returns `bool`, such as `Gen.Int.Sample(x => x >= 0)`, counts with no attribute.
+
 ## Move with VerificationGlue.Migrate
 
 The `VerificationGlue.Migrate` package has a code fix for [VGT0023](../diagnostics/VGT0023.md) that writes the attributes of each test. Run these commands in the directory of the test project:

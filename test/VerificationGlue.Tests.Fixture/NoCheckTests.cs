@@ -1,3 +1,5 @@
+using System.Globalization;
+using CsCheck;
 using VerificationGlue.Fluent;
 using VerificationGlue.Mocks;
 using VerificationGlue.Tests;
@@ -46,6 +48,12 @@ public partial class NoCheckTests
     public void Makes_an_order_check() => Received.InOrder(() => { });
 
     [VerifyTest]
+    public void Checks_through_a_CountsAsCheck_helper() => RoundTrips(3);
+
+    [VerifyTest]
+    public void Checks_through_a_CsCheck_property() => Gen.Int.Sample(value => value >= 0);
+
+    [VerifyTest]
     public void Fails_with_no_check() => throw new InvalidOperationException("failed on purpose");
 
     [VerifyTest]
@@ -65,6 +73,15 @@ public partial class NoCheckTests
     [VerifyTest]
     [OwnProcess]
     public void Makes_a_check_in_its_own_process() => 3.Should().Be(3);
+
+    [CountsAsCheck]
+    private static void RoundTrips(int value)
+    {
+        if (int.Parse(value.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture) != value)
+        {
+            throw new InvalidOperationException($"{value} did not round-trip.");
+        }
+    }
 
     private static async Task CheckAsync()
     {

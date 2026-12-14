@@ -115,6 +115,7 @@ The mark does not fail the test. A test that passes without a check can be a del
 
 - **Checks of other libraries.** FluentAssertions, Shouldly, xunit's `Assert`, NUnit, MSTest, NSubstitute and Moq do not report to our hooks. A test that checks only with one of them would be marked. So the mark is off in a test assembly that references one of them, for each test. The generator knows the references at build time and writes one flag for the assembly. The build warning still runs there, because it recognises their calls. A project that moves off one of them gets the mark when the reference goes.
 - **Flows that drop the `ExecutionContext`.** A check on a thread from `ThreadPool.UnsafeQueueUserWorkItem`, in a callback that was registered before the test started, or under `ExecutionContext.SuppressFlow` does not reach the listener. The test is marked although it checked.
+- **Checks of other code that throws.** A call to a `[CountsAsCheck]` helper, to CsCheck's `Sample` with a `bool` predicate, or to a helper that VGT0021 counts by its name reports nothing to the hook. The generator reads the test's body and the methods of its project that the body calls, as VGT0021 does. When they call such a check and make no check of `VerificationGlue` or `VerificationGlue.Mocks`, it writes `allowNoChecks` true for the test, so the test is not marked. A test that also makes one of our checks is marked by its count.
 - **Checks after the test method returned.** A check in a task that the test started and did not await counts only when it runs before the runner reads the count.
 - **Processes the test starts.** A check in a process that the test starts itself is not counted. `[OwnProcess]` is counted, as above.
 
@@ -128,6 +129,8 @@ It counts a call as a check when the call is one of these:
 - `Received`, `DidNotReceive`, `ReceivedWithAnyArgs`, `DidNotReceiveWithAnyArgs` and `Received.InOrder` in `VerificationGlue.Mocks`
 - a method of `Xunit.Assert`, `NUnit.Framework.Assert`, `NUnit.Framework.Legacy.ClassicAssert`, `Microsoft.VisualStudio.TestTools.UnitTesting.Assert`, `CollectionAssert` or `StringAssert`, any method in the `FluentAssertions` or `Shouldly` namespaces, NSubstitute's `Received` family, or Moq's `Verify` family
 - a method whose name starts with `Assert`, `Verify`, `Check`, `Expect` or `Should`, so that a helper such as `AssertTotal(order)` counts with no attribute
+- a method with `[CountsAsCheck]` from `VerificationGlue.Tests`, for a helper that throws when its check fails and has another name, in this project or another
+- `Check.Sample` or `Check.SampleOne` of the `CsCheck` namespace whose predicate returns `bool`, because CsCheck throws when the predicate returns false. The overloads that take an `Action` are not a check, because the action's body is read where it is written.
 - a method of the same compilation whose body makes such a call, at any depth
 
 The analyzer reads the body of each method of the compilation once, records whether it makes a check and which methods of the compilation it calls, and decides each test at the end of the compilation. VGT0001 reports at the end of the compilation in the same way.
@@ -140,11 +143,11 @@ What it sees:
 What it cannot see:
 
 - **Whether the check runs.** A check behind an `if` that is never true, or in a loop with no items, counts. The runtime mark catches that case.
-- **Other projects.** A helper in a referenced project or package is not read. A check in it counts only when the helper's name or type is in the list above.
+- **Other projects.** A helper in a referenced project or package is not read. A check in it counts only when the helper's name or type is in the list above, or it has `[CountsAsCheck]`.
 - **Calls it cannot resolve to one body.** A call through a delegate, an interface, an abstract or virtual member, or reflection is not followed. A lambda passed to another method is read where it is written, but the analyzer cannot know whether that method calls it.
 - **Setup and cleanup.** Checks in the constructor, `InitializeAsync`, middleware and listeners do not count, as at run time.
 - **Generated code.** The analyzer skips generated code, as `TestAnalyzer` does.
-- **A check written as a `throw`.** `if (total < 0) throw new InvalidOperationException()` is not a check. The fix is a fluent check, or `Fail` when no check fits.
+- **A check written as a `throw`.** `if (total < 0) throw new InvalidOperationException()` is not a check. The fix is a fluent check, or `Fail` when no check fits. A shared helper that throws gets `[CountsAsCheck]`.
 
 ### Turning it off
 
@@ -152,10 +155,12 @@ What it cannot see:
 
 A project can also set VGT0021 to `none` in `.editorconfig`. That turns off the warning and leaves the mark.
 
+`[AllowNoChecks]` says that a test checks nothing. A test that checks through a helper that throws does check, so its helper gets `[CountsAsCheck]` instead. Then a test that later loses its call to the helper is reported again.
+
 ### Cost
 
 - **Run time.** Each attempt allocates one counter and writes two `AsyncLocal` values. Each check adds an interface call and an `Interlocked.Increment` to the `AsyncLocal` read it already pays. Not measured yet. The delivery measures a passing fluent check with and without a listener, beside the figures of [fluent-checks.md](fluent-checks.md).
-- **Build time.** No code is generated. The generator adds one assembly-level flag, for the references of other check libraries. The analyzer reads each method body of the test project once. The budget is 0.5 CPU seconds added to a cold build at the scale of principle 6 of the north star, 10,000 tests with 10 checks each, measured by `test/ColdBuild` with VGT0021 on and set to `none`. When the measure is over budget, the analyzer reads the test's own body and stops following calls.
+- **Build time.** No code is generated. The generator adds one assembly-level flag, for the references of other check libraries. The analyzer reads each method body of the test project once. The budget is 0.5 CPU seconds added to a cold build at the scale of principle 6 of the north star, 10,000 tests with 10 checks each, measured by `test/ColdBuild` with VGT0021 on and set to `none`. When the measure is over budget, the analyzer reads the test's own body and stops following calls. The generator reads the bodies a second time, for each test whose `allowNoChecks` is not already true, to find a check that the runner cannot count. It reads each method once for each compilation.
 
 ## Part 5: flaky as an outcome
 
@@ -367,6 +372,7 @@ What the build of part 1 changed from the text above:
 - `Microsoft.Playwright` is one of those libraries, because its `Expect` checks do not report to the hook.
 - VGT0021 does not report a test that never passes: `[Skip]` is on it or its class, or its body calls `Skip.Test`.
 - The warning at the end of the run is not written in the output for a coding agent. Its summary line carries the count.
+- After a move from TUnit, ipjohnson/VerificationGlue#538 found two kinds of real check flagged: a CsCheck property with a `bool` predicate tripped VGT0021 and the mark, and a shared helper that throws tripped the mark, or VGT0021 too when its name did not start with `Assert` or another prefix. `[CountsAsCheck]` and the CsCheck rule were added to the warning's list, and the generator ORs a test that checks only through such calls into its `allowNoChecks`, after the nearest `[AllowNoChecks]` decides. So `[AllowNoChecks(false)]` does not mark such a test, because it checked.
 - Of this repository, `test/VerificationGlue.Tests.Fixture`, `test/Hardening.Lifecycle.Fixture`, `test/VerificationGlue.Tests.AspNetCore.Fixture` and `test/VerificationGlue.Tests.Playwright.Fixture` set `[assembly: AllowNoChecks]`, because their specs assert exact output. `NoCheckTests` in the first turns it back on. The placeholder tests of `samples/TestsSkipping` and `samples/TestsRunParameters` and of `test/Inventory.Specs` have `[AllowNoChecks]`. The specs whose check is `Snapshot.Match` or a compiled sample disable VGT0021 with a pragma, because the check is in another project.
 
 - [x] `ICallCheckListener` and `CallCheckReports` in `VerificationGlue.Mocks`, reported from the pending check in `MockAdapter` and from `Received.InOrder`, with their public API entries.

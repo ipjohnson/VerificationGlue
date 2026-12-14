@@ -93,7 +93,8 @@ internal sealed record RowModel(string Segment, EquatableArray<string> Arguments
 /// <see cref="IsExplicit"/> is true when <c>[Explicit]</c> is on the method or its class.
 /// <see cref="OwnProcess"/> is true when <c>[OwnProcess]</c> is on the method or its class.
 /// <see cref="AllowNoChecks"/> is the <c>Allow</c> of the nearest <c>[AllowNoChecks]</c>, or with none, true when the
-/// compilation references another check library.
+/// compilation references another check library. It is also true when the method checks only through calls that the
+/// runner cannot count, such as a <c>[CountsAsCheck]</c> method.
 /// <see cref="TimeLimit"/> is the narrowest <c>[TimeLimit]</c>, or null when none applies.
 /// <see cref="Attempts"/> is the narrowest <c>[Retry]</c> or <c>[Repeat]</c>, or null when none gives more than one attempt.
 /// <see cref="Leases"/> are the pools its tests lease from.
