@@ -242,7 +242,7 @@ public partial class RegionAttributeTests
 <sup><a href='/samples/TestsScheduling/SchedulingTests.cs#L151-L182' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-attribute-group' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The test names no group, and it runs in `process-settings` with `MaxParallel = 1` and `Exclusive = true`. A `[NotInParallel]` without keys on an attribute class puts the attribute's tests in `not-in-parallel` in the same way. `[BenchmarkTest<T>]` of VerificationGlue.Tests.Benchmarks declares the exclusive group `benchmarks` in the same way.
+The test names no group, and it runs in `process-settings` with `MaxParallel = 1` and `Exclusive = true`. A `[NotInParallel]` without keys on an attribute class puts the attribute's tests in `not-in-parallel` in the same way. `[BenchmarkTest<T>]` of VerificationGlue.Tests.Benchmarks declares the exclusive group `benchmarks` in the same way, and [`[AllocationTest]`](allocation-tests.md) declares the exclusive group `allocations`.
 
 The generator reads the method's own `[ScheduleGroup]` first. When the method has none, it reads the group on the class of each of the method's attributes, and the last attribute with one wins. Then it reads the class's `[ScheduleGroup]`, then the assembly's. So a method's own `[ScheduleGroup]` replaces the attribute's group, and the attribute's group replaces the class's. For a generic attribute, the generator reads the group on its generic class. It does not read a group on a base class of the attribute class.
 

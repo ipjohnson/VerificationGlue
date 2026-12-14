@@ -147,6 +147,7 @@ Test Explorer in Visual Studio and the Testing view in VS Code are not supported
 - [Skip a test](skip-a-test.md)
 - [Run a test under a culture](run-a-test-under-a-culture.md)
 - [Run a test in its own process](run-a-test-in-its-own-process.md)
+- [Allocation tests](allocation-tests.md)
 - [Scheduling groups and resources](scheduling-groups-and-resources.md)
 - [Extending VerificationGlue.Tests](extending.md)
 - [Run tests under Native AOT](run-tests-under-native-aot.md)

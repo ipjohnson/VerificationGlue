@@ -1,0 +1,1 @@
+- [Allocation tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/allocation-tests.md): `[AllocationTest(0)]` from the exact check to a custom `IAllocationPolicy`, what runs alone and what is measured, async bodies, rows, the gen2 retry, what `WarmUp`, `UntilStable` and `Operations` cost, Debug builds and tiering, and when to use BenchmarkDotNet instead.

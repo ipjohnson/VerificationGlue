@@ -302,7 +302,7 @@ detail    count 1
 
 ## Allocations
 
-`Allocated(() => ...)` returns the bytes that sync code allocates on the calling thread. It calls the code once to warm up, then measures it three times and returns the smallest run. Other threads that allocate at the same time do not change the result. Code that awaits can resume on another thread, so `Allocated` does not measure it. `AllocatedAsync` measures that code. [Measure allocations](measure-allocations.md) shows both and their limits.
+`Allocated(() => ...)` returns the bytes that sync code allocates on the calling thread. It calls the code once to warm up, then measures it three times and returns the smallest run. It does not count what other threads allocate, but a gen2 collection that another test causes can change the result. Code that awaits can resume on another thread, so `Allocated` does not measure it. `AllocatedAsync` measures that code. [Measure allocations](measure-allocations.md) shows both and their limits, and [Allocation tests](allocation-tests.md) shows `[AllocationTest]`, which runs the test alone.
 
 ### The bytes in the message
 

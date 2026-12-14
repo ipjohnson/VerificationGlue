@@ -7,7 +7,7 @@ namespace VerificationGlue.Tests.Specs;
 /// through the flow of its execution context, retries a run that saw a gen2 collection, and fails with the bytes and
 /// what it saw while it measured them.
 /// </summary>
-public class AllocationTestSpecs
+public partial class AllocationTestSpecs
 {
     /// <summary>The fixture's tests in AllocationTests.cs. All are explicit.</summary>
     internal static readonly string[] Explicit =
@@ -46,6 +46,13 @@ public class AllocationTestSpecs
     private static readonly string Build = Fixture.Configuration == "Debug"
         ? "build: VerificationGlue.Tests.Fixture was built with the JIT optimizer disabled, so the body ran without optimization"
         : "build: VerificationGlue.Tests.Fixture was built with the JIT optimizer enabled";
+
+    /// <summary>The fixture test whose message each <c>allocation-message</c> block of the guide shows.</summary>
+    private static readonly Dictionary<string, string> PageMessages = new()
+    {
+        ["exact"] = "Sync_body_fails_with_the_bytes",
+        ["gen2"] = "Fails_a_gen2_collection_on_every_try",
+    };
 
     [Theory]
     [InlineData("Sync_body_allocates_an_array")]
@@ -337,6 +344,54 @@ public class AllocationTestSpecs
         Assert.Equal("Failed", result.Outcome);
         Assert.Contains("Operations is the calls of the body in one measured run, 1 or more. (Parameter 'Operations')", result.Thrown, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// Each <c>allocation-message</c> block of docs/guide/allocation-tests.md is the message of a fresh run of its
+    /// fixture test, with the gen0 and gen1 counts left out and the build line of a Release build. Run with
+    /// <c>VERIFICATIONGLUE_ACCEPT_MESSAGES=1</c> to write the fresh messages into the page.
+    /// </summary>
+    [Fact]
+    public void The_guide_shows_the_message_of_a_fresh_run()
+    {
+        var path = Path.Combine(Fixture.RepositoryRoot, "docs", "guide", "allocation-tests.md");
+        var page = File.ReadAllText(path).Replace("\r\n", "\n");
+        var blocks = PageMessage().Matches(page);
+        Assert.Equal(PageMessages.Keys.Order(), blocks.Select(block => block.Groups["name"].Value).Order());
+
+        var fresh = PageMessage().Replace(page, block =>
+        {
+            var name = block.Groups["name"].Value;
+            return $"<!-- allocation-message: {name} -->\n```text\n{PageText(Run.Value.Results[PageMessages[name]].Message)}\n```\n<!-- endAllocationMessage -->";
+        });
+
+        if (Environment.GetEnvironmentVariable("VERIFICATIONGLUE_ACCEPT_MESSAGES") == "1")
+        {
+            File.WriteAllText(path, fresh);
+            return;
+        }
+
+        Assert.Equal(Collections().Replace(fresh, "gen0 #, gen1 #"), Collections().Replace(page, "gen0 #, gen1 #"));
+    }
+
+    /// <summary>The lines of <paramref name="message"/> from its check to its build line, as a Release build gives them.</summary>
+    private static string PageText(string message)
+    {
+        var lines = message.Replace("\r\n", "\n").Split('\n').Select(line => line.TrimEnd()).ToList();
+        var check = lines.FindIndex(line => line.TrimStart().StartsWith("check ", StringComparison.Ordinal));
+        Assert.True(check >= 0, message);
+        var build = lines.FindIndex(check, line => line.Contains("build: ", StringComparison.Ordinal));
+        Assert.True(build > check, message);
+        var indent = lines[check].Length - lines[check].TrimStart().Length;
+        return string.Join('\n', lines.Skip(check).Take(build - check + 1).Select(line => line[Math.Min(indent, line.Length - line.TrimStart().Length)..])).Replace(
+            "was built with the JIT optimizer disabled, so the body ran without optimization",
+            "was built with the JIT optimizer enabled");
+    }
+
+    [GeneratedRegex("<!-- allocation-message: (?<name>[a-z0-9-]+) -->\n```text\n(?<body>.*?)\n```\n<!-- endAllocationMessage -->", RegexOptions.Singleline)]
+    private static partial Regex PageMessage();
+
+    [GeneratedRegex(@"gen0 \d+, gen1 \d+")]
+    private static partial Regex Collections();
 
     private static void AssertLinesInOrder(string message, params string[] parts)
     {
