@@ -76,6 +76,8 @@ Tests run in parallel, including the tests of one class. `[NotInParallel]` runs 
 
 `[OwnProcess]` on a method or a class runs each test in a child process of the test executable, so a change it makes to an environment variable or a static field does not reach another test. Its result, output and failure message appear under the test as for any other. `[EnvVar("SHOP_REGION", "eu-west")]` starts the child with a variable set, so code that reads it once sees it. An attribute that implements `IOwnProcessMiddleware` runs in the runner's process before the child starts and after it exits, such as to create a folder for the child and delete it. [Run a test in its own process](../../docs/guide/run-a-test-in-its-own-process.md) shows when to use it and what it costs.
 
+`[AllocationTest(0)]` on a method makes it a test that checks the bytes its body allocates. The test runs with no other test beside it, and the runner measures only the body, sync or async, and measures a run again when a gen2 collection happened during it. `[AllocationTest<TPolicy>(args)]` lets a policy decide what passes, such as a limit read from a file. [Allocation tests](../../docs/guide/allocation-tests.md) shows each setting and what it costs.
+
 ## Docs
 
 - [Getting started with VerificationGlue.Tests](../../docs/guide/getting-started-tests.md)
@@ -93,6 +95,7 @@ Tests run in parallel, including the tests of one class. `[NotInParallel]` runs 
 - [Skip a test](../../docs/guide/skip-a-test.md)
 - [Run a test under a culture](../../docs/guide/run-a-test-under-a-culture.md)
 - [Run a test in its own process](../../docs/guide/run-a-test-in-its-own-process.md)
+- [Allocation tests](../../docs/guide/allocation-tests.md)
 - [Scheduling groups and resources](../../docs/guide/scheduling-groups-and-resources.md)
 - [CI setup with TRX and retries](../../docs/guide/ci-setup-with-trx-and-retries.md)
 - [Track flaky tests and quarantine a test](../../docs/guide/track-flaky-tests.md)

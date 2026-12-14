@@ -62,6 +62,7 @@
     <Project Path="samples/RequestRulesApi/RequestRulesApi.csproj" />
     <Project Path="samples/Shop/Shop.csproj" />
     <Project Path="samples/ShopApi/ShopApi.csproj" />
+    <Project Path="samples/TestsAllocations/TestsAllocations.csproj" />
     <Project Path="samples/TestsAspNetCore/TestsAspNetCore.csproj" />
     <Project Path="samples/TestsBenchmarks/TestsBenchmarks.csproj" />
     <Project Path="samples/TestsCi/TestsCi.csproj" />

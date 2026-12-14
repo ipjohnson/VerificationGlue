@@ -1,6 +1,6 @@
 # Measure allocations
 
-At the end of this page you can check how many bytes a block of sync or async code allocates, while other tests run in parallel, and know what each measurement leaves out.
+At the end of this page you can check how many bytes a block of sync or async code allocates, know what each measurement leaves out, and know when to use `[AllocationTest]` in its place.
 
 `Allocated(action)` measures sync code on the calling thread. `AllocatedAsync(func)` measures the async flow of `func`, on every thread that flow runs on. Both call the code once to warm up, then measure it `AllocatedRuns` times, one run after the other, and return the smallest run. Both work on the JIT and under Native AOT.
 
@@ -18,7 +18,13 @@ Allocated(() => Keep(new byte[1000])).Should().Be(1024);
 <sup><a href='/samples/VerifyAot/AllocationChecks.cs#L13-L17' title='Snippet source file'>snippet source</a> | <a href='#snippet-allocated-sync' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`Allocated` reads `GC.GetAllocatedBytesForCurrentThread` before and after each run. Other threads that allocate at the same time do not change the result, so the count is exact. `test/VerificationGlue.Specs/AllocatedSpecs.cs` checks it while eight other threads allocate.
+`Allocated` reads `GC.GetAllocatedBytesForCurrentThread` before and after each run, so it counts only what the calling thread allocates. `test/VerificationGlue.Specs/AllocatedSpecs.cs` checks it while eight other threads allocate short-lived arrays and strings, which cause gen0 collections only.
+
+## While other tests run
+
+`Allocated` and `AllocatedAsync` are not exact while other tests run in parallel. Another test can cause a gen2 collection during a run. A background gen2 collection can add bytes to the count. A gen2 collection also trims `ArrayPool<T>.Shared`, so the measured code's next `Rent` allocates a new array. Neither method checks for a gen2 collection, so a wrong count looks like any other.
+
+Use [`[AllocationTest]`](allocation-tests.md) for a count that must be exact. It runs the test with no other test beside it, and it measures a run again when a gen2 collection happened during it. A test that keeps `Allocated` can run in an [exclusive schedule group](scheduling-groups-and-resources.md#run-a-group-alone) with `MaxParallel = 1`, which keeps other tests out but does not retry a run after a gen2 collection.
 
 ## Measure async code
 
@@ -35,7 +41,7 @@ Code that awaits can resume on another thread, so the counter of one thread does
 
 ## Several flows at the same time
 
-Each call of `AllocatedAsync` counts its own flow. Other flows, including other calls of `AllocatedAsync`, do not change its result. Here nine flows run at the same time, and each one allocates `k` arrays in each of three stages:
+Each call of `AllocatedAsync` counts its own flow. The bytes of other flows, including other calls of `AllocatedAsync`, do not count in its result. Here nine flows run at the same time, and each one allocates `k` arrays in each of three stages:
 
 <!-- snippet: allocated-three-stages -->
 <a id='snippet-allocated-three-stages'></a>

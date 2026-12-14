@@ -13,7 +13,8 @@ namespace VerificationGlue.Tests.Generator;
 /// compilation once, records whether the body calls a check that <see cref="CheckLibraries.IsCheck"/> knows and which
 /// methods of the compilation it calls, and decides each test at the end of the compilation. A call through a
 /// delegate, an interface, or an abstract, virtual or override member is not followed. A test that never passes,
-/// because <c>[Skip]</c> is on it or its class or its body calls <c>Skip.Test</c>, is not reported. A project that sets
+/// because <c>[Skip]</c> is on it or its class or its body calls <c>Skip.Test</c>, is not reported. An
+/// <c>[AllocationTest]</c> is not reported, because the runner counts its measurement as a check. A project that sets
 /// VGT0021 to <c>none</c> does not run it.
 /// </summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
@@ -80,6 +81,7 @@ public sealed class NoCheckAnalyzer : DiagnosticAnalyzer
                 {
                     if (TestDiscovery.WhyNotRunnable(test) is not null ||
                         TestDiscovery.AllowNoChecks(test, test.ContainingType, end.Compilation) == true ||
+                        IsAllocationTest(test) ||
                         SkipsAlways(test, bodies) ||
                         Checks(test.OriginalDefinition, bodies, decided))
                     {
@@ -99,6 +101,11 @@ public sealed class NoCheckAnalyzer : DiagnosticAnalyzer
         (bodies.TryGetValue(test.OriginalDefinition, out var body) && body.SkipsAlways) ||
         test.GetAttributes().Concat(TestDiscovery.ClassAttributes(test.ContainingType))
             .Any(attribute => attribute.AttributeClass?.ToDisplayString() == KnownTypes.SkipAttribute);
+
+    /// <summary>True when <paramref name="test"/> has <c>[AllocationTest]</c> or <c>[AllocationTest&lt;TPolicy&gt;]</c>.</summary>
+    private static bool IsAllocationTest(IMethodSymbol test) =>
+        test.GetAttributes().Any(attribute => attribute.AttributeClass?.OriginalDefinition.ToDisplayString() is
+            KnownTypes.AllocationTestAttribute or KnownTypes.AllocationTestOfPolicyAttribute);
 
     /// <summary>True when a call to <paramref name="target"/> goes to one body of this compilation that the analyzer can read.</summary>
     private static bool Followed(IMethodSymbol target, IAssemblySymbol assembly) =>

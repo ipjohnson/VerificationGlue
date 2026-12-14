@@ -22,6 +22,8 @@ internal static class KnownTypes
     public const string ExplicitAttribute = "VerificationGlue.Tests.ExplicitAttribute";
     public const string OwnProcessAttribute = "VerificationGlue.Tests.OwnProcessAttribute";
     public const string AllowNoChecksAttribute = "VerificationGlue.Tests.AllowNoChecksAttribute";
+    public const string AllocationTestAttribute = "VerificationGlue.Tests.AllocationTestAttribute";
+    public const string AllocationTestOfPolicyAttribute = "VerificationGlue.Tests.AllocationTestAttribute<TPolicy>";
     public const string IOwnProcessMiddleware = "VerificationGlue.Tests.IOwnProcessMiddleware";
     public const string TimeLimitAttribute = "VerificationGlue.Tests.TimeLimitAttribute";
     public const string RetryAttribute = "VerificationGlue.Tests.RetryAttribute";
