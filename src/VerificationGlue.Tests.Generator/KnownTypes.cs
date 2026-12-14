@@ -7,6 +7,9 @@ internal static class KnownTypes
     public const string TestsNamespace = "VerificationGlue.Tests";
     public const string VerifyTestAttribute = "VerificationGlue.Tests.VerifyTestAttribute";
     public const string ITestAttribute = "VerificationGlue.Tests.ITestAttribute";
+    public const string BenchmarkTestAttribute = "VerificationGlue.Tests.Benchmarks.BenchmarkTestAttribute`1";
+    public const string BenchmarkResult = "VerificationGlue.Tests.Benchmarks.BenchmarkResult";
+    public const string BenchmarkAttribute = "BenchmarkDotNet.Attributes.BenchmarkAttribute";
     public const string GeneratedNamespace = "VerificationGlue.Tests.Generated";
     public const string ContainerAttribute = "VerificationGlue.Tests.ContainerAttribute";
     public const string ScheduleGroupAttribute = "VerificationGlue.Tests.ScheduleGroupAttribute";

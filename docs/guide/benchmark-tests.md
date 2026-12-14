@@ -45,7 +45,7 @@ public void Parse_allocates_nothing_and_beats_the_old_parser(BenchmarkResult par
 <sup><a href='/samples/TestsBenchmarks/ParserTests.cs#L8-L15' title='Snippet source file'>snippet source</a> | <a href='#snippet-benchmarks-first-test' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-The strings of the attribute name the methods that run. With none, every `[Benchmark]` method of `T` runs. A parameter that names no method of the run fails the test before anything runs, and the message lists the methods that ran.
+The strings of the attribute name the methods that run. With none, every `[Benchmark]` method of `T` runs. A `BenchmarkResult` parameter that names no method of the run, and a string that is no `[Benchmark]` method of `T`, fail the build with [VGT0025](../diagnostics/VGT0025.md), whose message lists the `[Benchmark]` methods of `T`. Write the strings with `nameof`.
 
 `parse.Allocated` is the bytes that one call of `Parse` allocated, BenchmarkDotNet's Allocated column. It does not depend on the machine, so its check gives the same answer on a laptop and in CI.
 

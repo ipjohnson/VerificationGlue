@@ -46,6 +46,8 @@ public class ParserTests
         (run.Baseline is null).Should().BeTrue();
     }
 
+    // VGT0025 reports these three tests at build time. They fail on purpose to show the run-time check.
+#pragma warning disable VGT0025
     [BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse))]
     public void Fails_for_a_method_that_its_filter_leaves_out(BenchmarkResult parseLegacy)
     {
@@ -60,6 +62,7 @@ public class ParserTests
     public void Fails_for_a_filter_name_that_is_no_method()
     {
     }
+#pragma warning restore VGT0025
 
     [BenchmarkTest<ParserBenchmarks>(nameof(ParserBenchmarks.Parse), RunNonOptimized = true)]
     public void Runs_in_a_non_optimized_build_when_asked(BenchmarkResult parse)
