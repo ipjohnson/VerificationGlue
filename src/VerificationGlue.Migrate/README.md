@@ -82,6 +82,12 @@ dotnet format analyzers --diagnostics VGT0023 --severity info
 
 The fix for [VGT0023](../../docs/diagnostics/VGT0023.md#tunit-tests) writes `[Test]` as `[VerifyTest]`, `[Arguments]` as `[Row]` and `[Skip]` as the `[Skip]` of VerificationGlue.Tests. It leaves `await Assert.That(...)` calls as they are. A test with an attribute it cannot rewrite, such as `[MethodDataSource]`, keeps its attributes and its warning. So does each test of a class with a `[Before]` or `[After]` method or a TUnit attribute. Write those tests by hand, then remove `TUnit.Core` and `VerificationGlue.Migrate`. Keep `TUnit.Assertions` while the tests call `Assert.That`.
 
+While `TUnit.Core` is referenced, TUnit's analyzer reports TUnit0014 on each public method without `[Test]` in a class with TUnit tests, which includes each method the fix writes as `[VerifyTest]`. The package suppresses TUnit0014 on a method with `[VerifyTest]` or another VerificationGlue.Tests test attribute, with [VGX0003](../../docs/diagnostics/VGX0003.md). TUnit0014 still reports any other public method. With an older package that does not have VGX0003, turn TUnit0014 off in the project file while you convert, and remove the line when you remove `TUnit.Core`:
+
+```xml
+<NoWarn>$(NoWarn);TUnit0014</NoWarn>
+```
+
 [Migrate from TUnit](../../docs/guide/migrate-from-tunit.md#move-with-verificationgluemigrate) shows each command and each rewrite, and how to move hooks and data sources. [VGT0023](../../docs/diagnostics/VGT0023.md#tunit-tests) lists each rewrite and each attribute the fix leaves.
 
 ## Diagnostics
@@ -90,5 +96,6 @@ The fix for [VGT0023](../../docs/diagnostics/VGT0023.md#tunit-tests) writes `[Te
 | --- | --- |
 | [VGX0001](../../docs/diagnostics/VGX0001.md) | A Shouldly call has a fluent check |
 | [VGX0002](../../docs/diagnostics/VGX0002.md) | An xunit Assert call has a VerificationGlue check |
+| [VGX0003](../../docs/diagnostics/VGX0003.md) | A suppression of TUnit's TUnit0014 on a VerificationGlue.Tests test |
 
 The package also fixes [VGT0023](../../docs/diagnostics/VGT0023.md), which VerificationGlue.Tests reports for a test of another framework.

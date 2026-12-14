@@ -76,6 +76,8 @@
       test/VerificationGlue.Tests.Generator.Specs carries it to compile that sample.
     -->
     <PackageVersion Include="TUnit.Assertions" Version="1.85.0" />
+    <!-- test/VerificationGlue.Migrate.Specs loads its TUnit0014 analyzer and compiles against its attributes. -->
+    <PackageVersion Include="TUnit.Core" Version="1.85.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
     <PackageVersion Include="xunit.v3.assert" Version="4.0.3" />
   </ItemGroup>

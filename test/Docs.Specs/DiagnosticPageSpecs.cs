@@ -47,6 +47,23 @@ public class DiagnosticPageSpecs
     }
 
     [VerifyTest]
+    public void Suppressions_are_found()
+    {
+        Assert.Contains(Suppressions(), suppression => suppression.Id == "VGX0003");
+    }
+
+    [VerifyTest]
+    public void Every_suppression_has_a_page()
+    {
+        var missing = Suppressions()
+            .Where(suppression => !File.Exists(PagePath(suppression.Id)))
+            .Select(suppression => $"{suppression.Id} has no page at docs/diagnostics/{suppression.Id}.md")
+            .ToList();
+
+        Assert.Empty(missing);
+    }
+
+    [VerifyTest]
     public void Build_errors_are_found()
     {
         Assert.Contains(BuildErrors(), error => error.Id == "VGT1001");
@@ -70,7 +87,10 @@ public class DiagnosticPageSpecs
     [VerifyTest]
     public void Every_page_has_a_descriptor_unless_it_says_the_diagnostic_was_removed()
     {
-        var ids = Descriptors().Select(descriptor => descriptor.Id).Concat(BuildErrors().Select(error => error.Id)).ToHashSet();
+        var ids = Descriptors().Select(descriptor => descriptor.Id)
+            .Concat(Suppressions().Select(suppression => suppression.Id))
+            .Concat(BuildErrors().Select(error => error.Id))
+            .ToHashSet();
 
         var problems = Pages()
             .Select(page => (Id: Path.GetFileNameWithoutExtension(page)!, Removed: IsRemoved(page)))
@@ -139,12 +159,17 @@ public class DiagnosticPageSpecs
         Directory.Exists(DiagnosticsDirectory) ? Directory.GetFiles(DiagnosticsDirectory, "*.md") : [];
 
     private static List<DiagnosticDescriptor> Descriptors() =>
+        StaticFields<DiagnosticDescriptor>().DistinctBy(descriptor => descriptor.Id).ToList();
+
+    /// <summary>The suppressions of the generator assemblies, such as VGX0003. A suppression has no help link, so only its page is checked.</summary>
+    private static List<SuppressionDescriptor> Suppressions() =>
+        StaticFields<SuppressionDescriptor>().DistinctBy(suppression => suppression.Id).ToList();
+
+    private static IEnumerable<T> StaticFields<T>() =>
         GeneratorAssemblies
             .Select(Assembly.Load)
             .SelectMany(assembly => assembly.GetTypes())
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .Where(field => field.FieldType == typeof(DiagnosticDescriptor))
-            .Select(field => (DiagnosticDescriptor)field.GetValue(null)!)
-            .DistinctBy(descriptor => descriptor.Id)
-            .ToList();
+            .Where(field => field.FieldType == typeof(T))
+            .Select(field => (T)field.GetValue(null)!);
 }

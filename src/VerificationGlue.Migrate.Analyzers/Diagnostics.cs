@@ -25,4 +25,9 @@ internal static class Diagnostics
         defaultSeverity: DiagnosticSeverity.Info,
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGX0002.md");
+
+    public static readonly SuppressionDescriptor TUnitPublicMethodWithoutTest = new(
+        id: "VGX0003",
+        suppressedDiagnosticId: "TUnit0014",
+        justification: "The method has a VerificationGlue.Tests test attribute, such as [VerifyTest], so it is a test without TUnit's [Test]");
 }
