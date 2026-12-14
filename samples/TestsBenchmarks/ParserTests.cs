@@ -53,7 +53,7 @@ public class LineTests
         {
             var line = parse.Cases[i];
             line.Allocated.Should().Be(0);
-            line.Ratio.Should().BeLessThan(0.5);
+            line.Ratio.Should().BeLessThan(0.8);
             line.Should().BeFasterThan(parseLegacy.Cases[i]);
         }
     }

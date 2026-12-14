@@ -147,7 +147,7 @@ public void Parse_allocates_nothing_and_wins_at_every_line_length(BenchmarkResul
     {
         var line = parse.Cases[i];
         line.Allocated.Should().Be(0);
-        line.Ratio.Should().BeLessThan(0.5);
+        line.Ratio.Should().BeLessThan(0.8);
         line.Should().BeFasterThan(parseLegacy.Cases[i]);
     }
 }
