@@ -98,6 +98,37 @@ public class NoCheckSpecs
     }
 
     [VerifyTest]
+    public async Task An_allocation_test_with_no_check_in_its_body_reports_nothing_because_its_measurement_is_a_check()
+    {
+        var diagnostics = await Analyze($$"""
+            {{Usings}}
+            namespace Shop;
+
+            public partial class OrderTests
+            {
+                [AllocationTest(0)]
+                public void Parses() => int.Parse("4");
+
+                [AllocationTest<Ceiling>("64")]
+                public void Formats() => 4.ToString();
+
+                [VerifyTest]
+                public void Totals() { }
+            }
+
+            public sealed class Ceiling : IAllocationPolicy
+            {
+                public AllocationVerdict Check(IReadOnlyList<string> args, TestContext context, AllocationMeasurement measurement) =>
+                    AllocationVerdict.Pass;
+            }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0021", diagnostic.Id);
+        Assert.Equal("Totals", diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
+    }
+
+    [VerifyTest]
     public void The_descriptor_holds_the_nearest_AllowNoChecks()
     {
         const string source = """
