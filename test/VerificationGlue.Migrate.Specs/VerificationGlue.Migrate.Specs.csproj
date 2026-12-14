@@ -4,6 +4,13 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <!-- ShouldlyRewriteComparisonSpecs compiles and runs Shouldly calls and their rewrites. -->
     <PackageReference Include="Shouldly" />
+    <!--
+      TUnitTestSuppressorSpecs run TUnit's own analyzer, which reports TUnit0014, beside TUnitTestSuppressor.
+      The analyzer and TUnit.Core are loaded from their paths and are not part of this project.
+    -->
+    <PackageReference Include="TUnit.Core" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+    <AssemblyMetadata Include="TUnit.Analyzers" Value="$(PkgTUnit_Core)/analyzers/dotnet/roslyn4.14/cs/TUnit.Analyzers.dll" />
+    <AssemblyMetadata Include="TUnit.Core" Value="$(PkgTUnit_Core)/lib/$(TargetFramework)/TUnit.Core.dll" />
     <!-- ShouldlyCodeFixSpecs applies the fix to samples/MigrateFromShouldly/Before, whose tests use Store. -->
     <ProjectReference Include="../../samples/MigrateFromXunitAssert/Store/Store.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Migrate.Analyzers/VerificationGlue.Migrate.Analyzers.csproj" />
@@ -14,4 +21,10 @@
     <ProjectReference Include="../../src/VerificationGlue/VerificationGlue.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Generators.Testing/VerificationGlue.Generators.Testing.csproj" />
   </ItemGroup>
+  <!-- The SDK adds the package's analyzers in spite of ExcludeAssets, and its generator does not compile without TUnit.Core. -->
+  <Target Name="_RemoveTUnitAnalyzers" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('TUnit.'))" />
+    </ItemGroup>
+  </Target>
 </Project>

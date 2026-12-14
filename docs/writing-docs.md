@@ -27,7 +27,7 @@ The sample must build in CI. Add a new sample project to `VerificationGlue.slnx`
 
 ## Each diagnostic has a page
 
-Every `DiagnosticDescriptor` in the five generator assemblies has a page at `docs/diagnostics/<ID>.md`. Its `HelpLinkUri` points to that page on `main`. The page starts with `# <ID>: <title>` and has these sections:
+Every `DiagnosticDescriptor` in the seven generator assemblies has a page at `docs/diagnostics/<ID>.md`. Its `HelpLinkUri` points to that page on `main`. The page starts with `# <ID>: <title>` and has these sections:
 
 - What it means
 - Example that triggers it
@@ -36,7 +36,9 @@ Every `DiagnosticDescriptor` in the five generator assemblies has a page at `doc
 
 An MSBuild `Error` task with a `VG` code in a package's `.targets` file, such as VGT1001, counts as a descriptor. Its `HelpLink` points to its page.
 
-`test/Docs.Specs/DiagnosticPageSpecs.cs` fails when a descriptor or build error has no page, a page has neither, a help link is wrong, or a section is missing.
+A `SuppressionDescriptor`, such as VGX0003, has a page with the same sections. It has no help link, so only the page is checked.
+
+`test/Docs.Specs/DiagnosticPageSpecs.cs` fails when a descriptor, suppression or build error has no page, a page has none of them, a help link is wrong, or a section is missing.
 
 ## Each package's llms.txt is built from fragments
 

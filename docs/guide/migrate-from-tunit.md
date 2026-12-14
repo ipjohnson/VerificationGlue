@@ -737,6 +737,16 @@ The fix adds `using VerificationGlue.Tests;` when the file does not have it from
 
 `TUnit.Core` adds `global using TUnit.Core;` to every file, and `TUnit.Core` has a `[Skip]`, a `[Category]` and a `[NotInParallel]` too. So the fix writes them as `[VerificationGlue.Tests.Skip(reason)]`, `[VerificationGlue.Tests.Category(name)]` and `[VerificationGlue.Tests.NotInParallel]` while the project references `TUnit.Core`. Write them as `[Skip(reason)]`, `[Category(name)]` and `[NotInParallel]` again after you remove the package. In a test that the fix leaves, it writes `Skip`, `TestContext` and each other name of a type that both `TUnit.Core` and `VerificationGlue.Tests` declare in full with `TUnit.Core`, such as `TUnit.Core.Skip.Unless(...)`. So the file builds, and TUnit still runs that test with its own types. A `using TUnit.Core.Enums;` for `OS` stays in the file, and you can remove it.
 
+`TUnit.Core` brings TUnit's analyzer too. It reports TUnit0014 on each public method without `[Test]` in a class with TUnit tests, and each method that the fix writes as `[VerifyTest]` is such a method. `VerificationGlue.Migrate` suppresses TUnit0014 on a method with `[VerifyTest]` or another VerificationGlue.Tests test attribute, with [VGX0003](../diagnostics/VGX0003.md), so a project with warnings as errors builds while part of its tests are on TUnit. TUnit0014 still fails the build on any other public method. With an older `VerificationGlue.Migrate` package that does not have VGX0003, turn TUnit0014 off in the project file while you convert:
+
+```xml
+<PropertyGroup>
+  <NoWarn>$(NoWarn);TUnit0014</NoWarn>
+</PropertyGroup>
+```
+
+Remove the line when you remove `TUnit.Core`.
+
 The fix does not change a test that has an attribute it cannot rewrite. The test keeps its attributes and its VGT0023. These stop the fix for one test:
 
 - `[MethodDataSource]`, `[ClassDataSource]`, `[MatrixDataSource]` and `[Matrix]`. [Data sources](#data-sources) shows how to write them.
