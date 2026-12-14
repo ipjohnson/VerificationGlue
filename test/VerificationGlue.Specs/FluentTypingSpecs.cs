@@ -69,7 +69,25 @@ public class FluentTypingSpecs
             """));
     }
 
-    private static List<Diagnostic> Compile(string checks)
+    [VerifyTest]
+    [Row(LanguageVersion.CSharp12)]
+    [Row(LanguageVersion.Latest)]
+    public void Contain_null_on_a_collection_of_a_nullable_type_compiles_without_a_warning(LanguageVersion version)
+    {
+        Assert.Empty(Compile("""
+            List<int?> lengths = [1, null];
+            List<string?> names = ["a", null];
+            List<System.Func<int, bool>?> rules = [null];
+            lengths.Should().Contain(1).And.Contain(null).And.Contain(null, "a line has no length");
+            names.Should().Contain(null).And.Contain(null, "a name is missing", 1);
+            rules.Should().Contain(null);
+            lengths.Should().Contain(length => length > 1).And.Contain(length => length == null, "one is missing");
+            """, version, DiagnosticSeverity.Warning));
+    }
+
+    private static List<Diagnostic> Compile(string checks) => Compile(checks, LanguageVersion.Latest, DiagnosticSeverity.Error);
+
+    private static List<Diagnostic> Compile(string checks, LanguageVersion version, DiagnosticSeverity severity)
     {
         var source = $$"""
             using System.Collections.Generic;
@@ -86,9 +104,9 @@ public class FluentTypingSpecs
             """;
         var compilation = CSharpCompilation.Create(
             "FluentTyping",
-            [CSharpSyntaxTree.ParseText(source)],
+            [CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(version))],
             References,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-        return compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error).ToList();
+        return compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= severity).ToList();
     }
 }
