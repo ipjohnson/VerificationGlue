@@ -48,7 +48,8 @@ if (only.FirstOrDefault(id => catalog.Mutations.All(mutation => mutation.Id != i
 
 output = Path.GetFullPath(output);
 var ownsWork = work is null;
-work = Path.GetFullPath(work ?? Path.Combine(Path.GetTempPath(), "vg-mutations-" + Guid.NewGuid().ToString("N")[..8]));
+// Not under Path.GetTempPath(): BenchmarkDotNet's ShadowCopyValidator reports an error for a benchmark assembly there.
+work = Path.GetFullPath(work ?? Path.Combine(root, "artifacts", "mutation-work-" + Guid.NewGuid().ToString("N")[..8]));
 var repository = Path.Combine(work, "repo");
 Directory.CreateDirectory(output);
 Suite.Copy(root, repository);
