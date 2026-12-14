@@ -735,7 +735,7 @@ The first two commands swap the runner, as [Change the project](#change-the-proj
 
 The fix adds `using VerificationGlue.Tests;` when the file does not have it from a using directive or a global using. TUnit has no class marker. The fix changes a class only to write its `[Category]`, `[RunOn]` and `[NotInParallel]`. It leaves each call of TUnit.Assertions, such as `await Assert.That(total).IsEqualTo(20)`, and its using directives as they are.
 
-`TUnit.Core` adds `global using TUnit.Core;` to every file, and `TUnit.Core` has a `[Skip]`, a `[Category]` and a `[NotInParallel]` too. So the fix writes them as `[VerificationGlue.Tests.Skip(reason)]`, `[VerificationGlue.Tests.Category(name)]` and `[VerificationGlue.Tests.NotInParallel]` while the project references `TUnit.Core`. Write them as `[Skip(reason)]`, `[Category(name)]` and `[NotInParallel]` again after you remove the package. A `using TUnit.Core.Enums;` for `OS` stays in the file, and you can remove it.
+`TUnit.Core` adds `global using TUnit.Core;` to every file, and `TUnit.Core` has a `[Skip]`, a `[Category]` and a `[NotInParallel]` too. So the fix writes them as `[VerificationGlue.Tests.Skip(reason)]`, `[VerificationGlue.Tests.Category(name)]` and `[VerificationGlue.Tests.NotInParallel]` while the project references `TUnit.Core`. Write them as `[Skip(reason)]`, `[Category(name)]` and `[NotInParallel]` again after you remove the package. In a test that the fix leaves, it writes `Skip`, `TestContext` and each other name of a type that both `TUnit.Core` and `VerificationGlue.Tests` declare in full with `TUnit.Core`, such as `TUnit.Core.Skip.Unless(...)`. So the file builds, and TUnit still runs that test with its own types. A `using TUnit.Core.Enums;` for `OS` stays in the file, and you can remove it.
 
 The fix does not change a test that has an attribute it cannot rewrite. The test keeps its attributes and its VGT0023. These stop the fix for one test:
 
@@ -761,10 +761,10 @@ The fix does not look at other classes or at the assembly. On the Before project
 
 - `TaxTests` gets `[VerifyTest]` while the `[Before(Assembly)]` method of `TaxSetup` stays. VerificationGlue.Tests does not call that method, so `Adds_the_tax_rate` fails until you move it to a fixture.
 - `Prints_the_receipt` gets `[VerifyTest]`, and `Reads_the_printed_receipt` keeps `[Test]` and `[DependsOn]`. Write the second test by hand, as [Dependencies between tests](#dependencies-between-tests) shows.
-- `Refunds_through_the_sandbox` keeps `[Test]`, because its body calls TUnit's `Skip.Unless`. Once the fix has added `using VerificationGlue.Tests;` to the file, `Skip` names a type of both namespaces. The build fails with CS0104 for each use of `Skip` or `TestContext` until you write it as `VerificationGlue.Tests.Skip` or remove `TUnit.Core`.
+- `Refunds_through_the_sandbox` keeps `[Test]`, because its body calls TUnit's `Skip.Unless`. The fix adds `using VerificationGlue.Tests;` to the file, and `Skip` names a type of both namespaces, so it writes the call as `TUnit.Core.Skip.Unless`. When you write the test by hand, write `Skip.Unless` without the namespace once you remove `TUnit.Core`.
 - Each fixed test whose only check is `Assert.That` reports VGT0021, as [Keep TUnit.Assertions](#keep-tunitassertions) describes.
 
-The fix changes only attributes. It leaves the body of each test as it is.
+In a test it writes, the fix changes only attributes and leaves the body as it is.
 
 Write the tests that still report VGT0023 by hand. When the build reports no VGT0023, remove both packages:
 

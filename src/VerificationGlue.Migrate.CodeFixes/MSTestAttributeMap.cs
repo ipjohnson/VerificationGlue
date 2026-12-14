@@ -71,6 +71,8 @@ internal sealed class MSTestAttributeMap : IAttributeMap
 
     public bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass) => false;
 
+    public bool LeavesUsesOfItsTypes => false;
+
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == TestClass;
 
     public bool DropsArguments(INamedTypeSymbol attributeClass) => attributeClass.ToDisplayString() == OSCondition;

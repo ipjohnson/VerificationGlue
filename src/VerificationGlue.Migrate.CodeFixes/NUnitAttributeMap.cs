@@ -59,6 +59,8 @@ internal sealed class NUnitAttributeMap : IAttributeMap
 
     public bool HasSameNameInVerificationGlue(INamedTypeSymbol attributeClass) => false;
 
+    public bool LeavesUsesOfItsTypes => false;
+
     public bool IsClassMarker(INamedTypeSymbol attributeClass) => false;
 
     public bool DropsArguments(INamedTypeSymbol attributeClass) => false;

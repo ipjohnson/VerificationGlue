@@ -419,6 +419,144 @@ public class TUnitAttributeMapSpecs
             await Bound(fixedSource, "Prints", globalUsings, cancellationToken));
     }
 
+    private const string SharedNamesBefore = """
+        namespace Shop;
+
+        public class ToolTests
+        {
+            private static bool Runs(string tool) => true;
+
+            [Test]
+            public void Builds() { }
+
+            [Test]
+            [NotInParallel(Order = 1)]
+            public void Runs_node()
+            {
+                Skip.Unless(Runs("node"), "needs node");
+            }
+
+            [Test]
+            public void Names_the_test()
+            {
+                TestContext? context = TestContext.Current;
+            }
+        }
+        """;
+
+    private const string SharedNamesFixed = """
+        using VerificationGlue.Tests;
+
+        namespace Shop;
+
+        public class ToolTests
+        {
+            private static bool Runs(string tool) => true;
+
+            [VerifyTest]
+            public void Builds() { }
+
+            [Test]
+            [TUnit.Core.NotInParallel(Order = 1)]
+            public void Runs_node()
+            {
+                TUnit.Core.Skip.Unless(Runs("node"), "needs node");
+            }
+
+            [Test]
+            public void Names_the_test()
+            {
+                TUnit.Core.TestContext? context = TUnit.Core.TestContext.Current;
+            }
+        }
+        """;
+
+    /// <summary>
+    /// TUnit.Core and VerificationGlue.Tests both declare <c>Skip</c> and <c>TestContext</c>. While a global using
+    /// imports <c>TUnit.Core</c>, Fix all writes each use of them in a test it leaves in full with <c>TUnit.Core</c>, so
+    /// that the file compiles and TUnit still runs those tests with its own types.
+    /// </summary>
+    [VerifyTest]
+    public async Task Fix_all_writes_Skip_and_TestContext_of_the_tests_it_leaves_in_full_while_TUnit_Core_stays_imported(CancellationToken cancellationToken)
+    {
+        const string globalUsings = "global using TUnit.Core;\n";
+
+        var fixedSource = await AttributeFix.FixAll(SharedNamesBefore, cancellationToken, globalUsings);
+
+        Assert.Equal(SharedNamesFixed, fixedSource);
+        Assert.Equal(2, (await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource, globalUsings), cancellationToken)).Length);
+        Assert.Equal(["TUnit.Core.Skip"], await BodyTypes(fixedSource, "Runs_node", globalUsings, cancellationToken));
+        Assert.Equal(["TUnit.Core.TestContext", "TUnit.Core.TestContext"], await BodyTypes(fixedSource, "Names_the_test", globalUsings, cancellationToken));
+    }
+
+    [VerifyTest]
+    public async Task The_fix_of_one_test_writes_Skip_and_TestContext_of_the_tests_it_leaves_in_full_while_TUnit_Core_stays_imported(CancellationToken cancellationToken)
+    {
+        const string globalUsings = "global using TUnit.Core;\n";
+        var document = AttributeFix.Document(SharedNamesBefore, globalUsings);
+        var diagnostic = (await AttributeFix.Diagnostics(document, cancellationToken))
+            .Single(found => found.Location.SourceTree!.GetText(cancellationToken).ToString(found.Location.SourceSpan) == "Builds");
+
+        var fixedSource = await AttributeFix.Apply(document, diagnostic, cancellationToken);
+
+        Assert.Equal(SharedNamesFixed, fixedSource);
+        Assert.Equal(2, (await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource, globalUsings), cancellationToken)).Length);
+        Assert.Equal(["TUnit.Core.Skip"], await BodyTypes(fixedSource, "Runs_node", globalUsings, cancellationToken));
+    }
+
+    /// <summary>
+    /// The using directive of <c>TUnit.Core</c> stays while a test the fix leaves calls <c>Skip</c>, so the fix writes
+    /// the call in full as it does for a global using.
+    /// </summary>
+    [VerifyTest]
+    public async Task The_fix_writes_Skip_in_full_while_the_file_keeps_its_using_directive_of_TUnit_Core(CancellationToken cancellationToken)
+    {
+        const string before = """
+            using TUnit.Core;
+
+            namespace Shop;
+
+            public class ToolTests
+            {
+                [Test]
+                public void Builds() { }
+
+                [Test]
+                [NotInParallel(Order = 1)]
+                public void Runs_node()
+                {
+                    Skip.Unless(true, "needs node");
+                }
+            }
+            """;
+
+        var fixedSource = await AttributeFix.FixAll(before, cancellationToken);
+
+        Assert.Equal(
+            """
+            using TUnit.Core;
+            using VerificationGlue.Tests;
+
+            namespace Shop;
+
+            public class ToolTests
+            {
+                [VerifyTest]
+                public void Builds() { }
+
+                [Test]
+                [TUnit.Core.NotInParallel(Order = 1)]
+                public void Runs_node()
+                {
+                    TUnit.Core.Skip.Unless(true, "needs node");
+                }
+            }
+            """,
+            fixedSource);
+        Assert.Single(await AttributeFix.Diagnostics(AttributeFix.Document(fixedSource), cancellationToken));
+        Assert.Equal(["TUnit.Core.Skip"], await BodyTypes(fixedSource, "Runs_node", null, cancellationToken));
+    }
+
     /// <summary>
     /// <c>[Category]</c> and a <c>[RunOn]</c> of one system on the class become <c>[Category]</c> and <c>[RunWhen]</c> on
     /// the class, so they no longer stop the fix. The using directive of <c>TUnit.Core.Enums</c> stays, because the fix
@@ -701,6 +839,25 @@ public class TUnitAttributeMapSpecs
             .ToList();
     }
 
+    /// <summary>The full names of the types that the names in the method's body bind to, in order.</summary>
+    private static async Task<IReadOnlyList<string>> BodyTypes(string source, string method, string? globalUsings, CancellationToken cancellationToken)
+    {
+        var document = AttributeFix.Document(source, globalUsings);
+        var root = (await document.GetSyntaxRootAsync(cancellationToken))!;
+        var model = (await document.GetSemanticModelAsync(cancellationToken))!;
+        return root.DescendantNodes()
+            .OfType<MethodDeclarationSyntax>()
+            .Single(declaration => declaration.Identifier.ValueText == method)
+            .Body!
+            .DescendantNodes()
+            .OfType<SimpleNameSyntax>()
+            .Select(name => model.GetSymbolInfo(name, cancellationToken).Symbol)
+            .OfType<INamedTypeSymbol>()
+            .Where(type => type.SpecialType == SpecialType.None)
+            .Select(type => type.ToDisplayString())
+            .ToList();
+    }
+
     private static string Test(string attributes, string parameters) => $$"""
         using System;
         using System.Threading.Tasks;
@@ -843,6 +1000,8 @@ internal static class TUnitStubs
             public static class Skip
             {
                 public static void Test(string reason) => throw new InvalidOperationException(reason);
+
+                public static void Unless(bool condition, string reason) { }
             }
         }
 
