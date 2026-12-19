@@ -3,6 +3,7 @@ using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
+using System.Xml.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using VerificationGlue.Generator;
@@ -182,12 +183,32 @@ internal sealed class ShapeBuild
             .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path), parseOptions, path))
             .Append(CSharpSyntaxTree.ParseText(Usings, parseOptions, Path.Combine(directory, "obj", "GlobalUsings.g.cs")))
             .ToList();
+        var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable);
+        if (SignedTests.Value.Contains(name))
+        {
+            options = options
+                .WithCryptoKeyFile(Path.Combine(GeneratorHarness.RepositoryRoot, "eng", "VerificationGlue.snk"))
+                .WithStrongNameProvider(new DesktopStrongNameProvider());
+        }
+
         return CSharpCompilation.Create(
             name,
             trees,
             ReferencesOf(["VerificationGlue.Tests", "VerificationGlue", "VerificationGlue.Mocks", .. project.References]),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+            options);
     }
+
+    /// <summary>
+    /// The test projects that Directory.Build.props strong-names. A signed assembly grants InternalsVisibleTo only to
+    /// a signed assembly, so a compilation of one of them is signed with the same key.
+    /// </summary>
+    private static readonly Lazy<HashSet<string>> SignedTests = new(() => XDocument
+        .Load(Path.Combine(GeneratorHarness.RepositoryRoot, "Directory.Build.props"))
+        .Descendants("_VerificationGlueSignedTests")
+        .Single()
+        .Value
+        .Split(';', StringSplitOptions.RemoveEmptyEntries)
+        .ToHashSet(StringComparer.Ordinal));
 
     /// <summary>
     /// The <c>TestDescriptor</c> of each registered test, after discovery has replaced each test with data

@@ -31,4 +31,19 @@
     -->
     <VerificationGlueTargetFramework Condition="'$(VerificationGlueTargetFramework)' == ''">net10.0</VerificationGlueTargetFramework>
   </PropertyGroup>
+
+  <!--
+    The projects under src and the test projects that they name in InternalsVisibleTo are strong-named
+    with eng/VerificationGlue.snk. The key is public, as Microsoft's guidance for open-source libraries
+    recommends. A signed assembly can grant InternalsVisibleTo only to a signed assembly, and the SDK adds
+    PublicKey to each InternalsVisibleTo item that names no key of its own.
+  -->
+  <PropertyGroup>
+    <_VerificationGlueSignedTests>;VerificationGlue.Specs;VerificationGlue.Generator.Specs;VerificationGlue.Mocks.Generator.Specs;MockSweep;VerificationGlue.Tests.Generator.Specs;VerificationGlue.Tests.AspNetCore.Fixture;VerificationGlue.Tests.AspNetCore.Generator.Specs;VerificationGlue.Tests.DependencyInjection.Generator.Specs;VerificationGlue.Tests.Benchmarks.Specs;VerificationGlue.Data.Specs;VerificationGlue.Data.Generator.Specs;VerificationGlue.Data.Locale.De.Specs;VerificationGlue.Migrate.Specs;</_VerificationGlueSignedTests>
+  </PropertyGroup>
+  <PropertyGroup Condition="$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').StartsWith('src')) or $(_VerificationGlueSignedTests.Contains(';$(MSBuildProjectName);'))">
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)eng/VerificationGlue.snk</AssemblyOriginatorKeyFile>
+    <PublicKey>00240000048000009400000006020000002400005253413100040000010001003979be53e9bcd4ec6c3be42b3e36e6bd20dfa71ffab17cde41010e3ca2270b1732f229c0dce76ee180a4247e9925962e5f78b187d54ea2e39ed35fac9e472440f54e0d6775d160f3362dee9f2e1124a188e5638f3515ebb431af4234972b2a3d8abae964231b09c935c036f9b05e05ce3aaa962a7e2657b5ce0c39f2330fc1b3</PublicKey>
+  </PropertyGroup>
 </Project>
