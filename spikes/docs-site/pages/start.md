@@ -26,7 +26,7 @@ Without it, `dotnet test` fails with [VGT1001](/docs/diagnostics/VGT1001.md). [R
 
 Add an add-on when a test needs an app, a container, a browser page or a benchmark:
 
-<!-- packages: Test runner -->
+<!-- packages: Test runner, add-ons -->
 
 ## Use the tools
 

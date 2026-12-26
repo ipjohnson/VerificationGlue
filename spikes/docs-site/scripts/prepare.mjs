@@ -115,13 +115,15 @@ for (const group of groups) {
 }
 await writeFile(path.join(out, 'packages.json'), JSON.stringify(packages, null, 2));
 
-// The start page takes its package lists and its migration list from the same README sections.
+// The start page takes its package lists and its migration list from the same README sections. ", add-ons" after a group's title keeps only its add-ons.
 const startPage = path.join(out, 'start.md');
 const start = (await readFile(startPage, 'utf8'))
-  .replace(/^<!-- packages: (.+) -->$/gm, (_, title) => {
+  .replace(/^<!-- packages: (.+?)(, add-ons)? -->$/gm, (_, title, addOns) => {
     const group = packages.find((candidate) => candidate.title === title);
     if (!group) throw new Error(`start.md asks for the group ${title}, which the homepage does not have`);
-    return group.packages.map((item) =>
+    const items = group.packages.filter((item) => !addOns || item.addOn);
+    if (!items.length) throw new Error(`The group ${title} has no add-ons`);
+    return items.map((item) =>
       `- \`${item.name}\`: ${item.description.map((part) => part.code ? '`' + part.text + '`' : part.text).join('')}. [${item.guide.text}](/${item.guide.source}).`).join('\n');
   })
   .replace(/^<!-- readme: (.+) -->$/gm, (_, heading) => {
