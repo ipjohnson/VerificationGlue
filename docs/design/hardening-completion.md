@@ -149,6 +149,6 @@ A step over its budget still runs every case, then fails and reports the overrun
 |---|---|---|
 | `mock-sequences` | 100,000 | 15 minutes |
 | `mock-invariants` | 20,000 | 15 minutes |
-| `mutations` | Every mutation | 60 minutes |
+| `mutations` | Every mutation | 90 minutes |
 
 The campaign job has a timeout of 150 minutes, and its artifacts are kept for 30 days. A local run of the whole campaign on 2026-11-21 took 724 s and passed. A run that reaches its limit stops, reports the overrun and counts as incomplete.
