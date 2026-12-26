@@ -236,6 +236,34 @@ public readonly struct CollectionShould<T>
         return new(this);
     }
 
+    /// <summary>Checks that the subject is the same instance as <paramref name="expected"/>. The items are not compared.</summary>
+    /// <param name="expected">The instance the subject must be.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> BeSameAs(IEnumerable<T>? expected, string because = "", params object[] becauseArgs)
+    {
+        if (!ReferenceEquals(Subject, expected))
+        {
+            FluentFailure.Fail(_site, "BeSameAs(" + FluentFailure.Value(expected) + ")", FluentFailure.Value(Subject), "the same instance as " + FluentFailure.Value(expected), because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
+    /// <summary>Checks that the subject is not the same instance as <paramref name="unexpected"/>. Two null subjects are the same.</summary>
+    /// <param name="unexpected">The instance the subject must not be.</param>
+    /// <param name="because">Why the check must pass, shown in the failure. It can hold format items for <paramref name="becauseArgs"/>.</param>
+    /// <param name="becauseArgs">The values formatted into <paramref name="because"/>.</param>
+    public ShouldResult<CollectionShould<T>> NotBeSameAs(IEnumerable<T>? unexpected, string because = "", params object[] becauseArgs)
+    {
+        if (ReferenceEquals(Subject, unexpected))
+        {
+            FluentFailure.Fail(_site, "NotBeSameAs(" + FluentFailure.Value(unexpected) + ")", FluentFailure.Value(Subject), "another instance than " + FluentFailure.Value(unexpected), because, becauseArgs);
+        }
+
+        return new(this);
+    }
+
     /// <summary>The items as a list, read once when the subject is not a list, or null.</summary>
     private IReadOnlyList<T>? Read() => Subject is null ? null : AsList(Subject);
 
@@ -403,6 +431,20 @@ public readonly struct DictionaryShould<TKey, TValue>
     public ShouldResult<DictionaryShould<TKey, TValue>> NotBeNull(string because = "", params object[] becauseArgs)
     {
         Entries.NotBeNull(because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.BeSameAs"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> BeSameAs(IEnumerable<KeyValuePair<TKey, TValue>>? expected, string because = "", params object[] becauseArgs)
+    {
+        Entries.BeSameAs(expected, because, becauseArgs);
+        return new(this);
+    }
+
+    /// <inheritdoc cref="CollectionShould{T}.NotBeSameAs"/>
+    public ShouldResult<DictionaryShould<TKey, TValue>> NotBeSameAs(IEnumerable<KeyValuePair<TKey, TValue>>? unexpected, string because = "", params object[] becauseArgs)
+    {
+        Entries.NotBeSameAs(unexpected, because, becauseArgs);
         return new(this);
     }
 

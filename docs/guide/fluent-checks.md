@@ -111,7 +111,7 @@ detail    differs by 0.005
 | A nullable number | `BeNull`, `NotBeNull`, `HaveValue`, `NotHaveValue` |
 | A type that implements `IComparable<T>`, such as `DateTime`, `DateTimeOffset`, `TimeSpan`, `DateOnly`, `TimeOnly`, `Guid` or `Version`, and each value type as nullable | The calls for any type, and `BeGreaterThan`, `BeGreaterThanOrEqualTo`, `BeLessThan`, `BeLessThanOrEqualTo`, `BeInRange` |
 | `string` | `Be`, `NotBe`, `BeNull`, `NotBeNull`, `BeEmpty`, `NotBeEmpty`, `BeNullOrEmpty`, `NotBeNullOrEmpty`, `BeNullOrWhiteSpace`, `NotBeNullOrWhiteSpace`, `StartWith`, `EndWith`, `Contain`, `NotContain`, `HaveLength` |
-| `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain`, `NotContain`, `ContainSingle`, `Equal`, `BeNull`, `NotBeNull`, `OnlyContain(predicate)`, `Contain(predicate)` |
+| `T[]`, `List<T>`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>`, `IEnumerable<T>` | `HaveCount`, `BeEmpty`, `NotBeEmpty`, `Contain`, `NotContain`, `ContainSingle`, `Equal`, `BeNull`, `NotBeNull`, `BeSameAs`, `NotBeSameAs`, `OnlyContain(predicate)`, `Contain(predicate)` |
 | `Dictionary<TKey, TValue>`, `IDictionary<TKey, TValue>`, `IReadOnlyDictionary<TKey, TValue>` | The collection calls but `OnlyContain` and `Contain(predicate)`, and `ContainKey`, `NotContainKey` |
 | `Action` | `Throw<T>`, `ThrowExactly<T>`, `NotThrow` |
 | `Func<Task>` | `ThrowAsync<T>`, `ThrowExactlyAsync<T>`, `NotThrowAsync` |
@@ -119,7 +119,7 @@ detail    differs by 0.005
 
 The ordering checks of a comparable type compare with `CompareTo`, and fail on a null subject. A failure shows the value and the relation as for a number, such as `between 12/01/2026 00:00:00 and 12/02/2026 00:00:00`. `BeCloseTo` and the other date checks do not exist yet.
 
-A subject whose static type is a collection type not in the table, such as `HashSet<T>`, `IOrderedEnumerable<T>` or your own collection, gets the collection calls. A dictionary type not in the table, such as `SortedDictionary<TKey, TValue>`, gets the dictionary calls. A collection does not get the calls for any type, so write `((object)items).Should().BeSameAs(other)` to compare references.
+A subject whose static type is a collection type not in the table, such as `HashSet<T>`, `IOrderedEnumerable<T>` or your own collection, gets the collection calls. A dictionary type not in the table, such as `SortedDictionary<TKey, TValue>`, gets the dictionary calls. A collection does not get `BeOfType<T>` or `BeAssignableTo<T>`, so write `((object)items).Should().BeOfType<List<int>>()` to check its type.
 
 The calls are typed. `Be` on an `int` takes an `int`, so `count.Should().Be("3")` is error CS1503 at build time. `test/VerificationGlue.Specs/FluentTypingSpecs.cs` compiles that line and checks the error.
 
