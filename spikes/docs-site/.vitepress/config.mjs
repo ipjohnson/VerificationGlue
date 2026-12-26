@@ -2,7 +2,10 @@ import { defineConfig } from 'vitepress';
 const base = '/VerificationGlue/';
 const site = 'https://ipjohnson.github.io' + base;
 const description = 'C# checks, generated mocks, test data and a test runner, built for Native AOT.';
-const group = (text, items) => ({ text, collapsed: false, items: items.map(([text, slug]) => ({ text, link: '/docs/guide/' + slug })) });
+// A slug names a page under docs/guide. A link that starts with '/' is used as it is.
+// test/Docs.Specs/GuideSidebarSpecs.cs reads the slugs as text, so keep each entry as a ['text', 'slug'] pair.
+// VitePress opens a collapsed group when it holds the page being read.
+const group = (text, items) => ({ text, collapsed: true, items: items.map(([text, slug]) => ({ text, link: slug.startsWith('/') ? slug : '/docs/guide/' + slug })) });
 export default defineConfig({
   title: 'VerificationGlue',
   description,
@@ -34,20 +37,51 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/start' },
       { text: 'Diagnostics', link: '/diagnostics' },
-      { text: 'Comparison', link: '/docs/comparison' },
-      { text: 'Design proposal', link: '/proposal' }
+      { text: 'Comparison', link: '/docs/comparison' }
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/ipjohnson/VerificationGlue' }],
     search: { provider: 'local' },
     outline: { level: [2, 3], label: 'On this page' },
     sidebar: [
       { text: 'Start here', items: [{ text: 'Choose your path', link: '/start' }] },
-      group('Verify', [['Getting started', 'getting-started-verify'], ['Soft checks', 'check'], ['Read failure messages', 'messages'], ['How a failure gets its values', 'failure-values']]),
-      group('Mocks', [['Getting started', 'getting-started-mocks'], ['Choose a setup style', 'choose-a-setup-style'], ['Arguments & matchers', 'arguments-and-matchers'], ['Async members', 'mock-async-members'], ['Recursive mocks', 'recursive-mocks'], ['Generic helpers', 'mock-a-type-from-a-generic-helper']]),
-      group('Tests', [['Getting started', 'getting-started-tests'], ['Parameters', 'test-parameters'], ['Lifecycle', 'test-lifecycle'], ['Containers & scopes', 'containers-and-scopes'], ['Run with Native AOT', 'run-tests-under-native-aot']]),
-      group('Migration', [['From xunit', 'migrate-from-xunit'], ['From NUnit', 'migrate-from-nunit'], ['From MSTest', 'migrate-from-mstest'], ['From TUnit', 'migrate-from-tunit'], ['From xunit assertions', 'migrate-from-xunit-assert'], ['From NSubstitute', 'migrate-from-nsubstitute'], ['From WebApplicationFactory', 'migrate-from-webapplicationfactory'],['NSubstitute differences', 'nsubstitute-differences'], ['FluentAssertions differences', 'fluentassertions-differences']]),
-      { text: 'Reference', items: [{ text: 'Diagnostic catalog', link: '/diagnostics' }, { text: 'Framework comparison', link: '/docs/comparison' }, { text: 'Generated code', link: '/docs/guide/generated/interceptors' }, { text: 'Extending Verify', link: '/docs/guide/extending' }] },
-      { text: 'Design review', collapsed: true, items: [{ text: 'Site proposal', link: '/proposal' }, { text: 'README proposal', link: '/readme-proposal' }] }
+      group('Verify', [
+        ['Getting started', 'getting-started-verify'], ['Check values with Should()', 'fluent-checks'], ['Compare with VerifyEquivalent', 'verify-equivalent'],
+        ['Soft checks', 'check'], ['Compare with a snapshot', 'compare-with-a-snapshot'], ['Read failure messages', 'messages'],
+        ['How a failure gets its values', 'failure-values'], ['A failure in each framework', 'failed-verify-in-each-framework']
+      ]),
+      group('Mocks', [
+        ['Getting started', 'getting-started-mocks'], ['Choose a setup style', 'choose-a-setup-style'], ['Arguments & matchers', 'arguments-and-matchers'],
+        ['Async members', 'mock-async-members'], ['Mock a class', 'mock-a-class'], ['Mock a delegate', 'mock-a-delegate'], ['Recursive mocks', 'recursive-mocks'],
+        ['Observe events', 'observe-events'], ['Order of calls', 'check-the-order-of-calls'], ['Generic helpers', 'mock-a-type-from-a-generic-helper']
+      ]),
+      group('Data', [['Generate test data', 'generate-test-data']]),
+      group('Tests', [
+        ['Getting started', 'getting-started-tests'], ['Parameters', 'test-parameters'], ['Lifecycle', 'test-lifecycle'], ['Data rows', 'data-rows'],
+        ['Skip a test', 'skip-a-test'], ['Containers & scopes', 'containers-and-scopes'], ['Service collection', 'service-collection'],
+        ['DependencyModules', 'dependency-modules'], ['Share a fixture', 'share-a-fixture-across-tests'], ['Control time', 'control-time-in-a-test'],
+        ['Run under a culture', 'run-a-test-under-a-culture'], ['Run in its own process', 'run-a-test-in-its-own-process'],
+        ['Scheduling groups & resources', 'scheduling-groups-and-resources'], ['Pass values to a run', 'pass-values-to-a-run'],
+        ['Track flaky tests', 'track-flaky-tests'], ['CI with TRX & retries', 'ci-setup-with-trx-and-retries'], ['Run with Native AOT', 'run-tests-under-native-aot'],
+        ['Allocation tests', 'allocation-tests'], ['Measure allocations', 'measure-allocations'], ['Benchmark tests', 'benchmark-tests'],
+        ['Test a source generator', 'test-a-source-generator'], ['Mutation testing', 'mutation-testing']
+      ]),
+      group('App tests', [
+        ['Getting started', 'getting-started-aspnetcore'], ['Configure the app', 'configure-the-app-for-a-test'], ['Share an app across a class', 'share-an-app-across-a-class'],
+        ['Sign in a test user', 'sign-in-a-test-user'], ['Outbound calls', 'set-up-the-apps-outbound-calls'], ['Run on a real port', 'test-an-app-on-a-real-port'],
+        ['Lease a database', 'lease-a-database-for-each-app-test'], ['Test in a browser', 'test-an-app-in-a-browser']
+      ]),
+      group('Migration', [
+        ['From xunit', 'migrate-from-xunit'], ['From NUnit', 'migrate-from-nunit'], ['From MSTest', 'migrate-from-mstest'], ['From TUnit', 'migrate-from-tunit'],
+        ['From xunit assertions', 'migrate-from-xunit-assert'], ['From FluentAssertions', 'migrate-from-fluentassertions'], ['From Shouldly', 'migrate-from-shouldly'],
+        ['From NSubstitute', 'migrate-from-nsubstitute'], ['From DependencyModules.xUnit', 'migrate-from-dependencymodules-xunit'],
+        ['From WebApplicationFactory', 'migrate-from-webapplicationfactory'], ['NSubstitute differences', 'nsubstitute-differences'],
+        ['NSubstitute array arguments', 'nsubstitute-array-arguments'], ['FluentAssertions differences', 'fluentassertions-differences']
+      ]),
+      group('Reference', [
+        ['Diagnostic catalog', '/diagnostics'], ['Framework comparison', '/docs/comparison'], ['Generated interceptors', 'generated/interceptors'],
+        ['Generated mocks', 'generated/mocks'], ['Generated test registrations', 'generated/test-registrations'], ['Generated entry types', 'generated/web-app-entry'],
+        ['Extending VerificationGlue.Tests', 'extending']
+      ])
     ],
     footer: { message: 'VerificationGlue · Preview packages · Built from the repository’s examples.' }
   }
