@@ -2,7 +2,7 @@
 # Checks the docs the way CI does:
 #   1. snippets: MarkdownSnippets expands every snippet reference, and the result must match the committed files;
 #   2. links: lychee finds no broken link or missing anchor, where a 429 or 5xx answer from another site passes;
-#   3. style: Vale finds no break of the rules in docs/STYLE.md.
+#   3. style: Vale finds no break of the rules in docs/STYLE.md, in the docs and in the docs site's own pages.
 # The diagnostic page check is a spec in test/Docs.Specs and runs with the other specs.
 # Needs lychee and vale on PATH. Pass --offline to skip links to other sites.
 set -euo pipefail
@@ -21,6 +21,10 @@ done
 markdown=()
 while IFS= read -r file; do markdown+=("$file"); done \
   < <(git ls-files --cached --others --exclude-standard '*.md' ':!:spikes/**')
+
+site_pages=()
+while IFS= read -r file; do site_pages+=("$file"); done \
+  < <(git ls-files --cached --others --exclude-standard 'spikes/docs-site/pages/*.md')
 
 echo "== Snippets"
 before="$(mktemp -d)"
@@ -56,6 +60,6 @@ lychee --no-progress --root-dir "$root" --include-fragments --accept "$accept" \
   ${lychee_args[@]+"${lychee_args[@]}"} "${markdown[@]}"
 
 echo "== Style"
-vale "${markdown[@]}"
+vale "${markdown[@]}" "${site_pages[@]}"
 
 echo "check-docs: passed"
