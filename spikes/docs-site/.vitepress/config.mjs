@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress';
 const base = '/VerificationGlue/';
 const site = 'https://ipjohnson.github.io' + base;
-const description = 'C# checks, generated mocks, and tests built for Native AOT.';
+const description = 'C# checks, generated mocks, test data and a test runner, built for Native AOT.';
 // A slug names a page under docs/guide. A link that starts with '/' is used as it is.
 // test/Docs.Specs/GuideSidebarSpecs.cs reads the slugs as text, so keep each entry as a ['text', 'slug'] pair.
 // VitePress opens a collapsed group when it holds the page being read.

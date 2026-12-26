@@ -20,7 +20,7 @@ The build writes `.vitepress/dist`. Source Markdown is copied from `docs/` into 
 ## Routes
 
 - `/VerificationGlue/`: homepage with package choices and sample tabs.
-- `/VerificationGlue/start.html`: guided entry into the packages.
+- `/VerificationGlue/start.html`: guided entry into every package and migration guide.
 - `/VerificationGlue/docs/guide/getting-started-verify.html`: guide layout with code copying and section navigation.
 - `/VerificationGlue/diagnostics.html`: diagnostic catalog.
 - `/VerificationGlue/docs/diagnostics/VGT1001.html`: diagnostic detail.
