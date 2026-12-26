@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitepress';
 const base = '/VerificationGlue/';
 const site = 'https://ipjohnson.github.io' + base;
-const description = 'C# checks, generated mocks, and tests built for Native AOT.';
+const description = 'C# checks, generated mocks, test data and a test runner, built for Native AOT.';
 const group = (text, items) => ({ text, collapsed: false, items: items.map(([text, slug]) => ({ text, link: '/docs/guide/' + slug })) });
 export default defineConfig({
   title: 'VerificationGlue',
