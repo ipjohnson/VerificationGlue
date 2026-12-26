@@ -794,6 +794,39 @@ public class FluentCheckSpecs
     }
 
     [VerifyTest]
+    public void BeSameAs_and_NotBeSameAs_on_a_collection_pass_and_keep_the_collection_checks()
+    {
+        var collection = new ShelfList { "tea" };
+        IShelfList returned = collection;
+        List<int> lines = [10, 20];
+        List<int>? none = null;
+
+        returned.Should().BeSameAs(collection).And.NotBeSameAs(new ShelfList { "tea" }).And.ContainSingle();
+        lines.Should().BeSameAs(lines).And.NotBeSameAs([10, 20]).And.HaveCount(2);
+        none.Should().BeSameAs(null).And.NotBeSameAs(lines);
+    }
+
+    [VerifyTest]
+    public void BeSameAs_and_NotBeSameAs_on_a_collection_fail_as_on_any_type()
+    {
+        List<int> lines = [10, 20];
+        var other = new List<int> { 10, 20 };
+        List<int>? none = null;
+
+        var different = Fails(() => lines.Should().BeSameAs(other));
+        var same = Fails(() => lines.Should().NotBeSameAs(lines, "the copy is {0}", "new"));
+        var bothNull = Fails(() => none.Should().NotBeSameAs(null));
+
+        Assert.Equal("lines.Should().BeSameAs([10, 20])", different.Text);
+        Assert.Equal(("lines", "[10, 20]", "the same instance as [10, 20]"), (different.SubjectText, different.Actual, different.Expected));
+        Assert.Equal(Values(Fails(() => ((object)lines).Should().BeSameAs(other))), Values(different));
+        Assert.Equal("lines.Should().NotBeSameAs([10, 20])", same.Text);
+        Assert.Equal(("[10, 20]", "another instance than [10, 20]", "the copy is new"), (same.Actual, same.Expected, same.Because));
+        Assert.Equal(Values(Fails(() => ((object)lines).Should().NotBeSameAs(lines))), Values(same));
+        Assert.Equal(("null", "another instance than null"), Values(bothNull));
+    }
+
+    [VerifyTest]
     public void Equal_gives_the_first_index_that_differs_or_the_difference_in_length()
     {
         List<int> lines = [10, 20];
@@ -1090,6 +1123,33 @@ public class FluentCheckSpecs
 
         Assert.Equal("prices.Should().HaveCount(2)", check.Text);
         Assert.Equal(("[\"b\": 2]", "count 2"), Values(check));
+    }
+
+    [VerifyTest]
+    public void BeSameAs_and_NotBeSameAs_on_a_dictionary_pass_and_keep_the_dictionary_checks()
+    {
+        var prices = new Dictionary<string, int> { ["a"] = 1 };
+        IDictionary<string, int> returned = prices;
+        IReadOnlyDictionary<string, int> readOnly = prices;
+
+        returned.Should().BeSameAs(prices).And.NotBeSameAs(new Dictionary<string, int> { ["a"] = 1 }).And.ContainKey("a");
+        readOnly.Should().BeSameAs(prices).And.NotContainKey("b");
+    }
+
+    [VerifyTest]
+    public void BeSameAs_and_NotBeSameAs_on_a_dictionary_fail_as_on_any_type()
+    {
+        var prices = new Dictionary<string, int> { ["a"] = 1 };
+        var copy = new Dictionary<string, int>(prices);
+
+        var different = Fails(() => prices.Should().BeSameAs(copy));
+        var same = Fails(() => prices.Should().NotBeSameAs(prices));
+
+        Assert.Equal("prices.Should().BeSameAs([\"a\": 1])", different.Text);
+        Assert.Equal(("[\"a\": 1]", "the same instance as [\"a\": 1]"), Values(different));
+        Assert.Equal(Values(Fails(() => ((object)prices).Should().BeSameAs(copy))), Values(different));
+        Assert.Equal(("[\"a\": 1]", "another instance than [\"a\": 1]"), Values(same));
+        Assert.Equal(Values(Fails(() => ((object)prices).Should().NotBeSameAs(prices))), Values(same));
     }
 
     // Exceptions.
@@ -1447,4 +1507,9 @@ public class FluentCheckSpecs
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
+
+    /// <summary>An interface over a list, as <c>IServiceCollection</c> is, so <c>Should</c> binds to the <see cref="IList{T}"/> overload.</summary>
+    private interface IShelfList : IList<string>;
+
+    private sealed class ShelfList : List<string>, IShelfList;
 }

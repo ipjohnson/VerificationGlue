@@ -149,7 +149,7 @@ The comparison suite runs each shared call under both libraries. [Known differen
 
 - `WithMessage` compares case. Match the case of the message.
 - `Throw<T>()` does not look inside an `AggregateException`. Write `Throw<AggregateException>().WithInnerException<T>()`.
-- A collection has no `BeSameAs`, `NotBeSameAs`, `BeOfType` or `BeAssignableTo`, so `items.Should().BeSameAs(other)` does not compile. Write `((object)items).Should().BeSameAs(other)`.
+- A collection has no `BeOfType` or `BeAssignableTo`, so `items.Should().BeOfType<List<int>>()` does not compile. Write `((object)items).Should().BeOfType<List<int>>()`.
 
 `OnlyContain` and `Contain(predicate)` take a `Func<T, bool>` and have no `becauseArgs`, so the failure can show the predicate's text. A call that passes `becauseArgs` to them does not compile, or shows a string argument as the predicate. Write the reason with an interpolated string.
 
