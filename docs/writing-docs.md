@@ -52,6 +52,10 @@ To add a rule or a doc link, add a new file under `rules/` or `docs/`. It holds 
 
 `eng/LlmsTxt.targets` writes the result to `obj/<Configuration>/llms.txt` of the project during the build and before pack. `test/Docs.Specs/LlmsFragmentSpecs.cs` fails when a fragment is not a single bullet line, when its name has no three-digit prefix, or when a `src/<Package>/llms.txt` is tracked. The `llms.txt` at the repository root is hand-written and stays checked in. lychee reads no relative link from a `.txt` file, so the same spec fails when a link in the root `llms.txt` names no file or folder of the repository.
 
+## Each guide is in the site's sidebar
+
+The sidebar of the docs site is in `spikes/docs-site/.vitepress/config.mjs`. Add a link to each new page under `docs/guide` in the group of its package or task. `test/Docs.Specs/GuideSidebarSpecs.cs` fails when a guide has no sidebar link, or when a sidebar link names no guide.
+
 ## Links and style
 
 CI runs [lychee](https://lychee.cli.rs) on every markdown file outside `spikes/`. That includes the `AnalyzerReleases` files under `src/`, which link to the Roslyn release tracking help. The check covers relative links to files in the repository, anchors in those files, and links to other sites. Image URLs on `raw.githubusercontent.com` for this repository are checked against the files in the checkout.
