@@ -40,7 +40,7 @@ Design reports and research stay out of the top nav and the sidebar. The build c
 
 Code on the site comes from named regions of the projects under `samples/`, which CI builds. The homepage example tabs are extracted from those regions. The homepage carries no hand-typed C#.
 
-CI builds the site on each pull request, and the build fails on a dead internal link. The pages under `docs/` also go through the snippet, link and style checks of `eng/check-docs.sh`. The claims on the site about speed, package availability and supported behavior need the same evidence as the guides.
+CI builds the site on each pull request, and the build fails on a dead internal link. The pages under `docs/` also go through the snippet, link and style checks of `eng/check-docs.sh`. The site's own pages under `pages/` go through the style check of `eng/check-docs.sh`. The claims on the site about speed, package availability and supported behavior need the same evidence as the guides.
 
 ## Publish on GitHub Pages
 
@@ -61,11 +61,11 @@ Done:
 - GitHub Pages publishes the site from `main`.
 - Every guide is in the sidebar, and a spec checks it.
 - The design pages are out of the top nav and the sidebar.
+- The homepage and the start page show the current `Should()` check and every package, with sample code and no preview feed.
+- The style check covers the site's own pages in `spikes/docs-site/pages`.
 
 Open:
 
-- ipjohnson/VerificationGlue#567, #568 and #569: show the current `Should()` check and every package on the homepage and the start page, with sample code and no preview feed.
-- ipjohnson/VerificationGlue#572: run the style check on the site's own pages in `spikes/docs-site/pages`.
 - ipjohnson/VerificationGlue#573: check narrow screens, keyboard use, contrast and search in a browser.
 - The repository's About section has no link to the site.
 

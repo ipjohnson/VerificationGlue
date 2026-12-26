@@ -62,6 +62,6 @@ CI runs [lychee](https://lychee.cli.rs) on every markdown file outside `spikes/`
 
 The check fails on a missing file, a missing anchor, or a 4xx answer from another site, such as 404. It passes on a 429 or 5xx answer, because those say the other site is busy or down. They do not say the link is wrong. So the result depends on the content of the pull request and not on the state of github.com that day.
 
-CI also runs Vale with the rules in [`STYLE.md`](STYLE.md).
+CI also runs Vale with the rules in [`STYLE.md`](STYLE.md). Vale checks the same markdown files and the docs site's own pages in `spikes/docs-site/pages/`, such as the start page. The snippet and link checks do not cover those pages. The site build fails on a dead internal link in them.
 
 `eng/check-docs.sh` runs the snippet, link and style checks as CI does. It needs `lychee` and `vale` on `PATH`. Pass `--offline` to skip links to other sites.
