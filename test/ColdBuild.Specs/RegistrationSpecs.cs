@@ -117,7 +117,7 @@ public class RegistrationSpecs
         Assert.True(Program.Options.Parse(["--registration"]).Registration);
         var thrown = Assert.Throws<ArgumentException>(() => Program.Options.Parse(["--registration", "--frameworks"]));
 
-        Assert.Equal("--writers, --frameworks, --registration, --suites and --compare are separate runs.", thrown.Message);
+        Assert.Equal("--writers, --frameworks, --registration, --edit-budget, --suites and --compare are separate runs.", thrown.Message);
     }
 
     [VerifyTest]

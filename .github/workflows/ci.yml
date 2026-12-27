@@ -200,6 +200,14 @@ jobs:
           dotnet run --project test/ColdBuild -c Release --no-build --
           --repeat 3 --output artifacts/cold-build --budget test/ColdBuild/budgets.json
 
+      # Fails when the four VerificationGlue generators take longer than MaxGeneratorSecondsAfterAnEdit in
+      # test/ColdBuild/budgets.json in a build after an edit of 3,334 tests. docs/design/comparison.md says how the line was set.
+      - name: Run the build-after-an-edit budget
+        if: ${{ !cancelled() }}
+        run: >
+          dotnet run --project test/ColdBuild -c Release --no-build --
+          --edit-budget --output artifacts/edit-budget --budget test/ColdBuild/budgets.json
+
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v5
@@ -208,6 +216,7 @@ jobs:
           path: |
             artifacts/cold-build/report.md
             artifacts/cold-build/report.json
+            artifacts/edit-budget/edit-budget.md
           if-no-files-found: ignore
 
   # Runs Stryker.NET on samples/TestsMutation with the Microsoft.Testing.Platform runner, as

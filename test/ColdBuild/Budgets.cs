@@ -18,10 +18,11 @@ public sealed record BudgetCheck(Configuration Configuration, string Measure, do
 }
 
 /// <summary>
-/// The approved cold-build budget, read from <c>budgets.json</c>. The figures and where they come
-/// from are in <c>docs/design/verification-glue.md</c>, Performance.
+/// The approved build budgets, read from <c>budgets.json</c>. The cold-build figures and where they come
+/// from are in <c>docs/design/verification-glue.md</c>, Performance. <paramref name="MaxGeneratorSecondsAfterAnEdit"/>
+/// is the line of <see cref="EditBudget"/>, and docs/design/comparison.md says how it was set.
 /// </summary>
-public sealed record Budgets(ConfigurationBudget GeneratorOn)
+public sealed record Budgets(ConfigurationBudget GeneratorOn, double MaxGeneratorSecondsAfterAnEdit)
 {
     public static Budgets Load(string path) =>
         JsonSerializer.Deserialize<Budgets>(File.ReadAllText(path)) ?? throw new InvalidOperationException($"{path} holds no budget.");

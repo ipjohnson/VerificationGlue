@@ -240,6 +240,15 @@ Run 47817495450 gives the inputs as they are before Goal 1. With checks bodies t
 
 The owner sets the limit from the first published run, as open decision 8 recommends. This design does not pick it. The limit then goes in `test/ColdBuild/budgets.json` as `MaxRatioToPlain`. The `cold-build` job of `ci.yml` runs the plain library and VerificationGlue suites under the JIT on each pull request, with the project files of the comparison, and fails when the ratio is over the limit. The job reports the ratio before a limit is set. It does not run the other frameworks, so it adds about four minutes at today's figures. The budgets that `budgets.json` holds today stay.
 
+## The generator budget after an edit
+
+The `--edit-budget` mode of `test/ColdBuild` fails a pull request when the VerificationGlue generators get slower in a build after an edit. The weekly comparison times that build but fails nothing.
+
+- **What it builds.** It writes `Checks0` of the VerificationGlue suite, 3,334 tests with the 10 checks of `Checks.txt`. The project references the assemblies and the four generators as the package does, like the cold-build benchmark. It makes the edit of [Build after an edit](#the-measures): one untimed edit and build, then 5 timed ones.
+- **What it reads.** It reads the seconds of `VerificationGlueGenerator`, `TestGenerator`, `MockGenerator` and `PlanGenerator` from the compiler's `/reportanalyzer` output, which `-p:ReportAnalyzer=true` turns on, and sums them. The sum is the measure, because one generator alone looks cheap when another one binds the test bodies first. It reads the compiler's own figures because an in-process `GeneratorDriver` on the same sources gave figures that do not match `csc` (#594).
+- **Its line.** It fails when the median of the 5 sums is over `MaxGeneratorSecondsAfterAnEdit` in `budgets.json`. The `cold-build` job of `ci.yml` runs it on each pull request.
+- **How the line was set.** On macOS arm64, the median was 3.96 s after #592 and #593 and 20.86 s before them. The line is about twice the median of the CI runner after them, which is still far below the figure before them.
+
 ## What changes in test/ColdBuild
 
 - The `--frameworks` mode becomes the cold-build part of `--compare`. The build with the generators off stays in the harness's own report and is not on the page, because no user builds that way.

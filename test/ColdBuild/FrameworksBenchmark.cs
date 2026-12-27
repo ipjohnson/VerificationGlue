@@ -150,6 +150,10 @@ public static class FrameworksBenchmark
         }
     }
 
+    /// <summary>The project of the VerificationGlue build with its four generators on, for a project in a folder beside <c>lib</c>.</summary>
+    internal static string VerificationGlueProject() =>
+        ProjectFile(Framework.VerificationGlue, Packages.ToDictionary(package => package, Program.PackageVersion));
+
     /// <summary>
     /// The project of one build. The test frameworks get the package set their own templates use. The
     /// VerificationGlue build references the assemblies of VerificationGlue.Tests, VerificationGlue,
