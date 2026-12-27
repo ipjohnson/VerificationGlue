@@ -26,7 +26,8 @@ namespace ColdBuild;
 /// <see cref="FrameworksBenchmark"/> in their place, with <c>--tests</c>, <c>--calls-per-test</c> as the checks in
 /// each test, <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--registration</c>, which takes no value,
 /// runs <see cref="RegistrationBenchmark"/> in their place, with <c>--tests</c>, <c>--calls-per-test</c>,
-/// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--suites</c>, which takes no value, runs
+/// <c>--assemblies</c>, <c>--repeat</c> and <c>--output</c>. <c>--edit-budget</c>, which takes no value, runs
+/// <see cref="EditBudget"/> in their place, with <c>--output</c> and <c>--budget</c>. <c>--suites</c>, which takes no value, runs
 /// <see cref="ComparisonSuites"/> in their place, with <c>--tests</c>, <c>--assemblies</c>, <c>--output</c>,
 /// <c>--packages</c> (the folder of the packed VerificationGlue packages) and <c>--check</c>, which takes no value.
 /// <c>--compare</c>, which takes no value, runs <see cref="ComparisonRun"/> in their place, with <c>--tests</c>,
@@ -93,6 +94,11 @@ public static class Program
         if (options.Registration)
         {
             return RegistrationBenchmark.Run(options.Tests, options.CallsPerTest, options.Assemblies, options.Repeat, output, work, lib);
+        }
+
+        if (options.EditBudget)
+        {
+            return ColdBuild.EditBudget.Run(output, work, lib, options.Budget);
         }
 
         if (options.Suites)
@@ -328,6 +334,8 @@ public static class Program
 
         public bool Registration { get; init; }
 
+        public bool EditBudget { get; init; }
+
         public bool Suites { get; init; }
 
         public bool Check { get; init; }
@@ -367,20 +375,21 @@ public static class Program
                     continue;
                 }
 
-                if (args[index] is "--writers" or "--frameworks" or "--registration" or "--suites" or "--compare" or "--check")
+                if (args[index] is "--writers" or "--frameworks" or "--registration" or "--edit-budget" or "--suites" or "--compare" or "--check")
                 {
                     options = args[index] switch
                     {
                         "--writers" => options with { Writers = true },
                         "--frameworks" => options with { Frameworks = true },
                         "--registration" => options with { Registration = true },
+                        "--edit-budget" => options with { EditBudget = true },
                         "--suites" => options with { Suites = true },
                         "--compare" => options with { Compare = true },
                         _ => options with { Check = true },
                     };
-                    if (new[] { options.Writers, options.Frameworks, options.Registration, options.Suites, options.Compare }.Count(mode => mode) > 1)
+                    if (new[] { options.Writers, options.Frameworks, options.Registration, options.EditBudget, options.Suites, options.Compare }.Count(mode => mode) > 1)
                     {
-                        throw new ArgumentException("--writers, --frameworks, --registration, --suites and --compare are separate runs.");
+                        throw new ArgumentException("--writers, --frameworks, --registration, --edit-budget, --suites and --compare are separate runs.");
                     }
 
                     index--;

@@ -41,7 +41,7 @@ public class ReportSpecs
         ];
         var generated = Enum.GetValues<Configuration>().ToDictionary(configuration => configuration, _ => new GeneratedCounts(0, 0, 0));
         var report = new Report(1, 1_000, 100_000, 0, runs, generated, "");
-        var budgets = new Budgets(new ConfigurationBudget(72, 5));
+        var budgets = new Budgets(new ConfigurationBudget(72, 5), 30);
 
         var checks = budgets.Check(report);
 
@@ -89,7 +89,7 @@ public class ReportSpecs
     {
         var budgets = Budgets.Load(Path.Combine(AppContext.BaseDirectory, "budgets.json"));
 
-        Assert.Equal(new Budgets(new ConfigurationBudget(72, 3.2)), budgets);
+        Assert.Equal(new Budgets(new ConfigurationBudget(72, 3.2), 4), budgets);
     }
 
     /// <summary>A report of three assemblies whose generator-off build has no generated code and whose generator-on build has <paramref name="generatorOn"/>.</summary>
