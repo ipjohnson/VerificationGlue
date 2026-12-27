@@ -89,7 +89,7 @@ public class ReportSpecs
     {
         var budgets = Budgets.Load(Path.Combine(AppContext.BaseDirectory, "budgets.json"));
 
-        Assert.Equal(new Budgets(new ConfigurationBudget(72, 3.2), 30), budgets);
+        Assert.Equal(new Budgets(new ConfigurationBudget(72, 3.2), 4), budgets);
     }
 
     /// <summary>A report of three assemblies whose generator-off build has no generated code and whose generator-on build has <paramref name="generatorOn"/>.</summary>

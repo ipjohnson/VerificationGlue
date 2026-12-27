@@ -247,7 +247,7 @@ The `--edit-budget` mode of `test/ColdBuild` fails a pull request when the Verif
 - **What it builds.** It writes `Checks0` of the VerificationGlue suite, 3,334 tests with the 10 checks of `Checks.txt`. The project references the assemblies and the four generators as the package does, like the cold-build benchmark. It makes the edit of [Build after an edit](#the-measures): one untimed edit and build, then 5 timed ones.
 - **What it reads.** It reads the seconds of `VerificationGlueGenerator`, `TestGenerator`, `MockGenerator` and `PlanGenerator` from the compiler's `/reportanalyzer` output, which `-p:ReportAnalyzer=true` turns on, and sums them. The sum is the measure, because one generator alone looks cheap when another one binds the test bodies first. It reads the compiler's own figures because an in-process `GeneratorDriver` on the same sources gave figures that do not match `csc` (#594).
 - **Its line.** It fails when the median of the 5 sums is over `MaxGeneratorSecondsAfterAnEdit` in `budgets.json`. The `cold-build` job of `ci.yml` runs it on each pull request.
-- **How the line was set.** On macOS arm64, the median was 3.96 s after #592 and #593 and 20.86 s before them. The line is about twice the median of the CI runner after them, which is still far below the figure before them.
+- **How the line was set.** The line is 4 s. The CI runner, Ubuntu with 4 logical processors and SDK 10.0.405, gave 3.03, 1.93, 1.84, 1.84 and 1.90 s after #592 and #593, a median of 1.90 s, and the line is about twice that. On macOS arm64 the median was 3.96 s after those changes and 20.86 s before them. The figure before them was not measured on the CI runner.
 
 ## What changes in test/ColdBuild
 
