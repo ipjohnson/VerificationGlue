@@ -238,6 +238,8 @@ ratio = median cold-build seconds of VerificationGlue, checks bodies
 
 Run 47817495450 gives the inputs as they are before Goal 1. With checks bodies the plain library took 17.5 s and VerificationGlue 60.5 s, a ratio of 3.45. xunit v3, NUnit and MSTest took 1.51 to 2.08 times the plain library, and VerificationGlue with its generators off took 2.00 times. The next star suggests that a ratio near 1.5 is reachable.
 
+The `jit` job of `comparison.yml` on main at `fc1d898`, on 2026-12-21, gave a ratio of 3.72, with 17.53 s for the plain library and 65.24 s for VerificationGlue. After #595 changed which calls the generators bind, the job on main at `ec0ad74`, on 2026-12-27, gave 2.56, with 17.61 s and 45.03 s. The two runs had the same CPU model and SDK. xunit v3, NUnit, MSTest and TUnit took 1.49 to 3.48 times the plain library in the second run. Neither run was published, because each run's `aot` job stopped at its time limit. [Binding only what the generators need](verification-glue.md#binding-only-what-the-generators-need) has the other measures of both runs.
+
 The owner sets the limit from the first published run, as open decision 8 recommends. This design does not pick it. The limit then goes in `test/ColdBuild/budgets.json` as `MaxRatioToPlain`. The `cold-build` job of `ci.yml` runs the plain library and VerificationGlue suites under the JIT on each pull request, with the project files of the comparison, and fails when the ratio is over the limit. The job reports the ratio before a limit is set. It does not run the other frameworks, so it adds about four minutes at today's figures. The budgets that `budgets.json` holds today stay.
 
 ## What changes in test/ColdBuild
