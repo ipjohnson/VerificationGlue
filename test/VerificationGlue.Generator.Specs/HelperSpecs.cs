@@ -1,4 +1,6 @@
 using System.Reflection;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace VerificationGlue.Generator.Specs;
 
@@ -34,6 +36,8 @@ public class HelperSpecs
             public static void Instance() => new HelperCases().CheckOwnTotal(35);
 
             public static void Generic() => CheckSame(1, 2);
+
+            public static void ExplicitGeneric() => CheckSame<int>(1, 2);
 
             public static void Value() => Checked(35).Should().Be(35);
 
@@ -128,6 +132,7 @@ public class HelperSpecs
         ("Lambda", TotalFailed, InCheckTotal, "Lambda() => new List<int>"),
         ("Instance", TotalFailed, "CheckOwnTotal(int total) =>", "Instance() => new HelperCases()"),
         ("Generic", "left.Should().Be(2)", "CheckSame<T>(T left, T right) =>", "Generic() => CheckSame(1, 2)"),
+        ("ExplicitGeneric", "left.Should().Be(2)", "CheckSame<T>(T left, T right) =>", "ExplicitGeneric() => CheckSame<int>(1, 2)"),
         ("Value", "total.Should().BeGreaterThanOrEqualTo(40)", "total.Should().BeGreaterThanOrEqualTo(40);", "Value() => Checked(35)"),
         ("Internal", "count.Should().Be(3)", "CheckCount(int count) =>", "Internal() => Checks.CheckCount(2)"),
         ("Extension", "other.Should().BePositive()", "CheckPositive(this int value", "Extension() => 2.CheckPositive(-1)"),
@@ -172,6 +177,75 @@ public class HelperSpecs
         Assert.Contains("UnsafeAccessorKind.Method, Name = \"CheckOwnTotal\"", interceptors);
         Assert.Contains("global::Sample.HelperCases.CheckSame<int>(p0, p1)", interceptors);
         Assert.DoesNotContain("Name = \"CheckCount\"", interceptors);
+    }
+
+    [VerifyTest]
+    public void A_call_of_a_helper_declared_in_a_referenced_project_gets_an_interceptor()
+    {
+        var library = CSharpCompilation.Create(
+            "Shop.Library",
+            [CSharpSyntaxTree.ParseText("""
+                using VerificationGlue;
+                using VerificationGlue.Fluent;
+
+                namespace Shop.Library;
+
+                public static class Steps
+                {
+                    [VerifyHelper]
+                    public static void CheckTotal(int total) => total.Should().Be(40);
+                }
+                """, GeneratorHarness.ParseOptions)],
+            GeneratorHarness.References,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        using var stream = new MemoryStream();
+        var emitted = library.Emit(stream);
+        Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
+        var compilation = GeneratorHarness.Compilation(
+            [("/repo/Project/Tests/Order.cs", "namespace Shop; public static class OrderTests { public static void Totals() => Shop.Library.Steps.CheckTotal(35); }")],
+            [MetadataReference.CreateFromImage(stream.ToArray())]);
+
+        var result = GeneratorHarness.Generate(compilation, new VerificationGlueGenerator(), out var output);
+
+        var interceptors = result.GeneratedTrees.Single(tree => tree.FilePath.EndsWith(".Helpers.g.cs", StringComparison.Ordinal)).ToString();
+        Assert.Contains("global::Shop.Library.Steps.CheckTotal(p0)", interceptors);
+        Assert.Empty(output.GetDiagnostics().Where(diagnostic => diagnostic.Severity >= DiagnosticSeverity.Warning));
+    }
+
+    [VerifyTest]
+    public void A_project_with_no_helper_writes_no_helper_file()
+    {
+        var result = GeneratorHarness.Generate(
+            GeneratorHarness.Compilation(("/repo/Project/Tests/Order.cs", "using VerificationGlue.Fluent; public static class OrderTests { public static void Totals() => 3.Should().Be(3); }")),
+            new VerificationGlueGenerator(),
+            out _);
+
+        Assert.DoesNotContain(result.GeneratedTrees, tree => tree.FilePath.EndsWith(".Helpers.g.cs", StringComparison.Ordinal));
+    }
+
+    [VerifyTest]
+    public void Only_a_call_written_with_a_helper_name_is_bound()
+    {
+        var tree = CSharpSyntaxTree.ParseText("""
+            class Cases
+            {
+                void Run(Cases x, System.Action action)
+                {
+                    CheckTotal(1);
+                    x.CheckTotal(2);
+                    x?.CheckTotal(3);
+                    CheckTotal<int>(4);
+                    Other(5);
+                    action();
+                    (action)();
+                }
+            }
+            """);
+
+        var candidates = VerifyHelpers.Candidates(tree, new HashSet<string> { "CheckTotal" }, CancellationToken.None);
+
+        Assert.Equal(["CheckTotal(1)", "x.CheckTotal(2)", ".CheckTotal(3)", "CheckTotal<int>(4)"], candidates.Select(call => call.ToString()));
+        Assert.Empty(VerifyHelpers.Candidates(tree, new HashSet<string>(), CancellationToken.None));
     }
 
     /// <summary>

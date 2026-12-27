@@ -4,7 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Operations;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace VerificationGlue.Tests.Generator;
 
@@ -124,9 +125,15 @@ internal static class CheckLibraries
     /// any depth, calls a check that the runner cannot count, and none of them makes a check that the runner counts.
     /// Calls are followed as VGT0021 follows them, and a call that is a check is not followed.
     /// </summary>
-    public static bool ChecksOnlyWhereNotCounted(IMethodSymbol method, Compilation compilation)
+    public static bool ChecksOnlyWhereNotCounted(IMethodSymbol method, Compilation compilation) =>
+        ChecksOnlyWhereNotCounted(method, s_bodies.GetValue(compilation, static compilation => new Bodies(compilation, nullableAnalysis: false)));
+
+    /// <summary><see cref="ChecksOnlyWhereNotCounted(IMethodSymbol, Compilation)"/> with nullable analysis on, as on a compiler without <c>SemanticModelOptions</c>.</summary>
+    internal static bool ChecksOnlyWhereNotCountedWithNullableAnalysis(IMethodSymbol method, Compilation compilation) =>
+        ChecksOnlyWhereNotCounted(method, new Bodies(compilation, nullableAnalysis: true));
+
+    private static bool ChecksOnlyWhereNotCounted(IMethodSymbol method, Bodies bodies)
     {
-        var bodies = s_bodies.GetValue(compilation, static compilation => new Bodies(compilation));
         var seen = new HashSet<IMethodSymbol>(SymbolEqualityComparer.Default);
         var pending = new Stack<IMethodSymbol>();
         pending.Push(method.OriginalDefinition);
@@ -174,51 +181,112 @@ internal static class CheckLibraries
         method.Parameters.Length > index &&
         method.Parameters[index].Type is INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod.ReturnType.SpecialType: SpecialType.System_Boolean };
 
-    /// <summary>The checks and the followed calls of each method body of one compilation, read once.</summary>
-    private sealed class Bodies(Compilation compilation)
+    /// <summary>
+    /// The checks and the followed calls of each method body of one compilation, read once. A scan binds one call at a
+    /// time and stops at the first check that the runner counts, because that check decides every test that reaches the
+    /// body. The <see cref="Body.Calls"/> of a counted body are then incomplete. Nullable analysis is off, because with
+    /// it on the first call bound binds the whole method, and the scan reads nothing that it changes.
+    /// </summary>
+    private sealed class Bodies(Compilation compilation, bool nullableAnalysis)
     {
+        private static bool s_noOptions;
+
         private readonly ConcurrentDictionary<IMethodSymbol, Body> _read = new(SymbolEqualityComparer.Default);
+
+        private readonly ConcurrentDictionary<SyntaxTree, SemanticModel> _models = new();
 
         public Body Read(IMethodSymbol method) => _read.GetOrAdd(method, Scan);
 
         private Body Scan(IMethodSymbol method)
         {
-            var counted = false;
             var notCounted = false;
             var calls = new List<IMethodSymbol>();
             foreach (var reference in method.DeclaringSyntaxReferences)
             {
                 var syntax = reference.GetSyntax();
-                if (!compilation.ContainsSyntaxTree(syntax.SyntaxTree) ||
-                    compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax) is not { } operation)
+                if (!compilation.ContainsSyntaxTree(syntax.SyntaxTree))
                 {
                     continue;
                 }
 
-                foreach (var invocation in operation.DescendantsAndSelf().OfType<IInvocationOperation>())
+                var model = _models.GetOrAdd(syntax.SyntaxTree, Model);
+                foreach (var node in syntax.DescendantNodes())
                 {
-                    var target = invocation.TargetMethod;
-                    switch (Kind(target))
+                    foreach (var target in Targets(model, node))
                     {
-                        case CheckKind.Counted:
-                            counted = true;
-                            break;
-                        case CheckKind.NotCounted:
-                            notCounted = true;
-                            break;
-                        default:
-                            if (Followed(target, compilation.Assembly))
-                            {
-                                calls.Add(target.OriginalDefinition);
-                            }
+                        switch (Kind(target))
+                        {
+                            case CheckKind.Counted:
+                                return new Body(true, notCounted, calls.ToArray());
+                            case CheckKind.NotCounted:
+                                notCounted = true;
+                                break;
+                            default:
+                                if (Followed(target, compilation.Assembly))
+                                {
+                                    calls.Add(target.OriginalDefinition);
+                                }
 
-                            break;
+                                break;
+                        }
                     }
                 }
             }
 
-            return new Body(counted, notCounted, calls.ToArray());
+            return new Body(false, notCounted, calls.ToArray());
         }
+
+        private SemanticModel Model(SyntaxTree tree)
+        {
+            if (!nullableAnalysis && !s_noOptions)
+            {
+                try
+                {
+                    return WithoutNullableAnalysis(compilation, tree);
+                }
+                catch (Exception missing) when (missing is MissingMethodException or TypeLoadException)
+                {
+                    s_noOptions = true;
+                }
+            }
+
+            return compilation.GetSemanticModel(tree);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static SemanticModel WithoutNullableAnalysis(Compilation compilation, SyntaxTree tree)
+        {
+#pragma warning disable RSEXPERIMENTAL001
+            return compilation.GetSemanticModel(tree, SemanticModelOptions.DisableNullableAnalysis);
+#pragma warning restore RSEXPERIMENTAL001
+        }
+
+        /// <summary>
+        /// The methods that <paramref name="node"/> calls: an invocation, and the calls that the source does not write as
+        /// one, the <c>Add</c> of a collection initializer and the methods of a query expression.
+        /// </summary>
+        private static IEnumerable<IMethodSymbol> Targets(SemanticModel model, SyntaxNode node)
+        {
+            switch (node)
+            {
+                case InvocationExpressionSyntax invocation:
+                    return Method(model.GetSymbolInfo(invocation));
+                case ExpressionSyntax element when element.Parent is InitializerExpressionSyntax initializer && initializer.IsKind(SyntaxKind.CollectionInitializerExpression):
+                    return Method(model.GetCollectionInitializerSymbolInfo(element));
+                case QueryClauseSyntax clause:
+                    var info = model.GetQueryClauseInfo(clause);
+                    return Method(info.CastInfo).Concat(Method(info.OperationInfo));
+                case SelectOrGroupClauseSyntax selectOrGroup:
+                    return Method(model.GetSymbolInfo(selectOrGroup));
+                case OrderingSyntax ordering:
+                    return Method(model.GetSymbolInfo(ordering));
+                default:
+                    return [];
+            }
+        }
+
+        private static IEnumerable<IMethodSymbol> Method(SymbolInfo info) =>
+            info.Symbol is IMethodSymbol method ? [method] : [];
     }
 
     /// <summary>Whether one method body makes a check that the runner counts, one that it cannot count, and the methods of the compilation it calls.</summary>

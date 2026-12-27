@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using CSharpAuthor.Collections;
@@ -18,6 +21,7 @@ namespace VerificationGlue.Generator;
 public sealed class VerificationGlueGenerator : IIncrementalGenerator
 {
     public const string CallsStep = "Calls";
+    public const string HelperNamesStep = "HelperNames";
     public const string HelpersStep = "Helpers";
     public const string RegistrationsStep = "Registrations";
     public const string ProjectDirectoryProperty = "build_property.ProjectDir";
@@ -42,10 +46,16 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             }
         });
 
-        var helpers = context.SyntaxProvider
-            .CreateSyntaxProvider(static (node, _) => node is InvocationExpressionSyntax, static (syntax, token) => ToHelperCall(syntax, token))
-            .Where(static call => call is not null)
-            .Select(static (call, _) => call!)
+        var helperNames = context.SyntaxProvider
+            .ForAttributeWithMetadataName(VerifyHelpers.AttributeMetadataName, static (_, _) => true, static (attribute, _) => attribute.TargetSymbol.Name)
+            .Collect()
+            .Combine(context.CompilationProvider.Select(static (compilation, _) => VerifyHelpers.ReferencedNames(compilation)))
+            .Select(static (pair, _) => new EquatableArray<string>(pair.Left.Concat(pair.Right).Distinct().OrderBy(name => name, StringComparer.Ordinal).ToArray()))
+            .WithTrackingName(HelperNamesStep);
+
+        var helpers = context.CompilationProvider
+            .Combine(helperNames)
+            .SelectMany(static (pair, token) => HelperCalls(pair.Left, pair.Right, token))
             .WithTrackingName(HelpersStep);
 
         var helperFiles = helpers.Collect().Combine(projectDirectory).SelectMany(static (pair, _) =>
@@ -68,13 +78,41 @@ public sealed class VerificationGlueGenerator : IIncrementalGenerator
             ? EquivalenceBuilder.Registration(method, syntax.SemanticModel.Compilation)
             : null;
 
-    private static HelperCall? ToHelperCall(GeneratorSyntaxContext syntax, CancellationToken token)
+    /// <summary>
+    /// The calls of <c>[VerifyHelper]</c> methods that get an interceptor. Only a call written with one of
+    /// <paramref name="names"/> is bound, because binding every call of a large test project takes seconds.
+    /// </summary>
+    private static ImmutableArray<HelperCall> HelperCalls(Compilation compilation, EquatableArray<string> names, CancellationToken token)
     {
-        var invocation = (InvocationExpressionSyntax)syntax.Node;
-        if (syntax.SemanticModel.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol target ||
+        if (names.Count == 0)
+        {
+            return ImmutableArray<HelperCall>.Empty;
+        }
+
+        var named = new HashSet<string>(names, StringComparer.Ordinal);
+        var calls = ImmutableArray.CreateBuilder<HelperCall>();
+        foreach (var tree in compilation.SyntaxTrees)
+        {
+            SemanticModel? model = null;
+            foreach (var invocation in VerifyHelpers.Candidates(tree, named, token))
+            {
+                model ??= compilation.GetSemanticModel(tree);
+                if (ToHelperCall(invocation, model, token) is { } call)
+                {
+                    calls.Add(call);
+                }
+            }
+        }
+
+        return calls.ToImmutable();
+    }
+
+    private static HelperCall? ToHelperCall(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken token)
+    {
+        if (model.GetSymbolInfo(invocation, token).Symbol is not IMethodSymbol target ||
             !VerifyHelpers.IsHelper(target) ||
-            VerifyHelpers.WhyNotIntercepted(target, invocation, syntax.SemanticModel.Compilation, out var access) is not null ||
-            syntax.SemanticModel.GetInterceptableLocation(invocation, token) is not { } location)
+            VerifyHelpers.WhyNotIntercepted(target, invocation, model.Compilation, out var access) is not null ||
+            model.GetInterceptableLocation(invocation, token) is not { } location)
         {
             return null;
         }

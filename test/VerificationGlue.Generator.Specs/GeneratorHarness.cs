@@ -26,11 +26,13 @@ internal static class GeneratorHarness
     public static GeneratorDriverRunResult Run(IIncrementalGenerator generator, string source, params MetadataReference[] references) =>
         Generate(Compilation(("/repo/Project/Input.cs", source)), generator, out _);
 
-    public static CSharpCompilation Compilation(params (string Path, string Text)[] sources) =>
+    public static CSharpCompilation Compilation(params (string Path, string Text)[] sources) => Compilation(sources, []);
+
+    public static CSharpCompilation Compilation((string Path, string Text)[] sources, MetadataReference[] references) =>
         CSharpCompilation.Create(
             "SpecsInput",
             sources.Select(source => CSharpSyntaxTree.ParseText(source.Text, ParseOptions, source.Path)),
-            References,
+            [.. References, .. references],
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, allowUnsafe: true));
 
     /// <summary>Runs <paramref name="generator"/> with the project directory set.</summary>
