@@ -136,14 +136,16 @@ Why it is split this way:
 
 ## Performance
 
-The generator adds 12.7 s to a cold build at 100,000 calls, and the build takes 1.22 times as long as the build with the generator off. The CI job `cold-build` measured this on main at `6f3bf69` on 2026-12-06, the first run on main without equivalence interceptors. The job runs on every push and pull request, uploads `report.md`, and fails when the build with the generator on adds more than 72 s at 100,000 calls or has a ratio above 3.2. `test/ColdBuild/budgets.json` holds those limits.
+The generator adds 10.6 s to a cold build at 100,000 calls, and the build takes 1.18 times as long as the build with the generator off. The CI job `cold-build` measured this on main at `ec0ad74` on 2026-12-27, the first run on main after #595 changed which calls the generators bind. The job runs on every push and pull request, uploads `report.md`, and fails when the build with the generator on adds more than 72 s at 100,000 calls or has a ratio above 3.2. `test/ColdBuild/budgets.json` holds those limits.
 
-The benchmark is `test/ColdBuild`. It writes 10,000 `[VerifyTest]` methods with 10 fluent checks and one `VerifyEquivalent` call each into three assemblies. That makes 110,000 calls, 10,000 of them `VerifyEquivalent`, and added seconds are scaled to 100,000. It builds two configurations, "Generator off" and "Generator on". Each is a cold rebuild of all three assemblies with build servers off, run three times in rotating order. The report gives the median of the summed build times. The run on main at `6f3bf69`, on Ubuntu 26.04.1 X64 with 4 logical processors and .NET SDK 10.0.404:
+The benchmark is `test/ColdBuild`. It writes 10,000 `[VerifyTest]` methods with 10 fluent checks and one `VerifyEquivalent` call each into three assemblies. That makes 110,000 calls, 10,000 of them `VerifyEquivalent`, and added seconds are scaled to 100,000. It builds two configurations, "Generator off" and "Generator on". Each is a cold rebuild of all three assemblies with build servers off, run three times in rotating order. The report gives the median of the summed build times. The run on main at `ec0ad74`, on Ubuntu 26.04.1 X64 with 4 logical processors and .NET SDK 10.0.405:
 
 | Build | Median seconds | Added seconds at 100,000 calls | Ratio to generator off | Interceptors | Registered comparers |
 |---|---:|---:|---:|---:|---:|
-| Generator off | 64.6 | 0 | 1.00 | 0 | 0 |
-| Generator on | 78.6 | 12.7 | 1.22 | 0 | 15 |
+| Generator off | 66.6 | 0 | 1.00 | 0 | 0 |
+| Generator on | 78.3 | 10.6 | 1.18 | 0 | 15 |
+
+The run on main at `78b9b99`, before #595, added 12.2 s at 100,000 calls with a ratio of 1.20. The three builds with the generator on took 77.3 to 79.6 s after #595 and 78.7 to 79.6 s before it, so this benchmark shows little change. [Binding only what the generators need](#binding-only-what-the-generators-need) gives the figures where #595 counts. The run on main at `6f3bf69`, the first without equivalence interceptors, added 12.7 s with a ratio of 1.22.
 
 The run on main at `b3b6905`, the last with an interceptor for each `VerifyEquivalent` call, added 25.8 s at 100,000 calls with a ratio of 1.90 and 10,000 interceptors. [No equivalence interceptors](#no-equivalence-interceptors) compares the two.
 
@@ -263,6 +265,24 @@ Each build has 10,000 tests in 1,002 classes and three assemblies, in two body s
 With checks bodies, VerificationGlue took 3.45 times as long as the plain library, and the other three frameworks took 1.51 to 2.08 times as long. With the generators off it took 2.00 times as long, between MSTest and NUnit. So binding the fluent checks costs about what the asserts of the other frameworks cost. The generators add the rest: 25.4 s with checks bodies and 19.3 s with empty bodies. Most of what they add comes with each test and not with each check. The run does not separate the registration generator from the other two. Section 6 of `docs/research/verify-build-cost.md` puts registration at about 13 CPU seconds per 3,334 tests.
 
 The three runs of each build were within 1.6 s of each other. The independent benchmark measured about half a second for 10,000 empty tests under xunit v3, NUnit and MSTest. It ran on another machine, so its milliseconds do not compare with these seconds.
+
+### Binding only what the generators need
+
+#595 changed two generators on 2026-12-27. `VerificationGlueGenerator` binds only the calls written with the name of a `[VerifyHelper]` method, where it bound every call (#592). `TestGenerator` binds a test body one call at a time with nullable analysis off and stops at the first counted check, where it bound the whole body with nullable analysis to decide `allowNoChecks` (#593).
+
+The `jit` job of `.github/workflows/comparison.yml` measured the change. [Run 50813635392](https://github.com/ipjohnson/VerificationGlue/actions/runs/50813635392) ran on main at `fc1d898` on 2026-12-21, before it. [Run 52166673067](https://github.com/ipjohnson/VerificationGlue/actions/runs/52166673067) ran on main at `ec0ad74` on 2026-12-27, after it. Both ran on Ubuntu 24.04.5 X64 with an Intel Xeon 6975P-C, 4 logical processors, the same runner image and .NET SDK 10.0.403, so their seconds compare. Each suite has 10,000 tests with 10 checks each in three assemblies. [The published comparison](comparison.md#the-measures) defines each measure.
+
+| Measure | VerificationGlue before | VerificationGlue after | Plain library before | Plain library after | MSTest before | MSTest after |
+|---|---:|---:|---:|---:|---:|---:|
+| Build after an edit to one test, seconds | 12.43 | 5.56 | 1.83 | 1.96 | 2.61 | 2.70 |
+| Cold build, seconds | 65.24 | 45.03 | 17.53 | 17.61 | 26.24 | 26.18 |
+| Cold build with empty bodies, seconds | 22.21 | 21.79 | 5.31 | 5.49 | 9.93 | 9.85 |
+| Fresh clone to first result, seconds | 69.87 | 49.74 | | | 30.65 | 30.69 |
+| Cold build, ratio to plain | 3.72 | 2.56 | 1.00 | 1.00 | 1.50 | 1.49 |
+
+A build after an edit to one test now takes 45% of the time it took, and a cold build 69%. The other suites moved by 0.43 s or less in a build after an edit and by 1.3 s or less in a cold build. With checks bodies, VerificationGlue's cold build was the slowest of the five frameworks before the change. After it, only TUnit at 61.20 s is slower, and xunit v3 at 43.30 s is 1.7 s faster. An empty body has no call to bind, and the cold build with empty bodies did not change. A build after an edit still takes 2.06 times as long as MSTest's.
+
+Neither run published its page, because the `aot` job of each run stopped at its time limit, and the page job needs both. The second run was started by hand with `publish` off and its `aot` job was cancelled.
 
 ## Documentation
 
