@@ -126,12 +126,13 @@ The generator has two independent pipelines. Neither model holds a Roslyn object
 | Pipeline | Discovered with | Model | Output |
 |---|---|---|---|
 | Equivalence calls | `CreateSyntaxProvider` on invocations named `VerifyEquivalent` or `CheckEquivalent`, then a semantic check of the target | `Registration`: the comparer of the call's pair of types, which holds no location. `RegistrationEmitter.Merge` collects the registrations of every call and keeps one for each pair. | `VerificationGlue.EquivalenceRegistrations.g.cs`, with the comparers and the `[ModuleInitializer]` that registers them |
-| Helper calls | `CreateSyntaxProvider` on every invocation, then a semantic check that the target is a `[VerifyHelper]` method | `HelperCall`: the call's file path, line, column and interceptable location data, and the helper's signature | One file per source file holding its interceptors, whose name ends in `.Helpers.g.cs` |
+| Helper calls | The names of the `[VerifyHelper]` methods of the project, from `ForAttributeWithMetadataName`, and of each referenced assembly that is `VerificationGlue` or references it. Then a walk of every syntax tree that binds only an invocation written with one of those names, and a semantic check that the target is a `[VerifyHelper]` method | `HelperCall`: the call's file path, line, column and interceptable location data, and the helper's signature | One file per source file holding its interceptors, whose name ends in `.Helpers.g.cs` |
 
 Why it is split this way:
 
 - The equivalence model holds no location, so an edit that moves a call leaves the merged registrations equal, and the registration file is not written again.
 - Interceptor location data changes on every edit above a call. One file per source file for helper interceptors keeps an edit to one file from regenerating the others.
+- The helper calls step runs from the compilation, so it walks every syntax tree after each edit. It binds only the calls written with a helper's name, because binding every invocation took 5.2 s of a 14 s compile of a project of 3,334 tests (#592).
 
 ## Performance
 

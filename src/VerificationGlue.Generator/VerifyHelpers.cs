@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using CSharpAuthor.Collections;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
@@ -21,6 +25,73 @@ internal enum HelperAccess
 /// </summary>
 internal static class VerifyHelpers
 {
+    public const string AttributeMetadataName = "VerificationGlue.VerifyHelperAttribute";
+
+    private const string LibraryName = "VerificationGlue";
+
+    private static readonly ConditionalWeakTable<IAssemblySymbol, string[]> s_referencedNames = new();
+
+    /// <summary>
+    /// The names of the <c>[VerifyHelper]</c> methods of the assemblies that <paramref name="compilation"/> references.
+    /// Only <c>VerificationGlue</c> and an assembly that references it can declare one.
+    /// </summary>
+    public static EquatableArray<string> ReferencedNames(Compilation compilation) =>
+        new(compilation.SourceModule.ReferencedAssemblySymbols
+            .Where(MayDeclareHelpers)
+            .SelectMany(assembly => s_referencedNames.GetValue(assembly, DeclaredNames))
+            .Distinct()
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToArray());
+
+    /// <summary>The calls in <paramref name="tree"/> written with one of <paramref name="names"/>, in source order.</summary>
+    public static IEnumerable<InvocationExpressionSyntax> Candidates(SyntaxTree tree, ISet<string> names, CancellationToken token)
+    {
+        foreach (var node in tree.GetRoot(token).DescendantNodes())
+        {
+            if (node is InvocationExpressionSyntax invocation && CalledName(invocation) is { } name && names.Contains(name))
+            {
+                yield return invocation;
+            }
+        }
+    }
+
+    /// <summary>The name that <paramref name="invocation"/> calls, such as <c>Check</c> in <c>x?.Check&lt;T&gt;()</c>, or null for a call of an expression.</summary>
+    public static string? CalledName(InvocationExpressionSyntax invocation) => invocation.Expression switch
+    {
+        SimpleNameSyntax name => name.Identifier.ValueText,
+        MemberAccessExpressionSyntax access => access.Name.Identifier.ValueText,
+        MemberBindingExpressionSyntax binding => binding.Name.Identifier.ValueText,
+        _ => null,
+    };
+
+    private static bool MayDeclareHelpers(IAssemblySymbol assembly) =>
+        assembly.Name == LibraryName ||
+        assembly.Modules.Any(module => module.ReferencedAssemblies.Any(identity => identity.Name == LibraryName));
+
+    private static string[] DeclaredNames(IAssemblySymbol assembly)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        var containers = new Stack<INamespaceOrTypeSymbol>();
+        containers.Push(assembly.GlobalNamespace);
+        while (containers.Count > 0)
+        {
+            foreach (var member in containers.Pop().GetMembers())
+            {
+                switch (member)
+                {
+                    case INamespaceOrTypeSymbol container:
+                        containers.Push(container);
+                        break;
+                    case IMethodSymbol { MethodKind: MethodKind.Ordinary } method when IsHelper(method):
+                        names.Add(method.Name);
+                        break;
+                }
+            }
+        }
+
+        return names.ToArray();
+    }
+
     /// <summary>Whether <paramref name="method"/> has <c>[VerifyHelper]</c>.</summary>
     public static bool IsHelper(IMethodSymbol method) =>
         (method.ReducedFrom ?? method).OriginalDefinition.GetAttributes().Any(attribute => attribute.AttributeClass is

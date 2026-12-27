@@ -304,6 +304,99 @@ public class NoCheckSpecs
             Registrations.AllowNoChecks(source).OrderBy(test => test.Uid, StringComparer.Ordinal));
     }
 
+    private const string ScanSource = """
+        using System.Collections;
+        using VerificationGlue.Fluent;
+        using VerificationGlue.Tests;
+
+        namespace Shop
+        {
+            public partial class ScanTests
+            {
+                [VerifyTest]
+                public void Checks_before_a_round_trip()
+                {
+                    3.Should().Be(3);
+                    RoundTrips(3);
+                }
+
+                [VerifyTest]
+                public void Round_trips_before_a_check()
+                {
+                    RoundTrips(3);
+                    3.Should().Be(3);
+                }
+
+                [VerifyTest]
+                public void Round_trips_through_a_collection_initializer() => _ = new Totals { 3 };
+
+                [VerifyTest]
+                public void Round_trips_through_a_query() => _ = from total in new Totals() where total > 0 select total;
+
+                [VerifyTest]
+                public void Names_a_round_trip() => Console.WriteLine(nameof(RoundTrips));
+
+                [CountsAsCheck]
+                private static void RoundTrips(int value)
+                {
+                    if (value < 0)
+                    {
+                        throw new InvalidOperationException("Negative total.");
+                    }
+                }
+            }
+
+            public sealed class Totals : IEnumerable<int>
+            {
+                public void Add(int total) => Verified(total);
+
+                [CountsAsCheck]
+                public Totals Where(Func<int, bool> keep) => this;
+
+                public IEnumerator<int> GetEnumerator() => Enumerable.Empty<int>().GetEnumerator();
+
+                IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+                [CountsAsCheck]
+                private static void Verified(int total)
+                {
+                }
+            }
+        }
+        """;
+
+    private static readonly (string Uid, bool AllowNoChecks)[] ScanResults =
+    [
+        ("Shop.ScanTests.Checks_before_a_round_trip()", false),
+        ("Shop.ScanTests.Names_a_round_trip()", false),
+        ("Shop.ScanTests.Round_trips_before_a_check()", false),
+        ("Shop.ScanTests.Round_trips_through_a_collection_initializer()", true),
+        ("Shop.ScanTests.Round_trips_through_a_query()", true),
+    ];
+
+    [VerifyTest]
+    public void The_scan_finds_the_calls_that_the_source_does_not_write_as_an_invocation()
+    {
+        Assert.Equal(ScanResults, Registrations.AllowNoChecks(ScanSource).OrderBy(test => test.Uid, StringComparer.Ordinal));
+    }
+
+    [VerifyTest]
+    public void The_scan_gives_the_same_answer_with_nullable_analysis_on()
+    {
+        var compilation = GeneratorHarness.Compilation([("/repo/Tests/ScanTests.cs", ScanSource)]);
+        var tests = compilation.GetTypeByMetadataName("Shop.ScanTests")!.GetMembers().OfType<IMethodSymbol>()
+            .Where(method => method.GetAttributes().Any(attribute => attribute.AttributeClass?.Name == "VerifyTestAttribute"))
+            .OrderBy(method => method.Name, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(
+            ScanResults.Select(result => result.AllowNoChecks),
+            tests.Select(test => CheckLibraries.ChecksOnlyWhereNotCountedWithNullableAnalysis(test, compilation)));
+        Assert.Equal(
+            ScanResults.Select(result => result.AllowNoChecks),
+            tests.Select(test => CheckLibraries.ChecksOnlyWhereNotCounted(test, compilation)));
+    }
+
     private static string Test(string body) => $$"""
         {{Usings}}
         using CsCheck;
