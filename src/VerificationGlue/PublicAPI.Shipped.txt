@@ -1,4 +1,5 @@
 #nullable enable
+VerificationGlue.AllocationRun
 VerificationGlue.CheckFailure
 VerificationGlue.CheckFailure.Actual.get -> string?
 VerificationGlue.CheckFailure.Because.get -> string?
@@ -88,26 +89,34 @@ VerificationGlue.Fluent.AsyncActionShould.Subject.get -> System.Func<System.Thre
 VerificationGlue.Fluent.AsyncActionShould.ThrowAsync<TException>(string! because = "", params object![]! becauseArgs) -> System.Threading.Tasks.Task<VerificationGlue.Fluent.ExceptionShould<TException!>>!
 VerificationGlue.Fluent.AsyncActionShould.ThrowExactlyAsync<TException>(string! because = "", params object![]! becauseArgs) -> System.Threading.Tasks.Task<VerificationGlue.Fluent.ExceptionShould<TException!>>!
 VerificationGlue.Fluent.BooleanShould
-VerificationGlue.Fluent.BooleanShould.Be(bool? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.BooleanShould>
+VerificationGlue.Fluent.BooleanShould.Be(bool expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.BooleanShould>
 VerificationGlue.Fluent.BooleanShould.BeFalse(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.BooleanShould>
 VerificationGlue.Fluent.BooleanShould.BeTrue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.BooleanShould>
 VerificationGlue.Fluent.BooleanShould.BooleanShould() -> void
-VerificationGlue.Fluent.BooleanShould.Subject.get -> bool?
+VerificationGlue.Fluent.BooleanShould.Subject.get -> bool
 VerificationGlue.Fluent.CollectionShould<T>
 VerificationGlue.Fluent.CollectionShould<T>.BeEmpty(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.BeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
+VerificationGlue.Fluent.CollectionShould<T>.BeSameAs(System.Collections.Generic.IEnumerable<T>? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.CollectionShould() -> void
+VerificationGlue.Fluent.CollectionShould<T>.Contain(System.Func<T, bool>! predicate, string! because = "", string? predicateText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
+VerificationGlue.Fluent.CollectionShould<T>.Contain(T expected) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.Contain(T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
+VerificationGlue.Fluent.CollectionShould<T>.Contain(T expected, string! because) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.ContainSingle(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>, T>
 VerificationGlue.Fluent.CollectionShould<T>.Equal(System.Collections.Generic.IEnumerable<T>! expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.HaveCount(int expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.NotBeEmpty(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.NotBeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
+VerificationGlue.Fluent.CollectionShould<T>.NotBeSameAs(System.Collections.Generic.IEnumerable<T>? unexpected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.NotContain(T unexpected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
+VerificationGlue.Fluent.CollectionShould<T>.OnlyContain(System.Func<T, bool>! predicate, string! because = "", string? predicateText = null) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.CollectionShould<T>>
 VerificationGlue.Fluent.CollectionShould<T>.Subject.get -> System.Collections.Generic.IEnumerable<T>?
+VerificationGlue.Fluent.ComparableShouldExtensions
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.BeEmpty(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.BeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
+VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.BeSameAs(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, TValue>>? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.Contain(System.Collections.Generic.KeyValuePair<TKey, TValue> expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.ContainKey(TKey expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.ContainSingle(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>, System.Collections.Generic.KeyValuePair<TKey, TValue>>
@@ -116,6 +125,7 @@ VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.Equal(System.Collections.
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.HaveCount(int expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.NotBeEmpty(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.NotBeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
+VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.NotBeSameAs(System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, TValue>>? unexpected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.NotContain(System.Collections.Generic.KeyValuePair<TKey, TValue> unexpected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.NotContainKey(TKey unexpected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.DictionaryShould<TKey, TValue>>
 VerificationGlue.Fluent.DictionaryShould<TKey, TValue>.Subject.get -> System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey, TValue>>?
@@ -126,6 +136,16 @@ VerificationGlue.Fluent.ExceptionShould<TException>.Which.get -> TException!
 VerificationGlue.Fluent.ExceptionShould<TException>.WithInnerException<TInner>(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ExceptionShould<TInner!>
 VerificationGlue.Fluent.ExceptionShould<TException>.WithMessage(string! pattern, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ExceptionShould<TException!>
 VerificationGlue.Fluent.ExceptionShouldExtensions
+VerificationGlue.Fluent.NullableBooleanShould
+VerificationGlue.Fluent.NullableBooleanShould.Be(bool? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.BeFalse(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.BeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.BeTrue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.HaveValue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.NotBeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.NotHaveValue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableBooleanShould>
+VerificationGlue.Fluent.NullableBooleanShould.NullableBooleanShould() -> void
+VerificationGlue.Fluent.NullableBooleanShould.Subject.get -> bool?
 VerificationGlue.Fluent.NullableNumericShould<T>
 VerificationGlue.Fluent.NullableNumericShould<T>.Be(T? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.BeGreaterThan(T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
@@ -134,9 +154,11 @@ VerificationGlue.Fluent.NullableNumericShould<T>.BeInRange(T minimum, T maximum,
 VerificationGlue.Fluent.NullableNumericShould<T>.BeLessThan(T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.BeLessThanOrEqualTo(T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.BeNegative(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
+VerificationGlue.Fluent.NullableNumericShould<T>.BeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.BePositive(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.HaveValue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.NotBe(T? unexpected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
+VerificationGlue.Fluent.NullableNumericShould<T>.NotBeNull(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.NotHaveValue(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NullableNumericShould<T>>
 VerificationGlue.Fluent.NullableNumericShould<T>.NullableNumericShould() -> void
 VerificationGlue.Fluent.NullableNumericShould<T>.Subject.get -> T?
@@ -151,6 +173,7 @@ VerificationGlue.Fluent.NumericShould<T>.BeNegative(string! because = "", params
 VerificationGlue.Fluent.NumericShould<T>.BePositive(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NumericShould<T>>
 VerificationGlue.Fluent.NumericShould<T>.NotBe(T unexpected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NumericShould<T>>
 VerificationGlue.Fluent.NumericShould<T>.NumericShould() -> void
+VerificationGlue.Fluent.NumericShould<T>.NumericShould(T subject, VerificationGlue.Fluent.ShouldSite site) -> void
 VerificationGlue.Fluent.NumericShould<T>.Subject.get -> T
 VerificationGlue.Fluent.ObjectShould<T>
 VerificationGlue.Fluent.ObjectShould<T>.Be(T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T>>
@@ -173,6 +196,15 @@ VerificationGlue.Fluent.ShouldResult<TShould>
 VerificationGlue.Fluent.ShouldResult<TShould>.And.get -> TShould
 VerificationGlue.Fluent.ShouldResult<TShould>.ShouldResult() -> void
 VerificationGlue.Fluent.ShouldResult<TShould>.ShouldResult(TShould and) -> void
+VerificationGlue.Fluent.ShouldSite
+VerificationGlue.Fluent.ShouldSite.Detail.get -> string?
+VerificationGlue.Fluent.ShouldSite.Fail(string! call, string! actual, string! expected, string! because = "", object![]? becauseArgs = null, string? detail = null) -> void
+VerificationGlue.Fluent.ShouldSite.File.get -> string?
+VerificationGlue.Fluent.ShouldSite.Line.get -> int
+VerificationGlue.Fluent.ShouldSite.ShouldSite() -> void
+VerificationGlue.Fluent.ShouldSite.ShouldSite(string? text, string? file, int line) -> void
+VerificationGlue.Fluent.ShouldSite.Text.get -> string?
+VerificationGlue.Fluent.ShouldSite.WithDetail(string? detail) -> VerificationGlue.Fluent.ShouldSite
 VerificationGlue.Fluent.StringShould
 VerificationGlue.Fluent.StringShould.Be(string? expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.StringShould>
 VerificationGlue.Fluent.StringShould.BeEmpty(string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.StringShould>
@@ -252,6 +284,7 @@ VerificationGlue.VerifyHelperCall.VerifyHelperCall() -> void
 VerificationGlue.VerifyScope
 VerificationGlue.VerifyScope.Dispose() -> void
 VerificationGlue.VerifyScope.Failures.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.VerifyException!>!
+VerificationGlue.VerifyScope.RecordFluentFailures() -> void
 VerificationGlue.VerifySyntax
 const VerificationGlue.EquivalenceDifferences.Limit = 10 -> int
 const VerificationGlue.SnapshotSettings.AcceptVariable = "VERIFICATIONGLUE_ACCEPT_SNAPSHOTS" -> string!
@@ -265,6 +298,7 @@ override VerificationGlue.EventMonitor<TArgs>.ToString() -> string!
 override VerificationGlue.ValueWriteLimits.Equals(object? obj) -> bool
 override VerificationGlue.ValueWriteLimits.GetHashCode() -> int
 override VerificationGlue.ValueWriteLimits.ToString() -> string!
+static VerificationGlue.AllocationRun.MeasureAsync(System.Func<System.Threading.Tasks.Task!>! body) -> System.Threading.Tasks.Task<long>!
 static VerificationGlue.CheckReports.Listener.get -> VerificationGlue.ICheckListener?
 static VerificationGlue.CheckReports.Listener.set -> void
 static VerificationGlue.EquivalenceComparers.Register<TActual, TExpected>(System.Action<TActual, TExpected, VerificationGlue.EquivalenceOptions<TExpected>?, VerificationGlue.EquivalenceDifferences!>! comparer) -> void
@@ -279,11 +313,21 @@ static VerificationGlue.Fluent.ApproximateShouldExtensions.BeApproximately(this 
 static VerificationGlue.Fluent.ApproximateShouldExtensions.BeApproximately(this VerificationGlue.Fluent.NumericShould<decimal> should, decimal expected, decimal precision, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NumericShould<decimal>>
 static VerificationGlue.Fluent.ApproximateShouldExtensions.BeApproximately(this VerificationGlue.Fluent.NumericShould<double> should, double expected, double precision, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NumericShould<double>>
 static VerificationGlue.Fluent.ApproximateShouldExtensions.BeApproximately(this VerificationGlue.Fluent.NumericShould<float> should, float expected, float precision, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.NumericShould<float>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeGreaterThan<T>(this VerificationGlue.Fluent.ObjectShould<T> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeGreaterThan<T>(this VerificationGlue.Fluent.ObjectShould<T?> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T?>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeGreaterThanOrEqualTo<T>(this VerificationGlue.Fluent.ObjectShould<T> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeGreaterThanOrEqualTo<T>(this VerificationGlue.Fluent.ObjectShould<T?> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T?>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeInRange<T>(this VerificationGlue.Fluent.ObjectShould<T> should, T minimum, T maximum, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeInRange<T>(this VerificationGlue.Fluent.ObjectShould<T?> should, T minimum, T maximum, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T?>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThan<T>(this VerificationGlue.Fluent.ObjectShould<T> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThan<T>(this VerificationGlue.Fluent.ObjectShould<T?> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T?>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThanOrEqualTo<T>(this VerificationGlue.Fluent.ObjectShould<T> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T>>
+static VerificationGlue.Fluent.ComparableShouldExtensions.BeLessThanOrEqualTo<T>(this VerificationGlue.Fluent.ObjectShould<T?> should, T expected, string! because = "", params object![]! becauseArgs) -> VerificationGlue.Fluent.ShouldResult<VerificationGlue.Fluent.ObjectShould<T?>>
 static VerificationGlue.Fluent.ExceptionShouldExtensions.WithMessage<TException>(this System.Threading.Tasks.Task<VerificationGlue.Fluent.ExceptionShould<TException!>>! task, string! pattern, string! because = "", params object![]! becauseArgs) -> System.Threading.Tasks.Task<VerificationGlue.Fluent.ExceptionShould<TException!>>!
 static VerificationGlue.Fluent.ShouldExtensions.Should(this System.Action! subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.ActionShould
 static VerificationGlue.Fluent.ShouldExtensions.Should(this System.Func<System.Threading.Tasks.Task!>! subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.AsyncActionShould
 static VerificationGlue.Fluent.ShouldExtensions.Should(this bool subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.BooleanShould
-static VerificationGlue.Fluent.ShouldExtensions.Should(this bool? subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.BooleanShould
+static VerificationGlue.Fluent.ShouldExtensions.Should(this bool? subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.NullableBooleanShould
 static VerificationGlue.Fluent.ShouldExtensions.Should(this byte subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.NumericShould<byte>
 static VerificationGlue.Fluent.ShouldExtensions.Should(this byte? subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.NullableNumericShould<byte>
 static VerificationGlue.Fluent.ShouldExtensions.Should(this decimal subject, string? subjectText = null, string! file = "", int line = 0) -> VerificationGlue.Fluent.NumericShould<decimal>
@@ -335,6 +379,7 @@ static VerificationGlue.ValueWriters.WriterOptions.get -> System.Text.Json.JsonW
 static VerificationGlue.VerifyFailure.Fail(string? message, string? file, int line) -> VerificationGlue.VerifyException!
 static VerificationGlue.VerifyFailure.Is<T>(object? value, string? expression, string? file, int line) -> T
 static VerificationGlue.VerifyFailure.IsExactly<T>(object? value, string? expression, string? file, int line) -> T
+static VerificationGlue.VerifyFailure.Labelled(string! check, string? file, int line, string! actual, string! expected, System.Collections.Generic.IReadOnlyList<string!>! detail) -> VerificationGlue.VerifyException!
 static VerificationGlue.VerifyFailure.NotNull<T>(T? value, string? expression, string? file, int line) -> T
 static VerificationGlue.VerifyFailure.NotNull<T>(T? value, string? expression, string? file, int line) -> T!
 static VerificationGlue.VerifyFailure.Single<T>(System.Collections.Generic.IEnumerable<T>? items, System.Func<T, bool>! predicate, string? expression, string? predicateExpression, string? file, int line) -> T
@@ -346,6 +391,7 @@ static VerificationGlue.VerifyFailure.ThrowsExactlyAsync<T>(System.Func<System.T
 static VerificationGlue.VerifyHelperCall.Enter(string! file, int line) -> VerificationGlue.VerifyHelperCall
 static VerificationGlue.VerifyHelperCall.Run<T>(VerificationGlue.VerifyHelperCall call, System.Func<T>! helper) -> T
 static VerificationGlue.VerifyScope.Begin() -> VerificationGlue.VerifyScope!
+static VerificationGlue.VerifyScope.BeginForRunner() -> VerificationGlue.VerifyScope!
 static VerificationGlue.VerifyScope.Current.get -> VerificationGlue.VerifyScope?
 static VerificationGlue.VerifySyntax.Allocated(System.Action! body) -> long
 static VerificationGlue.VerifySyntax.AllocatedAsync(System.Func<System.Threading.Tasks.Task!>! body) -> System.Threading.Tasks.Task<long>!

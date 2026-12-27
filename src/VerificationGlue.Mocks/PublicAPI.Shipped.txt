@@ -8,6 +8,7 @@ VerificationGlue.Mocks.Arg
 VerificationGlue.Mocks.Arg.AnyType
 VerificationGlue.Mocks.Arg<T>
 VerificationGlue.Mocks.Arg<T>.Arg() -> void
+VerificationGlue.Mocks.CallCheckReports
 VerificationGlue.Mocks.CallCount
 VerificationGlue.Mocks.CallCount.CallCount() -> void
 VerificationGlue.Mocks.CallCount.CallsToMember.get -> System.Collections.Generic.IReadOnlyList<VerificationGlue.Mocks.CallRecord!>!
@@ -43,6 +44,8 @@ VerificationGlue.Mocks.ConfiguredCall.AllowUnused() -> void
 VerificationGlue.Mocks.GenerateMockAttribute
 VerificationGlue.Mocks.GenerateMockAttribute.GenerateMockAttribute(System.Type! type) -> void
 VerificationGlue.Mocks.GenerateMockAttribute.Type.get -> System.Type!
+VerificationGlue.Mocks.ICallCheckListener
+VerificationGlue.Mocks.ICallCheckListener.CallCheckRan() -> void
 VerificationGlue.Mocks.IMock
 VerificationGlue.Mocks.IMock.Adapter.get -> VerificationGlue.Mocks.MockAdapter!
 VerificationGlue.Mocks.Mock
@@ -134,6 +137,8 @@ static VerificationGlue.Mocks.Arg<T>.Do(System.Action<T>! action) -> Verificatio
 static VerificationGlue.Mocks.Arg<T>.Is(System.Func<T, bool>! predicate) -> VerificationGlue.Mocks.Arg<T>
 static VerificationGlue.Mocks.Arg<T>.Is(T value) -> VerificationGlue.Mocks.Arg<T>
 static VerificationGlue.Mocks.Arg<T>.implicit operator VerificationGlue.Mocks.Arg<T>(T value) -> VerificationGlue.Mocks.Arg<T>
+static VerificationGlue.Mocks.CallCheckReports.Listener.get -> VerificationGlue.Mocks.ICallCheckListener?
+static VerificationGlue.Mocks.CallCheckReports.Listener.set -> void
 static VerificationGlue.Mocks.CallCount.operator !=(VerificationGlue.Mocks.CallCount left, int right) -> bool
 static VerificationGlue.Mocks.CallCount.operator !=(int left, VerificationGlue.Mocks.CallCount right) -> bool
 static VerificationGlue.Mocks.CallCount.operator <(VerificationGlue.Mocks.CallCount left, int right) -> bool

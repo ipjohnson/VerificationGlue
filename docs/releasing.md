@@ -86,15 +86,3 @@ The build passes after each move, because the surface has not changed.
 ## Notes for the next release
 
 A pull request with a breaking change adds an entry here. The next release copies the entries into its GitHub release notes.
-
-### 1.0.0
-
-- All eleven packages are stable. `dotnet add package` installs them without `--prerelease`.
-- `VerificationGlue.Migrate` is new. It holds the Shouldly analyzer and code fix, which `VerificationGlue` shipped from 0.9.0-preview.1 to 1.0.0-rc.1. Their diagnostic is now VGX0001, so rename a `dotnet_diagnostic` entry for the old ID in `.editorconfig`. The `VerificationGlue` package ships no code fix.
-- `VerificationGlue.Data` and `VerificationGlue.Data.Locale.De` are new. 1.0.0-rc.1 is their first release. [Generate test data](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/generate-test-data.md) is the guide.
-- `VerificationGlue.Tests.Benchmarks` is new. 1.0.0-rc.3 is its first release. It runs a BenchmarkDotNet benchmark in a `[BenchmarkTest<T>]` test and checks the result. [Benchmark tests](https://github.com/ipjohnson/VerificationGlue/blob/main/docs/guide/benchmark-tests.md) is the guide.
-- `VerificationGlue.Tests` depends on `VerificationGlue.Data` at the same version, so a test project on `VerificationGlue.Tests` gets `[Generate]` parameters with no other package. 1.0.0-preview.1 had no such dependency.
-- The assemblies of all eleven packages are strong-named with `eng/VerificationGlue.snk`, from 1.0.0-rc.4. Each assembly's identity now has a public key token. A strong-named test project can reference them without warning CS8002.
-- `VerificationGlue.Tests` builds against Microsoft.Testing.Platform 2.5.3 from nuget.org, as 0.10.0-preview.1 did. The previews before 0.10.0 built against the MTP 3 previews.
-- No package needs a preview feed. A test project restores from nuget.org alone. Remove the `test-tools` feed from the project's `NuGet.config` if an earlier preview added it.
-- 2.0.0 follows MTP 3. When MTP 3 is stable, 2.0.0 of all eleven packages builds against it. 2.0.0 removes nothing from the public surface of `VerificationGlue` or `VerificationGlue.Mocks`. 1.x stays on a release branch that receives fixes.
