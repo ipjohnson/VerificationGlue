@@ -125,6 +125,7 @@ public class ComparisonPageSpecs
         Assert.Contains("| Native AOT | Publish | 50.00 s | xunit v3 | 60.00 s | 0.83 |\n", faster, StringComparison.Ordinal);
         Assert.Contains("| Native AOT | Build after an edit to one test | 2.00 s | xunit v3 | 2.00 s | 1.00 |\n", faster, StringComparison.Ordinal);
         Assert.Contains("Under the JIT the cold build of VerificationGlue took 3.00 times as long as the cold build of the plain library.", standing, StringComparison.Ordinal);
+        Assert.Contains("The build measures compare the same work only under Native AOT. Under the JIT, xunit v3, NUnit and MSTest generate no code for their tests", slower[..slower.IndexOf("### ", StringComparison.Ordinal)], StringComparison.Ordinal);
     }
 
     [VerifyTest]
