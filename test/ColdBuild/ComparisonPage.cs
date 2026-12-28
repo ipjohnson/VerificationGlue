@@ -200,6 +200,10 @@ public static partial class ComparisonPage
         text.Append("## Where VerificationGlue is slower, and where it is faster\n\n");
         text.Append("Each row puts the figure of VerificationGlue beside the lowest figure of xunit v3, NUnit, MSTest and TUnit in the same measure and mode. ");
         text.Append("A ratio over 1 means VerificationGlue takes longer or writes more bytes.\n\n");
+        text.Append("The build measures compare the same work only under Native AOT. ");
+        text.Append("Under the JIT, xunit v3, NUnit and MSTest generate no code for their tests and find them by reflection when the test executable starts. ");
+        text.Append("TUnit and VerificationGlue generate the code that registers and calls each test in every build, so their builds under the JIT do work that the other three leave to the run. ");
+        text.Append("Under Native AOT every framework that supports it generates that code in the build.\n\n");
         var standings = Standings(report);
         foreach (var (heading, rows) in new[]
         {

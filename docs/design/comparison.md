@@ -17,11 +17,12 @@ The script runs the whole comparison on the reader's machine and writes `artifac
 The published page, `docs/comparison.md`, has these parts in this order:
 
 1. The headline: fresh clone to first result for each framework, under the JIT and under Native AOT, in seconds and as a ratio to the fastest.
-2. The measures table: every measure of [The measures](#the-measures) for each framework and each mode.
-3. The cold build with empty bodies, the shape that other published benchmarks use.
-4. What a failure shows: the table and the output of [The failing test](#the-failing-test).
-5. History: the headline figures and the ratio of open decision 8 for each stored run, with the baseline run marked.
-6. Versions, machine and commit of the run, and how to correct a suite.
+2. Where VerificationGlue is slower and where it is faster: each measure beside the lowest figure of the other frameworks. It states that the build measures compare the same work only under Native AOT, as [Generated code under each mode](#generated-code-under-each-mode) explains.
+3. The measures table: every measure of [The measures](#the-measures) for each framework and each mode.
+4. The cold build with empty bodies, the shape that other published benchmarks use.
+5. What a failure shows: the table and the output of [The failing test](#the-failing-test).
+6. History: the headline figures and the ratio of open decision 8 for each stored run, with the baseline run marked.
+7. Versions, machine and commit of the run, and how to correct a suite.
 
 ## The suites
 
@@ -114,13 +115,17 @@ The rules behind each row:
 - **Restore** is timed with the packages already on the machine, as a CI job with a package cache has them. A download times the network and not the framework. Before each timed restore the harness deletes the `obj` folder of each project, as a fresh clone has none. Without that, `project.assets.json` and the `nuget.g.*` files would still be there, and the restore would only check that they are current. The restore runs with build servers off, so that no MSBuild node from an earlier step serves it. The page gives the bytes of the packages that a restore with an empty package folder downloads, beside the seconds.
 - **Cold build** is the measure of today's `--frameworks` mode. The Native AOT build sets `PublishAot` and the runtime identifier, which adds the trim and AOT analyzers to the build. The plain library under Native AOT sets `IsAotCompatible`, which adds the same analyzers.
 - **Build after an edit** starts after an untimed edit and build that leaves the build servers running, because a developer's machine has them. A build with no edit would not start the compiler server. Each run changes the `"x"` of check 3 in a different test to another string that no name equals, so the edited file compiles and the test still passes. Only the edited project is timed. This is the measure where an incremental generator's cache counts.
-- **Publish** runs after the cold build, so the two add up without counting the build twice. It applies only under Native AOT. A publish with `--no-build` skips the native compile when its output is current, so the harness deletes `obj/Release/net10.0/<runtime>/native` and the publish folder before each run. The publish runs with build servers off, as the cold build does. A step that takes longer than 30 minutes stops, is not repeated, and shows as "over 30 min". The research records a Native AOT publish of 84 minutes for MSTest, so this limit can be reached. A suite whose publish stopped has no binary, so its size, discovery and runs show "no binary".
+- **Publish** runs after the cold build, so the two add up without counting the build twice. It applies only under Native AOT. A publish with `--no-build` skips the native compile when its output is current, so the harness deletes `obj/Release/net10.0/<runtime>/native` and the publish folder before each run. The publish runs with build servers off, as the cold build does. A step that takes longer than 30 minutes stops, is not repeated, and shows as "over 30 min". The research recorded a Native AOT publish of 84 minutes for MSTest. In the `aot` jobs of 2026-12-14 and 2026-12-21 the MSTest publish took about 35 s for each assembly, because the cost is in the build with `PublishAot` set, which [Native AOT figures from the runs that stopped](#native-aot-figures-from-the-runs-that-stopped) gives. A suite whose publish stopped has no binary, so its size, discovery and runs show "no binary".
 - **Size** under the JIT is `bin/Release/net10.0` of each project. Under Native AOT it is the publish folder. Files ending in `.pdb` or `.dbg` are left out, and so are the `.dSYM` folders of symbols that Native AOT writes on macOS.
 - **Discovery** and the runs call the test executable directly, not `dotnet test` or `dotnet run`. Those two add a build check and a process of their own, the same for every suite on the Microsoft Testing Platform. Under the JIT the executable is the app host in `bin`. Under Native AOT it is the published binary. The plain library has no executable, so it has no figure for these rows. The executable of the xunit v3 template runs the xunit v3 command line, and runs the Microsoft Testing Platform only with `--server`, so its suite lists tests with `-list tests`. Each suite's `ListTests.txt` holds its arguments. An untimed listing first checks that each executable lists the tests of its project.
 - **The runs** have one untimed run first. The harness checks the total and the failed count in the summary that the executable prints, because the xunit v3 command line writes no TRX report of the platform. The timed runs write no report.
 - **Each framework runs with its own default parallelism.** That is what a new project gets, and the page states each framework's default beside the figure.
 - **Run of one test** names the middle test of the first assembly. It uses `--filter-uid` where the framework supports it, and otherwise the framework's own option for one method. Each suite's `OneTest.txt` holds the arguments, and the page names them. xunit v3 uses `-method`, and the other test frameworks use `--filter-uid`. The untimed run checks that exactly one test ran.
 - **Fresh clone to first result** is the headline. It leaves out the clone and the SDK install, which are the same for every suite.
+
+### Generated code under each mode
+
+Under the JIT, xunit v3, NUnit and MSTest generate no code for their tests. Their test executables find the tests by reflection when they start, so a build compiles only the user's code. TUnit generates the code that registers and calls each test by default, and VerificationGlue always does, because `docs/design/tests.md` requires a test project that publishes with Native AOT and runs with no reflection. Under Native AOT, xunit v3 generates that code through its `.aot` packages and MSTest through `MSTest.SourceGeneration`. So the cold build and the build after an edit compare the same work only under Native AOT. Under the JIT they compare VerificationGlue with TUnit on the same terms, and with the other three frameworks they include work that those frameworks leave to the run. The page says so above its table of slower and faster measures.
 
 Under Native AOT a suite that its framework cannot publish shows "not supported" in each row and no figure, and the page prints the reason from its `NoNativeAot.md`. The research of 2026-12-02 found no Native AOT support in NUnit, so `Suites/NUnit` holds that file. xunit v3 publishes with its `.aot` packages, and MSTest with the `MSTest.SourceGeneration` package that `MSTest.Sdk` adds under `PublishAot`. Each of the two has a `Project.Aot.csproj`.
 
@@ -239,6 +244,20 @@ ratio = median cold-build seconds of VerificationGlue, checks bodies
 Run 47817495450 gives the inputs as they are before Goal 1. With checks bodies the plain library took 17.5 s and VerificationGlue 60.5 s, a ratio of 3.45. xunit v3, NUnit and MSTest took 1.51 to 2.08 times the plain library, and VerificationGlue with its generators off took 2.00 times. The next star suggests that a ratio near 1.5 is reachable.
 
 The `jit` job of `comparison.yml` on main at `fc1d898`, on 2026-12-21, gave a ratio of 3.72, with 17.53 s for the plain library and 65.24 s for VerificationGlue. After #595 changed which calls the generators bind, the job on main at `ec0ad74`, on 2026-12-27, gave 2.56, with 17.61 s and 45.03 s. The two runs had the same CPU model and SDK. xunit v3, NUnit, MSTest and TUnit took 1.49 to 3.48 times the plain library in the second run. Neither run was published, because each run's `aot` job stopped at its time limit. [Binding only what the generators need](verification-glue.md#binding-only-what-the-generators-need) has the other measures of both runs.
+
+### Native AOT figures from the runs that stopped
+
+The `aot` job writes no results file when it stops, but its log prints each timed run. [Run 50813635392](https://github.com/ipjohnson/VerificationGlue/actions/runs/50813635392) on main at `fc1d898`, on 2026-12-21, timed these medians before it stopped during the second round of publishes. Each figure is the sum of the three assemblies. The VerificationGlue figures are from before #595.
+
+| Measure under Native AOT | VerificationGlue | MSTest | xunit v3 | TUnit | Plain library |
+|---|---:|---:|---:|---:|---:|
+| Cold build, seconds | 85.1 | 3,655.2 | 78.6 | 107.3 | 33.6 |
+| Build after an edit to one test, seconds | 12.97 | 1,276.45 | 7.80 | 9.73 | 3.28 |
+| Publish, seconds, 2 of 3 runs | 70.5 | 106.1 | 118.3 | 339.4 | |
+
+Each MSTest build took about 20 minutes for an assembly of 3,334 tests. Its 3 cold builds and 5 builds after an edit took about 4.8 of the job's 5.8 hours, so the job stops before discovery, the runs and the third publish. [Run 49422395686](https://github.com/ipjohnson/VerificationGlue/actions/runs/49422395686), on 2026-12-14, gave about 1,500 s for each MSTest assembly in a cold build and 1,600 s for a build after an edit, and stopped in the same place. The cause of the MSTest build time was not measured.
+
+The same run under the JIT gave VerificationGlue 65.24 s for a cold build and 12.43 s for a build after an edit. Under Native AOT the cold build of VerificationGlue took 20 s longer than under the JIT, xunit v3's 34 s longer and TUnit's 47 s longer. VerificationGlue's build after an edit took about the same time in both modes, because its generators took most of it. #595 cut that time under the JIT to 5.56 s and the cold build to 45.03 s. No run has measured VerificationGlue under Native AOT since #595.
 
 The owner sets the limit from the first published run, as open decision 8 recommends. This design does not pick it. The limit then goes in `test/ColdBuild/budgets.json` as `MaxRatioToPlain`. The `cold-build` job of `ci.yml` runs the plain library and VerificationGlue suites under the JIT on each pull request, with the project files of the comparison, and fails when the ratio is over the limit. The job reports the ratio before a limit is set. It does not run the other frameworks, so it adds about four minutes at today's figures. The budgets that `budgets.json` holds today stay.
 
