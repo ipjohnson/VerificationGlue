@@ -469,15 +469,15 @@ dotnet run --project test/Hardening.Campaign -c Release -- --output artifacts/ca
 |---|---|---|---|---|
 | `mock-sequences` | `A_fixed_seed_run_of_mock_sequences_matches_the_reference_model` | 2,000 | 100,000 | 15 minutes |
 | `mock-invariants` | `Each_mock_invariant_holds_on_a_fixed_seed_run` | 400 | 20,000 | 15 minutes |
-| `mutations` | `Hardening.Mutations` | none | every mutation | 90 minutes |
+| `mutations` | `Hardening.Mutations` | none | every mutation | 150 minutes |
 
 The seed is the UTC date of the run, such as `20261123`, so each run uses a new seed. A run started by hand can give its own seed. Locally, `--seed` sets the seed and `--only mock-sequences` runs one run.
 
-The tool stops a run when it reaches its limit. The run then reports the overrun, and its coverage is incomplete. A generator run is also incomplete when it writes no TRX file, or when its seed file shows another seed or fewer cases. The mutation run is also incomplete when it writes no `mutations.json`, or when it runs fewer mutations than the catalog holds. The job's timeout of 150 minutes leaves room for the builds after the 120 minutes of limits.
+The tool stops a run when it reaches its limit. The run then reports the overrun, and its coverage is incomplete. A generator run is also incomplete when it writes no TRX file, or when its seed file shows another seed or fewer cases. The mutation run is also incomplete when it writes no `mutations.json`, or when it runs fewer mutations than the catalog holds. The job's timeout of 210 minutes leaves room for the builds after the 180 minutes of limits.
 
 A local run of the whole campaign on 2026-11-21, with seed `20261121` on the development machine, took 724 s and passed. The `expressions` run of step 2, which was removed on 2026-12-06, took 185 s, each mock run took under 10 s, and the `mutations` run took 507 s, with every mutation detected. The limits leave room for a CI runner several times slower than that machine.
 
-On the CI runner on 2026-12-21, each of the six suite runs of the `mutations` run took about 10 minutes, about 61 minutes in all.
+On the CI runner on 2026-12-21, each of the six suite runs of the `mutations` run took about 10 minutes, about 61 minutes in all. On 2026-12-28 the same suite ran on a runner about 1.6 times slower, each suite run took about 15 minutes, and the run reached its 90-minute limit during the sixth suite run.
 
 The tool writes `campaign.json`, `campaign.md` and `issues.json` to the `hardening-campaign` artifact, with the output of each run. The artifact is kept for 30 days. `campaign.md` goes to the job summary. When a run did not finish, it starts with "Coverage is incomplete" and each reason.
 
