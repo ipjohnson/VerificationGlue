@@ -310,7 +310,7 @@ FAILED  A_refund_restores_the_total_of_any_items
   mocks     clock  IClock.Now  2 calls
               1  returned "0001-01-01T00:00:00.0000000+00:00"
               2  returned "0001-01-01T00:00:00.0000000+00:00"
-  data      seed -69719229879989092 from run seed 81723, en, VerificationGlue.Data 1.0.0-dev
+  data      seed -69719229879989092 from run seed 81723, en, VerificationGlue.Data 1.0.1-dev
   rerun     dotnet run --project samples/FailureRecords/Orders.Tests -- --filter-uid "Orders.Tests.OrderDataTests.A_refund_restores_the_total_of_any_items(Orders.OrderService,Orders.IClock,Orders.Tests.Item)" --vg-seed 81723
   hint      add Track(...) for a local you want to see here
 ```
