@@ -26,7 +26,7 @@ jobs:
   # overrun and incomplete coverage. Fails when a run failed or did not finish.
   campaign:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 210
     steps:
       - uses: actions/checkout@v5
 

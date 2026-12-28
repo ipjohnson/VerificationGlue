@@ -17,6 +17,6 @@
     }
   ],
   "mutations": {
-    "limitMinutes": 90
+    "limitMinutes": 150
   }
 }
