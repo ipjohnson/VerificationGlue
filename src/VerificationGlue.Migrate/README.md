@@ -41,7 +41,7 @@ dotnet add package VerificationGlue.Migrate
 dotnet format analyzers --diagnostics VGT0023 --severity info
 ```
 
-The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Fact]` as `[VerifyTest]` and `[Theory]` with `[InlineData]` as `[VerifyTest]` with `[Row]`. A test with an attribute it cannot rewrite, such as `[MemberData]`, keeps its attributes and its warning. Write those tests by hand, then remove `xunit.v3.extensibility.core` and `VerificationGlue.Migrate`.
+The fix for [VGT0023](../../docs/diagnostics/VGT0023.md) writes `[Fact]` as `[VerifyTest]` and `[Theory]` with `[InlineData]` as `[VerifyTest]` with `[Row]`. A test with an attribute it cannot rewrite, such as `[MemberData]`, keeps its attributes and its warning. Write those tests by hand and [replace `Record.Exception` and `Record.ExceptionAsync`](../../docs/guide/migrate-from-xunit.md#replace-recordexception), which `xunit.v3.extensibility.core` holds. Then remove `xunit.v3.extensibility.core` and `VerificationGlue.Migrate`.
 
 [Migrate from xunit](../../docs/guide/migrate-from-xunit.md#move-with-verificationgluemigrate) shows each command and each rewrite.
 
