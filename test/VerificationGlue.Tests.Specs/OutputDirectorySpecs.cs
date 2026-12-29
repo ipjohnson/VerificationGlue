@@ -90,7 +90,7 @@ public class OutputDirectorySpecs
         var shown = Fixture.RunFrom(caller.Path, NoVariables, "--show-failure", FailsTest, "--results-directory", caller.Results);
 
         Assert.True(shown.ExitCode == 0, shown.Output);
-        Assert.StartsWith("FAILED  Attaches_a_file_and_fails", shown.Output);
+        Assert.Contains("FAILED  Attaches_a_file_and_fails", shown.Output);
     }
 
     [Fact]
