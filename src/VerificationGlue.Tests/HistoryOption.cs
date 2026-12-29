@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Testing.Platform.CommandLine;
 using Microsoft.Testing.Platform.Extensions;
@@ -23,10 +24,11 @@ internal sealed class HistoryOption : ICommandLineOptionsProvider
     /// <summary>
     /// The history of this run, or null when <c>--vg-history</c> is not set or an IDE runs the tests in server mode.
     /// <c>dotnet test</c> starts the test app with <c>--server dotnettestcli</c> and <c>--dotnet-test-pipe</c>, and gets a history.
+    /// A relative path resolves from <paramref name="directory"/>.
     /// </summary>
-    public static RunHistory? Read(ICommandLineOptions options, Func<string, string?> variables) =>
+    public static RunHistory? Read(ICommandLineOptions options, Func<string, string?> variables, string directory) =>
         options.TryGetOptionArgumentList(OptionName, out var arguments) && (!options.IsOptionSet("server") || options.IsOptionSet("dotnet-test-pipe"))
-            ? new RunHistory(arguments[0], RunHistory.ReadCommit(variables))
+            ? new RunHistory(Path.GetFullPath(arguments[0], directory), RunHistory.ReadCommit(variables))
             : null;
 
     public Task<bool> IsEnabledAsync() => Task.FromResult(true);

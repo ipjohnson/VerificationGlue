@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using Microsoft.Testing.Platform.Builder;
 using Microsoft.Testing.Platform.Configurations;
 using Microsoft.Testing.Platform.Services;
@@ -29,6 +30,9 @@ public static class TestApplicationBuilderExtensions
     public static void AddVerificationGlueTests(this ITestApplicationBuilder builder)
     {
         var trx = new TrxCapability();
+
+        // An IDE in server mode gets a test framework for each request, and the first one changes the current directory.
+        var directory = System.Environment.CurrentDirectory;
         SnapshotNames.Register();
         builder.CommandLine.AddProvider(() => new TestFilterOption());
         builder.CommandLine.AddProvider(() => new MaxParallelOption());
@@ -48,7 +52,7 @@ public static class TestApplicationBuilderExtensions
                 TestRun.Seed = SeedOption.Read(services.GetCommandLineOptions());
                 return new TestFramework(
                     trx,
-                    services.GetConfiguration().GetTestResultDirectory(),
+                    Path.GetFullPath(services.GetConfiguration().GetTestResultDirectory(), directory),
                     TestFramework.ReadSelection(services.GetCommandLineOptions()),
                     services.GetOutputDevice(),
                     MaxParallelOption.Read(services.GetCommandLineOptions()),
@@ -57,8 +61,8 @@ public static class TestApplicationBuilderExtensions
                     AgentVariables.Detected(System.Environment.GetEnvironmentVariable),
                     ShowFailureOption.Read(services.GetCommandLineOptions()),
                     FailOnFlakyOption.Read(services.GetCommandLineOptions(), System.Environment.GetEnvironmentVariable),
-                    HistoryOption.Read(services.GetCommandLineOptions(), System.Environment.GetEnvironmentVariable),
-                    QuarantineOption.Read(services.GetCommandLineOptions()));
+                    HistoryOption.Read(services.GetCommandLineOptions(), System.Environment.GetEnvironmentVariable, directory),
+                    QuarantineOption.Read(services.GetCommandLineOptions(), directory));
             });
     }
 }

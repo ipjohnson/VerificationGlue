@@ -92,8 +92,6 @@ internal static class Fixture
         {
             var executable = Path.Combine(output, OperatingSystem.IsWindows() ? Executable + ".exe" : Executable);
             var log = Path.Combine(results.FullName, "fixture.log");
-            // The results directory is the current directory, so a test that passes reads appsettings.json
-            // from the content root the bootstrap passes, not from the current directory.
             var run = Process(executable, results.FullName, ["--report-trx", "--report-trx-filename", "fixture.trx", "--results-directory", results.FullName], log);
             Assert.True(run.ExitCode == 2, run.Output);
 

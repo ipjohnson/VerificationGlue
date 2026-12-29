@@ -1,6 +1,6 @@
 # Test lifecycle
 
-At the end of this page you know when the runner creates and disposes each scope, container and test class, when it awaits a test class's async setup, how it reports a test that fails more than once, how it reports a test that skips, and where a test's console output and files go.
+At the end of this page you know when the runner creates and disposes each scope, container and test class, when it awaits a test class's async setup, how it reports a test that fails more than once, how it reports a test that skips, which directory a test runs in, and where a test's console output and files go.
 
 ## Scopes
 
@@ -266,6 +266,16 @@ When the run passes, the output of `Starts` starts with the line `Ran no check.`
 `[AllowNoChecks]` turns off both the warning and the mark for a test that checks only that the code does not throw. It applies to a test, a class or an assembly, and the attribute nearest the test wins. `[AllowNoChecks(false)]` turns them back on below a wider attribute. Setting VGT0021 to `none` in `.editorconfig` turns off the warning and leaves the mark.
 
 `test/VerificationGlue.Tests.Specs/NoCheckSpecs.cs` checks the mark against `test/VerificationGlue.Tests.Fixture/NoCheckTests.cs`, and `test/VerificationGlue.Tests.Generator.Specs/NoCheckSpecs.cs` checks the warning.
+
+## Current directory
+
+Tests and data sources run in the test project's output directory, `AppContext.BaseDirectory`, whatever directory the run was started from. So a relative path such as `File.ReadAllText("orders.json")` finds a file that the build copies there with `CopyToOutputDirectory`. This holds under `dotnet test`, under `dotnet run` and when the test executable is started directly. No option turns it off.
+
+A relative path on the command line resolves from the directory the run was started from. That covers `--results-directory`, `--vg-history` and `--vg-quarantine`, and the TRX report, which goes to the results directory.
+
+The current directory belongs to the whole process, so a test that changes it changes it for every test that runs at the same time or later. A test that needs another directory takes `[OwnProcess]`, and [middleware around the child process](run-a-test-in-its-own-process.md#run-code-in-the-runner-around-each-child) sets `WorkingDirectory`.
+
+`test/VerificationGlue.Tests.Specs/OutputDirectorySpecs.cs` starts a run from another directory and checks these rules against `test/VerificationGlue.Tests.Fixture/OutputDirectoryTests.cs`.
 
 ## Console output and files
 

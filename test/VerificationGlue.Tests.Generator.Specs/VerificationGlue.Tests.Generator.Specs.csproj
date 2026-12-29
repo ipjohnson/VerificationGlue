@@ -31,6 +31,8 @@
     <!-- Only the runtime assets, so their global usings and their analyzers stay out of this project. -->
     <PackageReference Include="MSTest.TestFramework" IncludeAssets="runtime" />
     <PackageReference Include="TUnit.Assertions" IncludeAssets="runtime" />
+    <!-- Its build assets write the MvcTestingAppManifest.json of samples/TestsWebApplicationFactory, which no spec here starts. -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" IncludeAssets="runtime" />
     <ProjectReference Include="../../src/VerificationGlue.Tests.AspNetCore/VerificationGlue.Tests.AspNetCore.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Tests.AspNetCore.Generator/VerificationGlue.Tests.AspNetCore.Generator.csproj" />
     <ProjectReference Include="../../src/VerificationGlue.Tests.DependencyInjection/VerificationGlue.Tests.DependencyInjection.csproj" />

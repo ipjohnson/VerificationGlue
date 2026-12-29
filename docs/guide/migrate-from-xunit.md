@@ -43,6 +43,8 @@ The package makes the project a test application, so the project needs no `Outpu
 }
 ```
 
+Tests and their data sources run in the test project's output directory, as they do on xunit v3, whatever directory the run was started from. A test that opens a file the build copies there by a relative path still finds it, and so does a test with `WebApplicationFactory`. [Current directory](test-lifecycle.md#current-directory) has the rules.
+
 ## What changes
 
 | xunit v3 | VerificationGlue.Tests |

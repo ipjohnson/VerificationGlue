@@ -34,6 +34,8 @@
   <ItemGroup>
     <!-- FileLimitPolicy in AllocationPolicyTests.cs reads its limits from the output folder. -->
     <None Include="allocation-limits.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- OutputDirectoryTests.cs reads its rows from the output folder by a relative path. -->
+    <None Include="output-directory-rows.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <Import Project="../../src/VerificationGlue.Mocks/buildTransitive/VerificationGlue.Mocks.targets" />

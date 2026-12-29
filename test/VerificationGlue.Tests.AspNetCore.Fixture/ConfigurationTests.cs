@@ -24,9 +24,13 @@ public partial class AppSettingTests
         configuration["Shop:Greeting"].Should().Be("from appsettings.json");
     }
 
+    /// <summary>Runs in another current directory, so the content root is the one the bootstrap passes.</summary>
     [VerifyTest]
+    [OwnProcess]
+    [TemporaryWorkingDirectory]
     public void The_content_root_is_the_test_output_directory(IHostEnvironment environment)
     {
+        File.Exists("appsettings.json").Should().BeFalse();
         Path.TrimEndingDirectorySeparator(environment.ContentRootPath).Should().Be(Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory));
     }
 
@@ -52,6 +56,25 @@ public partial class AppSettingTests
     public void Without_a_method_value_the_class_value_wins(IConfiguration configuration)
     {
         configuration["Fixture:Level"].Should().Be("class");
+    }
+}
+
+/// <summary>Runs the child process in a new, empty directory.</summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class TemporaryWorkingDirectoryAttribute : Attribute, IOwnProcessMiddleware
+{
+    public async ValueTask InvokeAsync(OwnProcessContext context, Func<ValueTask> next)
+    {
+        var directory = Directory.CreateTempSubdirectory("vg-aspnet-directory-");
+        context.WorkingDirectory = directory.FullName;
+        try
+        {
+            await next();
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 }
 
