@@ -1017,6 +1017,183 @@ public class AnalyzerSpecs
         Assert.Empty(diagnostics);
     }
 
+    /// <summary>
+    /// A test whose <c>[RowSource]</c> gives rows of <paramref name="element"/> to <paramref name="parameters"/>.
+    /// <paramref name="settings"/> follows the member's name in the attribute.
+    /// </summary>
+    private static string RowsOf(string element, string parameters, string settings = "") => $$"""
+        using System.Reflection;
+        using VerificationGlue.Data;
+        using VerificationGlue.Tests;
+
+        namespace Shop;
+
+        public sealed class Pet { public string Name { get; init; } = ""; }
+
+        public sealed record Order(int Total);
+
+        public readonly record struct Money(decimal Amount);
+
+        public interface IPet { }
+
+        public enum Level { Low, High }
+
+        public readonly struct OwnCase : IInvalidCase
+        {
+            public string Path => "Total";
+            public VerificationGlue.Data.Rule Rule => default;
+            public string Key => "Total:Range";
+        }
+
+        public partial class OrderTests
+        {
+            public static IEnumerable<{{element}}> Cases() => [];
+
+            [VerifyTest]
+            [RowSource(nameof(Cases){{settings}})]
+            public void Checks({{parameters}}) { }
+        }
+        """;
+
+    [VerifyTest]
+    [Row("Pet", "Pet value", "Shop.Pet")]
+    [Row("Order", "object value", "Shop.Order")]
+    [Row("Money", "Money value", "Shop.Money")]
+    [Row("Money?", "Money? value", "Shop.Money?")]
+    [Row("IPet", "IPet value", "Shop.IPet")]
+    [Row("(Pet Pet, bool Expected)", "Pet pet, bool expected", "Shop.Pet")]
+    [Row("(int Id, Guid Key, Pet Pet)", "int id, Guid key, Pet pet", "System.Guid")]
+    [Row("Guid?", "Guid? value", "System.Guid?")]
+    [Row("DateTime", "DateTime value", "System.DateTime")]
+    [Row("DateTimeOffset", "IComparable value", "System.DateTimeOffset")]
+    [Row("Type", "Type value", "System.Type")]
+    [Row("int[]", "int[] value", "int[]")]
+    [Row("IEnumerable<int>", "IEnumerable<int> value", "System.Collections.Generic.IEnumerable<int>")]
+    [Row("(int, int)", "object value", "(int, int)")]
+    [Row("ValueTuple<Pet>", "Pet value", "Shop.Pet")]
+    [Row("(InvalidCase<Order> Case, int Status)", "InvalidCase<Order> value, int status", "VerificationGlue.Data.InvalidCase<Shop.Order>")]
+    [Row("(PairwiseCase<Order> Case, int Status)", "PairwiseCase<Order> value, int status", "VerificationGlue.Data.PairwiseCase<Shop.Order>")]
+    public async Task A_row_source_whose_rows_hold_a_value_that_gives_no_test_id_reports_VGT0026(string element, string parameters, string type, CancellationToken cancellationToken)
+    {
+        var diagnostics = await Analyze(RowsOf(element, parameters));
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0026", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Warning, diagnostic.Severity);
+        Assert.Equal(
+            $"The [RowSource] on 'Checks' names 'Cases', whose rows hold a value of type {type}. Such a value gives its row no test ID, so the row fails discovery. " +
+            "Set DeterministicReplay = true on the [RowSource] when the member returns the same rows in the same order in every process. " +
+            "Otherwise replace it with an ITestDataSource attribute that sets TestRow.Key on each row.",
+            diagnostic.GetMessage());
+        Assert.Equal("RowSource(nameof(Cases))", diagnostic.Location.SourceTree!.GetText(cancellationToken).ToString(diagnostic.Location.SourceSpan));
+        Assert.Equal("https://github.com/ipjohnson/VerificationGlue/blob/main/docs/diagnostics/VGT0026.md", diagnostic.Descriptor.HelpLinkUri);
+
+        Assert.Empty(await Analyze(RowsOf(element, parameters, ", DeterministicReplay = true")));
+    }
+
+    [VerifyTest]
+    [Row("bool", "bool value")]
+    [Row("char", "char value")]
+    [Row("sbyte", "sbyte value")]
+    [Row("byte", "byte value")]
+    [Row("short", "short value")]
+    [Row("ushort", "ushort value")]
+    [Row("int", "long value")]
+    [Row("uint", "uint value")]
+    [Row("long", "long value")]
+    [Row("ulong", "ulong value")]
+    [Row("nint", "nint value")]
+    [Row("nuint", "nuint value")]
+    [Row("float", "float value")]
+    [Row("double", "double value")]
+    [Row("decimal", "decimal value")]
+    [Row("string?", "string? value")]
+    [Row("Level", "Level value")]
+    [Row("int?", "int? value")]
+    [Row("nint?", "nint? value")]
+    [Row("decimal?", "decimal? value")]
+    [Row("Level?", "Level? value")]
+    [Row("(int Id, string Name, Level? Level)", "int id, string name, Level? level")]
+    [Row("object", "object value")]
+    [Row("dynamic", "object value")]
+    [Row("ValueType", "ValueType value")]
+    [Row("Enum", "Enum value")]
+    [Row("IComparable", "IComparable value")]
+    [Row("IComparable<string>", "IComparable<string> value")]
+    [Row("IEquatable<int>", "IEquatable<int> value")]
+    [Row("IFormattable", "IFormattable value")]
+    [Row("IEnumerable<char>", "IEnumerable<char> value")]
+    [Row("System.Collections.IEnumerable", "System.Collections.IEnumerable value")]
+    [Row("(int Id, object Value, IComparable Limit)", "int id, object value, IComparable limit")]
+    [Row("InvalidCase<Order>", "InvalidCase<Order> value")]
+    [Row("PairwiseCase<Order>", "PairwiseCase<Order> value")]
+    [Row("IInvalidCase", "IInvalidCase value")]
+    [Row("IPairwiseCase", "IPairwiseCase value")]
+    [Row("ValueTuple<InvalidCase<Order>>", "InvalidCase<Order> value")]
+    [Row("OwnCase", "OwnCase value")]
+    [Row("OwnCase?", "OwnCase? value")]
+    public async Task A_row_source_whose_rows_may_get_a_test_id_reports_nothing(string element, string parameters)
+    {
+        var diagnostics = await Analyze(RowsOf(element, parameters));
+
+        Assert.Empty(diagnostics);
+    }
+
+    [VerifyTest]
+    public async Task An_async_property_or_field_source_and_each_of_two_sources_report_VGT0026()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public static class SharedCases
+            {
+                public static IEnumerable<Guid> Keys => [Guid.Empty];
+                public static readonly Guid[] More = [Guid.Empty];
+                public static async IAsyncEnumerable<Guid> Later(int count) { await Task.Yield(); yield return Guid.Empty; }
+            }
+
+            public partial class OrderTests
+            {
+                [VerifyTest]
+                [RowSource(nameof(SharedCases.Keys), MemberType = typeof(SharedCases))]
+                [RowSource(nameof(SharedCases.More), MemberType = typeof(SharedCases))]
+                [RowSource(nameof(SharedCases.Later), 2, MemberType = typeof(SharedCases))]
+                [RowSource(nameof(SharedCases.Keys), MemberType = typeof(SharedCases), DeterministicReplay = true)]
+                public void Checks(Guid key) { }
+            }
+            """);
+
+        Assert.Equal(["VGT0026", "VGT0026", "VGT0026"], diagnostics.Select(diagnostic => diagnostic.Id));
+        Assert.Equal(["'Keys'", "'More'", "'Later'"], diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start).Select(diagnostic => diagnostic.GetMessage().Split(' ')[5].TrimEnd(',')));
+    }
+
+    [VerifyTest]
+    public async Task A_row_source_of_a_generic_base_class_reports_VGT0026_only_for_a_type_argument_that_gives_no_test_id()
+    {
+        var diagnostics = await Analyze("""
+            using VerificationGlue.Tests;
+
+            public abstract class StoreTests<T>
+            {
+                public static IEnumerable<T> Cases() => [];
+
+                [VerifyTest]
+                [RowSource(nameof(Cases))]
+                public void Checks(T value) { }
+            }
+
+            public partial class NumberStoreTests : StoreTests<int> { }
+
+            public partial class KeyStoreTests : StoreTests<Guid> { }
+
+            public partial class OtherKeyStoreTests : StoreTests<Guid> { }
+            """);
+
+        var diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("VGT0026", diagnostic.Id);
+        Assert.Contains("a value of type System.Guid.", diagnostic.GetMessage());
+    }
+
     [VerifyTest]
     public async Task Rows_that_match_their_parameters_report_nothing()
     {

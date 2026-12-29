@@ -229,6 +229,31 @@ The runner reads the member at discovery, and each row is its own test, as with 
 
 Each tuple value must convert to its parameter type without a cast. A member that is missing, is not static, is private, or returns rows that do not fit the method fails the build with [VGT0005](../diagnostics/VGT0005.md).
 
+A row with a value that is not `null`, a primitive, a decimal, a string or an enum cannot take its test ID from its values. When the member returns the same rows in the same order in every process, set `DeterministicReplay = true`, and each row takes its ID from its position:
+
+<!-- snippet: tests-row-source-replay -->
+<a id='snippet-tests-row-source-replay'></a>
+```cs
+public sealed record Receipt(string Code, int Total);
+
+public partial class ReceiptTests
+{
+    public static IEnumerable<(Receipt Receipt, bool Free)> Receipts() =>
+    [
+        (new Receipt("HALF", 50), false),
+        (new Receipt("GIFT", 0), true),
+    ];
+
+    [VerifyTest]
+    [RowSource(nameof(Receipts), DeterministicReplay = true)]
+    public void Is_free_at_zero(Receipt receipt, bool free) => (receipt.Total == 0).Should().Be(free);
+}
+```
+<sup><a href='/samples/TestsDataRows/ReceiptTests.cs#L6-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-replay' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+When the rows or their order can change between processes, use a [data source attribute](#rows-from-a-data-source-attribute) in place of `[RowSource]`, because only a `TestRow` can set a `Key`. A member whose rows are each one `InvalidCase<T>` or `PairwiseCase<T>` needs neither, because the runner takes the case's `Key`. The build warns about a source that needs one of these with [VGT0026](../diagnostics/VGT0026.md). [Test IDs of runtime rows](#test-ids-of-runtime-rows) gives the rules.
+
 ## Rows from another type, with arguments
 
 Set `MemberType` to take the rows from a static member of another type, so several test classes can share one set of rows. Arguments after the member name go to the member, which must then be a method:
@@ -310,7 +335,7 @@ public void Earns_points(Customer customer) => customer.Points.Should().BeGreate
 
 The runner computes a runtime row's test ID at discovery, in every process that runs tests. A retry by `Microsoft.Testing.Extensions.Retry` starts a fresh process, which reads the source again. The ID must therefore name the same data in every process, whatever order the source gives its rows in. The runner picks the first of these rules that applies:
 
-1. A row with a `TestRow.Key` takes its ID from the key, such as `#key("ann")`. Each key of a test must be unique.
+1. A row with a `TestRow.Key` takes its ID from the key, such as `#key("ann")`. Each key of a test must be unique. An `ITestDataSource` attribute sets the key. A `[RowSource]` member cannot, except that a row of one `InvalidCase<T>` or `PairwiseCase<T>` takes the `Key` of the case.
 2. A row whose values are all `null`, primitives, decimals, strings or enums takes its ID from its values, such as `#row(System.Int32:1,System.Int32:4,System.Int32:4)`. Two rows with the same values get `#2`, `#3`, as literal rows do.
 3. A row from a source that declares deterministic replay takes its ID from its position, such as `#index(0)`. Set `DeterministicReplay = true` on `[RowSource]`, or return `true` from `ITestDataSource.DeterministicReplay`, only when the source gives the same rows in the same order in every process.
 

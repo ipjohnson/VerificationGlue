@@ -284,6 +284,33 @@ public void Bills_large_orders(int qty, int price) => Pricing.Total(qty, price).
 
 A missing member, arguments that do not fit, or rows of the wrong shape fail the build with VGT0005. [Rows from another type, with arguments](data-rows.md#rows-from-another-type-with-arguments) gives the rules. A source of `TestCaseData` that sets a name, an ignore reason or a category becomes an [`ITestDataSource`](data-rows.md#rows-from-a-data-source-attribute) that returns `TestRow` values.
 
+The runner reads the member when it lists the tests, and each row is its own test. A row whose values are all `null`, primitives, decimals, strings or enums takes its test ID from its values, and needs nothing more. A row with any other value, such as a class, a record, a `Guid`, a `DateTime`, a `Type` or an array, needs `DeterministicReplay` or a key. Without one, the build warns with [VGT0026](../diagnostics/VGT0026.md) and the test fails discovery.
+
+When the member returns the same rows in the same order in every process, set `DeterministicReplay = true`:
+
+<!-- snippet: tests-row-source-replay -->
+<a id='snippet-tests-row-source-replay'></a>
+```cs
+public sealed record Receipt(string Code, int Total);
+
+public partial class ReceiptTests
+{
+    public static IEnumerable<(Receipt Receipt, bool Free)> Receipts() =>
+    [
+        (new Receipt("HALF", 50), false),
+        (new Receipt("GIFT", 0), true),
+    ];
+
+    [VerifyTest]
+    [RowSource(nameof(Receipts), DeterministicReplay = true)]
+    public void Is_free_at_zero(Receipt receipt, bool free) => (receipt.Total == 0).Should().Be(free);
+}
+```
+<sup><a href='/samples/TestsDataRows/ReceiptTests.cs#L6-L21' title='Snippet source file'>snippet source</a> | <a href='#snippet-tests-row-source-replay' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+When the rows or their order can change between processes, give each row a key. A `[RowSource]` member cannot set one. Write an attribute that implements [`ITestDataSource`](data-rows.md#rows-from-a-data-source-attribute) and returns each row as a `TestRow` with a `Key`, and put it on the test in place of `[RowSource]`. [Test IDs of runtime rows](data-rows.md#test-ids-of-runtime-rows) gives the rules.
+
 ## Setup and teardown
 
 NUnit creates one instance of a test class for all its tests and calls `[SetUp]` before each one. VerificationGlue.Tests creates a new instance for each test, so the constructor runs before each test and a field that one test sets is not seen by the next.

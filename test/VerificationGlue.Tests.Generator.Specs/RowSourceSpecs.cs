@@ -54,6 +54,10 @@ public class RowSourceSpecs
 
     private static string Customers(string arguments) => Source("", $"[VerifyTest] [Customers({arguments})] public void Bills(Customer customer) => customer.Total.Should().BePositive();");
 
+    private static string CustomerMember(string settings) => Source(
+        "public static IEnumerable<Customer> Cases() => [new(\"ann\", 5), new(\"bob\", 7)];",
+        $"[VerifyTest] [RowSource(nameof(Cases){settings})] public void Bills(Customer customer) => customer.Total.Should().BePositive();");
+
     [VerifyTest]
     public async Task Each_row_of_a_tuple_source_is_a_test_with_an_id_from_its_values()
     {
@@ -115,7 +119,7 @@ public class RowSourceSpecs
     }
 
     [VerifyTest]
-    [Row("\"unkeyed\"", "Row 0 of the data source CustomersAttribute of " + Bills + " has a value that is not a primitive, a string or an enum, and the row has no TestRow.Key.")]
+    [Row("\"unkeyed\"", "Row 0 of the data source CustomersAttribute of " + Bills + " has a value that is not a primitive, a string or an enum, and the row has no TestRow.Key. Give each row a key, or declare that the source returns")]
     [Row("\"throws\"", "The data source CustomersAttribute of " + Bills + " threw while it listed its rows: The customer list is offline.")]
     [Row("\"empty\"", "The data source CustomersAttribute of " + Bills + " gave no rows.")]
     [Row("\"same key\"", "The data source CustomersAttribute of " + Bills + " gives the key \"one\" to more than one row.")]
@@ -128,6 +132,33 @@ public class RowSourceSpecs
         Assert.Equal(Bills, test.Key);
         var failure = Assert.Single(await test.Value());
         Assert.StartsWith(message, failure.Message);
+    }
+
+    [VerifyTest]
+    public async Task A_member_whose_rows_get_no_test_id_fails_with_the_fixes_that_a_row_source_can_use()
+    {
+        var tests = Registrations.Load(CustomerMember(""), new TestGenerator());
+
+        var test = Assert.Single(tests);
+        Assert.Equal(Bills, test.Key);
+        var failure = Assert.Single(await test.Value());
+        Assert.Equal(
+            "Row 0 of the data source [RowSource(\"Cases\")] of " + Bills + " has a value that is not a primitive, a string or an enum, so the row has no test ID. " +
+            "Set DeterministicReplay = true on the [RowSource] when the member returns the same rows in the same order in every process. " +
+            "Otherwise replace it with an ITestDataSource attribute that sets TestRow.Key on each row.",
+            failure.Message);
+    }
+
+    [VerifyTest]
+    public async Task A_member_that_declares_deterministic_replay_gives_rows_of_objects_ids_from_their_positions()
+    {
+        var tests = Registrations.Load(CustomerMember(", DeterministicReplay = true"), new TestGenerator());
+
+        Assert.Equal([Bills + "#index(0)", Bills + "#index(1)"], tests.Keys);
+        foreach (var test in tests.Values)
+        {
+            Assert.Empty(await test());
+        }
     }
 
     [VerifyTest]

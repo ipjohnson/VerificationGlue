@@ -17,7 +17,7 @@ public class DataRowsSampleSpecs
         var run = Fixture.Dotnet(output, Path.Combine(output, "TestsDataRows.dll"), "--list-tests");
 
         Assert.True(run.ExitCode == 0, run.Output);
-        Assert.Contains("found 33 test(s)", run.Output);
+        Assert.Contains("found 35 test(s)", run.Output);
         Assert.All(
             [
                 "Totals(qty: 2, price: 10, expected: 20)",
@@ -42,6 +42,8 @@ public class DataRowsSampleSpecs
                 "Splits_bulk_orders(qty: 200, price: 2)",
                 "Earns_points(customer: Customer { Name = ann, Points = 10 })",
                 "Earns_points(customer: Customer { Name = bob, Points = 0 })",
+                "Is_free_at_zero(receipt: Receipt { Code = HALF, Total = 50 }, free: false)",
+                "Is_free_at_zero(receipt: Receipt { Code = GIFT, Total = 0 }, free: true)",
                 "Ships 1 / \"standard\"",
                 "Ships 5 / \"express\"",
                 "Ends_with_the_currency [currency: \"EUR\"]",
