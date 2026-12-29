@@ -40,6 +40,8 @@ The fix leaves these calls for a hand edit. The sections below show the form to 
 - `All`, `Collection`, `Equivalent`, `Multiple`, `Matches` and `Fail`, as in [Assert.All with one check](#assertall-with-one-check), [Assert.Collection](#assertcollection), [Several checks at once](#several-checks-at-once) and [Explicit failure](#explicit-failure). `Assert.Equivalent(expected, actual)` maps to `VerifyEquivalent(actual, expected)`, as [Compare two values with VerifyEquivalent](verify-equivalent.md) shows.
 - `Skip`, `SkipWhen` and `SkipUnless` in a project that does not reference `VerificationGlue.Tests`. [Migrate from xunit](migrate-from-xunit.md#skipped-tests) shows the `Skip` calls.
 
+The fix rewrites only `Assert` calls. It writes `Assert.Null(Record.Exception(action))` as `Record.Exception(action).Should().BeNull()`, which still uses xunit's `Record`. Replace `Record` by hand, as [Record.Exception](#recordexception) describes.
+
 When every call in a file is rewritten, remove `using Xunit;` if the file uses nothing else from it.
 
 ## The rule
@@ -515,6 +517,10 @@ timeout.Message.Should().Contain("/orders/7");
 ```
 <sup><a href='/samples/MigrateFromXunitAssert/After/OrderTests.cs#L196-L199' title='Snippet source file'>snippet source</a> | <a href='#snippet-xunit-assert-throws-async-after' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
+
+## Record.Exception
+
+`Record.Exception` and `Record.ExceptionAsync` build while the project references `xunit.v3`. `xunit.v3.assert` does not include them, so replace them before a move to `VerificationGlue.Tests`. [Replace Record.Exception](migrate-from-xunit.md#replace-recordexception) shows the replacement when nothing is thrown, when the test expects an exception, and when only some data rows throw.
 
 ## Several checks at once
 

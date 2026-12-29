@@ -110,3 +110,21 @@ public static class Meeting
         return await Task.WhenAny(other.Task, Task.Delay(TimeSpan.FromSeconds(30))) == other.Task;
     }
 }
+
+/// <summary>Checks the form of a coupon code before the checkout looks it up.</summary>
+public static class Coupon
+{
+    public static void Check(string code)
+    {
+        if (code.Contains(' '))
+        {
+            throw new FormatException($"'{code}' contains a space.");
+        }
+    }
+
+    public static async Task CheckAsync(string code)
+    {
+        await Task.Yield();
+        Check(code);
+    }
+}

@@ -68,6 +68,8 @@ The package makes the project a test application, so the project needs no `Outpu
 | `Assert.Skip(reason)` | `Skip.Test(reason)` |
 | `Assert.SkipWhen(condition, reason)` | `Skip.When(condition, reason)` |
 | `Assert.SkipUnless(condition, reason)` | `Skip.Unless(condition, reason)` |
+| `Record.Exception(action)` | `NotThrow()`, `Throws<T>`, `ThrowsExactly<T>` or a try/catch, as [Replace Record.Exception](#replace-recordexception) shows |
+| `Record.ExceptionAsync(action)` | `NotThrowAsync()`, `ThrowsAsync<T>`, `ThrowsExactlyAsync<T>` or a try/catch with an `await` |
 | `[Fact(Skip = reason)]` | `[VerifyTest]` with `[Skip(reason)]` |
 | `[Fact(Skip = reason, SkipWhen = nameof(P))]` | `[SkipWhen<T>(reason)]`, where `T` has a `Skip` member |
 | `[Fact(Skip = reason, SkipUnless = nameof(P))]` | `[RunWhen<T>(reason)]` |
@@ -785,7 +787,7 @@ A run with no filter leaves the test out, and running the test alone in an IDE r
 
 ## Keep xunit's Assert
 
-The `xunit.v3.assert` package holds `Assert` without the xunit runner. Reference it at the version of `xunit.v3` you used, to keep the checks unchanged. This repository's `test/Directory.Build.props` does so, with the version in `Directory.Packages.props`:
+The `xunit.v3.assert` package holds `Assert` without the xunit runner. Reference it at the version of `xunit.v3` you used, to keep the `Assert` calls unchanged. This repository's `test/Directory.Build.props` does so, with the version in `Directory.Packages.props`:
 
 <!-- snippet: migrate-from-xunit-keep-assert -->
 <a id='snippet-migrate-from-xunit-keep-assert'></a>
@@ -795,9 +797,145 @@ The `xunit.v3.assert` package holds `Assert` without the xunit runner. Reference
 <sup><a href='/test/Directory.Build.props#L59-L61' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-keep-assert' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
+The package does not include `Record`. [Replace Record.Exception](#replace-recordexception) shows what to write in its place.
+
 `Assert` is in the `Xunit` namespace, so keep `using Xunit;`. A failed `Assert` fails the test as it did on xunit. To move the checks to fluent checks later, follow [Migrate from xunit Assert](migrate-from-xunit-assert.md).
 
 A shared helper that throws when its check fails, such as `AssertRoundTrips(value)`, is a check that VerificationGlue.Tests cannot see inside. Add `[CountsAsCheck]` to the helper rather than `[AllowNoChecks]` to its tests. [VGT0021](../diagnostics/VGT0021.md) then counts a call to it as a check, and the runner does not mark a test whose only check is that call. A CsCheck property whose predicate returns `bool`, such as `Gen.Int.Sample(x => x >= 0)`, counts with no attribute.
+
+### Replace Record.Exception
+
+`Record.Exception` and `Record.ExceptionAsync` are in `xunit.v3.extensibility.core`, so a project that keeps only `xunit.v3.assert` reports CS0103 for each use. The replacement depends on what the test expects.
+
+When the test expects that nothing is thrown, use `NotThrow` on an `Action` and `NotThrowAsync` on a `Func<Task>`. Both are fluent checks, so the file needs `using VerificationGlue.Fluent;`:
+
+<!-- snippet: migrate-from-xunit-record-none-before -->
+<a id='snippet-migrate-from-xunit-record-none-before'></a>
+```cs
+[Fact]
+public void Accepts_a_code() =>
+    Assert.Null(Record.Exception(() => Coupon.Check("SAVE10")));
+
+[Fact]
+public async Task Accepts_a_code_async() =>
+    Assert.Null(await Record.ExceptionAsync(() => Coupon.CheckAsync("SAVE10")));
+```
+<sup><a href='/samples/MigrateFromXunit/Before/RecordTests.cs#L8-L16' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-record-none-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: migrate-from-xunit-record-none-after -->
+<a id='snippet-migrate-from-xunit-record-none-after'></a>
+```cs
+[VerifyTest]
+public void Accepts_a_code()
+{
+    Action check = () => Coupon.Check("SAVE10");
+    check.Should().NotThrow();
+}
+
+[VerifyTest]
+public async Task Accepts_a_code_async()
+{
+    Func<Task> check = () => Coupon.CheckAsync("SAVE10");
+    await check.Should().NotThrowAsync();
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/RecordTests.cs#L10-L24' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-record-none-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+When the test expects an exception, use `ThrowsExactly<T>` or `ThrowsExactlyAsync<T>`. They return the exception. The file needs `using static VerificationGlue.VerifySyntax;`:
+
+<!-- snippet: migrate-from-xunit-record-expected-before -->
+<a id='snippet-migrate-from-xunit-record-expected-before'></a>
+```cs
+[Fact]
+public void Rejects_a_space()
+{
+    var error = Record.Exception(() => Coupon.Check("SAVE 10"));
+
+    Assert.IsType<FormatException>(error);
+    Assert.Equal("'SAVE 10' contains a space.", error.Message);
+}
+
+[Fact]
+public async Task Rejects_a_space_async()
+{
+    var error = await Record.ExceptionAsync(() => Coupon.CheckAsync("SAVE 10"));
+
+    Assert.IsType<FormatException>(error);
+    Assert.Equal("'SAVE 10' contains a space.", error.Message);
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/RecordTests.cs#L18-L36' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-record-expected-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: migrate-from-xunit-record-expected-after -->
+<a id='snippet-migrate-from-xunit-record-expected-after'></a>
+```cs
+[VerifyTest]
+public void Rejects_a_space()
+{
+    var error = ThrowsExactly<FormatException>(() => Coupon.Check("SAVE 10"));
+
+    error.Message.Should().Be("'SAVE 10' contains a space.");
+}
+
+[VerifyTest]
+public async Task Rejects_a_space_async()
+{
+    var error = await ThrowsExactlyAsync<FormatException>(() => Coupon.CheckAsync("SAVE 10"));
+
+    error.Message.Should().Be("'SAVE 10' contains a space.");
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/RecordTests.cs#L26-L42' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-record-expected-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+`ThrowsExactly<T>` passes only for exactly `T`, as `Assert.IsType<T>` does. Where the test used `Assert.IsAssignableFrom<T>` or `Assert.NotNull` on the exception, use `Throws<T>` or `ThrowsAsync<T>`, which also pass for a type derived from `T`.
+
+When some data rows throw and others do not, use a try/catch that keeps the exception, or null when nothing is thrown:
+
+<!-- snippet: migrate-from-xunit-record-rows-before -->
+<a id='snippet-migrate-from-xunit-record-rows-before'></a>
+```cs
+[Theory]
+[InlineData("SAVE10", null)]
+[InlineData("SAVE 10", "'SAVE 10' contains a space.")]
+public void Checks_each_code(string code, string? message)
+{
+    var error = Record.Exception(() => Coupon.Check(code));
+
+    Assert.Equal(message, error?.Message);
+}
+```
+<sup><a href='/samples/MigrateFromXunit/Before/RecordTests.cs#L38-L48' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-record-rows-before' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+<!-- snippet: migrate-from-xunit-record-rows-after -->
+<a id='snippet-migrate-from-xunit-record-rows-after'></a>
+```cs
+[VerifyTest]
+[Row("SAVE10", null)]
+[Row("SAVE 10", "'SAVE 10' contains a space.")]
+public void Checks_each_code(string code, string? message)
+{
+    Exception? error = null;
+    try
+    {
+        Coupon.Check(code);
+    }
+    catch (Exception thrown)
+    {
+        error = thrown;
+    }
+
+    (error?.Message).Should().Be(message);
+}
+```
+<sup><a href='/samples/MigrateFromXunit/After/RecordTests.cs#L44-L62' title='Snippet source file'>snippet source</a> | <a href='#snippet-migrate-from-xunit-record-rows-after' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+For `Record.ExceptionAsync`, await the call inside the `try`, as `Checks_each_code_async` in [`After/RecordTests.cs`](../../samples/MigrateFromXunit/After/RecordTests.cs) does.
 
 ## Move with VerificationGlue.Migrate
 
@@ -842,7 +980,11 @@ The fix changes only the attributes of a test method. Change `ITestOutputHelper`
 
 While the project references `xunit.v3.extensibility.core`, `Trait` and `TestContext` name a type of both `Xunit` and `VerificationGlue.Tests`. In a file that keeps `using Xunit;`, the fix writes each `[Trait]` as `[VerificationGlue.Tests.Trait]`. xunit has no `[Category]`, so the fix writes `[Category]` as it is. It does not change a use of `TestContext`, so the file reports CS0104 for each one until you remove the package.
 
-Write the tests that still report VGT0023 by hand. When the build reports no VGT0023, remove both packages:
+Write the tests that still report VGT0023 by hand.
+
+Replace each `Record.Exception` and `Record.ExceptionAsync` before you remove `xunit.v3.extensibility.core`, as [Replace Record.Exception](#replace-recordexception) shows. That package holds `Record`, so the build passes until you remove it and no warning names these calls.
+
+When the build reports no VGT0023 and no test uses `Record`, remove both packages:
 
 ```shell
 dotnet remove package xunit.v3.extensibility.core
