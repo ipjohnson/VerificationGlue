@@ -47,7 +47,9 @@ public sealed class RowSourceAttribute : Attribute
     /// <summary>
     /// Declares that the member returns the same rows in the same order in every process. A row whose
     /// values are not all primitives, strings or enums then takes its test ID from its position.
-    /// Without it, such a row fails discovery.
+    /// Without it, such a row fails discovery, and the build warns with VGT0026 when the row's type shows
+    /// it. When the member cannot promise this, use an attribute that implements <see cref="ITestDataSource"/>
+    /// and sets <see cref="TestRow.Key"/>.
     /// </summary>
     public bool DeterministicReplay { get; set; }
 }
@@ -234,9 +236,13 @@ internal static class RowExpansion
                     }
                     else
                     {
-                        throw new TestDataSourceException(
-                            $"Row {index} of the data source {name} of {test.Uid} has a value that is not a primitive, a string or an enum, and the row has no TestRow.Key. " +
-                            "Give each row a key, or declare that the source returns the same rows in the same order in every process (DeterministicReplay), so that a test ID always selects the same row.");
+                        var problem = $"Row {index} of the data source {name} of {test.Uid} has a value that is not a primitive, a string or an enum, ";
+                        throw new TestDataSourceException(problem + (source is IRowSourceName
+                            ? "so the row has no test ID. " +
+                              "Set DeterministicReplay = true on the [RowSource] when the member returns the same rows in the same order in every process. " +
+                              "Otherwise replace it with an ITestDataSource attribute that sets TestRow.Key on each row."
+                            : "and the row has no TestRow.Key. " +
+                              "Give each row a key, or declare that the source returns the same rows in the same order in every process (DeterministicReplay), so that a test ID always selects the same row."));
                     }
 
                     rows.Add(test.WithRow(test.Uid + identity, row.Values.ToArray(), row.DisplayName, row.Skip, [.. row.Traits ?? []]));
@@ -385,7 +391,10 @@ internal static class RowExpansion
     }
 }
 
-/// <summary>A data source with a name for messages, such as <c>[RowSource("Prices")]</c>.</summary>
+/// <summary>
+/// A data source that generated code creates, with a name for messages, such as <c>[RowSource("Prices")]</c>. An
+/// attribute that a project writes never implements it. Of these sources, only a <c>[RowSource]</c> gives a row without a key.
+/// </summary>
 internal interface IRowSourceName
 {
     string Name { get; }

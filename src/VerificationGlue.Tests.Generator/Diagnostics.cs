@@ -55,6 +55,15 @@ internal static class Diagnostics
         isEnabledByDefault: true,
         helpLinkUri: HelpLinkBase + "VGT0005.md");
 
+    public static readonly DiagnosticDescriptor RowSourceWithoutId = new(
+        id: "VGT0026",
+        title: "The rows of a [RowSource] cannot get a test ID",
+        messageFormat: "The [RowSource] on '{0}' names '{1}', whose rows hold a value of type {2}. Such a value gives its row no test ID, so the row fails discovery. Set DeterministicReplay = true on the [RowSource] when the member returns the same rows in the same order in every process. Otherwise replace it with an ITestDataSource attribute that sets TestRow.Key on each row.",
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        helpLinkUri: HelpLinkBase + "VGT0026.md");
+
     public static readonly DiagnosticDescriptor InvalidDataMismatch = new(
         id: "VGT0022",
         title: "An [InvalidData] test cannot take the cases of its first parameter",

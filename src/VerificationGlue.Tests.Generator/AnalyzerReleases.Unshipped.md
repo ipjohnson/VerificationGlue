@@ -30,3 +30,4 @@ VGT0022 | VerificationGlue.Tests | Error | TestAnalyzer
 VGT0023 | VerificationGlue.Tests | Warning | OtherFrameworkAnalyzer
 VGT0024 | VerificationGlue.Tests | Warning | TestAttributeNameAnalyzer
 VGT0025 | VerificationGlue.Tests | Error | BenchmarkTestAnalyzer
+VGT0026 | VerificationGlue.Tests | Warning | TestAnalyzer

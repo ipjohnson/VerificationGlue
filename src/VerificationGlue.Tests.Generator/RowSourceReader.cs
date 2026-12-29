@@ -5,8 +5,11 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace VerificationGlue.Tests.Generator;
 
-/// <summary>One <c>[RowSource]</c> attribute: the source to register, or why its member cannot supply rows (VGT0005).</summary>
-internal sealed record RowSourceResult(AttributeData Attribute, RowSourceModel? Source, string? Error);
+/// <summary>
+/// One <c>[RowSource]</c> attribute: the source to register, or why its member cannot supply rows (VGT0005).
+/// <see cref="Values"/> holds the type of each value of a row, and is empty when there is an error.
+/// </summary>
+internal sealed record RowSourceResult(AttributeData Attribute, string? Member, RowSourceModel? Source, IReadOnlyList<ITypeSymbol> Values, string? Error);
 
 /// <summary>
 /// A <c>[RowSource]</c> member that matches the method. <see cref="Name"/> is the attribute as runtime
@@ -24,6 +27,15 @@ internal static class RowSourceReader
 {
     private const string Enumerable = "System.Collections.Generic.IEnumerable<T>";
     private const string AsyncEnumerable = "System.Collections.Generic.IAsyncEnumerable<T>";
+
+    /// <summary>The types that <c>RowExpansion.ValueIdentity</c> accepts. <c>System.Enum</c> stands for every enum.</summary>
+    private static readonly SpecialType[] s_idTypes =
+    [
+        SpecialType.System_String, SpecialType.System_Int32, SpecialType.System_Boolean, SpecialType.System_Char,
+        SpecialType.System_SByte, SpecialType.System_Byte, SpecialType.System_Int16, SpecialType.System_UInt16,
+        SpecialType.System_UInt32, SpecialType.System_Int64, SpecialType.System_UInt64, SpecialType.System_IntPtr, SpecialType.System_UIntPtr,
+        SpecialType.System_Single, SpecialType.System_Double, SpecialType.System_Decimal, SpecialType.System_Enum,
+    ];
 
     public static bool IsRowSource(AttributeData attribute) => attribute.AttributeClass?.ToDisplayString() == KnownTypes.RowSourceAttribute;
 
@@ -49,12 +61,49 @@ internal static class RowSourceReader
                 : [];
             var memberType = attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "MemberType").Value.Value as ITypeSymbol;
             var deterministic = attribute.NamedArguments.FirstOrDefault(pair => pair.Key == "DeterministicReplay").Value.Value is true;
-            var error = Check(method, memberType, name, arguments, deterministic, compilation, names, out var source);
-            results.Add(new RowSourceResult(attribute, source, error));
+            var error = Check(method, memberType, name, arguments, deterministic, compilation, names, out var source, out var values);
+            results.Add(new RowSourceResult(attribute, name, source, values, error));
         }
 
         return results;
     }
+
+    /// <summary>
+    /// The type of the first value of a row that never gives the row a test ID (VGT0026), or null when each value may
+    /// give one, when the source declares <c>DeterministicReplay</c>, or when the row takes its ID from the key of the
+    /// one <c>InvalidCase&lt;T&gt;</c> or <c>PairwiseCase&lt;T&gt;</c> it holds.
+    /// </summary>
+    public static ITypeSymbol? ValueWithoutId(RowSourceResult result, Compilation compilation)
+    {
+        if (result.Source is not { DeterministicReplay: false } || (result.Values.Count == 1 && IsKeyedCase(result.Values[0])))
+        {
+            return null;
+        }
+
+        return result.Values.FirstOrDefault(value => !MayGiveId(value, (CSharpCompilation)compilation));
+    }
+
+    /// <summary>True for a type whose value <c>MemberRowSource</c> reads a row's key from.</summary>
+    private static bool IsKeyedCase(ITypeSymbol type)
+    {
+        var value = NotNullable(type);
+        return new[] { value }.Concat(value.AllInterfaces).Any(candidate => candidate.ToDisplayString() is KnownTypes.IInvalidCase or KnownTypes.IPairwiseCase);
+    }
+
+    /// <summary>
+    /// True when a value of <paramref name="type"/> can be one that <c>RowExpansion.ValueIdentity</c> accepts: the type
+    /// is one of those types, or a base class or an interface of one, such as <c>object</c> or <c>IComparable</c>.
+    /// </summary>
+    private static bool MayGiveId(ITypeSymbol type, CSharpCompilation compilation)
+    {
+        var value = NotNullable(type);
+        return value.TypeKind is TypeKind.Enum or TypeKind.TypeParameter or TypeKind.Dynamic or TypeKind.Error ||
+            s_idTypes.Any(id => compilation.ClassifyConversion(compilation.GetSpecialType(id), value) is { IsImplicit: true } conversion &&
+                (conversion.IsIdentity || conversion.IsBoxing || conversion.IsReference));
+    }
+
+    private static ITypeSymbol NotNullable(ITypeSymbol type) =>
+        type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable ? nullable.TypeArguments[0] : type;
 
     private static string? Check(
         IMethodSymbol method,
@@ -64,9 +113,11 @@ internal static class RowSourceReader
         bool deterministic,
         Compilation compilation,
         TypeNames names,
-        out RowSourceModel? source)
+        out RowSourceModel? source,
+        out IReadOnlyList<ITypeSymbol> rowValues)
     {
         source = null;
+        rowValues = [];
         if (string.IsNullOrEmpty(name))
         {
             return "names no member";
@@ -206,6 +257,7 @@ internal static class RowSourceReader
             "static row => new object?[] { " + string.Join(", ", converted) + " }",
             isAsync,
             deterministic);
+        rowValues = values;
         return null;
     }
 

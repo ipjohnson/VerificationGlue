@@ -196,7 +196,7 @@ public static IEnumerable<Func<string>> Diagrams() => [() => Flowchart, () => St
 public static IEnumerable<string> Diagrams() => [Flowchart, State];
 ```
 
-The runner reads the member when it lists the tests, and each row is its own test. A row of strings, primitives or enums needs nothing more. When a row holds another object, such as a record, set `DeterministicReplay = true` on `[RowSource]` if the member returns the same rows in the same order in every process. Otherwise give each row a key, as [Test IDs of runtime rows](data-rows.md#test-ids-of-runtime-rows) shows.
+The runner reads the member when it lists the tests, and each row is its own test. A row of strings, primitives, decimals or enums needs nothing more. When a row holds another object, such as a record or a `Guid`, set `DeterministicReplay = true` on `[RowSource]` if the member returns the same rows in the same order in every process. Otherwise replace `[RowSource]` with an attribute that implements [`ITestDataSource`](data-rows.md#rows-from-a-data-source-attribute) and sets `TestRow.Key` on each row, because a `[RowSource]` member cannot set a key. The build warns about a source that needs one of these with [VGT0026](../diagnostics/VGT0026.md). [Test IDs of runtime rows](data-rows.md#test-ids-of-runtime-rows) gives the rules.
 
 `[MatrixDataSource]` with `[Matrix]` on the parameters becomes `[Values]` on the same parameters:
 
