@@ -111,7 +111,7 @@ public partial class ExportTests
 <sup><a href='/samples/TestsOwnProcess/ExportTests.cs#L31-L45' title='Snippet source file'>snippet source</a> | <a href='#snippet-own-process-middleware-test' title='Start of snippet'>anchor</a></sup>
 <!-- endSnippet -->
 
-`OwnProcessContext` gives the test's `Uid` and `DisplayName`, the `Attempt` and `MaxAttempts`, the run's `CancellationToken`, and the test's `Output`, whose lines appear in the test's result. `Environment` holds the variables the child starts with. It starts as the runner's environment from the start of the run, and a change applies only to this child. A null value removes a variable. `WorkingDirectory` is the child's current directory.
+`OwnProcessContext` gives the test's `Uid` and `DisplayName`, the `Attempt` and `MaxAttempts`, the run's `CancellationToken`, and the test's `Output`, whose lines appear in the test's result. `Environment` holds the variables the child starts with. It starts as the runner's environment from the start of the run, and a change applies only to this child. A null value removes a variable. `WorkingDirectory` is the directory the test runs in. It starts as the test project's output directory. The test's data source reads its rows in the output directory, also when middleware sets another `WorkingDirectory`.
 
 Middleware goes on the method, the class or the assembly, as `[EnvVar]` does, which is itself such middleware. Middleware from the assembly runs outside middleware from the class, which runs outside middleware from the method. A new instance of the attribute runs for each child, so a field holds what setup made for teardown.
 
@@ -144,7 +144,7 @@ A test that needs something that other tests also use, such as a database server
 
 The runner treats the test as any other test when it schedules it. It holds the test's schedule group slot and `[Resource]` keys while the child runs, so `MaxParallel`, `Exclusive` and `[RunAfter]` apply. Several such tests can run at once, each in its own child.
 
-Each child starts with the environment variables and the current directory that the runner had when the run started, with the changes that `[EnvVar]` and other middleware make. A test that sets a variable in the runner's process therefore does not change a child that starts later.
+Each child starts with the environment variables that the runner had when the run started, and in the test project's output directory, with the changes that `[EnvVar]` and other middleware make. A test that sets a variable or the current directory in the runner's process therefore does not change a child that starts later. [Current directory](test-lifecycle.md#current-directory) describes the directory of a test in the runner's process.
 
 The runner passes each value of `--test-parameter` to the child, so `TestContext.RunParameters`, `TestRun.Parameters` and `[RunParameter]` read the same values there. [Pass values to a run](pass-values-to-a-run.md#a-test-in-its-own-process) shows it.
 

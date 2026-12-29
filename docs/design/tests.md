@@ -340,6 +340,14 @@ The runtime implements `ITestFramework` and `IDataProducer`:
 - `ExecuteRequestAsync` handles `DiscoverTestExecutionRequest` and `RunTestExecutionRequest`, honours `TestNodeUidListFilter`, `--vg-filter` and `--filter` together, publishes a `TestNodeUpdateMessage` per state change, and calls `context.Complete()`.
 - `CloseTestSessionAsync` disposes the assembly scope.
 
+`CreateTestSessionAsync` also sets `Environment.CurrentDirectory` to `AppContext.BaseDirectory`, so tests and data sources run in the output directory. Decided on 2026-12-29 for #603. The points of the decision:
+
+- Every project gets it, and no option turns it off. MSTest 4.5.3, NUnit 4.6.1, xunit v3 4.0.3 and TUnit 1.85.0 run tests and data sources there under `dotnet test` and in a direct start, so a project that moves from one of them keeps its relative paths. `WebApplicationFactory` looks for `MvcTestingAppManifest.json` in the current directory, and without that file it finds only an app in `<solution root>/<app name>`.
+- It happens after the quarantine list and the history file are read, and before the data sources are read. `AddVerificationGlueTests` reads the caller's directory and resolves `--results-directory`, `--vg-history` and `--vg-quarantine` against it. In server mode an IDE creates a test framework for each request, and the current directory of the second request is already the output directory.
+- The runner sets it, and not the `RunWorkingDirectory` property of the package. That property moves the whole process, so `--vg-quarantine` finds no file, and `--vg-history` and, under `dotnet run`, `--results-directory` write under `bin`. It also does not cover a direct start of the executable.
+- The process that `--retry-failed-tests` starts first runs no test and keeps the caller's directory. Each process it starts then resolves relative paths as the first one did.
+- A child process of `[OwnProcess]` runs its test in the directory that [its middleware](processes.md#middleware-in-the-parent) sets.
+
 Capabilities: `ITrxReportCapability`. Test nodes carry file and line through `TestFileLocationProperty` for IDE navigation. A class or assembly scope failure is published as a node with its own UID, and the affected tests name it as parent.
 
 What MTP gives for free once UIDs are stable and the UID filter is honoured: `--list-tests`, `--filter-uid`, `--timeout`, `--results-directory`, `--minimum-expected-tests`, IDE server mode, and the Retry extension. TRX, HangDump, CrashDump and coverage are separate MTP extension packages a user can add.

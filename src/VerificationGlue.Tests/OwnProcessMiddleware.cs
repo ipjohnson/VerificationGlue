@@ -60,7 +60,7 @@ public sealed class OwnProcessContext
     /// </summary>
     public IDictionary<string, string?> Environment { get; }
 
-    /// <summary>The current directory of the child. It starts as the runner's current directory at the start of the run.</summary>
+    /// <summary>The directory the test runs in. It starts as the test project's output directory. The child reads the test's data sources in the output directory, whatever this is.</summary>
     public string WorkingDirectory { get; set; }
 
     /// <summary>Cancelled when the run is cancelled. No time limit applies to middleware.</summary>

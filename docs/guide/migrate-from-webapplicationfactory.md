@@ -414,6 +414,31 @@ public partial class StagingTests
 
 The factory subclass goes away. Each test of the class gets its own app with these values. Add `Scope = ContainerScope.Class` to keep one app for the class, as the fixture did. Services that the subclass replaced in `ConfigureTestServices` move to an attribute, as [Keep a hand-written fake](#keep-a-hand-written-fake) shows.
 
+## Keep a test on WebApplicationFactory
+
+A test with `WebApplicationFactory` also runs on `VerificationGlue.Tests` as it is, so you can change the runner first and move the tests off the factory later. Keep the `Microsoft.AspNetCore.Mvc.Testing` reference until the last such test has moved. This test is in [`samples/TestsWebApplicationFactory`](../../samples/TestsWebApplicationFactory), which CI runs:
+
+<!-- snippet: waf-on-verificationglue-tests -->
+<a id='snippet-waf-on-verificationglue-tests'></a>
+```cs
+[VerifyTest]
+public async Task Post_saves_the_order()
+{
+    await using var factory = new WebApplicationFactory<OrderStore>();
+    var client = factory.CreateClient();
+
+    var response = await client.PostAsJsonAsync("/orders", new CreateOrder(2));
+    var order = await response.Content.ReadFromJsonAsync<Order>();
+
+    response.IsSuccessStatusCode.Should().BeTrue();
+    order!.Quantity.Should().Be(2);
+}
+```
+<sup><a href='/samples/TestsWebApplicationFactory/OrderTests.cs#L13-L26' title='Snippet source file'>snippet source</a> | <a href='#snippet-waf-on-verificationglue-tests' title='Start of snippet'>anchor</a></sup>
+<!-- endSnippet -->
+
+A test runs in the test project's output directory, whatever directory the run was started from. The build writes `MvcTestingAppManifest.json` there, and the factory reads the app's content root from it. So the factory finds an app in any folder of the solution, under `dotnet test` and when the test executable is started directly. [Current directory](test-lifecycle.md#current-directory) has the rules.
+
 ## Other differences
 
 - The app reads its `appsettings.json` from the test output directory. `WebApplicationFactory` uses the app's project directory. [How the values reach the app](configure-the-app-for-a-test.md#how-the-values-reach-the-app) explains why.

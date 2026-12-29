@@ -115,7 +115,7 @@ The values also reach an app that calls `WebApplication.CreateBuilder()` without
 - A configuration value that its code reads before `Build()`, such as `builder.Configuration["Orders:MaxQuantity"]`. It reads the value from its own files and environment variables.
 - The environment name. `IHostEnvironment` keeps the name from the `ASPNETCORE_ENVIRONMENT` or `DOTNET_ENVIRONMENT` variable, or `Production`.
 - The configuration watcher setting. The app watches its files.
-- The content root. The app reads `appsettings.json` from the current directory.
+- The content root. The app reads `appsettings.json` from the current directory. That is the test output directory too, unless a test changes it, as [Current directory](test-lifecycle.md#current-directory) describes.
 
 From `Build()` on, `IConfiguration` holds the test's values. `NoArgsAppTests` in [`test/VerificationGlue.Tests.AspNetCore.Fixture/ConfigurationTests.cs`](../../test/VerificationGlue.Tests.AspNetCore.Fixture/ConfigurationTests.cs) shows both cases. Pass `args` to the builder for the app to see all of them.
 

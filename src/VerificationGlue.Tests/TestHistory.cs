@@ -270,13 +270,13 @@ internal sealed class RunHistory
     private readonly Dictionary<string, HistoryResult> _results = new(StringComparer.Ordinal);
     private TestHistory? _before;
 
-    /// <param name="directory">The value of <c>--vg-history</c>.</param>
+    /// <param name="directory">The full path of the directory that <c>--vg-history</c> names.</param>
     /// <param name="commit">The commit of this run, or null.</param>
     public RunHistory(string directory, string? commit)
     {
         Assembly = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name ?? "tests";
         Framework = ShortFramework(AppContext.TargetFrameworkName);
-        Path = System.IO.Path.Combine(System.IO.Path.GetFullPath(directory), Assembly + "." + Framework + ".json");
+        Path = System.IO.Path.Combine(directory, Assembly + "." + Framework + ".json");
         Commit = commit;
     }
 

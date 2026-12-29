@@ -78,6 +78,7 @@ internal sealed record ShapeProject(string Directory, string[] References, Proje
         new("samples/TestsSkipping", [DependencyInjection, "TestsSkippingConditions"], ProjectGenerators.DependencyInjection),
         new("samples/TestsSnapshots", []),
         new("samples/TestsTimeLimits", []),
+        new("samples/TestsWebApplicationFactory", ["ShopApi", "Microsoft.AspNetCore.Mvc.Testing"]),
         new("test/Hardening.Lifecycle.Fixture", []),
         new(
             "test/VerificationGlue.Tests.AspNetCore.Fixture",

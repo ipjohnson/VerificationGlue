@@ -31,7 +31,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private readonly IOutputDevice? _outputDevice;
     /// <summary>The value of <c>--vg-max-parallel</c>, or 0 when it is not set.</summary>
     private readonly int _maxParallel;
-    /// <summary>The value of <c>--results-directory</c>, or MTP's default.</summary>
+    /// <summary>The full path of <c>--results-directory</c>, or of MTP's default.</summary>
     private readonly string _resultsDirectory;
     /// <summary>The value of <c>--partition</c>, or null when it is not set.</summary>
     private readonly TestPartition? _partition;
@@ -53,7 +53,7 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     private readonly FlakyTests _flaky;
     /// <summary>The history of <c>--vg-history</c>, or null when it is not set, in server mode and in a child process.</summary>
     private readonly RunHistory? _history;
-    /// <summary>The value of <c>--vg-quarantine</c>, or null when it is not set.</summary>
+    /// <summary>The full path of <c>--vg-quarantine</c>, or null when it is not set.</summary>
     private readonly string? _quarantinePath;
     private QuarantineList? _quarantine;
     /// <summary>Each test of the run that the quarantine list matched, with its entry and whether it failed, by test ID.</summary>
@@ -137,7 +137,10 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
     /// pool of the assembly can grant fails at discovery and never reaches the scheduler. A child process
     /// expands only the data sources of the method whose test it runs. When a test has <c>[OwnProcess]</c>,
     /// this reads the environment and the current directory that each child process starts with. It reads the
-    /// quarantine list, and the history file for the flaky rate of a test.
+    /// quarantine list, and the history file for the flaky rate of a test. Before it reads the data sources, it
+    /// makes the output directory the current directory of the process, so the data sources and the tests find
+    /// files there. A child process then goes back to the directory that its runner started it in, because an
+    /// <see cref="IOwnProcessMiddleware"/> may have set it.
     /// </summary>
     public async Task<CreateTestSessionResult> CreateTestSessionAsync(CreateTestSessionContext context)
     {
@@ -161,6 +164,9 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
 
         _history?.Load();
 
+        var childDirectory = _child is null ? null : Environment.CurrentDirectory;
+        Environment.CurrentDirectory = AppContext.BaseDirectory;
+
         var registered = _child is { } child
             ? TestRegistry.Tests.Where(child.Selects).ToArray()
             : await SelectPartitionAsync(TestRegistry.Tests);
@@ -170,6 +176,11 @@ internal sealed class TestFramework : ITestFramework, IDataProducer, IOutputDevi
         }
 
         var expanded = TestLeases.Check(await RowExpansion.ExpandAsync(registered, context.CancellationToken), TestRegistry.CreateAssemblyAttributes);
+        if (childDirectory is not null)
+        {
+            Environment.CurrentDirectory = childDirectory;
+        }
+
         var tests = expanded.OrderBy(test => test.Uid, StringComparer.Ordinal).ToArray();
         var duplicates = tests.GroupBy(test => test.Uid, StringComparer.Ordinal).Where(group => group.Count() > 1).Select(group => group.Key).ToArray();
         if (duplicates.Length > 0)

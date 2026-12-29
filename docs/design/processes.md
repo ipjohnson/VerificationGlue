@@ -177,7 +177,7 @@ The parent starts its own executable. It is `Environment.ProcessPath`. When that
 
 The child gets no `--report-trx`, `--retry-failed-tests`, `--partition`, `--filter` or `--vg-filter`. The parent publishes the result, so TRX, the exit code and the Retry extension see it once. `--vg-child` needs exactly one `--filter-uid`, and `--vg-child-attempt` needs `--vg-child`. Either mistake fails the run with exit code 5. A `--vg-time-limit` option from [Time limits and attempts](time-limits-and-attempts.md) does not exist yet. When it does, the parent passes it to the child.
 
-The parent reads the environment variables and the current directory once, in `CreateTestSessionAsync`, before any test runs. Each child starts with that environment and in that directory, with the changes its middleware makes to `OwnProcessContext.Environment` and `OwnProcessContext.WorkingDirectory`. An in-process test that sets a variable while a child starts therefore does not change the child. The variables whose names start with `TESTINGPLATFORM_` are left out, because MTP sets them to connect its own processes, such as the test host to its controller, and a child that inherits them would connect to the parent's host.
+The parent reads the environment variables and the current directory once, in `CreateTestSessionAsync`, before any test runs. It has already changed the current directory to the output directory, as [The MTP adapter](tests.md#the-mtp-adapter) describes. Each child starts with that environment and in that directory, with the changes its middleware makes to `OwnProcessContext.Environment` and `OwnProcessContext.WorkingDirectory`. An in-process test that sets a variable while a child starts therefore does not change the child. The variables whose names start with `TESTINGPLATFORM_` are left out, because MTP sets them to connect its own processes, such as the test host to its controller, and a child that inherits them would connect to the parent's host.
 
 The parent redirects the child's standard input, output and error. It reads output and error as they arrive, so a full pipe cannot block the child, and keeps the first 8 KB and the last 8 KB of each for a crash report, with a line that counts the characters left out between them. The start holds the message of `Environment.FailFast` or of an unhandled exception, which the runtime writes before a long stack. Standard input is for cancellation, under [Cancellation](#cancellation).
 
@@ -187,7 +187,7 @@ The record file is in a folder of the parent's process ID under `Path.GetTempPat
 
 In child mode the framework runs the selected test as any run does, with these differences:
 
-1. It expands only the runtime data sources of the method that the UID names. A runtime row's UID starts with its method's UID and `#`.
+1. It expands only the runtime data sources of the method that the UID names. A runtime row's UID starts with its method's UID and `#`. It reads them in the output directory, as the parent does, so a source that opens a file by a relative path returns the same rows in both. It then goes back to the directory it was started in, so the test runs in the `OwnProcessContext.WorkingDirectory` that middleware set.
 2. When the UID selects no test, it writes a `missing` record and ends. A runtime source that returns other rows in the child causes this.
 3. It creates the assembly and class scopes and the shared containers that the test uses before it creates the test scope. The test is the only test, so it would wait for them anyway. The test's time limit then starts when the test scope is created, with nothing to pause for.
 4. It writes a `start` record, then runs the test through its test scope as in process.
@@ -317,7 +317,7 @@ The middleware runs in the parent only, once for each child. The innermost `next
 | `CancellationToken` | The run's token. No time limit applies to middleware. |
 | `Output` | The test's `ITestOutput`. A line written to it appears in the test's result, before or after the child's output. |
 | `Environment` | A mutable `IDictionary<string, string?>` seeded from the snapshot of the session. A null value removes the variable from the child. A change applies only to this child. Names ignore case on Windows. |
-| `WorkingDirectory` | The child's current directory, seeded from the snapshot. The child's arguments are absolute paths, so a change does not break its start. |
+| `WorkingDirectory` | The directory the child's test runs in, seeded from the snapshot with the output directory. The child's arguments are absolute paths, so a change does not break its start. |
 
 `[EnvVar(string name, string? value)]` is the built-in middleware, with `AllowMultiple` on the assembly, the class and the method. It sets one entry of `Environment` before `next()`. Because assembly middleware runs first and method middleware last, values combine from the assembly to the class to the method, and a narrower value for the same name replaces a wider one, as `[AppSetting]` does. A null value removes the variable. On a class, the attribute applies to the tests of derived classes too.
 

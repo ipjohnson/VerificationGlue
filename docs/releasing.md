@@ -86,3 +86,7 @@ The build passes after each move, because the surface has not changed.
 ## Notes for the next release
 
 A pull request with a breaking change adds an entry here. The next release copies the entries into its GitHub release notes.
+
+### Behavior changes
+
+- Tests and data sources run in the test project's output directory, and no longer in the directory the run was started from. A test that reads or writes a file by a path relative to the caller's directory now reads or writes it in the output directory. Pass such a test a full path, such as with `--test-parameter`. Relative paths of `--results-directory`, `--vg-history` and `--vg-quarantine` still resolve from the caller's directory. (#603)

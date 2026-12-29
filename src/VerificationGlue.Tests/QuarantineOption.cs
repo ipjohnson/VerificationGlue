@@ -20,9 +20,12 @@ internal sealed class QuarantineOption : ICommandLineOptionsProvider
 
     public string Description => "Names a file of tests whose failure does not fail the run.";
 
-    /// <summary>The path of the quarantine list, or null when <c>--vg-quarantine</c> is not set.</summary>
-    public static string? Read(ICommandLineOptions options) =>
-        options.TryGetOptionArgumentList(OptionName, out var arguments) ? arguments[0] : null;
+    /// <summary>
+    /// The full path of the quarantine list, or null when <c>--vg-quarantine</c> is not set. A relative path resolves
+    /// from <paramref name="directory"/>.
+    /// </summary>
+    public static string? Read(ICommandLineOptions options, string directory) =>
+        options.TryGetOptionArgumentList(OptionName, out var arguments) ? Path.GetFullPath(arguments[0], directory) : null;
 
     public Task<bool> IsEnabledAsync() => Task.FromResult(true);
 
